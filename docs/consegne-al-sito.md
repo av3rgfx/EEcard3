@@ -6,6 +6,22 @@ Ogni voce segue la [§10 del contratto](integrazione-sito.md#10-aggiornamenti-fr
 
 ---
 
+## 28/11/2026: pagina d'errore fissa di Connetto ospitata sul sito
+
+**Decisione e fonte.** Decisione dell'utente del 28/11/2026 ([ARCHITECTURE.md](../ARCHITECTURE.md), «Verifiche su Scalingo»; [ticket](../.scratch/costruzione-percorso-1/issues/07-verifiche-su-scalingo.md)). Quando Connetto è ferma, bloccata o lenta, Scalingo mostra ai clienti una pagina fissa («Connetto non risponde, i tuoi dati sono al sicuro…», testo in [ARCHITECTURE.md](../ARCHITECTURE.md), «Piano carta», da rivedere con DESIGN.md). Quella pagina deve stare a un indirizzo pubblico fuori da Connetto: si è scelto il sito di ƎE.
+
+**Cosa cambia per il sito.** Il sito pubblica **un file HTML statico**, con stile e immagini già dentro, al massimo 10 MB, a un **indirizzo fisso** che non cambia. Scalingo lo scarica e lo tiene in memoria: i clienti non vedono l'indirizzo e non navigano sul sito da lì.
+
+**Compatibilità.** Nessun cambio al contratto tecnico né agli elenchi (versione 1).
+
+**Disponibilità effettiva.** Il file lo scrive Connetto nelle fondamenta e lo consegna con una voce nuova; prima di allora non c'è niente da pubblicare.
+
+**Prove.** Nella prima accensione dell'app di prova su Scalingo, alla fine delle fondamenta: app ferma, bloccata e lenta mostrano la pagina giusta, e una volta con il file non raggiungibile.
+
+**Azione richiesta al sito.** Verificare e scrivere qui (o dire all'utente) dove gira il sito: **se gira anch'esso su Scalingo**, la scelta torna a Connetto (archivio compatibile S3), perché le due cose si fermerebbero insieme. Altrimenti prevedere il percorso fisso per il file, senza reindirizzamenti né pagine intermedie.
+
+---
+
 ## 27/11/2026: controllo B superato, limiti e rotazione della chiave
 
 **Decisione e fonte.** Controllo B del percorso 1 confermato dall'utente il 27/11/2026 ([PRODUCT.md](../PRODUCT.md) §12; [ARCHITECTURE.md](../ARCHITECTURE.md), «Richieste del collaboratore di ƎE»).

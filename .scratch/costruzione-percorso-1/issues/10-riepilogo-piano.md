@@ -14,3 +14,5 @@ Con tutti i ticket chiusi: il piano completo, pezzo per pezzo (cosa si costruisc
 ## Commenti (Comments)
 
 - 28/11/2026, dal ticket [Ordine delle tappe](06-ordine-delle-tappe.md): l'ordine dei 17 pezzi è nella sua risposta. Le **fondamenta si fanno in cinque sessioni** (scelta dell'utente), non più nelle tre proposte dal ticket [Come si divide la costruzione](03-come-si-divide.md): revisione e storie di prova; progetto e controlli; ambiente di prova; accesso; guardiano, quaderno e «cosa vedi».
+
+- 28/11/2026, dal ticket [Verifiche su Scalingo](07-verifiche-su-scalingo.md): proposta confermata dall'utente, da fissare qui: le fondamenta passano a **sei sessioni**, la sesta è la breve «accensione su Scalingo» (dopo «guardiano, quaderno e "cosa vedi"», prima del pezzo 2), con autorizzazione dell'utente e chiave a tempo all'inizio, resoconto, app cancellata e chiave tolta alla fine. Riserva: al più tardi prima del pezzo 11. Seconda accensione prima del pilota.
