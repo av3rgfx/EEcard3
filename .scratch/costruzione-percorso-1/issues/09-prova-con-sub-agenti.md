@@ -1,7 +1,7 @@
 # Prova con i sub-agenti: quando e come
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 06
 Mappa: [Costruzione del percorso 1: il piano](../map.md)
 
@@ -18,3 +18,4 @@ Prima del pilota l'utente prova la piattaforma con proprietari, inquilini e agen
 ## Commenti (Comments)
 
 - 28/11/2026, dal ticket [Ordine delle tappe](06-ordine-delle-tappe.md), ora chiuso: ogni pezzo ha 1–3 storie di prova approvate nella sua sessione «revisione e storie di prova» e diventate prove automatiche nel browser; i pezzi sono 16 dopo le fondamenta, con tre pezzi nuovi fuori dalla storia (tecnici della casa e «Chiama»; Rete ƎE spenta ed elenco per il sito; casa senza gestione). Una prova con i sub-agenti a ogni tappa si potrebbe appoggiare a quella sessione o al resoconto di fine pezzo.
+- 28/11/2026, ticket rivendicato. **Domanda 1, quando**: pagina della decisione (prototipo usa e getta, solo dati inventati) https://claude.ai/artifact/BSjn2emTXsG2TK1ZGvc7Nu, con la linea dei 17 pezzi, un problema inventato da spostare (Luca che legge «Da confermare» e pensa che il bonifico non sia arrivato) e il confronto di A (una sola alla fine), B (una piccola a ogni pezzo, dalle fondamenta, più la completa) e C (tre intermedie dopo i pezzi 4, 8 e 12, più la completa). Raccomandazione: B. In attesa della risposta dell'utente.
