@@ -241,6 +241,17 @@ Osservazioni per mettere in ordine i pezzi; nessuna decisione presa qui.
 5. **Al parere** (incarico unico già previsto): i sub-responsabili di Skebby fuori dall'Italia e nel Regno Unito e il dovere di controllarne la pagina (10).
 6. **Fatti nuovi da registrare dove servono:** lo swap di Scalingo sparisce dal 1/1/2027 (4); l'indirizzo d'uscita di Scalingo è comune a tutte le app, quindi il blocco dell'ISTAT può venire da altri (12); l'esempio `javaonly` della documentazione di Scalingo non corrisponde più al repository (6); in Better Auth l'entrata con il codice email non controlla una sessione rifiutata, da qui l'`APIError` (2).
 
+## Aggiunta del 28/11/2026: rilettura per il ticket «Verifiche su Scalingo»
+
+Pagine pubbliche lette il **28/11/2026** con `curl` per il ticket [Verifiche su Scalingo](../../.scratch/costruzione-percorso-1/issues/07-verifiche-su-scalingo.md); nessun account aperto.
+
+- **Prova gratuita** (pagina aggiornata il 1/10/2026, invariata rispetto a [10]): 30 giorni per gli account «idonei», profilo di fatturazione e metodo di pagamento obbligatori, nessun addebito durante la prova; al massimo 1 app con 5 contenitori S o M, niente review app; 1 database sul piano più piccolo per PostgreSQL, MySQL e Redis. Alla fine **le risorse restano accese e la fatturazione parte da sola** con il metodo di pagamento: chi non vuole pagare deve cancellare app, database e componenti prima della fine; avvisi per email 3 giorni e 1 giorno prima. Il pulsante «Stop free trial» fa partire subito la fatturazione e toglie i limiti. https://doc.scalingo.com/platform/getting-started/free-trial
+- **Taglie e listino** invariati rispetto a [11] e [18]: S 256 MB 7,20 €, M 512 MB 14,40 €, L 1 GB 28,80 €; PostgreSQL Starter 512M 7,20 € (30 giorni, IVA esclusa, regione normale); lo swap «viene tolto progressivamente». https://doc.scalingo.com/platform/internals/container-sizes; https://scalingo.com/pricing
+- **Chiave d'accesso (API token):** si crea dalla pagina del profilo o con `POST https://auth.scalingo.com/v1/tokens`; si scambia con un gettone «Bearer» valido **un'ora** (`POST https://auth.scalingo.com/v1/tokens/exchange`, la chiave come password). La pagina non descrive chiavi limitate a un'app. https://developers.scalingo.com/
+- **Caricamento da archivio:** `scalingo --app <app> deploy <archivio>.tar.gz`, con il codice in una sottocartella dell'archivio, senza Git né GitHub. https://doc.scalingo.com/platform/deployment/deploy-from-archive. Il collegamento a GitHub chiede di autorizzare Scalingo su GitHub e i diritti di amministratore sul repository. https://doc.scalingo.com/platform/deployment/deploy-with-github
+- **GitHub Pages:** «non è pensato né ammesso come servizio gratuito di ospitalità per gestire la propria attività online, un sito di commercio elettronico o un sito rivolto soprattutto a transazioni commerciali o a un software commerciale come servizio (SaaS)». https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits
+- *Inferenza:* la pagina d'errore personalizzata la scarica il router di Scalingo e la tiene in memoria ([34]), quindi il cliente non vede l'indirizzo d'origine; resta da provare nella prima accensione se la ricarica.
+
 ## Fonti
 
 Tutte lette il 27/11/2026.
