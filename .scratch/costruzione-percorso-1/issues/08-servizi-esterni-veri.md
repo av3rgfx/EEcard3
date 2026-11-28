@@ -1,7 +1,7 @@
 # Servizi esterni durante la costruzione: finti o veri
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01, 03
 Mappa: [Costruzione del percorso 1: il piano](../map.md)
 
