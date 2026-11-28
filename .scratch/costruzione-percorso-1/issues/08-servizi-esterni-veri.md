@@ -1,7 +1,7 @@
 # Servizi esterni durante la costruzione: finti o veri
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 01, 03
 Mappa: [Costruzione del percorso 1: il piano](../map.md)
 
@@ -16,6 +16,15 @@ Nei controlli e nell'ambiente di prova un'unica **finta** sostituisce SES e Skeb
 Per ciascuno: durante la costruzione, alla tappa che lo usa, oppure solo prima del pilota; e cosa si prova intanto con la finta. Dipende dalla [ricerca](01-ricerca-piattaforma-servizi.md) e dalla forma decisa in [Come si divide la costruzione](03-come-si-divide.md).
 
 ## Risposta (Answer)
+
+Chiuso il 28/11/2026: tre decisioni dell'utente una alla volta, tutte sull'opzione consigliata (dettaglio nei commenti), e il riepilogo confermato con la collocazione proposta. Pagina della decisione 1: https://claude.ai/artifact/ThXD3oEKXr4BJaFLA1xmzD.
+
+1. **Amazon SES: alla seconda accensione, prima del pilota.** Account AWS di ƎE con Milano accesa, righe del sottodominio d'invio nel dominio di ƎE, uscita dalla «sandbox» e prova con gli indirizzi simulati insieme, quando servono comunque per il pilota; l'agente con una chiave a tempo limitata a SES e SNS a Milano, creata e poi cancellata dall'utente; almeno 5 giorni prima del pilota per le attese.
+2. **Skebby: anche alla seconda accensione.** Prima di aprire l'account si rilegge con l'agente il contratto sui dati in vigore quel giorno; l'utente manda da ƎE la domanda preparata dall'agente sulla modalità di prova; se non c'è o non manda lo stato finale, 2–3 SMS veri al numero dell'utente, con il suo sì di quel giorno. La prova vera chiede l'alias iscritto, quindi il parere sul nome: se tarda, slitta solo questa prova.
+3. **ISTAT: i controlli automatici non lo chiamano mai** e leggono la risposta salvata. Due letture vere: al pezzo 11, nella sessione di revisione, dall'agente (al massimo 3 richieste, una al minuto, autorizzata ora); alla seconda accensione, una dal lavoro notturno dell'app di prova.
+4. **Intanto la finta** copre tutti gli esiti di email e SMS, anche quelli che i fornitori non simulano (esito non noto dopo 24 ore, rifiuto temporaneo, ritardo), la firma SNS con una chiave di prova nostra e il blocco dell'ISTAT con la voce in «Oggi».
+
+Scritto in ARCHITECTURE.md, «Servizi esterni durante la costruzione» (nuova), con la riga «Da verificare all'inizio della costruzione» di «Servizi esterni» precisata. Commento al ticket [Riepilogo del piano e conferma](10-riepilogo-piano.md). Nessun termine nuovo in GLOSSARY.md: «finta» resta una parola del lavoro, non del prodotto.
 
 ## Commenti (Comments)
 
