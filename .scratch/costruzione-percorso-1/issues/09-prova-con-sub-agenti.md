@@ -1,7 +1,7 @@
 # Prova con i sub-agenti: quando e come
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 06
 Mappa: [Costruzione del percorso 1: il piano](../map.md)
 
@@ -14,6 +14,17 @@ Prima del pilota l'utente prova la piattaforma con proprietari, inquilini e agen
 3. **Chi guarda:** l'utente legge un riepilogo e una pagina, oppure ripete a mano alcune situazioni.
 
 ## Risposta (Answer)
+
+Confermata dall'utente il 29/11/2026: quattro domande una alla volta, tutte sull'opzione consigliata, e il riepilogo confermato con la collocazione proposta. Pagina della domanda 1: https://claude.ai/artifact/BSjn2emTXsG2TK1ZGvc7Nu (privata, solo dati inventati). Il dettaglio, con le alternative scartate, è nei commenti.
+
+1. **Quando:** una **prova piccola alla fine di ogni pezzo**, dalle fondamenta, prima del resoconto di fine pezzo, sulle schermate nuove con le 2–3 persone che le usano; dopo il pezzo 17 la **prova completa**, che chiude la destinazione.
+2. **Chi:** le 7 persone dell'ambiente di prova, ciascuna con un carattere di base; ogni sub-agente usa l'app dal browser e vede solo lo schermo. A ogni prova un **modo** fra cinque: di fretta, poco pratica, senza mouse, testo grande o telefono piccolo, curiosa. In ogni prova piccola almeno un modo difficile, e una persona curiosa quando il pezzo aggiunge cose da vedere; la completa li usa tutti.
+3. **Superata:** ogni persona ha un obiettivo preso dalle storie di prova; l'agente principale rifà ogni problema prima di prenderlo per vero; tre livelli, **blocca** (si corregge nel pezzo e, dove si può, diventa una prova automatica; «vede cose non sue» sempre), **confonde** (corretto se piccolo, altrimenti in ciò che resta fuori), **suggerimento** (decide l'utente). Superata quando non resta alcun «blocca».
+4. **Chi guarda:** esiti nel resoconto di fine pezzo, nessun registro a parte; per la completa una pagina riepilogativa, poi l'utente rifà a mano sul suo computer 2–3 situazioni proposte dall'agente.
+
+**Collocazione confermata:** il carattere di base delle 7 persone si scrive nella sessione 3 delle fondamenta (ambiente di prova), accanto ai loro dati inventati; la prima prova piccola cade nella sessione 5, alla fine delle fondamenta; il piano dice per ogni pezzo dove cade (commento al ticket [Riepilogo del piano e conferma](10-riepilogo-piano.md)).
+
+Registrato in ARCHITECTURE.md, «Verifica operativa» («Prova con i clienti simulati», nuova, e la riga «Ambiente di prova»). Nessun termine nuovo in GLOSSARY.md: «cliente simulato» e «modo» sono parole del lavoro, non del prodotto. Strumenti osservati in questa sessione cloud: lo strumento dei sub-agenti e Chromium con Playwright già installati.
 
 ## Commenti (Comments)
 
