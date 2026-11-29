@@ -1,7 +1,7 @@
 # Ricerca: visita del proprietario alla casa e avvisi con valore legale
 
 Type: research
-Status: open
+Status: claimed
 Blocked by:
 Mappa: [Proposte del collaboratore di ƎE del 28/11/2026](../map.md)
 

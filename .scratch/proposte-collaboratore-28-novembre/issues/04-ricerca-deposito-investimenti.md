@@ -1,7 +1,7 @@
 # Ricerca: deposito dei clienti, investimenti in progetti e prestiti
 
 Type: research
-Status: open
+Status: claimed
 Blocked by:
 Mappa: [Proposte del collaboratore di ƎE del 28/11/2026](../map.md)
 

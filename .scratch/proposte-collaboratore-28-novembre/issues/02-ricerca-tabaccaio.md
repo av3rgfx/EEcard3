@@ -1,7 +1,7 @@
 # Ricerca: pagare una bolletta al tabaccaio con il telefono
 
 Type: research
-Status: open
+Status: claimed
 Blocked by:
 Mappa: [Proposte del collaboratore di ƎE del 28/11/2026](../map.md)
 
