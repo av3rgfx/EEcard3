@@ -152,23 +152,19 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ---
 
-## Prima del prossimo ticket: la conversazione con il collaboratore di ƎE
+## Proposte del collaboratore di ƎE del 28/11/2026: le quattro ricerche
 
-L'utente ha parlato con il collaboratore di ƎE e lo ha detto il 29/11/2026; la data dell'incontro va scritta nel messaggio. Conviene analizzare la conversazione **prima** del ticket «Velocità con molti utenti» e del «Riepilogo del piano», perché potrebbe cambiare qualcosa nel piano. Incollare questo messaggio, scrivere la data dell'incontro al posto di `<data>` e aggiungere la trascrizione subito sotto:
+Il 29/11/2026 è analizzata la conversazione dell'utente con il collaboratore di ƎE del 28/11/2026: **nessun effetto sul piano di costruzione** con gli esiti proposti. Le proposte (bollette e utenze, prezzi, chat e visite, tessere e un'offerta di lusso con investimenti) sono nella mappa [Proposte del collaboratore di ƎE del 28/11/2026](.scratch/proposte-collaboratore-28-novembre/map.md), con la [restituzione per punti](.scratch/proposte-collaboratore-28-novembre/conversazione-28-novembre.md); la trascrizione resta privata. Per ogni proposta si valuta se ha senso, se c'è una soluzione migliore e come migliorarla. Sono subito sul fronte le quattro ricerche e i ticket «Prezzi di inquilino e proprietario» e «Lancio delle app e codice al banco». Questa mappa e il ticket «Velocità con molti utenti» (messaggio «Passo 8» qui sotto) non dipendono l'una dall'altro: l'ordine lo sceglie l'utente. Messaggio per le ricerche:
 
-/wayfinder — conversazione con il collaboratore di ƎE del <data>: la trascrizione è in fondo a questo messaggio. Analizzala per capire se ci sono richieste o modifiche da portare nel progetto.
+/wayfinder .scratch/proposte-collaboratore-28-novembre/map.md — le quattro ricerche (ticket 01, 02, 03 e 04)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md) (Destinazione, Decisioni finora, Non ancora specificato); poi, solo dove un punto della conversazione lo chiede, le righe pertinenti di PRODUCT.md §10 e §12, DESIGN.md e ARCHITECTURE.md. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazione, Note) e i quattro ticket; la restituzione della conversazione solo nei punti che ciascun ticket cita. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- **Riservatezza:** la trascrizione non entra nel repository. Nel repository va solo una restituzione dei contenuti per punti numerati, senza ripetizioni, senza frasi letterali e senza dati personali di terzi, come [i contenuti dell'audio del 4/11/2026](.scratch/proposte-collaboratore-4-novembre/audio-4-novembre.md); sono proposte e dubbi del collaboratore, non requisiti approvati.
-- Per ogni punto dimmi in parole semplici: **già coperto** (da quale decisione), **richiesta nuova**, **modifica di una decisione presa** (anche del controllo B), **dubbio da chiarire** o **domanda per un professionista**; e cosa tocca: prodotto, design, architettura o piano di costruzione (i ticket aperti «Velocità con molti utenti» e «Riepilogo del piano e conferma»).
-- Un contrasto con PRODUCT.md §7, §10 o §12, o con una decisione confermata, me lo spieghi con il conflitto e una proposta.
-- Le decisioni non si prendono qui, salvo quelle semplici che confermo io in chat, una alla volta. Se i punti da decidere sono molti, proponi una mappa Wayfinder nuova (come la mappa [Proposte del collaboratore di ƎE del 4/11/2026](.scratch/proposte-collaboratore-4-novembre/map.md)) e, dopo il mio sì, creala con i suoi ticket, senza risolverli.
-- Niente codice applicativo; nessun messaggio al collaboratore né ad altri.
+- Rivendica i quattro ticket (`Status: claimed`) e falli con la skill `research`, anche in parallelo con un sub-agente per ticket, se disponibili; ciascuno legge solo fonti primarie aggiornate, con la data di lettura e il link, e salva dove dice il suo ticket (per il ticket 02 un'aggiunta datata a docs/ricerca/bollette.md). Se non ci sono sub-agenti, in sequenza, dichiarandolo.
+- Le ricerche non decidono: per ogni ticket scrivi la risposta (fatti, deduzioni, domande precise per un parere) e chiudilo, con una riga nella mappa (Decisioni finora). Segnala dove serve un professionista.
+- Nessun account, contatto, pagamento o messaggio; niente codice applicativo.
 
 Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
-
-Trascrizione della conversazione con il collaboratore:
 
 ---
 
