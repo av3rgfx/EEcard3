@@ -152,22 +152,6 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ---
 
-## Proposte del collaboratore di ƎE del 28/11/2026: le quattro ricerche
-
-Il 29/11/2026 è analizzata la conversazione dell'utente con il collaboratore di ƎE del 28/11/2026: **nessun effetto sul piano di costruzione** con gli esiti proposti. Le proposte (bollette e utenze, prezzi, chat e visite, tessere e un'offerta di lusso con investimenti) sono nella mappa [Proposte del collaboratore di ƎE del 28/11/2026](.scratch/proposte-collaboratore-28-novembre/map.md), con la [restituzione per punti](.scratch/proposte-collaboratore-28-novembre/conversazione-28-novembre.md); la trascrizione resta privata. Per ogni proposta si valuta se ha senso, se c'è una soluzione migliore e come migliorarla. Sono subito sul fronte le quattro ricerche e i ticket «Prezzi di inquilino e proprietario» e «Lancio delle app e codice al banco». Questa mappa e il ticket «Velocità con molti utenti» (messaggio «Passo 8» qui sotto) non dipendono l'una dall'altro; l'utente ha scelto (29/11/2026) di fare **prima le quattro ricerche**, poi «Velocità con molti utenti». **Prossima sessione**, messaggio:
-
-/wayfinder .scratch/proposte-collaboratore-28-novembre/map.md — le quattro ricerche (ticket 01, 02, 03 e 04)
-
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazione, Note) e i quattro ticket; la restituzione della conversazione solo nei punti che ciascun ticket cita. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
-
-- Rivendica i quattro ticket (`Status: claimed`) e falli con la skill `research`, anche in parallelo con un sub-agente per ticket, se disponibili; ciascuno legge solo fonti primarie aggiornate, con la data di lettura e il link, e salva dove dice il suo ticket (per il ticket 02 un'aggiunta datata a docs/ricerca/bollette.md). Se non ci sono sub-agenti, in sequenza, dichiarandolo.
-- Le ricerche non decidono: per ogni ticket scrivi la risposta (fatti, deduzioni, domande precise per un parere) e chiudilo, con una riga nella mappa (Decisioni finora). Segnala dove serve un professionista.
-- Nessun account, contatto, pagamento o messaggio; niente codice applicativo.
-
-Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
-
----
-
 ## Passo 8: piano di costruzione del percorso 1
 
 Il **controllo B è superato il 27/11/2026** (PRODUCT.md §12). La mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md) ha già otto ticket chiusi: le due ricerche d'inizio; «Come si divide la costruzione» (prove usa e getta, fondamenta sottili, una tappa alla volta in sessioni brevi sotto il 30–35% del contesto, traguardo 1–3 storie di prova); «Quando un pezzo è finito» (due liste, una proposta per sessione, l'ultima del pezzo la unisce l'utente); «Strumenti di lavoro» (cloud, Docker ovunque con l'ambiente «EECard3», OCR fissa, impostazioni di GitHub cambiate dall'utente); «Ordine delle tappe» (fondamenta, poi 16 pezzi con la tappa 10 anticipata, 3 e 4 insieme e tre pezzi nuovi fuori dalla storia); dal 28/11/2026 «Verifiche su Scalingo» (due accensioni nell'account di ƎE, la prima a fine fondamenta in una sesta sessione breve dentro la prova gratuita, la seconda prima del pilota; l'agente con una chiave a tempo; pagina d'errore sul sito di ƎE) e «Servizi esterni finti o veri» (sempre la finta nei controlli; SES e Skebby alla seconda accensione, Skebby dopo il parere sul nome, almeno 5 giorni di margine; ISTAT letto davvero al pezzo 11 e alla seconda accensione); dal 29/11/2026 «Prova con i sub-agenti» (una prova piccola alla fine di ogni pezzo e la completa dopo il pezzo 17; le 7 persone con un carattere di base e un modo fra cinque; blocca / confonde / suggerimento, superata senza «blocca»; esiti nel resoconto di fine pezzo, alla fine 2–3 situazioni rifatte a mano dall'utente). Sulla frontiera resta solo «Velocità con molti utenti»; il «Riepilogo del piano» aspetta che sia chiuso. **Prossima decisione:** la velocità con molti utenti. Messaggio:
@@ -181,6 +165,22 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazi
 - Niente codice applicativo finché non confermo il piano; nessun account, servizio reale, messaggio o impostazione del repository su GitHub cambiata senza la mia autorizzazione. Le prove di velocità usa e getta, se servono, solo in locale con dati inventati.
 
 Registra le decisioni nel ticket e nella mappa (Decisioni finora); scelte tecniche nuove in ARCHITECTURE.md con data e motivo. Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+
+---
+
+## Proposte del collaboratore di ƎE: le decisioni
+
+Il 29/11/2026 sono fatte e chiuse le **quattro ricerche** della mappa [Proposte del collaboratore di ƎE del 28/11/2026](.scratch/proposte-collaboratore-28-novembre/map.md) (utenze e cambio fornitore, bollette al tabaccaio, visita e avvisi, deposito e investimenti): fatti, deduzioni e domande per i professionisti sono nei ticket e in docs/ricerca/. Ora sono sul fronte tutti i ticket di decisione; l'utente ha scelto di fare **prima «Velocità con molti utenti»** (messaggio «Passo 8» qui sopra). Quando si vuole riprendere la mappa, messaggio per il primo ticket del fronte:
+
+/wayfinder .scratch/proposte-collaboratore-28-novembre/map.md — ticket «Prezzi di inquilino e proprietario: cosa portare nel ticket del prezzo» (.scratch/proposte-collaboratore-28-novembre/issues/05-prezzi-inquilino-proprietario.md)
+
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazione, Note, Decisioni finora) e il ticket; la restituzione della conversazione solo nei punti 10–13; in PRODUCT.md solo le voci che il ticket cita. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Rivendica il ticket (`Status: claimed`) e lavora solo su quello, con `grilling`, `domain-modeling` e `ux-strategy`. Per ogni proposta: il bisogno vero e di chi è, cosa è già deciso, poche alternative reali (non aggiungere nulla, una forma minima, la proposta migliorata, una soluzione diversa e migliore), la raccomandazione e l'esito proposto.
+- Una decisione alla volta, in parole semplici, con la raccomandazione. Per la scelta più complessa prepara una pagina interattiva e visiva (Artifact privato) con esempi concreti, dati inventati, cosa comporta ogni opzione e la raccomandazione; rispondo in chat. Le domande semplici fammele direttamente.
+- Se un esito tocca il percorso 1, dimmelo prima: riapre il controllo B. Nessun account, contatto o messaggio; niente codice applicativo.
+
+Registra un commento nel ticket «Prezzo e condizioni dell'adesione», le decisioni nel ticket e nella mappa (Decisioni finora) e, se cambia una decisione, PRODUCT.md §12 con data e motivo. Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
