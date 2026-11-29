@@ -154,7 +154,7 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ## Prima del prossimo ticket: la conversazione con il collaboratore di ƎE
 
-L'utente ha parlato con il collaboratore di ƎE alla fine di novembre 2026 (29/11/2026). Conviene analizzare la conversazione **prima** del ticket «Velocità con molti utenti» e del «Riepilogo del piano», perché potrebbe cambiare qualcosa nel piano. Incollare questo messaggio, scrivere la data dell'incontro al posto di `<data>` e aggiungere la trascrizione subito sotto:
+L'utente ha parlato con il collaboratore di ƎE e lo ha detto il 29/11/2026; la data dell'incontro va scritta nel messaggio. Conviene analizzare la conversazione **prima** del ticket «Velocità con molti utenti» e del «Riepilogo del piano», perché potrebbe cambiare qualcosa nel piano. Incollare questo messaggio, scrivere la data dell'incontro al posto di `<data>` e aggiungere la trascrizione subito sotto:
 
 /wayfinder — conversazione con il collaboratore di ƎE del <data>: la trascrizione è in fondo a questo messaggio. Analizzala per capire se ci sono richieste o modifiche da portare nel progetto.
 
