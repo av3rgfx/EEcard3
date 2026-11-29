@@ -36,6 +36,8 @@ I punti, raggruppati:
 
 <!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
 
+- [Ricerca: pagare una bolletta al tabaccaio con il telefono](issues/02-ricerca-tabaccaio.md): al tabaccaio si pagano anche bollette senza QR, se il fornitore è convenzionato con la rete del punto; tre famiglie di codici; la lettura dallo schermo non è confermata dalle fonti e va provata con codici inventati; commissioni decise dal punto (mai «gratis»), scontrino da fotografare, «mostrato» non è «pagato». Avvocato solo per un codice ricostruito dalla piattaforma.
+
 ## Non ancora specificato (Not yet specified)
 
 - **Il disegno di ciò che entrerà:** per esempio la pagina «da mostrare al tabaccaio» o la richiesta di visita. Si disegna quando si apre la mappa del design del percorso che lo contiene, non qui; diventa un ticket solo se un esito chiede una prova visiva per decidere.
