@@ -1,0 +1,21 @@
+# Specifica: come arriva una bolletta
+
+Type: grilling
+Status: open
+Blocked by: 02
+Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
+
+## Domanda (Question)
+
+Cosa succede, passo per passo, da quando una bolletta parte dal fornitore a quando l'inquilino la vede confermata nel suo spazio? Si descrive cosa succede, non le schermate né la tecnica, come la specifica del percorso 1 (PRODUCT.md §10).
+
+Già deciso (PRODUCT.md §12, 19/10/2026, e le due righe del 30/11/2026): indirizzo per le bollette con inoltro automatico dei soli fornitori scelti, aiuto passo passo o al banco; inoltro a mano e foto sempre possibili; lettura del QR pagoPA quando c'è, poi importo e scadenza proposti e confermati con un tocco; collegamento della casella e fatture elettroniche fuori dal pilota.
+
+Da decidere, almeno:
+- l'aiuto all'inoltro: chi lo fa e dove, sui fatti della [ricerca sull'inoltro](02-ricerca-inoltro-bollette.md), senza che l'operatore veda lo spazio;
+- le email che non sono bollette (pubblicità, conferme dell'inoltro, link all'area clienti senza PDF), i doppioni (la stessa bolletta inoltrata due volte, o anche fotografata) e le email da mittenti sconosciuti;
+- la bolletta senza QR o letta male: cosa propone la piattaforma e cosa scrive a mano l'inquilino;
+- la bolletta che arriva per una casa diversa o per un altro intestatario;
+- quali dati ha una bolletta (servizio, fornitore, importo, scadenza, periodo, canale di pagamento) e quali parole servono in GLOSSARY.md.
+
+Esito della [Prova sulle bollette](../../controllo-a/issues/08-prova-bollette.md): se non è ancora chiusa, l'automatismo si scrive «da confermare con la prova».

@@ -1,0 +1,38 @@
+# Cosa chiede il percorso 3 alle fondamenta
+
+Type: grilling
+Status: open
+Blocked by: —
+Scadenza: **prima della sessione 1.3 delle fondamenta** ([docs/PIANO.md](../../../docs/PIANO.md), riga 1.3 e «Il percorso 3 e il ponte verso il pilota»)
+Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
+
+## Domanda (Question)
+
+Quali strade le fondamenta (sessioni da 1.3 a 1.6) **non devono chiudere** perché il percorso 3 si possa costruire dopo senza rifare un pezzo finito? Serve solo l'elenco, una riga per strada con il pezzo che la tocca, senza costruire niente e senza decidere la specifica del percorso 3. L'utente conferma l'elenco e il posto dove si scrive.
+
+Fonti: [PRODUCT.md](../../../PRODUCT.md) §5.3, §10.7 (riga «Spazio delle bollette»), §10.8 (D26) e §12 (18/10, 19/10, 20/10 e le due righe del 30/11/2026); [ARCHITECTURE.md](../../../ARCHITECTURE.md), «Dati e permessi» («Posto per dopo»), «Servizi esterni: email, SMS e ISTAT» («Per dopo, senza attivarlo») e «Documenti, foto e ricevute»; la voce «Separazione dello spazio delle bollette» fra i punti non ancora specificati della mappa [Architettura del percorso 1](../../architettura-percorso-1/map.md).
+
+### Dove scriverlo (proposta dell'agente, da confermare)
+
+Una sezione nuova di **ARCHITECTURE.md**, «Cosa chiede il percorso 3 alle fondamenta», con la data della conferma: sono vincoli sulle scelte tecniche, e chi costruisce le fondamenta legge già ARCHITECTURE.md. Nella riga 1.3 di docs/PIANO.md resta solo il link; la riga «Posto per dopo» di «Dati e permessi» rimanda alla sezione nuova invece di ripeterla. *Alternativa:* la sezione «Il percorso 3 e il ponte verso il pilota» di docs/PIANO.md. È più vicina al piano, ma mette vincoli tecnici fuori da ARCHITECTURE.md.
+
+### Elenco di partenza (proposta dell'agente, da discutere voce per voce)
+
+Una voce è una **strada da non chiudere**, non qualcosa da costruire ora.
+
+1. **Guardiano senza scorciatoia per l'operatore** (1.5). «L'operatore vede tutto tranne lo spazio delle bollette» si scrive come regola con l'eccezione, non come un permesso «vede tutto» che il percorso 3 dovrebbe poi bucare.
+2. **Nessun modo di entrare come cliente** (1.4, 1.5). Nessuna funzione «entra come» per l'operatore o per chi mantiene la piattaforma. Da decidere nel ticket [Lo spazio protetto e la fine dei rapporti](06-specifica-spazio-protetto.md): se l'operatore cambia email o cellulare di un inquilino, il vecchio recapito riceve un avviso? Le fondamenta non devono rendere impossibile questo avviso.
+3. **Quaderno dei fatti letto attraverso il guardiano** (1.5). Un fatto dello spazio delle bollette, per esempio «bolletta arrivata», non deve finire in una vista del quaderno aperta all'operatore.
+4. **Spazio delle bollette nella persona** (1.3). Sta nella persona, non nella casa né nella locazione: resta all'inquilino che cambia casa gestita da ƎE (§10.8, D26). Già previsto in ARCHITECTURE.md; qui si conferma che i dati di prova della 1.3 lo lasciano possibile.
+5. **File che si cancellano davvero** (1.3, pezzo 12). Le bollette si possono cancellare (D26) e forse escludere dalla copia mensile, come le foto. Il modo di conservare i file non deve presumere che ogni file sia una versione conservata per sempre.
+6. **Separazione più forte possibile in futuro** (1.3, 1.5). Nessuna ricerca dentro il contenuto di tutti i file e nessuna anteprima generata fuori dal guardiano, così che una cifratura dello spazio resti possibile.
+7. **Esportazioni e copie per ƎE senza lo spazio delle bollette** (1.5, 1.6). Ogni esportazione passa dal guardiano.
+8. **Registro del server senza contenuti** (1.3, 1.6). Nei registri e nelle pagine d'errore mai il contenuto di un file o di un'email, solo il fatto. Vale già per il quaderno.
+9. **Indirizzo che riceve le bollette** (1.6). Il sottodominio per ricevere resta libero e separato da quello d'invio: le righe del dominio scritte per SES non occupano la sua posta in arrivo. L'identificativo della persona non obbliga a indirizzi ricavati dal nome o in sequenza.
+10. **Lavoro notturno estendibile** (1.3, pezzo 4). Lo stesso lavoro notturno dovrà mandare i promemoria delle scadenze e cancellare i file a fine periodo.
+11. **Messaggi di più tipi** (pezzo 13). I messaggi ricevuti dalla persona ammettono tipi nuovi (promemoria di una bolletta), con conteggi separati dai 20 SMS d'accesso al giorno.
+12. **Firma dell'inquilino** (pezzo 11). Il documento da firmare e la sua verifica, fatti per l'aggiornamento ISTAT, restano usabili per un documento dell'inquilino (voltura o subentro).
+13. **Tabella di §10.7 in un posto solo** (1.5). Aggiungere una riga o un'eccezione, per esempio «dati catastali per la voltura» (oggi l'inquilino non vede la visura), è un cambio in un punto.
+14. **Memoria del server** (pezzo 0, 1.6). Leggere un QR o un codice da un PDF o da una foto senza servizi esterni consuma memoria. Il pezzo 0 non la misura; qui si registra solo che il tetto di 256/512 MB va rivisto con il percorso 3.
+
+Fuori da questo ticket: come funziona ciascuna voce. Lo decidono la specifica e l'architettura del percorso 3.

@@ -52,8 +52,8 @@ Fine del percorso 1: **prima versione completa provata con dati inventati**.
 
 Deciso il 30/11/2026 nel ticket [Riepilogo del piano e conferma](../.scratch/costruzione-percorso-1/issues/10-riepilogo-piano.md) (PRODUCT.md §12, 30/11/2026: percorso 3 prima del pilota).
 
-- **Catena del percorso 3 in parallelo:** specifica, design, architettura, controllo B e piano in sessioni separate, senza codice, mentre si costruisce il percorso 1. Due scadenze:
-  1. **prima della sessione 1.3**, una sessione breve «Cosa chiede il percorso 3 alle fondamenta», con l'elenco delle strade da non chiudere, confermato dall'utente;
+- **Catena del percorso 3 in parallelo:** specifica, design, architettura, controllo B e piano in sessioni separate, senza codice, mentre si costruisce il percorso 1, nella mappa [Percorso 3: le bollette dell'inquilino](../.scratch/percorso-3-bollette/map.md) (aperta il 30/11/2026). Due scadenze:
+  1. **prima della sessione 1.3**, una sessione breve «[Cosa chiede il percorso 3 alle fondamenta](../.scratch/percorso-3-bollette/issues/01-cosa-chiede-alle-fondamenta.md)», con l'elenco delle strade da non chiudere, confermato dall'utente;
   2. **prima della fine del pezzo 17**, il piano del percorso 3 confermato.
 - Una decisione del percorso 3 che cambia un pezzo già finito si porta all'utente come conflitto con una proposta. Se il piano del percorso 3 non è pronto alla fine del percorso 1, la costruzione aspetta.
 - **Tu:** autorizzazione per i campioni di bollette prima di promettere l'automatismo; i pareri che ne nascono (privacy sulla ricezione delle email; avvocato se si ricostruisce un codice di pagamento).
