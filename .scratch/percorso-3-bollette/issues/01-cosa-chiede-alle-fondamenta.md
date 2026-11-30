@@ -36,3 +36,7 @@ Una voce è una **strada da non chiudere**, non qualcosa da costruire ora.
 14. **Memoria del server** (pezzo 0, 1.6). Leggere un QR o un codice da un PDF o da una foto senza servizi esterni consuma memoria. Il pezzo 0 non la misura; qui si registra solo che il tetto di 256/512 MB va rivisto con il percorso 3.
 
 Fuori da questo ticket: come funziona ciascuna voce. Lo decidono la specifica e l'architettura del percorso 3.
+
+## Commenti (Comments)
+
+- **30/11/2026, domanda 1: dove si scrive.** L'utente conferma l'opzione A, consigliata: una sezione nuova di ARCHITECTURE.md, «Cosa chiede il percorso 3 alle fondamenta». La riga 1.3 di docs/PIANO.md avrà solo il link e la riga «Posto per dopo» di «Dati e permessi» rimanderà alla sezione. *Scartata:* docs/PIANO.md, perché porterebbe vincoli tecnici fuori da ARCHITECTURE.md.
