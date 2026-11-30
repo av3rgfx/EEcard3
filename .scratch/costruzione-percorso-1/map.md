@@ -42,7 +42,7 @@ Confermata dall'utente il 27/11/2026 (proposta A). *Scartate:* piano e costruzio
 
 - **Strada di riserva per la verifica delle firme:** se DSS non regge su Scalingo senza costi in più, la riscrittura con le due protezioni (ARCHITECTURE.md). Diventa un ticket solo se lo dice la prima accensione su Scalingo, alla fine delle fondamenta (o la prova locale del pezzo 0).
 - **Drizzle 1.0:** se esce stabile prima del primo pezzo si parte da quella; se esce durante, quando passarci. Dipende dalla ricerca. Il 29/11/2026 il registro npm dava 1.0.0-rc.5 ([velocita-molti-utenti.md](../../docs/ricerca/velocita-molti-utenti.md)).
-- **Il ponte verso il pilota:** il piano finisce con la prima versione provata; ciò che serve dopo (account veri, dominio, pareri, prove su dispositivi veri, ripristino e avvisi) è già in «Cosa resta aperto». Si guarda solo per non chiudere strade.
+- **Il ponte verso il pilota:** *dal 30/11/2026* (PRODUCT.md §12) fra la prima versione del percorso 1 e il pilota c'è il percorso 3, con la sua catena; la seconda accensione su Scalingo slitta dopo (nota nel ticket «Riepilogo del piano e conferma»). Il piano finisce con la prima versione provata; ciò che serve dopo (account veri, dominio, pareri, prove su dispositivi veri, ripristino e avvisi) è già in «Cosa resta aperto». Si guarda solo per non chiudere strade.
 
 ## Fuori dalla destinazione (Out of scope)
 
