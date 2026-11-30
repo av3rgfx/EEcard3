@@ -152,9 +152,25 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ---
 
+## Prossima sessione: bollette nel percorso 1?
+
+Il 30/11/2026, chiudendo «Velocità con molti utenti», l'utente ha detto: «Se fattibile farei le bollette già dal primo percorso, altrimenti va bene così». Le bollette dell'inquilino sono il percorso 3 (PRODUCT.md §12, 19/10/2026, precisato il 24/11/2026) e il piano del percorso 1 è quasi chiuso: si valuta prima questo, perché può aggiungere pezzi al piano. Messaggio:
+
+/wayfinder .scratch/proposte-collaboratore-28-novembre/map.md — ticket «Bollette e utenze: codice per il tabaccaio, utenze gestite da ƎE e «Cambia fornitore»» (.scratch/proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md)
+
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazione, Note, Decisioni finora) e il ticket con i suoi commenti, soprattutto l'ultimo (30/11/2026); poi, solo dove servono, le ricerche chiuse «Utenze attivate dall'agenzia e cambio di fornitore» e «Pagare una bolletta al tabaccaio», PRODUCT.md §12 (righe del 18, 19 e 20/10/2026 sulle bollette e sull'ordine dei percorsi) e la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md) («Decisioni finora»). Leggi a pezzi, non i file interi: la sessione deve restare leggera. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Rivendica il ticket (`Status: claimed`) e lavora solo su quello, con `grilling` e `domain-modeling`; `prototype` per la pagina visiva.
+- **Prima decisione:** se e quanto delle bollette dell'inquilino entra nel percorso 1. Spiegami il conflitto con l'ordine dei percorsi già deciso e proponi una soluzione: almeno restano nel percorso 3; una forma minima nel percorso 1 come pezzo in più alla fine del piano; il percorso 3 subito dopo il percorso 1, prima del pilota. Per ciascuna: cosa si aggiunge, quanti pezzi in più, effetto sul pilota, pareri toccati. Prepara una pagina interattiva e visiva (Artifact privato) con esempi e dati inventati, cosa comporta ogni opzione e la raccomandazione; rispondo in chat. Poi le proposte del ticket (codice per il tabaccaio, utenze gestite da ƎE, «Cambia fornitore»), una alla volta, in parole semplici; le domande semplici fammele direttamente.
+- Niente codice applicativo; nessun account, servizio reale, messaggio o impostazione del repository su GitHub cambiata senza la mia autorizzazione.
+
+Registra le decisioni nel ticket e nella mappa (Decisioni finora), di prodotto in PRODUCT.md §12 con data e motivo; se cambia il percorso 1, annotalo nel ticket «Riepilogo del piano e conferma». Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+
+---
+
 ## Passo 8: piano di costruzione del percorso 1
 
-Il **controllo B è superato il 27/11/2026** (PRODUCT.md §12). La mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md) ha **tutti i ticket di decisione chiusi**: le due ricerche d'inizio; «Come si divide la costruzione»; «Quando un pezzo è finito»; «Strumenti di lavoro»; «Ordine delle tappe»; «Verifiche su Scalingo»; «Servizi esterni finti o veri»; «Prova con i sub-agenti»; dal 30/11/2026 «Velocità con molti utenti» (dati grandi di circa 2.000 case con seme fisso; rosso con i conteggi delle richieste, le letture intere, le chiavi esterne senza indice e il tempo a margine largo; prova di carico a tre gradini con k6 dal computer Arch alla seconda accensione, dopo il permesso di Scalingo chiesto dall'utente almeno due settimane prima). Il succo di ciascuno è nella mappa, «Decisioni finora». Resta il **Riepilogo del piano e conferma**, che chiude la mappa. Messaggio:
+Il **controllo B è superato il 27/11/2026** (PRODUCT.md §12). La mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md) ha **tutti i ticket di decisione chiusi**: le due ricerche d'inizio; «Come si divide la costruzione»; «Quando un pezzo è finito»; «Strumenti di lavoro»; «Ordine delle tappe»; «Verifiche su Scalingo»; «Servizi esterni finti o veri»; «Prova con i sub-agenti»; dal 30/11/2026 «Velocità con molti utenti» (dati grandi di circa 2.000 case con seme fisso; rosso con i conteggi delle richieste, le letture intere, le chiavi esterne senza indice e il tempo a margine largo; prova di carico a tre gradini con k6 dal computer Arch alla seconda accensione, dopo il permesso di Scalingo chiesto dall'utente almeno due settimane prima). Il succo di ciascuno è nella mappa, «Decisioni finora». Resta il **Riepilogo del piano e conferma**, che chiude la mappa: **dopo** il ticket «Bollette e utenze» (sezione qui sopra), perché l'esito può aggiungere pezzi. Messaggio:
 
 /wayfinder .scratch/costruzione-percorso-1/map.md — ticket «Riepilogo del piano e conferma» (.scratch/costruzione-percorso-1/issues/10-riepilogo-piano.md)
 

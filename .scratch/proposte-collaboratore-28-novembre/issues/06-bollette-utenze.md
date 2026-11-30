@@ -20,3 +20,5 @@ Alternative da portare almeno: non aggiungere nulla; la forma minima (per esempi
 ## Risposta (Answer)
 
 ## Commenti (Comments)
+
+- 30/11/2026, indicazione dell'utente a fine sessione del ticket «Velocità con molti utenti» (non ancora una decisione): «Se fattibile farei le bollette già dal primo percorso, altrimenti va bene così». Da valutare per prima in questo ticket: se e quanto delle bollette dell'inquilino può entrare nel **percorso 1**. Conflitto da spiegare con una proposta: l'ordine dei percorsi è deciso (PRODUCT.md §12, 19/10/2026, precisato il 24/11/2026: un percorso intero alla volta, le bollette sono il percorso 3), il controllo B è superato sul percorso 1 e il piano di costruzione è quasi chiuso ([Costruzione del percorso 1: il piano](../../costruzione-percorso-1/map.md)). Opzioni almeno: restano nel percorso 3; una forma minima nel percorso 1 come pezzo in più alla fine del piano; il percorso 3 subito dopo il percorso 1, prima del pilota. Per ciascuna: cosa si aggiunge (schermate, prove, pareri), quanti pezzi in più, effetto sul pilota.
