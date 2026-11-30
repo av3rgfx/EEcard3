@@ -154,24 +154,26 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ## Fatto il 30/11/2026: piano di costruzione confermato
 
-Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione parte dal pezzo 0; la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3. **Da fare a cura dell'utente:** chiedere a ƎE i dati e il metodo di pagamento per l'account Scalingo (sessione 1.6, al più tardi prima del pezzo 11).
+Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione continua con la sessione 1.1 (pezzo 0 fatto il 30/11/2026); la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3. **Da fare a cura dell'utente** (cambiato il 30/11/2026): account Scalingo **di sviluppo** aperto il 30/11/2026 (a tuo nome, pagato da te); resta la verifica in due passaggi sul Gmail e su Scalingo, e niente app né chiavi fino alla sessione 1.6 (ARCHITECTURE.md, «Verifiche su Scalingo»); dal pilota paga ƎE.
 
 ---
 
-## Costruzione: pezzo 0, prove usa e getta
+## Costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova
+
+Fatto il 30/11/2026 il **pezzo 0**: le tre prove usa e getta reggono, esiti in ARCHITECTURE.md, «Esiti del pezzo 0».
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 0: prove usa e getta ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 0).
+Costruzione del percorso 1, sessione 1.1 delle fondamenta: revisione e storie di prova ([docs/PIANO.md](docs/PIANO.md), riga 1.1).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 0; in ARCHITECTURE.md solo «Linguaggio, framework e componenti», «Accesso», «Documento da firmare: aggiornamento ISTAT», «Documenti, foto e ricevute» e in «Verifiche su Scalingo» il punto «Intanto»; dalla ricerca [inizio-costruzione-piattaforma.md](docs/ricerca/inizio-costruzione-piattaforma.md) solo le parti su Better Auth, DSS, Typst e Drizzle. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe da 1.1 a 1.6; in DESIGN.md «Accesso, tessera e situazioni comuni (percorso 1)» e, in «Pacchetto per il controllo B (percorso 1)», il punto «Revisione dell'esperienza durante la costruzione»; solo dove servono «Testi dell'interfaccia», «Interazioni e stati» e «Dati limite e accessibilità»; in ARCHITECTURE.md «Accesso» ed «Esiti del pezzo 0»; in PRODUCT.md §7.1. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Tre prove usa e getta, con soli dati inventati: Better Auth con React Router 8 (passkey per l'operatore, codice per i clienti, «Ferma l'accesso» come punto unico per ogni modo di entrare); DSS che verifica la firma di un PDF inventato; memoria dell'app, di DSS e di Typst in un contenitore con tetto 256 e 512 MB, con veraPDF su una ricevuta inventata.
-- Prima rileggi sulle fonti ufficiali le versioni attuali (React Router, Better Auth, Drizzle 1.0 stabile o no, DSS, Typst), con la data di lettura.
-- Il codice delle prove non entra nel ramo principale: tienilo nello scratchpad della sessione; restano gli esiti, scritti in ARCHITECTURE.md con data. Se una prova non regge, fermati e portami un confronto mirato in parole semplici: decido io.
-- Nessun account, servizio reale o messaggio. Se una prova chiede il mio computer o un servizio, fermati e dimmelo.
+- Nessun codice dell'app in questa sessione. Per le pagine d'accesso delle fondamenta (entrata dei clienti con il codice, prima passkey dell'operatore dall'invito ed entrata con la passkey, «Ferma l'accesso» e «Riapri», messaggi dei limiti): una **scheda di revisione** per ogni compito (passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare, proposte); le proposte come **«prima e dopo»**, una alla volta, con prototipi usa e getta e dati inventati solo se servono.
+- Poi **1–3 storie di prova** in parole semplici con i dati inventati, da farmi approvare; proponi tu dove scriverle, in un posto solo.
+- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Registra in DESIGN.md solo i cambi che confermo, con data e motivo.
+- Nessun account, servizio reale o messaggio.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.1 delle fondamenta, «revisione e storie di prova»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Progetto e controlli»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
