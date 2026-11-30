@@ -154,7 +154,7 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ## Fatto il 30/11/2026: piano di costruzione confermato
 
-Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione parte dal pezzo 0; la mappa del percorso 3 va aperta prima che la costruzione arrivi alla sessione 1.3. **Da fare a cura dell'utente:** chiedere a ƎE i dati e il metodo di pagamento per l'account Scalingo (sessione 1.6, al più tardi prima del pezzo 11).
+Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione parte dal pezzo 0; la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3. **Da fare a cura dell'utente:** chiedere a ƎE i dati e il metodo di pagamento per l'account Scalingo (sessione 1.6, al più tardi prima del pezzo 11).
 
 ---
 
@@ -175,19 +175,20 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.1 dell
 
 ---
 
-## Percorso 3: aprire la mappa (prima della sessione 1.3 delle fondamenta)
+## Percorso 3: «Cosa chiede il percorso 3 alle fondamenta» (prima della sessione 1.3 delle fondamenta)
 
-Messaggio:
+La mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md) è aperta dal 30/11/2026, con la destinazione confermata: specifica, design, architettura, controllo B e piano, scritto come seconda parte di docs/PIANO.md. Il primo ticket ha una scadenza: va chiuso **prima della sessione 1.3** delle fondamenta. Messaggio:
 
-/wayfinder Apri la mappa del percorso 3, le bollette dell'inquilino (chart the map).
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Cosa chiede il percorso 3 alle fondamenta» (.scratch/percorso-3-bollette/issues/01-cosa-chiede-alle-fondamenta.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in PRODUCT.md §5.3, l'inizio di §10 e le due righe di §12 del 30/11/2026 (bollette prima del pilota; bollette e utenze), in [docs/PIANO.md](docs/PIANO.md) la sezione «Il percorso 3 e il ponte verso il pilota», in docs/METODO.md i passi 5–8. Solo dove servono: la risposta del ticket [Bollette e utenze](.scratch/proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md), [docs/ricerca/bollette.md](docs/ricerca/bollette.md), [docs/ricerca/utenze-agenzia.md](docs/ricerca/utenze-agenzia.md) e il ticket aperto «Prova sulle bollette» della mappa del controllo A. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi solo le parti che il ticket cita fra le fonti (PRODUCT.md §10.7, §10.8 e le righe di §12 indicate; in ARCHITECTURE.md «Dati e permessi», «Servizi esterni: email, SMS e ISTAT» e «Documenti, foto e ricevute»; in docs/PIANO.md le righe da 1.3 a 1.6). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Destinazione da confermare con me: specifica, design, architettura, controllo B e piano del percorso 3, con il piano scritto come seconda parte di docs/PIANO.md.
-- Primo ticket, con scadenza **prima della sessione 1.3 delle fondamenta**: «Cosa chiede il percorso 3 alle fondamenta», solo l'elenco delle strade da non chiudere (per esempio lo spazio delle bollette che l'operatore non apre, l'indirizzo che riceve le bollette, i file dell'inquilino), da confermare con me; proponi tu dove scriverlo.
-- Domande in chat, una alla volta, in parole semplici, con la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale o messaggio; prototipi usa e getta solo con dati inventati.
+- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
+- Prima chiedimi dove si scrive l'elenco (proposta del ticket: una sezione nuova di ARCHITECTURE.md, con il link dalla riga 1.3 di docs/PIANO.md); poi le voci dell'elenco di partenza, una alla volta o a piccoli gruppi se sono semplici, togliendo o aggiungendo strade. Solo l'elenco delle strade da non chiudere: come funziona ciascuna lo decidono la specifica e l'architettura del percorso 3.
+- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale o messaggio.
+- Alla conferma scrivi l'elenco dove ho deciso, con data e motivo, chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
-Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa: «Specifica: come arriva una bolletta», dopo la ricerca sull'inoltro), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
@@ -315,7 +316,7 @@ Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push 
 
 ## In alternativa: Prova sulle bollette
 
-Resta libera, richiede fondatori e personale di ƎE volontari e non blocca il design del percorso 1. Messaggio:
+Resta libera, richiede fondatori e personale di ƎE volontari e non blocca il design del percorso 1. Serve alla mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md) prima di promettere l'automatismo: finché non è chiusa, la specifica lo scrive «da confermare con la prova». Messaggio:
 
 /wayfinder .scratch/controllo-a/map.md — ticket «Prova sulle bollette» (.scratch/controllo-a/issues/08-prova-bollette.md)
 
