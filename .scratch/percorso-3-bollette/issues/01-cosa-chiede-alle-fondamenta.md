@@ -1,7 +1,7 @@
 # Cosa chiede il percorso 3 alle fondamenta
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: —
 Scadenza: **prima della sessione 1.3 delle fondamenta** ([docs/PIANO.md](../../../docs/PIANO.md), riga 1.3 e «Il percorso 3 e il ponte verso il pilota»)
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
