@@ -10,14 +10,15 @@ Prevalgono sulle sezioni generiche del template quando sono in conflitto.
 - Rispondere e scrivere i documenti in italiano.
 - Le domande all'utente si fanno in parole semplici: cosa si chiede, perché conta e cosa comporta ogni opzione,
   senza gergo tecnico o legale (richiesta dell'utente, 19/10/2026).
-- Per le decisioni più complesse si prepara una **pagina interattiva** (Artifact privato) molto visiva: la domanda in parole semplici,
-  le opzioni affiancate con esempi concreti e dati inventati, cosa comporta ciascuna e la raccomandazione; si risponde in chat.
-  Le domande semplici e veloci si fanno direttamente. Sempre una decisione alla volta (richiesta dell'utente, 24/11/2026).
+- Le domande si fanno **direttamente in chat**, anche le più complesse: la domanda in parole semplici, le opzioni con un esempio
+  concreto e dati inventati, cosa comporta ciascuna e la raccomandazione. Sempre una decisione alla volta (24/11/2026).
+  **Nessuna pagina interattiva (Artifact) per le domande, salvo richiesta dell'utente** (richiesta dell'utente, 30/11/2026:
+  spesso non la usa e costa lavoro e tempo; sostituisce la regola del 24/11/2026 che la chiedeva per le decisioni complesse).
 - Ordine di lettura: STATUS.md, PRODUCT.md (l'idea completa), docs/STUDIO.md (cosa studiare),
   docs/METODO.md (come procedere). docs/TEMPLATE.md solo se si lavora sul kit.
-- **Fase attuale: studio.** Architettura, stack, design, piano di sviluppo e prima versione non sono decisi.
-  Non scrivere codice applicativo e non scegliere lo stack prima dei passaggi indicati in docs/METODO.md.
-  Sono ammessi i prototipi usa e getta che rispondono a una domanda precisa.
+- **Fase attuale: costruzione del percorso 1** (dal 30/11/2026, piano confermato dall'utente; docs/METODO.md, passo 8).
+  Si costruisce un pezzo per sessione seguendo [docs/PIANO.md](docs/PIANO.md); il codice applicativo è ammesso solo dentro il pezzo in corso.
+  Il percorso 3 è ancora in studio (specifica, design, architettura, controllo B, piano): lì niente codice, solo prototipi usa e getta.
 - **Repository pulito per scelta dell'utente.** PRODUCT.md è la fonte dell'idea. Non consultare né riusare
   repository, codice, design o decisioni tecniche dei tentativi precedenti, salvo richiesta esplicita dell'utente:
   servono soluzioni cercate da capo, che possono essere diverse e migliori.
