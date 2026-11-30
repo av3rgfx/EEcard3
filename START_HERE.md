@@ -125,7 +125,7 @@ Il 24/11/2026 è chiusa la mappa delle proposte del collaboratore, con il ticket
 
 **Da fare a cura dell'utente:** consegnare al collaboratore e all'avvocato il [documento di domande](.scratch/proposte-collaboratore-4-novembre/domande-vendita-collaboratore-avvocato.md); l'aggiornamento in cima dice quali domande servono subito. Le risposte si portano in una sessione nuova, con il messaggio «Quando arrivano le risposte del collaboratore o dell'avvocato» qui sotto.
 
-Il 24 e il 25/11/2026 è chiuso il ticket «Rete ƎE e chi vende nel percorso 1» della mappa del design ([DESIGN.md](DESIGN.md), «Rete ƎE (percorso 1)»): una riga in ogni casa, «Professionisti per vendere o comprare»; l'elenco in una pagina sola, con «Non c'è il mestiere che ti serve?» in fondo; i testi su come sono scelti in fondo; nessuna prima persona; con la rete spenta nessuna riga e «Chiama ƎE» che lo dice; per l'operatore la rete sta dentro «Persone» e il controllo annuale è una voce in coda. Prova aggiornata: https://claude.ai/artifact/N9ihQ28meZHa9cQQ98WUGm. **Regola nuova** (AGENTS.md, 24/11/2026): per le decisioni complesse una pagina interattiva e visiva con esempi; per quelle semplici una domanda diretta.
+Il 24 e il 25/11/2026 è chiuso il ticket «Rete ƎE e chi vende nel percorso 1» della mappa del design ([DESIGN.md](DESIGN.md), «Rete ƎE (percorso 1)»): una riga in ogni casa, «Professionisti per vendere o comprare»; l'elenco in una pagina sola, con «Non c'è il mestiere che ti serve?» in fondo; i testi su come sono scelti in fondo; nessuna prima persona; con la rete spenta nessuna riga e «Chiama ƎE» che lo dice; per l'operatore la rete sta dentro «Persone» e il controllo annuale è una voce in coda. Prova aggiornata: https://claude.ai/artifact/N9ihQ28meZHa9cQQ98WUGm. **Regola nuova** (AGENTS.md, 24/11/2026, sostituita il 30/11/2026: ora domande in chat, pagina solo su richiesta): per le decisioni complesse una pagina interattiva e visiva con esempi; per quelle semplici una domanda diretta.
 
 Il 25 e il 26/11/2026 è chiuso il ticket «Colore della tessera fisica di chi possiede una casa» ([DESIGN.md](DESIGN.md), «Tessera fisica di chi possiede una casa (percorso 1)»): le due tessere fisiche sono **alla pari**, la verde dice «possiede una casa» ma nessuna ha qualcosa in più; **verde bosco** con lamina rame per chi possiede, arancione con lamina arancione per l'inquilino, tutte e due opache con la lamina lucida. I colori della lavagna del collaboratore non si usano, con il motivo in DESIGN.md. Ricerca: [docs/ricerca/tessera-status.md](docs/ricerca/tessera-status.md). La richiesta di preventivo delle tessere ora comprende i due modelli.
 
@@ -145,32 +145,49 @@ Leggi AGENTS.md, STATUS.md, la mappa del design (Destinazione, Note, Decisioni f
 
 - Rivendica il ticket (`Status: claimed`) e lavora solo su quello, con le skill `prototype`, `grilling` e `domain-modeling`; `ux-writing` per i testi della cartellina e dell'operatore.
 - Le decisioni registrate sono già prese: tessere alla pari, verde bosco e arancione, nessun vantaggio legato alla tessera, consegna solo in agenzia nel pilota. I testi stampati restano bozze fino al parere legale e a quello sul nome.
-- Portami una decisione alla volta, in parole semplici, con una raccomandazione motivata e le conseguenze delle alternative. Per le decisioni complesse fai una pagina interattiva e visiva (cartellina, consegna al banco, per chi possiede e per l'inquilino, in chiaro e scuro); per quelle semplici chiedimelo in chat. Solo dati inventati. Non simulare le mie risposte.
+- Portami una decisione alla volta, in parole semplici, con una raccomandazione motivata e le conseguenze delle alternative. Domande in chat, anche le complesse, con un esempio concreto; nessuna pagina interattiva salvo che la chieda io (AGENTS.md, 30/11/2026); per quelle semplici chiedimelo in chat. Solo dati inventati. Non simulare le mie risposte.
 - Non svolgere il controllo B e non scrivere codice applicativo; nessun contatto con persone, fornitori o servizi reali.
 
 Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione resta nel ticket. Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
-## Fatto il 30/11/2026: bollette e utenze
+## Fatto il 30/11/2026: piano di costruzione confermato
 
-Chiuso il ticket «Bollette e utenze» (PRODUCT.md §12, 30/11/2026): il **percorso 3 (bollette dell'inquilino) si costruisce subito dopo il percorso 1, prima del pilota**; i 17 pezzi del percorso 1 non cambiano, la seconda accensione su Scalingo slitta dopo il percorso 3. Tabaccaio, utenze e «Cambia fornitore» entrano nel percorso 3. **Prossima sessione:** il messaggio «Passo 8» qui sotto; il riepilogo deve dire come si passa dal percorso 1 al percorso 3 prima del pilota (nota del 30/11/2026 nel ticket).
+Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione parte dal pezzo 0; la mappa del percorso 3 va aperta prima che la costruzione arrivi alla sessione 1.3.
 
 ---
 
-## Passo 8: piano di costruzione del percorso 1
+## Costruzione: pezzo 0, prove usa e getta
 
-Il **controllo B è superato il 27/11/2026** (PRODUCT.md §12). La mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md) ha **tutti i ticket di decisione chiusi**: le due ricerche d'inizio; «Come si divide la costruzione»; «Quando un pezzo è finito»; «Strumenti di lavoro»; «Ordine delle tappe»; «Verifiche su Scalingo»; «Servizi esterni finti o veri»; «Prova con i sub-agenti»; dal 30/11/2026 «Velocità con molti utenti» (dati grandi di circa 2.000 case con seme fisso; rosso con i conteggi delle richieste, le letture intere, le chiavi esterne senza indice e il tempo a margine largo; prova di carico a tre gradini con k6 dal computer Arch alla seconda accensione, dopo il permesso di Scalingo chiesto dall'utente almeno due settimane prima). Il succo di ciascuno è nella mappa, «Decisioni finora». Resta il **Riepilogo del piano e conferma**, che chiude la mappa: **dopo** il ticket «Bollette e utenze» (sezione qui sopra), perché l'esito può aggiungere pezzi. Messaggio:
+Messaggio:
 
-/wayfinder .scratch/costruzione-percorso-1/map.md — ticket «Riepilogo del piano e conferma» (.scratch/costruzione-percorso-1/issues/10-riepilogo-piano.md)
+Costruzione del percorso 1, pezzo 0: prove usa e getta ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 0).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazione, Note, Decisioni finora, Non ancora specificato) e il ticket con i suoi commenti, soprattutto l'ultimo (30/11/2026: il percorso 3 prima del pilota); poi, solo dove servono, la risposta dei ticket chiusi e in ARCHITECTURE.md le sezioni dal 27/11/2026 in poi («Precisazioni del controllo B», «Strumenti di lavoro», «Verifiche su Scalingo», «Servizi esterni durante la costruzione», «Velocità con molti utenti»). Leggi a pezzi, non i file interi: la sessione deve restare leggera. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 0; in ARCHITECTURE.md solo «Linguaggio, framework e componenti», «Accesso», «Documento da firmare: aggiornamento ISTAT», «Documenti, foto e ricevute» e in «Verifiche su Scalingo» il punto «Intanto»; dalla ricerca [inizio-costruzione-piattaforma.md](docs/ricerca/inizio-costruzione-piattaforma.md) solo le parti su Better Auth, DSS, Typst e Drizzle. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Rivendica il ticket (`Status: claimed`) e lavora solo su quello, con `grilling` e `domain-modeling`; `prototype` per la pagina del piano.
-- Prepara il piano completo pezzo per pezzo (cosa si costruisce, cosa prova, quali verifiche lo precedono, dove serve la mia autorizzazione per un account, un servizio o un messaggio, OCR alla fine) in una pagina interattiva e visiva (Artifact privato), con la raccomandazione su dove scriverlo perché resti un fatto in un posto solo; rispondo in chat. Una decisione alla volta, in parole semplici; le domande semplici fammele direttamente.
-- Niente codice applicativo finché non confermo il piano; nessun account, servizio reale, messaggio o impostazione del repository su GitHub cambiata senza la mia autorizzazione.
+- Tre prove usa e getta, con soli dati inventati: Better Auth con React Router 8 (passkey per l'operatore, codice per i clienti, «Ferma l'accesso» come punto unico per ogni modo di entrare); DSS che verifica la firma di un PDF inventato; memoria dell'app, di DSS e di Typst in un contenitore con tetto 256 e 512 MB, con veraPDF su una ricevuta inventata.
+- Prima rileggi sulle fonti ufficiali le versioni attuali (React Router, Better Auth, Drizzle 1.0 stabile o no, DSS, Typst), con la data di lettura.
+- Il codice delle prove non entra nel ramo principale: tienilo nello scratchpad della sessione; restano gli esiti, scritti in ARCHITECTURE.md con data. Se una prova non regge, fermati e portami un confronto mirato in parole semplici: decido io.
+- Nessun account, servizio reale o messaggio. Se una prova chiede il mio computer o un servizio, fermati e dimmelo.
 
-Registra le decisioni nel ticket e nella mappa (Decisioni finora); chiudi la mappa solo dopo la mia conferma. Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.1 delle fondamenta, «revisione e storie di prova»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+
+---
+
+## Percorso 3: aprire la mappa (prima della sessione 1.3 delle fondamenta)
+
+Messaggio:
+
+/wayfinder Apri la mappa del percorso 3, le bollette dell'inquilino (chart the map).
+
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in PRODUCT.md §5.3, l'inizio di §10 e le due righe di §12 del 30/11/2026 (bollette prima del pilota; bollette e utenze), in [docs/PIANO.md](docs/PIANO.md) la sezione «Il percorso 3 e il ponte verso il pilota», in docs/METODO.md i passi 5–8. Solo dove servono: la risposta del ticket [Bollette e utenze](.scratch/proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md), [docs/ricerca/bollette.md](docs/ricerca/bollette.md), [docs/ricerca/utenze-agenzia.md](docs/ricerca/utenze-agenzia.md) e il ticket aperto «Prova sulle bollette» della mappa del controllo A. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Destinazione da confermare con me: specifica, design, architettura, controllo B e piano del percorso 3, con il piano scritto come seconda parte di docs/PIANO.md.
+- Primo ticket, con scadenza **prima della sessione 1.3 delle fondamenta**: «Cosa chiede il percorso 3 alle fondamenta», solo l'elenco delle strade da non chiudere (per esempio lo spazio delle bollette che l'operatore non apre, l'indirizzo che riceve le bollette, i file dell'inquilino), da confermare con me; proponi tu dove scriverlo.
+- Domande in chat, una alla volta, in parole semplici, con la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale o messaggio; prototipi usa e getta solo con dati inventati.
+
+Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
@@ -183,7 +200,7 @@ Il 29/11/2026 sono fatte e chiuse le **quattro ricerche** della mappa [Proposte 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa (Destinazione, Note, Decisioni finora) e il ticket; la restituzione della conversazione solo nei punti 10–13; in PRODUCT.md solo le voci che il ticket cita. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Rivendica il ticket (`Status: claimed`) e lavora solo su quello, con `grilling`, `domain-modeling` e `ux-strategy`. Per ogni proposta: il bisogno vero e di chi è, cosa è già deciso, poche alternative reali (non aggiungere nulla, una forma minima, la proposta migliorata, una soluzione diversa e migliore), la raccomandazione e l'esito proposto.
-- Una decisione alla volta, in parole semplici, con la raccomandazione. Per la scelta più complessa prepara una pagina interattiva e visiva (Artifact privato) con esempi concreti, dati inventati, cosa comporta ogni opzione e la raccomandazione; rispondo in chat. Le domande semplici fammele direttamente.
+- Una decisione alla volta, in parole semplici, con la raccomandazione. Domande in chat, anche le più complesse, con esempi concreti e dati inventati; nessuna pagina interattiva salvo che la chieda io (AGENTS.md, 30/11/2026).
 - Se un esito tocca il percorso 1, dimmelo prima: riapre il controllo B. Nessun account, contatto o messaggio; niente codice applicativo.
 
 Registra un commento nel ticket «Prezzo e condizioni dell'adesione», le decisioni nel ticket e nella mappa (Decisioni finora) e, se cambia una decisione, PRODUCT.md §12 con data e motivo. Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.

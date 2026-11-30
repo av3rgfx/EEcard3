@@ -1,7 +1,7 @@
 # Riepilogo del piano e conferma
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 04, 05, 06, 07, 08, 09, 11
 Mappa: [Costruzione del percorso 1: il piano](../map.md)
 
@@ -10,6 +10,17 @@ Mappa: [Costruzione del percorso 1: il piano](../map.md)
 Con tutti i ticket chiusi: il piano completo, pezzo per pezzo (cosa si costruisce, cosa prova, quali verifiche lo precedono, dove serve l'autorizzazione dell'utente, OCR alla fine), mostrato all'utente in una pagina e confermato. Da decidere anche **dove si scrive il piano** perché resti un fatto in un posto solo (per esempio un file `piano.md` in questa cartella, citato da STATUS.md, oppure una sezione di ARCHITECTURE.md) e il messaggio per la prima sessione di costruzione in START_HERE.md.
 
 ## Risposta (Answer)
+
+Confermata dall'utente il 30/11/2026: tre domande una alla volta, tutte sull'opzione consigliata. Pagina del piano con la domanda 1: https://claude.ai/artifact/WcGESuyfH7o8S78iWYNyCC (privata, solo dati inventati); dalla domanda 2 le domande si fanno in chat (regola nuova dell'utente, AGENTS.md).
+
+1. **Il piano** è [docs/PIANO.md](../../../docs/PIANO.md): regole di ogni pezzo, pezzo 0, fondamenta in sei sessioni (la sesta è l'accensione su Scalingo), pezzi 2–17, prova completa, poi il percorso 3 e il ponte verso il pilota. Per ogni pezzo: cosa si costruisce, cosa prova, cosa lo precede, dove serve l'utente; OCR alla fine di ogni sessione.
+2. **Percorso 3 in parallelo con due scadenze** (domanda 1): la catena (specifica, design, architettura, controllo B, piano) in sessioni separate senza codice; prima della sessione 1.3 delle fondamenta la sessione breve «Cosa chiede il percorso 3 alle fondamenta»; prima della fine del pezzo 17 il piano del percorso 3 confermato; costruzione del percorso 3 dopo la prova completa del percorso 1; seconda accensione su Scalingo dopo il percorso 3. *Scartate:* tutta prima; tutta dopo.
+3. **Dove si scrive** (domanda 2): `docs/PIANO.md`, unico posto; il percorso 3 vi entra come seconda parte; l'avanzamento solo in STATUS.md. *Scartate:* `piano.md` nella cartella della mappa; una sezione di ARCHITECTURE.md.
+4. **Tre collocazioni dell'agente confermate** (domanda 3): stati comuni e testo della pagina d'errore nella sessione 1.5; Typst con veraPDF e Web Share nel pezzo 5; testi di email e SMS «in attesa del parere» dal pezzo 13.
+5. **Fase del progetto:** AGENTS.md passa da «studio» a «costruzione del percorso 1». START_HERE.md ha due messaggi: pezzo 0 e mappa del percorso 3.
+6. I due punti rimasti nella nebbia della mappa passano nel piano: Drizzle 1.0 (pezzo 0) e la strada di riserva per DSS (sessione 1.6).
+
+Nessuna scelta tecnica nuova in ARCHITECTURE.md e nessuna di prodotto in PRODUCT.md §12: ordine e momenti sono il piano. Nessun termine nuovo in GLOSSARY.md.
 
 ## Commenti (Comments)
 
@@ -30,3 +41,4 @@ Con tutti i ticket chiusi: il piano completo, pezzo per pezzo (cosa si costruisc
 - 30/11/2026, **domanda 1, catena del percorso 3: B, in parallelo con due scadenze** (scelta dell'utente, sulla raccomandazione). La costruzione del percorso 1 comincia subito dopo la conferma del piano; la catena del percorso 3 (specifica, design, architettura, controllo B, piano) si fa in sessioni separate, senza codice, quando l'utente ha tempo. Scadenze: (1) **prima della sessione 3 delle fondamenta**, una sessione breve «Cosa chiede il percorso 3 alle fondamenta» con l'elenco delle strade da non chiudere (per esempio lo spazio delle bollette che l'operatore non apre, l'indirizzo che riceve le bollette, i file dell'inquilino), confermato dall'utente; (2) **prima della fine del pezzo 17**, il piano del percorso 3 confermato, così dopo la prova completa del percorso 1 si costruisce subito il percorso 3. Se una decisione del percorso 3 cambia un pezzo già finito si porta all'utente come conflitto con una proposta; se il piano del percorso 3 non è pronto alla fine del percorso 1, la costruzione aspetta e non si riempie con altro. *Scartate:* A, tutta prima (la costruzione parte più tardi, decisioni che invecchiano prima di essere usate); C, tutta dopo (costruzione ferma per tutta la catena, rischio più alto di rifare guardiano e dati delle fondamenta).
 - 30/11/2026, **regola nuova dell'utente** (AGENTS.md): d'ora in poi niente pagina interattiva per le domande, salvo richiesta; si chiede in chat. Le domande 2 e 3 di questo ticket si fanno in chat.
 - 30/11/2026, **domanda 2, dove si scrive il piano: A, un file nuovo [docs/PIANO.md](../../../docs/PIANO.md)** «Piano di costruzione fino al pilota» (scelta dell'utente, sulla raccomandazione), con i pezzi e i rimandi ai ticket e ad ARCHITECTURE.md senza ripeterli; il piano del percorso 3 vi entra come seconda parte; l'avanzamento solo in STATUS.md. *Scartate:* B, `piano.md` nella cartella della mappa (cartella di lavoro che si chiude, due piani); C, una sezione di ARCHITECTURE.md (mescola cosa si usa e in che ordine si costruisce). Bozza scritta, in attesa della domanda 3 (conferma).
+- 30/11/2026, **domanda 3, conferma del piano:** sì dell'utente, con le tre collocazioni dell'agente. Ticket chiuso e mappa chiusa.
