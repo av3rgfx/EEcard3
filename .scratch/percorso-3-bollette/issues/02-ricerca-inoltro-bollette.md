@@ -1,7 +1,7 @@
 # Ricerca: inoltrare le bollette dalle caselle email più usate
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: —
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -20,3 +20,14 @@ Caselle: Gmail, Outlook.com (Hotmail, Live), Libero, Virgilio, iCloud Mail, Yaho
 Serve alla specifica di [Come arriva una bolletta](03-specifica-arrivo.md) e all'aiuto al banco. Non serve al ticket [Cosa chiede il percorso 3 alle fondamenta](01-cosa-chiede-alle-fondamenta.md).
 
 Vincoli: solo lettura di pagine pubbliche; nessun account creato, nessuna email inviata, nessun servizio provato. Risultati in `docs/ricerca/inoltro-bollette.md`, con la data di lettura e il link a ogni fonte primaria, e la distinzione fra fonte, inferenza e da verificare (come in [docs/ricerca/bollette.md](../../../docs/ricerca/bollette.md), che ha già un cenno su Gmail).
+
+## Risposta (Answer)
+
+Chiusa il 30/11/2026. Ricerca in [docs/ricerca/inoltro-bollette.md](../../../docs/ricerca/inoltro-bollette.md), su pagine pubbliche lette lo stesso giorno, senza account né prove. In breve:
+
+- **Il piano regge su Gmail, Outlook.com, iCloud Mail e TIM Mail.** Inoltrano in automatico solo le email di certi mittenti, con un filtro o una regola.
+- **Non regge su Libero, Virgilio e Yahoo.** I filtri spostano o scartano soltanto. L'inoltro verso un indirizzo esterno c'è solo con l'abbonamento a pagamento e manda **tutta** la posta. Per queste caselle serve un'altra strada, da decidere nel ticket [Specifica: come arriva una bolletta](03-specifica-arrivo.md): inoltro a mano, caricamento del PDF o indirizzo per le bollette dato come recapito al fornitore.
+- **Conferma della destinazione.** Gmail e Yahoo mandano un messaggio di verifica all'indirizzo per le bollette, e la piattaforma deve mostrarlo all'inquilino. Outlook.com chiede invece la verifica in due passaggi del titolare.
+- **Computer più che telefono.** Le guide ufficiali descrivono quasi tutte la procedura dal browser del computer; nell'app Outlook le regole non si raggiungono. Al banco l'inquilino entra da sé nella sua casella, senza dare la password all'operatore.
+- **Il mittente non basta a riconoscere il fornitore.** L'inoltro di solito fa fallire il controllo SPF, e DKIM regge solo se il messaggio non cambia. Con «Inoltra» di Outlook.com il messaggio sembra mandato dall'inquilino. Il fornitore lo conferma la persona, come già deciso per importo e scadenza.
+- **Da verificare:** se mittente originale e PDF arrivano intatti. Si può provare solo su caselle di prova con dati inventati, e serve l'autorizzazione dell'utente.

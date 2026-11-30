@@ -13,6 +13,7 @@ Già deciso (PRODUCT.md §12, 19/10/2026, e le due righe del 30/11/2026): indiri
 
 Da decidere, almeno:
 - l'aiuto all'inoltro: chi lo fa e dove, sui fatti della [ricerca sull'inoltro](02-ricerca-inoltro-bollette.md), senza che l'operatore veda lo spazio;
+- la strada per chi ha **Libero, Virgilio o Yahoo**, dove l'inoltro dei soli fornitori scelti non si può fare (ricerca sull'inoltro); come l'inquilino vede il messaggio di conferma di Gmail e Yahoo; l'aiuto che si fa dal computer e al banco senza la password della casella;
 - le email che non sono bollette (pubblicità, conferme dell'inoltro, link all'area clienti senza PDF), i doppioni (la stessa bolletta inoltrata due volte, o anche fotografata) e le email da mittenti sconosciuti;
 - la bolletta senza QR o letta male: cosa propone la piattaforma e cosa scrive a mano l'inquilino;
 - la bolletta che arriva per una casa diversa o per un altro intestatario;

@@ -25,6 +25,8 @@ Confermata dall'utente il 30/11/2026 (opzione A, una mappa sola per tutta la cat
 
 <!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
 
+- [Ricerca: inoltrare le bollette dalle caselle email più usate](issues/02-ricerca-inoltro-bollette.md): l'inoltro dei soli fornitori scelti si fa su Gmail, Outlook.com, iCloud e TIM; non su Libero, Virgilio e Yahoo (solo a pagamento e di tutta la posta). Gmail e Yahoo chiedono di confermare l'indirizzo; si fa quasi sempre dal computer; il mittente inoltrato non prova il fornitore.
+
 ## Non ancora specificato (Not yet specified)
 
 - **Design del percorso 3.** Schermate dello spazio delle bollette nella direzione «Terracotta», la bolletta nella home dell'inquilino, la pagina per il tabaccaio come variante della pagina della bolletta, l'aiuto all'inoltro, i documenti pronti; testi, dati limite, accessibilità e un pacchetto per il controllo B, come per il percorso 1. Si specifica dopo il [Riepilogo della specifica del percorso 3 e conferma](issues/08-riepilogo-specifica.md).
