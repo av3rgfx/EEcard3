@@ -1,0 +1,230 @@
+<title>Bollette nel percorso 1?</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: una domanda in alto, tre opzioni affiancate da scegliere; sotto, per l'opzione scelta, il telefono dell'inquilino accanto alla striscia dei pezzi e ai dettagli. */
+:root{
+  --bg:#efedea; --panel:#ffffff; --line:#ece7e2; --fg:#1b1714; --fg2:#5d554e;
+  --accent:#c4460f; --accent-fg:#ffffff; --accent-text:#b8410e; --tint:#fdf0e9;
+  --ok:#2f6b3a; --ok-bg:#e7f2e8; --warn:#8a5a00; --warn-bg:#fbf1dc; --no:#9b2c2c; --no-bg:#f8e6e6;
+  --phone:#1b1714; --screen:#faf9f7;
+  --font:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a0a0a; --panel:#141414; --line:#2a2a2a; --fg:#f4f4f4; --fg2:#b3b3b3;
+  --accent:#ff7a45; --accent-fg:#140a05; --accent-text:#ff8a57; --tint:#24160f;
+  --ok:#8fd19a; --ok-bg:#15261a; --warn:#f2c46b; --warn-bg:#2a2112; --no:#f0a0a0; --no-bg:#2c1616;
+  --phone:#2a2a2a; --screen:#1b1b1b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a0a0a; --panel:#141414; --line:#2a2a2a; --fg:#f4f4f4; --fg2:#b3b3b3;
+  --accent:#ff7a45; --accent-fg:#140a05; --accent-text:#ff8a57; --tint:#24160f;
+  --ok:#8fd19a; --ok-bg:#15261a; --warn:#f2c46b; --warn-bg:#2a2112; --no:#f0a0a0; --no-bg:#2c1616;
+  --phone:#2a2a2a; --screen:#1b1b1b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1080px;margin:0 auto;display:grid;gap:28px}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:clamp(1.6rem,4vw,2.3rem);font-weight:800;letter-spacing:-.01em}
+h2{font-size:1.25rem;font-weight:800}
+h3{font-size:1rem;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text)}
+.lead{color:var(--fg2);max-width:70ch}
+.head{display:grid;gap:10px}
+.conflict{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:14px}
+.conflict-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.fact{display:grid;gap:4px;min-width:0}
+.fact b{font-size:.95rem}
+.fact span{color:var(--fg2);font-size:.92rem}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.opt{all:unset;cursor:pointer;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:8px;align-content:start;min-width:0}
+.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--tint)}
+.opt .letter{font-weight:800;font-size:.85rem;color:var(--accent-text)}
+.opt .title{font-weight:800;font-size:1.08rem}
+.opt .sum{color:var(--fg2);font-size:.92rem}
+.badge{justify-self:start;font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--accent);color:var(--accent-fg)}
+.stats{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font-size:.78rem;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--fg2);font-variant-numeric:tabular-nums}
+.detail{display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start}
+@media (max-width:820px){.detail{grid-template-columns:1fr}}
+.phone{justify-self:center;width:280px;max-width:100%;background:var(--phone);border-radius:36px;padding:12px}
+.screen{background:var(--screen);border-radius:26px;padding:16px 14px 18px;min-height:500px;display:grid;gap:10px;align-content:start;font-size:.85rem}
+.screen .top{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.screen .who{color:var(--fg2);font-size:.75rem;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:3px}
+.card .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.amt{font-weight:800;font-variant-numeric:tabular-nums}
+.muted{color:var(--fg2);font-size:.75rem}
+.tag{font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:999px}
+.t-ok{background:var(--ok-bg);color:var(--ok)} .t-warn{background:var(--warn-bg);color:var(--warn)} .t-acc{background:var(--tint);color:var(--accent-text)}
+.btn{background:var(--accent);color:var(--accent-fg);border-radius:10px;padding:9px;text-align:center;font-weight:700}
+.ghost{border:1.5px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--fg2)}
+.sec{font-weight:800;font-size:.8rem;margin-top:4px}
+.side{display:grid;gap:18px;min-width:0}
+.strip-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px}
+.strip{display:flex;flex-wrap:wrap;gap:4px}
+.pz{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:.72rem;font-weight:700;background:var(--bg);color:var(--fg2);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.pz.f{width:auto;padding:0 8px}
+.pz.new{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.pz.pilot{width:auto;padding:0 10px;background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.legend{font-size:.82rem;color:var(--fg2)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:8px;align-content:start;min-width:0}
+.box ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:.92rem}
+.box.good h3{color:var(--ok)} .box.bad h3{color:var(--no)}
+.rec{background:var(--tint);border:2px solid var(--accent);border-radius:14px;padding:20px;display:grid;gap:10px}
+.rec ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.answer{font-weight:700}
+.note{font-size:.82rem;color:var(--fg2)}
+@media (prefers-reduced-motion:no-preference){.opt{transition:border-color .15s,background .15s}}
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <span class="eyebrow">Decisione 1 di 4 · Bollette e utenze · dati inventati</span>
+    <h1>Le bollette dell'inquilino entrano già nel percorso 1?</h1>
+    <p class="lead">Hai scritto: «se fattibile farei le bollette già dal primo percorso, altrimenti va bene così». Qui sotto ci sono tre strade, con quello che vedrebbe Luca, l'inquilino inventato, nei primi mesi del pilota.</p>
+  </header>
+
+  <section class="conflict" aria-labelledby="c-h">
+    <h2 id="c-h">Il conflitto con quello che è già deciso</h2>
+    <div class="conflict-row">
+      <div class="fact"><b>L'ordine dei percorsi</b><span>Il 19/10 hai deciso: un percorso intero alla volta. 1 attivazione e canone, 2 richiesta d'aiuto, 3 bollette, 4 report annuale. I percorsi 2, 3 e 4 arrivano durante il pilota.</span></div>
+      <div class="fact"><b>Il piano del percorso 1 è quasi chiuso</b><span>17 pezzi dopo le prove iniziali, controllo B superato. Manca solo il «Riepilogo del piano e conferma». Le bollette non ci sono: all'attivazione dell'inquilino c'è solo il posto vuoto.</span></div>
+      <div class="fact"><b>Il percorso 3 completo è grande</b><span>Indirizzo per le bollette che riceve email, lettura del QR, schermata per il tabaccaio, protezione forte dello spazio, prova su bollette vere prima di promettere l'automatismo.</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="o-h" style="display:grid;gap:12px">
+    <h2 id="o-h">Scegli una strada per vederla</h2>
+    <div class="opts" role="group" aria-label="Le tre strade">
+      <button class="opt" id="opt-A" data-k="A" aria-pressed="false">
+        <span class="letter">A</span>
+        <span class="title">Restano nel percorso 3</span>
+        <span class="sum">Come deciso. Nel pilota le bollette arrivano dopo la richiesta d'aiuto.</span>
+        <span class="stats"><span class="chip">+0 pezzi</span><span class="chip">pilota invariato</span><span class="chip">nessun parere nuovo</span></span>
+      </button>
+      <button class="opt" id="opt-B" data-k="B" aria-pressed="true">
+        <span class="badge">Consigliata</span>
+        <span class="letter">B</span>
+        <span class="title">Una forma piccola nel percorso 1</span>
+        <span class="sum">Archivio e promemoria delle bollette, come pezzo 18 alla fine del piano. Il resto resta nel percorso 3.</span>
+        <span class="stats"><span class="chip">+1 pezzo</span><span class="chip">pilota circa +5%</span><span class="chip">nessun parere nuovo</span></span>
+      </button>
+      <button class="opt" id="opt-C" data-k="C" aria-pressed="false">
+        <span class="letter">C</span>
+        <span class="title">Tutto il percorso 3 prima del pilota</span>
+        <span class="sum">Si costruisce il percorso 3 intero subito dopo il percorso 1, prima della richiesta d'aiuto.</span>
+        <span class="stats"><span class="chip">+4–6 pezzi (stima)</span><span class="chip">pilota rinviato di mesi</span><span class="chip">pareri nuovi</span></span>
+      </button>
+    </div>
+  </section>
+
+  <section class="detail" aria-live="polite">
+    <div>
+      <div class="phone" aria-label="Telefono di Luca, esempio inventato"><div class="screen" id="screen"></div></div>
+      <p class="note" style="text-align:center;margin-top:8px">Luca, inquilino inventato, febbraio 2027</p>
+    </div>
+    <div class="side">
+      <div class="strip-box">
+        <h3>Il piano di costruzione con questa strada</h3>
+        <div class="strip" id="strip"></div>
+        <p class="legend" id="legend"></p>
+      </div>
+      <div class="cols" id="cols"></div>
+    </div>
+  </section>
+
+  <section class="rec" aria-labelledby="r-h">
+    <span class="eyebrow">La mia raccomandazione</span>
+    <h2 id="r-h">B: una forma piccola, archivio e promemoria, come pezzo 18</h2>
+    <ul>
+      <li>È la versione «fattibile» della tua indicazione: un pezzo in più su 18, senza account, servizi o pareri nuovi.</li>
+      <li>Dà a Luca un motivo per aprire Connetto ogni mese fin dal primo giorno. Era il motivo delle bollette nella decisione del 18/10, da cui dipende anche la trasparenza dell'affitto per il proprietario.</li>
+      <li>Il pilota ci dirà se gli inquilini le usano davvero. Con quei numeri si decide quanto vale la parte costosa del percorso 3 (indirizzo che riceve le email, lettura del QR).</li>
+      <li>Le tre proposte del collaboratore (codice per il tabaccaio, utenze gestite da ƎE, «Cambia fornitore») si decidono dopo, una alla volta, con questa scelta già fatta.</li>
+    </ul>
+    <p class="answer">Rispondi in chat con A, B o C. Va bene anche «B, ma…» con quello che vuoi cambiare.</p>
+    <p class="note">Le stime dei pezzi della strada C sono dell'agente, non misurate. I pezzi del piano sono quelli confermati il 28/11/2026.</p>
+  </section>
+</div>
+
+<script>
+const PEZZI = 17;
+const data = {
+  A:{
+    screen:`<div class="top">Connetto <span class="who">Luca · Via dei Tigli 8</span></div>
+      <div class="card"><div class="row"><b>Canone di febbraio</b><span class="tag t-ok">Pagato</span></div><div class="row"><span class="muted">Pagato in agenzia il 3/2</span><span class="amt">650,00 €</span></div></div>
+      <div class="card"><div class="row"><b>Ricevuta n. 27/2027</b><span class="tag t-acc">PDF</span></div><span class="muted">Scaricabile quando vuoi</span></div>
+      <div class="sec">Le mie bollette</div>
+      <div class="ghost">In arrivo più avanti nel pilota.<br>Lo spazio è già tuo e solo tuo.</div>
+      <div class="sec">Documenti</div>
+      <div class="card"><div class="row"><b>Contratto di locazione</b><span class="tag t-acc">PDF</span></div></div>`,
+    strip:{extra:0,label:''},
+    legend:'Fondamenta e 17 pezzi, poi il pilota. Le bollette arrivano col percorso 3, dopo la richiesta d\'aiuto.',
+    cols:[
+      ['Cosa si aggiunge','',['Niente. Il foglio dell\'adesione di Luca nomina lo spazio delle bollette, che nell\'app compare «in arrivo».']],
+      ['Effetto sul pilota','',['Parte quando previsto.','Nei primi mesi Luca apre Connetto soprattutto per canone e ricevute.']],
+      ['Pareri toccati','',['Nessuno nuovo.']],
+      ['A favore','good',['Nessun ritardo, piano già confermato.','Le bollette arrivano intere, con indirizzo e QR, in una volta sola.']],
+      ['Contro','bad',['L\'inquilino ha poco da fare nell\'app all\'inizio.','La tua indicazione resta inascoltata anche se una parte era fattibile.']]
+    ]
+  },
+  B:{
+    screen:`<div class="top">Connetto <span class="who">Luca · Via dei Tigli 8</span></div>
+      <div class="card"><div class="row"><b>Canone di febbraio</b><span class="tag t-ok">Pagato</span></div><div class="row"><span class="muted">Pagato in agenzia il 3/2</span><span class="amt">650,00 €</span></div></div>
+      <div class="sec">Le mie bollette <span class="muted">· le vedi solo tu</span></div>
+      <div class="card"><div class="row"><b>Luce · Energia Alfa</b><span class="tag t-warn">Scade il 16/2</span></div><div class="row"><span class="muted">Promemoria per email il 13/2</span><span class="amt">78,40 €</span></div></div>
+      <div class="card"><div class="row"><b>Gas · Metano Beta</b><span class="tag t-acc">Domiciliata</span></div><div class="row"><span class="muted">Addebito in conto il 20/2</span><span class="amt">112,15 €</span></div></div>
+      <div class="card"><div class="row"><b>Rifiuti · Comune</b><span class="tag t-ok">Pagata</span></div><div class="row"><span class="muted">Ricevuta fotografata il 2/2</span><span class="amt">96,00 €</span></div></div>
+      <div class="btn">+ Aggiungi una bolletta (foto o PDF)</div>
+      <span class="muted" style="text-align:center">Importo e scadenza li scrive Luca. Niente indirizzo per le bollette, niente lettura del QR: arrivano col percorso 3.</span>`,
+    strip:{extra:1,label:'18'},
+    legend:'Fondamenta e 17 pezzi, poi il pezzo 18 «Le mie bollette», poi la prova completa con i sub-agenti e il pilota.',
+    cols:[
+      ['Cosa si aggiunge','',['Spazio privato «Le mie bollette»: foto o PDF, importo e scadenza scritti dall\'inquilino, «domiciliata» segnata una volta, «pagata» con la foto della ricevuta se vuole.','Promemoria per email prima della scadenza.','A fine locazione: scarica tutto o cancella (già deciso, D26).','2–4 schermate da disegnare nella sessione di revisione del pezzo; la regola «l\'operatore non vede mai lo spazio» costruita e provata ora.']],
+      ['Effetto sul pilota','',['Un pezzo in più su 18: il pilota parte circa un pezzo dopo (stima: +5%).','Nessun account, servizio o costo nuovo: le email partono dal servizio già previsto.','Il percorso 3 resta, più leggero: indirizzo, QR, tabaccaio e utenze.']],
+      ['Pareri toccati','',['Nessuno nuovo. Le durate dello spazio a fine locazione sono già fra i pareri privacy prima del pilota; l\'informativa nomina già lo spazio delle bollette.','Il controllo B si riapre solo per questo pezzo; annotazione nel «Riepilogo del piano e conferma».']],
+      ['A favore','good',['Luca ha un motivo per aprire l\'app ogni mese.','Il pilota misura l\'uso vero delle bollette prima di costruire la parte costosa.','Piccolo e reversibile.']],
+      ['Contro','bad',['Importo e scadenza a mano: per qualcuno sarà lavoro, non aiuto.','Senza indirizzo per le bollette l\'archivio dipende dalla costanza dell\'inquilino.','Il pilota slitta un poco.']]
+    ]
+  },
+  C:{
+    screen:`<div class="top">Connetto <span class="who">Luca · Via dei Tigli 8</span></div>
+      <div class="card"><div class="row"><b>Canone di febbraio</b><span class="tag t-ok">Pagato</span></div><div class="row"><span class="muted">Pagato in agenzia il 3/2</span><span class="amt">650,00 €</span></div></div>
+      <div class="sec">Le mie bollette <span class="muted">· le vedi solo tu</span></div>
+      <div class="card"><div class="row"><b>Luce · Energia Alfa</b><span class="tag t-acc">Arrivata per email</span></div><div class="row"><span class="muted">Letta dal QR: confermi?</span><span class="amt">78,40 €</span></div></div>
+      <div class="btn">Conferma importo e scadenza</div>
+      <div class="card"><div class="row"><b>Mostra al tabaccaio</b><span class="tag t-warn">Da provare</span></div><span class="muted">Codice a tutto schermo</span></div>
+      <div class="card"><div class="row"><b>Il tuo indirizzo per le bollette</b></div><span class="muted">luca.r7@bollette.esempio</span></div>
+      <span class="muted" style="text-align:center">Ma Luca vede tutto questo solo quando il pilota parte, mesi più tardi.</span>`,
+    strip:{extra:5,label:'B'},
+    legend:'Fondamenta e 17 pezzi, poi circa 4–6 pezzi del percorso 3 (stima), con la loro mappa del design, l\'architettura e un nuovo controllo B. Il pilota aspetta.',
+    cols:[
+      ['Cosa si aggiunge','',['Indirizzo per le bollette che riceve email e inoltro dei fornitori scelti.','Lettura del QR pagoPA e conferma con un tocco.','Schermata «da mostrare al tabaccaio», da provare con codici inventati.','Protezione più forte dello spazio, da decidere nell\'architettura.','Prova su campioni di bollette vere prima di promettere l\'automatismo.']],
+      ['Effetto sul pilota','',['Rinviato di mesi: mappa del design e dell\'architettura del percorso 3, poi 4–6 pezzi (stima).','Le bollette passano davanti alla richiesta d\'aiuto: cambia l\'ordine deciso.','La prova su bollette vere chiede dati reali e la tua autorizzazione.']],
+      ['Pareri toccati','',['Privacy: ricevere e leggere le email delle bollette, quanto conservarle.','Avvocato, se la piattaforma ricostruisce un codice di pagamento per il tabaccaio.','Si aggiungono a quelli prima del pilota.']],
+      ['A favore','good',['Bollette complete fin dal primo giorno del pilota.']],
+      ['Contro','bad',['Il pilota, e quindi le evidenze vere, arrivano molto più tardi.','Si costruisce la parte più costosa prima di sapere se gli inquilini la usano.','Rompe «un percorso alla volta, nell\'ordine deciso».']]
+    ]
+  }
+};
+function render(k){
+  const d = data[k];
+  document.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed', b.dataset.k===k ? 'true':'false'));
+  document.getElementById('screen').innerHTML = d.screen;
+  let s = '<span class="pz f" title="Prove usa e getta">0</span><span class="pz f" title="Fondamenta">F</span>';
+  for(let i=2;i<=PEZZI;i++) s += `<span class="pz">${i}</span>`;
+  if(k==='B') s += '<span class="pz new" title="Le mie bollette">18</span>';
+  if(k==='C') for(let i=1;i<=d.strip.extra;i++) s += `<span class="pz new" title="Percorso 3, stima">B${i}</span>`;
+  s += '<span class="pz pilot">Pilota</span>';
+  document.getElementById('strip').innerHTML = s;
+  document.getElementById('legend').textContent = d.legend;
+  document.getElementById('cols').innerHTML = d.cols.map(([t,c,items])=>`<div class="box ${c}"><h3>${t}</h3><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+}
+document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>render(b.dataset.k)));
+render('B');
+</script>

@@ -1,7 +1,7 @@
 # Bollette e utenze: codice per il tabaccaio, utenze gestite da ƎE e «Cambia fornitore»
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01, 02
 Mappa: [Proposte del collaboratore di ƎE del 28/11/2026](../map.md)
 
