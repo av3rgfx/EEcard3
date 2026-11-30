@@ -1,7 +1,7 @@
 # Riepilogo del piano e conferma
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 04, 05, 06, 07, 08, 09, 11
 Mappa: [Costruzione del percorso 1: il piano](../map.md)
 
@@ -25,3 +25,5 @@ Con tutti i ticket chiusi: il piano completo, pezzo per pezzo (cosa si costruisc
 - 30/11/2026, indicazione dell'utente (non ancora una decisione): bollette già nel percorso 1 se fattibile, altrimenti come ora. Si valuta prima nel ticket [Bollette e utenze](../../proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md); il riepilogo si fa dopo, perché l'esito può aggiungere pezzi al piano.
 
 - 30/11/2026, dal ticket [Bollette e utenze](../../proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md), **decisione dell'utente** (PRODUCT.md §12, 30/11/2026): il **percorso 3 (bollette dell'inquilino) si costruisce subito dopo il percorso 1, prima del pilota**. I 17 pezzi del percorso 1 non cambiano e la prova completa con i sub-agenti resta dopo il pezzo 17. Cambia il **ponte verso il pilota**: la seconda accensione su Scalingo con SES, Skebby e la prova di carico (e il permesso di Scalingo chiesto due settimane prima) si fa dopo il percorso 3, non alla fine del percorso 1; la riserva «al più tardi prima del pezzo 11» e la prova gratuita della prima accensione restano come sono. Il riepilogo lo dice e il percorso 3 avrà la sua catena (specifica, design, architettura, controllo B, piano), da aprire dopo questo ticket.
+
+- 30/11/2026, ticket rivendicato. Pagina del piano con la domanda 1 (prototipo usa e getta, solo dati inventati): https://claude.ai/artifact/WcGESuyfH7o8S78iWYNyCC. Mostra il ciclo di ogni pezzo, i pezzi dal pezzo 0 alla prova completa e poi il ponte e il percorso 3, con per ciascuno cosa si costruisce, cosa prova, cosa lo precede, dove serve l'utente e la chiusura con OCR; un filtro «solo dove serve il mio sì». Tre collocazioni proposte dall'agente, da confermare nel riepilogo: stati comuni e testo della pagina d'errore nella sessione 5 delle fondamenta; Typst con veraPDF e Web Share nel pezzo 5 (prima ricevuta); testi provvisori di email e SMS segnati nel pezzo 13. **Domanda 1, quando si prepara la catena del percorso 3:** A tutta prima della costruzione; **B in parallelo con due scadenze (consigliata)**: una sessione breve «Cosa chiede il percorso 3 alle fondamenta» prima della sessione 3 delle fondamenta, e il piano del percorso 3 confermato prima della fine del pezzo 17; C tutta dopo il percorso 1. In attesa della risposta dell'utente. Poi, una alla volta: dove si scrive il piano (proposta: `docs/PIANO.md`) e il riepilogo con il messaggio per START_HERE.md.
