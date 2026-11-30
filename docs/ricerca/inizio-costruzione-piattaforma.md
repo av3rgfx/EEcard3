@@ -252,6 +252,20 @@ Pagine pubbliche lette il **28/11/2026** con `curl` per il ticket [Verifiche su 
 - **GitHub Pages:** «non è pensato né ammesso come servizio gratuito di ospitalità per gestire la propria attività online, un sito di commercio elettronico o un sito rivolto soprattutto a transazioni commerciali o a un software commerciale come servizio (SaaS)». https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits
 - *Inferenza:* la pagina d'errore personalizzata la scarica il router di Scalingo e la tiene in memoria ([34]), quindi il cliente non vede l'indirizzo d'origine; resta da provare nella prima accensione se la ricarica.
 
+## Aggiunta del 30/11/2026: versioni rilette per il pezzo 0
+
+Fonti ufficiali lette il **30/11/2026** con `curl` per il pezzo 0 di [docs/PIANO.md](../PIANO.md) (prove usa e getta); nessun account aperto. Esiti delle prove in [ARCHITECTURE.md](../../ARCHITECTURE.md), «Esiti del pezzo 0».
+
+- **React Router:** `latest` **8.5.3** (24/11/2026), linea 7 a 7.18.7 dello stesso giorno, come il 27/11 [3]; richiede Node 22.22 o successivo (`engines` del pacchetto). https://registry.npmjs.org/react-router
+- **Better Auth:** `latest` **1.7.29** (28/11/2026); in prova `1.8.0-beta.12` (28/11/2026); `@better-auth/passkey` e `@better-auth/drizzle-adapter` alla stessa versione. Il plugin delle passkey usa ancora `@simplewebauthn/server` ^13.3.2 (l'ultima è 14.1.0, del 6/11/2026); l'adattatore Drizzle accetta `drizzle-orm` ^0.45.2 o da 1.0.0-rc.1. *Codice letto nel pacchetto 1.7.29* (`@better-auth/passkey/dist/index.mjs`): la verifica della registrazione e dell'entrata passa `requireUserVerification` quando `authenticatorSelection.userVerification` è `"required"`; il 31/10/2026 (1.7.14) la libreria non la controllava. https://registry.npmjs.org/better-auth; https://registry.npmjs.org/@better-auth/passkey; https://registry.npmjs.org/@simplewebauthn/server
+- **Drizzle 1.0: non stabile.** `drizzle-orm` `latest` **0.45.4** (8/10/2026), `rc` **1.0.0-rc.6** (20/11/2026); `drizzle-kit` `latest` 0.31.11 (21/9/2026), `rc` 1.0.0-rc.6. Per la regola registrata si parte dalla **0.45.4** (il piano indicava rc.5 al 29/11: la rc.6 c'era già dal 20/11). https://registry.npmjs.org/drizzle-orm; https://registry.npmjs.org/drizzle-kit
+- **DSS:** **6.5.1** è ancora l'ultima su Maven Central (metadati aggiornati il 14/10/2026) [31]. Nella 6.5.1 servono moduli scelti a mano: `dss-validation`, una realizzazione CMS (`dss-cms-object` o `dss-cms-stream`) e `dss-policy-jaxb` per le regole di verifica predefinite; senza, il programma si ferma con un messaggio che li nomina. https://repo1.maven.org/maven2/eu/europa/ec/joinup/sd-dss/dss-validation/maven-metadata.xml
+- **Typst:** **0.15.1** (17/7/2026) è ancora l'ultima nel registro delle modifiche [19]; archivio `typst-x86_64-unknown-linux-musl.tar.xz` scaricato dalla pagina dei rilasci, SHA-256 `a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c`, programma di 55,7 MB come il 27/11 [22]. https://typst.app/docs/changelog/
+- **veraPDF:** **1.30.4** (costruita il 9/11/2026), dall'installatore ufficiale. https://software.verapdf.org/releases/verapdf-installer.zip
+- **Manrope:** nel repository ufficiale di Google Fonts c'è solo il file a peso variabile `Manrope[wght].ttf` con `OFL.txt`; i pesi fissi 400, 600 e 700 si ricavano con `fontTools.varLib.instancer` (fontTools 4.69.1, installato con pip nel contenitore della sessione). https://github.com/google/fonts/tree/main/ofl/manrope
+- **Liste di fiducia europee:** la lista delle liste della Commissione risponde (488 KB). https://ec.europa.eu/tools/lotl/eu-lotl.xml
+- *Limiti:* l'interfaccia di GitHub non è abilitata in questa sessione (rilasci di Typst e veraPDF letti dalle pagine pubbliche e dai siti dei progetti); Docker Hub ha risposto 429 (troppe richieste) a un'immagine Java: le misure di memoria usano l'immagine `postgres:17` già scaricata, con Node e Java della sessione montati dentro.
+
 ## Fonti
 
 Tutte lette il 27/11/2026.
