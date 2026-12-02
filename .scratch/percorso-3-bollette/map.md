@@ -25,6 +25,7 @@ Confermata dall'utente il 30/11/2026 (opzione A, una mappa sola per tutta la cat
 
 <!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
 
+- [Cosa chiede il percorso 3 alle fondamenta](issues/01-cosa-chiede-alle-fondamenta.md): otto strade che tutto il percorso 1 non deve chiudere (registri senza contenuti, niente «entra come», operatore senza lo spazio delle bollette anche in quaderno ed esportazioni, chiave ancora possibile, lavoro notturno, firma fuori dalla locazione, file cancellabili per tipo, messaggi di più tipi), in ARCHITECTURE.md con i link dal piano (2/12/2026).
 - [Ricerca: inoltrare le bollette dalle caselle email più usate](issues/02-ricerca-inoltro-bollette.md): l'inoltro dei soli fornitori scelti si fa su Gmail, Outlook.com, iCloud e TIM; non su Libero, Virgilio e Yahoo (solo a pagamento e di tutta la posta). Gmail e Yahoo chiedono di confermare l'indirizzo; si fa quasi sempre dal computer; il mittente inoltrato non prova il fornitore.
 
 ## Non ancora specificato (Not yet specified)
