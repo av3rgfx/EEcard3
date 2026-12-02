@@ -17,3 +17,7 @@ Da decidere, almeno:
 - promemoria: quando, quanti, su quale canale (email, SMS, solo nell'app), cosa dicono senza mostrare il contenuto fuori dallo spazio;
 - la bolletta domiciliata il cui addebito non va a buon fine (oggi la piattaforma non può saperlo);
 - importi al centesimo e separatore delle migliaia, come per il canone.
+
+## Commenti (Comments)
+
+Dal ticket [Specifica: come arriva una bolletta](03-specifica-arrivo.md) (2/12/2026, PRODUCT.md §10.11): qui si decidono anche il canale e la frequenza degli avvisi «è arrivata una bolletta» e «la bolletta attesa non è arrivata», e cosa succede a una bolletta da confermare che l'inquilino non conferma. Una bolletta entra nelle scadenze solo dopo la conferma; un doppione in attesa di risposta non entra; la bolletta sostituita non si paga.

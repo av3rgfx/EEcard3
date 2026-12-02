@@ -133,7 +133,7 @@ Un disaccordo registrato da chi ha un rapporto con la casa su un canone, una con
 _Da evitare_: reclamo, segnalazione, ticket
 
 **Indirizzo per le bollette**:
-L'indirizzo email personale che la piattaforma dà a ogni inquilino, a cui inoltrare le proprie bollette perché entrino nel suo spazio privato.
+L'indirizzo email personale che la piattaforma dà a ogni inquilino, a cui arrivano le sue bollette perché entrino nel suo spazio privato: con un filtro della sua casella, con il recapito presso il fornitore o, di riserva, inoltrate a mano.
 _Da evitare_: casella, collegamento della posta
 
 **Bolletta domiciliata**:
@@ -143,3 +143,27 @@ _Da evitare_: bolletta pagata, bolletta automatica
 **Canale di pagamento**:
 Un modo reale e già esistente di pagare un importo (app della banca, pagoPA, CBILL, domiciliazione, punto fisico), offerto da un prestatore autorizzato ed esterno alla piattaforma. Il denaro passa dal canale, mai dalla piattaforma.
 _Da evitare_: pagamento in app, portafoglio
+
+**Recapito presso il fornitore**:
+L'indirizzo per le bollette indicato all'interno dell'area clienti del fornitore come email a cui mandare la bolletta, separata da quella con cui l'inquilino entra nell'area clienti. La bolletta arriva direttamente nello spazio e non più nella casella dell'inquilino.
+_Da evitare_: cambio email, email di accesso
+
+**Casella solo per le bollette**:
+Una casella email dell'inquilino, sua e legata al suo cellulare, aperta soltanto per ricevere le bollette di un fornitore che ha un'email sola e inoltrarle con un filtro all'indirizzo per le bollette. Non è l'indirizzo per le bollette, che è della piattaforma.
+_Da evitare_: indirizzo per le bollette, casella di Connetto
+
+**Fornitore automatico**:
+Un fornitore le cui bollette arrivano da sole all'indirizzo per le bollette, con un filtro o con il recapito presso il fornitore, senza alcun gesto dell'inquilino a ogni bolletta.
+_Da evitare_: fornitore collegato, fornitore convenzionato
+
+**Bolletta da confermare**:
+Una bolletta arrivata nello spazio con i dati proposti dalla piattaforma: entra nelle scadenze solo quando l'inquilino conferma servizio, fornitore, importo e scadenza.
+_Da evitare_: bozza, bolletta nuova, bolletta letta
+
+**Bolletta sostituita**:
+Una bolletta che il fornitore ha rimpiazzato con una nuova e che l'inquilino ha confermato come tale: resta conservata, ma da pagare c'è solo la nuova.
+_Da evitare_: bolletta annullata, bolletta cancellata
+
+**Da guardare**:
+La parte dello spazio delle bollette con le email arrivate che non sono bollette, come pubblicità o mittenti sconosciuti: senza avviso, si cancellano da sole dopo un periodo se l'inquilino non le tiene.
+_Da evitare_: posta indesiderata, spam, cestino

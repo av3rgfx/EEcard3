@@ -18,3 +18,7 @@ Da decidere, almeno:
 - inquilino che non aderisce o disdice l'adesione; inquilino che smette di usare l'app; inquilino deceduto o che perde l'accesso;
 - quanto tempo resta lo spazio dopo la fine della locazione, se non va in un'altra casa, e se le bollette entrano nella copia mensile;
 - le domande per il parere privacy (ricezione delle email, conservazione), da raccogliere per il ticket di chiusura (§10.10).
+
+## Commenti (Comments)
+
+Dal ticket [Specifica: come arriva una bolletta](03-specifica-arrivo.md) (2/12/2026, PRODUCT.md §10.11): da decidere qui anche la durata di «Da guardare» (proposta 30 giorni) e le bollette condivise fra coinquilini (oggi Connetto non manda mai una bolletta ad altri: la inoltra l'inquilino).

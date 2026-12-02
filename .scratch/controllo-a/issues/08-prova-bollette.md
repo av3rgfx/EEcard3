@@ -20,3 +20,7 @@ Cosa vuol dire «oscurati», dalla [Ricerca: titolarità e privacy dei dati](03-
 Le bollette dei clienti sono escluse. Nel repository entrano solo i conteggi e il metodo, in una sezione nuova di `docs/ricerca/bollette.md`; i file delle bollette non si salvano. Il ticket si chiude con le parti 1 e 3.
 
 Non blocca la specifica né il design del percorso 1 (decisione dell'utente del 22/10/2026): serve quando si lavora sulle bollette dell'inquilino.
+
+## Commenti (Comments)
+
+2/12/2026, dalla specifica del percorso 3 ([PRODUCT.md](../../../PRODUCT.md) §10.11): finché questa prova non è chiusa, ogni lettura automatica è scritta «da confermare con la prova». Oltre a PDF, link e QR, alla specifica servirebbe sapere: quanti fornitori hanno un'email della bolletta separata da quella d'accesso; quanto spesso la lettura del testo azzecca importo, scadenza, numero, periodo, indirizzo e intestatario; quante email dei fornitori sono pubblicità. Lo schema autorizzato il 19/10/2026 non cambia.

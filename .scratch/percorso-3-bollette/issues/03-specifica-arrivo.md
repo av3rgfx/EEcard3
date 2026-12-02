@@ -1,7 +1,7 @@
 # Specifica: come arriva una bolletta
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 02
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -20,6 +20,19 @@ Da decidere, almeno:
 - quali dati ha una bolletta (servizio, fornitore, importo, scadenza, periodo, canale di pagamento) e quali parole servono in GLOSSARY.md.
 
 Esito della [Prova sulle bollette](../../controllo-a/issues/08-prova-bollette.md): se non è ancora chiusa, l'automatismo si scrive «da confermare con la prova».
+
+## Risposta (Answer)
+
+Chiusa il 2/12/2026 con la conferma dell'utente del riepilogo. Specifica scritta in [PRODUCT.md](../../../PRODUCT.md) §10.11, sintesi in §12 (2/12/2026), parole nuove in [GLOSSARY.md](../../../GLOSSARY.md) (recapito presso il fornitore, casella solo per le bollette, fornitore automatico, bolletta da confermare, bolletta sostituita, «Da guardare»; corretta «indirizzo per le bollette»). Due ricerche nate dal ticket: [inoltro-bollette.md](../../../docs/ricerca/inoltro-bollette.md), «Aggiunta del 2 dicembre 2026», e [servizi-simili-bollette.md](../../../docs/ricerca/servizi-simili-bollette.md). In breve:
+
+- **Solo strade automatiche** dopo una configurazione fatta una volta, fornitore per fornitore: filtro dove la casella lo permette, altrimenti recapito presso il fornitore; inoltro a mano e foto solo di riserva (A1 corretta da A2).
+- **Libero, Virgilio o Yahoo con un fornitore a email unica:** richiesta di un recapito separato, poi casella solo per le bollette dell'inquilino, inoltro a mano solo se non la vuole (A4, **da rivedere** con il collaboratore di ƎE e una nuova analisi).
+- **Aiuto al banco** a voce sul dispositivo dell'inquilino e, se ƎE la mette, postazione solo per gli inquilini con browser in modalità ospite; l'operatore non tocca, non legge e non registra niente (A2).
+- **Email che non sono bollette:** niente si butta senza che l'inquilino lo veda; Connetto non apre mai i link; «Da guardare» per pubblicità e sconosciuti, cancellati dopo 30 giorni (A3).
+- **Dati:** servizio, fornitore, importo, scadenza da confermare; periodo, numero e canale se ci sono (A5). QR «sicuro», testo «controlla», conferma sempre della persona (A6).
+- **Doppioni** riconosciuti e chiesti, mai due volte da pagare (A7); **altra casa o intestatario** segnalati, decide l'inquilino, niente va ad altri (A8).
+- Ogni lettura automatica è **da confermare con la prova** (la Prova sulle bollette è aperta). Nessun conflitto con le strade di «Cosa chiede il percorso 3 alle fondamenta» né con il percorso 1.
+- Lasciati ad altri ticket: avvisi (canale e frequenza) e bolletta mai confermata a [Scadenze, promemoria e pagamento](04-specifica-scadenze-pagamento.md); la casella solo per le bollette alle utenze della casa nuova a [Utenze della nuova casa e «Cambia fornitore»](05-specifica-utenze-cambia-fornitore.md); bollette fra coinquilini e durata di «Da guardare» a [Lo spazio protetto e la fine dei rapporti](06-specifica-spazio-protetto.md). Domanda per il parere privacy: chi risponde di un recapito della bolletta che porta alla piattaforma.
 
 ## Commenti (Comments)
 

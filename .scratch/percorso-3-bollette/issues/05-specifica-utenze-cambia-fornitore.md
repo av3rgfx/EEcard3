@@ -17,3 +17,7 @@ Da decidere, almeno:
 - dove stanno i documenti pronti e le scelte registrate: nello spazio delle bollette o nella locazione;
 - cosa vede l'inquilino quando la pratica di ƎE è ancora spenta;
 - il prezzo delle pratiche di ƎE resta al ticket «Prezzo e condizioni dell'adesione».
+
+## Commenti (Comments)
+
+Dal ticket [Specifica: come arriva una bolletta](03-specifica-arrivo.md) (2/12/2026, PRODUCT.md §10.11): all'attivazione delle utenze della casa nuova si sceglie anche la strada automatica (recapito presso il fornitore o, con un fornitore a email unica, la casella solo per le bollette); l'indirizzo di Connetto non diventa mai l'email d'accesso al fornitore. Consumi, codice cliente, POD e PDR non sono dati della bolletta: se servono ai documenti pronti si decide qui.
