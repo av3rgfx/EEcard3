@@ -1,7 +1,7 @@
 # Specifica: come arriva una bolletta
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 02
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
