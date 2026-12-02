@@ -20,3 +20,9 @@ Da decidere, almeno:
 - quali dati ha una bolletta (servizio, fornitore, importo, scadenza, periodo, canale di pagamento) e quali parole servono in GLOSSARY.md.
 
 Esito della [Prova sulle bollette](../../controllo-a/issues/08-prova-bollette.md): se non è ancora chiusa, l'automatismo si scrive «da confermare con la prova».
+
+## Commenti (Comments)
+
+Discussione del 2/12/2026, una decisione alla volta in chat. Prova sulle bollette non chiusa: ogni automatismo è «da confermare con la prova». Vincolo: le otto strade di «Cosa chiede il percorso 3 alle fondamenta» (PR #86, non ancora unita al momento della discussione).
+
+**A1. Libero, Virgilio, Yahoo** (confermata dall'utente, opzione consigliata). Due strade scelte fornitore per fornitore: **inoltro a mano** di ogni bolletta (anche dall'app sul telefono, indirizzo salvato in rubrica) oppure **recapito presso il fornitore**: nell'area clienti l'email per la bolletta diventa l'indirizzo per le bollette; la bolletta arriva direttamente, con il mittente vero, e all'inquilino arriva un avviso senza allegato. La guida propone il recapito solo dove il fornitore ha un'email per la bolletta separata da quella per entrare nell'area clienti (*da verificare* fornitore per fornitore); foto o PDF sempre di riserva. Vale anche per chi ha Gmail o Outlook e non vuole il filtro. *Scartate:* Mail Plus a pagamento (costa e porta tutta la posta); solo foto (toglie l'automatismo). Esempio usato: Maria Rossi, maria.rossi@libero.it, «Lumen Energia» e «GasNord» (inventati).
