@@ -154,7 +154,7 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ## Fatto il 30/11/2026: piano di costruzione confermato
 
-Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione parte dal pezzo 0; la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3. **Da fare a cura dell'utente:** chiedere a ƎE i dati e il metodo di pagamento per l'account Scalingo (sessione 1.6, al più tardi prima del pezzo 11).
+Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione parte dal pezzo 0; la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3 (*chiuso il 2/12/2026*). **Da fare a cura dell'utente:** chiedere a ƎE i dati e il metodo di pagamento per l'account Scalingo (sessione 1.6, al più tardi prima del pezzo 11).
 
 ---
 
@@ -175,20 +175,21 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.1 dell
 
 ---
 
-## Percorso 3: «Cosa chiede il percorso 3 alle fondamenta» (prima della sessione 1.3 delle fondamenta)
+## Percorso 3: «Specifica: come arriva una bolletta»
 
-La mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md) è aperta dal 30/11/2026, con la destinazione confermata: specifica, design, architettura, controllo B e piano, scritto come seconda parte di docs/PIANO.md. Il primo ticket ha una scadenza: va chiuso **prima della sessione 1.3** delle fondamenta. Messaggio:
+Fatto il 2/12/2026: chiuso il ticket «Cosa chiede il percorso 3 alle fondamenta». Le otto strade che tutto il percorso 1 non deve chiudere sono in [ARCHITECTURE.md](ARCHITECTURE.md), «Cosa chiede il percorso 3 alle fondamenta», con i link dalle righe del piano; la sessione 1.3 può partire quando la costruzione ci arriva. Già chiusa anche la [ricerca sull'inoltro](docs/ricerca/inoltro-bollette.md). Prossimo ticket della mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md), in una sessione separata dalla costruzione. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Cosa chiede il percorso 3 alle fondamenta» (.scratch/percorso-3-bollette/issues/01-cosa-chiede-alle-fondamenta.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Specifica: come arriva una bolletta» (.scratch/percorso-3-bollette/issues/03-specifica-arrivo.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi solo le parti che il ticket cita fra le fonti (PRODUCT.md §10.7, §10.8 e le righe di §12 indicate; in ARCHITECTURE.md «Dati e permessi», «Servizi esterni: email, SMS e ISTAT» e «Documenti, foto e ricevute»; in docs/PIANO.md le righe da 1.3 a 1.6). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi solo le fonti che servono al ticket: in PRODUCT.md §10 come modello di specifica (solo l'inizio e una sezione d'esempio), §10.7 e le righe di §12 del 18/10, 19/10, 20/10 e del 30/11/2026 sulle bollette; [docs/ricerca/inoltro-bollette.md](docs/ricerca/inoltro-bollette.md) e le parti di [docs/ricerca/bollette.md](docs/ricerca/bollette.md) su come arrivano le bollette e sul QR pagoPA; GLOSSARY.md per «indirizzo per le bollette», «bolletta domiciliata» e «canale di pagamento»; in ARCHITECTURE.md «Cosa chiede il percorso 3 alle fondamenta»; lo stato del ticket [Prova sulle bollette](.scratch/controllo-a/issues/08-prova-bollette.md). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Prima chiedimi dove si scrive l'elenco (proposta del ticket: una sezione nuova di ARCHITECTURE.md, con il link dalla riga 1.3 di docs/PIANO.md); poi le voci dell'elenco di partenza, una alla volta o a piccoli gruppi se sono semplici, togliendo o aggiungendo strade. Solo l'elenco delle strade da non chiudere: come funziona ciascuna lo decidono la specifica e l'architettura del percorso 3.
-- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale o messaggio.
-- Alla conferma scrivi l'elenco dove ho deciso, con data e motivo, chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
+- Descrivi cosa succede, passo per passo, non le schermate né la tecnica. Parti dalla strada per chi ha Libero, Virgilio o Yahoo e dall'aiuto all'inoltro senza che l'operatore veda lo spazio; poi gli altri punti del ticket.
+- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale, messaggio o bolletta vera.
+- Se la Prova sulle bollette non è chiusa, l'automatismo si scrive «da confermare con la prova». Se una risposta tocca una delle otto strade o un pezzo del percorso 1 già finito, portamelo come conflitto con una proposta.
+- Alla conferma scrivi la specifica in PRODUCT.md §10 con la sintesi in §12, con data e motivo; le parole nuove in GLOSSARY.md; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa; laurea la nebbia che la risposta rende specificabile.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa: «Specifica: come arriva una bolletta», dopo la ricerca sull'inoltro), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa che non è bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

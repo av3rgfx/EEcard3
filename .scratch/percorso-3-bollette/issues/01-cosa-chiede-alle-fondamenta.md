@@ -1,7 +1,7 @@
 # Cosa chiede il percorso 3 alle fondamenta
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: —
 Scadenza: **prima della sessione 1.3 delle fondamenta** ([docs/PIANO.md](../../../docs/PIANO.md), riga 1.3 e «Il percorso 3 e il ponte verso il pilota»)
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
@@ -37,6 +37,14 @@ Una voce è una **strada da non chiudere**, non qualcosa da costruire ora.
 
 Fuori da questo ticket: come funziona ciascuna voce. Lo decidono la specifica e l'architettura del percorso 3.
 
+## Risposta (Answer)
+
+Confermata dall'utente il 2/12/2026, dopo quattordici domande una alla volta, tutte sull'opzione consigliata (dettaglio nei commenti). L'elenco è scritto in [ARCHITECTURE.md](../../../ARCHITECTURE.md), «Cosa chiede il percorso 3 alle fondamenta», e vale per **tutto il percorso 1**, ordinato per pezzo; docs/PIANO.md ha il link nelle righe 1.3, 1.4, 1.5, 1.6, 4, 11, 12 e 13; «Posto per dopo» in «Dati e permessi» rimanda alla sezione.
+
+Otto strade da non chiudere: registri senza contenuti (1.3, 1.6); niente «entra come» e cambio di recapito con traccia (1.4, 1.5); l'operatore vede tutto tranne lo spazio delle bollette, anche nel quaderno e nelle esportazioni (1.5, 1.6); ricerca solo sui dati scritti e anteprime attraverso il guardiano, così che una chiave sullo spazio resti possibile (1.3, 1.5); lavoro notturno che accoglie compiti nuovi (4); documento da firmare che può stare anche fuori dalla locazione (11); cancellabilità e copia mensile come proprietà del tipo di file (12); messaggi di più tipi con conteggi separati (13).
+
+Tolte: spazio nella persona e tabella di §10.7 scritta una volta (già decisi); indirizzo che riceve (nessun pezzo lo tocca); memoria del server (già nella mappa); nessuna voce aggiunta. Come funziona ciascuna voce lo decidono la specifica e l'architettura del percorso 3.
+
 ## Commenti (Comments)
 
 - **30/11/2026, domanda 1: dove si scrive.** L'utente conferma l'opzione A, consigliata: una sezione nuova di ARCHITECTURE.md, «Cosa chiede il percorso 3 alle fondamenta». La riga 1.3 di docs/PIANO.md avrà solo il link e la riga «Posto per dopo» di «Dati e permessi» rimanderà alla sezione. *Scartata:* docs/PIANO.md, perché porterebbe vincoli tecnici fuori da ARCHITECTURE.md.
@@ -52,3 +60,4 @@ Fuori da questo ticket: come funziona ciascuna voce. Lo decidono la specifica e 
 - **2/12/2026, domanda 11: voce 12.** L'agente nota che in ARCHITECTURE.md («Documento da firmare») il documento sta nella locazione e lo vedono proprietari e operatore, mentre una voltura dell'inquilino potrebbe stare nello spazio delle bollette. L'utente conferma l'opzione A, consigliata: nel pezzo 11 il documento da firmare tiene separati dove sta, chi lo vede (dal guardiano, secondo dove sta) e chi firma; il documento dell'ISTAT resta nella locazione. *Scartate:* B, la voce com'era, troppo vaga sul posto; C, toglierla, che porterebbe a due modi di firmare e a due verifiche con DSS.
 - **2/12/2026, domanda 12: voce 14.** L'utente conferma l'opzione A, consigliata: si toglie. Non è una strada che le fondamenta possono chiudere ma un costo da verificare, già scritto nella mappa («Architettura del percorso 3: … memoria del server e costi»). *Scartata:* B, tenerla come promemoria, che non cambierebbe il lavoro del pezzo 0.
 - **2/12/2026, domanda 13: aggiunte.** L'agente propone come candidata la data di fine dell'accesso della persona al proprio spazio delle bollette (D26), già coperta dalla voce della domanda 2 e dal guardiano che lavora con le date. L'utente conferma l'opzione A, consigliata: nessuna voce in più. *Scartate:* B, aggiungere la voce, quasi una ripetizione; C, una strada proposta dall'utente.
+- **2/12/2026, domanda 14: riepilogo.** L'utente conferma l'elenco di otto voci, il posto (ARCHITECTURE.md), i link in docs/PIANO.md e il rimando da «Posto per dopo». L'agente aveva scritto per errore «6 voci» nella domanda 13 e lo ha corretto nel riepilogo.
