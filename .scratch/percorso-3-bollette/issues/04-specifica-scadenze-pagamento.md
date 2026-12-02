@@ -1,7 +1,7 @@
 # Specifica: scadenze, promemoria e pagamento
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 03
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
