@@ -194,19 +194,19 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo
 
 ---
 
-## Percorso 3: «Specifica: scadenze, promemoria e pagamento»
+## Percorso 3: «Specifica: utenze della nuova casa e Cambia fornitore»
 
-Chiuso il 2/12/2026 il ticket «Specifica: come arriva una bolletta» (PRODUCT.md §10.11). Ora sono sbloccati «Scadenze, promemoria e pagamento» e «Utenze della nuova casa e Cambia fornitore»; si parte dal primo. Messaggio:
+Chiuso il 3/12/2026 il ticket «Specifica: scadenze, promemoria e pagamento» (PRODUCT.md §10.12). Ora sono sbloccati «Utenze della nuova casa e Cambia fornitore» e «Prova: il codice per il tabaccaio sullo schermo»; si parte dal primo. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Specifica: scadenze, promemoria e pagamento» (.scratch/percorso-3-bollette/issues/04-specifica-scadenze-pagamento.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Specifica: utenze della nuova casa e Cambia fornitore» (.scratch/percorso-3-bollette/issues/05-specifica-utenze-cambia-fornitore.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.11 (come arriva una bolletta), §10.3 e §10.5 come modello per stati del canone e messaggi, §7.4–7.6 e le righe di §12 del 18/10, 19/10 e 30/11/2026 sulle bollette e sul codice per il tabaccaio; in docs/ricerca/bollette.md §3 e l'«Aggiunta del 29 novembre 2026»; GLOSSARY.md per «bolletta da confermare», «bolletta domiciliata» e «canale di pagamento»; lo stato della Prova sulle bollette (.scratch/controllo-a/issues/08-prova-bollette.md). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.7 (cosa vede ciascuno, in particolare visura e dati catastali), §10.11 (configurazione e strade automatiche) e la seconda riga di §12 del 30/11/2026 (documenti pronti, pratica fatta da ƎE, «Cambia fornitore»); il ticket «Bollette e utenze» (.scratch/proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md); docs/ricerca/utenze-agenzia.md; in ARCHITECTURE.md la voce 6 di «Cosa chiede il percorso 3 alle fondamenta» (documento da firmare anche fuori dalla locazione: è nella PR #86, se non è ancora unita leggila dal suo branch); GLOSSARY.md per «recapito presso il fornitore» e «casella solo per le bollette»; lo stato della Prova sulle bollette (.scratch/controllo-a/issues/08-prova-bollette.md). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Descrivi cosa succede, passo per passo, non le schermate né la tecnica. Comprendi anche ciò che il ticket dell'arrivo ha lasciato qui: canale e frequenza degli avvisi «è arrivata una bolletta» e «la bolletta attesa non è arrivata», e la bolletta da confermare che l'inquilino non conferma.
-- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale, messaggio o bolletta vera.
-- Se la Prova sulle bollette non è chiusa, l'automatismo si scrive «da confermare con la prova». Se una risposta tocca una delle otto strade o un pezzo del percorso 1 già finito, portamelo come conflitto con una proposta.
-- Alla conferma scrivi la specifica in PRODUCT.md §10 (dopo §10.11) con la sintesi in §12, con data e motivo; le parole nuove in GLOSSARY.md; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa; laurea la nebbia che la risposta rende specificabile.
+- Descrivi cosa succede, passo per passo, non le schermate né la tecnica. Porta per primo il possibile conflitto già scritto nel ticket (la voltura chiede i dati catastali, ma per §10.7 l'inquilino non vede la visura), con una proposta.
+- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale, messaggio, pratica o bolletta vera.
+- Se la Prova sulle bollette non è chiusa, l'automatismo si scrive «da confermare con la prova». Se una risposta tocca una delle otto strade o un pezzo del percorso 1 già finito, portamelo come conflitto con una proposta. Le parti che aspettano i pareri restano pronte ma spente; raccogli le domande per i pareri nel ticket.
+- Alla conferma scrivi la specifica in PRODUCT.md §10 (dopo §10.12) con la sintesi in §12, con data e motivo; le parole nuove in GLOSSARY.md; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa; laurea la nebbia che la risposta rende specificabile.
 
 Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa che non è bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
