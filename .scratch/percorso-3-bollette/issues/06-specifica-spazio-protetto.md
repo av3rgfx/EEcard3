@@ -22,3 +22,5 @@ Da decidere, almeno:
 ## Commenti (Comments)
 
 Dal ticket [Specifica: come arriva una bolletta](03-specifica-arrivo.md) (2/12/2026, PRODUCT.md §10.11): da decidere qui anche la durata di «Da guardare» (proposta 30 giorni) e le bollette condivise fra coinquilini (oggi Connetto non manda mai una bolletta ad altri: la inoltra l'inquilino).
+
+3/12/2026, dal ticket [Specifica: utenze della nuova casa e Cambia fornitore](05-specifica-utenze-cambia-fornitore.md) (PRODUCT.md §10.13): quando l'inquilino sceglie che le bollette di un'utenza arrivino al suo indirizzo per le bollette, l'operatore vede nella scheda della casa **solo quell'indirizzo**, per scriverlo nella voltura; la scelta, con data e ora, sta nello spazio. Da tenere presente nella separazione: l'operatore conosce l'indirizzo, non ciò che vi arriva (domanda già al parere privacy, 30/11/2026).

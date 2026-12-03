@@ -1,7 +1,7 @@
 # Specifica: utenze della nuova casa e «Cambia fornitore»
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 03
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -17,6 +17,19 @@ Da decidere, almeno:
 - dove stanno i documenti pronti e le scelte registrate: nello spazio delle bollette o nella locazione;
 - cosa vede l'inquilino quando la pratica di ƎE è ancora spenta;
 - il prezzo delle pratiche di ƎE resta al ticket «Prezzo e condizioni dell'adesione».
+
+## Risposta (Answer)
+
+Chiuso il 3/12/2026 con undici decisioni dell'utente (C1–C11, tutte sull'opzione consigliata; C6 riaperta da C7) e un riepilogo confermato. Specifica in [PRODUCT.md](../../../PRODUCT.md) §10.13, sintesi in §12 (3/12/2026), due righe nuove in §10.7, due parole nuove in GLOSSARY.md («dati per le utenze», «voltura» con il subentro).
+
+1. **Dati per le utenze** della casa: dati catastali copiati dall'operatore dalla visura; POD, PDR e letture segnati alla consegna, o dall'inquilino se mancano. L'inquilino li vede, non la visura.
+2. **ƎE fa voltura e subentro come oggi**, fuori da Connetto, solo con le sue compagnie. L'inquilino sceglie sul telefono se le bollette arrivano al suo indirizzo per le bollette; l'operatore vede solo l'indirizzo; Connetto registra la pratica; il proprietario vede l'utenza intestata e la data.
+3. **Chi fa da sé:** pagina «I dati per le tue utenze»; nessun documento da firmare per le utenze.
+4. **«Cambia fornitore»:** file che servono, dati e Portale Offerte; niente verso ƎE finché i pareri.
+5. **Fine della locazione:** promemoria, letture alla riconsegna, bolletta di chiusura nello spazio.
+6. **Spente** fino ai pareri: pratica di ƎE in Connetto con delega, «Fallo fare a ƎE», frasi verso le compagnie di ƎE.
+
+**Precisata la decisione del 30/11/2026:** i documenti pronti non sono più la strada principale. C1, C3 e C7 «per ora», da riguardare con il collaboratore e con il ticket [Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie](10-ricerca-agenzia-compagnie.md). Nessun conflitto con le otto strade di «Cosa chiede il percorso 3 alle fondamenta» né con pezzi finiti del percorso 1 (le letture all'uscita toccano il pezzo 17, non costruito). Niente di automatico nuovo: la segnalazione delle bollette di un altro periodo resta *da confermare con la prova*. Domande per i pareri nei commenti C1 e nella seconda risposta del collaboratore, riportate in §10.13.
 
 ## Commenti (Comments)
 
