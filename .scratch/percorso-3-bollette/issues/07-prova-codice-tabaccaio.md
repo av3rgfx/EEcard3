@@ -1,7 +1,7 @@
 # Prova: il codice per il tabaccaio sullo schermo
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 04
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
