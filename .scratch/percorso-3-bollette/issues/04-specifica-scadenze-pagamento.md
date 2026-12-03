@@ -1,7 +1,7 @@
 # Specifica: scadenze, promemoria e pagamento
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 03
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -17,6 +17,20 @@ Da decidere, almeno:
 - promemoria: quando, quanti, su quale canale (email, SMS, solo nell'app), cosa dicono senza mostrare il contenuto fuori dallo spazio;
 - la bolletta domiciliata il cui addebito non va a buon fine (oggi la piattaforma non può saperlo);
 - importi al centesimo e separatore delle migliaia, come per il canone.
+
+## Risposta (Answer)
+
+Chiusa il 3/12/2026 con la conferma dell'utente del riepilogo. Specifica scritta in [PRODUCT.md](../../../PRODUCT.md) §10.12, sintesi in §12 (3/12/2026), parole nuove in [GLOSSARY.md](../../../GLOSSARY.md) (bolletta registrata da sola, bolletta segnata come pagata; aggiornate bolletta da confermare, bolletta domiciliata e bolletta sostituita). In breve:
+
+- **Stati ricavati dai fatti** (B1): da confermare, da pagare, scaduta, segnata come pagata, addebito previsto e poi passato per la domiciliata, sostituita. Connetto non dice mai «pagata» perché non sa se il fornitore ha incassato.
+- **Segna come pagata** (B2) con un tocco, la data e l'invito allo scontrino; «non l'ho pagata» toglie il segno lasciando la storia; «non pagarla di nuovo» sulla pagina per il tabaccaio. **Importo diverso e rate** (B10): residuo da pagare; le rate del fornitore sostituiscono la bolletta grande, Connetto non le calcola.
+- **Promemoria** (B3) al massimo due per bolletta, raggruppati, uno solo prima dell'addebito della domiciliata, spegnibili; **testo** (B4) solo fatto e data, mai fornitore, importo o link per pagare.
+- **Avvisi di arrivo** (B5) al massimo uno al giorno; **mancato arrivo** un solo avviso qualche giorno dopo la data attesa.
+- **Bolletta non controllata** (B6): un richiamo legato alla scadenza letta, mai conferma automatica. **Registrata da sola** (B8, proposta dell'utente, precisa §12 del 19/10/2026 e A6): dopo 3 bollette controllate senza correzioni l'inquilino può sceglierla per quel fornitore, con ritorno al controllo a ogni anomalia.
+- **Addebito non riuscito** (B7): lo dice l'inquilino, Connetto lo sospetta da un sollecito; avviso contro il doppio pagamento.
+- **Home** (B9): solo ciò che chiede un gesto o arriva a breve, accanto al canone.
+- Ogni lettura e ogni riconoscimento automatico è **da confermare con la prova** (la Prova sulle bollette è aperta). Nessun conflitto con le otto strade di «Cosa chiede il percorso 3 alle fondamenta» (le voci 5 e 8 accolgono promemoria e messaggi) né con i pezzi finiti del percorso 1: la casa dell'inquilino si costruisce nel pezzo 4, non ancora fatto, e ha già un posto riservato alle bollette.
+- Per il design: «controlla i dati» invece di «conferma»; le bollette nella home accanto al canone. Per l'architettura: raggruppamento giornaliero dei messaggi, riconoscimento del sollecito e delle anomalie di «registrata da sola», data attesa ricavata dalle bollette.
 
 ## Commenti (Comments)
 

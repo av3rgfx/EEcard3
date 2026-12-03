@@ -137,7 +137,7 @@ L'indirizzo email personale che la piattaforma dà a ogni inquilino, a cui arriv
 _Da evitare_: casella, collegamento della posta
 
 **Bolletta domiciliata**:
-Una bolletta pagata con addebito diretto sul conto: la piattaforma ne ricorda la data senza chiedere di pagarla, e l'addebito resta un pagamento disposto, non un incasso verificato.
+Una bolletta pagata con addebito diretto sul conto: la piattaforma ne ricorda la data senza chiedere di pagarla, e l'addebito resta un pagamento disposto, non un incasso verificato. Dopo la data l'addebito risulta passato; se non è riuscito lo dice l'inquilino.
 _Da evitare_: bolletta pagata, bolletta automatica
 
 **Canale di pagamento**:
@@ -157,11 +157,19 @@ Un fornitore le cui bollette arrivano da sole all'indirizzo per le bollette, con
 _Da evitare_: fornitore collegato, fornitore convenzionato
 
 **Bolletta da confermare**:
-Una bolletta arrivata nello spazio con i dati proposti dalla piattaforma: entra nelle scadenze solo quando l'inquilino conferma servizio, fornitore, importo e scadenza.
+Una bolletta arrivata nello spazio con i dati proposti dalla piattaforma: entra nelle scadenze solo quando l'inquilino controlla servizio, fornitore, importo e scadenza. Il controllo riguarda i dati, non il pagamento.
 _Da evitare_: bozza, bolletta nuova, bolletta letta
 
+**Bolletta registrata da sola**:
+Una bolletta di un fornitore per cui l'inquilino ha scelto che la piattaforma registri i dati senza chiederne il controllo, dopo alcune bollette controllate senza correzioni. Torna da confermare a ogni anomalia.
+_Da evitare_: bolletta automatica, bolletta confermata, fornitore automatico (riguarda l'arrivo, non i dati)
+
+**Bolletta segnata come pagata**:
+Una bolletta che l'inquilino dice di aver pagato, con la data e, se vuole, lo scontrino o la ricevuta. È un pagamento dichiarato: la piattaforma non sa se il fornitore ha incassato.
+_Da evitare_: bolletta pagata, bolletta saldata, bolletta quietanzata
+
 **Bolletta sostituita**:
-Una bolletta che il fornitore ha rimpiazzato con una nuova e che l'inquilino ha confermato come tale: resta conservata, ma da pagare c'è solo la nuova.
+Una bolletta che il fornitore ha rimpiazzato con una nuova, o con delle rate, e che l'inquilino ha confermato come tale: resta conservata con quanto già pagato, ma da pagare ci sono solo le nuove.
 _Da evitare_: bolletta annullata, bolletta cancellata
 
 **Da guardare**:
