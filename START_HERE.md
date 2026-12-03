@@ -194,21 +194,22 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo
 
 ---
 
-## Percorso 3: «Specifica: utenze della nuova casa e Cambia fornitore»
+## Percorso 3: «Prova: il codice per il tabaccaio sullo schermo»
 
-Chiuso il 3/12/2026 il ticket «Specifica: scadenze, promemoria e pagamento» (PRODUCT.md §10.12). Ora sono sbloccati «Utenze della nuova casa e Cambia fornitore» e «Prova: il codice per il tabaccaio sullo schermo»; si parte dal primo. Messaggio:
+Chiuso il 3/12/2026 il ticket «Specifica: utenze della nuova casa e Cambia fornitore» (PRODUCT.md §10.13). Il prossimo ticket non bloccato della mappa è la prova usa e getta del codice per il tabaccaio; «Specifica: lo spazio protetto» aspetta che la PR #86 («Cosa chiede il percorso 3 alle fondamenta») sia unita. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Specifica: utenze della nuova casa e Cambia fornitore» (.scratch/percorso-3-bollette/issues/05-specifica-utenze-cambia-fornitore.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Prova: il codice per il tabaccaio sullo schermo» (.scratch/percorso-3-bollette/issues/07-prova-codice-tabaccaio.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.7 (cosa vede ciascuno, in particolare visura e dati catastali), §10.11 (configurazione e strade automatiche) e la seconda riga di §12 del 30/11/2026 (documenti pronti, pratica fatta da ƎE, «Cambia fornitore»); il ticket «Bollette e utenze» (.scratch/proposte-collaboratore-28-novembre/issues/06-bollette-utenze.md); docs/ricerca/utenze-agenzia.md; in ARCHITECTURE.md la voce 6 di «Cosa chiede il percorso 3 alle fondamenta» (documento da firmare anche fuori dalla locazione: è nella PR #86, se non è ancora unita leggila dal suo branch); GLOSSARY.md per «recapito presso il fornitore» e «casella solo per le bollette»; lo stato della Prova sulle bollette (.scratch/controllo-a/issues/08-prova-bollette.md). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md la seconda riga di §12 del 30/11/2026 (codice per il tabaccaio) e §10.12 («Segna come pagata» e «Domiciliata»); in docs/ricerca/bollette.md l'aggiunta del 29/11/2026 (grandezza, zona libera, nero su bianco). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Descrivi cosa succede, passo per passo, non le schermate né la tecnica. Porta per primo il possibile conflitto già scritto nel ticket (la voltura chiede i dati catastali, ma per §10.7 l'inquilino non vede la visura), con una proposta.
-- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale, messaggio, pratica o bolletta vera.
-- Se la Prova sulle bollette non è chiusa, l'automatismo si scrive «da confermare con la prova». Se una risposta tocca una delle otto strade o un pezzo del percorso 1 già finito, portamelo come conflitto con una proposta. Le parti che aspettano i pareri restano pronte ma spente; raccogli le domande per i pareri nel ticket.
-- Alla conferma scrivi la specifica in PRODUCT.md §10 (dopo §10.12) con la sintesi in §12, con data e motivo; le parole nuove in GLOSSARY.md; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa; laurea la nebbia che la risposta rende specificabile.
+- Usa la skill `prototype`: una pagina usa e getta con **codici inventati** in formato pubblico (QR pagoPA, bollettino postale, codice a barre), mai codici veri; il prototipo non resta nel repository.
+- Prima di costruire dimmi in parole semplici cosa proverò io con il mio telefono e quali misure annoterò (grandezza, zona libera, luminosità, lettore usato); nessun punto vendita, pagamento o servizio reale. Domande in chat, una alla volta, con la raccomandazione; nessuna pagina interattiva per le domande salvo che la chieda io (la pagina della prova è il prototipo, non una domanda).
+- L'esito va in docs/ricerca/bollette.md con la data; la lettura al banco di una rete vera resta «da verificare». Chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
 Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa che non è bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+
+**In parallelo, senza di me:** il ticket «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» (.scratch/percorso-3-bollette/issues/10-ricerca-agenzia-compagnie.md) si può fare con un sub-agente e la skill `research`, solo su fonti pubbliche, prima del riepilogo della specifica.
 
 ---
 

@@ -110,6 +110,40 @@ Inferenze del sub-agente, da valutare; non sono decisioni.
 - Servizio a tutele graduali: cosa succede dopo il 31 marzo 2027 e ai nuovi clienti senza venditore.
 - Condizioni dei singoli venditori: documenti chiesti, deleghe accettate, email di accesso uguale a quella di recapito.
 
+## Aggiunta del 3 dicembre 2026: dati catastali e moduli di voltura
+
+Ricerca svolta in sequenza da un sub-agente, solo su pagine pubbliche (fonti in fondo). Non è un parere legale.
+
+**1. Chi chiede voltura, subentro o nuovo contratto deve dare i dati catastali?**
+- **Fonte.** Sì. La l. 311/2004, art. 1, c. 333, vigente senza modifiche: dal 1° aprile 2005 i fornitori «richiedono i dati identificativi catastali all'atto della sottoscrizione dei relativi contratti», e per i contratti in essere al rinnovo o alla modifica. Li comunicano all'Anagrafe tributaria «dichiarati dagli utenti» (d.P.R. 605/1973, art. 7, c. 5, testo valido fino al 31/12/2026). Dal 1° gennaio 2027 Normattiva dà l'art. 7 abrogato dal d.lgs. 141/2026, testo unico adempimenti e accertamento, che ripete la stessa frase nel suo art. 7, c. 5. Il d.lgs. 175/2014 non tocca questo obbligo.
+- **Fonte (AdE, circ. 44/E/2005).** Anche il cambio di fornitore o di tariffa conta come «modificazione del contratto». L'obbligo vale per chi non è proprietario: la sua difficoltà a trovare i dati «non può assumere alcun rilievo». Se l'utente non li dà, il fornitore non è sanzionato ma lo segnala all'Agenzia.
+- **Fonte (sanzione).** All'utente che non li comunica o li comunica inesatti: da 103 a 2.065 € (d.P.R. 605/1973, art. 13, c. 1, lett. c; dal 1° gennaio 2027 d.lgs. 173/2024, art. 63, stessi importi).
+- **Fonte (Enel).** «Il contratto o la variazione richiesti saranno comunque validi anche in caso di mancata comunicazione». L'inquilino deve chiedere i dati al proprietario o al catasto.
+- **Inferenza.** I dati catastali non bloccano l'attivazione. Restano però una dichiarazione dell'inquilino, che risponde se sono sbagliati: il documento pronto li può precompilare, ma la firma resta sua.
+
+**2. I dati catastali sono nel contratto di locazione registrato?**
+- **Fonte.** Il d.l. 78/2010, art. 19, c. 15, vigente, li impone nella **richiesta di registrazione**; se mancano o sono errati si applica la sanzione dell'art. 69 del d.P.R. 131/1986. Il modello RLI, quadro C, chiede codice Comune, sezione, foglio, particella e subalterno «ricavabili dalla documentazione catastale». Chi registra consegna alle parti copia delle ricevute (istruzioni RLI). Enel indica il «contratto di affitto» tra i posti in cui trovarli.
+- **Inferenza.** La legge li chiede nella richiesta, non nel testo del contratto, anche se spesso il testo li riporta. Se la piattaforma mostra all'inquilino i dati del quadro C della sua registrazione, la visura non serve. **Da verificare:** se la ricevuta consegnata alle parti riporta i dati del quadro C.
+
+**3. Cosa chiedono i fornitori** (pagine e moduli pubblici)
+
+| Fornitore | Come si chiede | Dati e documenti | Dati catastali | Firma |
+| --- | --- | --- | --- | --- |
+| Enel Energia (luce, gas) | Online scegliendo l'offerta, o canali di contatto; nessun PDF di richiesta per la voltura ordinaria. Poi si rimandano i moduli «da restituire» (caricamento, email, posta) | Nome, codice fiscale, POD/PDR o codice cliente, telefono, email, documento. Dichiarazione sostitutiva del titolo (d.l. 47/2014): per la locazione, ufficio, data e numero di registrazione. Autorizzazione del proprietario solo se il contratto è in corso di registrazione o per uso/abitazione | Modulo a parte (aggiornato al 22/01/2024), foglio obbligatorio; contratto valido anche senza | A mano sui moduli, con copia del documento; firma del contratto online non descritta |
+| Hera Comm (luce, gas) | Pagina di assistenza; canali non dettagliati | Modulo L. 80/2014 (titolo), Modulo Dati Catastali, se serve estraneità al debito; 23 € luce, 25 € gas | Richiesti in voltura, subentro e cambio fornitore | Non descritta; il sito cita la «firma grafometrica» |
+| A2A Energia (luce, gas) | Canale della richiesta non letto (pagina senza testo da qui); moduli PDF da inviare per email (dati catastali a un indirizzo dedicato; titolo più chiamata al numero verde) | Codice fiscale, POD/PDR, titolo con estremi dell'atto e della registrazione, documento | Foglio e particella obbligatori nel modulo, altrimenti il motivo | A mano |
+| Iren Luce Gas | Online, telefono, sportello | Dati anagrafici, codice fiscale, contatti, documento, POD/PDR, indirizzi, IBAN solo con domiciliazione; dopo la firma, prova del titolo e dichiarazione sostitutiva | Modulo stampato, per email o posta, per contratti nuovi o modificati | Metodo non indicato |
+| Acea Ato 2 (acqua, Roma) | Area clienti, numero verde, videochiamata, sportello; nessun PDF indicato | Documento, codice fiscale, email, telefono, numero utenza (nel subentro, in alternativa il nome del precedente intestatario), titolo di possesso, autolettura nella voltura | Elencati tra i dati richiesti | Non indicata |
+
+- La pagina Hera sull'acqua non era leggibile da qui (verifica anti-robot). MM non è stato letto.
+- **Inferenza.** Nessun fornitore letto chiede la matricola del contatore. Del precedente intestatario si chiedono al più il numero di utenza o il nome (Acea). La richiesta passa quasi sempre dal sito, dal telefono o dallo sportello; i PDF sono i moduli accessori (dati catastali, titolo) da firmare e inviare. Il documento pronto realistico è quindi un riepilogo dei dati da inserire, più i moduli accessori precompilati.
+
+**4. Dove si trovano POD e PDR**
+- **Fonte.** POD: 14–15 caratteri, inizia con «IT»; PDR: 14 cifre; non cambiano con il venditore (ARERA, glossario). PDR in seconda facciata della bolletta gas (ARERA). POD anche sul contatore elettronico premendo il pulsante (Enel). Il Portale Consumi li mostra al titolare della fornitura che entra con SPID o CIE.
+- **Inferenza.** Il nuovo inquilino non ha né le bollette né l'accesso alla fornitura del precedente: le fonti pratiche sono la bolletta del proprietario o il display del contatore. Il verbale di consegna non è un documento richiesto dalle fonti lette, ma può riportare POD, PDR e letture. **Da verificare:** se il PDR si legge sui contatori gas elettronici.
+
+**Da verificare e parere.** Come sarà coordinato il rinvio del c. 333 con il testo unico dal 2027. Per un avvocato: chi risponde se i dati catastali precompilati dall'agenzia sono sbagliati e l'inquilino li firma.
+
 ## Fonti
 
 Lette il 29 novembre 2026.
@@ -133,3 +167,21 @@ Lette il 29 novembre 2026.
 - Normattiva, l. 39/1989, art. 5: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:1989-02-03;39~art5
 - Regolamento (UE) 2016/679 (GDPR), testo italiano: https://eur-lex.europa.eu/legal-content/IT/TXT/HTML/?uri=CELEX:32016R0679
 - Garante privacy, provvedimento del 12 marzo 2026, Enel Energia: https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/10233396
+
+Lette il 3 dicembre 2026 (aggiunta sui dati catastali e sui moduli).
+- Normattiva, l. 311/2004, art. 1, c. 332–334 (blocco commi 301–400): https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2004-12-30;311~art1-com332
+- Normattiva, d.P.R. 605/1973, art. 7 (versione 14/12/2021–31/12/2026 e abrogazione dal 1/1/2027) e art. 13: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1973-09-29;605~art7 (stessa forma con ~art13)
+- Normattiva, d.lgs. 141/2026, testo unico adempimenti e accertamento, allegato, art. 6, c. 1, lett. l, e art. 7, c. 5: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2026-08-05;141
+- Normattiva, d.lgs. 173/2024, testo unico sanzioni tributarie, allegato, art. 63: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2024-11-05;173
+- Normattiva, d.lgs. 175/2014 (controllato per intero, nessuna norma sul tema): https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2014-11-21;175
+- Normattiva, d.l. 78/2010, art. 19, c. 15: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legge:2010-05-31;78~art19
+- Agenzia delle Entrate, circolare 44/E del 19/10/2005: https://www.agenziaentrate.gov.it/portale/documents/20143/288488/Circolare+n+44+E+del+19+10+2005_circolare_44_2005.pdf/158437b7-5c88-d535-82c7-b42534b91436
+- Agenzia delle Entrate, scheda «Gestori servizi pubblica utilità», aggiornata al 10/03/2022: https://www.agenziaentrate.gov.it/portale/schede/comunicazioni/comunicazioni-gestori-servizi-pu/scheda-informativa_gestori-utenze
+- Agenzia delle Entrate, istruzioni del modello RLI: https://www.agenziaentrate.gov.it/portale/documents/20143/256138/RLI_istruzioni_dic.pdf/fbaace3c-d928-619f-c398-86350fdefd2a
+- Enel Energia, voltura: https://www.enel.it/it-it/assistenza/luce-gas/voltura ; subentro: https://www.enel.it/it-it/assistenza/luce-gas/subentro
+- Enel Energia, modulo dati catastali: https://www.enel.it/content/dam/enel-it/documenti-supporto/modulistica/moduli/fornitura_ele/modulo-dati-catastali.pdf ; dichiarazione del titolo sull'immobile: https://www.enel.it/content/dam/enel-it/documenti-offerte/tutela-simile/residenziale/ModuloOccupazioneVolturaRes.pdf
+- Hera Comm, voltura, subentro e documenti: https://heracomm.gruppohera.it/w/casa/assistenza/contratto/quali-sono-le-differenze-tra-voltura-e-subentro-switch-e-prima-attivazione-luce ; Gruppo Hera, contratto acqua (non leggibile, verifica anti-robot): https://www.gruppohera.it/-/contratto
+- A2A Energia, modulistica nuovi contratti: https://www.a2a.it/assistenza/modulistica/nuovi-contratti ; modulo dati catastali: https://www.a2a.it/casa/sites/default/files/NoIndex/documenti/assistenza/modulistica/nuovi-contratti/MODULO-DATI-CATASTALI.pdf ; atto notorio sul titolo: https://www.a2a.it/casa/sites/default/files/NoIndex/documenti/assistenza/modulistica/nuovi-contratti/Atto-Notorio-per-titolarita-occupazione-immobile_ML.pdf ; pagina voltura (senza testo da qui): https://www.a2a.it/casa/voltura
+- Iren Luce Gas, voltura: https://www.irenlucegas.it/assistenza/diventa-cliente/voltura-luce-e-gas-modalita-costi-e-tempistiche ; dati catastali: https://www.irenlucegas.it/assistenza/gestisci-il-tuo-contratto/aggiornamento-dati-contrattuali
+- Acea Ato 2, voltura: https://www.aceaato2.a-acqua.it/diventa-cliente/voltura ; subentro: https://www.aceaato2.a-acqua.it/diventa-cliente/subentro
+- ARERA, glossario, POD: https://www.arera.it/bolletta/glossario-dei-termini/dettaglio/pod ; PDR: https://www.arera.it/bolletta/glossario-dei-termini/dettaglio/pdr ; bolletta gas, dati della fornitura: https://www.arera.it/bolletta/bolletta-del-gas/dati-della-fornitura

@@ -172,6 +172,14 @@ _Da evitare_: bolletta pagata, bolletta saldata, bolletta quietanzata
 Una bolletta che il fornitore ha rimpiazzato con una nuova, o con delle rate, e che l'inquilino ha confermato come tale: resta conservata con quanto già pagato, ma da pagare ci sono solo le nuove.
 _Da evitare_: bolletta annullata, bolletta cancellata
 
+**Dati per le utenze**:
+I dati della casa che un fornitore chiede per una voltura, un subentro o un nuovo contratto: dati catastali, codici dei contatori e letture. Sono della casa, non dello spazio delle bollette; l'inquilino li vede senza vedere la visura.
+_Da evitare_: documenti pronti (oggi è la pagina «I dati per le tue utenze»), visura
+
+**Voltura**:
+Il passaggio di un contratto di luce, gas o acqua a una nuova persona che lo intesta a sé, senza staccare il contatore; chiude il contratto di chi c'era prima. Il **subentro** è la riapertura di un contatore chiuso a nome di chi entra.
+_Da evitare_: allaccio, attivazione (è l'attivazione della casa in Connetto)
+
 **Da guardare**:
 La parte dello spazio delle bollette con le email arrivate che non sono bollette, come pubblicità o mittenti sconosciuti: senza avviso, si cancellano da sole dopo un periodo se l'inquilino non le tiene.
 _Da evitare_: posta indesiderata, spam, cestino
