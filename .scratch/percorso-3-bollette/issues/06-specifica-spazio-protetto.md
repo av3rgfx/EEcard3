@@ -1,7 +1,7 @@
 # Specifica: lo spazio protetto e la fine dei rapporti
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
