@@ -1,7 +1,7 @@
 # Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: —
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -17,4 +17,15 @@ Non blocca la specifica: «Fallo fare a ƎE» e la frase in «Cambia fornitore»
 
 ## Risposta (Answer)
 
+5/12/2026, ricerca con la skill `research` (sub-agente, solo pagine pubbliche e ufficiali, nessun contatto): [utenze-agenzia.md](../../../docs/ricerca/utenze-agenzia.md), «Aggiunta del 5 dicembre 2026: un'agenzia che fa le pratiche solo con alcune compagnie». Non decide nulla; non è un parere legale.
+
+- **Rapporto con le compagnie.** Caricare le pratiche con l'applicazione di una compagnia presuppone di norma un suo incarico: agenzia (c.c. art. 1742), negozio partner o procacciatore. Enel cerca agenzie con mandato diretto e provvigioni, senza altri mandati nell'energia, e cita l'esperienza immobiliare; Hera Comm usa un mandato di agenzia con penali e badge. Nessuna pagina pubblica descrive le applicazioni o i compensi. La compagnia risponde di chi vende per lei (Codice di condotta ARERA, art. 3.6) e per il Garante l'agenzia che carica i contratti è sua responsabile del trattamento.
+- **Mediazione.** La l. 204/1985, art. 5, vigente su Normattiva, preclude l'iscrizione come agente di commercio a chi fa il mediatore; il MISE ne ha tratto un divieto per la stessa persona o impresa (circ. 3667/C del 2014; decisione del 4/10/2016), con due imprese distinte ammesse nello stesso ufficio. La frase parla però di un «ruolo» soppresso nel 2010: se valga ancora va chiesto all'avvocato. Nessun atto trovato sul caso «mediatore e luce e gas»; restano «stesso settore merceologico» e conflitto di interessi (l. 39/1989, art. 5, c. 3).
+- **Cosa dice ƎE ai clienti.** «Più conveniente» senza un confronto verificabile e il legame taciuto con la compagnia possono essere pratiche ingannevoli (Codice del consumo, artt. 21–23). Il divieto di chiamate e messaggi per luce e gas (art. 51, c. 8-bis, in vigore dal 19/4/2026, divieto 60 giorni dopo) ha eccezioni più strette di quanto scritto il 29/11: richiesta fatta sui canali informatici del venditore, o consenso di chi è già suo cliente; i contratti nati da contatti vietati sono nulli. La conversazione al banco non è toccata; un messaggio successivo forse sì. Un contratto firmato al banco di un incaricato della compagnia potrebbe non dare i 14 giorni di ripensamento (direttiva 2011/83, considerando 22), mentre ARERA guarda agli uffici del venditore: da verificare.
+- **Privacy.** Corretto il file del 29/11: la base delle «misure precontrattuali» per mandare i dati alla compagnia è da verificare, perché ƎE non è parte della fornitura (EDPB 2/2019).
+- **Connetto.** Registrare «voltura fatta il …, fornitore …» con un testo neutro non promuove nulla; mostrare il contatto di un'agenzia pagata dalle compagnie in «Cambia fornitore» ne fa un canale di vendita; mostrare compagnie o offerte è una pratica commerciale. Coerente con le decisioni C3 e C7 (spento fino ai pareri).
+- **Da chiedere a ƎE** (7 voci: compagnie, contratto, compensi, iscrizioni, firma, nomina privacy, frasi ai clienti e reclami) e **9 domande per i pareri** (avvocato, consulente energia, esperto privacy), nella ricerca. Vanno al ticket di chiusura con gli altri pareri (§10.10).
+
 ## Commenti (Comments)
+
+5/12/2026: rivendicato e risolto nella stessa sessione, senza l'utente. Due affermazioni del sub-agente ricontrollate su Normattiva: la preclusione della l. 204/1985 sta nel penultimo capoverso dell'art. 5 (non nell'ultimo, come diceva la bozza); i commi 8-bis–8-quater dell'art. 51 hanno il testo in vigore dal 19/4/2026. Pagine non lette: Portale Offerte (403), circolare MISE 3719/C/2019 e nota 128364/2019 in originale, pagine partner di A2A, Iren, Sorgenia, Acea Energia.
