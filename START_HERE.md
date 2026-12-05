@@ -154,7 +154,7 @@ Registra in DESIGN.md solo ciò che confermo, con data e motivo; la discussione 
 
 ## Fatto il 30/11/2026: piano di costruzione confermato
 
-Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione continua con la sessione 1.1 (pezzo 0 fatto il 30/11/2026); la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3. **Da fare a cura dell'utente** (cambiato il 30/11/2026): account Scalingo **di sviluppo** aperto il 30/11/2026 (a tuo nome, pagato da te); resta la verifica in due passaggi sul Gmail e su Scalingo, e niente app né chiavi fino alla sessione 1.6 (ARCHITECTURE.md, «Verifiche su Scalingo»); dal pilota paga ƎE.
+Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-percorso-1/map.md): il piano è **[docs/PIANO.md](docs/PIANO.md)**, unico posto; AGENTS.md passa alla fase **costruzione del percorso 1**. Il **percorso 3** si prepara **in parallelo**, con due scadenze: la sessione «Cosa chiede il percorso 3 alle fondamenta» **prima della sessione 1.3** delle fondamenta, e il suo piano confermato prima della fine del pezzo 17. Dal 30/11/2026 le domande si fanno in chat, senza pagina interattiva salvo richiesta (AGENTS.md). Due messaggi qui sotto, da avviare in **sessioni separate**: la costruzione continua con la sessione 1.1 (pezzo 0 fatto il 30/11/2026); la mappa del percorso 3 è aperta dal 30/11/2026 e il suo primo ticket va chiuso prima che la costruzione arrivi alla sessione 1.3 (*chiuso il 2/12/2026*). **Da fare a cura dell'utente** (cambiato il 30/11/2026): account Scalingo **di sviluppo** aperto il 30/11/2026 (a tuo nome, pagato da te); resta la verifica in due passaggi sul Gmail e su Scalingo, e niente app né chiavi fino alla sessione 1.6 (ARCHITECTURE.md, «Verifiche su Scalingo»); dal pilota paga ƎE.
 
 ---
 
@@ -177,26 +177,9 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Pr
 
 ---
 
-## Percorso 3: «Cosa chiede il percorso 3 alle fondamenta» (prima della sessione 1.3 delle fondamenta)
+## Percorso 3: «Specifica: lo spazio protetto e la fine dei rapporti»
 
-La mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md) è aperta dal 30/11/2026, con la destinazione confermata: specifica, design, architettura, controllo B e piano, scritto come seconda parte di docs/PIANO.md. Il primo ticket ha una scadenza: va chiuso **prima della sessione 1.3** delle fondamenta. Messaggio:
-
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Cosa chiede il percorso 3 alle fondamenta» (.scratch/percorso-3-bollette/issues/01-cosa-chiede-alle-fondamenta.md)
-
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi solo le parti che il ticket cita fra le fonti (PRODUCT.md §10.7, §10.8 e le righe di §12 indicate; in ARCHITECTURE.md «Dati e permessi», «Servizi esterni: email, SMS e ISTAT» e «Documenti, foto e ricevute»; in docs/PIANO.md le righe da 1.3 a 1.6). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
-
-- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Prima chiedimi dove si scrive l'elenco (proposta del ticket: una sezione nuova di ARCHITECTURE.md, con il link dalla riga 1.3 di docs/PIANO.md); poi le voci dell'elenco di partenza, una alla volta o a piccoli gruppi se sono semplici, togliendo o aggiungendo strade. Solo l'elenco delle strade da non chiudere: come funziona ciascuna lo decidono la specifica e l'architettura del percorso 3.
-- Domande in chat, una alla volta, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun codice, account, servizio reale o messaggio.
-- Alla conferma scrivi l'elenco dove ho deciso, con data e motivo, chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
-
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa non ancora chiuso e non bloccato: «Specifica: come arriva una bolletta» è chiuso il 2/12/2026), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
-
----
-
-## Percorso 3: «Specifica: lo spazio protetto e la fine dei rapporti» (dopo l'unione della PR #86)
-
-Chiusa il 5/12/2026 la ricerca «Un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» ([docs/ricerca/utenze-agenzia.md](docs/ricerca/utenze-agenzia.md), aggiunta del 5/12/2026): cose da chiedere a ƎE e domande per i pareri pronte, nessuna decisione. Nella mappa non resta un ticket libero: «Cosa chiede il percorso 3 alle fondamenta» è risolto nella PR #86, ancora da unire, e blocca questo. **Prima unisci la PR #86**; poi incolla:
+Chiusa il 5/12/2026 la ricerca «Un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» ([docs/ricerca/utenze-agenzia.md](docs/ricerca/utenze-agenzia.md), aggiunta del 5/12/2026): cose da chiedere a ƎE e domande per i pareri pronte, nessuna decisione. Il 5/12/2026 è unita anche la PR #86: «Cosa chiede il percorso 3 alle fondamenta» è risolto (le otto strade in [ARCHITECTURE.md](ARCHITECTURE.md)) e questo ticket è sbloccato. Messaggio:
 
 /wayfinder .scratch/percorso-3-bollette/map.md — ticket «Specifica: lo spazio protetto e la fine dei rapporti» (.scratch/percorso-3-bollette/issues/06-specifica-spazio-protetto.md)
 
