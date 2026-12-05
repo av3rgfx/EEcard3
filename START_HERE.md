@@ -194,22 +194,20 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo
 
 ---
 
-## Percorso 3: «Prova: il codice per il tabaccaio sullo schermo»
+## Percorso 3: «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie»
 
-Chiuso il 3/12/2026 il ticket «Specifica: utenze della nuova casa e Cambia fornitore» (PRODUCT.md §10.13). Il prossimo ticket non bloccato della mappa è la prova usa e getta del codice per il tabaccaio; «Specifica: lo spazio protetto» aspetta che la PR #86 («Cosa chiede il percorso 3 alle fondamenta») sia unita. Messaggio:
+Chiuso il 5/12/2026 il ticket «Prova: il codice per il tabaccaio sullo schermo»: il QR pagoPA su uno schermo si legge; gli altri codici e la lettura al banco restano da verificare ([docs/ricerca/bollette.md](docs/ricerca/bollette.md), aggiunta del 5/12/2026). Il prossimo ticket non bloccato della mappa che non è già in corso è questa ricerca, che si fa senza l'utente. «Cosa chiede il percorso 3 alle fondamenta» è nella PR #86, ancora da unire. Dopo l'unione si apre «Specifica: lo spazio protetto e la fine dei rapporti», e poi il riepilogo della specifica. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Prova: il codice per il tabaccaio sullo schermo» (.scratch/percorso-3-bollette/issues/07-prova-codice-tabaccaio.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» (.scratch/percorso-3-bollette/issues/10-ricerca-agenzia-compagnie.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md la seconda riga di §12 del 30/11/2026 (codice per il tabaccaio) e §10.12 («Segna come pagata» e «Domiciliata»); in docs/ricerca/bollette.md l'aggiunta del 29/11/2026 (grandezza, zona libera, nero su bianco). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.13 (con le domande «Per i pareri») e docs/ricerca/utenze-agenzia.md, compresa l'aggiunta del 3/12/2026. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Usa la skill `prototype`: una pagina usa e getta con **codici inventati** in formato pubblico (QR pagoPA, bollettino postale, codice a barre), mai codici veri; il prototipo non resta nel repository.
-- Prima di costruire dimmi in parole semplici cosa proverò io con il mio telefono e quali misure annoterò (grandezza, zona libera, luminosità, lettore usato); nessun punto vendita, pagamento o servizio reale. Domande in chat, una alla volta, con la raccomandazione; nessuna pagina interattiva per le domande salvo che la chieda io (la pagina della prova è il prototipo, non una domanda).
-- L'esito va in docs/ricerca/bollette.md con la data; la lettura al banco di una rete vera resta «da verificare». Chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
+- Usa la skill `research` (anche con un sub-agente), solo su fonti pubbliche e ufficiali aggiornate, con la data di lettura e il link a ogni fonte primaria; segnala dove serve un parere professionale. Non decide nulla: prepara le domande per avvocato e consulente energia.
+- Nessun account, contatto con compagnie o agenzie, messaggio o servizio reale.
+- Salva i risultati come aggiunta datata a docs/ricerca/utenze-agenzia.md, come chiede il ticket; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
 Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa che non è bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
-
-**In parallelo, senza di me:** il ticket «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» (.scratch/percorso-3-bollette/issues/10-ricerca-agenzia-compagnie.md) si può fare con un sub-agente e la skill `research`, solo su fonti pubbliche, prima del riepilogo della specifica.
 
 ---
 
