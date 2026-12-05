@@ -1,0 +1,15 @@
+# Design del percorso 3: la bolletta, lo spazio delle bollette e la home
+
+Type: prototype
+Status: claimed
+Blocked by: 08
+Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
+
+## Domanda (Question)
+
+Come si vedono lo **spazio delle bollette** e **una bolletta**, nella direzione «Terracotta» ([DESIGN.md](../../../DESIGN.md)) e con le regole del percorso 1, senza cambiare la specifica ([PRODUCT.md](../../../PRODUCT.md) §10.11–§10.12)? Da decidere: come ci si arriva da telefono e computer; l'elenco dello spazio e i suoi stati senza la parola «pagata» (da confermare, da pagare, scaduta, segnata come pagata, addebito previsto e passato, sostituita); la bolletta con il documento accanto; «controlla i dati» invece di «conferma», con ciò che viene dal QR indicato come sicuro e ciò che viene dal testo come «controlla», anche in **modo prudente**; la **bolletta nella home** accanto al canone, con le righe senza gesto e «Nessuna bolletta da pagare nei prossimi giorni». Fissa il modello visivo che usano gli altri ticket del design. Skill: `prototype`, poi quelle di AGENTS.md, «UX e design».
+
+## Commenti (Comments)
+
+5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
+5/12/2026: rivendicato. Prototipo usa e getta con la skill `prototype`, dati inventati, privato: https://claude.ai/artifact/GQic3jnut5uoC5hhUdybGy (versione 1). Quattro domande, tre varianti ciascuna: home, spazio, una bolletta, «controlla i dati»; telefono e computer, chiaro e scuro, «Niente da fare», modo prudente. Verificato in Chromium a 390 e 1366 px, in chiaro e in scuro, nelle 12 varianti: nessun errore, nessuno scorrimento orizzontale. Il sorgente resta fuori dal repository.

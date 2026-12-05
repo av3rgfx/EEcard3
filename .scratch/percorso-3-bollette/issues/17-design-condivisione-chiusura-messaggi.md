@@ -1,0 +1,14 @@
+# Design del percorso 3: condivisione, spazio protetto, chiusura e messaggi
+
+Type: prototype
+Status: open
+Blocked by: 13
+Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
+
+## Domanda (Question)
+
+Come si vedono la **condivisione delle bollette** (invito, «da quando», «La paga Luca», cosa vede chi riceve), lo **spazio chiuso per 48 ore** dopo un cambio di email o cellulare, la **chiusura in 90 giorni** con l'elenco dei fornitori e «Scarica tutto», la domanda dopo 12 mesi e i **messaggi** delle bollette (email e SMS: solo fatto e data, mai importo, fornitore o link per pagare; [PRODUCT.md](../../../PRODUCT.md) §10.12, §10.14)?
+
+## Commenti (Comments)
+
+5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
