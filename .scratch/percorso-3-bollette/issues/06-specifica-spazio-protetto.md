@@ -1,7 +1,7 @@
 # Specifica: lo spazio protetto e la fine dei rapporti
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 01
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -18,6 +18,27 @@ Da decidere, almeno:
 - inquilino che non aderisce o disdice l'adesione; inquilino che smette di usare l'app; inquilino deceduto o che perde l'accesso;
 - quanto tempo resta lo spazio dopo la fine della locazione, se non va in un'altra casa, e se le bollette entrano nella copia mensile;
 - le domande per il parere privacy (ricezione delle email, conservazione), da raccogliere per il ticket di chiusura (§10.10).
+
+## Risposta (Answer)
+
+5/12/2026, nove decisioni dell'utente una alla volta in chat (S1–S9, dettaglio nei commenti) e un riepilogo confermato; specifica in [PRODUCT.md](../../../PRODUCT.md) §10.14, sintesi in §12 (5/12/2026), D26 precisata in §10.8.
+- Dopo un cambio di email o cellulare lo spazio aspetta 48 ore o un codice al vecchio recapito.
+- L'operatore sa solo l'adesione e l'indirizzo delle utenze con il recapito; chi mantiene solo totali.
+- [Condivisione delle bollette](../../../GLOSSARY.md) in sola lettura per utenza, «da quando» a scelta, verso coinquilini o chi ha già Connetto con un invito accettato (anche il coinquilino, conseguenza confermata nel riepilogo); chi riceve non paga e non ha promemoria; «Condividi» dal telefono sempre.
+- Una chiusura sola (fine della locazione senza altra casa di ƎE, disdetta, morte): 90 giorni, due avvisi, elenco dei fornitori da spostare, poi cancellazione ed email rifiutate; annullata se nei 90 giorni comincia un'altra locazione con ƎE o una nuova adesione (conseguenza confermata nel riepilogo); con la morte le condivisioni restano fino alla chiusura, nessuna consegna a eredi.
+- Mai chiusura per inattività, una domanda dopo 12 mesi; spazio fuori dalla copia mensile di ƎE; «Da guardare» 30 giorni.
+
+**Domande per il parere privacy** (per il ticket di chiusura, §10.10):
+1. Come l'informativa dice che ƎE risponde dello spazio ma si impegna a non guardarlo; come ƎE risponde a una richiesta d'accesso ai dati o di un'autorità senza aprirlo (per esempio, l'inquilino scarica da sé).
+2. La ricezione delle email all'indirizzo per le bollette, comprese quelle di sconosciuti tenute 30 giorni in «Da guardare».
+3. Le durate: 90 giorni dopo la fine del rapporto (con D25 e D26), 30 giorni per «Da guardare», nessuna chiusura per inattività con il messaggio dopo 12 mesi, spazio fuori dalla copia mensile e cancellazione dalle copie del fornitore entro circa 5 settimane.
+4. La condivisione delle bollette con altri account: basta la scelta dell'intestatario; l'invito che non rivela chi è cliente.
+5. Le persone decedute (Codice privacy, art. 2-terdecies): condivisioni che restano fino alla chiusura; se e come consegnare lo spazio a un erede.
+6. Il blocco di 48 ore dopo un cambio di recapito come misura adeguata (art. 32).
+7. Il rifiuto delle email dopo la chiusura, con il fornitore che riceve «indirizzo non valido».
+Restano quelle già raccolte: chi risponde di un recapito della bolletta che porta alla piattaforma (§10.11) e l'operatore che conosce l'indirizzo, non ciò che vi arriva (30/11/2026).
+
+**Per l'architettura del percorso 3:** la condivisione come fonte d'accesso con le sue date, letta dal guardiano; il blocco dello spazio dopo un cambio di recapito; il rifiuto delle email dopo la chiusura; lo spazio escluso dalla copia mensile; la cancellazione di «Da guardare» e degli spazi chiusi nel lavoro notturno.
 
 ## Commenti (Comments)
 

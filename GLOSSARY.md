@@ -185,5 +185,5 @@ La parte dello spazio delle bollette con le email arrivate che non sono bollette
 _Da evitare_: posta indesiderata, spam, cestino
 
 **Condivisione delle bollette**:
-Il permesso, dato dall'intestatario di un'utenza, di vedere in sola lettura le bollette di quell'utenza a un coinquilino o a un'altra persona che ha già Connetto e accetta l'invito, scegliendo da quando. Finisce quando l'intestatario la toglie o quando finisce il suo rapporto con la casa. Non è l'invio del PDF dal telefono, che l'inquilino fa da sé.
+Il permesso, dato dall'intestatario di un'utenza, di vedere in sola lettura le bollette di quell'utenza a un coinquilino o a un'altra persona che ha già Connetto, scegliendo da quando; chi la riceve accetta un invito. Finisce quando l'intestatario la toglie o quando finisce il suo rapporto con la casa. Non è l'invio del PDF dal telefono, che l'inquilino fa da sé.
 _Da evitare_: spazio comune, bollette di casa, delega
