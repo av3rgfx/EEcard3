@@ -194,3 +194,12 @@ Risponde al ticket [Prova: il codice per il tabaccaio sullo schermo](../../.scra
 - I **codici a barre lunghi** si mostrano almeno alla larghezza di stampa (circa 93 mm per il bollettino 896), con il telefono **girato in orizzontale**: scelta prudente finché nessuno prova al banco.
 - Il ritaglio del codice originale da un PDF, anche a bassa risoluzione, basta per il QR (**Prova**). Per gli altri codici serve la prova al banco.
 
+
+## Aggiunta del 5 dicembre 2026: quando arriva la bolletta di chiusura
+
+Serve al periodo dello spazio delle bollette dopo la fine della locazione (ticket [Specifica: lo spazio protetto e la fine dei rapporti](../../.scratch/percorso-3-bollette/issues/06-specifica-spazio-protetto.md)). Letto il 5/12/2026, **solo negli estratti di una ricerca web** su arera.it: i PDF ufficiali aperti dall'agente rispondevano «File non disponibile».
+- La fattura di chiusura di luce e gas va emessa in modo che arrivi **entro 6 settimane dalla cessazione della fornitura** (al più tardi 8 giorni prima della scadenza, 2 giorni prima se recapitata per via elettronica) [1][2][3]. **Da verificare** sul testo vigente.
+- Se arriva in ritardo, il venditore riconosce un indennizzo automatico nella fattura stessa, da 4 € (da 1 a 10 giorni di ritardo) a 22 € (90 giorni e oltre) [1][2]: i ritardi esistono (**Inferenza**). **Da verificare** sul testo vigente.
+- **Non letto:** se la regola vale anche per l'acqua (ha una regolazione a parte).
+
+Fonti: [1] ARERA, delibera 100/2016/R/com, https://arera.it/allegati/docs/16/100-16.pdf; [2] ARERA, scheda tecnica 100/16, https://arera.it/allegati/schede/100-16st.pdf; [3] ARERA, Testo integrato fatturazione (TIF), delibera 463/2016/R/com, https://arera.it/allegati/docs/16/463-16tif.pdf.
