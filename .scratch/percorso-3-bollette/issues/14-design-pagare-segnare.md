@@ -1,7 +1,7 @@
 # Design del percorso 3: pagina per il tabaccaio e segna come pagata
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 13
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -12,3 +12,4 @@ Come si vedono la **pagina per il tabaccaio** (variante della pagina della bolle
 ## Commenti (Comments)
 
 5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
+5/12/2026: rivendicato. Prototipo usa e getta con la skill `prototype`, dati e codici inventati (disegni finti che non si leggono), privato: https://claude.ai/artifact/B7SEo6NinFvvqrqwTQijRG (versione 1; sorgente fuori dal repository). Quattro domande: pagina per il tabaccaio (tre varianti), nomi dei pulsanti (tre), segna come pagata (tre), addebito non riuscito (due); situazioni per QR pagoPA, bollettino postale con il telefono in orizzontale, bolletta già segnata, dopo un addebito non riuscito, resto da pagare, importo minore e maggiore, «Non l'ho pagata», sollecito. Verificato in Chromium a 390 e 1366 px (anche telefono orizzontale), chiaro e scuro, tutte le varianti e situazioni con le azioni principali: 638 controlli, nessun errore, nessuno scorrimento orizzontale.
