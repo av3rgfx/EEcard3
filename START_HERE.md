@@ -194,20 +194,21 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo
 
 ---
 
-## Percorso 3: «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie»
+## Percorso 3: «Specifica: lo spazio protetto e la fine dei rapporti» (dopo l'unione della PR #86)
 
-Chiuso il 5/12/2026 il ticket «Prova: il codice per il tabaccaio sullo schermo»: il QR pagoPA su uno schermo si legge; gli altri codici e la lettura al banco restano da verificare ([docs/ricerca/bollette.md](docs/ricerca/bollette.md), aggiunta del 5/12/2026). Il prossimo ticket non bloccato della mappa che non è già in corso è questa ricerca, che si fa senza l'utente. «Cosa chiede il percorso 3 alle fondamenta» è nella PR #86, ancora da unire. Dopo l'unione si apre «Specifica: lo spazio protetto e la fine dei rapporti», e poi il riepilogo della specifica. Messaggio:
+Chiusa il 5/12/2026 la ricerca «Un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» ([docs/ricerca/utenze-agenzia.md](docs/ricerca/utenze-agenzia.md), aggiunta del 5/12/2026): cose da chiedere a ƎE e domande per i pareri pronte, nessuna decisione. Nella mappa non resta un ticket libero: «Cosa chiede il percorso 3 alle fondamenta» è risolto nella PR #86, ancora da unire, e blocca questo. **Prima unisci la PR #86**; poi incolla:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» (.scratch/percorso-3-bollette/issues/10-ricerca-agenzia-compagnie.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Specifica: lo spazio protetto e la fine dei rapporti» (.scratch/percorso-3-bollette/issues/06-specifica-spazio-protetto.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.13 (con le domande «Per i pareri») e docs/ricerca/utenze-agenzia.md, compresa l'aggiunta del 3/12/2026. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.7, §10.8 (D26), §10.11 e §10.13 e la riga di §12 del 20/10/2026; in ARCHITECTURE.md «Dati e permessi», «Accesso» e l'elenco «Cosa chiede il percorso 3 alle fondamenta». Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
+- Controlla che il ticket «Cosa chiede il percorso 3 alle fondamenta» sia `resolved` sul branch principale; se non lo è, fermati e dimmelo.
 - Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Usa la skill `research` (anche con un sub-agente), solo su fonti pubbliche e ufficiali aggiornate, con la data di lettura e il link a ogni fonte primaria; segnala dove serve un parere professionale. Non decide nulla: prepara le domande per avvocato e consulente energia.
-- Nessun account, contatto con compagnie o agenzie, messaggio o servizio reale.
-- Salva i risultati come aggiunta datata a docs/ricerca/utenze-agenzia.md, come chiede il ticket; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
+- Usa `grilling` e `domain-modeling`: le voci «Da decidere» del ticket, una decisione alla volta, direttamente in chat, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Le mie risposte non si simulano.
+- Nessun codice, account, servizio reale o messaggio. Raccogli le domande per il parere privacy nel ticket.
+- Alla conferma scrivi la specifica in PRODUCT.md §10 con la sintesi in §12, chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa che non è bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa non bloccato: di solito «Riepilogo della specifica del percorso 3 e conferma»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
