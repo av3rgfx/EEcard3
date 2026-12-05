@@ -1,7 +1,7 @@
 # Design del percorso 3: le schermate delle bollette dell'inquilino
 
 Type: prototype
-Status: open
+Status: resolved
 Blocked by: 08
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -21,6 +21,16 @@ Da disegnare, almeno:
 - testi, dati limite, accessibilità e un **pacchetto per il controllo B**, come per il percorso 1.
 
 Se è troppo per una sessione, chi lo prende lo divide prima in più ticket della mappa (crea, poi collega i blocchi) e lavora solo sul primo. Skill: `prototype`, poi quelle di AGENTS.md, «UX e design»; domande all'utente una alla volta in chat, nessuna pagina interattiva per le domande salvo richiesta.
+
+## Risposta (Answer)
+
+5/12/2026: **diviso in sei ticket**, perché la lista non sta in una sessione (scelta dell'agente prevista dal ticket, reversibile). Il primo fissa il modello visivo che usano gli altri; l'ultimo raccoglie la rifinitura e il pacchetto per il controllo B.
+1. [Design del percorso 3: la bolletta, lo spazio delle bollette e la home](13-design-bolletta-spazio-home.md)
+2. [Design del percorso 3: pagina per il tabaccaio e segna come pagata](14-design-pagare-segnare.md) (dopo il primo)
+3. [Design del percorso 3: i casi difficili delle bollette](15-design-casi-difficili.md) (dopo il primo)
+4. [Design del percorso 3: far arrivare le bollette e le utenze della casa](16-design-arrivo-utenze.md) (dopo il primo)
+5. [Design del percorso 3: condivisione, spazio protetto, chiusura e messaggi](17-design-condivisione-chiusura-messaggi.md) (dopo il primo)
+6. [Design del percorso 3: testi, dati limite, accessibilità e pacchetto per il controllo B](18-design-rifinitura-pacchetto.md) (dopo i quattro precedenti)
 
 ## Commenti (Comments)
 

@@ -177,18 +177,18 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Pr
 
 ---
 
-## Percorso 3: «Design del percorso 3: le schermate delle bollette dell'inquilino»
+## Percorso 3: «Design del percorso 3: pagina per il tabaccaio e segna come pagata»
 
-Il 5/12/2026 la **specifica del percorso 3 è confermata** (PRODUCT.md §10.11–§10.15). Il prossimo ticket non bloccato della mappa è il design. È grande: se non sta in una sessione, la sessione lo divide prima in più ticket e lavora solo sul primo. Messaggio:
+Il 5/12/2026 il design del percorso 3 è diviso in sei ticket ed è chiuso il primo (bolletta, spazio e home: [DESIGN.md](DESIGN.md), «Bollette dell'inquilino: la bolletta, lo spazio e la home (percorso 3)»). Sono sbloccati quattro ticket del design; il primo nell'ordine della mappa è la pagina per il tabaccaio. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Design del percorso 3: le schermate delle bollette dell'inquilino» (.scratch/percorso-3-bollette/issues/11-design-percorso-3.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Design del percorso 3: pagina per il tabaccaio e segna come pagata» (.scratch/percorso-3-bollette/issues/14-design-pagare-segnare.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi PRODUCT.md §10.11–§10.15 (la specifica da disegnare, senza cambiarla), GLOSSARY.md per le parole delle bollette e, in DESIGN.md, le sezioni del percorso 1 che servono (direzione «Terracotta», schermate dell'inquilino, testi, dati limite e accessibilità, interazioni e stati, componenti e token). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice, design o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi PRODUCT.md §10.12 (la specifica da disegnare, senza cambiarla), il ticket «Prova: il codice per il tabaccaio sullo schermo» con il suo esito in docs/ricerca/bollette.md, GLOSSARY.md per le parole delle bollette e, in DESIGN.md, la sezione «Bollette dell'inquilino: la bolletta, lo spazio e la home (percorso 3)» e le sezioni del percorso 1 che servono (direzione «Terracotta», testi, dati limite e accessibilità, interazioni e stati, componenti e token). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice, design o decisioni di tentativi precedenti.
 
-- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket o, se lo dividi, solo sul primo dei ticket nuovi (crea i ticket, poi collega i blocchi, e aggiorna la mappa).
-- Prototipi usa e getta con la skill `prototype` e solo dati inventati (importi come «9.876,54 €»), mostrati come pagina privata da aprire su telefono e desktop; il sorgente resta fuori dal repository. Poi le skill di AGENTS.md, «UX e design», per testi, interazioni, telefono, dati limite e accessibilità.
+- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
+- Prototipi usa e getta con la skill `prototype` e solo dati e codici inventati (importi come «9.876,54 €»), mostrati come pagina privata da aprire su telefono e desktop; il sorgente resta fuori dal repository. Puoi partire dal prototipo del ticket precedente (https://claude.ai/artifact/GQic3jnut5uoC5hhUdybGy): i pulsanti «Paga con il codice» e «Segna come pagata» hanno nomi provvisori da decidere qui. Poi le skill di AGENTS.md, «UX e design».
 - Le domande una alla volta, direttamente in chat, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva per le domande salvo che la chieda io (il prototipo da guardare è un'altra cosa). Le mie risposte non si simulano.
-- Nessun codice applicativo, account, servizio reale o messaggio. Un problema della specifica emerso dal disegno me lo porti come conflitto, con una proposta; il percorso 1 non si riapre.
+- Nessun codice applicativo, account, servizio reale, pagamento o messaggio. Un problema della specifica emerso dal disegno me lo porti come conflitto, con una proposta; il percorso 1 non si riapre.
 - Alle decisioni scrivi le regole in DESIGN.md (sezione del percorso 3, con data e motivo), chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
 Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa non bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
