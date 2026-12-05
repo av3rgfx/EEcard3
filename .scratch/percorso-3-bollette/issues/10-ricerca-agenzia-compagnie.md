@@ -1,7 +1,7 @@
 # Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: —
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
