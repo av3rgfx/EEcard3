@@ -1,7 +1,7 @@
 # Riepilogo della specifica del percorso 3 e conferma
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 03, 04, 05, 06, 07
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
