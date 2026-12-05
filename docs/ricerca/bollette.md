@@ -140,7 +140,7 @@ Risponde al ticket [Ricerca: pagare una bolletta al tabaccaio con il telefono](.
 - I terminali delle reti (Punto Poste, Mooney, altri esercenti pagoPA) leggono un codice dallo schermo? Va chiesto alle reti o provato; le fonti lette non lo dicono.
 - Pagine non lette: assistenza di pagoPA (risposta «403»), Mooney (risposta «403»), testo completo di ISO/IEC 18004 (a pagamento; letta solo l'anteprima), foglio LIS Pay della modalità self-service (scaricamento fallito).
 - Quali fornitori dell'area di ƎE sono convenzionati con quali reti, e se le loro bollette usano GS1-128.
-- **Prova usa e getta sul telefono, solo con codici inventati** e lettori di prova, mai in un punto vero: QR pagoPA con codice avviso e importo inventati, Data Matrix e Code 128 con dati finti. Misurare su 2–3 telefoni: lato minimo leggibile, effetto della luminosità e della modalità scura, Code 128 in verticale e in orizzontale, riflessi sotto una luce dall'alto, tempo per arrivare al codice dalla home.
+- **Prova usa e getta sul telefono, solo con codici inventati** (fatta in parte il 5/12/2026: vedi l'aggiunta del 5 dicembre 2026) e lettori di prova, mai in un punto vero: QR pagoPA con codice avviso e importo inventati, Data Matrix e Code 128 con dati finti. Misurare su 2–3 telefoni: lato minimo leggibile, effetto della luminosità e della modalità scura, Code 128 in verticale e in orizzontale, riflessi sotto una luce dall'alto, tempo per arrivare al codice dalla home.
 - **Parere professionale**: serve prima di mostrare un codice ricostruito dalla piattaforma invece dell'originale (chi risponde se il pagamento va al beneficiario sbagliato) e per un eventuale accordo con una rete.
 
 ### Fonti dell'aggiunta
@@ -166,3 +166,31 @@ Lette il 29 novembre 2026.
 - GS1 Italy, domande frequenti (Indicod-Ecr): https://gs1it.org/assistenza/faq/domande-frequenti-assistenza/
 - Denso Wave, «QR Code: margine (quiet zone)»: https://www.qrcode.com/en/howto/code.html
 - ISO/IEC 18004:2024, anteprima del testo (iTeh): https://cdn.standards.iteh.ai/samples/83389/27afac12fd40426a9b6e7aa191676ce7/ISO-IEC-PRF-18004.pdf
+
+## Aggiunta del 5 dicembre 2026: prova del codice sullo schermo
+
+Risponde al ticket [Prova: il codice per il tabaccaio sullo schermo](../../.scratch/percorso-3-bollette/issues/07-prova-codice-tabaccaio.md). Prova usa e getta fatta dall'utente, **solo con codici inventati**, senza punti vendita, pagamenti o servizi reali. La pagina della prova è privata e fuori dal repository: https://claude.ai/artifact/5pBnoxKTFqUkJcG2VrjDW6. Stessa legenda; **Prova** indica un risultato misurato in questa prova.
+
+### Come è stata fatta
+- **Codici inventati in formato pubblico.** QR pagoPA con la stringa `PAGOPA|002|codice avviso|codice fiscale ente|importo in centesimi`, versione 4, 33×33 moduli, correzione M (**Fonte**: specifica del codice QR di pagoPA, riletta il 3/12/2026); avviso, ente e importo inventati. Data Matrix quadrato di 52×52 celle come sul Bollettino Postale PA, con un testo inventato, perché il contenuto vero è nel manuale di Poste (non letto). Code 128 di 50 cifre inventate, della grandezza del bollettino 896; l'ordine dei campi è **Da verificare**. GS1-128 con gli identificatori 415, 8020, 3902 e 12 e valori inventati.
+- **Controllo dell'agente prima della prova:** tutti e quattro i codici, ridisegnati nel browser (Chromium) e letti da un lettore software (zxing-cpp), danno il testo atteso, anche come ritaglio a 200 e a 100 dpi. Su un piano scuro **senza zona bianca** quel lettore non ne legge nessuno. È un indizio, non una prova con il telefono.
+- **La prova dell'utente** (3–5/12/2026): codice mostrato sullo schermo di un portatile (GIGABYTE Aero 15 OLED, luminosità al 22%), con la pagina misurata in millimetri veri grazie a una tessera appoggiata sullo schermo; letto con la Fotocamera di un iPhone 15 Pro. Il codice stava al centro di un piano scuro, come una pagina dell'app senza margine bianco. L'utente aveva scelto la prova «telefono e computer»: il codice mostrato sul vetro del telefono, con i suoi riflessi, non è stato provato.
+
+### Esito
+| Codice | Più piccolo letto | Senza zona bianca | Ritaglio sfocato | Tempo |
+| --- | --- | --- | --- | --- |
+| QR pagoPA | 12 mm, la misura pronta più piccola: il limite vero può essere più in basso (**Prova**) | Si legge; a 12 mm qualche difficoltà, con la zona bianca nessuna (**Prova**) | Si legge a 200 e a 100 dpi (**Prova**) | Meno di 2 secondi (**Prova**) |
+| Data Matrix del bollettino | Non provato: la Fotocamera dell'iPhone legge solo il QR | — | — | — |
+| Code 128 del bollettino 896 | Non provato, come sopra | — | — | — |
+| GS1-128 della bolletta | Non provato, come sopra | — | — | — |
+
+- **Il QR pagoPA alla misura di stampa (25 mm) ha margine ampio** su uno schermo, anche con luminosità bassa e ritagliato da un'immagine a bassa risoluzione (**Prova**, un solo schermo e un solo telefono).
+- **La zona bianca serve** quando il codice è circondato da un fondo scuro: senza, il lettore software non legge e la Fotocamera fatica alle misure piccole (**Prova** e controllo dell'agente).
+- **Gli altri tre codici restano Da verificare.** Scelta dell'utente del 5/12/2026: non provarli con un'app sul telefono, perché un'app non dice niente sul lettore del banco. Molti lettori da banco usano luce rossa o laser, e che leggano un codice a barre da uno schermo è già **Da verificare** (vedi §3 dell'aggiunta del 29/11/2026).
+- **La lettura al banco di una rete vera resta Da verificare** per tutti e quattro i codici, QR compreso: va chiesta alle reti o provata con un loro terminale, con l'autorizzazione dell'utente.
+
+### Cosa ne segue per il design (inferenze dell'agente, con la scelta dell'utente del 5/12/2026)
+- Il codice si mostra **almeno alla misura di stampa** (25 mm per QR e Data Matrix), **nero su bianco e sempre con la sua zona bianca**, anche se la pagina intorno è scura.
+- I **codici a barre lunghi** si mostrano almeno alla larghezza di stampa (circa 93 mm per il bollettino 896), con il telefono **girato in orizzontale**: scelta prudente finché nessuno prova al banco.
+- Il ritaglio del codice originale da un PDF, anche a bassa risoluzione, basta per il QR (**Prova**). Per gli altri codici serve la prova al banco.
+
