@@ -1,7 +1,7 @@
 # Riepilogo della specifica del percorso 3 e conferma
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 03, 04, 05, 06, 07
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -16,6 +16,21 @@ Dopo la conferma si apre il design del percorso 3 (oggi nella nebbia della mappa
 5/12/2026, dal ticket [Prova: il codice per il tabaccaio sullo schermo](07-prova-codice-tabaccaio.md): la pagina per il tabaccaio si può promettere per il QR pagoPA (si legge su uno schermo), senza promettere che ogni punto la legga; Data Matrix, codici a barre e lettura al banco restano «da verificare».
 
 5/12/2026, dal ticket [Specifica: lo spazio protetto e la fine dei rapporti](06-specifica-spazio-protetto.md) (PRODUCT.md §10.14): la condivisione delle bollette (aggiunta su preferenza dell'utente) è un pezzo in più rispetto a «Connetto non manda mai una bolletta ad altri» (§10.11, §10.13, rimandi già aggiunti): nel riepilogo controllare che tutta la specifica la tenga presente. Sette domande nuove per il parere privacy, nel ticket. Resta da fare prima di questo riepilogo, se possibile, la revisione del caso Libero, Virgilio o Yahoo con un fornitore a email unica (mappa, «Non ancora specificato»).
+
+## Risposta (Answer)
+
+Chiuso il 5/12/2026: la **specifica del percorso 3 è confermata dall'utente**, dopo una rilettura completa e sei decisioni una alla volta in chat (R1–R6, più R5-bis) e un riepilogo confermato. Specifica corretta in [PRODUCT.md](../../../PRODUCT.md) §10 (introduzione, §10.11–§10.14) con la nuova **§10.15** (fuori dal pilota, da verificare, valori da rivedere, pareri); sintesi in §12 (5/12/2026); in [GLOSSARY.md](../../../GLOSSARY.md) due parole nuove (spazio delle bollette, pagina per il tabaccaio) e il recapito presso il fornitore precisato.
+
+1. **Prova sulle bollette:** ancora aperta, quindi l'automatismo resta «da confermare». Se manca alla fine del percorso 1 il pilota parte in **modo prudente** (QR sicuro, testo sempre «controlla», «registrata da sola» mai proposta, bolletta attesa solo con la data dell'inquilino); la prova, appena ci sono i volontari e se possibile prima dell'architettura, accende l'automatismo fornitore per fornitore (R1).
+2. **Pagina per il tabaccaio** scritta in §10.12 per ogni codice stampato; lettura promessa solo per il QR pagoPA; altri codici e lettori del banco da verificare, prova al banco facoltativa prima del pilota (R2).
+3. **C1 e C3 senza «per ora»** (R3, R4). **C7 precisata:** in «Cambia fornitore» la frase «ƎE lavora con alcune compagnie: se vuoi conoscerle, chiedi al banco» c'è dal primo giorno, parere o no (R5 B, R5-bis C, contro la raccomandazione dell'agente; motivo dell'utente: nel primo anno Connetto è usato solo da ƎE e sarà anche suo); il parere resta e può correggerla; con altre agenzie la frase è di ciascuna.
+4. **Caso Libero** con un fornitore a email unica: ticket a sé, prima del piano, senza fermare il design (R6).
+5. **Parole:** «Connetto non spedisce mai una bolletta a nessuno» con la condivisione delle bollette come sola eccezione e la sua durata (§7.2); «recapito» solo per il recapito presso il fornitore (in §10.14 «vecchia email o vecchio cellulare»).
+6. **Fuori dal pilota, pareri e valori da rivedere:** in §10.15; nuova la divisione delle spese fra coinquilini fuori dal pilota (proposta dell'agente, confermata).
+
+Nessun conflitto con pezzi finiti del percorso 1 né con le otto strade di «Cosa chiede il percorso 3 alle fondamenta». Esce dalla nebbia il ticket [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md); nuovo il ticket [Revisione del caso Libero, Virgilio o Yahoo con un fornitore a email unica](12-revisione-caso-libero.md).
+
+## Commenti (Comments)
 
 5/12/2026, **rilettura della specifica** (agente, `grilling` e `domain-modeling`): la [Prova sulle bollette](../../controllo-a/issues/08-prova-bollette.md) è ancora aperta; la pagina per il tabaccaio sta solo in §12 (30/11/2026), non in §10; C1, C3 e C7 ancora «per ora»; caso Libero ancora da rivedere (in più: una casella mai aperta si spegne da sola); parole da correggere: «Connetto non manda mai una bolletta ad altri» rispetto alla condivisione, «recapito» usato per il recapito presso il fornitore e per email e cellulare della persona (§10.14, S1), definizione del recapito presso il fornitore che non comprende quello scritto da ƎE nella voltura.
 

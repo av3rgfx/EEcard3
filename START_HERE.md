@@ -177,20 +177,23 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Pr
 
 ---
 
-## Percorso 3: «Riepilogo della specifica del percorso 3 e conferma»
+## Percorso 3: «Design del percorso 3: le schermate delle bollette dell'inquilino»
 
-Chiusa il 5/12/2026 la «Specifica: lo spazio protetto e la fine dei rapporti» (PRODUCT.md §10.14): sono chiusi tutti i ticket che bloccavano il riepilogo. Prima del riepilogo, se possibile, va rivista la strada per Libero, Virgilio o Yahoo con un fornitore a email unica, quando l'utente porta il parere del collaboratore di ƎE (mappa, «Non ancora specificato»): se il parere c'è, l'utente lo incolla in fondo al messaggio. Messaggio:
+Il 5/12/2026 la **specifica del percorso 3 è confermata** (PRODUCT.md §10.11–§10.15). Il prossimo ticket non bloccato della mappa è il design. È grande: se non sta in una sessione, la sessione lo divide prima in più ticket e lavora solo sul primo. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Riepilogo della specifica del percorso 3 e conferma» (.scratch/percorso-3-bollette/issues/08-riepilogo-specifica.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Design del percorso 3: le schermate delle bollette dell'inquilino» (.scratch/percorso-3-bollette/issues/11-design-percorso-3.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi PRODUCT.md, «Specifica del percorso 3» (§10.11–§10.14) e le righe di §12 dal 30/11/2026, e GLOSSARY.md per le parole delle bollette. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket; poi PRODUCT.md §10.11–§10.15 (la specifica da disegnare, senza cambiarla), GLOSSARY.md per le parole delle bollette e, in DESIGN.md, le sezioni del percorso 1 che servono (direzione «Terracotta», schermate dell'inquilino, testi, dati limite e accessibilità, interazioni e stati, componenti e token). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice, design o decisioni di tentativi precedenti.
 
-- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
-- Usa `grilling` e `domain-modeling`: rileggi la specifica intera e cerca contraddizioni, buchi e parole incoerenti (per esempio la condivisione delle bollette rispetto a «Connetto non manda mai una bolletta ad altri»); riguarda le decisioni «per ora» C1, C3 e C7; di' se la Prova sulle bollette è chiusa o se l'automatismo resta «da confermare»; elenca cosa resta fuori dal pilota e quali pareri servono. Una decisione alla volta, direttamente in chat, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Le mie risposte non si simulano.
-- Nessun codice, account, servizio reale o messaggio.
-- Alla conferma correggi la specifica in PRODUCT.md §10 con la sintesi in §12, chiudi il ticket con la risposta, aggiungi la riga in «Decisioni finora» della mappa e fai uscire dalla nebbia il ticket del design del percorso 3.
+- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket o, se lo dividi, solo sul primo dei ticket nuovi (crea i ticket, poi collega i blocchi, e aggiorna la mappa).
+- Prototipi usa e getta con la skill `prototype` e solo dati inventati (importi come «9.876,54 €»), mostrati come pagina privata da aprire su telefono e desktop; il sorgente resta fuori dal repository. Poi le skill di AGENTS.md, «UX e design», per testi, interazioni, telefono, dati limite e accessibilità.
+- Le domande una alla volta, direttamente in chat, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva per le domande salvo che la chieda io (il prototipo da guardare è un'altra cosa). Le mie risposte non si simulano.
+- Nessun codice applicativo, account, servizio reale o messaggio. Un problema della specifica emerso dal disegno me lo porti come conflitto, con una proposta; il percorso 1 non si riapre.
+- Alle decisioni scrivi le regole in DESIGN.md (sezione del percorso 3, con data e motivo), chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
 Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa non bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+
+**Quando arriva il parere del collaboratore di ƎE sul caso Libero** (o quando vuoi farlo anche senza): stesso messaggio con il ticket «Revisione del caso Libero, Virgilio o Yahoo con un fornitore a email unica» (.scratch/percorso-3-bollette/issues/12-revisione-caso-libero.md), `grilling` e `domain-modeling`, con il parere incollato in fondo; la correzione va in PRODUCT.md §10.11 con la sintesi in §12. Va chiuso prima del piano del percorso 3.
 
 ---
 
@@ -318,7 +321,7 @@ Chiudi la sessione aggiornando STATUS.md e START_HERE.md, poi fai commit e push 
 
 ## In alternativa: Prova sulle bollette
 
-Resta libera, richiede fondatori e personale di ƎE volontari e non blocca il design del percorso 1. Serve alla mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md) prima di promettere l'automatismo: finché non è chiusa, la specifica lo scrive «da confermare con la prova». Messaggio:
+Resta libera, richiede fondatori e personale di ƎE volontari e non blocca il design del percorso 1. Serve alla mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md) prima di promettere l'automatismo: finché non è chiusa, la specifica lo scrive «da confermare con la prova» e, se manca alla fine del percorso 1, il pilota parte in «modo prudente» (PRODUCT.md, introduzione alla specifica del percorso 3, 5/12/2026). Meglio farla appena ci sono i volontari, se possibile prima dell'architettura del percorso 3. Messaggio:
 
 /wayfinder .scratch/controllo-a/map.md — ticket «Prova sulle bollette» (.scratch/controllo-a/issues/08-prova-bollette.md)
 

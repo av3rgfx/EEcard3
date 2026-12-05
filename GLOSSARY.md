@@ -132,6 +132,14 @@ _Da evitare_: inquilino di riferimento, capofamiglia, intestatario
 Un disaccordo registrato da chi ha un rapporto con la casa su un canone, una consegna o un nuovo canone, con un esito: confermato, corretto o non risolto. Finché è aperta la voce resta segnata e non produce messaggi di ritardo.
 _Da evitare_: reclamo, segnalazione, ticket
 
+**Spazio delle bollette**:
+La parte privata di Connetto di ciascun inquilino aderente, dove arrivano e restano le sue bollette con i loro dati, stati e ricevute. È solo suo: il personale non la vede e altri ne vedono una parte solo con la condivisione delle bollette.
+_Da evitare_: archivio di casa, cartella condivisa, casella
+
+**Pagina per il tabaccaio**:
+La pagina che mostra il codice di pagamento originale di una bolletta, ritagliato e ingrandito, con importo e scadenza, per pagarla in un punto fisico. Mostrarla non paga nulla e non cambia lo stato della bolletta.
+_Da evitare_: paga, pagamento in app, codice ridisegnato
+
 **Indirizzo per le bollette**:
 L'indirizzo email personale che la piattaforma dà a ogni inquilino, a cui arrivano le sue bollette perché entrino nel suo spazio privato: con un filtro della sua casella, con il recapito presso il fornitore o, di riserva, inoltrate a mano.
 _Da evitare_: casella, collegamento della posta
@@ -145,8 +153,8 @@ Un modo reale e già esistente di pagare un importo (app della banca, pagoPA, CB
 _Da evitare_: pagamento in app, portafoglio
 
 **Recapito presso il fornitore**:
-L'indirizzo per le bollette indicato all'interno dell'area clienti del fornitore come email a cui mandare la bolletta, separata da quella con cui l'inquilino entra nell'area clienti. La bolletta arriva direttamente nello spazio e non più nella casella dell'inquilino.
-_Da evitare_: cambio email, email di accesso
+L'indirizzo per le bollette indicato al fornitore come email a cui mandare la bolletta, dall'inquilino nell'area clienti o da ƎE nella pratica di voltura o subentro, separato da quello con cui l'inquilino entra nell'area clienti. La bolletta arriva direttamente nello spazio delle bollette e non più nella casella dell'inquilino.
+_Da evitare_: cambio email, email di accesso, recapito da solo (è anche l'email o il cellulare della persona)
 
 **Casella solo per le bollette**:
 Una casella email dell'inquilino, sua e legata al suo cellulare, aperta soltanto per ricevere le bollette di un fornitore che ha un'email sola e inoltrarle con un filtro all'indirizzo per le bollette. Non è l'indirizzo per le bollette, che è della piattaforma.
