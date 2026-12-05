@@ -200,12 +200,12 @@ Chiuso il 5/12/2026 il ticket «Prova: il codice per il tabaccaio sullo schermo�
 
 /wayfinder .scratch/percorso-3-bollette/map.md — ticket «Ricerca: un'agenzia che fa le pratiche delle utenze solo con alcune compagnie» (.scratch/percorso-3-bollette/issues/10-ricerca-agenzia-compagnie.md)
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che il ticket cita (in PRODUCT.md §10.13 e le domande per i pareri; docs/ricerca/utenze-agenzia.md). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa e il ticket con i suoi commenti; poi solo le fonti che servono: in PRODUCT.md §10.13 (con le domande «Per i pareri») e docs/ricerca/utenze-agenzia.md, compresa l'aggiunta del 3/12/2026. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket.
 - Usa la skill `research` (anche con un sub-agente), solo su fonti pubbliche e ufficiali aggiornate, con la data di lettura e il link a ogni fonte primaria; segnala dove serve un parere professionale. Non decide nulla: prepara le domande per avvocato e consulente energia.
 - Nessun account, contatto con compagnie o agenzie, messaggio o servizio reale.
-- Salva i risultati in docs/ricerca/ (un file per tema, o un'aggiunta datata a utenze-agenzia.md), chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
+- Salva i risultati come aggiunta datata a docs/ricerca/utenze-agenzia.md, come chiede il ticket; chiudi il ticket con la risposta e aggiungi la riga in «Decisioni finora» della mappa.
 
 Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il ticket successivo della mappa che non è bloccato), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
