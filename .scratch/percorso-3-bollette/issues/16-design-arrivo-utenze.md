@@ -12,3 +12,4 @@ Come si vedono l'**aiuto per far arrivare le bollette** sul telefono dell'inquil
 ## Commenti (Comments)
 
 5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
+6/12/2026: dal [Design del percorso 3: Da guardare, registrata da sola e gli avvisi dello spazio](19-design-da-guardare-avvisi.md): la pagina di ogni fornitore ha già «Come arrivano» con «Come farle arrivare da sole» per i fornitori non automatici, e il riepilogo «Bollette: le tue scelte» nel profilo; l'aiuto per far arrivare le bollette parte da lì (DESIGN.md, sezione del percorso 3).
