@@ -1,13 +1,25 @@
 # Design del percorso 3: far arrivare le bollette e le utenze della casa
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 13
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 Come si vedono l'**aiuto per far arrivare le bollette** sul telefono dell'inquilino (filtro, recapito presso il fornitore, fornitori automatici, guida generica senza dati; il caso Libero con un fornitore a email unica aspetta la [revisione](12-revisione-caso-libero.md)) e le **utenze della casa** ([PRODUCT.md](../../../PRODUCT.md) §10.11, §10.13): la scelta del recapito utenza per utenza, la riga dell'operatore con il solo indirizzo da scrivere, «I dati per le tue utenze», «Cambia fornitore» con il Portale Offerte e la frase su ƎE, l'archivio delle bollette raggiungibile anche dalle utenze (richiesta del collaboratore di ƎE), il promemoria di fine locazione?
+
+## Risposta (Answer)
+
+Chiuso il 6/12/2026 con quattro decisioni dell'utente (U1–U4, tutte sull'opzione consigliata) e dieci scelte minori approvate insieme, su un prototipo usa e getta con dati inventati (https://claude.ai/artifact/SFr8uhZQxRpWbkuyhHAWCz, versione 1, privato; sorgente fuori dal repository). Regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: far arrivare le bollette e le utenze della casa (percorso 3)».
+
+1. **Utenze della casa** (U1): una riga fra le scorciatoie della casa, sotto «Le tue bollette»; una pagina per utenza con contratto e pratica, bollette con «Vedi tutte» (spazio filtrato), contatore, «I dati per le tue utenze» e «Cambia fornitore» (solo luce e gas).
+2. **Dove arrivano le bollette** (U2): un solo «Sì, per tutte e tre», con «Scegli una per una» e «No, le voglio nella mia email»; scelta registrata per utenza con data e ora, cambiabile in Connetto fino alla pratica, poi dall'area clienti.
+3. **Guida per gli altri fornitori** (U3): a passi (che email, se c'è un computer, un fornitore alla volta, riepilogo); la stessa pagina del fornitore si apre da «Come farle arrivare da sole».
+4. **I dati per le tue utenze** (U4): una pagina con i gruppi e un «Copia» per dato, «Scarica il PDF» e «Invia».
+5. **Scelte minori:** carta «Utenze» dell'operatore con l'email per la bolletta solo per le utenze con il sì e «Segna la pratica»; intestatario indicato dall'operatore per i coinquilini; riga «Utenze» della proprietaria; «Cambia fornitore» con Portale Offerte e la frase di ƎE; righe della home per l'invito e la fine della locazione; «Impostato: arriva da sola dalla prossima bolletta»; postazione del banco solo se c'è; guida per chi aiuta senza dati; icone.
+
+Nessun conflitto con la specifica; nessuna schermata approvata del percorso 1 cambia (le righe nuove sono aggiunte del percorso 3). Il caso Libero con un fornitore a email unica mostra solo la riserva sicura fino alla [revisione](12-revisione-caso-libero.md). *Aperto:* strade dei fornitori veri da verificare fornitore per fornitore; messaggio del promemoria di fine locazione nel ticket dei messaggi; dati limite, accessibilità e screen reader nel ticket della rifinitura.
 
 ## Commenti (Comments)
 
