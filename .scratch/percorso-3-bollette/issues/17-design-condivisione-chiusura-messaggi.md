@@ -1,13 +1,25 @@
 # Design del percorso 3: condivisione, spazio protetto, chiusura e messaggi
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 13
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 Come si vedono la **condivisione delle bollette** (invito, «da quando», «La paga Luca», cosa vede chi riceve), lo **spazio chiuso per 48 ore** dopo un cambio di email o cellulare, la **chiusura in 90 giorni** con l'elenco dei fornitori e «Scarica tutto», la domanda dopo 12 mesi e i **messaggi** delle bollette (email e SMS: solo fatto e data, mai importo, fornitore o link per pagare; [PRODUCT.md](../../../PRODUCT.md) §10.12, §10.14)?
+
+## Risposta (Answer)
+
+Decisa dall'utente il 6/12/2026 su un prototipo usa e getta con dati inventati (https://claude.ai/artifact/NrLYKvxFS9iXVHkuzrCTaQ, versione 1, privato): cinque domande e due conflitti, tutti sull'opzione consigliata, e dieci scelte minori approvate insieme. Regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: condivisione, spazio protetto, chiusura e messaggi (percorso 3)»; dettagli e scartate nei commenti.
+
+- **K1, dare la condivisione:** una pagina con le tre scelte (quali bollette, a chi, da quando), da «Chi vede le tue bollette» in fondo allo spazio e nel profilo, con l'elenco e «Togli».
+- **K2, chi riceve:** la sezione «Condivise con te» in fondo allo spazio, mai in «Da fare»; ogni bolletta con «La paga Giulia», senza codice, segno né promemoria.
+- **K3, spazio chiuso 48 ore:** prima l'ora in cui le bollette si riaprono, poi il codice arrivato alla vecchia email; il messaggio alla vecchia email con codice e «Non sono io».
+- **K4, chiusura in 90 giorni:** un riquadro in cima alle bollette con «Scarica tutto», «Dove arrivano ancora le bollette» e «Cancella subito».
+- **K5, messaggi:** un messaggio al giorno; l'oggetto dice il fatto più urgente, il testo elenca tutti i fatti; SMS entro 160 caratteri. Testi provvisori fino al parere sul nome.
+- **Conflitti approvati:** due righe in «Case dove abitavi» (e «Bollette» nella barra laterale del computer) per i 90 giorni e dopo; due righe sulle bollette nel riepilogo della disdetta; «lasciare lo spazio» dopo 12 mesi applica la chiusura di 90 giorni (PRODUCT.md §10.14 precisata, sintesi in §12).
+- **Scelte minori approvate:** elenco e «Togli»; invito a un'altra persona che non rivela chi è cliente; riquadro «cosa vede» e pulsante spento con il perché; bolletta condivisa (anche non controllata, uscita, fine, morte); invito nella home e messaggio senza nome; dettagli delle 48 ore; pagina dei fornitori, 14 giorni prima, annullamento, «Cancella subito»; interruttori dei promemoria; forma dei messaggi; messaggi di invito, 12 mesi, fine locazione e chiusura.
 
 ## Commenti (Comments)
 
