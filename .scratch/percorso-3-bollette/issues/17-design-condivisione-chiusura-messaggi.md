@@ -12,3 +12,4 @@ Come si vedono la **condivisione delle bollette** (invito, «da quando», «La p
 ## Commenti (Comments)
 
 5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
+6/12/2026: dal [Design del percorso 3: Da guardare, registrata da sola e gli avvisi dello spazio](19-design-da-guardare-avvisi.md): spegnere i promemoria di tutte le bollette (§10.12) va nel riepilogo «Bollette: le tue scelte» del profilo, deciso lì; qui si disegna come (DESIGN.md, sezione del percorso 3).
