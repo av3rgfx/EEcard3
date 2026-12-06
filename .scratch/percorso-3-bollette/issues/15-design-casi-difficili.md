@@ -1,13 +1,21 @@
 # Design del percorso 3: una bolletta che chiede una scelta
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 13
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 Come si vede una bolletta arrivata su cui Connetto ha un dubbio che scioglie solo l'inquilino ([PRODUCT.md](../../../PRODUCT.md) §10.11–§10.12): **doppioni** (file identico «arrivata due volte»; stesso fornitore e numero, o stesso fornitore, importo e scadenza: «è la stessa?», senza scadenze né promemoria nell'attesa, con la prima già pagata detta); il promemoria del fornitore attaccato alla bolletta che c'è già; **bolletta sostituita** e **rate**; **altra casa o altro intestatario** («è della mia casa, la pago io», «è di un'altra casa», cancella); **QR e testo che non vanno d'accordo**; la **«registrata da sola» che torna da controllare** con la spiegazione?
+
+## Risposta (Answer)
+
+6/12/2026, ticket diviso (opzione A) e tre scelte dell'utente una alla volta (Q1–Q3), tutte sull'opzione consigliata, con dodici scelte minori approvate insieme. Nessun conflitto con la specifica. Regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: una bolletta che chiede una scelta (percorso 3)».
+- **La domanda:** una pagina sua, prima dei dati, con il perché, le due bollette affiancate («uguale» sotto ciò che coincide), l'avviso ambra se la prima è già segnata come pagata e le risposte; i dati si controllano dopo.
+- **Rate e sostituita:** dopo il sì e il controllo delle rate in una pagina, ogni rata è una riga e una bolletta fra le «Da fare»; la sostituita resta in grigio nel suo mese, con quanto già pagato e «Rimettila da pagare».
+- **Altra casa:** fra le altre bollette con l'indirizzo nella riga; scadenze, promemoria e home come le altre, fuori dai conti della casa.
+- **Scelte minori approvate:** motivo breve nella riga; testi delle domande e delle risposte; «Unite» con i due documenti e «Separale»; riga tenue con la risposta in «Controlla i dati»; «Cancellala» con un foglio di conferma; controllo delle rate insieme e avviso ambra sul già pagato; arrivata due volte senza avviso; sollecito attaccato (tenue, ambra se segnata come pagata); QR e testo diversi da scegliere, senza scelta in partenza; «registrata da sola» che torna con il perché in cima; ambra solo contro il doppio pagamento e icone Lucide; bolletta di un'altra casa con scadenze, promemoria e home come le altre.
 
 ## Commenti (Comments)
 
@@ -17,3 +25,4 @@ Come si vede una bolletta arrivata su cui Connetto ha un dubbio che scioglie sol
 6/12/2026, **Q1 (dove compare la domanda): A**, sull'opzione consigliata. Toccando la bolletta «Da controllare» si apre una pagina con la sola domanda («È la stessa bolletta?», «È una bolletta della tua casa?»), il perché, le due bollette affiancate con «uguale» sotto ciò che coincide, l'avviso ambra se la prima è già segnata come pagata e le risposte; i dati si controllano dopo. Sul computer i documenti accanto. *Scartate:* B, la domanda in cima a «Controlla i dati» con il pulsante spento (due cose diverse nella stessa pagina, confronto stretto); C, un foglio sopra la bolletta con «Decido dopo» (confronto stretto, si chiude con un gesto proprio quando c'è il rischio del doppio pagamento).
 6/12/2026, **Q2 (sostituita e rate): A**, sull'opzione consigliata. Dopo «Sì, prendono il suo posto» una pagina «Controlla i dati delle rate» con un solo «I dati sono giusti»; poi ogni rata è una riga fra le bollette «Da fare» con «rata 1 di 3 · entro il 18 dicembre» e una bolletta con i suoi pulsanti e il collegamento alla sostituita; la sostituita resta in grigio nel suo mese («Sostituita · dalle rate», con quanto già segnato come pagato), con le rate al suo posto e «Non la sostituiscono? Rimettila da pagare». Lo stesso per la bolletta nuova che ne corregge una sbagliata. *Scartata:* B, rate raggruppate in una riga (un oggetto nuovo, scadenze di gennaio e febbraio nascoste dietro un tocco, due tocchi per pagare una rata).
 6/12/2026, **Q3 (bolletta di un'altra casa): A**, sull'opzione consigliata. Fra le altre bollette, in «Da fare» finché è da pagare, con «Via Po 12, Bologna · entro sabato 12» nella riga, poi nel suo mese; nella bolletta il riquadro tenue «È di un'altra casa: … Resta nel tuo spazio, fuori dai conti di …» e «È invece della tua casa»; scadenze, promemoria e home come le altre. *Scartata:* B, sezione «Altre case» in fondo allo spazio (le cose da fare in due punti, in fondo si perde).
+6/12/2026, scelte minori dell'agente approvate dall'utente tutte insieme («sì»). Ticket chiuso; sbloccato il [Design del percorso 3: Da guardare, registrata da sola e gli avvisi dello spazio](19-design-da-guardare-avvisi.md).
