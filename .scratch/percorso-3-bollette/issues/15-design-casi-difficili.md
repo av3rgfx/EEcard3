@@ -1,7 +1,7 @@
 # Design del percorso 3: i casi difficili delle bollette
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 13
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
