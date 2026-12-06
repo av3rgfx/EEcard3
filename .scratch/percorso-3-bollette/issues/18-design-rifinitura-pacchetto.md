@@ -1,4 +1,4 @@
-# Design del percorso 3: testi, dati limite, accessibilità e pacchetto per il controllo B
+# Design del percorso 3: testi dell'interfaccia
 
 Type: prototype
 Status: claimed
@@ -7,8 +7,9 @@ Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
-Le schermate decise nei ticket del design del percorso 3 reggono testi, dati limite (importi come «9.876,54 €», nomi e fornitori lunghi, molte bollette, nessuna) e accessibilità (WCAG 2.2 AA, testo ingrandito, tastiera, movimento ridotto), come per il percorso 1? E come si presentano all'utente per il **controllo B** insieme all'architettura (una pagina come «Connetto, percorso 1» o una parte nuova di quella)?
+I testi delle schermate decise nei ticket del design del percorso 3 seguono le regole di «Testi dell'interfaccia (percorso 1)» in [DESIGN.md](../../../DESIGN.md) (il «tu», nessuno parla in prima persona e niente Connetto come personaggio, date, «entro», maiuscole, stati con parola e icona, chi ha confermato) e il [glossario](../../../GLOSSARY.md)? Dove non le seguono, o dove le stesse cose si dicono in modi diversi, cosa si cambia? Restano fuori i testi definitivi di email e SMS, dopo il parere sul nome.
 
 ## Commenti (Comments)
 
 5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
+6/12/2026: ticket diviso in tre su scelta dell'utente (opzione A, come per il percorso 1): qui restano i testi; dati limite e accessibilità in [Design del percorso 3: dati limite e accessibilità](20-design-dati-limite-accessibilita.md); la presentazione al controllo B in [Design del percorso 3: pacchetto per il controllo B](21-design-pacchetto-controllo-b.md). Scartate: due ticket (testi e pacchetto insieme, il pacchetto deciso prima di vedere cosa regge) e tutto in una sessione (circa 90 schermate e situazioni, il doppio del percorso 1).
