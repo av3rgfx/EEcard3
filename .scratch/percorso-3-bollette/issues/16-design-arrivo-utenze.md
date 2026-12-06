@@ -1,7 +1,7 @@
 # Design del percorso 3: far arrivare le bollette e le utenze della casa
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 13
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -13,3 +13,4 @@ Come si vedono l'**aiuto per far arrivare le bollette** sul telefono dell'inquil
 
 5/12/2026: nato dalla divisione del [Design del percorso 3: le schermate delle bollette dell'inquilino](11-design-percorso-3.md), troppo grande per una sessione.
 6/12/2026: dal [Design del percorso 3: Da guardare, registrata da sola e gli avvisi dello spazio](19-design-da-guardare-avvisi.md): la pagina di ogni fornitore ha già «Come arrivano» con «Come farle arrivare da sole» per i fornitori non automatici, e il riepilogo «Bollette: le tue scelte» nel profilo; l'aiuto per far arrivare le bollette parte da lì (DESIGN.md, sezione del percorso 3).
+6/12/2026: rivendicato. Prototipo usa e getta con la skill `prototype`, dati inventati, privato: https://claude.ai/artifact/SFr8uhZQxRpWbkuyhHAWCz (versione 1; sorgente fuori dal repository). Quattro domande: dove stanno le utenze della casa, la scelta del recapito, la guida per gli altri fornitori, «I dati per le tue utenze»; più le proposte minori (carta dell'operatore, proprietaria, «Cambia fornitore», righe della home, guida per chi aiuta). Il caso Libero con un fornitore a email unica mostra solo la riserva sicura (inoltro a mano o caricamento), in attesa della [revisione](12-revisione-caso-libero.md).
