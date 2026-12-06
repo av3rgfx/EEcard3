@@ -1,7 +1,7 @@
 # Design del percorso 3: testi, dati limite, accessibilità e pacchetto per il controllo B
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 14, 15, 16, 17, 19
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
