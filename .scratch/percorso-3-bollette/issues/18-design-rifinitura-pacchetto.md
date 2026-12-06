@@ -2,7 +2,7 @@
 
 Type: prototype
 Status: open
-Blocked by: 14, 15, 16, 17
+Blocked by: 14, 15, 16, 17, 19
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
