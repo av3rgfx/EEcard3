@@ -1,7 +1,7 @@
 # Design del percorso 3: pacchetto per il controllo B
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 20
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
