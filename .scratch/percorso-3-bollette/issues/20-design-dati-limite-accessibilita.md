@@ -1,13 +1,22 @@
 # Design del percorso 3: dati limite e accessibilità
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 18
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 Le schermate del percorso 3, con i testi decisi nel [ticket dei testi](18-design-rifinitura-pacchetto.md), reggono i dati limite (importi come «9.876,54 €», nomi, fornitori, indirizzi ed email lunghi, molte bollette, rate e condivisioni, nessuna bolletta) e WCAG 2.2 AA (testo ingrandito fino al doppio, zoom al 200% e 320 px, spaziatura del testo, tastiera, movimento ridotto, contrasti, quello che annuncia lo screen reader), come «Dati limite e accessibilità (percorso 1)» in [DESIGN.md](../../../DESIGN.md)? Dove si rompono, cosa si cambia? Comprende il campo della data di «Scrivi i dati», lasciato alla rifinitura. Skill: `break-ui`, `accessibility-audit`, `prototype`.
+
+## Risposta (Answer)
+
+7/12/2026, ticket preso in una sessione (18 schermate che contengono tutti i componenti, invece delle circa 90 una per una) e tre scelte dell'utente una alla volta (L1–L3), tutte sull'opzione consigliata, con quindici correzioni dell'agente approvate insieme. Nessun conflitto con la specifica; la correzione del fuoco sopra le schede vale anche per il telaio del percorso 1 senza cambiarne le schermate. Prova: https://claude.ai/artifact/AcN7TBQF5qF5CeeRRBoF4C (versione 1, privata, dati inventati). Regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: dati limite e accessibilità (percorso 3)», che prevale sulle sezioni precedenti del percorso 3.
+- **L1:** nella home al massimo 4 bollette da fare, per urgenza, poi «Altre 10 bollette da fare» verso lo spazio.
+- **L2:** i riquadri della domanda affiancati finché ciascuno è largo almeno 10 volte il testo, altrimenti uno sotto l'altro.
+- **L3:** la scadenza di «Scrivi i dati» in tre campi, giorno, mese e anno, con sotto la data per intero.
+- **Correzioni:** importo sotto il nome nelle righe strette, testi lunghi sempre a capo, importo grande mai più piccolo del testo, icone che crescono, punto delle migliaia, campo del fornitore a capo, fuoco mai sotto le schede, pillole con spazio per il fuoco, scelte dei moduli a capo, righe senza gesto non link, «Copia» con il nome, interruttori, fuoco sul titolo dei fogli che cancellano, descrizione del QR, date non valide o passate.
+- **Restano da fare** sulla prima versione: screen reader veri, iPhone vero con il testo grande, Manrope.
 
 ## Commenti (Comments)
 
@@ -17,3 +26,4 @@ Con le regole attuali si rompono: (1) con il testo al doppio la colonna del nome
 7/12/2026, L1, molte bollette da fare nella home (scelta dell'utente: A, consigliata). Nella sezione «Bollette» della home al massimo 4 righe che chiedono un gesto, in ordine di urgenza (scadute, da controllare, da pagare per data), poi il pulsante secondario «Altre 10 bollette da fare», che apre lo spazio delle bollette dove «Da fare» le ha tutte. Scartate: B, sempre tutte (con 14 bollette la home diventa un secondo spazio e la più urgente si perde); C, «Mostra le altre 10» che apre l'elenco nella home (un comportamento che nel percorso non c'è). Motivo: la home dice cosa fare adesso; come le 5 case della barra laterale del percorso 1.
 7/12/2026, L2, i due riquadri affiancati sul telefono (scelta dell'utente: C, consigliata). Nella pagina della domanda (doppione, sostituzione e rate, altra casa o intestatario) i riquadri restano affiancati finché ciascuno è largo almeno 10 volte la grandezza del testo (160 px a testo normale: su un telefono di 390 px ci stanno); sotto, uno sotto l'altro nello stesso ordine, ciascuno con il suo titolo. Succede sui telefoni piccoli, con il testo grande e con la spaziatura aumentata. L'importo dentro il riquadro, che non è l'importo grande, si stringe quanto serve e non va a capo. Scartate: A, sempre uno sotto l'altro sul telefono (cambia la scelta del 6/12/2026 anche dove regge); B, sempre affiancati (a 320 px riquadri di 138 px, importo fuori dal riquadro; con il testo al doppio non ci stanno, WCAG 1.4.10). Motivo: il confronto a colpo d'occhio resta dove si può, niente si rompe dove non si può.
 7/12/2026, L3, il campo della data di «Scrivi i dati» (scelta dell'utente: B, consigliata). «Da pagare entro» è un gruppo con tre campi «Giorno», «Mese» e «Anno», con il tastierino dei numeri, la riga «Come è scritta sulla bolletta, per esempio 11 12 2026.» e sotto la data per intero, «venerdì 11 dicembre 2026», letta con calma dallo screen reader. Con il testo grande i campi vanno uno sotto l'altro. Il calendario resta in «Cambia la data» di «Segna come pagata» (6/12/2026): lì si sceglie un giorno vicino a oggi, non si copia. Scartate: A, il calendario del telefono (si apre su oggi, aspetto diverso per sistema, spesso non cresce con il testo, sul computer «gg/mm/aaaa»); C, scorciatoie e calendario (chi copia una data dal foglio non usa le scorciatoie). Motivo: la data è stampata sulla bolletta, si copia, e il giorno della settimana sotto fa vedere subito un errore.
+7/12/2026, correzioni dell'agente (approvate dall'utente tutte insieme, «sì»): le quindici elencate nella risposta e in DESIGN.md.
