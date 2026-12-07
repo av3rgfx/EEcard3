@@ -1,7 +1,7 @@
 # Revisione del caso Libero, Virgilio o Yahoo con un fornitore a email unica
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 08
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
