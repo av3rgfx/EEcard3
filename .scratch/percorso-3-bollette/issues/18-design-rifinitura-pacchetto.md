@@ -1,13 +1,23 @@
 # Design del percorso 3: testi dell'interfaccia
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 14, 15, 16, 17, 19
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 I testi delle schermate decise nei ticket del design del percorso 3 seguono le regole di «Testi dell'interfaccia (percorso 1)» in [DESIGN.md](../../../DESIGN.md) (il «tu», nessuno parla in prima persona e niente Connetto come personaggio, date, «entro», maiuscole, stati con parola e icona, chi ha confermato) e il [glossario](../../../GLOSSARY.md)? Dove non le seguono, o dove le stesse cose si dicono in modi diversi, cosa si cambia? Restano fuori i testi definitivi di email e SMS, dopo il parere sul nome.
+
+## Risposta (Answer)
+
+6–7/12/2026, ticket diviso (opzione A) e quattro scelte dell'utente una alla volta (T1–T4), tutte sull'opzione consigliata, con otto correzioni minori approvate insieme. Un conflitto con la specifica (T4, PRODUCT.md §10.13 precisata) e un'idea dell'utente portata ai pareri (§10.15). Regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: testi dell'interfaccia (percorso 3)», che prevale sulle sezioni precedenti del percorso 3 dove dice altro.
+- **Connetto come soggetto** («Connetto non sa se il fornitore ha incassato») va bene: lo fa già il percorso 1; la regola vieta il «noi» e il personaggio.
+- **T1:** «registrata da sola» detto delle bollette: «Vuoi che le prossime bollette di Metano Valli si registrino da sole?», «Sì, da sole», «Controllale tu», «Falle registrare da sole», interruttore «Si registrano da sole».
+- **T2:** «si cancellano il 1° maggio» per la fine dei 90 giorni; «chiuse» e «si riaprono» solo per le 48 ore.
+- **T3:** tasti con un verbo rivolto a te, salvo le risposte a una domanda sullo schermo e «Fatto», «Ho capito», «Ricevuto»; «Togli il segno», «Già confermato», «Rimanda».
+- **T4:** «ƎE lavora con alcune compagnie: se vuoi conoscerle, chiedi in agenzia.»; l'elenco delle compagnie di ƎE in app è una domanda per l'avvocato, intanto resta «Fallo fare a ƎE» spenta.
+- **Minori:** «Addebiti sul conto», invito senza genere, «Scrivi l'importo», «scadenza» ammessa per le bollette, «andato a buon fine», date del percorso 1, un nome solo per la guida, mai «casella».
 
 ## Commenti (Comments)
 
