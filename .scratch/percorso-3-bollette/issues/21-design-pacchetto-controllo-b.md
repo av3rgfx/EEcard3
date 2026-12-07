@@ -1,13 +1,26 @@
 # Design del percorso 3: pacchetto per il controllo B
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 20
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 Come si presentano all'utente le schermate del percorso 3 per il **controllo B**, insieme all'architettura: una pagina nuova come «Connetto, percorso 1» («Pacchetto per il controllo B (percorso 1)» in [DESIGN.md](../../../DESIGN.md)), una parte nuova di quella pagina o altro? Quali schermate, in che ordine (una storia o per argomento), e cosa va in «Cosa resta aperto» (prova sulle bollette, pareri, caso Libero, testi di email e SMS)? Se la pagina va costruita, in quante sessioni.
+
+## Risposta (Answer)
+
+7/12/2026: deciso con l'utente, otto scelte una alla volta in chat (P1–P8, tutte sull'opzione consigliata; P5 è un conflitto con la specifica) e un riepilogo confermato. Regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)».
+1. **Una pagina nuova, «Connetto, percorso 3»**, con il telaio della pagina del percorso 1, che non si tocca (P1).
+2. **Tutte le schermate, circa 90**, con «Situazioni» e «Modo prudente», email e SMS come testi provvisori, le schermate del percorso 1 con un'aggiunta mostrate intere (P2).
+3. **Una storia, «Le bollette di Sara»**, di circa 12 tappe, con l'indice per argomento (P3).
+4. **Il controllo B aspetta la revisione del caso Libero**, non il collaboratore sulle schermate dell'operatore (P4).
+5. **Conflitto:** le domande privacy sulle parti accese del percorso 3 fermano il pilota; [PRODUCT.md](../../../PRODUCT.md) §10.15 precisata, riga in §12 (7/12/2026) (P5).
+6. **«Cosa resta aperto»:** 13 voci per cosa fermano (1 il controllo B, 5 il pilota, 4 «accende una parte spenta», 3 niente) (P6).
+7. **Tre sessioni di costruzione**, senza revisione dell'esperienza (P7); le prime due subito, la terza dopo la revisione del caso Libero (P8).
+
+Ticket nuovi: [Pagina del pacchetto del percorso 3: telaio e prime tappe](22-pagina-pacchetto-prime-tappe.md), [Pagina del pacchetto del percorso 3: le altre tappe e il modo prudente](23-pagina-pacchetto-altre-tappe.md), [Pagina del pacchetto del percorso 3: indice, Cosa resta aperto e caso Libero](24-pagina-pacchetto-indice-libero.md). Nessun termine nuovo nel glossario; nessun ADR (scelte di presentazione, reversibili).
 
 ## Commenti (Comments)
 
