@@ -18,3 +18,7 @@ Da chiudere **prima del piano del percorso 3**; non ferma il design, che intanto
 5/12/2026: aperto alla chiusura del [Riepilogo della specifica del percorso 3 e conferma](08-riepilogo-specifica.md) (decisione R6), dalla nebbia della mappa.
 
 7/12/2026: dal ticket [Design del percorso 3: pacchetto per il controllo B](21-design-pacchetto-controllo-b.md) (P4): il **controllo B del percorso 3 aspetta questa revisione**, e la terza sessione della pagina del pacchetto ([Pagina del pacchetto del percorso 3: indice, Cosa resta aperto e caso Libero](24-pagina-pacchetto-indice-libero.md)) ne mostra le schermate. Si può fare con il collaboratore di ƎE o senza (R6).
+
+7/12/2026: rivendicato (`grilling` e `domain-modeling`). Ricerca nuova avviata con la skill `research` su sole pagine pubbliche e ufficiali: quali fornitori per le famiglie legano l'email della bolletta a quella di accesso, e se una casella che solo inoltra resta attiva ([docs/ricerca/caso-libero-email-unica.md](../../../docs/ricerca/caso-libero-email-unica.md)).
+
+7/12/2026, **L1. Con o senza il collaboratore di ƎE.** Opzioni: A. adesso senza (si decide con le ricerche; un suo parere diverso arriva come correzione); B. l'utente porta già la sua risposta; C. aspettarlo (ticket fermo, e con lui il controllo B e la terza sessione della pagina). Raccomandazione dell'agente: A. **Scelta dell'utente: A.**
