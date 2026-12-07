@@ -12,3 +12,5 @@ Come si presentano all'utente le schermate del percorso 3 per il **controllo B**
 ## Commenti (Comments)
 
 6/12/2026: nato dalla divisione del [ticket dei testi](18-design-rifinitura-pacchetto.md), scelta dell'utente (opzione A). Bloccato dai dati limite, per decidere sapendo cosa regge.
+
+7/12/2026, P1, forma del pacchetto (scelta dell'utente: A, consigliata). Una pagina nuova «Connetto, percorso 3», come «Connetto, percorso 1»: tutte le schermate ridisegnate con le regole di oggi (compresi testi e dati limite del 7/12/2026), telefono e computer, chiaro e scuro, le regole accanto a ogni schermata; telaio ripreso dalla pagina del percorso 1, che non si tocca. *Scartate:* B, un capitolo dentro la pagina del percorso 1 (ferma al 30/10/2026, mescola parti superate e aggiornate e tocca una pagina approvata); C, un indice dei sette prototipi (mostrano testi e misure superati, come già scartato nel percorso 1).
