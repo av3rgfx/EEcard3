@@ -156,12 +156,12 @@ _Da evitare_: pagamento in app, portafoglio
 L'indirizzo per le bollette indicato al fornitore come email a cui mandare la bolletta, dall'inquilino nell'area clienti o da ƎE nella pratica di voltura o subentro, separato da quello con cui l'inquilino entra nell'area clienti. La bolletta arriva direttamente nello spazio delle bollette e non più nella casella dell'inquilino.
 _Da evitare_: cambio email, email di accesso, recapito da solo (è anche l'email o il cellulare della persona)
 
-**Casella solo per le bollette**:
-Una casella email dell'inquilino, sua e legata al suo cellulare, aperta soltanto per ricevere le bollette di un fornitore che ha un'email sola e inoltrarle con un filtro all'indirizzo per le bollette. Non è l'indirizzo per le bollette, che è della piattaforma.
-_Da evitare_: indirizzo per le bollette, casella di Connetto
+**Fornitore a email unica**:
+Un fornitore che usa la stessa email per mandare la bolletta e per far entrare l'inquilino nell'area clienti. Con lui l'indirizzo per le bollette non si usa mai come recapito presso il fornitore, perché diventerebbe l'email di accesso.
+_Da evitare_: fornitore senza recapito, casella solo per le bollette (tolta l'8/12/2026)
 
 **Fornitore automatico**:
-Un fornitore le cui bollette arrivano da sole all'indirizzo per le bollette, con un filtro o con il recapito presso il fornitore, senza alcun gesto dell'inquilino a ogni bolletta.
+Un fornitore le cui bollette arrivano da sole all'indirizzo per le bollette, con un filtro o con il recapito presso il fornitore, senza alcun gesto dell'inquilino a ogni bolletta. Vale anche quando arriva solo l'email con il link all'area clienti, se porta i dati della bolletta.
 _Da evitare_: fornitore collegato, fornitore convenzionato
 
 **Bolletta da confermare**:

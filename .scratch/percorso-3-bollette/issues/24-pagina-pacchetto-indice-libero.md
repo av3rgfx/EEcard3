@@ -12,3 +12,5 @@ Terza e ultima sessione della pagina «Connetto, percorso 3» ([DESIGN.md](../..
 ## Commenti (Comments)
 
 7/12/2026: nato dal ticket [Design del percorso 3: pacchetto per il controllo B](21-design-pacchetto-controllo-b.md) (P4, P7, P8): aspetta la revisione del caso Libero.
+
+8/12/2026: la [revisione del caso Libero](12-revisione-caso-libero.md) è chiusa. Schermate da mostrare (DESIGN.md, «far arrivare le bollette», voce «Fornitore a email unica»): la variante «fornitore con email unica» nella pratica di ƎE e nella carta dell'operatore; la strada «Inoltra» nella guida, con «Non c'è» per un fornitore sconosciuto; «È ora della bolletta» con «Ricordami quando è ora»; l'email con il solo link che porta i dati; i passi del filtro limitati. L'email del telefono solo fra le parti spente. In «Cosa resta aperto», «Ferma il controllo B» a zero.
