@@ -12,3 +12,5 @@ Seconda sessione della pagina «Connetto, percorso 3» ([DESIGN.md](../../../DES
 ## Commenti (Comments)
 
 7/12/2026: nato dal ticket [Design del percorso 3: pacchetto per il controllo B](21-design-pacchetto-controllo-b.md) (P7, P8).
+
+8/12/2026: chiuso il ticket [Pagina del pacchetto del percorso 3: telaio e prime tappe](22-pagina-pacchetto-prime-tappe.md). Le tappe 6–12 hanno già racconto, riquadro «La bolletta» e i posti delle 21 schermate; l'avviso di arrivo e il promemoria sono posti anche nelle tappe 4 e 5; «Modo prudente» ha una riga per tappa. Si riprende dai sorgenti nella cartella `sorgente/` della pagina (`LEGGIMI.txt`). Aperta la domanda su «Cambia fornitore» per chi non intesta l'utenza (risposta del ticket 22).

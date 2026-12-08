@@ -1,13 +1,37 @@
 # Pagina del pacchetto del percorso 3: telaio e prime tappe
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 21
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
 ## Domanda (Question)
 
 Prima delle tre sessioni della pagina «Connetto, percorso 3» per il controllo B ([DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)»). Costruire il telaio, ripreso dalla pagina «Connetto, percorso 1» (https://claude.ai/artifact/9KwvBBmgGc859wN67hWbAF, che non si tocca): telefono e computer, chiaro e scuro, le regole accanto a ogni schermata, gli interruttori «Situazioni» e «Modo prudente» (il secondo si riempie nella sessione 2). Proporre all'utente le circa 12 tappe della storia «Le bollette di Sara» e, una volta approvate, costruire le prime: ingresso in casa e «Utenze della casa» con il recapito; l'operatore che segna la pratica; la guida per far arrivare le bollette; la prima bolletta, «Controlla i dati» e la home; la pagina per il tabaccaio e «Segna come pagata». Le schermate del percorso 1 con un'aggiunta compaiono intere, con l'aggiunta segnata. Si applicano tutte le sezioni del percorso 3, con «Testi dell'interfaccia» e «Dati limite e accessibilità» che prevalgono. Pagina privata, usa e getta, solo dati inventati. Skill: `prototype`, poi quelle di AGENTS.md, «UX e design». Un passo che sembra inutile si porta all'utente come domanda, senza cambiarlo; un problema della specifica come conflitto.
+
+## Risposta (Answer)
+
+8/12/2026, prima sessione della pagina: due scelte dell'utente una alla volta (S1 e S2, tutte e due sull'opzione consigliata, qui sotto nei commenti), poi il telaio e le tappe 1–5. Nessun conflitto con la specifica; una domanda aperta sulla pagina della coinquilina, in fondo. Pagina: https://claude.ai/artifact/3mUS7cfbMUBwDK9Xn784Ts (versione 1796767987-b4d2, privata, solo dati inventati). Decisioni in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)». La pagina del percorso 1 non è toccata: stile e funzioni del suo telaio sono copiati.
+- **Telaio** come nel percorso 1: telefono o computer, chiaro o scuro, «Situazioni» e «Modo prudente» nella testata; le 12 tappe in una barra; in ogni tappa il racconto, il riquadro «La bolletta» (S2), chi è coinvolto e le schermate, affiancate sul computer e una sotto l'altra sul telefono, ciascuna con le regole che applica (il nome della sezione di DESIGN.md) e «Apri grande»; l'indice delle tappe e «Cosa resta aperto» come posto per la sessione 3.
+- **Tappe 1–5:** 30 schermate nella storia e 23 situazioni, 28 disegni diversi (23 dell'inquilina, 2 dell'operatrice, 2 della proprietaria, 1 della coinquilina). L'avviso di arrivo e il promemoria sono posti per la sessione 2, «testi provvisori, in attesa del parere sul nome». Le schermate del percorso 1 con un'aggiunta compaiono intere, con l'aggiunta segnata «Aggiunta del percorso 3»: la casa dell'inquilina, la home, la voce «Bollette» della barra laterale, la scheda della casa dell'operatrice, la casa della proprietaria.
+- **Tappe 6–12:** racconto, riquadro «La bolletta», chi è coinvolto e i posti delle 21 schermate, per la sessione 2. «Modo prudente» dice per ogni tappa cosa cambia: nelle tappe 1–5 le schermate non cambiano; manca solo la proposta «si registrano da sole» della tappa 9.
+- **Sorgenti** nella cartella `sorgente/` della pagina, con `LEGGIMI.txt` (come rimontarla, verificarla e pubblicarla): rimontata da quei file, la pagina è identica a quella pubblicata.
+- **Letture dell'agente**, nessuna cambia una schermata approvata:
+  - U1 mette «Utenze della casa» in «Altro su questa casa», che è il nome della sezione nella casa della proprietaria; nella casa dell'inquilina la sezione del percorso 1 si chiama «La tua locazione», e le due righe nuove («Le tue bollette», «Utenze della casa») stanno lì;
+  - con un dato non letto, «I dati sono giusti» è spento con il perché («Il pulsante si accende quando scrivi la scadenza.»), come i pulsanti spenti del percorso 1;
+  - la scheda della casa dell'operatrice riprende dal percorso 1 solo le parti che servono alla tappa, con la carta «Utenze» aggiunta;
+  - icona `mailbox` per la voce «Bollette» della barra laterale, che DESIGN.md non indica (è quella di «Le tue bollette»);
+  - indirizzi inventati con il dominio `.example`, che non esiste;
+  - il bollettino con il telefono in orizzontale ha una cornice sua, 844 × 390;
+  - lo scontrino fotografato apre «Controlla il foglio» del percorso 1.
+- **Migliorie del telaio** della sola pagina del pacchetto: «Apri grande» è uno strato sopra la miniatura con il nome della schermata (WCAG 2.5.3); la miniatura scorre fino a ciò che la tappa mostra; aperta grande, la schermata è alta quanto il contenuto, salvo con un foglio aperto; nelle schermate disegnate la fila dei filtri non scorre.
+- **Verifiche** in Chromium con Playwright e axe-core 4.14.1, con Manrope incluso nella pagina:
+  - le 53 schermate delle tappe 1–5 con le situazioni, in telefono e computer, chiaro e scuro (212 prove), ciascuna a grandezza vera (telefono 390 × 760, computer 1280 × 820, telefono in orizzontale 844 × 390) e aperta grande: nessun errore della pagina, niente che esca dalla schermata, nessun testo tagliato, nessun pulsante sotto 44 px, nessuna icona vuota; axe WCAG 2.2 A e AA senza violazioni sulla pagina e in ogni «Apri grande»;
+  - i 21 posti delle tappe 6–12, nelle stesse quattro combinazioni (84 prove): nessun problema;
+  - la pagina a 390 px in tutte le tappe e in «Cosa resta aperto»: nessuno scorrimento orizzontale; axe senza violazioni su «Cosa resta aperto», sull'indice (56 voci) e sulle tappe 1 e 4, in chiaro e in scuro, con e senza modo prudente; con la tastiera l'ordine va dalla testata alla barra delle tappe;
+  - guardate a occhio tutte le schermate del telefono in chiaro, una parte di quelle del computer e in scuro, e la pagina a 390 px.
+- **Non verificato:** le ombre delle foglie nel disegno della casa, un'immagine copiata dalla pagina del percorso 1 che c'è solo nella pagina pubblicata, non guardata nel browser; restano, come per il percorso 1, VoiceOver e NVDA veri e un iPhone vero con il testo grande; nessuna prova con persone. Nessun codice applicativo, quindi niente revisione OCR; nessun account, servizio o messaggio.
+- **Domanda aperta per l'utente**, portata in chat l'8/12/2026 senza cambiare la schermata: nella tappa 2, situazione «Per chi non la intesta», la pagina della luce di Elena finisce con «Cambia fornitore» come quella di Sara, perché «La pagina di un'utenza» non distingue chi intesta; ma il contratto è di Sara, e «Cambia fornitore» parla a chi lo intesta. Se resta senza risposta, la sessione 2 la fa per prima.
 
 ## Commenti (Comments)
 
