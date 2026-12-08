@@ -1,7 +1,7 @@
 # Revisione del caso Libero, Virgilio o Yahoo con un fornitore a email unica
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 08
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
@@ -12,6 +12,20 @@ Per chi usa Libero, Virgilio o Yahoo (dove il filtro che inoltra un solo fornito
 Da considerare: il parere del collaboratore di ƎE, quando l'utente lo porta (decisione R6: si può fare anche senza, se l'utente preferisce); una nuova analisi di soluzioni migliori; il rischio che una casella mai aperta si spenga da sola (Libero dopo 120 giorni senza accesso, Google dopo 2 anni) e che le bollette smettano di arrivare senza che nessuno se ne accorga (l'avviso «bolletta attesa non arrivata» lo segnala); quanto il caso diventa raro con il recapito scritto da ƎE nella voltura (Enel, A2A ed Edison sembrano tenere separati recapito e accesso, Plenitude no: [ricerca](../../../docs/ricerca/indirizzo-bollette-semplicita.md)); le persone poco pratiche e anziane.
 
 Da chiudere **prima del piano del percorso 3**; non ferma il design, che intanto disegna le strade già sicure.
+
+## Risposta (Answer)
+
+8/12/2026: deciso con l'utente senza il collaboratore di ƎE (L1), dopo una ricerca nuova ([docs/ricerca/caso-libero-email-unica.md](../../../docs/ricerca/caso-libero-email-unica.md)): nove scelte una alla volta in chat (L1–L9, tutte sull'opzione consigliata; L4, L5, L6 e L8 sono conflitti con schermate approvate) e un riepilogo confermato con sette proposte minori dell'agente. Specifica in [PRODUCT.md](../../../PRODUCT.md) §10.11 (con §10.12, §10.13 e §10.15), riga in §12 (8/12/2026); regole in [DESIGN.md](../../../DESIGN.md), «Bollette dell'inquilino: far arrivare le bollette e le utenze della casa (percorso 3)», voce «Fornitore a email unica».
+1. **Tolte la casella solo per le bollette e la telefonata al servizio clienti** (L2, L3): Plenitude, il fornitore a email unica più grande (con Acea dal 2027), manda solo il link; al telefono l'unica email può diventare l'indirizzo per le bollette. Per un fornitore che Connetto non conosce, «cerca «Email per la bolletta»» con «Non c'è».
+2. **Con Libero, Virgilio, Yahoo o «Un'altra» email e un fornitore a email unica: «Inoltra»** dall'app della casella, con l'indirizzo in rubrica come «Bollette casa», e l'avviso **«È ora della bolletta»**, acceso da sé, per ogni fornitore che non arriva da solo (L5; l'utente: il gesto va evitato al massimo).
+3. **L'email con il solo link diventa una bolletta** se porta i dati, sempre «controlla»; documento conservato: l'email; il PDF resta dal fornitore (L6).
+4. **L'email del telefono** (Gmail su Android, iCloud su iPhone) per un fornitore a email unica, con un filtro: spenta, si accende dopo la Prova sulle bollette se le email lo permettono (L7).
+5. **Il filtro passa solo le email della bolletta**, mai quelle per entrare o cambiare la password; con un fornitore a email unica non verificato, «Inoltra» (L8).
+6. **Nella pratica di ƎE** un fornitore a email unica o non verificato esce da «Sì, per tutte» e ƎE scrive l'email dell'inquilino (L4).
+7. **Collegamento della casella riconfermato fuori dal pilota**; dopo il pilota si vedrà se studiarlo (L9).
+8. Modo prudente: dati dell'email sempre «controlla», L7 spenta. In [GLOSSARY.md](../../../GLOSSARY.md) tolta «Casella solo per le bollette», nuova «Fornitore a email unica», precisata «Fornitore automatico». Nessun ADR (regole del prodotto, reversibili nei documenti).
+
+«Cosa resta aperto» del pacchetto: «Ferma il controllo B» a zero; la Prova sulle bollette accende anche i dati dell'email e l'email del telefono; la verifica dei fornitori del pilota comprende email unica, PDF o link, mittente e oggetto. Commento nella [Prova sulle bollette](../../controllo-a/issues/08-prova-bollette.md). Nessun ticket nuovo; si sblocca, dopo la seconda sessione, [Pagina del pacchetto del percorso 3: indice, Cosa resta aperto e caso Libero](24-pagina-pacchetto-indice-libero.md).
 
 ## Commenti (Comments)
 
@@ -42,3 +56,5 @@ Da chiudere **prima del piano del percorso 3**; non ferma il design, che intanto
 8/12/2026, **riepilogo proposto** (L1–L8 e sette proposte minori dell'agente: «Un'altra» email come Libero; la strada «Inoltra» con «Copia» e «Bollette casa» in rubrica; modo prudente con i dati dell'email sempre «controlla» e L7 spenta; glossario senza «Casella solo per le bollette», con «Fornitore a email unica» e «Fornitore automatico» precisato; commento nella Prova sulle bollette con due colonne in più e le email di avviso nella misura solo con l'autorizzazione dell'utente; «Cosa resta aperto» con «Ferma il controllo B» a zero; dove si scrive). L'utente lo ferma per una domanda.
 
 8/12/2026, **L9. Domanda dell'utente: leggere tutta la casella con il permesso dell'inquilino e mostrare solo le bollette, come fa ChatGPT con la posta.** È il collegamento della casella, fuori dal pilota dal 19/10/2026 (PRODUCT.md §12). Risposta dell'agente: risolverebbe il caso, ma con Libero, Virgilio e Yahoo non c'è un permesso revocabile come quello di Google e Microsoft, solo la password per le app, che dà a Connetto una chiave di tutta la posta ([servizi simili](../../../docs/ricerca/servizi-simili-bollette.md)); per Gmail i permessi di lettura sono «riservati», con verifica dell'app e valutazione di sicurezza ([bollette.md](../../../docs/ricerca/bollette.md), strada D); Connetto dovrebbe leggere sempre, non a richiesta; è l'app dell'agenzia del proprietario; minimizzazione dei dati e parere privacy. Opzioni: A. resta fuori dal pilota, annotato con il perché, possibile dopo per Gmail e Outlook con parere e verifica; B. da studiare subito dopo il pilota, in «Cosa resta aperto»; C. riaprirla per il pilota. Raccomandazione dell'agente: A. **Scelta dell'utente: A**, «poi si vedrà dopo il pilota se servirà fare uno studio».
+
+8/12/2026, **riepilogo confermato dall'utente**, con le proposte a–g. Chiuso.
