@@ -1,7 +1,7 @@
 # Pagina del pacchetto del percorso 3: telaio e prime tappe
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 21
 Mappa: [Percorso 3: le bollette dell'inquilino](../map.md)
 
