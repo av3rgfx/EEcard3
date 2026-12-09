@@ -160,13 +160,15 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova
 
+**Prossima sessione** (scelta dell'utente del 9/12/2026): la costruzione è la fase in corso; l'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
+
 Fatto il 30/11/2026 il **pezzo 0**: le tre prove usa e getta reggono, esiti in ARCHITECTURE.md, «Esiti del pezzo 0».
 
 Messaggio:
 
 Costruzione del percorso 1, sessione 1.1 delle fondamenta: revisione e storie di prova ([docs/PIANO.md](docs/PIANO.md), riga 1.1).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe da 1.1 a 1.6; in DESIGN.md «Accesso, tessera e situazioni comuni (percorso 1)» e, in «Pacchetto per il controllo B (percorso 1)», il punto «Revisione dell'esperienza durante la costruzione»; solo dove servono «Testi dell'interfaccia», «Interazioni e stati» e «Dati limite e accessibilità»; in ARCHITECTURE.md «Accesso» ed «Esiti del pezzo 0»; in PRODUCT.md §7.1. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe da 1.1 a 1.6; in DESIGN.md «Accesso, tessera e situazioni comuni (percorso 1)» e, in «Pacchetto per il controllo B (percorso 1)», il punto «Revisione dell'esperienza durante la costruzione»; solo dove servono «Testi dell'interfaccia», «Interazioni e stati» e «Dati limite e accessibilità»; in ARCHITECTURE.md «Accesso», «Esiti del pezzo 0» e, in «Cosa chiede il percorso 3 alle fondamenta», la voce 2 (niente «entra come», cambio di recapito con traccia); in PRODUCT.md §7.1. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Nessun codice dell'app in questa sessione. Per le pagine d'accesso delle fondamenta (entrata dei clienti con il codice, prima passkey dell'operatore dall'invito ed entrata con la passkey, «Ferma l'accesso» e «Riapri», messaggi dei limiti): una **scheda di revisione** per ogni compito (passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare, proposte); le proposte come **«prima e dopo»**, una alla volta, con prototipi usa e getta e dati inventati solo se servono.
 - Poi **1–3 storie di prova** in parole semplici con i dati inventati, da farmi approvare; proponi tu dove scriverle, in un posto solo.
@@ -179,7 +181,7 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Pr
 
 ## Percorso 3: architettura
 
-Il 9/12/2026 è finita la pagina «Connetto, percorso 3» ([ticket della terza sessione](.scratch/percorso-3-bollette/issues/24-pagina-pacchetto-indice-libero.md)): https://claude.ai/artifact/3mUS7cfbMUBwDK9Xn784Ts (privata, solo dati inventati). Ha le dodici tappe della storia «Le bollette di Sara», «Fuori dalla storia» e il caso Libero (82 schermate e 87 situazioni), l'indice «Per argomento», «Cosa resta aperto» al 9/12/2026 e il «Modo prudente»; è controllata con i dati peggiori e per WCAG 2.2 AA ([DESIGN.md](DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)»). **È pronta per il controllo B, che aspetta l'architettura del percorso 3.** L'architettura oggi è nebbia della mappa («Non ancora specificato»): questa sessione la trasforma in ticket. Messaggio:
+Il 9/12/2026 è finita la pagina «Connetto, percorso 3» ([ticket della terza sessione](.scratch/percorso-3-bollette/issues/24-pagina-pacchetto-indice-libero.md)): https://claude.ai/artifact/3mUS7cfbMUBwDK9Xn784Ts (privata, solo dati inventati). Ha le dodici tappe della storia «Le bollette di Sara», «Fuori dalla storia» e il caso Libero (82 schermate e 87 situazioni), l'indice «Per argomento», «Cosa resta aperto» al 9/12/2026 e il «Modo prudente»; è controllata con i dati peggiori e per WCAG 2.2 AA ([DESIGN.md](DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)»). **È pronta per il controllo B, che aspetta l'architettura del percorso 3.** L'architettura oggi è nebbia della mappa («Non ancora specificato»): questa sessione la trasforma in ticket. Va avanti **in parallelo** alla costruzione, in un'altra sessione (scelta dell'utente del 9/12/2026); il piano del percorso 3 va confermato prima della fine del pezzo 17. Messaggio:
 
 /wayfinder .scratch/percorso-3-bollette/map.md — trasformare in ticket la nebbia «Architettura del percorso 3»
 
