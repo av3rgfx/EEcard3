@@ -76,3 +76,4 @@ Persone inventate: Luca Benassi (inquilino, Via dei Tigli 14), Marta Ferri (prop
 ## Commenti (Comments)
 
 - 9/12/2026, agente: schede scritte; proposte da portare all'utente una alla volta.
+- 9/12/2026, **proposta 1, messaggi dei limiti: A, tutte le nove frasi** (scelta dell'utente, sulla raccomandazione). *Scartate:* B, nessun numero di tentativi; C, solo scaduto, pausa e accesso fermo con una frase unica per gli altri. Registrato in DESIGN.md, «Testi dell'interfaccia (percorso 1)», «Codice sbagliato».

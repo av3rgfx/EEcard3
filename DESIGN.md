@@ -333,6 +333,18 @@ Decisi dall'utente il 25/10/2026, una scelta alla volta, nel ticket [Testi dell'
 **Testi delle situazioni comuni** (dai prototipi approvati, con le regole qui sopra)
 - *Errore:* la causa, i dati al sicuro, cosa fare. «Le ricevute non si sono caricate. Il collegamento si è interrotto. Le ricevute sono al sicuro: riprova tra poco. Se non va ancora, chiama ƎE.» con «Riprova».
 - *Codice sbagliato:* «Il codice non corrisponde. Controlla l'ultimo messaggio arrivato: ogni nuovo codice sostituisce quello prima. Ti restano 4 tentativi.»
+  - *Cambiato il 9/12/2026* (decisione dell'utente, ticket [Revisione delle pagine d'accesso](.scratch/fondamenta/01-revisione-accesso.md), proposta 1): **i messaggi dei limiti**, nel riquadro ambra sotto il pulsante («Errore al suo posto»). Il conto dice il primo limite che scatta e cosa succede dopo.
+    1. *Codice sbagliato:* la frase sopra senza il conto, poi «Ti restano 2 tentativi con questo codice.» (o «Ti resta 1 tentativo con questo codice.»); se scatta prima la pausa, «Ti resta 1 tentativo, poi una pausa di 15 minuti.».
+    2. *Dopo 3 errori sullo stesso codice:* «Questo codice non vale più dopo 3 tentativi.», con «Chiedi un codice nuovo» al posto di «Entra».
+    3. *Codice scaduto:* «Questo codice è scaduto: vale 10 minuti.», con «Chiedi un codice nuovo».
+    4. *Pausa dopo 5 errori di fila:* «Troppi codici sbagliati di fila. Per sicurezza puoi riprovare alle 10:57.»; «Entra» spento con «Torna attivo da solo alle 10:57.» e «Chiama ƎE».
+    5. *Dopo 10 errori di fila:* «Per sicurezza l'entrata con il codice è ferma, dopo 10 codici sbagliati di fila. La riapre ƎE: chiama o passa in agenzia.»
+    6. *Troppi codici chiesti:* «Hai già chiesto 3 codici. Puoi chiederne un altro alle 10:57. Intanto guarda l'ultimo messaggio arrivato, anche fra la posta indesiderata.»; in un giorno «Oggi hai chiesto 10 codici: puoi chiederne un altro domani.»
+    7. *Tetto degli SMS raggiunto:* «Oggi i codici via SMS sono finiti per tutti. Se in agenzia hai lasciato anche un'email, il codice arriva lì.»
+    8. *Accesso fermato da ƎE,* solo dopo il codice giusto o la passkey: pagina «Il tuo accesso è fermo», «L'ha fermato ƎE il 3 dicembre. Per riaprirlo chiama ƎE o passa in agenzia.», senza il motivo, che resta a ƎE.
+    9. *Dopo 30 giorni,* sulla pagina d'accesso: «Per sicurezza ogni 30 giorni serve un codice nuovo. Poi torni dove eri.»
+    - Da 1 a 7 i messaggi sono uguali per un indirizzo sconosciuto, così non si rivela chi è iscritto.
+    - *Prima* c'era una frase sola, con «Ti restano 4 tentativi», scritta prima delle regole del 31/10/2026 (3 errori per codice, pausa dopo 5): il codice smetteva di valere mentre la persona credeva di avere ancora tentativi. *Scartate:* nessun numero di tentativi (la persona non sa che sta per consumare il codice o far scattare la pausa); solo scaduto, pausa e accesso fermo, con una frase unica per gli altri casi (non dice fino a quando aspettare). *Motivo:* ogni limite ha la sua frase, con l'ora e cosa fare, così nessuno resta davanti a un pulsante che non fa niente.
 - *Senza rete:* «Sei senza connessione. Vedi i dati di oggi alle 9:12; si aggiornano da soli quando torna la rete.»
 - *Vuoto:* il perché e il prossimo passo. «Ancora nessuna ricevuta. La prima compare qui quando paghi il canone di novembre: in agenzia, entro giovedì 5.» con «Vedi cosa pagare».
 - *Link scaduto:* «Questo link non vale più. Per sicurezza i link dei messaggi scadono dopo un po'. Entra con l'email o il cellulare: ritrovi la stessa ricevuta in Ricevute.»
