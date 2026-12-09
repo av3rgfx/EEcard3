@@ -158,23 +158,32 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: sessione 1.2 delle fondamenta, progetto e controlli
+## Costruzione: sessione 1.3 delle fondamenta, ambiente di prova
 
-**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.1**: revisione delle pagine d'accesso con quattro proposte decise e tre storie di prova approvate ([ticket](.scratch/fondamenta/01-revisione-accesso.md), [docs/storie-di-prova.md](docs/storie-di-prova.md)). L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
+**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.2**: progetto in `app/`, controlli in GitHub Actions con `postgres:17` visti rossi e poi verdi, OCR 1.14.7 a versione fissa, skill di revisione copiate (proposta [av3rgfx/EEcard3#109](https://github.com/av3rgfx/EEcard3/pull/109), che aspetta l'utente perché cambia i controlli). **Prima, a cura dell'utente:** le impostazioni del repository su GitHub, con la lista in STATUS.md. L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
 
 Messaggio:
 
-Costruzione del percorso 1, sessione 1.2 delle fondamenta: progetto e controlli ([docs/PIANO.md](docs/PIANO.md), riga 1.2).
+Costruzione del percorso 1, sessione 1.3 delle fondamenta: ambiente di prova ([docs/PIANO.md](docs/PIANO.md), riga 1.3).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga 1.2; in ARCHITECTURE.md «Linguaggio, framework e componenti», «Verifica operativa» (la decisione del 1/11/2026 e la sezione in fondo), «Strumenti di lavoro» ed «Esiti del pezzo 0» (versioni di partenza); docs/rules/BACKEND.md e docs/rules/QUALITY.md solo dove servono; docs/storie-di-prova.md solo per sapere dove porta il progetto. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga 1.3. In ARCHITECTURE.md leggi:
+- in «Verifica operativa», i punti «Ambiente di prova», «Prova con i clienti simulati» e «Regole nel database»;
+- «Strumenti di lavoro», punti «PostgreSQL 17» e «Velocità»;
+- «Velocità con molti utenti»;
+- «Cosa chiede il percorso 3 alle fondamenta», voci 1 e 4;
+- «Dati e permessi», solo dove serve;
+- «Esiti della sessione 1.2».
 
-- Crea il progetto in questo repository, nella cartella `app/` (ARCHITECTURE.md, «Strumenti di lavoro», «Codice nello stesso repository», 9/12/2026), con le versioni di partenza del pezzo 0, dopo aver controllato che non ci siano correzioni di sicurezza più nuove; nessuna pagina dell'app oltre a quella minima che serve a provare i controlli. I controlli non girano, e non restano in attesa, sulle proposte di soli documenti.
-- Controlli in GitHub Actions con il servizio `postgres:17`; OCR come dipendenza di sviluppo a versione fissa, sempre da uno script con `OCR_NO_UPDATE=1`, e la skill `open-code-review-delegate` aggiornata alla sua fonte dopo averne letto le differenze, copie Claude e Codex uguali; `sentry-security-review` e `gha-security-review` copiate dopo averle lette, al commit indicato in «Strumenti di lavoro» se è ancora l'ultimo, con licenza e fonte.
-- Una prova scritta prima e vista fallire, poi verde, per vedere i controlli rossi e verdi; revisione OCR prima del commit finale, con i difetti critici e alti corretti da una prova (se OCR non parte, dichiaralo e fai la revisione a mano).
-- Prepara per me la lista dei passi per le impostazioni del repository su GitHub («Strumenti di lavoro»); le cambio io. Lo script dell'ambiente cloud «EECard3» è della sessione 1.3.
+docs/rules/BACKEND.md solo dove serve. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Il **comando unico** che accende l'ambiente di prova in `app/`, uguale nel cloud e sul computer: accende Docker se è spento, poi PostgreSQL 17 con l'immagine `postgres:17`, con `mirror.gcr.io` come copia e Docker Hub di ripiego. Le migrazioni di Drizzle e il controllo che coincidano con la descrizione dei dati, applicate su un database vuoto.
+- I dati inventati di Via dei Tigli 14, con le 7 persone e il loro carattere di base; il tema con i token di DESIGN.md; i dati grandi (circa 2.000 case, seme fisso). Poi i conteggi delle richieste, il controllo rosso per una chiave esterna senza indice e i primi tempi, con i controlli di velocità visti rossi e poi verdi.
+- Se nel frattempo ho cambiato le impostazioni di GitHub, verifica che con i controlli rossi la proposta non si possa unire. Se c'è spazio, aggiungi il flusso che unisce da solo le proposte piccole e medie di Dependabot, rivisto con `gha-security-review`; altrimenti lascialo per l'inizio della 1.4.
+- Prove scritte prima e viste fallire; revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova. Se OCR non parte, dichiaralo e fai la revisione a mano.
+- Alla fine, dopo aver provato il comando unico, proponi lo **script dell'ambiente cloud «EECard3»** (personale, non il Default): rete limitata ai siti che servono, `OCR_NO_UPDATE=1`, l'immagine scaricata prima che parta l'agente. Lo approvo io.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.3 «Ambiente di prova»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.4 «Accesso»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

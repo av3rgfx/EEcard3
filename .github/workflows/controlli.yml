@@ -37,12 +37,13 @@ jobs:
           DOPO: ${{ github.sha }}
         run: |
           if [ "$EVENTO" = pull_request ]; then
-            elenco=$(git diff --name-only "$BASE...$TESTA")
+            elenco=$(git diff --name-only --no-renames "$BASE...$TESTA")
           elif [ -z "$PRIMA" ] || [ "$PRIMA" = 0000000000000000000000000000000000000000 ]; then
             elenco="app/"
           else
-            elenco=$(git diff --name-only "$PRIMA" "$DOPO")
+            elenco=$(git diff --name-only --no-renames "$PRIMA" "$DOPO")
           fi
+          # --no-renames: un file spostato fuori da app/ conta anche con il nome vecchio.
           printf '%s\n' "$elenco"
           if printf '%s\n' "$elenco" | grep -qE '^(app/|\.github/)'; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
@@ -103,6 +104,7 @@ jobs:
   esito:
     name: Esito dei controlli
     needs: [cambiamenti, controlli]
+    # always(), non !cancelled(): anche un giro annullato deve dare rosso, non «saltato».
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
