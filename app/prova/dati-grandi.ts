@@ -1,0 +1,156 @@
+import type { Database } from "../src/db.server.ts";
+import { agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
+import { OGGI, svuota } from "./via-dei-tigli.ts";
+
+// Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
+// con 5 anni di storia, 10 volte ƎE, da un programma nostro con un seme fisso che rispetta le regole dell'app.
+// Ogni pezzo aggiunge qui i suoi dati (canoni e ricevute arrivano con i loro pezzi).
+export const SEME = 20261209;
+
+type Riga<T extends { $inferInsert: unknown }> = T["$inferInsert"] & { id: string };
+export type DatiGrandi = {
+  agenzia: Riga<typeof agenzia>;
+  case: Riga<typeof casa>[];
+  persone: (Riga<typeof persona> & { email: string; cellulare: string })[];
+  proprieta: (Riga<typeof proprieta> & { al: string | null })[];
+  locazioni: (Riga<typeof locazione> & { al: string | null })[];
+  inquilini: (Riga<typeof inquilino> & { al: string | null })[];
+};
+
+// Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
+function casuale(seme: number) {
+  let stato = seme >>> 0;
+  const numero = () => {
+    stato = (stato + 0x6d2b79f5) >>> 0;
+    let t = stato;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const intero = (da: number, a: number) => da + Math.floor(numero() * (a - da + 1));
+  const uno = <T>(elenco: readonly T[]): T => elenco[intero(0, elenco.length - 1)] as T;
+  const id = () => {
+    const cifre = Array.from({ length: 32 }, () => intero(0, 15).toString(16));
+    cifre[12] = "4";
+    cifre[16] = ((intero(0, 15) & 0x3) | 0x8).toString(16);
+    const t = cifre.join("");
+    return `${t.slice(0, 8)}-${t.slice(8, 12)}-${t.slice(12, 16)}-${t.slice(16, 20)}-${t.slice(20)}`;
+  };
+  return { numero, intero, uno, id };
+}
+
+const GIORNO = 86_400_000;
+const giorno = (testo: string) => Date.parse(`${testo}T00:00:00Z`) / GIORNO;
+const data = (numero: number) => new Date(numero * GIORNO).toISOString().slice(0, 10);
+
+const NOMI = [
+  "Alessandro", "Alice", "Andrea", "Beatrice", "Carlo", "Caterina", "Cristina", "Daniele", "Davide", "Elena",
+  "Elisa", "Emma", "Federico", "Francesca", "Giacomo", "Giorgia", "Giovanni", "Giulia", "Irene", "Leonardo",
+  "Lorenzo", "Lucia", "Marco", "Maria", "Matteo", "Michele", "Nicola", "Paola", "Pietro", "Riccardo",
+  "Roberta", "Samuele", "Silvia", "Simone", "Sofia", "Stefano", "Tommaso", "Valentina", "Vittoria", "Yusuf",
+] as const;
+const COGNOMI = [
+  "Amato", "Barbieri", "Bassi", "Bellini", "Bernardi", "Bruno", "Caruso", "Colombo", "Conti", "Costa",
+  "De Luca", "Esposito", "Fabbri", "Fontana", "Gallo", "Giordano", "Grassi", "Greco", "Lombardi", "Mancini",
+  "Marchetti", "Mariani", "Martini", "Messina", "Moretti", "Negri", "Orlando", "Palumbo", "Pellegrini", "Rizzo",
+  "Romano", "Russo", "Santoro", "Serra", "Testa", "Valentini", "Villa", "Vitale", "Zanetti", "Nguyen",
+] as const;
+const VIE = [
+  "Via degli Ontani", "Via dei Castagni", "Via delle Querce", "Via dei Pioppi", "Via dei Gelsi", "Via degli Abeti",
+  "Via dei Frassini", "Via delle Betulle", "Via dei Salici", "Via dei Faggi", "Via degli Olmi", "Via dei Larici",
+  "Via dei Cipressi", "Via delle Magnolie", "Via dei Ciliegi", "Via degli Aceri", "Via dei Noci", "Via dei Mandorli",
+  "Via delle Acacie", "Via dei Platani", "Via dei Peschi", "Via delle Viole", "Via dei Gigli", "Via delle Rose",
+] as const;
+const COMUNI = ["Bologna", "Bologna", "Bologna", "Casalecchio di Reno", "San Lazzaro di Savena", "Imola"] as const;
+const PREFISSI = ["320", "328", "329", "333", "338", "340", "347", "348", "349", "351", "366", "388"] as const;
+
+export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
+  const c = casuale(seme);
+  const oggi = giorno(OGGI);
+  const inizio = giorno(`${String(Number(OGGI.slice(0, 4)) - 5)}${OGGI.slice(4)}`);
+  const dati: DatiGrandi = {
+    agenzia: { id: c.id(), nome: "Agenzia d'esempio" },
+    case: [],
+    persone: [],
+    proprieta: [],
+    locazioni: [],
+    inquilini: [],
+  };
+  const agenziaId = dati.agenzia.id;
+  const nuovaPersona = () => {
+    const n = dati.persone.length;
+    const nome = c.uno(NOMI);
+    const cognome = c.uno(COGNOMI);
+    const riga = {
+      id: c.id(),
+      agenziaId,
+      nome,
+      cognome,
+      email: `${nome}.${cognome}.${String(n)}`.toLowerCase().replaceAll(" ", "") + "@esempio.it",
+      cellulare: `+39 ${c.uno(PREFISSI)} 555 ${String(n % 10000).padStart(4, "0")}`,
+    };
+    dati.persone.push(riga);
+    return riga.id;
+  };
+
+  const proprietariDaRiusare: string[] = [];
+  for (let n = 0; n < quanteCase; n += 1) {
+    const casaId = c.id();
+    dati.case.push({
+      id: casaId,
+      agenziaId,
+      via: c.uno(VIE),
+      civico: String(c.intero(1, 120)),
+      interno: c.numero() < 0.8 ? String(c.intero(1, 12)) : null,
+      comune: c.uno(COMUNI),
+    });
+
+    // Proprietari: uno o due; qualcuno possiede già un'altra casa; qualche casa è venduta nei 5 anni.
+    const riusa = proprietariDaRiusare.length > 0 && c.numero() < 0.03;
+    const primi = riusa ? [c.uno(proprietariDaRiusare)] : Array.from({ length: c.numero() < 0.4 ? 2 : 1 }, nuovaPersona);
+    const acquisto = data(c.intero(giorno("2000-01-01"), inizio));
+    const vendita = c.numero() < 0.07 ? c.intero(inizio + 30, oggi - 30) : null;
+    for (const personaId of primi) {
+      dati.proprieta.push({ id: c.id(), casaId, personaId, dal: acquisto, al: vendita ? data(vendita - 1) : null });
+    }
+    if (vendita) {
+      dati.proprieta.push({ id: c.id(), casaId, personaId: nuovaPersona(), dal: data(vendita), al: null });
+    } else if (!riusa) proprietariDaRiusare.push(...primi);
+
+    // Locazioni una dopo l'altra, con qualche settimana vuota fra due; l'ultima di solito è in corso.
+    let dal = inizio + c.intero(0, 60);
+    while (dal <= oggi) {
+      const fine = dal + c.intero(720, 2920); // da 2 a 8 anni (contratti 4+4 e 3+2)
+      const locazioneId = c.id();
+      const al = fine >= oggi ? null : fine;
+      dati.locazioni.push({ id: locazioneId, casaId, dal: data(dal), al: al === null ? null : data(al) });
+      const secondo = c.numero() < 0.25;
+      dati.inquilini.push({ id: c.id(), locazioneId, personaId: nuovaPersona(), dal: data(dal), al: al === null ? null : data(al) });
+      if (secondo) {
+        const ultimo = Math.min(al ?? oggi, oggi);
+        const entra = c.numero() < 0.7 ? dal : c.intero(dal, ultimo);
+        dati.inquilini.push({ id: c.id(), locazioneId, personaId: nuovaPersona(), dal: data(entra), al: al === null ? null : data(al) });
+      }
+      if (al === null) break;
+      dal = al + c.intero(15, 90);
+    }
+  }
+  return dati;
+}
+
+async function aBlocchi<T>(righe: T[], inserisci: (blocco: T[]) => Promise<unknown>) {
+  for (let i = 0; i < righe.length; i += 1000) await inserisci(righe.slice(i, i + 1000));
+}
+
+// Carica i dati grandi in un database di prova vuoto, al posto di quelli che c'erano.
+export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
+  await svuota(db);
+  await db.transaction(async (tx) => {
+    await tx.insert(agenzia).values(dati.agenzia);
+    await aBlocchi(dati.case, (b) => tx.insert(casa).values(b));
+    await aBlocchi(dati.persone, (b) => tx.insert(persona).values(b));
+    await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
+    await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));
+    await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));
+  });
+}

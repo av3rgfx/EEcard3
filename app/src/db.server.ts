@@ -1,6 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import * as schema from "./db/schema.ts";
+
+export type Database = NodePgDatabase<typeof schema> & { $client: pg.Pool };
 
 // Collegamento a PostgreSQL 17 con Drizzle (ARCHITECTURE.md, «Verifica operativa»).
 export function creaDatabase(indirizzo: string | undefined) {
@@ -8,14 +13,28 @@ export function creaDatabase(indirizzo: string | undefined) {
     throw new Error("DATABASE_URL non è impostata: serve l'indirizzo di PostgreSQL 17");
   }
   const pool = new pg.Pool({ connectionString: indirizzo });
-  return { db: drizzle(pool), chiudi: () => pool.end() };
+  // Un collegamento inattivo chiuso dal database (riavvio, manutenzione) non deve fermare l'app: il pool lo scarta
+  // e la richiesta dopo ne apre uno nuovo. Nel registro solo il codice, mai l'errore intero, che porta l'indirizzo
+  // con la password (ARCHITECTURE.md, «Registri»).
+  pool.on("error", (errore: Error & { code?: string }) => {
+    console.error(`Collegamento al database chiuso: ${errore.code ?? "senza codice"}`);
+  });
+  const db: Database = drizzle(pool, { schema });
+  return { db, pool, chiudi: () => pool.end() };
 }
 
-export async function versionePrincipale(db: NodePgDatabase): Promise<number> {
+export async function versionePrincipale(db: Database): Promise<number> {
   const risposta = await db.execute<{ server_version_num: string }>(sql`show server_version_num`);
   const numero = Number(risposta.rows[0]?.server_version_num);
   if (!Number.isInteger(numero)) {
     throw new Error("PostgreSQL non ha detto la sua versione");
   }
   return Math.floor(numero / 10000);
+}
+
+// Le migrazioni generate e quelle scritte a mano, nell'ordine, ciascuna una volta sola.
+export const CARTELLA_MIGRAZIONI = fileURLToPath(new URL("../drizzle", import.meta.url));
+
+export async function applicaMigrazioni(db: Database) {
+  await migrate(db, { migrationsFolder: CARTELLA_MIGRAZIONI });
 }

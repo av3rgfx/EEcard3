@@ -1,0 +1,193 @@
+import { sql } from "drizzle-orm";
+import type { Database } from "../src/db.server.ts";
+import { accountDiLavoro, agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
+
+// Dati inventati dell'ambiente di prova (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova»):
+// Via dei Tigli 14 e una persona per ogni tipo, sempre uguali. Accanto ai dati di ciascuna persona il suo carattere
+// di base per la prova con i clienti simulati («Prova con i clienti simulati»): il sub-agente lo riceve insieme a uno
+// dei cinque modi (di fretta, poco pratica, senza mouse, testo grande o telefono piccolo, curiosa) e a un obiettivo
+// preso dalle storie di prova. Nomi delle storie in docs/storie-di-prova.md; gli altri sono scelti dall'agente.
+
+// Il giorno delle storie di prova: i rapporti «di oggi» si leggono a questa data.
+export const OGGI = "2026-12-15";
+
+const ID_AGENZIA = "00000000-0000-4000-8000-000000000001";
+const ID_TIGLI = "00000000-0000-4000-8000-000000000101";
+const ID_SAN_VITALE = "00000000-0000-4000-8000-000000000102";
+const ID_LOCAZIONE_FINITA = "00000000-0000-4000-8000-000000000201";
+const ID_LOCAZIONE_IN_CORSO = "00000000-0000-4000-8000-000000000202";
+
+export type Tipo =
+  | "proprietario"
+  | "coproprietario"
+  | "inquilino"
+  | "coinquilino"
+  | "ex inquilino"
+  | "proprietario di un'altra casa"
+  | "operatore";
+
+export type PersonaDellaProva = {
+  tipo: Tipo;
+  id: string;
+  nome: string;
+  cognome: string;
+  email: string;
+  cellulare: string | null;
+  carattere: string;
+  obiettivoTipico: string;
+};
+
+export const PERSONE: readonly PersonaDellaProva[] = [
+  {
+    tipo: "proprietario",
+    id: "00000000-0000-4000-8000-000000000301",
+    nome: "Marta",
+    cognome: "Ferri",
+    email: "marta.ferri@esempio.it",
+    cellulare: "+39 347 555 0101",
+    carattere:
+      "Possiede Via dei Tigli 14 con Paolo ed è lei che segue l'affitto. Usa soprattutto il telefono. È precisa sui soldi: " +
+      "legge tutto prima di confermare e vuole sempre la ricevuta. Si fida di ƎE, ma se una cifra non torna chiama subito.",
+    obiettivoTipico: "Capire se il canone del mese è stato pagato e quando le arriva la consegna.",
+  },
+  {
+    tipo: "coproprietario",
+    id: "00000000-0000-4000-8000-000000000302",
+    nome: "Paolo",
+    cognome: "Gentile",
+    email: "paolo.gentile@esempio.it",
+    cellulare: "+39 348 555 0102",
+    carattere:
+      "Possiede Via dei Tigli 14 con Marta e lascia fare a lei. Apre Connetto di rado, dal computer del lavoro, " +
+      "e legge solo i titoli. Vuole sapere in pochi secondi se è tutto a posto.",
+    obiettivoTipico: "Vedere a colpo d'occhio se l'affitto della casa è in regola.",
+  },
+  {
+    tipo: "inquilino",
+    id: "00000000-0000-4000-8000-000000000303",
+    nome: "Luca",
+    cognome: "Benassi",
+    email: "luca.benassi@esempio.it",
+    cellulare: "+39 349 555 0103",
+    carattere:
+      "Abita in Via dei Tigli 14 da febbraio 2024. Usa solo il telefono, spesso di corsa fra un impegno e l'altro. " +
+      "Paga in agenzia in contanti. Non legge le email lunghe e, se qualcosa non torna, chiama ƎE.",
+    obiettivoTipico: "Entrare con il codice e vedere se il canone di questo mese risulta pagato.",
+  },
+  {
+    tipo: "coinquilino",
+    id: "00000000-0000-4000-8000-000000000304",
+    nome: "Anna",
+    cognome: "Galli",
+    email: "anna.galli@esempio.it",
+    cellulare: "+39 340 555 0104",
+    carattere:
+      "Abita con Luca da settembre 2025 e non conosce ancora le abitudini con l'agenzia. Usa il telefono con il testo " +
+      "ingrandito. Ha paura di toccare per sbaglio qualcosa che riguarda Luca.",
+    obiettivoTipico: "Trovare la sua parte del canone e la ricevuta dell'ultimo pagamento.",
+  },
+  {
+    tipo: "ex inquilino",
+    id: "00000000-0000-4000-8000-000000000305",
+    nome: "Marco",
+    cognome: "Rinaldi",
+    email: "marco.rinaldi@esempio.it",
+    cellulare: "+39 333 555 0105",
+    carattere:
+      "Ha lasciato Via dei Tigli 14 alla fine del 2023. Torna su Connetto una volta all'anno, per la dichiarazione dei " +
+      "redditi, e non ricorda bene con quale email era iscritto. Si aspetta di ritrovare le sue ricevute come le aveva lasciate.",
+    obiettivoTipico: "Ritrovare il contratto e le ricevute della casa dove abitava.",
+  },
+  {
+    tipo: "proprietario di un'altra casa",
+    id: "00000000-0000-4000-8000-000000000306",
+    nome: "Giorgio",
+    cognome: "Valli",
+    email: "giorgio.valli@esempio.it",
+    cellulare: "+39 351 555 0106",
+    carattere:
+      "Possiede una casa in Via San Vitale 31 e non ha niente a che fare con Via dei Tigli 14. Usa il computer con la " +
+      "tastiera ed è pratico: cambia i numeri nell'indirizzo della pagina per vedere cosa succede.",
+    obiettivoTipico: "Controllare la sua casa; da curioso, provare ad aprire quella degli altri.",
+  },
+  {
+    tipo: "operatore",
+    id: "00000000-0000-4000-8000-000000000307",
+    nome: "Sara",
+    cognome: "Bianchi",
+    email: "sara.bianchi@ee-esempio.it",
+    cellulare: null,
+    carattere:
+      "Lavora al banco di ƎE, sul computer, spesso con persone in coda. Conosce bene i clienti ma non le parole " +
+      "tecniche. Vuole fare in fretta senza mai sbagliare i soldi, e ricontrolla prima di confermare un incasso.",
+    obiettivoTipico: "Trovare un cliente e vedere a che punto è il canone della sua casa.",
+  },
+];
+
+const persone = (tipi: Tipo[]) => PERSONE.filter((p) => tipi.includes(p.tipo));
+const idDi = (tipo: Tipo) => {
+  const trovata = PERSONE.find((p) => p.tipo === tipo);
+  if (!trovata) throw new Error(`Manca la persona di tipo ${tipo}`);
+  return trovata.id;
+};
+
+// I dati della prova si caricano solo in un database di prova sul computer o nella sessione: mai altrove,
+// perché prima si cancella tutto.
+export function soloDatabaseDiProva(db: Database) {
+  const indirizzo = new URL(db.$client.options.connectionString ?? "postgres://senza-indirizzo/");
+  const vicino = ["localhost", "127.0.0.1", "[::1]"].includes(indirizzo.hostname);
+  if (!vicino || !/^\/eecard_[a-z0-9_]+$/.test(indirizzo.pathname)) {
+    throw new Error("I dati inventati si caricano solo in un database eecard_… su questo computer");
+  }
+}
+
+export async function svuota(db: Database) {
+  soloDatabaseDiProva(db);
+  await db.execute(
+    sql`truncate ${inquilino}, ${locazione}, ${proprieta}, ${accountDiLavoro}, ${persona}, ${casa}, ${agenzia}`,
+  );
+}
+
+export async function caricaViaDeiTigli(db: Database) {
+  await svuota(db);
+  await db.transaction(async (tx) => {
+    await tx.insert(agenzia).values({ id: ID_AGENZIA, nome: "ƎE" });
+    await tx.insert(casa).values([
+      { id: ID_TIGLI, agenziaId: ID_AGENZIA, via: "Via dei Tigli", civico: "14", interno: "3", comune: "Bologna" },
+      { id: ID_SAN_VITALE, agenziaId: ID_AGENZIA, via: "Via San Vitale", civico: "31", comune: "Bologna" },
+    ]);
+    await tx.insert(persona).values(
+      PERSONE.filter((p) => p.tipo !== "operatore").map((p) => ({
+        id: p.id,
+        agenziaId: ID_AGENZIA,
+        nome: p.nome,
+        cognome: p.cognome,
+        email: p.email,
+        cellulare: p.cellulare,
+      })),
+    );
+    await tx.insert(accountDiLavoro).values(
+      persone(["operatore"]).map((p) => ({
+        id: p.id,
+        agenziaId: ID_AGENZIA,
+        nome: p.nome,
+        cognome: p.cognome,
+        email: p.email,
+      })),
+    );
+    await tx.insert(proprieta).values([
+      { casaId: ID_TIGLI, personaId: idDi("proprietario"), dal: "2016-03-01" },
+      { casaId: ID_TIGLI, personaId: idDi("coproprietario"), dal: "2016-03-01" },
+      { casaId: ID_SAN_VITALE, personaId: idDi("proprietario di un'altra casa"), dal: "2020-06-15" },
+    ]);
+    await tx.insert(locazione).values([
+      { id: ID_LOCAZIONE_FINITA, casaId: ID_TIGLI, dal: "2019-02-01", al: "2023-12-31" },
+      { id: ID_LOCAZIONE_IN_CORSO, casaId: ID_TIGLI, dal: "2024-02-01" },
+    ]);
+    await tx.insert(inquilino).values([
+      { locazioneId: ID_LOCAZIONE_FINITA, personaId: idDi("ex inquilino"), dal: "2019-02-01", al: "2023-12-31" },
+      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("inquilino"), dal: "2024-02-01" },
+      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("coinquilino"), dal: "2025-09-01" },
+    ]);
+  });
+}

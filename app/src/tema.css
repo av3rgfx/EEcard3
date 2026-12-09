@@ -1,0 +1,134 @@
+/* Tema di Connetto: i token di DESIGN.md, «Componenti e token», scritti una volta sola (ARCHITECTURE.md,
+   «Linguaggio, framework e componenti»). Si usano con le classi di Tailwind (bg-fondo, text-titolo, rounded-carta, p-4…)
+   o con le variabili (var(--color-principale)). I valori di Tailwind che non sono nostri sono tolti, così chi costruisce
+   non inventa colori, grandezze, angoli o larghezze. Il tema scuro segue l'impostazione del telefono o del computer. */
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Manrope";
+  src: url("/caratteri/manrope-variabile.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@theme static {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  /* Colori, in chiaro; quelli scuri sono sotto. */
+  --color-fondo: #efedea;
+  --color-pannello: #ffffff;
+  --color-carta: #ffffff;
+  --color-carta-alta: #ffffff;
+  --color-linea: #ece7e2;
+  --color-linea-leggera: #f3efea;
+  --color-testo: #1b1714;
+  --color-testo-secondario: #5d554e;
+  --color-principale: #c4460f;
+  --color-su-principale: #ffffff;
+  --color-secondario: #f3efea;
+  --color-accento: #b8410e;
+  --color-accento-fondo: #fdf0e9;
+  --color-rame: #97502a;
+  --color-tenue: #faf6f3;
+  --color-contorno: #8f857c;
+  --color-verde: #1f7a45;
+  --color-verde-fondo: #eaf5ee;
+  --color-ambra: #8a4f00;
+  --color-ambra-fondo: #fdf3e2;
+  --color-inciso: #2a0f03;
+  --color-banco-da: #8f3009;
+  --color-banco-a: #b8410e;
+
+  /* Sei grandezze del testo, in rem perché crescono con le impostazioni del telefono. */
+  --text-importo: 2.625rem;
+  --text-importo--font-weight: 560;
+  --text-importo--letter-spacing: -0.035em;
+  --text-titolo: 1.75rem;
+  --text-titolo--font-weight: 600;
+  --text-titolo--letter-spacing: -0.028em;
+  --text-sezione: 1.1875rem;
+  --text-sezione--font-weight: 600;
+  --text-base: 1rem;
+  --text-base--font-weight: 450;
+  --text-secondario: 0.90625rem;
+  --text-secondario--font-weight: 450;
+  --text-occhiello: 0.8125rem;
+  --text-occhiello--font-weight: 650;
+  --font-weight-testo: 450;
+  --font-weight-importo: 560;
+  --font-weight-titolo: 600;
+  --font-weight-forte: 650;
+
+  /* Quattro angoli più la pillola (rounded-full). */
+  --radius-riquadro: 26px;
+  --radius-carta: 20px;
+  --radius-interno: 14px;
+  --radius-miniatura: 10px;
+
+  /* Spazi: 4, 8, 12, 16, 24, 32 e 48 px sono p-1, p-2, p-3, p-4, p-6, p-8 e p-12. */
+  --spacing: 4px;
+
+  /* Larghezze: una colonna sotto 860 px. */
+  --breakpoint-laterale: 860px;
+  --breakpoint-stanza: 1000px;
+  --breakpoint-due-colonne: 1120px;
+
+  --shadow-carta: 0 1px 2px rgb(42 26 18 / 0.05), 0 8px 24px rgb(42 26 18 / 0.06);
+
+  /* Tempi («Interazioni e stati»); con il movimento ridotto solo dissolvenze fino a 150 ms. */
+  --durata-pressione: 160ms;
+  --durata-uscita: 140ms;
+  --durata-entrata: 240ms;
+  --durata-spunta: 360ms;
+  --durata-fascia: 220ms;
+  --durata-prima-dell-attesa: 300ms;
+  --durata-respiro: 1.4s;
+  --durata-annulla: 8s;
+  --durata-di-nuovo-in-linea: 4s;
+  --durata-ridotta: 150ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: #0a0a0a;
+    --color-pannello: #141414;
+    --color-carta: #1b1b1b;
+    --color-carta-alta: #242424;
+    --color-linea: #2c2c2c;
+    --color-linea-leggera: #232323;
+    --color-testo: #f4f4f4;
+    --color-testo-secondario: #b3b3b3;
+    --color-principale: #ff7a45;
+    --color-su-principale: #160800;
+    --color-secondario: #242424;
+    --color-accento: #ff8a57;
+    --color-accento-fondo: #2a1a12;
+    --color-rame: #dba47e;
+    --color-tenue: #1b1b1b;
+    --color-contorno: #8a817a;
+    --color-verde: #86e0a8;
+    --color-verde-fondo: #12261a;
+    --color-ambra: #ffbf5a;
+    --color-ambra-fondo: #2a2112;
+    --shadow-carta: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.4);
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  body {
+    background-color: var(--color-fondo);
+    color: var(--color-testo);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-testo);
+  }
+}

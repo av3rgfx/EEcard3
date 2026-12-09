@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import tema from "./tema.css?url";
+
+export function links() {
+  return [
+    { rel: "preload", href: "/caratteri/manrope-variabile.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+    { rel: "stylesheet", href: tema },
+  ];
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   return (

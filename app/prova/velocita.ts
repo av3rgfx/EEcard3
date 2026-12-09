@@ -1,0 +1,95 @@
+import type { RouteConfigEntry } from "@react-router/dev/routes";
+import pg from "pg";
+import tetti from "./tetti-velocita.json" with { type: "json" };
+
+// Controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»; docs/rules/BACKEND.md). Per ogni pagina
+// principale, sui dati grandi: richieste al database entro il tetto misurato quando la pagina nasce; nessuna lettura
+// intera di una tabella grande; tempo mediano di 5 giri, dopo uno di riscaldamento, entro 3 volte il riferimento e mai
+// oltre 1 secondo. Alzare un tetto in tetti-velocita.json è una modifica ai controlli: aspetta l'utente.
+
+export type Tetto = { richieste: number; riferimentoMs: number };
+export const TETTI: Readonly<Record<string, Tetto>> = tetti;
+
+// Le tabelle che crescono con le case; ogni pezzo aggiunge le sue (canoni, ricevute…).
+export const TABELLE_GRANDI = ["casa", "persona", "proprieta", "locazione", "inquilino"];
+
+export const tettoDelTempo = (riferimentoMs: number) => Math.min(3 * riferimentoMs, 1000);
+
+type Richiesta = { testo: string; valori: unknown[] };
+export type Misura = { richiestePerGiro: number[]; medianaMs: number; lettureIntere: string[] };
+
+// Conta le richieste di tutti i collegamenti di pg in questo processo, quelle della pagina e solo quelle.
+async function conRichiesteContate(pagina: () => Promise<unknown>) {
+  const viste: Richiesta[] = [];
+  const prototipo = pg.Client.prototype as unknown as { query: (...argomenti: unknown[]) => unknown };
+  const originale = prototipo.query;
+  prototipo.query = function (this: unknown, ...argomenti: unknown[]) {
+    const [primo, secondo] = argomenti;
+    const config = typeof primo === "string" ? { text: primo, values: secondo } : (primo as { text?: string; values?: unknown });
+    viste.push({ testo: config.text ?? "", valori: Array.isArray(config.values) ? config.values : [] });
+    return originale.apply(this, argomenti);
+  };
+  const inizio = performance.now();
+  try {
+    await pagina();
+  } finally {
+    prototipo.query = originale;
+  }
+  return { viste, ms: performance.now() - inizio };
+}
+
+type Piano = { "Node Type"?: string; "Relation Name"?: string; Plans?: Piano[] };
+const tabelleLetteIntere = (piano: Piano): string[] => [
+  ...(piano["Node Type"] === "Seq Scan" && piano["Relation Name"] ? [piano["Relation Name"]] : []),
+  ...(piano.Plans ?? []).flatMap(tabelleLetteIntere),
+];
+
+// Il piano di PostgreSQL di ogni richiesta che legge: una «Seq Scan» su una tabella grande è una lettura intera.
+async function lettureIntere(pool: pg.Pool, richieste: Richiesta[]) {
+  const trovate = new Set<string>();
+  for (const { testo, valori } of richieste) {
+    if (!/^\s*(select|with|update|delete)\b/i.test(testo)) continue;
+    const risposta = await pool.query<{ "QUERY PLAN": { Plan: Piano }[] }>(`explain (format json) ${testo}`, valori);
+    const piano = risposta.rows[0]?.["QUERY PLAN"][0]?.Plan;
+    for (const tabella of piano ? tabelleLetteIntere(piano) : []) {
+      if (TABELLE_GRANDI.includes(tabella)) trovate.add(tabella);
+    }
+  }
+  return [...trovate].sort();
+}
+
+export async function misura(pool: pg.Pool, pagina: () => Promise<unknown>, giri = 5): Promise<Misura> {
+  await pagina(); // riscaldamento
+  const misure = [];
+  for (let n = 0; n < giri; n += 1) misure.push(await conRichiesteContate(pagina));
+  const tempi = misure.map((m) => m.ms).sort((a, b) => a - b);
+  return {
+    richiestePerGiro: misure.map((m) => m.viste.length),
+    medianaMs: tempi[Math.floor(tempi.length / 2)] ?? 0,
+    lettureIntere: await lettureIntere(pool, misure[0]?.viste ?? []),
+  };
+}
+
+// Cosa fa diventare rosso il controllo: nessun problema vuol dire verde.
+export function giudica(esito: Misura, tetto: Tetto): string[] {
+  const problemi: string[] = [];
+  const richieste = Math.max(...esito.richiestePerGiro);
+  if (richieste > tetto.richieste) {
+    problemi.push(`${String(richieste)} richieste al database, oltre il tetto di ${String(tetto.richieste)}`);
+  }
+  for (const tabella of esito.lettureIntere) problemi.push(`lettura intera della tabella ${tabella}`);
+  const limite = tettoDelTempo(tetto.riferimentoMs);
+  if (esito.medianaMs > limite) {
+    problemi.push(`tempo ${esito.medianaMs.toFixed(0)} ms, oltre il tetto di ${limite.toFixed(0)} ms`);
+  }
+  return problemi;
+}
+
+const percorsi = (voci: RouteConfigEntry[], sopra = ""): string[] =>
+  voci.flatMap((voce) => {
+    const qui = voce.path ? `${sopra}/${voce.path}`.replace(/\/+/g, "/") : sopra;
+    return [...(voce.index ? [qui || "/"] : voce.path ? [qui] : []), ...percorsi(voce.children ?? [], qui)];
+  });
+
+// Ogni pagina nasce con il suo tetto: una pagina senza tetto fa diventare rosso il controllo.
+export const pagineSenzaTetto = (pagine: RouteConfigEntry[]) => percorsi(pagine).filter((p) => !(p in TETTI));
