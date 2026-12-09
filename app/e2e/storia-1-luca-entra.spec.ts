@@ -107,7 +107,7 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     );
     await page.goto("/casa");
     await expect(page).toHaveURL(/\/entra\?torna=%2Fcasa$/);
-    await expect(page.getByText("Per sicurezza ogni 30 giorni serve un codice nuovo.")).toBeVisible();
+    await expect(page.getByText("Per sicurezza ogni 30 giorni serve un codice nuovo. Poi torni dove eri.")).toBeVisible();
     await page.getByLabel("Email o numero di cellulare").fill(LUCA);
     await page.getByRole("button", { name: "Chiedi il codice" }).click();
     await expect(page.getByText(`parte verso ${LUCA}`)).toBeVisible();

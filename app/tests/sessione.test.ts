@@ -1,0 +1,53 @@
+import { describe, expect, test } from "vitest";
+import { percorsoSicuro, stessaOrigine } from "../src/accesso/sessione.server";
+
+// Dove si torna dopo l'accesso e da dove si accettano i moduli (src/accesso/sessione.server.ts).
+describe("il ritorno dopo l'accesso", () => {
+  test("torna alle pagine di Connetto, con i loro parametri", () => {
+    expect(percorsoSicuro("/casa")).toBe("/casa");
+    expect(percorsoSicuro("/casa?mese=2026-12")).toBe("/casa?mese=2026-12");
+  });
+
+  test.each([
+    ["nessun ritorno", null],
+    ["vuoto", ""],
+    ["un altro sito", "https://altro.esempio"],
+    ["un altro sito senza protocollo", "//altro.esempio"],
+    ["la barra rovescia, che il browser legge come barra", "/\\altro.esempio"],
+    ["uno spazio o un a capo", "/casa\nSet-Cookie: x=1"],
+    ["javascript", "javascript:alert(1)"],
+    ["troppo lungo", `/${"a".repeat(300)}`],
+  ])("%s: si va alla casa", (_motivo, torna) => {
+    expect(percorsoSicuro(torna)).toBe("/casa");
+  });
+
+  test.each(["/entra", "/entra?torna=%2Fentra", "/entra/", "/entra.data"])(
+    "%s: mai di nuovo all'accesso, che rimanderebbe all'infinito chi è già dentro",
+    (torna) => {
+      expect(percorsoSicuro(torna)).toBe("/casa");
+    },
+  );
+
+  test("una pagina che comincia come «entra» ma è un'altra resta valida", () => {
+    expect(percorsoSicuro("/entrate")).toBe("/entrate");
+  });
+});
+
+describe("l'origine dei moduli", () => {
+  const modulo = (origin?: string) =>
+    new Request("http://127.0.0.1:3100/entra", { method: "POST", headers: origin ? { origin } : {} });
+
+  test("dallo stesso sito sì, da un altro no", () => {
+    expect(stessaOrigine(modulo("http://127.0.0.1:3100"))).toBe(true);
+    expect(stessaOrigine(modulo("https://altro.esempio"))).toBe(false);
+    expect(stessaOrigine(modulo("http://127.0.0.1:3101"))).toBe(false);
+  });
+
+  test("«null» (pagina in un riquadro isolato o dopo un rimando da un altro sito) no", () => {
+    expect(stessaOrigine(modulo("null"))).toBe(false);
+  });
+
+  test("senza origine sì: la manda ogni browser con i moduli; senza, non c'è il cookie di una vittima", () => {
+    expect(stessaOrigine(modulo())).toBe(true);
+  });
+});

@@ -26,9 +26,13 @@ export async function richiediCliente(richiesta: Request): Promise<Cliente> {
   throw redirect(`/entra?torna=${encodeURIComponent(pathname + search)}`);
 }
 
-// Solo percorsi di Connetto: niente indirizzi di altri siti nel «torna».
+// Solo percorsi di Connetto: niente indirizzi di altri siti nel «torna». Mai di nuovo l'accesso: chi è già dentro
+// verrebbe rimandato all'infinito.
+const DI_CONNETTO = /^\/(?![/\\])[^\s\\]*$/;
+const L_ACCESSO = /^\/entra(?:[/?#.]|$)/;
+
 export function percorsoSicuro(torna: string | null | undefined, altrimenti = "/casa") {
-  return torna && torna.length <= 300 && /^\/(?![/\\])[^\s\\]*$/.test(torna) ? torna : altrimenti;
+  return torna && torna.length <= 300 && DI_CONNETTO.test(torna) && !L_ACCESSO.test(torna) ? torna : altrimenti;
 }
 
 // Un modulo che arriva da un'altra origine non si accetta (la protezione dei cookie SameSite=Lax non basta da sola).

@@ -182,6 +182,31 @@ describe("entrare con il codice", () => {
     expect(await entra(accesso, richiesta(), "349 555 0103", giusto)).toEqual({ esito: "esaurito" });
   });
 
+  // Chi prova a indovinare manda i tentativi tutti insieme: la libreria li conta uno per uno sul database.
+  test.each([
+    ["email", LUCA, LUCA],
+    ["SMS", "349 555 0103", CELLULARE_LUCA],
+  ])("%s: 10 codici sbagliati mandati insieme fermano il codice, che poi non vale nemmeno giusto", async (_canale, scritto, a) => {
+    await chiediCodice(accesso, richiesta(), scritto);
+    const giusto = ultimoCodice(a);
+    const esiti = await Promise.all(Array.from({ length: 10 }, () => entra(accesso, richiesta(), scritto, sbagliato(giusto))));
+    expect(esiti.every((e) => e.esito === "sbagliato" || e.esito === "esaurito")).toBe(true);
+    // Il codice è fermo: a volte la libreria l'ha già cancellato, e la pagina dice «non corrisponde».
+    expect(["esaurito", "sbagliato"]).toContain((await entra(accesso, richiesta(), scritto, giusto)).esito);
+    expect(await quanti("sessione")).toBe(0);
+  });
+
+  test.each([
+    ["email", LUCA, LUCA],
+    ["SMS", "349 555 0103", CELLULARE_LUCA],
+  ])("%s: lo stesso codice giusto mandato 5 volte insieme apre una sola sessione", async (_canale, scritto, a) => {
+    await chiediCodice(accesso, richiesta(), scritto);
+    const giusto = ultimoCodice(a);
+    const esiti = await Promise.all(Array.from({ length: 5 }, () => entra(accesso, richiesta(), scritto, giusto)));
+    expect(esiti.filter((e) => e.esito === "entrato")).toHaveLength(1);
+    expect(await quanti("sessione")).toBe(1);
+  });
+
   test("dopo 10 minuti il codice è scaduto", async () => {
     await chiediCodice(accesso, richiesta(), LUCA);
     const giusto = ultimoCodice(LUCA);

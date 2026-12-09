@@ -1,5 +1,36 @@
 # Stato del progetto
 
+## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.4a delle fondamenta, «Luca entra con il codice»)
+Fatta la **sessione 1.4a** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.4a). L'accesso è diviso in quattro sessioni (scelta A dell'utente, 9/12/2026): **1.4a** codice per i clienti, **1.4b** limiti, **1.4c** passkey dell'operatore, **1.4d** «Ferma l'accesso» e cambi al banco. **A che pezzo siamo:** fondamenta, sessione 1.4a finita; prossima la **1.4b «Chi prova a indovinare»**. Proposta [av3rgfx/EEcard3#112](https://github.com/av3rgfx/EEcard3/pull/112): **cambia i controlli** (nuovo flusso per Dependabot, la regola di scrittura sulle risposte lanciate, il controllo di velocità con un cliente entrato, le prove nel browser sulla costruzione di prova), quindi **aspetta l'utente** e non entra da sola. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 1.4a».
+- **Unione automatica di Dependabot:** entrano da sole, con i controlli verdi, solo le versioni piccole e medie delle librerie dell'app; aspettano le grandi, le «0.x» (come Drizzle) e ogni proposta che tocca altro. Rivista con i criteri di `gha-security-review`.
+- **Luca entra con il codice** (storia 1, passi 1–6 e 9): Better Auth 1.7.29; codice di 6 cifre via email o SMS al finto servizio dei messaggi, 10 minuti, 3 tentativi; pagina `/entra` con i testi approvati; sessione di 30 giorni fissi; avviso dopo ogni accesso; pagina provvisoria `/casa` con «Esci». Il codice parte solo verso i recapiti verificati di un cliente; l'account di lavoro non entra con il codice; nessun account nasce da fuori.
+- **Pagina della prova dei codici** `/prova/codici`: solo nella costruzione di prova e con il finto servizio; la costruzione di produzione non ce l'ha (controllato sulla costruzione vera).
+- **Dati:** tabelle `account`, `sessione`, `credenziale` e `verifica`; email e cellulare passano dalla persona all'account. Via dei Tigli 14 e i dati grandi hanno gli account (e i dati grandi una sessione per account).
+- **Tetti delle pagine nuove**, misurati su GitHub: `/entra` 0 richieste, 3,6 ms (riferimento 4 ms); `/casa` con un cliente entrato 3 richieste, 5,6 ms (riferimento 6 ms).
+- **Tema corretto:** il testo secondario era a 16 px e, nel riquadro dell'errore, quasi bianco su ambra (un nome doppio nel tema). Ora è 14,5 px e grigio; nessun colore cambiato.
+
+*Verifiche eseguite:*
+- **Ambiente «EECard3»:** script di preparazione partito (`postgres:17` pronto), push e proposte funzionano con la rete limitata, nessun sito bloccato.
+- **Prove scritte prima e viste fallire:** moduli mancanti (unione di Dependabot, recapiti, entrata); pagine senza tetto; il contatore della velocità con i valori a parte; il testo secondario a 16 px; il giro infinito con `torna=/entra`. Sei **mutazioni** dell'accesso viste rosse nella prova giusta (sessione che si allunga, lavoro che entra, SMS a chiunque, codice in chiaro, 5 minuti, iscrizioni aperte); i tentativi contemporanei rossi con il limite portato a 100.
+- **Tentativi contemporanei:** 10 codici sbagliati insieme fermano il codice, per email e per SMS; lo stesso codice giusto mandato 5 volte insieme apre una sola sessione.
+- **Tutto verde in locale:** tipi, regole di scrittura, 123 prove su PostgreSQL 17, costruzione, velocità (5 prove), 7 prove nel browser con axe (i passi 7 e 8 della storia 1 sono segnati per la 1.4b e la 1.4d), ripetute due volte. Le pagine guardate al telefono in chiaro e in scuro. **Su GitHub** la bozza `830b740` ha dato controlli verdi.
+- `npm audit`: 0 avvisi.
+- **Revisione OCR** (modo delegato, OCR partito) su 33 file da rivedere, tutti rivisti; le prove e `package-lock.json` sono esclusi da OCR ma li ho letti a mano. Nessun difetto critico o alto. Corretti con una prova: il giro infinito di rimandi per chi è già dentro e apre `/entra?torna=/entra` (medio); mancavano le prove del ritorno dopo l'accesso e dell'origine dei moduli.
+- **`sentry-security-review`** sul codice dell'accesso: nessuna vulnerabilità critica o alta confermata. Medi, entrambi della 1.4b (sotto): chi ha un codice in corso si riconosce dal conto dei tentativi; senza limiti si possono chiedere codici senza fine. Nessun dato di case ancora esposto (la 1.5 porta il guardiano).
+
+*Problemi aperti:*
+- **Prima di accendere l'accesso da qualche parte serve la 1.4b:** i limiti della libreria sono spenti. Senza, si possono chiedere codici senza fine (3 tentativi ciascuno) e mandare messaggi a un cliente.
+- **Chi è cliente si riconosce** al primo codice sbagliato, se prima si è chiesto un codice per quell'indirizzo: per un cliente la pagina dice «Ti restano 2 tentativi», per un indirizzo sconosciuto no. Si chiude nella 1.4b con il conto anche sugli indirizzi sconosciuti (scelta E della revisione). Resta da guardare anche la differenza di tempo fra i due casi (invio in disparte, con SES).
+- Un errore del servizio dei messaggi, e dalla 1.4b un limite raggiunto, oggi danno la pagina d'errore generica: le frasi dei limiti arrivano con la 1.4b, la pagina d'errore fissa con la 1.5.
+- Indirizzo fisso del sito, cookie `__Secure-` e `Secure` dietro il proxy vero: nella 1.6.
+- I testi di email e SMS (codice e avviso) sono proposte dell'agente, in attesa del parere (pezzo 13); «Chiama ƎE» non ha ancora il numero.
+- La pagina d'accesso non ha la stanza né la tessera: le immagini restano solo nei prototipi finché l'utente non legge le condizioni d'uso (DESIGN.md, «Accesso, tessera e situazioni comuni»).
+- Resta da vedere una proposta di Dependabot che **entra da sola** (la prossima è lunedì, dopo l'unione di questa) e una proposta di sessione che entra da sola con i controlli verdi: questa cambia i controlli.
+- Il tetto della pagina iniziale è piccolo (9 ms): se il controllo diventa rosso a caso sulle macchine di GitHub, lo porto all'utente come domanda.
+- Restano quelli della 1.3: richieste uguali con 1 canone e con 60 (pezzo 4); date di locazioni e inquilini controllate dal database (pezzo 2); `limit` senza ordine; Node 22.23.5 nel cloud; `/favicon.ico`.
+
+*Prossimo passo:* unire la proposta #112 (utente), poi la **sessione 1.4b «Chi prova a indovinare»** (messaggio in [START_HERE.md](START_HERE.md)).
+
 ## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.3 delle fondamenta, ambiente di prova)
 Fatta la **sessione 1.3** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.3). **A che pezzo siamo:** fondamenta, sessione 1.3 finita; prossima la **1.4 «Accesso»**. Proposta [av3rgfx/EEcard3#111](https://github.com/av3rgfx/EEcard3/pull/111): **cambia i controlli** (il servizio `postgres:17` lascia il posto al comando unico, più il controllo di velocità), quindi **aspetta l'utente** e non entra da sola. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 1.3».
 - **Comando unico** `npm run ambiente` in `app/`: accende Docker se è spento, PostgreSQL 17 vuoto (`postgres:17` dalla copia di Google, Docker Hub di ripiego), migrazioni con il controllo che coincidano con la descrizione dei dati, Via dei Tigli 14, dati grandi, poi l'app su `127.0.0.1:5173` (`--senza-app` si ferma prima). Gli stessi passi nei controlli di GitHub.

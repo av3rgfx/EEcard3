@@ -119,7 +119,7 @@ export default function Entra() {
         <>
           {scaduta && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-secondario text-testo-secondario">
-              Per sicurezza ogni 30 giorni serve un codice nuovo.
+              Per sicurezza ogni 30 giorni serve un codice nuovo. Poi torni dove eri.
             </p>
           )}
           <Form method="post" className="flex flex-col gap-4">
