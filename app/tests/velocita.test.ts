@@ -50,6 +50,16 @@ describe("il misuratore della velocità", () => {
     expect(giudica(esito, { richieste: 1, riferimentoMs: 50 }).join(" ")).toContain("persona");
   });
 
+  test("ogni tabella conta come grande, salvo quelle piccole dichiarate", async () => {
+    await prova.pool.query("create table tabella_nuova (id int primary key, nota text)");
+    await prova.pool.query("insert into tabella_nuova select n, 'nota ' || n from generate_series(1, 5000) n");
+    await prova.pool.query("analyze tabella_nuova");
+    const nuova = await misura(prova.pool, () => prova.pool.query("select * from tabella_nuova where nota = 'x'"));
+    expect(nuova.lettureIntere).toEqual(["tabella_nuova"]);
+    const piccola = await misura(prova.pool, () => prova.pool.query("select * from agenzia"));
+    expect(piccola.lettureIntere).toEqual([]);
+  });
+
   test("il tempo è il valore di mezzo di 5 giri, dopo un giro di riscaldamento", async () => {
     let giro = 0;
     const esito = await misura(prova.pool, async () => {

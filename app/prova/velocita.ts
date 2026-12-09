@@ -10,8 +10,9 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 export type Tetto = { richieste: number; riferimentoMs: number };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
-// Le tabelle che crescono con le case; ogni pezzo aggiunge le sue (canoni, ricevute…).
-export const TABELLE_GRANDI = ["casa", "persona", "proprieta", "locazione", "inquilino"];
+// Ogni tabella conta come grande, così una tabella nuova è controllata da sé (canoni, ricevute…). Restano fuori solo
+// quelle che non crescono con le case: una per agenzia o una riga per operatore.
+export const TABELLE_PICCOLE = ["agenzia", "account_di_lavoro"];
 
 export const tettoDelTempo = (riferimentoMs: number) => Math.min(3 * riferimentoMs, 1000);
 
@@ -38,21 +39,22 @@ async function conRichiesteContate(pagina: () => Promise<unknown>) {
   return { viste, ms: performance.now() - inizio };
 }
 
-type Piano = { "Node Type"?: string; "Relation Name"?: string; Plans?: Piano[] };
+type Piano = { "Node Type"?: string; "Relation Name"?: string; Schema?: string; Plans?: Piano[] };
 const tabelleLetteIntere = (piano: Piano): string[] => [
-  ...(piano["Node Type"] === "Seq Scan" && piano["Relation Name"] ? [piano["Relation Name"]] : []),
+  ...(piano["Node Type"] === "Seq Scan" && piano.Schema === "public" && piano["Relation Name"] ? [piano["Relation Name"]] : []),
   ...(piano.Plans ?? []).flatMap(tabelleLetteIntere),
 ];
 
-// Il piano di PostgreSQL di ogni richiesta che legge: una «Seq Scan» su una tabella grande è una lettura intera.
+// Il piano di PostgreSQL di ogni richiesta che legge: una «Seq Scan» su una tabella grande dei nostri dati (non
+// quelle interne di PostgreSQL) è una lettura intera.
 async function lettureIntere(pool: pg.Pool, richieste: Richiesta[]) {
   const trovate = new Set<string>();
   for (const { testo, valori } of richieste) {
     if (!/^\s*(select|with|update|delete)\b/i.test(testo)) continue;
-    const risposta = await pool.query<{ "QUERY PLAN": { Plan: Piano }[] }>(`explain (format json) ${testo}`, valori);
+    const risposta = await pool.query<{ "QUERY PLAN": { Plan: Piano }[] }>(`explain (format json, verbose) ${testo}`, valori);
     const piano = risposta.rows[0]?.["QUERY PLAN"][0]?.Plan;
     for (const tabella of piano ? tabelleLetteIntere(piano) : []) {
-      if (TABELLE_GRANDI.includes(tabella)) trovate.add(tabella);
+      if (!TABELLE_PICCOLE.includes(tabella)) trovate.add(tabella);
     }
   }
   return [...trovate].sort();

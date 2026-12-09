@@ -32,7 +32,9 @@ export async function versionePrincipale(db: Database): Promise<number> {
   return Math.floor(numero / 10000);
 }
 
-// Le migrazioni generate e quelle scritte a mano, nell'ordine, ciascuna una volta sola.
+// Le migrazioni generate e quelle scritte a mano, nell'ordine, ciascuna una volta sola. Le applicano i programmi
+// lanciati dal repository (comando unico, prove; dalla 1.6 la pubblicazione), non l'app costruita: la cartella
+// si trova rispetto a questo file.
 export const CARTELLA_MIGRAZIONI = fileURLToPath(new URL("../drizzle", import.meta.url));
 
 export async function applicaMigrazioni(db: Database) {

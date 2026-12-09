@@ -21,7 +21,7 @@ const IMMAGINE = "postgres:17";
 const SORGENTI = [process.env.IMMAGINE_COPIA ?? "mirror.gcr.io/library/postgres:17", "docker.io/library/postgres:17"];
 const PORTA = 54317;
 const BASE = `postgres://eecard:solo-prova@127.0.0.1:${String(PORTA)}`;
-export const INDIRIZZI = { prova: `${BASE}/eecard_prova`, grande: `${BASE}/eecard_grande` };
+const INDIRIZZI = { prova: `${BASE}/eecard_prova`, grande: `${BASE}/eecard_grande` };
 
 const senzaApp = process.argv.includes("--senza-app");
 const passo = (testo: string) => {
@@ -56,18 +56,23 @@ async function accendiDocker() {
     const registro = join(tmpdir(), "eecard3-dockerd.log");
     console.log(`  lo accendo in disparte (registro in ${registro})`);
     const uscita = openSync(registro, "a");
-    spawn("dockerd", [], { detached: true, stdio: ["ignore", uscita, uscita] }).unref();
+    const demone = spawn("dockerd", [], { detached: true, stdio: ["ignore", uscita, uscita] });
+    demone.on("error", () => fermati("Docker non è installato qui (manca dockerd)."));
+    demone.unref();
   } else {
     fermati("Docker è spento e non so accenderlo qui: accendilo e rilancia il comando.");
   }
   for (let n = 0; n < 60; n += 1) {
     if (docker("info").status === 0) {
-    console.log("  acceso");
-    return;
-  }
+      console.log("  acceso");
+      return;
+    }
     await aspetta(1000);
   }
-  fermati("Docker non si è acceso entro un minuto.");
+  fermati(
+    "Docker non risponde dopo un minuto. Sul computer, se è acceso, il tuo utente forse non è nel gruppo docker: " +
+      "vedi il registro con journalctl -u docker.",
+  );
 }
 
 function preparaImmagine() {
@@ -80,9 +85,9 @@ function preparaImmagine() {
     console.log(`  scarico da ${sorgente}`);
     const scarica = spawnSync("docker", ["pull", sorgente], { stdio: ["ignore", "ignore", "inherit"] });
     if (scarica.status === 0 && docker("tag", sorgente, IMMAGINE).status === 0) {
-    console.log("  scaricata");
-    return;
-  }
+      console.log("  scaricata");
+      return;
+    }
     console.log("  non riuscito, provo la prossima");
   }
   fermati(`Nessuna copia di ${IMMAGINE} ha risposto.`);
@@ -109,10 +114,8 @@ async function accendiPostgres() {
       const versione = await prova.query<{ server_version: string }>("show server_version");
       await prova.query("create database eecard_grande");
       await prova.end();
-      {
-    console.log(`  PostgreSQL ${versione.rows[0]?.server_version ?? "?"} su 127.0.0.1:${String(PORTA)}`);
-    return;
-  }
+      console.log(`  PostgreSQL ${versione.rows[0]?.server_version ?? "?"} su 127.0.0.1:${String(PORTA)}`);
+      return;
     } catch {
       await prova.end().catch(() => undefined);
       await aspetta(500);

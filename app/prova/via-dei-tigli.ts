@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import type { Database } from "../src/db.server.ts";
 import { accountDiLavoro, agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
 
@@ -143,9 +142,11 @@ export function soloDatabaseDiProva(db: Database) {
 
 export async function svuota(db: Database) {
   soloDatabaseDiProva(db);
-  await db.execute(
-    sql`truncate ${inquilino}, ${locazione}, ${proprieta}, ${accountDiLavoro}, ${persona}, ${casa}, ${agenzia}`,
+  // Tutte le tabelle della descrizione dei dati, anche quelle che arriveranno con i pezzi dopo.
+  const tabelle = await db.$client.query<{ nome: string }>(
+    "select quote_ident(tablename) as nome from pg_tables where schemaname = 'public'",
   );
+  if (tabelle.rows.length > 0) await db.$client.query(`truncate ${tabelle.rows.map((t) => t.nome).join(", ")}`);
 }
 
 export async function caricaViaDeiTigli(db: Database) {
