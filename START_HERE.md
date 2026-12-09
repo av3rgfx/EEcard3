@@ -160,13 +160,15 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova
 
+**Prossima sessione** (scelta dell'utente del 9/12/2026): la costruzione è la fase in corso; l'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
+
 Fatto il 30/11/2026 il **pezzo 0**: le tre prove usa e getta reggono, esiti in ARCHITECTURE.md, «Esiti del pezzo 0».
 
 Messaggio:
 
 Costruzione del percorso 1, sessione 1.1 delle fondamenta: revisione e storie di prova ([docs/PIANO.md](docs/PIANO.md), riga 1.1).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe da 1.1 a 1.6; in DESIGN.md «Accesso, tessera e situazioni comuni (percorso 1)» e, in «Pacchetto per il controllo B (percorso 1)», il punto «Revisione dell'esperienza durante la costruzione»; solo dove servono «Testi dell'interfaccia», «Interazioni e stati» e «Dati limite e accessibilità»; in ARCHITECTURE.md «Accesso» ed «Esiti del pezzo 0»; in PRODUCT.md §7.1. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe da 1.1 a 1.6; in DESIGN.md «Accesso, tessera e situazioni comuni (percorso 1)» e, in «Pacchetto per il controllo B (percorso 1)», il punto «Revisione dell'esperienza durante la costruzione»; solo dove servono «Testi dell'interfaccia», «Interazioni e stati» e «Dati limite e accessibilità»; in ARCHITECTURE.md «Accesso», «Esiti del pezzo 0» e, in «Cosa chiede il percorso 3 alle fondamenta», la voce 2 (niente «entra come», cambio di recapito con traccia); in PRODUCT.md §7.1. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Nessun codice dell'app in questa sessione. Per le pagine d'accesso delle fondamenta (entrata dei clienti con il codice, prima passkey dell'operatore dall'invito ed entrata con la passkey, «Ferma l'accesso» e «Riapri», messaggi dei limiti): una **scheda di revisione** per ogni compito (passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare, proposte); le proposte come **«prima e dopo»**, una alla volta, con prototipi usa e getta e dati inventati solo se servono.
 - Poi **1–3 storie di prova** in parole semplici con i dati inventati, da farmi approvare; proponi tu dove scriverle, in un posto solo.
@@ -177,22 +179,21 @@ Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Pr
 
 ---
 
-## Percorso 3: «Pagina del pacchetto del percorso 3: indice, Cosa resta aperto e caso Libero»
+## Percorso 3: architettura
 
-L'8–9/12/2026 è fatta la seconda sessione della pagina «Connetto, percorso 3» ([ticket](.scratch/percorso-3-bollette/issues/23-pagina-pacchetto-altre-tappe.md)): https://claude.ai/artifact/3mUS7cfbMUBwDK9Xn784Ts (privata, solo dati inventati). Le dodici tappe della storia «Le bollette di Sara» sono disegnate (143 schermate con le situazioni), email e SMS sono posti con i testi provvisori, e il «Modo prudente» copre tutte le tappe ([DESIGN.md](DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)»). Tre scelte dell'utente nate costruendo sono già applicate: più bollette in un invito solo, i dati delle registrate da sole per chi riceve, «Chi le paga» con una persona sola alla volta (PRODUCT.md §10.14 e §12, 9/12/2026). I sorgenti sono nella cartella `sorgente/` della pagina, con le istruzioni in `LEGGIMI.txt`. Terza e ultima sessione, in Claude Code, perché la pagina si riprende con lo strumento Artifact. Messaggio:
+Il 9/12/2026 è finita la pagina «Connetto, percorso 3» ([ticket della terza sessione](.scratch/percorso-3-bollette/issues/24-pagina-pacchetto-indice-libero.md)): https://claude.ai/artifact/3mUS7cfbMUBwDK9Xn784Ts (privata, solo dati inventati). Ha le dodici tappe della storia «Le bollette di Sara», «Fuori dalla storia» e il caso Libero (82 schermate e 87 situazioni), l'indice «Per argomento», «Cosa resta aperto» al 9/12/2026 e il «Modo prudente»; è controllata con i dati peggiori e per WCAG 2.2 AA ([DESIGN.md](DESIGN.md), «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)»). **È pronta per il controllo B, che aspetta l'architettura del percorso 3.** L'architettura oggi è nebbia della mappa («Non ancora specificato»): questa sessione la trasforma in ticket. Va avanti **in parallelo** alla costruzione, in un'altra sessione (scelta dell'utente del 9/12/2026); il piano del percorso 3 va confermato prima della fine del pezzo 17. Messaggio:
 
-/wayfinder .scratch/percorso-3-bollette/map.md — ticket «Pagina del pacchetto del percorso 3: indice, Cosa resta aperto e caso Libero» (.scratch/percorso-3-bollette/issues/24-pagina-pacchetto-indice-libero.md)
+/wayfinder .scratch/percorso-3-bollette/map.md — trasformare in ticket la nebbia «Architettura del percorso 3»
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), la mappa, il ticket con i suoi commenti e le risposte dei ticket 22 e 23; poi in DESIGN.md «Bollette dell'inquilino: pacchetto per il controllo B (percorso 3)», le sezioni del percorso 3 che questa sessione ridisegna (far arrivare le bollette e le utenze della casa, con la voce «Fornitore a email unica»; le schermate fuori dalla storia elencate nella voce «Le dodici tappe»; dati limite e accessibilità) e la forma di «Cosa resta aperto» in «Pacchetto per il controllo B (percorso 1)». Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice, design o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e la mappa, con la voce «Architettura del percorso 3» in «Non ancora specificato» e le righe di «Decisioni finora» che la toccano; in ARCHITECTURE.md «Cosa chiede il percorso 3 alle fondamenta», «Dati e permessi», «Servizi esterni: email, SMS e ISTAT» e «Documenti, foto e ricevute»; in PRODUCT.md la specifica del percorso 3 (§10.11–§10.15) solo dove serve. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice, design o decisioni di tentativi precedenti.
 
-- Rivendica il ticket (`Status: claimed`) prima di lavorare. Lavora solo su questo ticket. È un ticket `prototype`: riprendi la pagina dai sorgenti della cartella `sorgente/` (strumento Artifact, `read_file` con i percorsi, che li salva su disco; istruzioni in `sorgente/LEGGIMI.txt`), poi costruisci l'indice «Per argomento» con le schermate fuori dalla storia, «Cosa resta aperto» aggiornato a oggi con la riga «Può ancora cambiare qui» in ogni tappa (comprese le conseguenze di «Chi le paga» scelte dall'agente, nel commento (c) del ticket 23), e le schermate del caso Libero; infine il controllo di dati limite e accessibilità sulla pagina intera (WCAG 2.2 AA). Skill: `prototype`, poi quelle di AGENTS.md, «UX e design» (per il controllo `break-ui` e `accessibility-audit`).
-- Le domande una alla volta, direttamente in chat, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva per le domande salvo che la chieda io. Le mie risposte non si simulano.
-- Pagina privata, usa e getta, solo dati inventati; la pagina del percorso 1 non si tocca. Nessun codice applicativo, account, servizio reale o messaggio. Il percorso 1 non si riapre; un passo che sembra inutile o un cambio di una schermata approvata del percorso 3 portamelo come domanda o come conflitto, senza cambiarlo da te.
-- Verifica la pagina nel browser disponibile (telefono e computer, chiaro e scuro, con e senza modo prudente) e scrivi l'evidenza nel ticket e in DESIGN.md.
+- Fai il lavoro di «Chart the map» di Wayfinder solo per questa nebbia: le domande dell'architettura, ciascuna grande al massimo una sessione, come ticket della mappa (prima i ticket, poi i blocchi fra loro e verso il controllo B); quello che non sai ancora formulare resta nella nebbia. Non risolvere nessun ticket in questa sessione, salvo i ticket `research`, che puoi far partire con la skill `research` (risultati nel branch di lavoro, non in branch remoti a parte).
+- Le domande una alla volta, direttamente in chat, in parole semplici, con un esempio con dati inventati, cosa comporta ogni opzione e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Le mie risposte non si simulano.
+- Nessun codice applicativo, account, servizio reale o messaggio. Il percorso 1 non si riapre: se l'architettura del percorso 3 chiede di cambiare una decisione confermata, portamela come conflitto.
 
-Chiudi rimettendo nella cartella `sorgente/` della pagina i sorgenti cambiati e aggiornando STATUS.md e START_HERE.md (la pagina è pronta per il controllo B, che aspetta anche l'architettura del percorso 3), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando la mappa, STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
-**Poi:** l'**architettura del percorso 3**, oggi nebbia della mappa («Non ancora specificato»), che si può aprire anche in parallelo alla sessione 3: chiedilo in un messaggio a parte, così la sessione la trasforma in ticket. Con pagina e architettura pronte, il controllo B del percorso 3.
+**Poi:** i ticket dell'architettura, uno per sessione; con l'architettura pronta, il controllo B del percorso 3 sulla pagina e sull'architettura insieme.
 
 ---
 
