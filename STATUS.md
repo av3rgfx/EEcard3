@@ -1,5 +1,22 @@
 # Stato del progetto
 
+## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova)
+Fatta la **sessione 1.1** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.1), senza codice dell'app. **A che pezzo siamo:** fondamenta, sessione 1.1 finita; prossima la **1.2 «Progetto e controlli»**.
+- **Schede di revisione** per i cinque compiti delle pagine d'accesso (entrata dei clienti con il codice, prima passkey dell'operatore dall'invito, entrata con la passkey, «Ferma l'accesso» e «Riapri», messaggi dei limiti) nel ticket [Revisione delle pagine d'accesso](.scratch/fondamenta/01-revisione-accesso.md), chiuso. Parere esperto dell'agente, non un'evidenza con persone.
+- **Quattro proposte decise dall'utente**, una alla volta, tutte sull'opzione consigliata, presentate come «prima e dopo» in chat, senza prototipi (non servivano):
+  1. **messaggi dei limiti**: nove frasi, con il conto dei tentativi corretto (il testo del 25/10/2026 diceva «Ti restano 4 tentativi», ma dal 31/10/2026 un codice regge 3 errori), e la pagina «Il tuo accesso è fermo» dopo il codice giusto (DESIGN.md, «Testi dell'interfaccia», «Codice sbagliato»);
+  2. **cambio di email e cellulare al banco**, che non aveva una schermata né un pezzo: disegnato e messo nel **pezzo 1.4** (DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate»; riga 1.4 del piano);
+  3. **«Riapri l'accesso» con un foglio**: dice che le passkey si cancellano e, se il motivo era un telefono o un'email rubati, chiede «Cambia il numero» o «L'ha ritrovato: riapri»; stato «Fermo da solo» per il blocco dopo 10 codici sbagliati (stessa sezione);
+  4. **pagina e primo accesso dell'operatore**: pagina a un indirizzo suo, invito come codice di 8 caratteri da dettare, creato da un comando, seconda passkey proposta subito e rimandabile con la fascia in «Oggi» (DESIGN.md, «Accesso, tessera e situazioni comuni»; ARCHITECTURE.md, «Accesso», «Account di lavoro»).
+- **Cinque scelte dell'agente** reversibili, senza cambi di design, nel ticket (A–E): ritrovare il passo del codice tornando dalla posta; l'operatore torna alla pagina dove era dopo la fine della sessione; email e numeri scritti in modi diversi riconosciuti; invito consumato solo a passkey creata; limiti contati anche sull'indirizzo scritto, così un indirizzo sconosciuto vede gli stessi messaggi.
+- **Tre storie di prova approvate** dall'utente in [docs/storie-di-prova.md](docs/storie-di-prova.md), file nuovo e unico posto delle storie di tutti i pezzi: «Luca entra con il codice, e qualcuno prova a indovinarlo», «Sara entra la prima volta e poi ogni giorno», «Il telefono rubato di Marta». Diventano prove automatiche nel browser dal pezzo 1.4.
+
+- **Codice nello stesso repository** (decisione dell'utente, a fine sessione): il codice va in EECard3, nella cartella `app/`, e non in un repository nuovo (ARCHITECTURE.md, «Strumenti di lavoro»).
+
+*Verifiche:* solo documenti; nessun codice applicativo (quindi niente OCR né controlli), nessun account, servizio o messaggio. *Problemi aperti:* il pezzo 1.4 cresce di una pagina (cambio di recapito), forse di una sessione; le passkey dei clienti non sono in nessun pezzo delle fondamenta (la storia 3 le aggiunge quando arrivano); i testi degli avvisi via email e SMS restano in attesa del parere sul nome.
+
+*Prossimo passo:* la **sessione 1.2 «Progetto e controlli»**, primo codice del progetto (messaggio in [START_HERE.md](START_HERE.md)); in parallelo, in un'altra sessione, l'architettura del percorso 3.
+
 ## Punto di ripresa (9 dicembre 2026, percorso 3: pagina del pacchetto completa)
 Chiuso il ticket **«Pagina del pacchetto del percorso 3: indice, Cosa resta aperto e caso Libero»**, terza e ultima sessione della pagina, nella mappa [Percorso 3: le bollette dell'inquilino](.scratch/percorso-3-bollette/map.md). *Pagina* ripresa dai sorgenti della cartella `sorgente/`, con la skill `prototype` e, per il controllo, `break-ui` e `accessibility-audit`; privata, usa e getta, solo dati inventati: https://claude.ai/artifact/3mUS7cfbMUBwDK9Xn784Ts (versione 1796820528-d03e). **La pagina è pronta per il controllo B**, che aspetta anche l'architettura del percorso 3. La pagina del percorso 1 non è toccata.
 - **«Fuori dalla storia»** (6 schermate e 5 situazioni: i dati per le utenze, «Cambia fornitore», la guida per chi aiuta, la disdetta e lo spazio dopo) e **il caso Libero** (9 schermate e 6 situazioni, con Maria Rossi, GasNord a email unica e Rete Casa): due pagine dopo la tappa 12. In tutto 82 schermate e 87 situazioni.
