@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.4b delle fondamenta, «Chi prova a indovinare»
 
-**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.4a** («Luca entra con il codice»): unione automatica delle proposte piccole e medie di Dependabot, Better Auth 1.7.29, codice via email o SMS con il finto servizio dei messaggi, pagine `/entra` e `/casa` provvisoria, tetti misurati su GitHub (proposta [av3rgfx/EEcard3#112](https://github.com/av3rgfx/EEcard3/pull/112), che aspetta l'utente perché cambia i controlli). L'accesso è diviso in quattro sessioni (scelta A dell'utente): dopo questa vengono la 1.4c (passkey) e la 1.4d («Ferma l'accesso» e cambi al banco). **Prima, a cura dell'utente:** unire la proposta #112 e aprire la sessione sull'ambiente «EECard3».
+**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.4a** («Luca entra con il codice»): unione automatica delle proposte piccole e medie di Dependabot, Better Auth 1.7.29, codice via email o SMS con il finto servizio dei messaggi, pagine `/entra` e `/casa` provvisoria, tetti misurati su GitHub (proposta [av3rgfx/EEcard3#112](https://github.com/av3rgfx/EEcard3/pull/112), unita dall'utente il 9/12/2026). L'accesso è diviso in quattro sessioni (scelta A dell'utente): dopo questa vengono la 1.4c (passkey) e la 1.4d («Ferma l'accesso» e cambi al banco). **Prima, a cura dell'utente:** aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
 
 Messaggio:
 
