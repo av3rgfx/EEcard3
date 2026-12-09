@@ -57,23 +57,9 @@ jobs:
     if: needs.cambiamenti.outputs.codice == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: eecard
-          POSTGRES_PASSWORD: solo-prova
-          POSTGRES_DB: eecard_prova
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U eecard -d eecard_prova"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     env:
-      # Database usa e getta del controllo, con soli dati inventati: non è un segreto.
-      DATABASE_URL: postgres://eecard:solo-prova@localhost:5432/eecard_prova
+      # Database usa e getta dell'ambiente di prova, con soli dati inventati: non è un segreto.
+      DATABASE_URL: postgres://eecard:solo-prova@127.0.0.1:54317/eecard_prova
     defaults:
       run:
         working-directory: app
@@ -92,14 +78,32 @@ jobs:
         run: npm run typecheck
       - name: Regole di scrittura
         run: npm run lint
+      # Lo stesso comando unico del computer e della sessione cloud: postgres:17 dalla copia di Google, Docker Hub
+      # di ripiego; migrazioni su un database vuoto e controllo che coincidano con la descrizione dei dati;
+      # Via dei Tigli 14 e i dati grandi con il seme fisso (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova»).
+      - name: Ambiente di prova con PostgreSQL 17
+        run: npm run ambiente -- --senza-app
       - name: Prove delle regole su PostgreSQL 17
         run: npm test
       - name: Costruzione dell'app
         run: npm run build
+      - name: Velocità delle pagine sui dati grandi
+        env:
+          DATABASE_URL: postgres://eecard:solo-prova@127.0.0.1:54317/eecard_grande
+        run: npm run velocita
       - name: Browser per le prove
         run: npx playwright install --with-deps chromium
       - name: Prove nel browser, con axe
         run: npm run e2e
+      # Solo per la diagnosi, se qualcosa è rosso: il registro di PostgreSQL (con i piani lenti di auto_explain)
+      # e le richieste più pesanti di pg_stat_statements. Solo dati inventati.
+      - name: Diagnosi del database
+        if: failure()
+        run: |
+          docker logs --tail 100 eecard3-postgres || true
+          for db in eecard_prova eecard_grande; do
+            docker exec eecard3-postgres psql -U eecard -d "$db" -c "select calls, round(total_exec_time) as ms, left(query, 160) as richiesta from diagnosi.pg_stat_statements order by total_exec_time desc limit 15" || true
+          done
 
   esito:
     name: Esito dei controlli

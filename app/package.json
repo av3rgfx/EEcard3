@@ -13,8 +13,11 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "controlli": "npm run typecheck && npm run lint && npm run test && npm run build && npm run e2e",
-    "ocr": "cd .. && OCR_NO_UPDATE=1 app/node_modules/.bin/ocr"
+    "controlli": "npm run typecheck && npm run lint && npm run test && npm run build && npm run velocita && npm run e2e",
+    "ocr": "cd .. && OCR_NO_UPDATE=1 app/node_modules/.bin/ocr",
+    "ambiente": "node --disable-warning=ExperimentalWarning prova/ambiente.ts",
+    "migrazione": "drizzle-kit generate",
+    "velocita": "vitest run --config vitest.velocita.config.ts"
   },
   "dependencies": {
     "@react-router/node": "8.5.3",
@@ -32,15 +35,23 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
     "@react-router/dev": "8.5.3",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "22.20.7",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "drizzle-kit": "0.31.11",
     "eslint": "10.16.0",
     "globals": "17.15.0",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vite": "8.4.1",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
   }
 }

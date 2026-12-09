@@ -1,5 +1,39 @@
 # Stato del progetto
 
+## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.3 delle fondamenta, ambiente di prova)
+Fatta la **sessione 1.3** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.3). **A che pezzo siamo:** fondamenta, sessione 1.3 finita; prossima la **1.4 «Accesso»**. Proposta [av3rgfx/EEcard3#111](https://github.com/av3rgfx/EEcard3/pull/111): **cambia i controlli** (il servizio `postgres:17` lascia il posto al comando unico, più il controllo di velocità), quindi **aspetta l'utente** e non entra da sola. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 1.3».
+- **Comando unico** `npm run ambiente` in `app/`: accende Docker se è spento, PostgreSQL 17 vuoto (`postgres:17` dalla copia di Google, Docker Hub di ripiego), migrazioni con il controllo che coincidano con la descrizione dei dati, Via dei Tigli 14, dati grandi, poi l'app su `127.0.0.1:5173` (`--senza-app` si ferma prima). Gli stessi passi nei controlli di GitHub.
+- **Descrizione dei dati** con Drizzle e prima migrazione: agenzia, casa, persona, account di lavoro, proprietà, locazione, inquilino, con le date. Ogni chiave esterna ha il suo indice.
+- **Via dei Tigli 14** con le 7 persone e il loro **carattere di base**, in `app/prova/via-dei-tigli.ts`: Marta Ferri (proprietaria), Paolo Gentile (coproprietario), Luca Benassi (inquilino), Anna Galli (coinquilina), Marco Rinaldi (ex inquilino), Giorgio Valli (proprietario di Via San Vitale 31), Sara Bianchi (operatrice). I quattro nomi nuovi e i caratteri sono scelte dell'agente.
+- **Dati grandi** con il seme fisso: 2.000 case, circa 2.850 proprietari, 3.700 inquilini, 2.960 locazioni in 5 anni; caricati in 0,5 s.
+- **Controlli di velocità:** richieste al database, letture intere delle tabelle (tutte contano come grandi, salvo quelle dichiarate piccole), tempo mediano di 5 giri; tetti in `app/prova/tetti-velocita.json`. Pagina iniziale: 0 richieste, **3 ms** su GitHub, tetto 9 ms.
+- **Tema** con i token di DESIGN.md (Tailwind 4.3.5), chiaro e scuro, e **Manrope** dal nostro sito con la licenza accanto.
+- Il collegamento inattivo chiuso dal database non ferma più l'app (problema aperto della 1.2).
+- **Ambiente cloud «EECard3»** approvato e creato dall'utente il 9/12/2026 (rete limitata, `OCR_NO_UPDATE=1`, `postgres:17` scaricato prima che parta l'agente). Questa sessione è rimasta sul Default, perché doveva ancora fare push.
+
+*Verifiche eseguite:*
+- **Prove scritte prima e viste fallire:** moduli mancanti; il collegamento chiuso faceva un errore non gestito (che stampava anche la password del database); 8 chiavi esterne senza indice, poi gli indici e verde; una pagina senza tetto; il tempo della pagina iniziale oltre un tetto messo apposta a 0,3 ms; le prove del tema sulla pagina senza tema; il controllo delle letture intere che non vedeva una tabella nuova.
+- **Il misuratore sa dire rosso:** prove con pagine finte, sempre nella suite: una richiesta per ogni riga di un elenco (21 richieste), una lettura intera della tabella delle persone, una pagina lenta.
+- **Poi tutto verde in locale:** tipi, regole di scrittura, 31 prove su PostgreSQL 17.12, costruzione, velocità, 4 prove nel browser con axe. **Su GitHub** il commit `b84b1ea` ha dato controlli verdi in circa 1 minuto e 20 secondi (ambiente di prova 16 s).
+- **Comando unico provato qui:** con Docker spento (lo accende), con l'immagine da scaricare (copia di Google), con l'immagine già pronta, con l'app accesa (pagina e carattere rispondono). Con una copia finta che non risponde passa a Docker Hub, che in questa sessione ha risposto «troppe richieste» (429), come il 27/11/2026: la strada di ripiego è giusta, il rifiuto è della rete.
+- **Script dell'ambiente cloud** provato per intero dalla cartella del repository: 7,5 s; dopo, il comando unico trova l'immagine pronta.
+- `npm audit`: 0 avvisi (dopo aver sostituito la vecchia copia di esbuild di drizzle-kit).
+- **Revisione OCR** (modo delegato, OCR partito) su 20 file da rivedere, tutti rivisti; prove, `package-lock.json` e il carattere sono esclusi da OCR ma li ho letti a mano. Nessun difetto critico o alto. Due **medi corretti**: le letture intere guardavano solo un elenco fisso di tabelle (ora ogni tabella conta, con una prova); lo svuotamento dei dati di prova aveva l'elenco delle tabelle scritto a mano (ora le svuota tutte). Ritocchi piccoli al comando unico.
+- Flusso di GitHub Actions rivisto con i criteri di `gha-security-review`: solo lettura, nessun segreto, nessun valore della proposta dentro i comandi.
+
+*Problemi aperti:*
+- Resta da vedere una proposta che **entra da sola** con i controlli verdi: questa cambia i controlli. Si prova con la prima che non li cambia.
+- Il **flusso che unisce da solo** le proposte piccole e medie di Dependabot non c'è ancora: all'inizio della 1.4, con `gha-security-review`. Fino ad allora le proposte di Dependabot aspettano.
+- Il tetto della pagina iniziale è piccolo (9 ms): se il controllo diventa rosso a caso sulle macchine di GitHub, lo porto all'utente come domanda (ARCHITECTURE.md, «Velocità con molti utenti», «Da verificare»).
+- La prima sessione sull'ambiente «EECard3» deve guardare che lo script sia partito e che push e proposte funzionino con la rete limitata.
+- «Richieste uguali con 1 canone e con 60» e i tempi dei 5 anni di canoni si misurano quando arrivano i canoni (pezzo 4).
+- Che le locazioni della stessa casa non si sovrappongano e che gli inquilini stiano nelle date della locazione lo rispettano i dati inventati, non ancora il database: si decide quando l'attivazione le scrive (pezzo 2).
+- Una lettura con `limit` senza ordine può risultare «intera» anche se legge poche righe: la cura è ordinare, che serve comunque per gli elenchi.
+- Nel cloud c'è Node 22.23.5, l'app chiede 22.24.0: solo un avviso; i controlli usano la 22.24. Sul computer l'immagine `postgres:17` già scaricata non si aggiorna da sola.
+- La pagina iniziale chiede ancora `/favicon.ico`: arriva con il simbolo.
+
+*Prossimo passo:* unire la proposta #111 (utente), poi la **sessione 1.4 «Accesso»** sull'ambiente «EECard3» (messaggio in [START_HERE.md](START_HERE.md)).
+
 ## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.2 delle fondamenta, progetto e controlli)
 Fatta la **sessione 1.2** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.2), primo codice del progetto. **A che pezzo siamo:** fondamenta, sessione 1.2 finita; prossima la **1.3 «Ambiente di prova»**. Proposta [av3rgfx/EEcard3#109](https://github.com/av3rgfx/EEcard3/pull/109): cambia i controlli, quindi **aspetta l'utente** e non entra da sola.
 - **Progetto in `app/`**: React Router 8.5.3, Drizzle 0.45.4 con `pg`, TypeScript 6.0.3, ESLint con le regole sui tipi, Vitest, Playwright con axe; Node **22.24.0**, uscita di sicurezza del 7/12/2026 che sostituisce la 22.23.5 del pezzo 0. Scelte e versioni in ARCHITECTURE.md, «Esiti della sessione 1.2». Unica pagina: quella iniziale, minima, «Connetto · In costruzione.».

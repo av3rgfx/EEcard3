@@ -12,6 +12,22 @@ describe("database delle prove", () => {
 });
 
 describe("collegamento al database", () => {
+  test("un collegamento inattivo chiuso dal database non ferma l'app, e la richiesta dopo funziona", async () => {
+    const { pool, chiudi: chiudiQuesto } = creaDatabase(process.env.DATABASE_URL);
+    const { pool: altro, chiudi: chiudiAltro } = creaDatabase(process.env.DATABASE_URL);
+    try {
+      const mio = await pool.query<{ pid: number }>("select pg_backend_pid() as pid");
+      await altro.query("select pg_terminate_backend($1)", [mio.rows[0]?.pid]);
+      // Senza chi ascolta l'errore del collegamento inattivo, Node fermerebbe tutta l'app.
+      await expect.poll(() => pool.totalCount).toBe(0);
+      const dopo = await pool.query<{ uno: number }>("select 1 as uno");
+      expect(dopo.rows[0]?.uno).toBe(1);
+    } finally {
+      await chiudiQuesto();
+      await chiudiAltro();
+    }
+  });
+
   test("senza DATABASE_URL si ferma con un messaggio chiaro", () => {
     expect(() => creaDatabase(undefined)).toThrow("DATABASE_URL non è impostata");
     expect(() => creaDatabase("")).toThrow("DATABASE_URL non è impostata");

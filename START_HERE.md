@@ -158,32 +158,25 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: sessione 1.3 delle fondamenta, ambiente di prova
+## Costruzione: sessione 1.4 delle fondamenta, accesso
 
-**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.2**: progetto in `app/`, controlli in GitHub Actions con `postgres:17` visti rossi e poi verdi, OCR 1.14.7 a versione fissa, skill di revisione copiate (proposta [av3rgfx/EEcard3#109](https://github.com/av3rgfx/EEcard3/pull/109), che aspetta l'utente perché cambia i controlli). Impostazioni di GitHub cambiate dall'utente il 9/12/2026: con i controlli rossi la proposta risulta bloccata. **Prima, a cura dell'utente:** unire la proposta #109. L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
+**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.3**: comando unico `npm run ambiente`, Via dei Tigli 14 con le 7 persone e il loro carattere di base, dati grandi con il seme fisso, tema con i token, controlli di velocità e delle chiavi esterne visti rossi e poi verdi (proposta [av3rgfx/EEcard3#111](https://github.com/av3rgfx/EEcard3/pull/111), che aspetta l'utente perché cambia i controlli). Creato l'ambiente cloud **«EECard3»**. **Prima, a cura dell'utente:** unire la proposta #111 e **aprire la sessione sull'ambiente «EECard3»** (menu dell'ambiente, in alto nella sessione). L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
 
 Messaggio:
 
-Costruzione del percorso 1, sessione 1.3 delle fondamenta: ambiente di prova ([docs/PIANO.md](docs/PIANO.md), riga 1.3).
+Costruzione del percorso 1, sessione 1.4 delle fondamenta: accesso ([docs/PIANO.md](docs/PIANO.md), riga 1.4).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga 1.3. In ARCHITECTURE.md leggi:
-- in «Verifica operativa», i punti «Ambiente di prova», «Prova con i clienti simulati» e «Regole nel database»;
-- «Strumenti di lavoro», punti «PostgreSQL 17» e «Velocità»;
-- «Velocità con molti utenti»;
-- «Cosa chiede il percorso 3 alle fondamenta», voci 1 e 4;
-- «Dati e permessi», solo dove serve;
-- «Esiti della sessione 1.2».
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga 1.4, e le storie in docs/storie-di-prova.md. In ARCHITECTURE.md leggi «Accesso», «Esiti del pezzo 0» (punto 1, «Da portare nel pezzo 1.4»), «Cosa chiede il percorso 3 alle fondamenta» (voce 2), «Esiti della sessione 1.3» e, in «Verifica operativa», «Ambiente di prova» e «Unione delle proposte». In DESIGN.md leggi solo ciò che serve alle pagine d'accesso: «Accesso, tessera e situazioni comuni», «Testi dell'interfaccia» («Codice sbagliato») e, in «Richieste del collaboratore di ƎE», «Ferma l'accesso»; le scelte della revisione sono in .scratch/fondamenta/01-revisione-accesso.md. docs/rules/BACKEND.md solo dove serve. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-docs/rules/BACKEND.md solo dove serve. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+- Controlla di essere sull'ambiente «EECard3»: lo script di preparazione è partito (immagine `postgres:17` già pronta) e push e proposte funzionano con la rete limitata. Se un sito necessario è bloccato, dimmelo con il nome del sito.
+- Per prima cosa, il flusso che unisce da solo le proposte piccole e medie di Dependabot (le «0.x», come Drizzle, aspettano), rivisto con `gha-security-review`.
+- Poi l'accesso, dal comando unico `npm run ambiente`: Better Auth (versione riletta, uscita da almeno 7 giorni), passkey per l'operatore con l'invito, codice via email o SMS per i clienti con il finto servizio dei messaggi e la pagina della prova dei codici che in produzione non esiste, «Ferma l'accesso» e «Riapri», limiti dei tentativi (con `trustedProxies` e il proxy simulato), cambio di email e cellulare al banco con il recapito precedente conservato. Ogni pagina nuova nasce con il suo tetto in `app/prova/tetti-velocita.json`, misurato sulla macchina di GitHub.
+- Se l'accesso non sta in una sessione sotto il 30–35% del contesto, proponimi come dividerlo prima di cominciare.
+- Prove scritte prima e viste fallire, per ogni regola dell'accesso e per i tentativi contemporanei; revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; `sentry-security-review` sul codice dell'accesso. Se OCR non parte, dichiaralo e fai la revisione a mano.
+- Se la tua proposta non cambia i controlli, attivane l'unione automatica e verifica che entri da sola con i controlli verdi; altrimenti dillo.
+- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-- Il **comando unico** che accende l'ambiente di prova in `app/`, uguale nel cloud e sul computer: accende Docker se è spento, poi PostgreSQL 17 con l'immagine `postgres:17`, con `mirror.gcr.io` come copia e Docker Hub di ripiego. Le migrazioni di Drizzle e il controllo che coincidano con la descrizione dei dati, applicate su un database vuoto.
-- I dati inventati di Via dei Tigli 14, con le 7 persone e il loro carattere di base; il tema con i token di DESIGN.md; i dati grandi (circa 2.000 case, seme fisso). Poi i conteggi delle richieste, il controllo rosso per una chiave esterna senza indice e i primi tempi, con i controlli di velocità visti rossi e poi verdi.
-- Se la tua proposta non cambia i controlli, attivane l'unione automatica e verifica che entri da sola con i controlli verdi; altrimenti dillo e resta per la prima che lo permette. Se c'è spazio, aggiungi il flusso che unisce da solo le proposte piccole e medie di Dependabot, rivisto con `gha-security-review`; altrimenti lascialo per l'inizio della 1.4.
-- Prove scritte prima e viste fallire; revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova. Se OCR non parte, dichiaralo e fai la revisione a mano.
-- Alla fine, dopo aver provato il comando unico, proponi lo **script dell'ambiente cloud «EECard3»** (personale, non il Default): rete limitata ai siti che servono, `OCR_NO_UPDATE=1`, l'immagine scaricata prima che parta l'agente. Lo approvo io.
-- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio.
-
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.4 «Accesso»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione dopo), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
