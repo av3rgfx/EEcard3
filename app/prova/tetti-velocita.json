@@ -1,1 +1,5 @@
-{ "/": { "richieste": 0, "riferimentoMs": 3 } }
+{
+  "/": { "richieste": 0, "riferimentoMs": 3 },
+  "/entra": { "richieste": 0, "riferimentoMs": 4 },
+  "/casa": { "richieste": 3, "riferimentoMs": 6, "cliente": true }
+}

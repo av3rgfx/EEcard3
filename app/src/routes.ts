@@ -1,3 +1,12 @@
-import { index, type RouteConfig } from "@react-router/dev/routes";
+import { index, route, type RouteConfig } from "@react-router/dev/routes";
 
-export default [index("routes/inizio.tsx")] satisfies RouteConfig;
+// La pagina della prova dei codici esiste solo nella costruzione di prova (CONNETTO_PROVA=1, in build-prova/):
+// in quella di produzione non c'è proprio (ARCHITECTURE.md, «Verifica operativa»).
+const pagineDellaProva = process.env.CONNETTO_PROVA === "1" ? [route("prova/codici", "routes/prova-codici.tsx")] : [];
+
+export default [
+  index("routes/inizio.tsx"),
+  route("entra", "routes/entra.tsx"),
+  route("casa", "routes/casa.tsx"),
+  ...pagineDellaProva,
+] satisfies RouteConfig;

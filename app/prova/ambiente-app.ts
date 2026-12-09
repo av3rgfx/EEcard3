@@ -1,0 +1,7 @@
+// Le variabili con cui l'app gira nell'ambiente di prova: comando unico, prove delle regole, velocità e browser.
+// Il segreto della libreria vale solo qui, con dati inventati: in produzione BETTER_AUTH_SECRET è un'altra cosa,
+// impostata su Scalingo e mai scritta nel repository (ARCHITECTURE.md, «Verifica operativa», «Repository pubblico»).
+export const AMBIENTE_DELLA_PROVA = {
+  CONNETTO_MESSAGGI: "finti",
+  BETTER_AUTH_SECRET: "solo-prova-segreto-della-libreria-di-accesso",
+} as const;

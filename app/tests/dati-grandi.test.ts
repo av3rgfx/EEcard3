@@ -60,9 +60,10 @@ describe("dati grandi inventati", () => {
   });
 
   test("solo recapiti inventati", () => {
-    for (const p of dati.persone) {
-      expect(p.email).toMatch(/@esempio\.it$/);
-      expect(p.cellulare).toMatch(/^\+39 3\d\d 555 \d{4}$/);
+    expect(dati.account).toHaveLength(dati.persone.length);
+    for (const a of dati.account) {
+      expect(a.email).toMatch(/@esempio\.it$/);
+      expect(a.cellulare).toMatch(/^\+393\d\d555\d{4}$/);
     }
   });
 });
@@ -80,14 +81,17 @@ describe("dati grandi nel database", () => {
     await caricaDatiGrandi(prova.db, dati);
     const secondi = (performance.now() - inizio) / 1000;
     console.info(`Dati grandi caricati in ${secondi.toFixed(1)} s`);
-    const conta = await prova.pool.query<{ case: string; persone: string; inquilini: string }>(
+    const conta = await prova.pool.query<{ case: string; persone: string; inquilini: string; account: string; sessioni: string }>(
       `select (select count(*) from casa) as case, (select count(*) from persona) as persone,
-              (select count(*) from inquilino) as inquilini`,
+              (select count(*) from inquilino) as inquilini, (select count(*) from account) as account,
+              (select count(*) from sessione) as sessioni`,
     );
     expect(conta.rows[0]).toEqual({
       case: String(dati.case.length),
       persone: String(dati.persone.length),
       inquilini: String(dati.inquilini.length),
+      account: String(dati.account.length),
+      sessioni: String(dati.sessioni.length),
     });
   }, 60_000);
 });

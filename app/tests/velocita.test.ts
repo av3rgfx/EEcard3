@@ -31,6 +31,14 @@ describe("il misuratore della velocità", () => {
     expect(giudica(esito, { richieste: 1, riferimentoMs: 50 })).toEqual([]);
   });
 
+  test("legge i valori anche quando arrivano a parte, come li passa Drizzle", async () => {
+    const esito = await misura(prova.pool, async () => {
+      await prova.pool.query({ text: "select * from persona where id = $1" }, [unaPersona]);
+    });
+    expect(esito.richiestePerGiro).toEqual([1, 1, 1, 1, 1]);
+    expect(esito.lettureIntere).toEqual([]);
+  });
+
   test("diventa rosso con una richiesta per ogni riga di un elenco", async () => {
     const esito = await misura(prova.pool, async () => {
       const locazioni = await prova.pool.query<{ id: string }>("select id from locazione order by id limit 20");
@@ -44,7 +52,7 @@ describe("il misuratore della velocità", () => {
 
   test("diventa rosso con una lettura intera di una tabella grande", async () => {
     const esito = await misura(prova.pool, async () => {
-      await prova.pool.query("select * from persona where lower(email) = $1", ["nessuno@esempio.it"]);
+      await prova.pool.query("select * from persona where lower(cognome) = $1", ["nessuno"]);
     });
     expect(esito.lettureIntere).toEqual(["persona"]);
     expect(giudica(esito, { richieste: 1, riferimentoMs: 50 }).join(" ")).toContain("persona");

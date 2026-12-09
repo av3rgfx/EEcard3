@@ -7,7 +7,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // intera di una tabella grande; tempo mediano di 5 giri, dopo uno di riscaldamento, entro 3 volte il riferimento e mai
 // oltre 1 secondo. Alzare un tetto in tetti-velocita.json è una modifica ai controlli: aspetta l'utente.
 
-export type Tetto = { richieste: number; riferimentoMs: number };
+// «cliente»: la pagina si misura con un cliente entrato (il controllo entra prima con il codice, come Luca).
+export type Tetto = { richieste: number; riferimentoMs: number; cliente?: boolean };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
 // Ogni tabella conta come grande, così una tabella nuova è controllata da sé (canoni, ricevute…). Restano fuori solo
@@ -26,8 +27,10 @@ async function conRichiesteContate(pagina: () => Promise<unknown>) {
   const originale = prototipo.query;
   prototipo.query = function (this: unknown, ...argomenti: unknown[]) {
     const [primo, secondo] = argomenti;
-    const config = typeof primo === "string" ? { text: primo, values: secondo } : (primo as { text?: string; values?: unknown });
-    viste.push({ testo: config.text ?? "", valori: Array.isArray(config.values) ? config.values : [] });
+    // pg accetta i valori nella configurazione o come secondo argomento (Drizzle li passa così).
+    const config = typeof primo === "string" ? { text: primo } : (primo as { text?: string; values?: unknown });
+    const valori = config.values ?? secondo;
+    viste.push({ testo: config.text ?? "", valori: Array.isArray(valori) ? valori : [] });
     return originale.apply(this, argomenti);
   };
   const inizio = performance.now();

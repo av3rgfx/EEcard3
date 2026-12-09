@@ -14,6 +14,7 @@ import * as descrizione from "../src/db/schema.ts";
 import { differenzeDallaDescrizione } from "./controlli-database.ts";
 import { caricaDatiGrandi, generaDatiGrandi, SEME } from "./dati-grandi.ts";
 import { caricaViaDeiTigli, PERSONE } from "./via-dei-tigli.ts";
+import { AMBIENTE_DELLA_PROVA } from "./ambiente-app.ts";
 
 const CONTENITORE = "eecard3-postgres";
 const IMMAGINE = "postgres:17";
@@ -164,9 +165,11 @@ for (const p of PERSONE) console.log(`    ${p.tipo.padEnd(30)} ${p.nome} ${p.cog
 
 if (!senzaApp) {
   passo("App su http://127.0.0.1:5173 (Ctrl+C per fermarla)");
+  console.log("  accesso dei clienti: http://127.0.0.1:5173/entra");
+  console.log("  codici e messaggi della prova: http://127.0.0.1:5173/prova/codici");
   const app = spawn("npx", ["react-router", "dev", "--host", "127.0.0.1", "--port", "5173"], {
     stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: INDIRIZZI.prova },
+    env: { ...process.env, DATABASE_URL: INDIRIZZI.prova, CONNETTO_PROVA: "1", ...AMBIENTE_DELLA_PROVA },
   });
   app.on("exit", (codice) => process.exit(codice ?? 0));
 }

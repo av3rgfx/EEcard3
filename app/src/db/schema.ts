@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, check, date, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, check, date, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // Descrizione dei dati, scritta una volta (ARCHITECTURE.md, «Verifica operativa»); le parole sono quelle di GLOSSARY.md.
 // Le fondamenta hanno solo le radici e i rapporti con le date («Dati e permessi»): ogni pezzo aggiunge le sue tabelle.
@@ -35,7 +35,7 @@ export const casa = pgTable(
   (t) => [indice("casa", t.agenziaId)],
 );
 
-// La persona cliente; il suo account per entrare arriva con l'accesso (pezzo 1.4).
+// La persona cliente. Email e cellulare con cui entra stanno nel suo account da cliente (tabella «account»).
 export const persona = pgTable(
   "persona",
   {
@@ -45,14 +45,13 @@ export const persona = pgTable(
     .references(() => agenzia.id),
   nome: text("nome").notNull(),
   cognome: text("cognome").notNull(),
-  email: text("email"),
-  cellulare: text("cellulare"),
   creataIl: creatoIl("creata_il"),
   },
   (t) => [indice("persona", t.agenziaId)],
 );
 
-// L'account di lavoro dell'operatore, a parte dalle persone cliente; la passkey arriva con l'accesso (pezzo 1.4).
+// Chi lavora per l'agenzia, a parte dalle persone cliente. Entra con il suo account di lavoro (tabella «account»,
+// tipo «lavoro»), solo con la passkey (sessione 1.4c).
 export const accountDiLavoro = pgTable(
   "account_di_lavoro",
   {
@@ -62,7 +61,6 @@ export const accountDiLavoro = pgTable(
     .references(() => agenzia.id),
   nome: text("nome").notNull(),
   cognome: text("cognome").notNull(),
-  email: text("email").notNull().unique(),
   creatoIl: creatoIl("creato_il"),
   },
   (t) => [indice("account_di_lavoro", t.agenziaId)],
@@ -114,4 +112,99 @@ export const inquilino = pgTable(
     indice("inquilino", t.locazioneId),
     indice("inquilino", t.personaId),
   ],
+);
+
+// --- Accesso (ARCHITECTURE.md, «Accesso»). Le quattro tabelle che chiede Better Auth, con i nomi nostri
+// (src/accesso/auth.server.ts le collega alla libreria).
+
+// L'account per entrare: uno per persona cliente («cliente») o per chi lavora nell'agenzia («lavoro»), mai
+// tutti e due (GLOSSARY.md). Email e cellulare sono verificati al banco e ciascuno appartiene a un solo account;
+// si scrivono già normalizzati (email minuscola, cellulare internazionale, src/accesso/recapiti.ts).
+// Chi ha solo il cellulare ha un'email segnaposto in «.invalid», che non riceve mai niente: la libreria la vuole.
+export const account = pgTable(
+  "account",
+  {
+    id: id(),
+    tipo: text("tipo", { enum: ["cliente", "lavoro"] }).notNull(),
+    personaId: uuid("persona_id").references(() => persona.id),
+    accountDiLavoroId: uuid("account_di_lavoro_id").references(() => accountDiLavoro.id),
+    email: text("email").notNull(),
+    emailVerificata: boolean("email_verificata").notNull().default(false),
+    cellulare: text("cellulare"),
+    cellulareVerificato: boolean("cellulare_verificato").notNull().default(false),
+    // La libreria chiede un nome e un'immagine: restano vuoti, il nome sta nella persona o nell'account di lavoro.
+    nome: text("nome").notNull().default(""),
+    immagine: text("immagine"),
+    creatoIl: creatoIl("creato_il"),
+    aggiornatoIl: creatoIl("aggiornato_il"),
+  },
+  (t) => [
+    uniqueIndex("account_email_unica").on(t.email),
+    uniqueIndex("account_cellulare_unico").on(t.cellulare),
+    uniqueIndex("account_persona_id_unico").on(t.personaId),
+    uniqueIndex("account_account_di_lavoro_id_unico").on(t.accountDiLavoroId),
+    check("account_email_minuscola", sql`${t.email} = lower(${t.email})`),
+    check("account_cellulare_internazionale", sql`${t.cellulare} ~ '^\\+[1-9][0-9]{7,14}$'`),
+    check(
+      "account_di_chi",
+      sql`(${t.tipo} = 'cliente' and ${t.personaId} is not null and ${t.accountDiLavoroId} is null)
+        or (${t.tipo} = 'lavoro' and ${t.accountDiLavoroId} is not null and ${t.personaId} is null)`,
+    ),
+  ],
+);
+
+// Una sessione per dispositivo; scade alla data scritta quando nasce (30 giorni fissi per i clienti).
+export const sessione = pgTable(
+  "sessione",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    scadeIl: timestamp("scade_il", { withTimezone: true }).notNull(),
+    indirizzoIp: text("indirizzo_ip"),
+    programma: text("programma"),
+    creataIl: creatoIl("creata_il"),
+    aggiornataIl: creatoIl("aggiornata_il"),
+  },
+  (t) => [indice("sessione", t.accountId)],
+);
+
+// Per la libreria: password e accessi da altri servizi. Resta vuota (niente password né OAuth, «Accesso»).
+export const credenziale = pgTable(
+  "credenziale",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "cascade" }),
+    idPresso: text("id_presso").notNull(),
+    fornitore: text("fornitore").notNull(),
+    tokenAccesso: text("token_accesso"),
+    tokenRinnovo: text("token_rinnovo"),
+    tokenIdentita: text("token_identita"),
+    tokenAccessoScadeIl: timestamp("token_accesso_scade_il", { withTimezone: true }),
+    tokenRinnovoScadeIl: timestamp("token_rinnovo_scade_il", { withTimezone: true }),
+    ambito: text("ambito"),
+    password: text("password"),
+    creataIl: creatoIl("creata_il"),
+    aggiornataIl: creatoIl("aggiornata_il"),
+  },
+  (t) => [indice("credenziale", t.accountId)],
+);
+
+// I codici d'accesso in corso: email come impronta, SMS com'è (la libreria non offre l'impronta). Un codice usato
+// sparisce; quelli scaduti li cancella la richiesta di un codice nuovo (src/accesso/entrata.server.ts).
+export const verifica = pgTable(
+  "verifica",
+  {
+    id: id(),
+    identificativo: text("identificativo").notNull(),
+    valore: text("valore").notNull(),
+    scadeIl: timestamp("scade_il", { withTimezone: true }).notNull(),
+    creataIl: creatoIl("creata_il"),
+    aggiornataIl: creatoIl("aggiornata_il"),
+  },
+  (t) => [index("verifica_identificativo_indice").on(t.identificativo), index("verifica_scade_il_indice").on(t.scadeIl)],
 );

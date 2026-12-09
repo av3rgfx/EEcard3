@@ -31,7 +31,8 @@
   --color-testo-secondario: #5d554e;
   --color-principale: #c4460f;
   --color-su-principale: #ffffff;
-  --color-secondario: #f3efea;
+  /* Fondo dei pulsanti secondari: non «secondario», che come grandezza del testo è già text-secondario. */
+  --color-pulsante-secondario: #f3efea;
   --color-accento: #b8410e;
   --color-accento-fondo: #fdf0e9;
   --color-rame: #97502a;
@@ -106,7 +107,7 @@
     --color-testo-secondario: #b3b3b3;
     --color-principale: #ff7a45;
     --color-su-principale: #160800;
-    --color-secondario: #242424;
+    --color-pulsante-secondario: #242424;
     --color-accento: #ff8a57;
     --color-accento-fondo: #2a1a12;
     --color-rame: #dba47e;

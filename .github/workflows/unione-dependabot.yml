@@ -1,0 +1,46 @@
+# Unione automatica delle proposte di Dependabot (ARCHITECTURE.md, «Verifica operativa», «Aggiornamenti»).
+# Solo versioni piccole e medie delle librerie dell'app: lo decide .github/scripts/unione-dependabot.ts,
+# con le sue prove. La proposta entra comunque solo con «Esito dei controlli» verde (protezione del ramo).
+# Sicurezza: evento pull_request, non pull_request_target, quindi una proposta da una copia del repository
+# riceve un token di sola lettura; nessun codice della proposta viene eseguito, perché lo script arriva
+# dal ramo principale; nessun valore della proposta dentro i comandi; nessun segreto oltre al token del giro.
+name: Unione delle proposte di Dependabot
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: unione-dependabot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  unione:
+    name: Entra da sola?
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Lo script e la versione di Node dal ramo principale, non dalla proposta.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/unione-dependabot.ts
+            app/package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/package.json
+      - name: Decide e attiva o spegne l'unione automatica
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMERO: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: node .github/scripts/unione-dependabot.ts
