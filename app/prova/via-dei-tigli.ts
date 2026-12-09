@@ -1,5 +1,6 @@
 import type { Database } from "../src/db.server.ts";
-import { accountDiLavoro, agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
+import { leggiRecapito } from "../src/accesso/recapiti.ts";
+import { account, accountDiLavoro, agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
 
 // Dati inventati dell'ambiente di prova (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova»):
 // Via dei Tigli 14 e una persona per ogni tipo, sempre uguali. Accanto ai dati di ciascuna persona il suo carattere
@@ -149,6 +150,18 @@ export async function svuota(db: Database) {
   if (tabelle.rows.length > 0) await db.$client.query(`truncate ${tabelle.rows.map((t) => t.nome).join(", ")}`);
 }
 
+export function accountDi(p: Pick<PersonaDellaProva, "id" | "tipo" | "email" | "cellulare">) {
+  const recapito = p.cellulare ? leggiRecapito(p.cellulare) : null;
+  return {
+    tipo: p.tipo === "operatore" ? ("lavoro" as const) : ("cliente" as const),
+    ...(p.tipo === "operatore" ? { accountDiLavoroId: p.id } : { personaId: p.id }),
+    email: p.email,
+    emailVerificata: true,
+    cellulare: recapito?.tipo === "cellulare" ? recapito.cellulare : null,
+    cellulareVerificato: recapito?.tipo === "cellulare",
+  };
+}
+
 export async function caricaViaDeiTigli(db: Database) {
   await svuota(db);
   await db.transaction(async (tx) => {
@@ -163,19 +176,13 @@ export async function caricaViaDeiTigli(db: Database) {
         agenziaId: ID_AGENZIA,
         nome: p.nome,
         cognome: p.cognome,
-        email: p.email,
-        cellulare: p.cellulare,
       })),
     );
     await tx.insert(accountDiLavoro).values(
-      persone(["operatore"]).map((p) => ({
-        id: p.id,
-        agenziaId: ID_AGENZIA,
-        nome: p.nome,
-        cognome: p.cognome,
-        email: p.email,
-      })),
+      persone(["operatore"]).map((p) => ({ id: p.id, agenziaId: ID_AGENZIA, nome: p.nome, cognome: p.cognome })),
     );
+    // Ogni persona ha il suo account per entrare, con email e cellulare verificati al banco.
+    await tx.insert(account).values(PERSONE.map(accountDi));
     await tx.insert(proprieta).values([
       { casaId: ID_TIGLI, personaId: idDi("proprietario"), dal: "2016-03-01" },
       { casaId: ID_TIGLI, personaId: idDi("coproprietario"), dal: "2016-03-01" },

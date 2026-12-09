@@ -9,7 +9,7 @@
     "dev": "react-router dev",
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc",
+    "typecheck": "CONNETTO_PROVA=1 react-router typegen && tsc",
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
@@ -17,11 +17,14 @@
     "ocr": "cd .. && OCR_NO_UPDATE=1 app/node_modules/.bin/ocr",
     "ambiente": "node --disable-warning=ExperimentalWarning prova/ambiente.ts",
     "migrazione": "drizzle-kit generate",
-    "velocita": "vitest run --config vitest.velocita.config.ts"
+    "velocita": "vitest run --config vitest.velocita.config.ts",
+    "build:prova": "CONNETTO_PROVA=1 react-router build"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.29",
     "@react-router/node": "8.5.3",
     "@react-router/serve": "8.5.3",
+    "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
     "isbot": "5.2.5",
     "pg": "8.23.1",
@@ -52,6 +55,7 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
-    }
+    },
+    "@better-auth/core": "1.7.29"
   }
 }

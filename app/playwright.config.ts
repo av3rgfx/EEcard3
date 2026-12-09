@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
+import { AMBIENTE_DELLA_PROVA } from "./prova/ambiente-app.ts";
 
 const porta = 3100;
 
-// Prove nel browser sull'app costruita (npm run build prima), come in produzione.
+// Prove nel browser sull'app costruita come in produzione, ma nella costruzione di prova (build-prova/), che ha la
+// pagina dei codici; i messaggi arrivano al finto servizio. DATABASE_URL verso eecard_prova, dal comando unico.
 // PW_CHROMIUM_PATH serve solo dove il browser è già installato a parte (sessione cloud).
 export default defineConfig({
   testDir: "e2e",
@@ -20,9 +22,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run start",
+    command: "npm run --silent build:prova && react-router-serve ./build-prova/server/index.js",
     url: `http://127.0.0.1:${String(porta)}`,
-    env: { PORT: String(porta), HOST: "127.0.0.1" },
+    env: { PORT: String(porta), HOST: "127.0.0.1", ...AMBIENTE_DELLA_PROVA },
     reuseExistingServer: false,
+    timeout: 120_000,
   },
 });

@@ -1,6 +1,6 @@
 import type { Database } from "../src/db.server.ts";
-import { agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
-import { OGGI, svuota } from "./via-dei-tigli.ts";
+import { account, agenzia, casa, inquilino, locazione, persona, proprieta, sessione } from "../src/db/schema.ts";
+import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
 // con 5 anni di storia, 10 volte ƎE, da un programma nostro con un seme fisso che rispetta le regole dell'app.
@@ -11,7 +11,9 @@ type Riga<T extends { $inferInsert: unknown }> = T["$inferInsert"] & { id: strin
 export type DatiGrandi = {
   agenzia: Riga<typeof agenzia>;
   case: Riga<typeof casa>[];
-  persone: (Riga<typeof persona> & { email: string; cellulare: string })[];
+  persone: Riga<typeof persona>[];
+  account: Riga<typeof account>[];
+  sessioni: Riga<typeof sessione>[];
   proprieta: (Riga<typeof proprieta> & { al: string | null })[];
   locazioni: (Riga<typeof locazione> & { al: string | null })[];
   inquilini: (Riga<typeof inquilino> & { al: string | null })[];
@@ -72,6 +74,8 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     agenzia: { id: c.id(), nome: "Agenzia d'esempio" },
     case: [],
     persone: [],
+    account: [],
+    sessioni: [],
     proprieta: [],
     locazioni: [],
     inquilini: [],
@@ -81,15 +85,18 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     const n = dati.persone.length;
     const nome = c.uno(NOMI);
     const cognome = c.uno(COGNOMI);
-    const riga = {
-      id: c.id(),
-      agenziaId,
-      nome,
-      cognome,
-      email: `${nome}.${cognome}.${String(n)}`.toLowerCase().replaceAll(" ", "") + "@esempio.it",
-      cellulare: `+39 ${c.uno(PREFISSI)} 555 ${String(n % 10000).padStart(4, "0")}`,
-    };
+    const riga = { id: c.id(), agenziaId, nome, cognome };
     dati.persone.push(riga);
+    // Ogni persona ha il suo account da cliente, con email e cellulare inventati.
+    dati.account.push({
+      id: c.id(),
+      ...accountDi({
+        id: riga.id,
+        tipo: "inquilino",
+        email: `${nome}.${cognome}.${String(n)}`.toLowerCase().replaceAll(" ", "") + "@esempio.it",
+        cellulare: `+39 ${c.uno(PREFISSI)} 555 ${String(n % 10000).padStart(4, "0")}`,
+      }),
+    });
     return riga.id;
   };
 
@@ -135,6 +142,12 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
       dal = al + c.intero(15, 90);
     }
   }
+  // Una sessione per account, metà già scadute: con la tabella quasi vuota PostgreSQL la leggerebbe per intero e i
+  // controlli di velocità non vedrebbero la pagina come con tanti clienti.
+  for (const a of dati.account) {
+    const scade = oggi + c.intero(-30, 30);
+    dati.sessioni.push({ id: c.id(), accountId: a.id, token: c.id(), scadeIl: new Date(scade * GIORNO) });
+  }
   return dati;
 }
 
@@ -149,6 +162,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.insert(agenzia).values(dati.agenzia);
     await aBlocchi(dati.case, (b) => tx.insert(casa).values(b));
     await aBlocchi(dati.persone, (b) => tx.insert(persona).values(b));
+    await aBlocchi(dati.account, (b) => tx.insert(account).values(b));
+    await aBlocchi(dati.sessioni, (b) => tx.insert(sessione).values(b));
     await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));
     await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));
