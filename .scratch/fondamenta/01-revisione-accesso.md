@@ -1,7 +1,7 @@
 # Fondamenta, sessione 1.1: revisione delle pagine d'accesso e storie di prova
 
 Type: revisione (scheda di revisione e «prima e dopo»)
-Status: open
+Status: resolved
 Piano: [docs/PIANO.md](../../docs/PIANO.md), riga 1.1; regola della revisione in [DESIGN.md](../../DESIGN.md), «Pacchetto per il controllo B (percorso 1)», «Revisione dell'esperienza durante la costruzione»
 
 Aperta il 9/12/2026. Parere esperto dell'agente, non un'evidenza con persone. Fonti lette: DESIGN.md «Accesso, tessera e situazioni comuni», «Richieste del collaboratore di ƎE» («Ferma l'accesso»), «Testi dell'interfaccia», «Interazioni e stati»; ARCHITECTURE.md «Accesso», «Richieste del collaboratore di ƎE», «Esiti del pezzo 0», «Cosa chiede il percorso 3 alle fondamenta», voce 2; PRODUCT.md §7.1. Solo dati inventati; nessun codice dell'app.
@@ -73,6 +73,10 @@ Persone inventate: Luca Benassi (inquilino, Via dei Tigli 14), Marta Ferri (prop
 - **D.** L'invito si consuma solo quando la passkey è creata.
 - **E.** I limiti si contano anche sull'indirizzo scritto, così un indirizzo sconosciuto vede gli stessi messaggi.
 
+## Risposta (Answer)
+
+Chiusa il 9/12/2026: quattro proposte decise dall'utente, una alla volta, tutte sull'opzione consigliata (commenti qui sotto), e tre storie di prova approvate, scritte in [docs/storie-di-prova.md](../../docs/storie-di-prova.md). Le scelte dell'agente A–E restano valide finché l'utente non le cambia; entrano nelle prove del pezzo 1.4.
+
 ## Commenti (Comments)
 
 - 9/12/2026, agente: schede scritte; proposte da portare all'utente una alla volta.
@@ -81,3 +85,4 @@ Persone inventate: Luca Benassi (inquilino, Via dei Tigli 14), Marta Ferri (prop
 - 9/12/2026, **proposta 3, cambio di email e cellulare al banco: A, nel pezzo 1.4** (scelta dell'utente, sulla raccomandazione). *Scartati:* B, nel pezzo 2; C, nel pezzo 4. Registrato in DESIGN.md, «Richieste del collaboratore di ƎE (percorso 1)», «Schermate», e nella riga 1.4 di docs/PIANO.md.
 - 9/12/2026, **proposta 2, «Riapri l'accesso»: B, foglio con la scelta obbligata nel caso del telefono o dell'email rubati** («Cambia il numero» o «L'ha ritrovato: riapri») e stato del blocco automatico (scelta dell'utente, sulla raccomandazione). *Scartati:* A, foglio con il solo avviso ambra; C, il tocco solo. Registrato in DESIGN.md, «Richieste del collaboratore di ƎE (percorso 1)», «Schermate».
 - 9/12/2026, **proposta 4, primo accesso e pagina dell'operatore: A**, pagina a un indirizzo suo, invito come codice di 8 caratteri da dettare, seconda passkey proposta subito e rimandabile con la fascia in «Oggi», invito creato da un comando (scelta dell'utente, sulla raccomandazione). *Scartati:* B, seconda passkey obbligatoria; C, invito come codice QR solo di persona. Registrato in DESIGN.md, «Accesso, tessera e situazioni comuni (percorso 1)», e in ARCHITECTURE.md, «Accesso», «Account di lavoro».
+- 9/12/2026, **storie di prova approvate** dall'utente: «Luca entra con il codice, e qualcuno prova a indovinarlo», «Sara entra la prima volta e poi ogni giorno», «Il telefono rubato di Marta»; posto proposto dall'agente, un file solo per tutti i pezzi: [docs/storie-di-prova.md](../../docs/storie-di-prova.md).

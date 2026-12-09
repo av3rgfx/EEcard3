@@ -158,24 +158,23 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova
+## Costruzione: sessione 1.2 delle fondamenta, progetto e controlli
 
-**Prossima sessione** (scelta dell'utente del 9/12/2026): la costruzione è la fase in corso; l'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
-
-Fatto il 30/11/2026 il **pezzo 0**: le tre prove usa e getta reggono, esiti in ARCHITECTURE.md, «Esiti del pezzo 0».
+**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.1**: revisione delle pagine d'accesso con quattro proposte decise e tre storie di prova approvate ([ticket](.scratch/fondamenta/01-revisione-accesso.md), [docs/storie-di-prova.md](docs/storie-di-prova.md)). L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
 
 Messaggio:
 
-Costruzione del percorso 1, sessione 1.1 delle fondamenta: revisione e storie di prova ([docs/PIANO.md](docs/PIANO.md), riga 1.1).
+Costruzione del percorso 1, sessione 1.2 delle fondamenta: progetto e controlli ([docs/PIANO.md](docs/PIANO.md), riga 1.2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe da 1.1 a 1.6; in DESIGN.md «Accesso, tessera e situazioni comuni (percorso 1)» e, in «Pacchetto per il controllo B (percorso 1)», il punto «Revisione dell'esperienza durante la costruzione»; solo dove servono «Testi dell'interfaccia», «Interazioni e stati» e «Dati limite e accessibilità»; in ARCHITECTURE.md «Accesso», «Esiti del pezzo 0» e, in «Cosa chiede il percorso 3 alle fondamenta», la voce 2 (niente «entra come», cambio di recapito con traccia); in PRODUCT.md §7.1. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga 1.2; in ARCHITECTURE.md «Linguaggio, framework e componenti», «Verifica operativa» (la decisione del 1/11/2026 e la sezione in fondo), «Strumenti di lavoro» ed «Esiti del pezzo 0» (versioni di partenza); docs/rules/BACKEND.md e docs/rules/QUALITY.md solo dove servono; docs/storie-di-prova.md solo per sapere dove porta il progetto. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Nessun codice dell'app in questa sessione. Per le pagine d'accesso delle fondamenta (entrata dei clienti con il codice, prima passkey dell'operatore dall'invito ed entrata con la passkey, «Ferma l'accesso» e «Riapri», messaggi dei limiti): una **scheda di revisione** per ogni compito (passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare, proposte); le proposte come **«prima e dopo»**, una alla volta, con prototipi usa e getta e dati inventati solo se servono.
-- Poi **1–3 storie di prova** in parole semplici con i dati inventati, da farmi approvare; proponi tu dove scriverle, in un posto solo.
-- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Registra in DESIGN.md solo i cambi che confermo, con data e motivo.
-- Nessun account, servizio reale o messaggio.
+- Crea il progetto con le versioni di partenza del pezzo 0, dopo aver controllato che non ci siano correzioni di sicurezza più nuove; nessuna pagina dell'app oltre a quella minima che serve a provare i controlli.
+- Controlli in GitHub Actions con il servizio `postgres:17`; OCR come dipendenza di sviluppo a versione fissa, sempre da uno script con `OCR_NO_UPDATE=1`, e la skill `open-code-review-delegate` aggiornata alla sua fonte dopo averne letto le differenze, copie Claude e Codex uguali; `sentry-security-review` e `gha-security-review` copiate dopo averle lette, al commit indicato in «Strumenti di lavoro» se è ancora l'ultimo, con licenza e fonte.
+- Una prova scritta prima e vista fallire, poi verde, per vedere i controlli rossi e verdi; revisione OCR prima del commit finale, con i difetti critici e alti corretti da una prova (se OCR non parte, dichiaralo e fai la revisione a mano).
+- Prepara per me la lista dei passi per le impostazioni del repository su GitHub («Strumenti di lavoro»); le cambio io. Lo script dell'ambiente cloud «EECard3» è della sessione 1.3.
+- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.2 «Progetto e controlli»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la sessione 1.3 «Ambiente di prova»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
