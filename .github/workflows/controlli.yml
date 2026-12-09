@@ -1,0 +1,116 @@
+# Controlli a ogni modifica proposta (ARCHITECTURE.md, «Verifica operativa»).
+# Sulle proposte di soli documenti i controlli non girano: «Esito dei controlli» passa da solo,
+# così la protezione del ramo non resta in attesa. Il controllo obbligatorio è solo «Esito dei controlli».
+name: Controlli
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controlli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cambiamenti:
+    name: Codice cambiato?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      codice: ${{ steps.guarda.outputs.codice }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: guarda
+        name: Cerca file fuori dai documenti
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TESTA: ${{ github.event.pull_request.head.sha }}
+          PRIMA: ${{ github.event.before }}
+          DOPO: ${{ github.sha }}
+        run: |
+          if [ "$EVENTO" = pull_request ]; then
+            elenco=$(git diff --name-only "$BASE...$TESTA")
+          elif [ -z "$PRIMA" ] || [ "$PRIMA" = 0000000000000000000000000000000000000000 ]; then
+            elenco="app/"
+          else
+            elenco=$(git diff --name-only "$PRIMA" "$DOPO")
+          fi
+          printf '%s\n' "$elenco"
+          if printf '%s\n' "$elenco" | grep -qE '^(app/|\.github/)'; then
+            echo "codice=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "codice=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  controlli:
+    name: Tipi, scrittura, prove e costruzione
+    needs: cambiamenti
+    if: needs.cambiamenti.outputs.codice == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: eecard
+          POSTGRES_PASSWORD: solo-prova
+          POSTGRES_DB: eecard_prova
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eecard -d eecard_prova"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Database usa e getta del controllo, con soli dati inventati: non è un segreto.
+      DATABASE_URL: postgres://eecard:solo-prova@localhost:5432/eecard_prova
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Librerie
+        run: npm ci
+      - name: Controllo dei tipi
+        run: npm run typecheck
+      - name: Regole di scrittura
+        run: npm run lint
+      - name: Prove delle regole su PostgreSQL 17
+        run: npm test
+      - name: Costruzione dell'app
+        run: npm run build
+      - name: Browser per le prove
+        run: npx playwright install --with-deps chromium
+      - name: Prove nel browser, con axe
+        run: npm run e2e
+
+  esito:
+    name: Esito dei controlli
+    needs: [cambiamenti, controlli]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verdi, oppure saltati perché la proposta cambia solo documenti
+        env:
+          CAMBIAMENTI: ${{ needs.cambiamenti.result }}
+          CONTROLLI: ${{ needs.controlli.result }}
+        run: |
+          echo "Codice cambiato?: $CAMBIAMENTI. Controlli: $CONTROLLI."
+          [ "$CAMBIAMENTI" = success ] && { [ "$CONTROLLI" = success ] || [ "$CONTROLLI" = skipped ]; }
