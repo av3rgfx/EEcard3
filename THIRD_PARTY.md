@@ -10,8 +10,12 @@ Le sole differenze di trasporto possono riguardare le terminazioni di riga.
   https://github.com/cuellarfr/design-skills/tree/7e25e66e87f64f9d3dea22198f9e29937e7c48f5
 - mattpocock/skills — 49dd158d1076134a641b33efb035946536778336
   https://github.com/mattpocock/skills/tree/49dd158d1076134a641b33efb035946536778336
-- alibaba/open-code-review — 8eb83340a487b1150af00701b94f01af97e4b4d6
-  https://github.com/alibaba/open-code-review/tree/8eb83340a487b1150af00701b94f01af97e4b4d6
+- alibaba/open-code-review — c445fb4e377d7ece749468c0c80870deb60fe473 (aggiornata il 9/12/2026, prima 8eb8334; è il commit di OCR 1.14.7, la versione fissata in `app/package.json`)
+  https://github.com/alibaba/open-code-review/tree/c445fb4e377d7ece749468c0c80870deb60fe473
+  Modificata: in `SKILL.md` i consigli `npm install -g` sono sostituiti dallo script del progetto con `OCR_NO_UPDATE=1`, con la nota delle modifiche (Apache-2.0).
+- getsentry/skills — 6d20de492725c78e805aa0741507bb90d1982cc7 (aggiunta il 9/12/2026, ultimo commit che tocca le due cartelle)
+  https://github.com/getsentry/skills/tree/6d20de492725c78e805aa0741507bb90d1982cc7
+  `security-review` copiata come `sentry-security-review`, modificata (nome, nota e regola «utente entrato, ma di un'altra casa»), licenza CC BY-SA 4.0 nel suo `LICENSE`; `gha-security-review` identica alla fonte, Apache-2.0 del repository.
 - imskyleen/animate-ui — 0d68eb0f59e6e15f872bc21ea4bdd5b195ea7bb9
   https://github.com/imskyleen/animate-ui/tree/0d68eb0f59e6e15f872bc21ea4bdd5b195ea7bb9
 - microsoft/playwright-cli — b85c7a736bb473bf55b584e54a09ffa698d6d871
