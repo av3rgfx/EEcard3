@@ -18,6 +18,14 @@ updates:
     multi-ecosystem-group: settimana
     cooldown:
       default-days: 7
+    # Una versione grande nel gruppo fa aspettare tutto il gruppo (.github/scripts/unione-dependabot.ts).
+    # @types/node segue Node, fermo alla 22; TypeScript resta alla 6 finché typescript-eslint non regge la 7
+    # (ARCHITECTURE.md, «Esiti della sessione 1.2»). Si tolgono quando cambiano Node o typescript-eslint.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
