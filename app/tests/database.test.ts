@@ -7,7 +7,7 @@ describe("database delle prove", () => {
   afterAll(chiudi);
 
   test("è PostgreSQL 17, come in produzione", async () => {
-    expect(await versionePrincipale(db)).toBe(18);
+    expect(await versionePrincipale(db)).toBe(17);
   });
 });
 
