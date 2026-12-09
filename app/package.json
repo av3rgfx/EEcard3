@@ -21,6 +21,7 @@
     "build:prova": "CONNETTO_PROVA=1 react-router build"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@react-router/node": "8.5.3",
     "@react-router/serve": "8.5.3",

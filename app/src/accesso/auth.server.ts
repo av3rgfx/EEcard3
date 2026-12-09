@@ -1,12 +1,16 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHmac } from "node:crypto";
+import { findInvalidTrustedProxies, getIPFromHeader } from "@better-auth/core/utils/ip";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { emailOTP, phoneNumber } from "better-auth/plugins";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
-import { account, credenziale, sessione, verifica } from "../db/schema.ts";
+import { account, credenziale, limiteRichieste, sessione, verifica } from "../db/schema.ts";
 import { invia } from "../messaggi.server.ts";
-import { avvisoDiAccesso, testoDelCodice } from "./testi.server.ts";
+import { FRENO_RICHIESTE, FRENO_TENTATIVI, inviaAvvisoPerSms } from "./limiti.server.ts";
+import { avvisoDiAccesso } from "./testi.server.ts";
 import { eSegnaposto } from "./recapiti.ts";
 
 // Better Auth 1.7.29 (ARCHITECTURE.md, «Accesso»; esiti del pezzo 0). Le regole nostre stanno sopra la libreria:
@@ -26,25 +30,61 @@ function segreto() {
 }
 
 // Il codice parte solo se l'indirizzo è di un account da cliente, verificato al banco.
-export async function eDiUnCliente(db: Database, recapito: { email: string } | { cellulare: string }) {
+export type Cliente = { id: string; email: string; cellulare: string | null; cellulareVerificato: boolean };
+
+export async function clienteDi(db: Database, recapito: { email: string } | { cellulare: string }): Promise<Cliente | null> {
   const condizione =
     "email" in recapito
       ? and(eq(account.email, recapito.email), eq(account.emailVerificata, true))
       : and(eq(account.cellulare, recapito.cellulare), eq(account.cellulareVerificato, true));
   const [trovato] = await db
-    .select({ tipo: account.tipo, email: account.email })
+    .select({
+      id: account.id,
+      tipo: account.tipo,
+      email: account.email,
+      cellulare: account.cellulare,
+      cellulareVerificato: account.cellulareVerificato,
+    })
     .from(account)
     .where(condizione)
     .limit(1);
-  return trovato?.tipo === "cliente" && !("email" in recapito && eSegnaposto(trovato.email));
+  if (trovato?.tipo !== "cliente" || ("email" in recapito && eSegnaposto(trovato.email))) return null;
+  return { id: trovato.id, email: trovato.email, cellulare: trovato.cellulare, cellulareVerificato: trovato.cellulareVerificato };
 }
 
-export function creaAccesso(db: Database) {
+export const eDiUnCliente = async (db: Database, recapito: { email: string } | { cellulare: string }) =>
+  (await clienteDi(db, recapito)) !== null;
+
+// Il codice creato dalla libreria non parte da lei: lo raccoglie qui, durante la richiesta di
+// src/accesso/entrata.server.ts, che lo manda dopo aver guardato i limiti (tetto degli SMS, errori del servizio).
+// Fuori da quella richiesta un codice creato non parte mai.
+export const codiceCreato = new AsyncLocalStorage<{ codice?: string }>();
+
+// L'indirizzo di chi chiede arriva dal proxy in X-Forwarded-For (ARCHITECTURE.md, «Accesso»; esiti del pezzo 0).
+// CONNETTO_PROXY_FIDATI elenca, separati da virgole, gli indirizzi o le reti dei proxy che lo allungano: la catena
+// si legge da destra e il primo indirizzo che non è un proxy fidato è chi chiede. Scalingo si prova nella 1.6.
+export function leggiProxyFidati() {
+  return (process.env.CONNETTO_PROXY_FIDATI ?? "")
+    .split(",")
+    .map((voce) => voce.trim())
+    .filter(Boolean);
+}
+
+export function creaAccesso(db: Database, { proxyFidati = leggiProxyFidati() }: { proxyFidati?: string[] } = {}) {
+  if (findInvalidTrustedProxies(proxyFidati).length > 0) {
+    throw new Error("CONNETTO_PROXY_FIDATI: uno degli indirizzi dei proxy non è un indirizzo né una rete");
+  }
+  // Il freno per connessione vale solo se l'indirizzo di chi chiede si legge davvero: altrimenti la libreria
+  // metterebbe tutti in un solo conto, e chi lo riempie fermerebbe tutti. Restano i limiti per persona.
+  const freno = (regola: { window: number; max: number }) => (richiesta: Request) =>
+    getIPFromHeader(richiesta.headers.get("x-forwarded-for") ?? "", { trustedProxies: proxyFidati }) ? regola : false;
+  const segretoDelleImpronte = segreto();
+
   const auth = betterAuth({
     appName: "Connetto",
     secret: segreto(),
     telemetry: { enabled: false },
-    database: drizzleAdapter(db, { provider: "pg", schema: { account, sessione, credenziale, verifica } }),
+    database: drizzleAdapter(db, { provider: "pg", schema: { account, sessione, credenziale, verifica, limiteRichieste } }),
     user: {
       modelName: "account",
       fields: {
@@ -104,10 +144,23 @@ export function creaAccesso(db: Database) {
     advanced: {
       cookiePrefix: "connetto",
       database: { generateId: "uuid" },
+      ipAddress: { trustedProxies: proxyFidati },
     },
-    // I limiti della libreria si accendono nella sessione 1.4b, salvati nel database e con trustedProxies: senza,
-    // metterebbero tutte le richieste in un solo contatore (esiti del pezzo 0).
-    rateLimit: { enabled: false },
+    // I limiti della libreria, salvati nel database: il freno per connessione sui percorsi che le pagine usano.
+    // I limiti per persona sono nostri (src/accesso/limiti.server.ts).
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      modelName: "limiteRichieste",
+      fields: { key: "chiave", count: "quante", lastRequest: "ultima" },
+      customRules: {
+        "/email-otp/send-verification-otp": freno(FRENO_RICHIESTE),
+        "/phone-number/send-otp": freno(FRENO_RICHIESTE),
+        "/sign-in/email-otp": freno(FRENO_TENTATIVI),
+        "/phone-number/verify": freno(FRENO_TENTATIVI),
+        "/sign-out": freno({ window: 60, max: 60 }),
+      },
+    },
     databaseHooks: {
       session: {
         create: {
@@ -133,7 +186,7 @@ export function creaAccesso(db: Database) {
               if (!eSegnaposto(chi.email)) {
                 await invia({ canale: "email", a: chi.email, tipo: "avviso-accesso", oggetto: testo.oggetto, testo: testo.email });
               } else if (chi.cellulare) {
-                await invia({ canale: "sms", a: chi.cellulare, tipo: "avviso-accesso", testo: testo.sms });
+                await inviaAvvisoPerSms(db, { canale: "sms", a: chi.cellulare, tipo: "avviso-accesso", testo: testo.sms });
               }
             } catch (errore) {
               console.error(`Avviso di accesso non partito: ${errore instanceof Error ? errore.name : "errore"}`);
@@ -150,9 +203,8 @@ export function creaAccesso(db: Database) {
         storeOTP: "hashed",
         disableSignUp: true,
         async sendVerificationOTP({ email, otp, type }) {
-          if (type !== "sign-in" || !(await eDiUnCliente(db, { email }))) return;
-          const testo = testoDelCodice(otp);
-          await invia({ canale: "email", a: email, tipo: "codice", oggetto: testo.oggetto, testo: testo.email });
+          const raccolto = codiceCreato.getStore();
+          if (raccolto && type === "sign-in" && (await eDiUnCliente(db, { email }))) raccolto.codice = otp;
         },
       }),
       phoneNumber({
@@ -161,14 +213,16 @@ export function creaAccesso(db: Database) {
         allowedAttempts: TENTATIVI_PER_CODICE,
         phoneNumberValidator: (numero) => /^\+[1-9]\d{7,14}$/.test(numero),
         async sendOTP({ phoneNumber: cellulare, code }) {
-          if (!(await eDiUnCliente(db, { cellulare }))) return;
-          await invia({ canale: "sms", a: cellulare, tipo: "codice", testo: testoDelCodice(code).sms });
+          const raccolto = codiceCreato.getStore();
+          if (raccolto && (await eDiUnCliente(db, { cellulare }))) raccolto.codice = code;
         },
         schema: { user: { fields: { phoneNumber: "cellulare", phoneNumberVerified: "cellulareVerificato" } } },
       }),
     ],
   });
-  return { auth, db };
+  // L'impronta di un indirizzo scritto che non è di un cliente: per contarne i limiti senza salvarlo in chiaro.
+  const impronta = (recapito: string) => createHmac("sha256", segretoDelleImpronte).update(`limite:${recapito}`).digest("base64url");
+  return { auth, db, impronta };
 }
 
 export type Accesso = ReturnType<typeof creaAccesso>;

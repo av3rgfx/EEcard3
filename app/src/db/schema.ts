@@ -1,5 +1,18 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, boolean, check, date, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 // Descrizione dei dati, scritta una volta (ARCHITECTURE.md, «Verifica operativa»); le parole sono quelle di GLOSSARY.md.
 // Le fondamenta hanno solo le radici e i rapporti con le date («Dati e permessi»): ogni pezzo aggiunge le sue tabelle.
@@ -208,3 +221,46 @@ export const verifica = pgTable(
   },
   (t) => [index("verifica_identificativo_indice").on(t.identificativo), index("verifica_scade_il_indice").on(t.scadeIl)],
 );
+
+// I limiti dell'entrata con il codice (ARCHITECTURE.md, «Accesso»; src/accesso/limiti.server.ts). Una riga per
+// persona cliente (account) o, per un indirizzo che non è di un cliente, per l'impronta dell'indirizzo scritto
+// (scelta dell'agente E): così un indirizzo sconosciuto legge le stesse frasi, senza che si salvi in chiaro.
+export const limiteDiAccesso = pgTable(
+  "limite_di_accesso",
+  {
+    id: id(),
+    accountId: uuid("account_id").references(() => account.id, { onDelete: "cascade" }),
+    impronta: text("impronta"),
+    // Errori di fila su tutti i codici: pausa al quinto, entrata ferma al decimo; li azzera solo un accesso riuscito.
+    erroriDiFila: integer("errori_di_fila").notNull().default(0),
+    pausaFinoAl: timestamp("pausa_fino_al", { withTimezone: true }),
+    fermoIl: timestamp("fermo_il", { withTimezone: true }),
+    // Il codice in corso, contato da noi per tutti (anche per chi non riceve niente): scadenza, tentativi, strada.
+    codiceScadeIl: timestamp("codice_scade_il", { withTimezone: true }),
+    tentativiSulCodice: integer("tentativi_sul_codice").notNull().default(0),
+    canale: text("canale", { enum: ["email", "sms"] }),
+    // Quando sono stati chiesti i codici delle ultime 24 ore: 3 ogni 15 minuti, 10 al giorno.
+    codiciChiesti: timestamp("codici_chiesti", { withTimezone: true }).array().notNull().default(sql`'{}'`),
+    aggiornatoIl: creatoIl("aggiornato_il"),
+  },
+  (t) => [
+    uniqueIndex("limite_di_accesso_account_id_unico").on(t.accountId),
+    uniqueIndex("limite_di_accesso_impronta_unica").on(t.impronta),
+    index("limite_di_accesso_aggiornato_il_indice").on(t.aggiornatoIl),
+    check("limite_di_accesso_di_chi", sql`(${t.accountId} is null) <> (${t.impronta} is null)`),
+  ],
+);
+
+// Il tetto degli SMS d'accesso (codici e avvisi) per tutta la piattaforma: una riga per giorno, ora di Roma.
+export const smsDelGiorno = pgTable("sms_del_giorno", {
+  giorno: date("giorno", { mode: "string" }).primaryKey(),
+  quanti: integer("quanti").notNull().default(0),
+});
+
+// Per la libreria: il freno per connessione (indirizzo e percorso), con le richieste nell'ultima finestra.
+export const limiteRichieste = pgTable("limite_richieste", {
+  id: id(),
+  chiave: text("chiave").notNull().unique(),
+  quante: integer("quante").notNull(),
+  ultima: bigint("ultima", { mode: "number" }).notNull(),
+});
