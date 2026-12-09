@@ -1,0 +1,27 @@
+# Una proposta a settimana, il lunedì mattina, con tutti gli aggiornamenti, ciascuno almeno 7 giorni
+# dopo la sua uscita. Le correzioni di sicurezza arrivano subito: sono un'impostazione del repository.
+# ARCHITECTURE.md, «Verifica operativa», «Aggiornamenti».
+version: 2
+
+multi-ecosystem-groups:
+  settimana:
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Rome
+
+updates:
+  - package-ecosystem: npm
+    directory: /app
+    patterns: ["*"]
+    multi-ecosystem-group: settimana
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: settimana
+    cooldown:
+      default-days: 7

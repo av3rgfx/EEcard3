@@ -95,7 +95,7 @@
     },
     {
       "repository": "alibaba/open-code-review",
-      "commit": "8eb83340a487b1150af00701b94f01af97e4b4d6",
+      "commit": "c445fb4e377d7ece749468c0c80870deb60fe473",
       "skills": [
         {
           "name": "open-code-review-delegate",
@@ -104,7 +104,9 @@
       ],
       "licenses": [
         "LICENSE"
-      ]
+      ],
+      "updated": "2026-12-09",
+      "modified": "SKILL.md: compatibility, EECard3 notice and the npm install -g advice replaced by the project script with OCR_NO_UPDATE=1 (Apache-2.0 section 4)"
     },
     {
       "repository": "imskyleen/animate-ui",
@@ -163,6 +165,27 @@
         "skills/logo-design/assets/library/gallery.html (viewer for those logos)",
         "skills/logo-design/scripts/build_catalog.py (rebuilds the catalog from those logos)"
       ]
+    },
+    {
+      "repository": "getsentry/skills",
+      "commit": "6d20de492725c78e805aa0741507bb90d1982cc7",
+      "added": "2026-12-09",
+      "skills": [
+        {
+          "name": "sentry-security-review",
+          "path": "skills/security-review"
+        },
+        {
+          "name": "gha-security-review",
+          "path": "skills/gha-security-review"
+        }
+      ],
+      "licenses": [
+        "LICENSE",
+        "skills/security-review/LICENSE"
+      ],
+      "license": "Apache-2.0 for the repository; CC BY-SA 4.0 for skills/security-review (OWASP Cheat Sheet Series), kept for the modified copy",
+      "modified": "sentry-security-review/SKILL.md: renamed from security-review, description, EECard3 notice, exception in «Do Not Flag» and the rule «utente entrato, ma di un'altra casa»; gha-security-review unchanged"
     }
   ],
   "files": [
@@ -516,7 +539,7 @@
     },
     {
       "path": ".agents/skills/open-code-review-delegate/SKILL.md",
-      "sha256": "644a2fa18a2ca23f3a4477c3015e4ccca122f2435ae33ed2446f50fd4bcc9488"
+      "sha256": "de77c0d6cbaaf333adce03291e14b5693d7b0d6f59076abba5ff9d0f236747d8"
     },
     {
       "path": ".agents/skills/playwright-cli/SKILL.md",
@@ -1136,7 +1159,7 @@
     },
     {
       "path": ".claude/skills/open-code-review-delegate/SKILL.md",
-      "sha256": "644a2fa18a2ca23f3a4477c3015e4ccca122f2435ae33ed2446f50fd4bcc9488"
+      "sha256": "de77c0d6cbaaf333adce03291e14b5693d7b0d6f59076abba5ff9d0f236747d8"
     },
     {
       "path": ".claude/skills/playwright-cli/SKILL.md",
@@ -1441,6 +1464,274 @@
     {
       "path": "third_party/licenses/ponytail/LICENSE.txt",
       "sha256": "e27d43aa2d50c725e8aa9b0039b8fb672951bdedccb6a969c362941bc35fff23"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/LICENSE",
+      "sha256": "0fc858d87f467971ee612fc183896257a1c160a1610a443896b33ae4d2a44ef7"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/SKILL.md",
+      "sha256": "d2980b376fd7fbdce21e8d0c2cbae447aa8258863e6703a38cc499b63b960bff"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/SPEC.md",
+      "sha256": "e8dcb0a851bc70a99f7fcab3e10da0045c615415245463d808e08104b1917b42"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/infrastructure/docker.md",
+      "sha256": "84bd49469c5a0cbd42fecdcce752de98cf6821b601dfef6a1920df61f030ae62"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/languages/javascript.md",
+      "sha256": "f4226c82de13da9dec9be7b509932d74a4ade2c8d46b98a078a5b38bf8aa3319"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/languages/python.md",
+      "sha256": "32d0b1304d132fc582320d584d54bbaea566d51700cd16b3f0be723ed834a556"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/api-security.md",
+      "sha256": "65b2456b4c5ae0d6d9849eac8196ac03fbefbf88657c5e069a8aa5063dd6afbf"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/authentication.md",
+      "sha256": "7bc598cd4af33bb62406f5a0e8ff7adebff83c04e5fb449e6738f96ae0e26be6"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/authorization.md",
+      "sha256": "5ccfd579a1eca4d9d374eb00b04ba33cc9a2918e14e5cb7620c136a6feaeffff"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/business-logic.md",
+      "sha256": "fc8ec30eb19f73759e8901e58d7ca66fc87035703325cc8a844298102fa6298a"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/cryptography.md",
+      "sha256": "1e1301624e0c9b1699e1d95af11df06a67d104ff06443e93711bb656152f364c"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/csrf.md",
+      "sha256": "7b57ba0a45a291eee24578af8b0c69515c76e452c33d8c2d717c66ee3bbdda20"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/data-protection.md",
+      "sha256": "920b7dfb86dc696002d31022c1f7665ef602dd1ed76f1124ad937d488ce2b381"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/deserialization.md",
+      "sha256": "be9946daf389ad594fbc4065246ff334c389da1e2cf593180ca150b0204287fb"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/error-handling.md",
+      "sha256": "e12d3c9f713614223ce797935f3a4c2ac1a7f1fcf0ea24e865a1a70efeab4fb9"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/file-security.md",
+      "sha256": "a0a001fb79fe9f1169fa3ba523225164744c42d8779341f15d3d0fc349185f2a"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/injection.md",
+      "sha256": "d3989e97af773f521170b430a0e629b26c6ff2051cd826fa62a895523f268178"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/logging.md",
+      "sha256": "acca4eeebfc451bb62a7c085d1121ffa443e8cd0831548c2ae6f7fc606056cbc"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/misconfiguration.md",
+      "sha256": "919c44e309eaa6427a8bb44a2ed645fbf2b46d9dfe86a0fcdb2d084201898390"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/modern-threats.md",
+      "sha256": "d2ac69d91ade6df9c4bf89b2be0d203651d1a0cc5a67d03db8013af52c8ffe6b"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/ssrf.md",
+      "sha256": "646a8244fa61997b9b4f093169be1af4f94e6a3d04dcae8d426bb821870b2bff"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/supply-chain.md",
+      "sha256": "ef3000d91763ccdddfbce2660943c4090b4c16b3b33afe980f4e10947729e1f1"
+    },
+    {
+      "path": ".agents/skills/sentry-security-review/references/xss.md",
+      "sha256": "4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/SKILL.md",
+      "sha256": "b75c6c43ff99c82b3cf44519bd30723917de97064f225e392ecfd6fdcd7455bd"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/ai-prompt-injection-via-ci.md",
+      "sha256": "9177d24968ac5b8d719b9f6748f91751d5e157ae0afa4d41cd0bb760356f23a2"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/comment-triggered-commands.md",
+      "sha256": "243526302999b7cbcbff4bbdd01c7d16377b1c60a86ee8877326c2b2b040a0b3"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/credential-escalation.md",
+      "sha256": "7febad6c0e4073dabfb338ee4646c2dd484251ad7d18b500ea83ad6fd9ac1a1d"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/expression-injection.md",
+      "sha256": "f701049355e4758207f77efc53c8e4a42f377eaa15240a2c867446154041d4f0"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/permissions-and-secrets.md",
+      "sha256": "6b6837c5f37ff85cf18c1f611f882202ce0ce41cb006b55dd49c4da52f976779"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/pwn-request.md",
+      "sha256": "6dd84c91ce77d57883059edf95c2f1c64ea1ec39551c5c8208e0cadb9c3ca673"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/real-world-attacks.md",
+      "sha256": "761260977a220264a1ee30e0b961618495723c2e6cc4e91893b7d9d4a9408718"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/runner-infrastructure.md",
+      "sha256": "cb427fa29c34c10aef18766441e0be8e0123632bb87c307bdb8d1c40b47fc81e"
+    },
+    {
+      "path": ".agents/skills/gha-security-review/references/supply-chain.md",
+      "sha256": "1f80df872a1be8f70ccf1be0bb25b2e24ee1ec2ac6a9f3d7a53800cb361bfa86"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/LICENSE",
+      "sha256": "0fc858d87f467971ee612fc183896257a1c160a1610a443896b33ae4d2a44ef7"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/SKILL.md",
+      "sha256": "d2980b376fd7fbdce21e8d0c2cbae447aa8258863e6703a38cc499b63b960bff"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/SPEC.md",
+      "sha256": "e8dcb0a851bc70a99f7fcab3e10da0045c615415245463d808e08104b1917b42"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/infrastructure/docker.md",
+      "sha256": "84bd49469c5a0cbd42fecdcce752de98cf6821b601dfef6a1920df61f030ae62"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/languages/javascript.md",
+      "sha256": "f4226c82de13da9dec9be7b509932d74a4ade2c8d46b98a078a5b38bf8aa3319"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/languages/python.md",
+      "sha256": "32d0b1304d132fc582320d584d54bbaea566d51700cd16b3f0be723ed834a556"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/api-security.md",
+      "sha256": "65b2456b4c5ae0d6d9849eac8196ac03fbefbf88657c5e069a8aa5063dd6afbf"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/authentication.md",
+      "sha256": "7bc598cd4af33bb62406f5a0e8ff7adebff83c04e5fb449e6738f96ae0e26be6"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/authorization.md",
+      "sha256": "5ccfd579a1eca4d9d374eb00b04ba33cc9a2918e14e5cb7620c136a6feaeffff"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/business-logic.md",
+      "sha256": "fc8ec30eb19f73759e8901e58d7ca66fc87035703325cc8a844298102fa6298a"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/cryptography.md",
+      "sha256": "1e1301624e0c9b1699e1d95af11df06a67d104ff06443e93711bb656152f364c"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/csrf.md",
+      "sha256": "7b57ba0a45a291eee24578af8b0c69515c76e452c33d8c2d717c66ee3bbdda20"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/data-protection.md",
+      "sha256": "920b7dfb86dc696002d31022c1f7665ef602dd1ed76f1124ad937d488ce2b381"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/deserialization.md",
+      "sha256": "be9946daf389ad594fbc4065246ff334c389da1e2cf593180ca150b0204287fb"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/error-handling.md",
+      "sha256": "e12d3c9f713614223ce797935f3a4c2ac1a7f1fcf0ea24e865a1a70efeab4fb9"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/file-security.md",
+      "sha256": "a0a001fb79fe9f1169fa3ba523225164744c42d8779341f15d3d0fc349185f2a"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/injection.md",
+      "sha256": "d3989e97af773f521170b430a0e629b26c6ff2051cd826fa62a895523f268178"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/logging.md",
+      "sha256": "acca4eeebfc451bb62a7c085d1121ffa443e8cd0831548c2ae6f7fc606056cbc"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/misconfiguration.md",
+      "sha256": "919c44e309eaa6427a8bb44a2ed645fbf2b46d9dfe86a0fcdb2d084201898390"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/modern-threats.md",
+      "sha256": "d2ac69d91ade6df9c4bf89b2be0d203651d1a0cc5a67d03db8013af52c8ffe6b"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/ssrf.md",
+      "sha256": "646a8244fa61997b9b4f093169be1af4f94e6a3d04dcae8d426bb821870b2bff"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/supply-chain.md",
+      "sha256": "ef3000d91763ccdddfbce2660943c4090b4c16b3b33afe980f4e10947729e1f1"
+    },
+    {
+      "path": ".claude/skills/sentry-security-review/references/xss.md",
+      "sha256": "4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/SKILL.md",
+      "sha256": "b75c6c43ff99c82b3cf44519bd30723917de97064f225e392ecfd6fdcd7455bd"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/ai-prompt-injection-via-ci.md",
+      "sha256": "9177d24968ac5b8d719b9f6748f91751d5e157ae0afa4d41cd0bb760356f23a2"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/comment-triggered-commands.md",
+      "sha256": "243526302999b7cbcbff4bbdd01c7d16377b1c60a86ee8877326c2b2b040a0b3"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/credential-escalation.md",
+      "sha256": "7febad6c0e4073dabfb338ee4646c2dd484251ad7d18b500ea83ad6fd9ac1a1d"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/expression-injection.md",
+      "sha256": "f701049355e4758207f77efc53c8e4a42f377eaa15240a2c867446154041d4f0"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/permissions-and-secrets.md",
+      "sha256": "6b6837c5f37ff85cf18c1f611f882202ce0ce41cb006b55dd49c4da52f976779"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/pwn-request.md",
+      "sha256": "6dd84c91ce77d57883059edf95c2f1c64ea1ec39551c5c8208e0cadb9c3ca673"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/real-world-attacks.md",
+      "sha256": "761260977a220264a1ee30e0b961618495723c2e6cc4e91893b7d9d4a9408718"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/runner-infrastructure.md",
+      "sha256": "cb427fa29c34c10aef18766441e0be8e0123632bb87c307bdb8d1c40b47fc81e"
+    },
+    {
+      "path": ".claude/skills/gha-security-review/references/supply-chain.md",
+      "sha256": "1f80df872a1be8f70ccf1be0bb25b2e24ee1ec2ac6a9f3d7a53800cb361bfa86"
+    },
+    {
+      "path": "third_party/licenses/getsentry__skills/LICENSE",
+      "sha256": "96e78a9ce85795b117c8929887bdb78f88bf23f7b85a31f0872cde4dff7e92cd"
     }
   ]
 }

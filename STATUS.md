@@ -1,5 +1,34 @@
 # Stato del progetto
 
+## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.2 delle fondamenta, progetto e controlli)
+Fatta la **sessione 1.2** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.2), primo codice del progetto. **A che pezzo siamo:** fondamenta, sessione 1.2 finita; prossima la **1.3 «Ambiente di prova»**. Proposta [av3rgfx/EEcard3#109](https://github.com/av3rgfx/EEcard3/pull/109): cambia i controlli, quindi **aspetta l'utente** e non entra da sola.
+- **Progetto in `app/`**: React Router 8.5.3, Drizzle 0.45.4 con `pg`, TypeScript 6.0.3, ESLint con le regole sui tipi, Vitest, Playwright con axe; Node **22.24.0**, uscita di sicurezza del 7/12/2026 che sostituisce la 22.23.5 del pezzo 0. Scelte e versioni in ARCHITECTURE.md, «Esiti della sessione 1.2». Unica pagina: quella iniziale, minima, «Connetto · In costruzione.».
+- **Controlli in GitHub Actions** con il servizio `postgres:17`: tipi, regole di scrittura, prove su PostgreSQL 17, costruzione, prove nel browser con axe. Sulle proposte di soli documenti si saltano ed «Esito dei controlli», l'unico obbligatorio, passa da solo. Dependabot il lunedì, con 7 giorni di attesa.
+- **OCR 1.14.7** come dipendenza di sviluppo fissa, da `npm --prefix app run --silent ocr --` con `OCR_NO_UPDATE=1`. **Skill**: `open-code-review-delegate` aggiornata al commit di OCR 1.14.7 (`c445fb4`), senza `npm install -g`; `sentry-security-review` (da `security-review` di Sentry, con la regola «utente entrato, ma di un'altra casa») e `gha-security-review`, al commit `6d20de4`, che è ancora l'ultimo sulle due cartelle. Copie Claude e Codex uguali; fonti e licenze in skills.lock.json, THIRD_PARTY.md e `third_party/licenses/getsentry__skills/`. I 28 file di riferimento sono stati letti per intero da un sub-agente: nessuna istruzione pericolosa.
+
+*Verifiche eseguite:*
+- **Prove scritte prima e viste fallire.** In locale, la prova su PostgreSQL 17 non trovava il codice e la pagina iniziale non aveva il titolo. Su GitHub, il commit `d0ffd27` ha dato **controlli rossi** al controllo dei tipi, con il database 17 acceso.
+- **Poi tutto verde** con il codice minimo. In locale: tipi, regole di scrittura, 2 prove su PostgreSQL 17.12 in Docker, costruzione e prova nel browser con axe. Su GitHub, il commit `3ef5398` ha dato **controlli verdi** in circa 1 minuto e 20 secondi.
+- **Scelta dei controlli provata in locale:** soli documenti → saltati; file spostato fuori da `app/` → controlli; codice in `app/` → controlli; giro annullato o fallito → rosso.
+- `npm audit`: 0 avvisi. `npm audit signatures`: 318 pacchetti con firma verificata. `tools/check_setup.py`: OK, 23 skill.
+- **Revisione OCR** (modo delegato, OCR partito) su 18 file da rivedere; le prove e `package-lock.json` sono esclusi da OCR ma li ho letti a mano. Trovato **un difetto medio**: un file spostato fuori da `app/` faceva saltare i controlli. È corretto con `--no-renames` e provato con la simulazione qui sopra. Nessun difetto critico o alto.
+- Revisione del flusso di GitHub Actions con i criteri di `gha-security-review`: nessun difetto sfruttabile. `sentry-security-review` non serve ancora, perché non c'è codice di accesso, permessi o file.
+
+*Impostazioni del repository su GitHub:* cambiate dall'utente il 9/12/2026 con Claude in Chrome. Erano quattro: la protezione di `main` con il solo «Esito dei controlli», «Allow auto-merge», gli avvisi e gli aggiornamenti di sicurezza di Dependabot, l'email per i flussi falliti. Verifiche dalla sessione:
+- **lette:** `main` è protetto, chiede «Esito dei controlli» di GitHub Actions e vale per tutti, amministratore compreso («everyone»); «Allow auto-merge» è acceso; non ci sono rulesets;
+- **provate:** un commit con una prova rossa apposta (`1ddfb8f`, fallita «Prove delle regole su PostgreSQL 17») ha reso la proposta **bloccata**; dopo l'annullamento (`8c63953`), con i controlli verdi, è tornata **unibile**;
+- **non leggibili da qui** (l'accesso della sessione non le vede): le approvazioni richieste e i due interruttori di Dependabot. Fa fede il resoconto di Claude in Chrome;
+- **email:** l'utente conferma che l'email di GitHub per i controlli falliti gli è arrivata.
+
+*Problemi aperti:*
+- Resta da vedere una proposta che **entra da sola** con i controlli verdi: si prova con la prima che non cambia i controlli, attivandone l'unione automatica.
+- Non c'è ancora il **flusso che unisce da solo** le proposte piccole e medie di Dependabot. È un flusso con permessi di scrittura, da rivedere con `gha-security-review`. Proposta dell'agente: nella 1.3 se c'è spazio, altrimenti all'inizio della 1.4. Fino ad allora le proposte di Dependabot aspettano.
+- Un'unione fatta da GitHub per conto di un flusso non fa ripartire i controlli sul ramo principale: è da guardare nella 1.6, con la pubblicazione su Scalingo dopo i controlli.
+- La pagina iniziale chiede `/favicon.ico`, che non esiste, e il server lo segnala nel registro: arriva con il simbolo.
+- Il collegamento al database non gestisce ancora gli errori dei collegamenti inattivi: serve quando l'app userà davvero il database (1.3).
+
+*Prossimo passo:* unire la proposta #109 (utente), poi la **sessione 1.3 «Ambiente di prova»** (messaggio in [START_HERE.md](START_HERE.md)).
+
 ## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova)
 Fatta la **sessione 1.1** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.1), senza codice dell'app. **A che pezzo siamo:** fondamenta, sessione 1.1 finita; prossima la **1.2 «Progetto e controlli»**.
 - **Schede di revisione** per i cinque compiti delle pagine d'accesso (entrata dei clienti con il codice, prima passkey dell'operatore dall'invito, entrata con la passkey, «Ferma l'accesso» e «Riapri», messaggi dei limiti) nel ticket [Revisione delle pagine d'accesso](.scratch/fondamenta/01-revisione-accesso.md), chiuso. Parere esperto dell'agente, non un'evidenza con persone.
