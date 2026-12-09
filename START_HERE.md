@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.3 delle fondamenta, ambiente di prova
 
-**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.2**: progetto in `app/`, controlli in GitHub Actions con `postgres:17` visti rossi e poi verdi, OCR 1.14.7 a versione fissa, skill di revisione copiate (proposta [av3rgfx/EEcard3#109](https://github.com/av3rgfx/EEcard3/pull/109), che aspetta l'utente perché cambia i controlli). **Prima, a cura dell'utente:** le impostazioni del repository su GitHub, con la lista in STATUS.md. L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
+**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.2**: progetto in `app/`, controlli in GitHub Actions con `postgres:17` visti rossi e poi verdi, OCR 1.14.7 a versione fissa, skill di revisione copiate (proposta [av3rgfx/EEcard3#109](https://github.com/av3rgfx/EEcard3/pull/109), che aspetta l'utente perché cambia i controlli). Impostazioni di GitHub cambiate dall'utente il 9/12/2026: con i controlli rossi la proposta risulta bloccata. **Prima, a cura dell'utente:** unire la proposta #109. L'architettura del percorso 3, nella sezione qui sotto, va avanti in parallelo in un'altra sessione.
 
 Messaggio:
 
@@ -178,7 +178,7 @@ docs/rules/BACKEND.md solo dove serve. Leggi a pezzi, non i file interi. Il repo
 
 - Il **comando unico** che accende l'ambiente di prova in `app/`, uguale nel cloud e sul computer: accende Docker se è spento, poi PostgreSQL 17 con l'immagine `postgres:17`, con `mirror.gcr.io` come copia e Docker Hub di ripiego. Le migrazioni di Drizzle e il controllo che coincidano con la descrizione dei dati, applicate su un database vuoto.
 - I dati inventati di Via dei Tigli 14, con le 7 persone e il loro carattere di base; il tema con i token di DESIGN.md; i dati grandi (circa 2.000 case, seme fisso). Poi i conteggi delle richieste, il controllo rosso per una chiave esterna senza indice e i primi tempi, con i controlli di velocità visti rossi e poi verdi.
-- Se nel frattempo ho cambiato le impostazioni di GitHub, verifica che con i controlli rossi la proposta non si possa unire. Se c'è spazio, aggiungi il flusso che unisce da solo le proposte piccole e medie di Dependabot, rivisto con `gha-security-review`; altrimenti lascialo per l'inizio della 1.4.
+- Se la tua proposta non cambia i controlli, attivane l'unione automatica e verifica che entri da sola con i controlli verdi; altrimenti dillo e resta per la prima che lo permette. Se c'è spazio, aggiungi il flusso che unisce da solo le proposte piccole e medie di Dependabot, rivisto con `gha-security-review`; altrimenti lascialo per l'inizio della 1.4.
 - Prove scritte prima e viste fallire; revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova. Se OCR non parte, dichiaralo e fai la revisione a mano.
 - Alla fine, dopo aver provato il comando unico, proponi lo **script dell'ambiente cloud «EECard3»** (personale, non il Default): rete limitata ai siti che servono, `OCR_NO_UPDATE=1`, l'immagine scaricata prima che parta l'agente. Lo approvo io.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio.

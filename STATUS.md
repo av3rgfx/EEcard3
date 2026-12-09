@@ -14,20 +14,20 @@ Fatta la **sessione 1.2** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1
 - **Revisione OCR** (modo delegato, OCR partito) su 18 file da rivedere; le prove e `package-lock.json` sono esclusi da OCR ma li ho letti a mano. Trovato **un difetto medio**: un file spostato fuori da `app/` faceva saltare i controlli. È corretto con `--no-renames` e provato con la simulazione qui sopra. Nessun difetto critico o alto.
 - Revisione del flusso di GitHub Actions con i criteri di `gha-security-review`: nessun difetto sfruttabile. `sentry-security-review` non serve ancora, perché non c'è codice di accesso, permessi o file.
 
-*Da fare a cura dell'utente:* cambiare le **impostazioni del repository su GitHub** (lista dei passi nella proposta #109 e qui):
-1. In *Settings → Branches*, una regola per `main` con «Require a pull request before merging» (0 approvazioni) e «Require status checks to pass», con il solo **«Esito dei controlli»**. Poi «Do not allow bypassing the above settings», che la fa valere anche per l'amministratore.
-2. In *Settings → General → Pull Requests*, «Allow auto-merge».
-3. In *Settings → Advanced Security*, «Dependabot alerts» e «Dependabot security updates».
-4. Nelle impostazioni personali, *Settings → Notifications → System → Actions*, l'email per i flussi falliti.
+*Impostazioni del repository su GitHub:* cambiate dall'utente il 9/12/2026 con Claude in Chrome. Erano quattro: la protezione di `main` con il solo «Esito dei controlli», «Allow auto-merge», gli avvisi e gli aggiornamenti di sicurezza di Dependabot, l'email per i flussi falliti. Verifiche dalla sessione:
+- **lette:** `main` è protetto, chiede «Esito dei controlli» di GitHub Actions e vale per tutti, amministratore compreso («everyone»); «Allow auto-merge» è acceso; non ci sono rulesets;
+- **provate:** un commit con una prova rossa apposta (`1ddfb8f`, fallita «Prove delle regole su PostgreSQL 17») ha reso la proposta **bloccata**; dopo l'annullamento (`8c63953`), con i controlli verdi, è tornata **unibile**;
+- **non leggibili da qui** (l'accesso della sessione non le vede): le approvazioni richieste, i due interruttori di Dependabot e l'email. Fa fede il resoconto di Claude in Chrome.
 
 *Problemi aperti:*
-- Manca la prova che con i controlli rossi la proposta non si unisca e con i verdi entri da sola: serve la protezione del ramo, che cambia l'utente. Il blocco col rosso si verifica nella sessione dopo le impostazioni; l'entrata da sola con la prima proposta che non cambia i controlli.
+- Resta da vedere una proposta che **entra da sola** con i controlli verdi: si prova con la prima che non cambia i controlli, attivandone l'unione automatica.
+- Non è ancora confermato che l'email di GitHub per i controlli falliti arrivi davvero all'utente (ARCHITECTURE.md, «Verifica operativa», «Da verificare»).
 - Non c'è ancora il **flusso che unisce da solo** le proposte piccole e medie di Dependabot. È un flusso con permessi di scrittura, da rivedere con `gha-security-review`. Proposta dell'agente: nella 1.3 se c'è spazio, altrimenti all'inizio della 1.4. Fino ad allora le proposte di Dependabot aspettano.
 - Un'unione fatta da GitHub per conto di un flusso non fa ripartire i controlli sul ramo principale: è da guardare nella 1.6, con la pubblicazione su Scalingo dopo i controlli.
 - La pagina iniziale chiede `/favicon.ico`, che non esiste, e il server lo segnala nel registro: arriva con il simbolo.
 - Il collegamento al database non gestisce ancora gli errori dei collegamenti inattivi: serve quando l'app userà davvero il database (1.3).
 
-*Prossimo passo:* la **sessione 1.3 «Ambiente di prova»** (messaggio in [START_HERE.md](START_HERE.md)); prima, se possibile, le impostazioni di GitHub qui sopra.
+*Prossimo passo:* unire la proposta #109 (utente), poi la **sessione 1.3 «Ambiente di prova»** (messaggio in [START_HERE.md](START_HERE.md)).
 
 ## Punto di ripresa (9 dicembre 2026, costruzione: sessione 1.1 delle fondamenta, revisione e storie di prova)
 Fatta la **sessione 1.1** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.1), senza codice dell'app. **A che pezzo siamo:** fondamenta, sessione 1.1 finita; prossima la **1.2 «Progetto e controlli»**.
