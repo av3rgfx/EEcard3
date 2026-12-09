@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
-import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
+import { creaAccesso, TENTATIVI_PER_CODICE, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
@@ -182,17 +182,25 @@ describe("entrare con il codice", () => {
     expect(await entra(accesso, richiesta(), "349 555 0103", giusto)).toEqual({ esito: "esaurito" });
   });
 
-  // Chi prova a indovinare manda i tentativi tutti insieme: la libreria li conta uno per uno sul database.
+  // Chi prova a indovinare manda i tentativi tutti insieme. La libreria confronta un tentativo alla volta: chi arriva
+  // mentre il codice è in mano a un altro tentativo è respinto senza confronto. In tutto, al massimo 3 confronti.
   test.each([
-    ["email", LUCA, LUCA],
-    ["SMS", "349 555 0103", CELLULARE_LUCA],
-  ])("%s: 10 codici sbagliati mandati insieme fermano il codice, che poi non vale nemmeno giusto", async (_canale, scritto, a) => {
+    ["email", LUCA, LUCA, `sign-in-otp-${LUCA}`],
+    ["SMS", "349 555 0103", CELLULARE_LUCA, `phone-number-otp-${CELLULARE_LUCA}`],
+  ])("%s: con 10 codici sbagliati mandati insieme il codice regge al massimo 3 confronti in tutto", async (_canale, scritto, a, chiave) => {
     await chiediCodice(accesso, richiesta(), scritto);
     const giusto = ultimoCodice(a);
     const esiti = await Promise.all(Array.from({ length: 10 }, () => entra(accesso, richiesta(), scritto, sbagliato(giusto))));
     expect(esiti.every((e) => e.esito === "sbagliato" || e.esito === "esaurito")).toBe(true);
-    // Il codice è fermo: a volte la libreria l'ha già cancellato, e la pagina dice «non corrisponde».
-    expect(["esaurito", "sbagliato"]).toContain((await entra(accesso, richiesta(), scritto, giusto)).esito);
+    // Confronti già fatti dal gruppo: li conta la libreria dopo i due punti; senza la riga, il codice è già fermo.
+    const [riga] = await righe<{ valore: string }>("select valore from verifica where identificativo = $1", [chiave]);
+    const fatti = riga ? Number(riga.valore.split(":")[1]) : TENTATIVI_PER_CODICE;
+    expect(fatti).toBeGreaterThanOrEqual(1);
+    expect(fatti).toBeLessThanOrEqual(TENTATIVI_PER_CODICE);
+    for (let n = fatti; n < TENTATIVI_PER_CODICE; n += 1) {
+      expect(["sbagliato", "esaurito"]).toContain((await entra(accesso, richiesta(), scritto, sbagliato(giusto))).esito);
+    }
+    expect((await entra(accesso, richiesta(), scritto, giusto)).esito).not.toBe("entrato");
     expect(await quanti("sessione")).toBe(0);
   });
 
