@@ -17,11 +17,11 @@ Fatta la **sessione 1.2** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1
 *Impostazioni del repository su GitHub:* cambiate dall'utente il 9/12/2026 con Claude in Chrome. Erano quattro: la protezione di `main` con il solo «Esito dei controlli», «Allow auto-merge», gli avvisi e gli aggiornamenti di sicurezza di Dependabot, l'email per i flussi falliti. Verifiche dalla sessione:
 - **lette:** `main` è protetto, chiede «Esito dei controlli» di GitHub Actions e vale per tutti, amministratore compreso («everyone»); «Allow auto-merge» è acceso; non ci sono rulesets;
 - **provate:** un commit con una prova rossa apposta (`1ddfb8f`, fallita «Prove delle regole su PostgreSQL 17») ha reso la proposta **bloccata**; dopo l'annullamento (`8c63953`), con i controlli verdi, è tornata **unibile**;
-- **non leggibili da qui** (l'accesso della sessione non le vede): le approvazioni richieste, i due interruttori di Dependabot e l'email. Fa fede il resoconto di Claude in Chrome.
+- **non leggibili da qui** (l'accesso della sessione non le vede): le approvazioni richieste e i due interruttori di Dependabot. Fa fede il resoconto di Claude in Chrome;
+- **email:** l'utente conferma che l'email di GitHub per i controlli falliti gli è arrivata.
 
 *Problemi aperti:*
 - Resta da vedere una proposta che **entra da sola** con i controlli verdi: si prova con la prima che non cambia i controlli, attivandone l'unione automatica.
-- Non è ancora confermato che l'email di GitHub per i controlli falliti arrivi davvero all'utente (ARCHITECTURE.md, «Verifica operativa», «Da verificare»).
 - Non c'è ancora il **flusso che unisce da solo** le proposte piccole e medie di Dependabot. È un flusso con permessi di scrittura, da rivedere con `gha-security-review`. Proposta dell'agente: nella 1.3 se c'è spazio, altrimenti all'inizio della 1.4. Fino ad allora le proposte di Dependabot aspettano.
 - Un'unione fatta da GitHub per conto di un flusso non fa ripartire i controlli sul ramo principale: è da guardare nella 1.6, con la pubblicazione su Scalingo dopo i controlli.
 - La pagina iniziale chiede `/favicon.ico`, che non esiste, e il server lo segnala nel registro: arriva con il simbolo.
