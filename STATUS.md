@@ -11,6 +11,8 @@ Fatta la **sessione 1.1** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1
 - **Cinque scelte dell'agente** reversibili, senza cambi di design, nel ticket (A–E): ritrovare il passo del codice tornando dalla posta; l'operatore torna alla pagina dove era dopo la fine della sessione; email e numeri scritti in modi diversi riconosciuti; invito consumato solo a passkey creata; limiti contati anche sull'indirizzo scritto, così un indirizzo sconosciuto vede gli stessi messaggi.
 - **Tre storie di prova approvate** dall'utente in [docs/storie-di-prova.md](docs/storie-di-prova.md), file nuovo e unico posto delle storie di tutti i pezzi: «Luca entra con il codice, e qualcuno prova a indovinarlo», «Sara entra la prima volta e poi ogni giorno», «Il telefono rubato di Marta». Diventano prove automatiche nel browser dal pezzo 1.4.
 
+- **Codice nello stesso repository** (decisione dell'utente, a fine sessione): il codice va in EECard3, nella cartella `app/`, e non in un repository nuovo (ARCHITECTURE.md, «Strumenti di lavoro»).
+
 *Verifiche:* solo documenti; nessun codice applicativo (quindi niente OCR né controlli), nessun account, servizio o messaggio. *Problemi aperti:* il pezzo 1.4 cresce di una pagina (cambio di recapito), forse di una sessione; le passkey dei clienti non sono in nessun pezzo delle fondamenta (la storia 3 le aggiunge quando arrivano); i testi degli avvisi via email e SMS restano in attesa del parere sul nome.
 
 *Prossimo passo:* la **sessione 1.2 «Progetto e controlli»**, primo codice del progetto (messaggio in [START_HERE.md](START_HERE.md)); in parallelo, in un'altra sessione, l'architettura del percorso 3.
