@@ -1,35 +1,70 @@
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
-import { chiediCodice, entra, type EsitoEntra } from "../accesso/entrata.server.ts";
+import { chiediCodice, entra, type EsitoChiedi, type EsitoEntra } from "../accesso/entrata.server.ts";
 import { leggiRecapito, mostraRecapito } from "../accesso/recapiti.ts";
 import { cancellaCookie, ERA_DENTRO, leggiCookie, PASSO, scriviCookie } from "../accesso/cookie.server.ts";
 import { clienteEntrato, percorsoSicuro, stessaOrigine } from "../accesso/sessione.server.ts";
+import { alle } from "../accesso/testi.server.ts";
 import { accesso } from "../servizi.server.ts";
 import type { Route } from "./+types/entra";
 
 // La pagina d'accesso dei clienti (DESIGN.md, «Accesso, tessera e situazioni comuni»; testi in «Testi
-// dell'interfaccia», «Codice sbagliato»). Le immagini della stanza e della tessera restano solo nei prototipi
-// fino al parere sulle licenze: qui la pagina ha solo i colori e il carattere del tema.
+// dell'interfaccia», «Codice sbagliato», messaggi dei limiti 1–7). Le immagini della stanza e della tessera restano
+// solo nei prototipi fino al parere sulle licenze: qui la pagina ha solo i colori e il carattere del tema.
 export function meta() {
   return [{ title: "Entra in Connetto" }];
 }
 
 const MINUTI_DEL_PASSO = 10;
 
+// Il passo del codice: l'indirizzo scritto e, se gli SMS del giorno erano finiti, il segno per dirlo (messaggio 7).
+type Passo = { recapito: string; tipo: "email" | "cellulare"; verso: string; smsFiniti: boolean };
+
+function passoDi(scritto: string, smsFiniti: boolean): Passo | null {
+  const letto = leggiRecapito(scritto);
+  if (!letto) return null;
+  return {
+    recapito: letto.tipo === "email" ? letto.email : letto.cellulare,
+    tipo: letto.tipo,
+    verso: mostraRecapito(letto),
+    smsFiniti: smsFiniti && letto.tipo === "cellulare",
+  };
+}
+
+function leggiPasso(richiesta: Request): Passo | null {
+  let salvato: unknown;
+  try {
+    salvato = JSON.parse(leggiCookie(richiesta, PASSO) ?? "");
+  } catch {
+    return null;
+  }
+  if (typeof salvato !== "object" || salvato === null) return null;
+  const { recapito, smsFiniti } = salvato as { recapito?: unknown; smsFiniti?: unknown };
+  return typeof recapito === "string" ? passoDi(recapito, smsFiniti === true) : null;
+}
+
+const scriviPasso = (richiesta: Request, passo: Passo | null) =>
+  scriviCookie(
+    richiesta,
+    PASSO,
+    JSON.stringify({ recapito: passo?.recapito ?? "", smsFiniti: passo?.smsFiniti ?? false }),
+    MINUTI_DEL_PASSO * 60,
+  );
+
 export async function loader({ request }: Route.LoaderArgs) {
   const torna = percorsoSicuro(new URL(request.url).searchParams.get("torna"));
   if (await clienteEntrato(request)) throw redirect(torna);
-  const salvato = leggiRecapito(leggiCookie(request, PASSO) ?? "");
-  const passo = salvato
-    ? {
-        recapito: salvato.tipo === "email" ? salvato.email : salvato.cellulare,
-        tipo: salvato.tipo,
-        verso: mostraRecapito(salvato),
-      }
-    : null;
-  return { torna, passo, scaduta: leggiCookie(request, ERA_DENTRO) === "1" };
+  return { torna, passo: leggiPasso(request), scaduta: leggiCookie(request, ERA_DENTRO) === "1" };
 }
 
-type Errore = Exclude<EsitoEntra, { esito: "entrato" }> | { esito: "recapito-non-valido"; scritto: string };
+// Quello che la pagina mostra sotto il pulsante: le ore già scritte come le legge la persona («10:57»).
+type ConOra<T> = T extends { alle: Date } ? Omit<T, "alle"> & { alle: string } : T;
+type Errore =
+  | ConOra<Exclude<EsitoEntra, { esito: "entrato" }>>
+  | ConOra<Exclude<EsitoChiedi, { esito: "inviato" } | { esito: "non-valido" }>>
+  | { esito: "recapito-non-valido"; scritto: string };
+
+const perLaPagina = <T extends { esito: string }>(esito: T) =>
+  ("alle" in esito && esito.alle instanceof Date ? { ...esito, alle: alle(esito.alle) } : esito) as ConOra<T>;
 
 export async function action({ request }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
@@ -44,16 +79,24 @@ export async function action({ request }: Route.ActionArgs) {
   switch (campo("intento")) {
     case "chiedi": {
       const esito = await chiediCodice(accesso(), request, campo("recapito"));
-      if (esito.esito === "non-valido") {
-        return data<Errore>({ esito: "recapito-non-valido", scritto: campo("recapito") }, { status: 400 });
+      switch (esito.esito) {
+        case "non-valido":
+          return data<{ errore: Errore }>({ errore: { esito: "recapito-non-valido", scritto: campo("recapito") } }, { status: 400 });
+        case "inviato":
+          return redirect(qui, { headers: { "set-cookie": scriviPasso(request, passoDi(campo("recapito"), esito.smsFiniti)) } });
+        // Troppi codici chiesti: il passo del codice resta, per scrivere l'ultimo arrivato.
+        case "troppi-codici":
+        case "troppi-oggi": {
+          const passo = passoDi(campo("recapito"), false);
+          return data({ errore: perLaPagina(esito), passo }, { status: 429, headers: { "set-cookie": scriviPasso(request, passo) } });
+        }
+        default:
+          return data<{ errore: Errore }>({ errore: perLaPagina(esito) }, { status: esito.esito === "non-partito" ? 503 : 429 });
       }
-      const recapito = leggiRecapito(campo("recapito"));
-      const valore = recapito?.tipo === "email" ? recapito.email : (recapito?.cellulare ?? "");
-      return redirect(qui, { headers: { "set-cookie": scriviCookie(request, PASSO, valore, MINUTI_DEL_PASSO * 60) } });
     }
     case "entra": {
       const esito = await entra(accesso(), request, campo("recapito"), campo("codice"));
-      if (esito.esito !== "entrato") return data<Errore>(esito, { status: 400 });
+      if (esito.esito !== "entrato") return data<{ errore: Errore }>({ errore: perLaPagina(esito) }, { status: 400 });
       const intestazioni = esito.intestazioni;
       intestazioni.append("set-cookie", cancellaCookie(request, PASSO));
       intestazioni.append("set-cookie", scriviCookie(request, ERA_DENTRO, "1", 365 * 24 * 60 * 60));
@@ -66,24 +109,41 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
+const NON_CORRISPONDE =
+  "Il codice non corrisponde. Controlla l'ultimo messaggio arrivato: ogni nuovo codice sostituisce quello prima.";
+const FERMO =
+  "Per sicurezza l'entrata con il codice è ferma, dopo 10 codici sbagliati di fila. La riapre ƎE: chiama o passa in agenzia.";
+const SMS_FINITI = "Oggi i codici via SMS sono finiti per tutti. Se in agenzia hai lasciato anche un'email, il codice arriva lì.";
+
 function testoDellErrore(errore: Errore): string {
   switch (errore.esito) {
     case "recapito-non-valido":
       return "Scrivi l'email o il numero di cellulare che hai lasciato in agenzia, per esempio nome@esempio.it o 333 555 1234.";
-    case "sbagliato": {
-      const base =
-        "Il codice non corrisponde. Controlla l'ultimo messaggio arrivato: ogni nuovo codice sostituisce quello prima.";
-      if (errore.restano === null) return base;
+    case "sbagliato":
+      if (errore.poi === "pausa") return `${NON_CORRISPONDE} Ti resta 1 tentativo, poi una pausa di 15 minuti.`;
+      if (errore.poi === "fermo") return `${NON_CORRISPONDE} Ti resta 1 tentativo, poi l'entrata con il codice si ferma.`;
+      if (errore.restano === null) return NON_CORRISPONDE;
       return errore.restano === 1
-        ? `${base} Ti resta 1 tentativo con questo codice.`
-        : `${base} Ti restano ${String(errore.restano)} tentativi con questo codice.`;
-    }
+        ? `${NON_CORRISPONDE} Ti resta 1 tentativo con questo codice.`
+        : `${NON_CORRISPONDE} Ti restano ${String(errore.restano)} tentativi con questo codice.`;
     case "esaurito":
       return "Questo codice non vale più dopo 3 tentativi.";
     case "scaduto":
       return "Questo codice è scaduto: vale 10 minuti.";
     case "non-valido":
       return "Il codice ha 6 cifre: controlla di averle scritte tutte.";
+    case "pausa":
+      return `Troppi codici sbagliati di fila. Per sicurezza puoi riprovare alle ${errore.alle}.`;
+    case "fermo":
+      return FERMO;
+    case "troppi-codici":
+      return `Hai già chiesto 3 codici. Puoi chiederne un altro alle ${errore.alle}. Intanto guarda l'ultimo messaggio arrivato, anche fra la posta indesiderata.`;
+    case "troppi-oggi":
+      return "Oggi hai chiesto 10 codici: puoi chiederne un altro domani.";
+    case "connessione":
+      return `Troppi tentativi da questa connessione. Per sicurezza puoi riprovare alle ${errore.alle}.`;
+    case "non-partito":
+      return "Il codice non è partito. Riprova tra poco; se non va ancora, chiama ƎE.";
   }
 }
 
@@ -94,21 +154,29 @@ const pulsanteTesto =
 const campoDiTesto =
   "min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base text-testo aria-invalid:border-ambra";
 
-function Riquadro({ id, testo }: { id: string; testo: string }) {
+// Il riquadro ambra sotto il pulsante («Errore al suo posto»). Il messaggio degli SMS finiti non è un errore di chi
+// legge: si annuncia senza interrompere.
+function Riquadro({ id, testo, annuncio = "alert" }: { id: string; testo: string; annuncio?: "alert" | "status" }) {
   return (
-    <p id={id} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra">
+    <p id={id} role={annuncio} className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra">
       {testo}
     </p>
   );
 }
 
 export default function Entra() {
-  const { passo, scaduta } = useLoaderData<typeof loader>();
-  const errore = useActionData<typeof action>();
+  const caricato = useLoaderData<typeof loader>();
+  const risposta = useActionData<typeof action>();
+  const errore: Errore | undefined = risposta?.errore;
+  const passo: Passo | null = (risposta && "passo" in risposta ? (risposta.passo as Passo | null) : null) ?? caricato.passo;
+  const { scaduta } = caricato;
   const navigazione = useNavigation();
   const inViaggio = navigazione.state !== "idle";
   // Codice scaduto o esaurito: al posto di «Entra» c'è «Chiedi un codice nuovo».
   const codiceMorto = errore?.esito === "esaurito" || errore?.esito === "scaduto" ? errore : null;
+  // Pausa: «Entra» spento fino all'ora scritta. Entrata ferma: niente campo né «Entra», la riapre ƎE.
+  const pausa = errore?.esito === "pausa" ? errore : null;
+  const fermo = errore?.esito === "fermo";
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
@@ -143,7 +211,7 @@ export default function Entra() {
             <button type="submit" disabled={inViaggio} className={pulsantePrincipale}>
               Chiedi il codice
             </button>
-            {errore?.esito === "recapito-non-valido" && <Riquadro id="errore-recapito" testo={testoDellErrore(errore)} />}
+            {errore && <Riquadro id="errore-recapito" testo={testoDellErrore(errore)} />}
           </Form>
           <p className="text-secondario text-testo-secondario">Ricevi un codice via email o SMS. Niente password da ricordare.</p>
           <details className="text-secondario">
@@ -157,13 +225,18 @@ export default function Entra() {
         </>
       ) : (
         <>
-          <p className="text-base">
-            Il codice di 6 cifre parte verso <strong className="font-forte break-all">{passo.verso}</strong> se è{" "}
-            {passo.tipo === "email" ? "l'email" : "il numero"} che hai lasciato in agenzia. Di solito arriva entro un minuto.
-          </p>
+          {passo.smsFiniti ? (
+            <Riquadro id="sms-finiti" testo={SMS_FINITI} annuncio="status" />
+          ) : (
+            <p className="text-base">
+              Il codice di 6 cifre parte verso <strong className="font-forte break-all">{passo.verso}</strong> se è{" "}
+              {passo.tipo === "email" ? "l'email" : "il numero"} che hai lasciato in agenzia. Di solito arriva entro un minuto.
+            </p>
+          )}
           <Form method="post" className="flex flex-col gap-4">
             <input type="hidden" name="recapito" value={passo.recapito} />
-            {codiceMorto ? (
+            {fermo && <Riquadro id="errore-codice" testo={FERMO} />}
+            {!fermo && codiceMorto && (
               <>
                 <input type="hidden" name="intento" value="chiedi" />
                 <Riquadro id="errore-codice" testo={testoDellErrore(codiceMorto)} />
@@ -171,7 +244,8 @@ export default function Entra() {
                   Chiedi un codice nuovo
                 </button>
               </>
-            ) : (
+            )}
+            {!fermo && !codiceMorto && (
               <>
                 <input type="hidden" name="intento" value="entra" />
                 <label className="flex flex-col gap-2">
@@ -188,9 +262,19 @@ export default function Entra() {
                     className={`${campoDiTesto} tracking-[0.3em] tabular-nums`}
                   />
                 </label>
-                <button type="submit" disabled={inViaggio} className={pulsantePrincipale}>
+                <button
+                  type="submit"
+                  disabled={inViaggio || Boolean(pausa)}
+                  aria-describedby={pausa ? "fine-pausa" : undefined}
+                  className={pulsantePrincipale}
+                >
                   Entra
                 </button>
+                {pausa && (
+                  <p id="fine-pausa" className="text-secondario text-testo-secondario">
+                    Torna attivo da solo alle {pausa.alle}.
+                  </p>
+                )}
                 {errore && <Riquadro id="errore-codice" testo={testoDellErrore(errore)} />}
               </>
             )}
@@ -201,28 +285,31 @@ export default function Entra() {
               Cambia email o cellulare
             </button>
           </Form>
-          <details className="text-secondario">
-            <summary className="flex min-h-11 cursor-pointer items-center font-forte text-rame">Il codice non arriva?</summary>
-            <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-testo-secondario">
-              <li>Controlla l'indirizzo qui sopra: se non è quello lasciato in agenzia, cambialo.</li>
-              <li>
-                <Form method="post" className="inline">
-                  <input type="hidden" name="intento" value="chiedi" />
-                  <input type="hidden" name="recapito" value={passo.recapito} />
-                  <button type="submit" className={pulsanteTesto}>
-                    Chiedi un codice nuovo
-                  </button>
-                </Form>
-                {passo.tipo === "email" && " Guarda anche fra la posta indesiderata."}
-              </li>
-              <li>
-                {passo.tipo === "email"
-                  ? "Puoi riceverlo anche via SMS: cambia l'indirizzo e scrivi il numero di cellulare."
-                  : "Puoi riceverlo anche via email: cambia il numero e scrivi l'email."}
-              </li>
-              <li>Se ancora non arriva, chiama ƎE o passa in agenzia.</li>
-            </ol>
-          </details>
+          {/* Entrata ferma: niente «Il codice non arriva?», chiedere un codice ripeterebbe solo la stessa frase. */}
+          {!fermo && (
+            <details className="text-secondario">
+              <summary className="flex min-h-11 cursor-pointer items-center font-forte text-rame">Il codice non arriva?</summary>
+              <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-testo-secondario">
+                <li>Controlla l'indirizzo qui sopra: se non è quello lasciato in agenzia, cambialo.</li>
+                <li>
+                  <Form method="post" className="inline">
+                    <input type="hidden" name="intento" value="chiedi" />
+                    <input type="hidden" name="recapito" value={passo.recapito} />
+                    <button type="submit" className={pulsanteTesto}>
+                      Chiedi un codice nuovo
+                    </button>
+                  </Form>
+                  {passo.tipo === "email" && " Guarda anche fra la posta indesiderata."}
+                </li>
+                <li>
+                  {passo.tipo === "email"
+                    ? "Puoi riceverlo anche via SMS: cambia l'indirizzo e scrivi il numero di cellulare."
+                    : "Puoi riceverlo anche via email: cambia il numero e scrivi l'email."}
+                </li>
+                <li>Se ancora non arriva, chiama ƎE o passa in agenzia.</li>
+              </ol>
+            </details>
+          )}
         </>
       )}
     </main>

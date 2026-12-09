@@ -6,7 +6,7 @@ import pg from "pg";
 // I codici si leggono nella pagina della prova, dove arrivano i messaggi del finto servizio.
 const LUCA = "luca.benassi@esempio.it";
 
-async function ultimoMessaggio(pagina: Page, a: string, tipo: "codice" | "avviso-accesso") {
+async function ultimoMessaggio(pagina: Page, a: string, tipo: "codice" | "avviso-accesso" | "accesso-fermo") {
   await pagina.goto("/prova/codici");
   return (await pagina.locator(`li[data-a="${a}"][data-tipo="${tipo}"]`).first().textContent()) ?? "";
 }
@@ -36,6 +36,11 @@ async function database<T>(fai: (client: pg.Client) => Promise<T>) {
 
 test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarlo", () => {
   test.describe.configure({ mode: "serial" });
+
+  // Ogni giro della storia parte senza limiti in corso: il database della prova resta fra un giro e l'altro.
+  test.beforeAll(async () => {
+    await database((db) => db.query("delete from limite_di_accesso; delete from limite_richieste; delete from sms_del_giorno"));
+  });
 
   test("passi 1–5: Luca chiede il codice, torna dalla posta, sbaglia una volta ed entra", async ({ page, context }) => {
     // 1–2. Apre Connetto, scrive l'email e chiede il codice.
@@ -86,7 +91,88 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     await expect(page.locator('li[data-a="nessuno@esempio.it"]')).toHaveCount(0);
   });
 
-  test.fixme("passo 7: chi prova a indovinare sbaglia 5 volte, poi 10, e l'entrata con il codice si ferma (1.4b)", () => {});
+  test("passo 7: chi prova a indovinare sbaglia 5 volte, poi 10, e l'entrata con il codice si ferma", async ({ browser }) => {
+    // Un'altra persona, su un altro dispositivo: non ha la posta di Luca. La pagina dei messaggi serve solo alla
+    // prova, per scrivere di sicuro un codice sbagliato.
+    const suo = await browser.newContext();
+    const page = await suo.newPage();
+    const oracolo = await (await browser.newContext()).newPage();
+    const sbagliato = async () => ((await ultimoCodice(oracolo, LUCA)) === "000000" ? "111111" : "000000");
+    const riquadro = page.getByRole("alert");
+    const prova = async (atteso: string) => {
+      await page.getByLabel("Codice di 6 cifre").fill(await sbagliato());
+      await page.getByRole("button", { name: "Entra" }).click();
+      await expect(riquadro).toHaveText(atteso);
+    };
+    const NON_CORRISPONDE =
+      "Il codice non corrisponde. Controlla l'ultimo messaggio arrivato: ogni nuovo codice sostituisce quello prima.";
+    const codiceNuovo = async () => {
+      await page.getByRole("button", { name: "Chiedi un codice nuovo" }).first().click();
+      await expect(page.getByLabel("Codice di 6 cifre")).toBeVisible();
+    };
+
+    await page.goto("/entra");
+    await page.getByLabel("Email o numero di cellulare").fill(LUCA);
+    await page.getByRole("button", { name: "Chiedi il codice" }).click();
+    await prova(`${NON_CORRISPONDE} Ti restano 2 tentativi con questo codice.`);
+    await prova(`${NON_CORRISPONDE} Ti resta 1 tentativo con questo codice.`);
+    await prova("Questo codice non vale più dopo 3 tentativi.");
+    await codiceNuovo();
+    await prova(`${NON_CORRISPONDE} Ti resta 1 tentativo, poi una pausa di 15 minuti.`);
+
+    // Al quinto errore di fila: la pausa, con l'ora scritta come la scrive Connetto.
+    await page.getByLabel("Codice di 6 cifre").fill(await sbagliato());
+    await page.getByRole("button", { name: "Entra" }).click();
+    // Prima la risposta nella pagina, poi l'ora dal database: letta prima, la pausa potrebbe non esserci ancora.
+    await expect(riquadro).toContainText("Troppi codici sbagliati di fila.");
+    const alle = await database(async (db) => {
+      const { rows } = await db.query<{ alle: string }>(
+        "select to_char(date_trunc('minute', pausa_fino_al + interval '59.999 seconds') at time zone 'Europe/Rome', 'FMHH24:MI') as alle from limite_di_accesso where pausa_fino_al is not null",
+      );
+      return rows[0]?.alle ?? "";
+    });
+    await expect(riquadro).toHaveText(`Troppi codici sbagliati di fila. Per sicurezza puoi riprovare alle ${alle}.`);
+    await expect(page.getByRole("button", { name: "Entra" })).toBeDisabled();
+    await expect(page.getByText(`Torna attivo da solo alle ${alle}.`)).toBeVisible();
+    await senzaErroriDiAccessibilita(page);
+
+    // Passano i 15 minuti: chi prova a indovinare chiede un codice nuovo e sbaglia ancora, fino a 10 di fila.
+    await database((db) =>
+      db.query(
+        "update limite_di_accesso set pausa_fino_al = now() - interval '1 second', codici_chiesti = array(select t - interval '16 minutes' from unnest(codici_chiesti) t)",
+      ),
+    );
+    await page.reload();
+    await page.getByText("Il codice non arriva?").click();
+    await codiceNuovo();
+    await prova(`${NON_CORRISPONDE} Ti restano 2 tentativi con questo codice.`);
+    await prova(`${NON_CORRISPONDE} Ti resta 1 tentativo con questo codice.`);
+    await prova("Questo codice non vale più dopo 3 tentativi.");
+    await codiceNuovo();
+    await prova(`${NON_CORRISPONDE} Ti resta 1 tentativo, poi l'entrata con il codice si ferma.`);
+    await prova(
+      "Per sicurezza l'entrata con il codice è ferma, dopo 10 codici sbagliati di fila. La riapre ƎE: chiama o passa in agenzia.",
+    );
+    await expect(page.getByRole("button", { name: "Entra" })).toHaveCount(0);
+    // Nessun pulsante che ripeterebbe solo la frase: niente «Il codice non arriva?» con «Chiedi un codice nuovo».
+    await expect(page.getByText("Il codice non arriva?")).toHaveCount(0);
+    await senzaErroriDiAccessibilita(page);
+
+    // A Luca arriva l'avviso. La voce in «Oggi» di Sara arriva con la 1.5.
+    expect(await ultimoMessaggio(oracolo, LUCA, "accesso-fermo")).toContain("10 codici sbagliati di fila");
+
+    // Anche chiedere un codice dice che l'entrata è ferma.
+    await page.getByRole("button", { name: "Cambia email o cellulare" }).click();
+    await page.getByLabel("Email o numero di cellulare").fill(LUCA);
+    await page.getByRole("button", { name: "Chiedi il codice" }).click();
+    await expect(riquadro).toHaveText(
+      "Per sicurezza l'entrata con il codice è ferma, dopo 10 codici sbagliati di fila. La riapre ƎE: chiama o passa in agenzia.",
+    );
+    await suo.close();
+
+    // Al posto del passo 8 (1.4d, «Riapri»): l'entrata di Luca si riapre dal database.
+    await database((db) => db.query("delete from limite_di_accesso"));
+  });
   test.fixme("passo 8: Sara richiama Luca e riapre; Luca entra con un codice nuovo (1.4d)", () => {});
 
   test("passo 9: trenta giorni dopo serve un codice nuovo, e si torna alla pagina di prima", async ({ page, context }) => {

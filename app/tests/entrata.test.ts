@@ -58,12 +58,15 @@ beforeEach(async () => {
   svuotaMessaggiFinti();
   await prova.pool.query("delete from sessione");
   await prova.pool.query("delete from verifica");
+  await prova.pool.query("delete from limite_di_accesso");
+  await prova.pool.query("delete from limite_richieste");
+  await prova.pool.query("delete from sms_del_giorno");
 });
 
 describe("chiedere il codice", () => {
   test("Luca chiede il codice: arriva un'email con 6 cifre, e la risposta dice dove è partito", async () => {
     const esito = await chiediCodice(accesso, richiesta(), LUCA);
-    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: LUCA });
+    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: LUCA, smsFiniti: false });
     const arrivati = messaggiFinti();
     expect(arrivati).toHaveLength(1);
     expect(arrivati[0]).toMatchObject({ canale: "email", a: LUCA, tipo: "codice" });
@@ -72,14 +75,14 @@ describe("chiedere il codice", () => {
 
   test("con maiuscole e spazi l'email di Luca vale lo stesso", async () => {
     const esito = await chiediCodice(accesso, richiesta(), "  Luca.Benassi@Esempio.IT ");
-    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: LUCA });
+    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: LUCA, smsFiniti: false });
     expect(messaggiFinti().map((m) => m.a)).toEqual([LUCA]);
   });
 
   test("un'email sconosciuta riceve la stessa risposta, ma non parte niente e non nasce nessun account", async () => {
     const prima = await quanti("account");
     const esito = await chiediCodice(accesso, richiesta(), "nessuno@esempio.it");
-    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: "nessuno@esempio.it" });
+    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: "nessuno@esempio.it", smsFiniti: false });
     expect(messaggiFinti()).toEqual([]);
     expect(await quanti("account")).toBe(prima);
     expect(await quanti("verifica")).toBe(0);
@@ -87,19 +90,19 @@ describe("chiedere il codice", () => {
 
   test("l'email di lavoro di Sara nella pagina dei clienti: stessa risposta, il codice non parte", async () => {
     const esito = await chiediCodice(accesso, richiesta(), SARA);
-    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: SARA });
+    expect(esito).toEqual({ esito: "inviato", tipo: "email", verso: SARA, smsFiniti: false });
     expect(messaggiFinti()).toEqual([]);
   });
 
   test("con il cellulare il codice arriva per SMS al numero verificato", async () => {
     const esito = await chiediCodice(accesso, richiesta(), "349 555 0103");
-    expect(esito).toEqual({ esito: "inviato", tipo: "cellulare", verso: "349 555 0103" });
+    expect(esito).toEqual({ esito: "inviato", tipo: "cellulare", verso: "349 555 0103", smsFiniti: false });
     expect(messaggiFinti()).toMatchObject([{ canale: "sms", a: CELLULARE_LUCA, tipo: "codice" }]);
   });
 
   test("un cellulare sconosciuto riceve la stessa risposta e non parte nessun SMS", async () => {
     const esito = await chiediCodice(accesso, richiesta(), "333 000 0000");
-    expect(esito).toEqual({ esito: "inviato", tipo: "cellulare", verso: "333 000 0000" });
+    expect(esito).toEqual({ esito: "inviato", tipo: "cellulare", verso: "333 000 0000", smsFiniti: false });
     expect(messaggiFinti()).toEqual([]);
     expect(await quanti("verifica")).toBe(0);
   });

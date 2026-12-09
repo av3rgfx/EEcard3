@@ -48,3 +48,27 @@ export function avvisoDiAccesso(il: Date, programma: string) {
     sms: `Connetto: ${fatto} Non sei tu? Chiama ƎE.`,
   };
 }
+
+// Dopo 10 codici sbagliati di fila l'entrata con il codice si ferma: l'avviso alla persona, senza il codice.
+export function avvisoDiFermo(il: Date) {
+  const fatto = `per sicurezza l'entrata con il codice nel tuo account Connetto è ferma, dopo 10 codici sbagliati di fila (${quando(il)}).`;
+  return {
+    oggetto: "Entrata con il codice ferma nel tuo account Connetto",
+    email: `Ciao, ${fatto}\nLa riapre ƎE: chiama o passa in agenzia.`,
+    sms: `Connetto: ${fatto} La riapre ƎE: chiama o passa in agenzia.`,
+  };
+}
+
+// A chi tiene in funzione Connetto, quando gli SMS d'accesso del giorno arrivano al tetto.
+export function avvisoDelTettoSms(tetto: number) {
+  return {
+    oggetto: "Connetto: tetto degli SMS d'accesso raggiunto",
+    email:
+      `Oggi sono partiti ${String(tetto)} SMS d'accesso, il tetto del giorno. Fino a domani i codici vanno solo via email, ` +
+      "a chi l'ha lasciata in agenzia. Tanti codici chiesti per SMS possono essere un tentativo di far partire messaggi a pagamento.",
+  };
+}
+
+// L'ora delle frasi dei limiti, «alle 10:57»: arrotondata al minuto dopo, così a quell'ora si può davvero.
+const oraDelleFrasi = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "numeric", minute: "2-digit" });
+export const alle = (il: Date) => oraDelleFrasi.format(new Date(Math.ceil(il.getTime() / 60_000) * 60_000));

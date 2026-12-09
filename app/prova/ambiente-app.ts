@@ -3,5 +3,7 @@
 // impostata su Scalingo e mai scritta nel repository (ARCHITECTURE.md, «Verifica operativa», «Repository pubblico»).
 export const AMBIENTE_DELLA_PROVA = {
   CONNETTO_MESSAGGI: "finti",
+  // Chi tiene in funzione Connetto riceve gli avvisi (qui al finto servizio, con un indirizzo inventato).
+  CONNETTO_EMAIL_MANUTENZIONE: "manutenzione@esempio.it",
   BETTER_AUTH_SECRET: "solo-prova-segreto-della-libreria-di-accesso",
 } as const;

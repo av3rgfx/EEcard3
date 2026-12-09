@@ -17,6 +17,9 @@ async function cookieDiUnCliente() {
     "select email from account where tipo = 'cliente' order by email limit 1",
   );
   const email = scelto.rows[0]?.email ?? "";
+  // Il controllo entra a ogni giro con lo stesso cliente: i suoi limiti ripartono da capo (al massimo 3 codici ogni
+  // 15 minuti), come se fosse un altro giorno.
+  await pool.query("delete from limite_di_accesso where account_id = (select id from account where email = $1)", [email]);
   const invia = async (campi: Record<string, string>, cookie = "") => {
     const risposta = await rispondi(
       new Request(`${QUI}/entra?torna=%2Fcasa`, {
