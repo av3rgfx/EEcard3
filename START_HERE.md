@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.4d delle fondamenta, «Il telefono rubato di Marta»
 
-**Prossima sessione.** Fatta il 10/12/2026 la **sessione 1.4c** («Sara e la passkey»): spazio di lavoro `/lavoro` con la sola passkey, invito di 8 caratteri dal comando `npm run lavoro`, prima e seconda passkey, avvisi a Sara e a chi mantiene, sessione di 1 ora senza uso e al massimo 12 ore con il ritorno alla pagina, storia 2 nel browser con l'autenticatore virtuale di Chromium. Proposta PROPOSTA_1_4C, con l'unione automatica. È l'ultima sessione dell'accesso. **Prima, a cura dell'utente:** aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
+**Prossima sessione.** Fatta il 10/12/2026 la **sessione 1.4c** («Sara e la passkey»): spazio di lavoro `/lavoro` con la sola passkey, invito di 8 caratteri dal comando `npm run lavoro`, prima e seconda passkey, avvisi a Sara e a chi mantiene, sessione di 1 ora senza uso e al massimo 12 ore con il ritorno alla pagina, storia 2 nel browser con l'autenticatore virtuale di Chromium. Proposta [av3rgfx/EEcard3#115](https://github.com/av3rgfx/EEcard3/pull/115), con l'unione automatica. È l'ultima sessione dell'accesso. **Prima, a cura dell'utente:** aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
 
 Messaggio:
 
