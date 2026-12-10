@@ -196,8 +196,9 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   dati.account.forEach((a, n) => {
     if (c.numero() < 0.9) {
       const ultimo = momento();
-      // Uno ogni 40 con l'entrata ferma da sola (10 codici sbagliati di fila): la voce di «Oggi» (1.5).
-      const fermo = n % 40 === 10 ? { erroriDiFila: 10, fermoIl: ultimo } : {};
+      // Uno ogni 400 con l'entrata ferma da sola (10 codici sbagliati di fila), la voce di «Oggi» (1.5): sono rari, e con
+      // uno ogni 40 PostgreSQL leggerebbe tutti gli account, come conviene quando sono tanti.
+      const fermo = n % 400 === 10 ? { erroriDiFila: 10, fermoIl: ultimo } : {};
       dati.limiti.push({ id: c.id(), accountId: a.id, codiciChiesti: [ultimo], aggiornatoIl: ultimo, ...fermo });
     }
     if (n % 20 === 0 && a.personaId) {
