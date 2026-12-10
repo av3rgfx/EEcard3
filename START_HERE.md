@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.4c delle fondamenta, «Sara e la passkey»
 
-**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.4b** («Chi prova a indovinare»): limiti per persona contati nel database (pausa dopo 5 errori di fila, entrata con il codice ferma dopo 10 con l'avviso, 3 codici ogni 15 minuti e 10 al giorno), anche per gli indirizzi sconosciuti; tetto dei 20 SMS d'accesso; freno per connessione con `trustedProxies` e il proxy simulato; una frase per ogni limite; il passo 7 della storia 1 nel browser. Proposta dal ramo `claude/stoic-cori-glfigl`, con l'unione automatica (STATUS.md). Dopo questa resta la 1.4d («Ferma l'accesso», «Riapri» e cambi al banco). **Prima, a cura dell'utente:** aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
+**Prossima sessione.** Fatta il 9/12/2026 la **sessione 1.4b** («Chi prova a indovinare»): limiti per persona contati nel database (pausa dopo 5 errori di fila, entrata con il codice ferma dopo 10 con l'avviso, 3 codici ogni 15 minuti e 10 al giorno), anche per gli indirizzi sconosciuti; tetto dei 20 SMS d'accesso; freno per connessione con `trustedProxies` e il proxy simulato; una frase per ogni limite; il passo 7 della storia 1 nel browser. Proposta [av3rgfx/EEcard3#113](https://github.com/av3rgfx/EEcard3/pull/113), entrata da sola con i controlli verdi. Dopo questa resta la 1.4d («Ferma l'accesso», «Riapri» e cambi al banco). **Prima, a cura dell'utente:** aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
 
 Messaggio:
 
