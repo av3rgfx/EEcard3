@@ -167,6 +167,9 @@ if (!senzaApp) {
   passo("App su http://127.0.0.1:5173 (Ctrl+C per fermarla)");
   console.log("  accesso dei clienti: http://127.0.0.1:5173/entra");
   console.log("  codici e messaggi della prova: http://127.0.0.1:5173/prova/codici");
+  // Le passkey vogliono un nome per l'app: lo spazio di lavoro si apre come localhost.
+  console.log("  spazio di lavoro: http://localhost:5173/lavoro/entra");
+  console.log("  invito per Sara, da un altro terminale: npm run lavoro -- --prova invito sara.bianchi@ee-esempio.it");
   const app = spawn("npx", ["react-router", "dev", "--host", "127.0.0.1", "--port", "5173"], {
     stdio: "inherit",
     env: { ...process.env, DATABASE_URL: INDIRIZZI.prova, CONNETTO_PROVA: "1", ...AMBIENTE_DELLA_PROVA },

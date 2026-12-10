@@ -50,20 +50,31 @@ export type EsitoEntra =
 // L'indirizzo di chi chiede passa alla libreria per il freno per connessione (src/accesso/auth.server.ts).
 const INTESTAZIONI_DA_PASSARE = ["user-agent", "cookie", "x-forwarded-for"];
 
-export async function allaLibreria(accesso: Accesso, richiesta: Request, percorso: string, corpo: object) {
+// Con «metodo» GET il corpo va nell'indirizzo; con «cookie» passano solo i cookie dati (le passkey: src/accesso/lavoro.server.ts).
+export async function allaLibreria(
+  accesso: Accesso,
+  richiesta: Request,
+  percorso: string,
+  corpo: Record<string, unknown>,
+  { metodo = "POST", cookie }: { metodo?: "GET" | "POST"; cookie?: string } = {},
+) {
   const indirizzo = new URL(`/api/auth${percorso}`, richiesta.url);
-  const intestazioni = new Headers({ "content-type": "application/json", origin: indirizzo.origin });
+  const intestazioni = new Headers({ origin: indirizzo.origin });
   for (const nome of INTESTAZIONI_DA_PASSARE) {
     const valore = richiesta.headers.get(nome);
     if (valore) intestazioni.set(nome, valore);
   }
-  return accesso.auth.handler(
-    new Request(indirizzo, { method: "POST", headers: intestazioni, body: JSON.stringify(corpo) }),
-  );
+  if (cookie !== undefined) intestazioni.set("cookie", cookie);
+  if (metodo === "GET") {
+    for (const [nome, valore] of Object.entries(corpo)) indirizzo.searchParams.set(nome, String(valore));
+    return accesso.auth.handler(new Request(indirizzo, { method: "GET", headers: intestazioni }));
+  }
+  intestazioni.set("content-type", "application/json");
+  return accesso.auth.handler(new Request(indirizzo, { method: "POST", headers: intestazioni, body: JSON.stringify(corpo) }));
 }
 
 // Fino a quando aspettare dopo il freno per connessione: lo dice la libreria, in secondi.
-const dopoIlFreno = (risposta: Response) =>
+export const dopoIlFreno = (risposta: Response) =>
   new Date(Date.now() + Math.max(Number(risposta.headers.get("x-retry-after")) || 60, 1) * 1000);
 
 const scrittoCome = (recapito: Recapito) => (recapito.tipo === "email" ? recapito.email : recapito.cellulare);

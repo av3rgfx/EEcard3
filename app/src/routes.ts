@@ -8,5 +8,8 @@ export default [
   index("routes/inizio.tsx"),
   route("entra", "routes/entra.tsx"),
   route("casa", "routes/casa.tsx"),
+  route("lavoro", "routes/lavoro.tsx"),
+  route("lavoro/entra", "routes/lavoro-entra.tsx"),
+  route("lavoro/passkey", "routes/lavoro-passkey.tsx"),
   ...pagineDellaProva,
 ] satisfies RouteConfig;

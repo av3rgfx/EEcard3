@@ -6,4 +6,7 @@ export const AMBIENTE_DELLA_PROVA = {
   // Chi tiene in funzione Connetto riceve gli avvisi (qui al finto servizio, con un indirizzo inventato).
   CONNETTO_EMAIL_MANUTENZIONE: "manutenzione@esempio.it",
   BETTER_AUTH_SECRET: "solo-prova-segreto-della-libreria-di-accesso",
+  // L'indirizzo dell'app del comando unico: le passkey vogliono un nome, non 127.0.0.1. Le prove nel browser, su
+  // un'altra porta, hanno il loro (playwright.config.ts).
+  CONNETTO_INDIRIZZO: "http://localhost:5173",
 } as const;

@@ -17,6 +17,9 @@ export const SMS_AL_GIORNO = 20;
 // Una persona non lo raggiunge; scelta dell'agente, da rivedere nel pilota con il tetto degli SMS.
 export const FRENO_RICHIESTE = { window: 15 * 60, max: 20 };
 export const FRENO_TENTATIVI = { window: 15 * 60, max: 30 };
+// Gli inviti dell'account di lavoro: ogni codice d'invito scritto, e ogni «Crea la passkey», chiede alla libreria le
+// opzioni per il computer; 20 ogni 15 minuti per connessione fermano chi prova a indovinare un invito.
+export const FRENO_INVITI = { window: 15 * 60, max: 20 };
 
 // Di chi è il conto: la persona cliente, o l'impronta dell'indirizzo scritto (scelta dell'agente E).
 export type Chi = { accountId: string } | { impronta: string };

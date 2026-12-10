@@ -1,8 +1,19 @@
 import { describe, expect, test } from "vitest";
-import { percorsoSicuro, stessaOrigine } from "../src/accesso/sessione.server";
+import { paginaDellaRichiesta, percorsoSicuro, stessaOrigine } from "../src/accesso/sessione.server";
 
 // Dove si torna dopo l'accesso e da dove si accettano i moduli (src/accesso/sessione.server.ts).
 describe("il ritorno dopo l'accesso", () => {
+  // Navigando senza ricaricare, React Router chiede i dati della pagina a «/pagina.data»: si torna alla pagina, non ai dati.
+  test.each([
+    ["http://x/lavoro/passkey.data?torna=%2Flavoro&_routes=routes%2Flavoro-passkey", "/lavoro/passkey?torna=%2Flavoro"],
+    ["http://x/casa.data", "/casa"],
+    ["http://x/_.data", "/"],
+    ["http://x/casa?mese=2026-12", "/casa?mese=2026-12"],
+    ["http://x/lavoro", "/lavoro"],
+  ])("%s è la pagina %s", (indirizzo, pagina) => {
+    expect(paginaDellaRichiesta(new Request(indirizzo))).toBe(pagina);
+  });
+
   test("torna alle pagine di Connetto, con i loro parametri", () => {
     expect(percorsoSicuro("/casa")).toBe("/casa");
     expect(percorsoSicuro("/casa?mese=2026-12")).toBe("/casa?mese=2026-12");
