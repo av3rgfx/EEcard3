@@ -1,0 +1,1870 @@
+{
+  "id": "5cf69981-7d9d-4faf-b96d-ccb7c49fd3c8",
+  "prevId": "7ff0f391-2be6-4c1e-92a7-dc46a336e724",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.account": {
+      "name": "account",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona_id": {
+          "name": "persona_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_di_lavoro_id": {
+          "name": "account_di_lavoro_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verificata": {
+          "name": "email_verificata",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "cellulare": {
+          "name": "cellulare",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cellulare_verificato": {
+          "name": "cellulare_verificato",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "immagine": {
+          "name": "immagine",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creato_il": {
+          "name": "creato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "fermato_il": {
+          "name": "fermato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "account_email_unica": {
+          "name": "account_email_unica",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_email_inizio_indice": {
+          "name": "account_email_inizio_indice",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_pattern_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_cellulare_unico": {
+          "name": "account_cellulare_unico",
+          "columns": [
+            {
+              "expression": "cellulare",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_persona_id_unico": {
+          "name": "account_persona_id_unico",
+          "columns": [
+            {
+              "expression": "persona_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_account_di_lavoro_id_unico": {
+          "name": "account_account_di_lavoro_id_unico",
+          "columns": [
+            {
+              "expression": "account_di_lavoro_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_persona_id_persona_id_fk": {
+          "name": "account_persona_id_persona_id_fk",
+          "tableFrom": "account",
+          "tableTo": "persona",
+          "columnsFrom": [
+            "persona_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "account_account_di_lavoro_id_account_di_lavoro_id_fk": {
+          "name": "account_account_di_lavoro_id_account_di_lavoro_id_fk",
+          "tableFrom": "account",
+          "tableTo": "account_di_lavoro",
+          "columnsFrom": [
+            "account_di_lavoro_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "account_email_minuscola": {
+          "name": "account_email_minuscola",
+          "value": "\"account\".\"email\" = lower(\"account\".\"email\")"
+        },
+        "account_cellulare_internazionale": {
+          "name": "account_cellulare_internazionale",
+          "value": "\"account\".\"cellulare\" ~ '^\\+[1-9][0-9]{7,14}$'"
+        },
+        "account_di_chi": {
+          "name": "account_di_chi",
+          "value": "(\"account\".\"tipo\" = 'cliente' and \"account\".\"persona_id\" is not null and \"account\".\"account_di_lavoro_id\" is null)\n        or (\"account\".\"tipo\" = 'lavoro' and \"account\".\"account_di_lavoro_id\" is not null and \"account\".\"persona_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.account_di_lavoro": {
+      "name": "account_di_lavoro",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "agenzia_id": {
+          "name": "agenzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cognome": {
+          "name": "cognome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creato_il": {
+          "name": "creato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_di_lavoro_agenzia_id_indice": {
+          "name": "account_di_lavoro_agenzia_id_indice",
+          "columns": [
+            {
+              "expression": "agenzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_di_lavoro_agenzia_id_agenzia_id_fk": {
+          "name": "account_di_lavoro_agenzia_id_agenzia_id_fk",
+          "tableFrom": "account_di_lavoro",
+          "tableTo": "agenzia",
+          "columnsFrom": [
+            "agenzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.agenzia": {
+      "name": "agenzia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cambio_di_recapito": {
+      "name": "cambio_di_recapito",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "canale": {
+          "name": "canale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nuovo": {
+          "name": "nuovo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impronta": {
+          "name": "impronta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scade_il": {
+          "name": "scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tentativi": {
+          "name": "tentativi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "riapre": {
+          "name": "riapre",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "da_lavoro_id": {
+          "name": "da_lavoro_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creato_il": {
+          "name": "creato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cambio_di_recapito_account_canale_unico": {
+          "name": "cambio_di_recapito_account_canale_unico",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "canale",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cambio_di_recapito_da_lavoro_id_indice": {
+          "name": "cambio_di_recapito_da_lavoro_id_indice",
+          "columns": [
+            {
+              "expression": "da_lavoro_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cambio_di_recapito_account_id_account_id_fk": {
+          "name": "cambio_di_recapito_account_id_account_id_fk",
+          "tableFrom": "cambio_di_recapito",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cambio_di_recapito_da_lavoro_id_account_di_lavoro_id_fk": {
+          "name": "cambio_di_recapito_da_lavoro_id_account_di_lavoro_id_fk",
+          "tableFrom": "cambio_di_recapito",
+          "tableTo": "account_di_lavoro",
+          "columnsFrom": [
+            "da_lavoro_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.casa": {
+      "name": "casa",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "agenzia_id": {
+          "name": "agenzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "civico": {
+          "name": "civico",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interno": {
+          "name": "interno",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comune": {
+          "name": "comune",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "casa_agenzia_id_indice": {
+          "name": "casa_agenzia_id_indice",
+          "columns": [
+            {
+              "expression": "agenzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "casa_agenzia_id_agenzia_id_fk": {
+          "name": "casa_agenzia_id_agenzia_id_fk",
+          "tableFrom": "casa",
+          "tableTo": "agenzia",
+          "columnsFrom": [
+            "agenzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.credenziale": {
+      "name": "credenziale",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_presso": {
+          "name": "id_presso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fornitore": {
+          "name": "fornitore",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_accesso": {
+          "name": "token_accesso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_rinnovo": {
+          "name": "token_rinnovo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_identita": {
+          "name": "token_identita",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_accesso_scade_il": {
+          "name": "token_accesso_scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_rinnovo_scade_il": {
+          "name": "token_rinnovo_scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ambito": {
+          "name": "ambito",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aggiornata_il": {
+          "name": "aggiornata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "credenziale_account_id_indice": {
+          "name": "credenziale_account_id_indice",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credenziale_account_id_account_id_fk": {
+          "name": "credenziale_account_id_account_id_fk",
+          "tableFrom": "credenziale",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.fatto_di_accesso": {
+      "name": "fatto_di_accesso",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nota": {
+          "name": "nota",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "canale": {
+          "name": "canale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prima": {
+          "name": "prima",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dopo": {
+          "name": "dopo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "passkey_cancellate": {
+          "name": "passkey_cancellate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "da_lavoro_id": {
+          "name": "da_lavoro_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "il": {
+          "name": "il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {
+        "fatto_di_accesso_account_id_il_indice": {
+          "name": "fatto_di_accesso_account_id_il_indice",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "il",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "fatto_di_accesso_da_lavoro_id_indice": {
+          "name": "fatto_di_accesso_da_lavoro_id_indice",
+          "columns": [
+            {
+              "expression": "da_lavoro_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fatto_di_accesso_account_id_account_id_fk": {
+          "name": "fatto_di_accesso_account_id_account_id_fk",
+          "tableFrom": "fatto_di_accesso",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fatto_di_accesso_da_lavoro_id_account_di_lavoro_id_fk": {
+          "name": "fatto_di_accesso_da_lavoro_id_account_di_lavoro_id_fk",
+          "tableFrom": "fatto_di_accesso",
+          "tableTo": "account_di_lavoro",
+          "columnsFrom": [
+            "da_lavoro_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "fatto_di_accesso_completo": {
+          "name": "fatto_di_accesso_completo",
+          "value": "(\"fatto_di_accesso\".\"tipo\" = 'fermato' and \"fatto_di_accesso\".\"motivo\" is not null and \"fatto_di_accesso\".\"motivo\" <> 'fermo-da-solo'\n            and (\"fatto_di_accesso\".\"motivo\" <> 'altro' or \"fatto_di_accesso\".\"nota\" is not null) and \"fatto_di_accesso\".\"canale\" is null)\n        or (\"fatto_di_accesso\".\"tipo\" = 'riaperto' and \"fatto_di_accesso\".\"motivo\" is not null and \"fatto_di_accesso\".\"canale\" is null)\n        or (\"fatto_di_accesso\".\"tipo\" = 'recapito-cambiato' and \"fatto_di_accesso\".\"canale\" is not null and \"fatto_di_accesso\".\"dopo\" is not null and \"fatto_di_accesso\".\"motivo\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.inquilino": {
+      "name": "inquilino",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "locazione_id": {
+          "name": "locazione_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona_id": {
+          "name": "persona_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dal": {
+          "name": "dal",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "al": {
+          "name": "al",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "inquilino_locazione_id_indice": {
+          "name": "inquilino_locazione_id_indice",
+          "columns": [
+            {
+              "expression": "locazione_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "inquilino_persona_id_indice": {
+          "name": "inquilino_persona_id_indice",
+          "columns": [
+            {
+              "expression": "persona_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "inquilino_locazione_id_locazione_id_fk": {
+          "name": "inquilino_locazione_id_locazione_id_fk",
+          "tableFrom": "inquilino",
+          "tableTo": "locazione",
+          "columnsFrom": [
+            "locazione_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "inquilino_persona_id_persona_id_fk": {
+          "name": "inquilino_persona_id_persona_id_fk",
+          "tableFrom": "inquilino",
+          "tableTo": "persona",
+          "columnsFrom": [
+            "persona_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "inquilino_al_dopo_dal": {
+          "name": "inquilino_al_dopo_dal",
+          "value": "\"inquilino\".\"al\" is null or \"inquilino\".\"al\" >= \"inquilino\".\"dal\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invito": {
+      "name": "invito",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impronta": {
+          "name": "impronta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scade_il": {
+          "name": "scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usato_il": {
+          "name": "usato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creato_il": {
+          "name": "creato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "invito_account_id_indice": {
+          "name": "invito_account_id_indice",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invito_impronta_unica": {
+          "name": "invito_impronta_unica",
+          "columns": [
+            {
+              "expression": "impronta",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invito_account_id_account_id_fk": {
+          "name": "invito_account_id_account_id_fk",
+          "tableFrom": "invito",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.limite_di_accesso": {
+      "name": "limite_di_accesso",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "impronta": {
+          "name": "impronta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "errori_di_fila": {
+          "name": "errori_di_fila",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "pausa_fino_al": {
+          "name": "pausa_fino_al",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fermo_il": {
+          "name": "fermo_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "codice_scade_il": {
+          "name": "codice_scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tentativi_sul_codice": {
+          "name": "tentativi_sul_codice",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "canale": {
+          "name": "canale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "codici_chiesti": {
+          "name": "codici_chiesti",
+          "type": "timestamp with time zone[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "limite_di_accesso_account_id_unico": {
+          "name": "limite_di_accesso_account_id_unico",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "limite_di_accesso_impronta_unica": {
+          "name": "limite_di_accesso_impronta_unica",
+          "columns": [
+            {
+              "expression": "impronta",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "limite_di_accesso_aggiornato_il_indice": {
+          "name": "limite_di_accesso_aggiornato_il_indice",
+          "columns": [
+            {
+              "expression": "aggiornato_il",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "limite_di_accesso_account_id_account_id_fk": {
+          "name": "limite_di_accesso_account_id_account_id_fk",
+          "tableFrom": "limite_di_accesso",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "limite_di_accesso_di_chi": {
+          "name": "limite_di_accesso_di_chi",
+          "value": "(\"limite_di_accesso\".\"account_id\" is null) <> (\"limite_di_accesso\".\"impronta\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.limite_richieste": {
+      "name": "limite_richieste",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "chiave": {
+          "name": "chiave",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quante": {
+          "name": "quante",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ultima": {
+          "name": "ultima",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "limite_richieste_chiave_unique": {
+          "name": "limite_richieste_chiave_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "chiave"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.locazione": {
+      "name": "locazione",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "casa_id": {
+          "name": "casa_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dal": {
+          "name": "dal",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "al": {
+          "name": "al",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "locazione_casa_id_indice": {
+          "name": "locazione_casa_id_indice",
+          "columns": [
+            {
+              "expression": "casa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "locazione_casa_id_casa_id_fk": {
+          "name": "locazione_casa_id_casa_id_fk",
+          "tableFrom": "locazione",
+          "tableTo": "casa",
+          "columnsFrom": [
+            "casa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "locazione_al_dopo_dal": {
+          "name": "locazione_al_dopo_dal",
+          "value": "\"locazione\".\"al\" is null or \"locazione\".\"al\" >= \"locazione\".\"dal\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.passkey": {
+      "name": "passkey",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chiave_pubblica": {
+          "name": "chiave_pubblica",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_credenziale": {
+          "name": "id_credenziale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contatore": {
+          "name": "contatore",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_dispositivo": {
+          "name": "tipo_dispositivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "salvata_altrove": {
+          "name": "salvata_altrove",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trasporti": {
+          "name": "trasporti",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aaguid": {
+          "name": "aaguid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "passkey_account_id_indice": {
+          "name": "passkey_account_id_indice",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "passkey_id_credenziale_unico": {
+          "name": "passkey_id_credenziale_unico",
+          "columns": [
+            {
+              "expression": "id_credenziale",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "passkey_account_id_account_id_fk": {
+          "name": "passkey_account_id_account_id_fk",
+          "tableFrom": "passkey",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.persona": {
+      "name": "persona",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "agenzia_id": {
+          "name": "agenzia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cognome": {
+          "name": "cognome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "persona_agenzia_id_indice": {
+          "name": "persona_agenzia_id_indice",
+          "columns": [
+            {
+              "expression": "agenzia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "persona_nome_cognome_indice": {
+          "name": "persona_nome_cognome_indice",
+          "columns": [
+            {
+              "expression": "lower(\"nome\" || ' ' || \"cognome\") text_pattern_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "persona_cognome_nome_indice": {
+          "name": "persona_cognome_nome_indice",
+          "columns": [
+            {
+              "expression": "lower(\"cognome\" || ' ' || \"nome\") text_pattern_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "persona_agenzia_id_agenzia_id_fk": {
+          "name": "persona_agenzia_id_agenzia_id_fk",
+          "tableFrom": "persona",
+          "tableTo": "agenzia",
+          "columnsFrom": [
+            "agenzia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.proprieta": {
+      "name": "proprieta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "casa_id": {
+          "name": "casa_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persona_id": {
+          "name": "persona_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dal": {
+          "name": "dal",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "al": {
+          "name": "al",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "proprieta_casa_id_indice": {
+          "name": "proprieta_casa_id_indice",
+          "columns": [
+            {
+              "expression": "casa_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "proprieta_persona_id_indice": {
+          "name": "proprieta_persona_id_indice",
+          "columns": [
+            {
+              "expression": "persona_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "proprieta_casa_id_casa_id_fk": {
+          "name": "proprieta_casa_id_casa_id_fk",
+          "tableFrom": "proprieta",
+          "tableTo": "casa",
+          "columnsFrom": [
+            "casa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "proprieta_persona_id_persona_id_fk": {
+          "name": "proprieta_persona_id_persona_id_fk",
+          "tableFrom": "proprieta",
+          "tableTo": "persona",
+          "columnsFrom": [
+            "persona_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "proprieta_al_dopo_dal": {
+          "name": "proprieta_al_dopo_dal",
+          "value": "\"proprieta\".\"al\" is null or \"proprieta\".\"al\" >= \"proprieta\".\"dal\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessione": {
+      "name": "sessione",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scade_il": {
+          "name": "scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indirizzo_ip": {
+          "name": "indirizzo_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "programma": {
+          "name": "programma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aggiornata_il": {
+          "name": "aggiornata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ultimo_uso": {
+          "name": "ultimo_uso",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sessione_account_id_indice": {
+          "name": "sessione_account_id_indice",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessione_account_id_account_id_fk": {
+          "name": "sessione_account_id_account_id_fk",
+          "tableFrom": "sessione",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sessione_token_unique": {
+          "name": "sessione_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sms_del_giorno": {
+      "name": "sms_del_giorno",
+      "schema": "",
+      "columns": {
+        "giorno": {
+          "name": "giorno",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "quanti": {
+          "name": "quanti",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verifica": {
+      "name": "verifica",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "identificativo": {
+          "name": "identificativo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valore": {
+          "name": "valore",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scade_il": {
+          "name": "scade_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aggiornata_il": {
+          "name": "aggiornata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "verifica_identificativo_indice": {
+          "name": "verifica_identificativo_indice",
+          "columns": [
+            {
+              "expression": "identificativo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "verifica_scade_il_indice": {
+          "name": "verifica_scade_il_indice",
+          "columns": [
+            {
+              "expression": "scade_il",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

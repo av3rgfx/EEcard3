@@ -4,5 +4,7 @@
   "/casa": { "richieste": 3, "riferimentoMs": 6, "cliente": true },
   "/lavoro": { "richieste": 4, "riferimentoMs": 7, "lavoro": true },
   "/lavoro/entra": { "richieste": 0, "riferimentoMs": 4 },
-  "/lavoro/passkey": { "richieste": 4, "riferimentoMs": 7, "lavoro": true }
+  "/lavoro/passkey": { "richieste": 4, "riferimentoMs": 7, "lavoro": true },
+  "/lavoro/persone?cerca=Colombo": { "richieste": 5, "riferimentoMs": 12, "lavoro": true },
+  "/lavoro/persone/:persona": { "richieste": 6, "riferimentoMs": 11, "lavoro": true }
 }

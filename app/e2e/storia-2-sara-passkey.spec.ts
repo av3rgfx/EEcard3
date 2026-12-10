@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import { type CDPSession, expect, type Page, test } from "@playwright/test";
+import { type CDPSession, expect, type Locator, type Page, test } from "@playwright/test";
 import pg from "pg";
 
 // Storia 2 di docs/storie-di-prova.md, nel browser, sull'app costruita (build-prova) e su Via dei Tigli 14. La passkey
@@ -34,6 +34,15 @@ async function messaggi(pagina: Page, a: string, tipo: string) {
   await pagina.goto("/prova/codici");
   return pagina.locator(`li[data-a="${a}"][data-tipo="${tipo}"]`);
 }
+
+// Quanti di quei messaggi sono arrivati da quando è cominciata questa storia: anche le storie 1 e 3 fanno entrare Sara
+// con un invito, e le storie girano una dopo l'altra sullo stesso server (playwright.config.ts).
+let inizio = "";
+const arrivatiDopo = (righe: Locator) =>
+  righe.evaluateAll(
+    (elementi, dal) => elementi.filter((riga) => (riga.querySelector("time")?.getAttribute("datetime") ?? "") >= dal).length,
+    inizio,
+  );
 
 // I comandi di chi gestisce Connetto, come li userebbe davvero.
 function comando(...argomenti: string[]) {
@@ -89,6 +98,7 @@ test.describe("Storia 2. Sara entra la prima volta e poi ogni giorno", () => {
   // limiti si tolgono solo i conti degli indirizzi senza account (il passo 7), non quelli di Luca: la storia 1 può
   // girare insieme a questa. Il freno della libreria qui non conta: senza proxy fidato non legge l'indirizzo.
   test.beforeAll(async () => {
+    inizio = new Date().toISOString();
     await database(async (db) => {
       for (const tabella of ["passkey", "invito", "sessione"]) {
         await db.query(`delete from ${tabella} where account_id in (select id from account where email = $1)`, [SARA]);
@@ -154,8 +164,8 @@ test.describe("Storia 2. Sara entra la prima volta e poi ogni giorno", () => {
     const posta = await context.newPage();
     for (const a of [SARA, MANUTENZIONE]) {
       const avviso = await messaggi(posta, a, "invito-usato");
-      await expect(avviso).toHaveCount(1);
-      await expect(avviso).not.toContainText(invito);
+      expect(await arrivatiDopo(avviso)).toBe(1);
+      await expect(avviso.first()).not.toContainText(invito);
     }
     await posta.close();
     // Lo stesso codice, scritto su un altro computer, non vale più.

@@ -92,8 +92,20 @@ describe("velocità delle pagine sui dati grandi", () => {
     let cookie = "";
     if (tetto.cliente) cookie = await cookieDiUnCliente();
     if (tetto.lavoro) cookie = await cookieDiLavoro();
+    // «:persona» nel percorso: una persona cliente dei dati grandi, dell'agenzia dell'operatore, fra quelle con più
+    // modifiche all'accesso.
+    const persona = percorso.includes(":persona")
+      ? (
+          await pool.query<{ id: string }>(
+            `select p.id from persona p join account a on a.persona_id = p.id and a.tipo = 'cliente'
+             where p.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+             order by (select count(*) from fatto_di_accesso f where f.account_id = a.id) desc, p.id limit 1`,
+          )
+        ).rows[0]?.id
+      : undefined;
+    const indirizzo = persona ? percorso.replace(":persona", persona) : percorso;
     const esito = await misura(pool, async () => {
-      const risposta = await rispondi(new Request(`${QUI}${percorso}`, { headers: { cookie } }));
+      const risposta = await rispondi(new Request(`${QUI}${indirizzo}`, { headers: { cookie } }));
       expect(risposta.status).toBe(200);
       await risposta.text();
     });

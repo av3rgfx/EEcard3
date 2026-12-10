@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import pg from "pg";
+import { apriLaPersona, chiediIlCodice, saraEntra } from "./aiuto.ts";
 
 // Storia 1 di docs/storie-di-prova.md, nel browser, sull'app costruita (build-prova) e su Via dei Tigli 14.
 // I codici si leggono nella pagina della prova, dove arrivano i messaggi del finto servizio.
@@ -169,11 +170,49 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
       "Per sicurezza l'entrata con il codice è ferma, dopo 10 codici sbagliati di fila. La riapre ƎE: chiama o passa in agenzia.",
     );
     await suo.close();
-
-    // Al posto del passo 8 (1.4d, «Riapri»): l'entrata di Luca si riapre dal database.
-    await database((db) => db.query("delete from limite_di_accesso"));
   });
-  test.fixme("passo 8: Sara richiama Luca e riapre; Luca entra con un codice nuovo (1.4d)", () => {});
+
+  test("passo 8: Sara richiama Luca e riapre; Luca entra con un codice nuovo", async ({ browser }) => {
+    // Sara, al computer del banco, trova Luca: «Fermo da solo», con quando.
+    const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const sara = await banco.newPage();
+    await saraEntra(sara, banco);
+    await apriLaPersona(sara, "Benassi", "Luca Benassi");
+    const carta = sara.getByRole("region", { name: "Accesso" });
+    await expect(carta.getByText("Fermo da solo")).toBeVisible();
+    await expect(carta.getByText(/^10 codici sbagliati di fila · oggi alle \d{2}:\d{2}$/)).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+
+    // Lo richiama al numero che ha in Connetto e riapre: il foglio le ricorda di controllare che sia lui.
+    await sara.getByRole("link", { name: "Riapri l'accesso" }).click();
+    const riapri = sara.getByRole("dialog", { name: "Riaprire l'accesso di Luca Benassi?" });
+    await expect(riapri.getByText("Luca può entrare di nuovo con il codice.")).toBeVisible();
+    await expect(
+      riapri.getByText(
+        "Prima di riaprire, controlla che sia davvero Luca: in agenzia con un documento, o richiamando il numero che ha in Connetto.",
+      ),
+    ).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await riapri.getByRole("button", { name: "Riapri l'accesso" }).click();
+    await expect(sara.getByRole("status")).toHaveText("Accesso riaperto. Luca può entrare di nuovo con il codice.");
+    await expect(carta.getByText("Attivo")).toBeVisible();
+    await expect(sara.getByRole("listitem").first()).toHaveText(
+      /^Entrata con il codice riaperta da Sara Bianchi, oggi alle \d{2}:\d{2}\.$/,
+    );
+    await senzaErroriDiAccessibilita(sara);
+    await banco.close();
+
+    // Luca entra con un codice nuovo.
+    const contesto = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const page = await contesto.newPage();
+    const posta = await contesto.newPage();
+    await page.goto("/entra");
+    await chiediIlCodice(page, LUCA);
+    await page.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, LUCA));
+    await page.getByRole("button", { name: "Entra" }).click();
+    await expect(page).toHaveURL(/\/casa$/);
+    await contesto.close();
+  });
 
   test("passo 9: trenta giorni dopo serve un codice nuovo, e si torna alla pagina di prima", async ({ page, context }) => {
     await page.goto("/entra");

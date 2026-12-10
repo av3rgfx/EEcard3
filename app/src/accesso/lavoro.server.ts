@@ -34,7 +34,7 @@ type Fuori = { esito: "non-permesso" } | { esito: "scaduta" };
 export type EsitoAggiunta = { esito: "creata"; intestazioni: Headers } | { esito: "non-creata" } | Fuori | Connessione;
 export type EsitoEntrata = { esito: "entrato"; intestazioni: Headers } | { esito: "non-riuscita" } | Connessione;
 export type Lavoro =
-  | { esito: "dentro"; accountId: string; nome: string; cognome: string; passkey: number }
+  | { esito: "dentro"; accountId: string; accountDiLavoroId: string; agenziaId: string; nome: string; cognome: string; passkey: number }
   | { esito: "scaduta" }
   | { esito: "fuori" };
 
@@ -203,6 +203,8 @@ export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso 
   }
   const [chi] = await db
     .select({
+      accountDiLavoroId: accountDiLavoro.id,
+      agenziaId: accountDiLavoro.agenziaId,
       nome: accountDiLavoro.nome,
       cognome: accountDiLavoro.cognome,
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${letta.user.id})`,

@@ -1,7 +1,16 @@
 import { eq, lt } from "drizzle-orm";
-import { verifica } from "../db/schema.ts";
+import { account, verifica } from "../db/schema.ts";
 import { invia } from "../messaggi.server.ts";
-import { clienteDi, codiceCreato, MINUTI_DEL_CODICE, TENTATIVI_PER_CODICE, type Accesso, type Cliente } from "./auth.server.ts";
+import {
+  ACCESSO_FERMO,
+  clienteDi,
+  codiceCreato,
+  MINUTI_DEL_CODICE,
+  registroDellaLibreria,
+  TENTATIVI_PER_CODICE,
+  type Accesso,
+  type Cliente,
+} from "./auth.server.ts";
 import {
   azzera,
   type Canale,
@@ -45,10 +54,39 @@ export type EsitoEntra =
   | { esito: "non-valido" }
   | { esito: "pausa"; alle: Date }
   | { esito: "fermo" }
+  // «Ferma l'accesso» (1.4d): solo dopo il codice giusto, con il giorno ma senza il motivo (DESIGN.md, messaggio 8).
+  | { esito: "fermato"; il: Date }
   | { esito: "connessione"; alle: Date };
 
 // L'indirizzo di chi chiede passa alla libreria per il freno per connessione (src/accesso/auth.server.ts).
 const INTESTAZIONI_DA_PASSARE = ["user-agent", "cookie", "x-forwarded-for"];
+
+// Il codice con cui il database rifiuta una sessione per un accesso fermo (migrazione 0005).
+const SESSIONE_RIFIUTATA = "EEF01";
+
+function codiceDelDatabase(errore: unknown): string | null {
+  for (let parte = errore, giri = 0; parte instanceof Error && giri < 5; parte = parte.cause, giri += 1) {
+    const codice = (parte as { code?: unknown }).code;
+    if (typeof codice === "string" && /^[0-9A-Z]{5}$/.test(codice)) return codice;
+  }
+  return null;
+}
+
+// Gli errori che non sono della libreria (il database, un guasto) escono dal suo gestore (onAPIError.throw in
+// src/accesso/auth.server.ts) e si fermano qui: altrimenti un suo pezzo li scriverebbe nel registro con la query e i
+// valori, compreso il token della sessione. Nel registro restano solo il tipo dell'errore e il codice di PostgreSQL.
+async function chiamaLaLibreria(accesso: Accesso, richiesta: Request): Promise<Response> {
+  try {
+    return await accesso.auth.handler(richiesta);
+  } catch (errore) {
+    // «Ferma l'accesso» è arrivato mentre la sessione nasceva: è la stessa risposta del controllo prima.
+    if (codiceDelDatabase(errore) === SESSIONE_RIFIUTATA) {
+      return Response.json({ code: ACCESSO_FERMO, message: "Accesso fermo" }, { status: 403 });
+    }
+    registroDellaLibreria("error", "Errore dentro la libreria", errore);
+    return new Response(null, { status: 500 });
+  }
+}
 
 // Con «metodo» GET il corpo va nell'indirizzo; con «cookie» passano solo i cookie dati (le passkey: src/accesso/lavoro.server.ts).
 export async function allaLibreria(
@@ -67,10 +105,10 @@ export async function allaLibreria(
   if (cookie !== undefined) intestazioni.set("cookie", cookie);
   if (metodo === "GET") {
     for (const [nome, valore] of Object.entries(corpo)) indirizzo.searchParams.set(nome, String(valore));
-    return accesso.auth.handler(new Request(indirizzo, { method: "GET", headers: intestazioni }));
+    return chiamaLaLibreria(accesso, new Request(indirizzo, { method: "GET", headers: intestazioni }));
   }
   intestazioni.set("content-type", "application/json");
-  return accesso.auth.handler(new Request(indirizzo, { method: "POST", headers: intestazioni, body: JSON.stringify(corpo) }));
+  return chiamaLaLibreria(accesso, new Request(indirizzo, { method: "POST", headers: intestazioni, body: JSON.stringify(corpo) }));
 }
 
 // Fino a quando aspettare dopo il freno per connessione: lo dice la libreria, in secondi.
@@ -83,7 +121,8 @@ function contoDi(accesso: Accesso, cliente: Cliente | null, recapito: Recapito):
   return cliente ? { accountId: cliente.id } : { impronta: accesso.impronta(scrittoCome(recapito)) };
 }
 
-const IDENTIFICATIVO = {
+// Come la libreria chiama i codici in corso di un indirizzo (tabella «verifica»).
+export const IDENTIFICATIVO = {
   email: (email: string) => `sign-in-otp-${email}`,
   sms: (cellulare: string) => `phone-number-otp-${cellulare}`,
 };
@@ -249,6 +288,13 @@ export async function entra(
     throw new Error(`Entrata con il codice non riuscita (${String(risposta.status)})`);
   }
   const { code } = (risposta ? await risposta.json().catch(() => ({})) : {}) as { code?: string };
+  // Il codice era giusto, ma ƎE ha fermato l'accesso: nessuna sessione (src/accesso/auth.server.ts). Non è un errore di
+  // chi prova a indovinare, quindi il conto riparte.
+  if (code === ACCESSO_FERMO && cliente) {
+    await azzera(db, chi);
+    const [fermato] = await db.select({ il: account.fermatoIl }).from(account).where(eq(account.id, cliente.id));
+    return { esito: "fermato", il: fermato?.il ?? new Date() };
+  }
 
   // Sbagliato: il conto dice il primo limite che scatta e cosa succede dopo (DESIGN.md, messaggio 1).
   const { errori, tentativi, pausaFinoAl } = tentativo;

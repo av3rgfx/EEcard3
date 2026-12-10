@@ -6,6 +6,13 @@ const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2
 export const quando = (il: Date) => `${giorno.format(il)} alle ${ora.format(il)}`;
 const breve = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "short", year: "numeric" });
 export const giornoBreve = (il: Date) => breve.format(il);
+const giornoMese = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "long" });
+// «16 dicembre» (DESIGN.md, messaggio 8: «L'ha fermato ƎE il 16 dicembre»).
+export const giornoEMese = (il: Date) => giornoMese.format(il);
+const soloGiorno = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
+// Nelle pagine di lavoro: «oggi alle 10:42», altrimenti «16 dicembre alle 18:12».
+export const quandoDaOggi = (il: Date, adesso = new Date()) =>
+  `${soloGiorno.format(il) === soloGiorno.format(adesso) ? "oggi" : giornoMese.format(il)} alle ${ora.format(il)}`;
 
 export function testoDelCodice(codice: string) {
   const avvertenza = "Non darlo a nessuno, nemmeno a chi dice di essere di ƎE.";
@@ -58,6 +65,40 @@ export function avvisoDiFermo(il: Date) {
     oggetto: "Entrata con il codice ferma nel tuo account Connetto",
     email: `Ciao, ${fatto}\nLa riapre ƎE: chiama o passa in agenzia.`,
     sms: `Connetto: ${fatto} La riapre ƎE: chiama o passa in agenzia.`,
+  };
+}
+
+// «Ferma l'accesso» (1.4d): l'avviso alla persona, senza il motivo, che resta a ƎE. Testo provvisorio
+// (DESIGN.md, «Richieste del collaboratore di ƎE», «Testi provvisori»).
+export function avvisoDelFermoDaEE(il: Date) {
+  const fatto = `ƎE ha fermato l'accesso al tuo account Connetto, ${quando(il)}.`;
+  const riapri = "Per riaprirlo passa in agenzia con un documento d'identità, o chiama ƎE.";
+  return {
+    oggetto: "Accesso fermato al tuo account Connetto",
+    email: `${fatto} Da ora non si entra, nemmeno con un codice.\n${riapri}`,
+    sms: `Connetto: ${fatto} ${riapri}`,
+  };
+}
+
+// Il codice del cambio di email o cellulare al banco, al recapito nuovo: la persona lo legge all'operatore.
+export function testoDelCodiceDelCambio(codice: string) {
+  const leggilo = "Leggilo all'operatore di ƎE che hai davanti, al banco, e a nessun altro. Vale 10 minuti.";
+  return {
+    oggetto: `Il codice per la tua nuova email in Connetto: ${codice}`,
+    email: `Il codice per confermare questa email in Connetto è ${codice}.\n${leggilo}`,
+    sms: `Connetto: il codice per confermare questo numero è ${codice}. ${leggilo}`,
+  };
+}
+
+// L'avviso al vecchio recapito dopo il cambio, con il nuovo coperto. Senza le bollette (percorso 3) non c'è il codice.
+export function avvisoDelCambio(canale: "email" | "cellulare", il: Date, nuovoCoperto: string) {
+  const cosa = canale === "email" ? "l'email del tuo account Connetto è stata cambiata" : "il numero del tuo account Connetto è stato cambiato";
+  const fatto = `${quando(il)}, in agenzia, ${cosa}: ora è ${nuovoCoperto}.`;
+  const seNonTu = "Se non l'hai chiesto tu, chiama subito ƎE.";
+  return {
+    oggetto: canale === "email" ? "L'email del tuo account Connetto è cambiata" : "Il numero del tuo account Connetto è cambiato",
+    email: `${fatto.charAt(0).toUpperCase()}${fatto.slice(1)}\nSe l'hai chiesto tu, non serve fare nulla. ${seNonTu}`,
+    sms: `Connetto: ${fatto} ${seNonTu}`,
   };
 }
 

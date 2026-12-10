@@ -1,0 +1,531 @@
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import type { Database } from "../db.server.ts";
+import {
+  account,
+  accountDiLavoro,
+  cambioDiRecapito,
+  fattoDiAccesso,
+  limiteDiAccesso,
+  passkey,
+  persona,
+  sessione,
+  verifica,
+} from "../db/schema.ts";
+import { invia } from "../messaggi.server.ts";
+import type { Accesso } from "./auth.server.ts";
+import { LUNGHEZZA_DELLA_NOTA, MOTIVI_DEL_FERMO, type Motivo } from "./motivi.ts";
+import { IDENTIFICATIVO } from "./entrata.server.ts";
+import { inviaAvvisoPerSms, prenotaUnSms, restituisciUnSms, seEraLUltimoSms } from "./limiti.server.ts";
+import { copriRecapito, eSegnaposto, leggiRecapito, mostraRecapito } from "./recapiti.ts";
+import { segreto } from "./segreto.server.ts";
+import { avvisoDelCambio, avvisoDelFermoDaEE, testoDelCodiceDelCambio } from "./testi.server.ts";
+
+// L'accesso di una persona cliente, al banco (ARCHITECTURE.md, «Accesso», «Cambi», e «Richieste del collaboratore di
+// ƎE», «Ferma l'accesso»; DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate»; storia 3 in
+// docs/storie-di-prova.md): «Trova una persona», «Ferma l'accesso», «Riapri l'accesso» e il cambio di email e
+// cellulare. Ogni funzione riceve l'operatore già entrato (src/accesso/lavoro.server.ts) e trova la persona solo fra
+// i clienti della sua agenzia: è il permesso di queste pagine finché non arriva il guardiano (1.5).
+
+export type Operatore = { accountId: string; accountDiLavoroId: string; agenziaId: string; nome: string; cognome: string };
+export type Canale = "email" | "cellulare";
+const eMotivo = (valore: string): valore is Motivo => (MOTIVI_DEL_FERMO as readonly string[]).includes(valore);
+
+export const MINUTI_DEL_CODICE_DEL_CAMBIO = 10;
+export const TENTATIVI_DEL_CAMBIO = 3;
+const RISULTATI = 10;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// La persona cliente con il suo account, se è dell'agenzia di chi chiede.
+async function clienteDellAgenzia(db: Database, operatore: Operatore, personaId: string) {
+  if (!UUID.test(personaId)) return null;
+  const [trovato] = await db
+    .select({
+      accountId: account.id,
+      nome: persona.nome,
+      cognome: persona.cognome,
+      email: account.email,
+      cellulare: account.cellulare,
+    })
+    .from(persona)
+    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
+    .where(and(eq(persona.id, personaId), eq(persona.agenziaId, operatore.agenziaId)));
+  return trovato ?? null;
+}
+type ClienteAlBanco = NonNullable<Awaited<ReturnType<typeof clienteDellAgenzia>>>;
+
+const emailVera = (email: string) => (eSegnaposto(email) ? null : email);
+
+// --- «Trova una persona»: provvisoria, fino alla ricerca del pezzo 2 (DESIGN.md, decisione del 10/12/2026).
+export type Trovata = { id: string; nome: string; cognome: string; email: string | null; cellulare: string | null };
+
+export async function cercaPersone(db: Database, operatore: Operatore, scritto: string): Promise<Trovata[]> {
+  const testo = scritto.trim().replace(/\s+/g, " ").slice(0, 100);
+  if (testo.length < 2) return [];
+  // Un'email o un cellulare scritti per intero si cercano così come si salvano; il resto è l'inizio di «nome cognome»,
+  // di «cognome nome» o dell'email: un «comincia con» trova le righe dagli indici senza leggere le tabelle intere
+  // (velocita/pagine.test.ts). I caratteri speciali della ricerca valgono come lettere.
+  const recapito = leggiRecapito(testo);
+  let scelte;
+  if (recapito?.tipo === "email") scelte = sql`select persona_id from account where email = ${recapito.email}`;
+  else if (recapito?.tipo === "cellulare") scelte = sql`select persona_id from account where cellulare = ${recapito.cellulare}`;
+  else {
+    const inizio = `${testo.toLowerCase().replace(/[\\%_]/g, (carattere) => `\\${carattere}`)}%`;
+    scelte = sql`select id from persona where lower(nome || ' ' || cognome) like ${inizio}
+      union select id from persona where lower(cognome || ' ' || nome) like ${inizio}
+      union select persona_id from account where email like ${inizio} and email not like '%.invalid'`;
+  }
+  const trovate = await db
+    .select({ id: persona.id, nome: persona.nome, cognome: persona.cognome, email: account.email, cellulare: account.cellulare })
+    .from(persona)
+    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
+    // «= any(array(…))» legge le persone trovate dalla chiave, una per una: con «in (…)» PostgreSQL preferisce leggere
+    // tutte le persone dell'agenzia e confrontarle con l'elenco.
+    .where(and(eq(persona.agenziaId, operatore.agenziaId), sql`${persona.id} = any(array(${scelte}))`))
+    .orderBy(asc(persona.cognome), asc(persona.nome), asc(persona.id))
+    .limit(RISULTATI);
+  return trovate.map((t) => ({ ...t, email: emailVera(t.email) }));
+}
+
+// --- La carta «Accesso» e «Modifiche» della pagina della persona.
+export type Stato =
+  | { tipo: "attivo" }
+  | { tipo: "fermato"; il: Date; da: string; motivo: Motivo; nota: string | null }
+  | { tipo: "fermo-da-solo"; il: Date };
+
+export type Fatto = {
+  tipo: "fermato" | "riaperto" | "recapito-cambiato";
+  il: Date;
+  da: string;
+  motivo: Motivo | "fermo-da-solo" | null;
+  nota: string | null;
+  canale: Canale | null;
+  prima: string | null;
+  passkeyCancellate: number | null;
+};
+
+export type Scheda = {
+  personaId: string;
+  nome: string;
+  cognome: string;
+  email: string | null;
+  cellulare: string | null;
+  stato: Stato;
+  passkey: number;
+  // I cambi di recapito in corso: il codice è partito e aspetta.
+  cambi: { canale: Canale; verso: string; riapre: boolean }[];
+  modifiche: Fatto[];
+};
+
+// I cambi in corso servono solo al foglio del cambio: senza il foglio aperto non si leggono.
+export async function schedaDiAccesso(
+  db: Database,
+  operatore: Operatore,
+  personaId: string,
+  { conICambi = false } = {},
+): Promise<Scheda | null> {
+  if (!UUID.test(personaId)) return null;
+  const [chi] = await db
+    .select({
+      accountId: account.id,
+      nome: persona.nome,
+      cognome: persona.cognome,
+      email: account.email,
+      cellulare: account.cellulare,
+      fermatoIl: account.fermatoIl,
+      fermoDaSolo: limiteDiAccesso.fermoIl,
+      passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${account.id})`,
+    })
+    .from(persona)
+    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
+    .leftJoin(limiteDiAccesso, eq(limiteDiAccesso.accountId, account.id))
+    .where(and(eq(persona.id, personaId), eq(persona.agenziaId, operatore.agenziaId)));
+  if (!chi) return null;
+
+  const modifiche: Fatto[] = (
+    await db
+      .select({
+        tipo: fattoDiAccesso.tipo,
+        il: fattoDiAccesso.il,
+        nome: accountDiLavoro.nome,
+        cognome: accountDiLavoro.cognome,
+        motivo: fattoDiAccesso.motivo,
+        nota: fattoDiAccesso.nota,
+        canale: fattoDiAccesso.canale,
+        prima: fattoDiAccesso.prima,
+        passkeyCancellate: fattoDiAccesso.passkeyCancellate,
+      })
+      .from(fattoDiAccesso)
+      .innerJoin(accountDiLavoro, eq(accountDiLavoro.id, fattoDiAccesso.daLavoroId))
+      .where(eq(fattoDiAccesso.accountId, chi.accountId))
+      .orderBy(desc(fattoDiAccesso.il), desc(fattoDiAccesso.id))
+  ).map(({ nome, cognome, ...fatto }) => ({ ...fatto, da: `${nome} ${cognome}` }));
+
+  const cambi = !conICambi
+    ? []
+    : (
+        await db
+          .select({ canale: cambioDiRecapito.canale, nuovo: cambioDiRecapito.nuovo, riapre: cambioDiRecapito.riapre })
+          .from(cambioDiRecapito)
+          .where(
+            and(
+              eq(cambioDiRecapito.accountId, chi.accountId),
+              gt(cambioDiRecapito.scadeIl, sql`now()`),
+              lt(cambioDiRecapito.tentativi, TENTATIVI_DEL_CAMBIO),
+            ),
+          )
+          .orderBy(asc(cambioDiRecapito.canale))
+      ).map((c) => ({
+        canale: c.canale,
+        verso: mostraRecapito(
+          c.canale === "email" ? { tipo: "email", email: c.nuovo } : { tipo: "cellulare", cellulare: c.nuovo },
+        ),
+        riapre: c.riapre,
+      }));
+
+  // Lo stato viene dall'account; il fatto più recente dice chi e perché. Un account fermo senza il suo fatto (solo se
+  // cambiato a mano nel database) resta fermo, con «altro», e si può riaprire come riapriDentro.
+  let stato: Stato = { tipo: "attivo" };
+  const fermo = modifiche.find((f) => f.tipo === "fermato");
+  if (chi.fermatoIl) {
+    const motivo = fermo?.motivo && fermo.motivo !== "fermo-da-solo" ? fermo.motivo : "altro";
+    stato = { tipo: "fermato", il: chi.fermatoIl, da: fermo?.da ?? "ƎE", motivo, nota: fermo?.nota ?? null };
+  } else if (chi.fermoDaSolo) {
+    stato = { tipo: "fermo-da-solo", il: chi.fermoDaSolo };
+  }
+  return {
+    personaId,
+    nome: chi.nome,
+    cognome: chi.cognome,
+    email: emailVera(chi.email),
+    cellulare: chi.cellulare,
+    stato,
+    passkey: chi.passkey,
+    cambi,
+    modifiche,
+  };
+}
+
+// Un avviso alla persona: all'email se c'è, altrimenti per SMS (dal tetto del giorno). Un avviso che non parte non
+// annulla niente; nel registro solo il tipo dell'errore. Dice se è partito.
+async function avvisa(
+  db: Database,
+  a: { email: string | null; cellulare: string | null },
+  tipo: "accesso-fermato" | "recapito-cambiato",
+  testo: { oggetto: string; email: string; sms: string },
+) {
+  try {
+    if (a.email) await invia({ canale: "email", a: a.email, tipo, oggetto: testo.oggetto, testo: testo.email });
+    else if (a.cellulare) await inviaAvvisoPerSms(db, { canale: "sms", a: a.cellulare, tipo, testo: testo.sms });
+    else return false;
+    return true;
+  } catch (errore) {
+    console.error(`Avviso ${tipo} non partito: ${errore instanceof Error ? errore.name : "errore"}`);
+    return false;
+  }
+}
+
+// --- «Ferma l'accesso»: ogni modo di entrare si ferma, le sessioni si chiudono, la persona riceve l'avviso.
+export type EsitoFerma =
+  | { esito: "fermato" }
+  | { esito: "gia-fermo" }
+  | { esito: "motivo-mancante" }
+  | { esito: "nota-mancante" }
+  | { esito: "non-trovata" };
+
+export async function fermaLAccesso(
+  { db }: Accesso,
+  operatore: Operatore,
+  personaId: string,
+  { motivo, nota }: { motivo: string; nota?: string },
+): Promise<EsitoFerma> {
+  const chi = await clienteDellAgenzia(db, operatore, personaId);
+  if (!chi) return { esito: "non-trovata" };
+  if (!eMotivo(motivo)) return { esito: "motivo-mancante" };
+  const riga = motivo === "altro" ? (nota ?? "").trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DELLA_NOTA) : null;
+  if (motivo === "altro" && !riga) return { esito: "nota-mancante" };
+
+  // Prima la riga dell'account (un solo «Ferma» passa), poi il fatto e la chiusura delle sessioni, tutto insieme.
+  const il = await db.transaction(async (tx) => {
+    const [fermato] = await tx
+      .update(account)
+      .set({ fermatoIl: sql`now()` })
+      .where(and(eq(account.id, chi.accountId), isNull(account.fermatoIl)))
+      .returning({ il: account.fermatoIl });
+    if (!fermato?.il) return null;
+    await tx.insert(fattoDiAccesso).values({
+      accountId: chi.accountId,
+      tipo: "fermato",
+      motivo,
+      nota: riga,
+      daLavoroId: operatore.accountDiLavoroId,
+      il: fermato.il,
+    });
+    await tx.delete(sessione).where(eq(sessione.accountId, chi.accountId));
+    return fermato.il;
+  });
+  if (!il) return { esito: "gia-fermo" };
+  await avvisa(db, { email: emailVera(chi.email), cellulare: chi.cellulare }, "accesso-fermato", avvisoDelFermoDaEE(il));
+  return { esito: "fermato" };
+}
+
+// --- «Riapri l'accesso»: toglie il blocco di ƎE e quello dopo 10 codici sbagliati, azzera gli errori di fila.
+// Dopo un blocco di ƎE le passkey della persona si cancellano sempre; dopo il blocco da solo restano (era fermo solo
+// il codice). Con il telefono o l'email persi o rubati serve la scelta esplicita «L'ha ritrovato: riapri».
+export type EsitoRiapri =
+  | { esito: "riaperto"; passkey: number }
+  | { esito: "non-fermo" }
+  | { esito: "serve-la-scelta" }
+  | { esito: "non-trovata" };
+
+type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+async function riapriDentro(tx: Transazione, accountId: string, operatore: Operatore, ritrovato: boolean): Promise<EsitoRiapri> {
+  // La riga dell'account resta bloccata fino alla fine: due riaperture insieme si mettono in fila.
+  const [stato] = await tx
+    .select({ fermatoIl: account.fermatoIl, fermoDaSolo: limiteDiAccesso.fermoIl })
+    .from(account)
+    .leftJoin(limiteDiAccesso, eq(limiteDiAccesso.accountId, account.id))
+    .where(eq(account.id, accountId))
+    .for("update", { of: account });
+  if (!stato?.fermatoIl && !stato?.fermoDaSolo) return { esito: "non-fermo" };
+
+  let motivo: Motivo | "fermo-da-solo" = "fermo-da-solo";
+  let cancellate: number | null = null;
+  if (stato.fermatoIl) {
+    const [ultimo] = await tx
+      .select({ motivo: fattoDiAccesso.motivo })
+      .from(fattoDiAccesso)
+      .where(and(eq(fattoDiAccesso.accountId, accountId), eq(fattoDiAccesso.tipo, "fermato")))
+      .orderBy(desc(fattoDiAccesso.il), desc(fattoDiAccesso.id))
+      .limit(1);
+    motivo = ultimo?.motivo && ultimo.motivo !== "fermo-da-solo" ? ultimo.motivo : "altro";
+    if (motivo === "perso-o-rubato" && !ritrovato) return { esito: "serve-la-scelta" };
+    await tx.update(account).set({ fermatoIl: null }).where(eq(account.id, accountId));
+    cancellate = (await tx.delete(passkey).where(eq(passkey.accountId, accountId)).returning({ id: passkey.id })).length;
+  }
+  // Riaprire toglie il blocco e azzera gli errori di fila (ARCHITECTURE.md, esiti della 1.4b) e i codici chiesti:
+  // l'operatore ha appena controllato che sia la persona, che chiede un codice subito, senza aspettare quelli di chi
+  // provava a indovinare.
+  await tx
+    .update(limiteDiAccesso)
+    .set({ erroriDiFila: 0, pausaFinoAl: null, fermoIl: null, codiciChiesti: sql`'{}'` })
+    .where(eq(limiteDiAccesso.accountId, accountId));
+  await tx.insert(fattoDiAccesso).values({
+    accountId,
+    tipo: "riaperto",
+    motivo,
+    passkeyCancellate: cancellate,
+    daLavoroId: operatore.accountDiLavoroId,
+  });
+  return { esito: "riaperto", passkey: cancellate ?? 0 };
+}
+
+export async function riapriLAccesso(
+  { db }: Accesso,
+  operatore: Operatore,
+  personaId: string,
+  { ritrovato = false }: { ritrovato?: boolean },
+): Promise<EsitoRiapri> {
+  const chi = await clienteDellAgenzia(db, operatore, personaId);
+  if (!chi) return { esito: "non-trovata" };
+  return db.transaction((tx) => riapriDentro(tx, chi.accountId, operatore, ritrovato));
+}
+
+// --- Cambio di email e cellulare al banco: il documento spuntato, un codice al recapito nuovo che la persona legge
+// all'operatore, poi il cambio con il recapito di prima conservato nei fatti, l'uscita da tutti i dispositivi e
+// l'avviso al vecchio recapito.
+export type EsitoCodiceDelCambio =
+  | { esito: "partito"; verso: string }
+  | { esito: "documento-mancante" }
+  | { esito: "non-valido" }
+  | { esito: "uguale" }
+  | { esito: "gia-usato" }
+  | { esito: "sms-finiti" }
+  | { esito: "non-partito" }
+  | { esito: "non-trovata" };
+
+export type EsitoConfermaDelCambio =
+  | { esito: "cambiato"; avvisoPartito: boolean; riaperto: boolean }
+  | { esito: "sbagliato"; restano: number }
+  | { esito: "esaurito" }
+  | { esito: "scaduto" }
+  | { esito: "nessun-cambio" }
+  | { esito: "gia-usato" }
+  | { esito: "non-valido" }
+  | { esito: "non-trovata" };
+
+// L'impronta lega il codice alla persona, alla strada e al recapito nuovo: con un recapito diverso non vale.
+const improntaDelCambio = (accountId: string, canale: Canale, nuovo: string, codice: string) =>
+  createHmac("sha256", segreto()).update(`cambio:${accountId}:${canale}:${nuovo}:${codice}`).digest();
+
+const attuale = (chi: Pick<ClienteAlBanco, "email" | "cellulare">, canale: Canale) =>
+  canale === "email" ? emailVera(chi.email) : chi.cellulare;
+
+async function giaUsato(db: Database, canale: Canale, nuovo: string) {
+  const [trovato] = await db
+    .select({ id: account.id })
+    .from(account)
+    .where(canale === "email" ? eq(account.email, nuovo) : eq(account.cellulare, nuovo))
+    .limit(1);
+  return trovato !== undefined;
+}
+
+export async function mandaCodiceDelCambio(
+  { db }: Accesso,
+  operatore: Operatore,
+  personaId: string,
+  { canale, scritto, documento, riapre = false }: { canale: Canale; scritto: string; documento: boolean; riapre?: boolean },
+): Promise<EsitoCodiceDelCambio> {
+  const chi = await clienteDellAgenzia(db, operatore, personaId);
+  if (!chi) return { esito: "non-trovata" };
+  if (!documento) return { esito: "documento-mancante" };
+  const letto = leggiRecapito(scritto);
+  if (!letto || (letto.tipo === "email") !== (canale === "email")) return { esito: "non-valido" };
+  const nuovo = letto.tipo === "email" ? letto.email : letto.cellulare;
+  if (nuovo === attuale(chi, canale)) return { esito: "uguale" };
+  if (await giaUsato(db, canale, nuovo)) return { esito: "gia-usato" };
+
+  // Per SMS il codice passa dal tetto del giorno, prima di toccare un cambio già in corso.
+  const numeroSms = canale === "cellulare" ? await prenotaUnSms(db) : null;
+  if (canale === "cellulare" && numeroSms === null) return { esito: "sms-finiti" };
+
+  const codice = String(randomInt(1_000_000)).padStart(6, "0");
+  const impronta = improntaDelCambio(chi.accountId, canale, nuovo, codice).toString("base64url");
+  const valori = {
+    nuovo,
+    impronta,
+    scadeIl: sql`now() + make_interval(mins => ${MINUTI_DEL_CODICE_DEL_CAMBIO})`,
+    tentativi: 0,
+    riapre,
+    daLavoroId: operatore.accountDiLavoroId,
+    creatoIl: sql`now()`,
+  };
+  await db
+    .insert(cambioDiRecapito)
+    .values({ accountId: chi.accountId, canale, ...valori })
+    .onConflictDoUpdate({ target: [cambioDiRecapito.accountId, cambioDiRecapito.canale], set: valori });
+
+  const testo = testoDelCodiceDelCambio(codice);
+  try {
+    await (canale === "email"
+      ? invia({ canale: "email", a: nuovo, tipo: "codice-cambio", oggetto: testo.oggetto, testo: testo.email })
+      : invia({ canale: "sms", a: nuovo, tipo: "codice-cambio", testo: testo.sms }));
+  } catch (errore) {
+    if (numeroSms !== null) await restituisciUnSms(db);
+    await db
+      .delete(cambioDiRecapito)
+      .where(and(eq(cambioDiRecapito.accountId, chi.accountId), eq(cambioDiRecapito.impronta, impronta)));
+    console.error(`Codice del cambio non partito: ${errore instanceof Error ? errore.name : "errore"}`);
+    return { esito: "non-partito" };
+  }
+  await seEraLUltimoSms(numeroSms);
+  return { esito: "partito", verso: mostraRecapito(letto) };
+}
+
+const violaUnicita = (errore: unknown) => {
+  const codice = (e: unknown) => (e as { code?: unknown } | null)?.code;
+  return codice(errore) === "23505" || codice((errore as { cause?: unknown } | null)?.cause) === "23505";
+};
+
+export async function confermaCambio(
+  { db }: Accesso,
+  operatore: Operatore,
+  personaId: string,
+  { canale, codice }: { canale: Canale; codice: string },
+): Promise<EsitoConfermaDelCambio> {
+  const chi = await clienteDellAgenzia(db, operatore, personaId);
+  if (!chi) return { esito: "non-trovata" };
+  const cifre = codice.replace(/\s/g, "");
+  if (!/^\d{6}$/.test(cifre)) return { esito: "non-valido" };
+
+  // Un tentativo in più, contato prima del confronto, con una sola istruzione: al massimo 3 per codice.
+  const questo = and(eq(cambioDiRecapito.accountId, chi.accountId), eq(cambioDiRecapito.canale, canale));
+  const [tentato] = await db
+    .update(cambioDiRecapito)
+    .set({ tentativi: sql`${cambioDiRecapito.tentativi} + 1` })
+    .where(and(questo, gt(cambioDiRecapito.scadeIl, sql`now()`), lt(cambioDiRecapito.tentativi, TENTATIVI_DEL_CAMBIO)))
+    .returning({
+      id: cambioDiRecapito.id,
+      impronta: cambioDiRecapito.impronta,
+      nuovo: cambioDiRecapito.nuovo,
+      riapre: cambioDiRecapito.riapre,
+      tentativi: cambioDiRecapito.tentativi,
+    });
+  if (!tentato) {
+    const [perche] = await db
+      .select({ scaduto: sql<boolean>`${cambioDiRecapito.scadeIl} <= now()`, tentativi: cambioDiRecapito.tentativi })
+      .from(cambioDiRecapito)
+      .where(questo);
+    if (!perche) return { esito: "nessun-cambio" };
+    return perche.tentativi >= TENTATIVI_DEL_CAMBIO ? { esito: "esaurito" } : { esito: "scaduto" };
+  }
+  const atteso = Buffer.from(tentato.impronta, "base64url");
+  const scritta = improntaDelCambio(chi.accountId, canale, tentato.nuovo, cifre);
+  if (atteso.length !== scritta.length || !timingSafeEqual(atteso, scritta)) {
+    const restano = TENTATIVI_DEL_CAMBIO - tentato.tentativi;
+    return restano > 0 ? { esito: "sbagliato", restano } : { esito: "esaurito" };
+  }
+
+  let fatto: { prima: string | null; riaperto: boolean } | null;
+  try {
+    fatto = await db.transaction(async (tx) => {
+      // Il cambio si prende una volta sola: con due conferme insieme, la seconda non lo trova più.
+      const [preso] = await tx
+        .delete(cambioDiRecapito)
+        .where(and(eq(cambioDiRecapito.id, tentato.id), eq(cambioDiRecapito.impronta, tentato.impronta)))
+        .returning({ id: cambioDiRecapito.id });
+      if (!preso) return null;
+      const [ora] = await tx
+        .select({ email: account.email, cellulare: account.cellulare })
+        .from(account)
+        .where(eq(account.id, chi.accountId))
+        .for("update");
+      if (!ora) return null;
+      const prima = attuale(ora, canale);
+      await tx
+        .update(account)
+        .set(
+          canale === "email"
+            ? { email: tentato.nuovo, emailVerificata: true, aggiornatoIl: sql`now()` }
+            : { cellulare: tentato.nuovo, cellulareVerificato: true, aggiornatoIl: sql`now()` },
+        )
+        .where(eq(account.id, chi.accountId));
+      await tx.insert(fattoDiAccesso).values({
+        accountId: chi.accountId,
+        tipo: "recapito-cambiato",
+        canale,
+        prima,
+        dopo: tentato.nuovo,
+        daLavoroId: operatore.accountDiLavoroId,
+      });
+      // Un cambio chiude tutte le sessioni («Accesso», «Sessioni») e i codici in corso verso il vecchio recapito.
+      await tx.delete(sessione).where(eq(sessione.accountId, chi.accountId));
+      if (prima) {
+        const vecchio = canale === "email" ? IDENTIFICATIVO.email(prima) : IDENTIFICATIVO.sms(prima);
+        await tx.delete(verifica).where(inArray(verifica.identificativo, [vecchio]));
+      }
+      await tx
+        .update(limiteDiAccesso)
+        .set({ codiceScadeIl: null, tentativiSulCodice: 0, canale: null })
+        .where(eq(limiteDiAccesso.accountId, chi.accountId));
+      const riaperto = tentato.riapre ? (await riapriDentro(tx, chi.accountId, operatore, true)).esito === "riaperto" : false;
+      return { prima, riaperto };
+    });
+  } catch (errore) {
+    // Lo stesso recapito appena dato a un altro account, nello stesso momento: lo dice il database.
+    if (violaUnicita(errore)) return { esito: "gia-usato" };
+    throw errore;
+  }
+  if (!fatto) return { esito: "nessun-cambio" };
+
+  const avvisoPartito = fatto.prima
+    ? await avvisa(
+        db,
+        canale === "email" ? { email: fatto.prima, cellulare: null } : { email: null, cellulare: fatto.prima },
+        "recapito-cambiato",
+        avvisoDelCambio(canale, new Date(), copriRecapito(tentato.nuovo)),
+      )
+    : false;
+  return { esito: "cambiato", avvisoPartito, riaperto: fatto.riaperto };
+}

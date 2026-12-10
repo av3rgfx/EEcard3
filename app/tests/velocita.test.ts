@@ -95,4 +95,9 @@ describe("tetti delle pagine", () => {
   test("una pagina nuova senza tetto si vede", () => {
     expect(pagineSenzaTetto([...pagine, { path: "casa/:id", file: "routes/casa.tsx" }])).toEqual(["/casa/:id"]);
   });
+
+  test("il tetto di una pagina di ricerca si misura con una ricerca nell'indirizzo e copre la pagina", () => {
+    expect(pagineSenzaTetto([{ path: "lavoro/persone", file: "routes/lavoro-persone.tsx" }])).toEqual([]);
+    expect(pagineSenzaTetto([{ path: "lavoro/altre", file: "routes/altre.tsx" }])).toEqual(["/lavoro/altre"]);
+  });
 });

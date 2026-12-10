@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { MOTIVI_DEL_FERMO } from "../accesso/motivi.ts";
 import {
   type AnyPgColumn,
   bigint,
@@ -60,7 +61,13 @@ export const persona = pgTable(
   cognome: text("cognome").notNull(),
   creataIl: creatoIl("creata_il"),
   },
-  (t) => [indice("persona", t.agenziaId)],
+  (t) => [
+    indice("persona", t.agenziaId),
+    // «Trova una persona» (1.4d): nome e cognome che cominciano con quello scritto, nei due ordini, senza leggere
+    // tutta la tabella. Provvisoria fino alla ricerca del pezzo 2.
+    index("persona_nome_cognome_indice").on(sql`lower(${t.nome} || ' ' || ${t.cognome}) text_pattern_ops`),
+    index("persona_cognome_nome_indice").on(sql`lower(${t.cognome} || ' ' || ${t.nome}) text_pattern_ops`),
+  ],
 );
 
 // Chi lavora per l'agenzia, a parte dalle persone cliente. Entra con il suo account di lavoro (tabella «account»,
@@ -150,9 +157,14 @@ export const account = pgTable(
     immagine: text("immagine"),
     creatoIl: creatoIl("creato_il"),
     aggiornatoIl: creatoIl("aggiornato_il"),
+    // «Ferma l'accesso» (1.4d): da quando ƎE ha fermato ogni modo di entrare. Chi, perché e quando stanno nei fatti
+    // dell'accesso; vuoto vuol dire che l'accesso è aperto. Il database rifiuta una sessione nuova se è pieno.
+    fermatoIl: timestamp("fermato_il", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("account_email_unica").on(t.email),
+    // «Trova una persona»: l'email che comincia con quello scritto.
+    index("account_email_inizio_indice").on(t.email.op("text_pattern_ops")),
     uniqueIndex("account_cellulare_unico").on(t.cellulare),
     uniqueIndex("account_persona_id_unico").on(t.personaId),
     uniqueIndex("account_account_di_lavoro_id_unico").on(t.accountDiLavoroId),
@@ -308,3 +320,71 @@ export const limiteRichieste = pgTable("limite_richieste", {
   quante: integer("quante").notNull(),
   ultima: bigint("ultima", { mode: "number" }).notNull(),
 });
+
+// I fatti dell'accesso fatti al banco (ARCHITECTURE.md, «Richieste del collaboratore di ƎE», «Ferma l'accesso», e voce 2
+// di «Cosa chiede il percorso 3 alle fondamenta»): fermato, riaperto, recapito cambiato, con chi, quando e perché.
+// Si aggiungono e non si cambiano: lo rifiuta il database (migrazione 0005). Il cambio di recapito conserva quello di
+// prima, così un avviso al vecchio recapito resta possibile. Il quaderno della 1.5 li potrà leggere da qui.
+export const fattoDiAccesso = pgTable(
+  "fatto_di_accesso",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id),
+    tipo: text("tipo", { enum: ["fermato", "riaperto", "recapito-cambiato"] }).notNull(),
+    // Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto» il motivo del blocco tolto, o
+    // «fermo-da-solo» dopo 10 codici sbagliati di fila.
+    motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
+    nota: text("nota"),
+    canale: text("canale", { enum: ["email", "cellulare"] }),
+    prima: text("prima"),
+    dopo: text("dopo"),
+    passkeyCancellate: integer("passkey_cancellate"),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    // L'ora vera di ogni riga, non quella d'inizio della transazione: due fatti scritti insieme (un cambio di recapito
+    // che riapre) restano nell'ordine in cui sono avvenuti.
+    il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    index("fatto_di_accesso_account_id_il_indice").on(t.accountId, t.il),
+    indice("fatto_di_accesso", t.daLavoroId),
+    check(
+      "fatto_di_accesso_completo",
+      sql`(${t.tipo} = 'fermato' and ${t.motivo} is not null and ${t.motivo} <> 'fermo-da-solo'
+            and (${t.motivo} <> 'altro' or ${t.nota} is not null) and ${t.canale} is null)
+        or (${t.tipo} = 'riaperto' and ${t.motivo} is not null and ${t.canale} is null)
+        or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)`,
+    ),
+  ],
+);
+
+// Il cambio di email o cellulare in corso al banco: il codice è partito verso il recapito nuovo e aspetta che la
+// persona lo legga all'operatore. Uno per persona e per strada: un cambio nuovo sostituisce quello prima. Si salva
+// solo l'impronta del codice; la riga sparisce quando il cambio è fatto.
+export const cambioDiRecapito = pgTable(
+  "cambio_di_recapito",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "cascade" }),
+    canale: text("canale", { enum: ["email", "cellulare"] }).notNull(),
+    nuovo: text("nuovo").notNull(),
+    impronta: text("impronta").notNull(),
+    scadeIl: timestamp("scade_il", { withTimezone: true }).notNull(),
+    tentativi: integer("tentativi").notNull().default(0),
+    // Partito dal foglio di «Riapri l'accesso»: alla fine riapre.
+    riapre: boolean("riapre").notNull().default(false),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [
+    uniqueIndex("cambio_di_recapito_account_canale_unico").on(t.accountId, t.canale),
+    indice("cambio_di_recapito", t.daLavoroId),
+  ],
+);
