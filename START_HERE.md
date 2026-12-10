@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 1.5 delle fondamenta, «Guardiano, quaderno e «cosa vedi»»
 
-**Prossima sessione.** Fatta il 10/12/2026 la **sessione 1.4d** («Il telefono rubato di Marta»), l'ultima dell'accesso: «Ferma l'accesso» e «Riapri l'accesso» con i fogli, il blocco dopo 10 codici sbagliati, il cambio di email e cellulare al banco, la storia 3 nel browser e il passo 8 della storia 1 riacceso; in «Oggi» il campo provvisorio «Trova una persona» e la pagina della persona nella forma più piccola (tua decisione del 10/12/2026). Proposta PROPOSTA_DA_SCRIVERE, **senza unione automatica**, perché tocca regole d'accesso già finite e cambia i controlli (STATUS.md, primo punto di ripresa). **Prima, a cura dell'utente:** guardare la proposta e unirla; aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
+**Prossima sessione.** Fatta il 10/12/2026 la **sessione 1.4d** («Il telefono rubato di Marta»), l'ultima dell'accesso: «Ferma l'accesso» e «Riapri l'accesso» con i fogli, il blocco dopo 10 codici sbagliati, il cambio di email e cellulare al banco, la storia 3 nel browser e il passo 8 della storia 1 riacceso; in «Oggi» il campo provvisorio «Trova una persona» e la pagina della persona nella forma più piccola (tua decisione del 10/12/2026). Proposta [av3rgfx/EEcard3#116](https://github.com/av3rgfx/EEcard3/pull/116), **senza unione automatica**, perché tocca regole d'accesso già finite e cambia i controlli (STATUS.md, primo punto di ripresa). **Prima, a cura dell'utente:** guardare la proposta e unirla; aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione).
 
 Messaggio:
 
