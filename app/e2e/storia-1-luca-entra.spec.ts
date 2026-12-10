@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import pg from "pg";
-import { apriLaPersona, chiediIlCodice, saraEntra } from "./aiuto.ts";
+import { chiediIlCodice, saraEntra } from "./aiuto.ts";
 
 // Storia 1 di docs/storie-di-prova.md, nel browser, sull'app costruita (build-prova) e su Via dei Tigli 14.
 // I codici si leggono nella pagina della prova, dove arrivano i messaggi del finto servizio.
@@ -173,11 +173,17 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
   });
 
   test("passo 8: Sara richiama Luca e riapre; Luca entra con un codice nuovo", async ({ browser }) => {
-    // Sara, al computer del banco, trova Luca: «Fermo da solo», con quando.
+    // Sara, al computer del banco, trova Luca in «Oggi», fra i fermi da soli, e apre la sua pagina: «Fermo da solo»,
+    // con quando.
     const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
     const sara = await banco.newPage();
     await saraEntra(sara, banco);
-    await apriLaPersona(sara, "Benassi", "Luca Benassi");
+    const fermi = sara.getByRole("region", { name: "Fermi da soli" });
+    const luca = fermi.getByRole("link", { name: /^Luca Benassi 10 codici sbagliati di fila · oggi alle \d{2}:\d{2}$/ });
+    await expect(luca).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await luca.click();
+    await expect(sara.getByRole("heading", { level: 1, name: "Luca Benassi" })).toBeVisible();
     const carta = sara.getByRole("region", { name: "Accesso" });
     await expect(carta.getByText("Fermo da solo")).toBeVisible();
     await expect(carta.getByText(/^10 codici sbagliati di fila · oggi alle \d{2}:\d{2}$/)).toBeVisible();

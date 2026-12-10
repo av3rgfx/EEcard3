@@ -11,11 +11,12 @@ import { account, accountDiLavoro, agenzia, casa, inquilino, locazione, persona,
 // Il giorno delle storie di prova: i rapporti «di oggi» si leggono a questa data.
 export const OGGI = "2026-12-15";
 
-const ID_AGENZIA = "00000000-0000-4000-8000-000000000001";
-const ID_TIGLI = "00000000-0000-4000-8000-000000000101";
-const ID_SAN_VITALE = "00000000-0000-4000-8000-000000000102";
-const ID_LOCAZIONE_FINITA = "00000000-0000-4000-8000-000000000201";
-const ID_LOCAZIONE_IN_CORSO = "00000000-0000-4000-8000-000000000202";
+// Le radici e le locazioni, per le prove dei permessi (tests/guardiano.test.ts).
+export const ID_AGENZIA = "00000000-0000-4000-8000-000000000001";
+export const ID_TIGLI = "00000000-0000-4000-8000-000000000101";
+export const ID_SAN_VITALE = "00000000-0000-4000-8000-000000000102";
+export const ID_LOCAZIONE_FINITA = "00000000-0000-4000-8000-000000000201";
+export const ID_LOCAZIONE_IN_CORSO = "00000000-0000-4000-8000-000000000202";
 
 export type Tipo =
   | "proprietario"

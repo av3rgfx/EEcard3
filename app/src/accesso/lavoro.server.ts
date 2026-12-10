@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { redirect } from "react-router";
 import type { Database } from "../db.server.ts";
@@ -188,7 +188,8 @@ export async function entraConLaPasskey(accesso: Accesso, richiesta: Request, ri
 
 // Chi è entrato nello spazio di lavoro, letto a ogni richiesta. La sessione finisce dopo un'ora senza uso (controllata
 // qui, con una sola istruzione che guarda e aggiorna insieme) o 12 ore dopo l'entrata (decisa quando nasce).
-// Con uso: false controlla senza far ripartire l'ora (le richieste che la pagina fa da sola).
+// Con uso: false controlla senza far ripartire l'ora (le richieste che la pagina fa da sola). Un account fermo non è
+// dentro, come per i clienti (src/accesso/sessione.server.ts).
 export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso = true } = {}): Promise<Lavoro> {
   const { auth, db } = accesso;
   const letta = await auth.api.getSession({ headers: richiesta.headers });
@@ -210,6 +211,7 @@ export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso 
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${letta.user.id})`,
     })
     .from(accountDiLavoro)
+    .innerJoin(account, and(eq(account.accountDiLavoroId, accountDiLavoro.id), eq(account.id, letta.user.id), isNull(account.fermatoIl)))
     .where(eq(accountDiLavoro.id, letta.user.accountDiLavoroId));
   return chi ? { esito: "dentro", accountId: letta.user.id, ...chi } : { esito: "fuori" };
 }
@@ -280,8 +282,8 @@ async function avvisa(db: Database, accountId: string, tipo: AvvisoDiLavoro, ric
 const fuoriDa = (chi: { esito: "scaduta" | "fuori" }): Fuori =>
   chi.esito === "scaduta" ? { esito: "scaduta" } : { esito: "non-permesso" };
 
-export async function richiediLavoro(accesso: Accesso, richiesta: Request) {
-  const chi = await lavoroEntrato(accesso, richiesta);
+export async function richiediLavoro(accesso: Accesso, richiesta: Request, { uso = true } = {}) {
+  const chi = await lavoroEntrato(accesso, richiesta, { uso });
   if (chi.esito === "dentro") return chi;
   const uscita = chi.esito === "scaduta" ? "&uscita=1" : "";
   throw redirect(`/lavoro/entra?torna=${encodeURIComponent(paginaDellaRichiesta(richiesta))}${uscita}`);

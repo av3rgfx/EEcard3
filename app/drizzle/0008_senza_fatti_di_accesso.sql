@@ -1,0 +1,2 @@
+DROP TABLE "fatto_di_accesso" CASCADE;--> statement-breakpoint
+CREATE INDEX "limite_di_accesso_fermo_il_indice" ON "limite_di_accesso" USING btree ("fermo_il") WHERE "limite_di_accesso"."fermo_il" is not null;

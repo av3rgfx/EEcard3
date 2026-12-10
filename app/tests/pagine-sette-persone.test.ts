@@ -1,0 +1,293 @@
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { creaAutenticatore } from "../prova/autenticatore";
+import { pagineDa, type Pagina } from "../prova/guardiano-pagine";
+import { caricaViaDeiTigli, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
+import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
+import { chiediCodice, entra } from "../src/accesso/entrata.server";
+import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
+import { applicaMigrazioni } from "../src/db.server";
+import { messaggiFinti } from "../src/messaggi.server";
+import { databaseVuoto } from "./aiuto";
+
+// La seconda rete del guardiano (ARCHITECTURE.md, «Dati e permessi», «Guardiano»): ogni pagina aperta come ognuna
+// delle 7 persone di Via dei Tigli 14, come nessuno e come l'operatrice di un'altra agenzia, con i dati inventati.
+// Le risposte attese sono scritte a mano. Una pagina nuova senza la sua riga fa diventare rosso il controllo.
+// Il giorno è quello delle storie di prova: solo l'orologio di JavaScript, il database tiene il suo.
+
+const ORIGINE = "http://localhost:5173";
+const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
+const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
+const ID_CHE_NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
+
+type Esito = "pagina" | "entra" | "entra al lavoro" | "non trovata" | "altrove";
+const P = "pagina" as const;
+const E = "entra" as const;
+const EL = "entra al lavoro" as const;
+const NT = "non trovata" as const;
+const A = "altrove" as const;
+
+const CHI = [
+  "nessuno",
+  "proprietario",
+  "coproprietario",
+  "inquilino",
+  "coinquilino",
+  "ex inquilino",
+  "proprietario di un'altra casa",
+  "operatore",
+  "operatrice di un'altra agenzia",
+] as const;
+type Chi = (typeof CHI)[number];
+
+const persona = (tipo: Tipo) => {
+  const trovata = PERSONE.find((p) => p.tipo === tipo);
+  if (!trovata) throw new Error(`manca ${tipo}`);
+  return trovata;
+};
+const MARTA = persona("proprietario").id;
+
+// Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola.
+const ATTESI: Record<string, [string, Esito[]][]> = {
+  "/": [],
+  "/entra": [["/entra", [P, A, A, A, A, A, A, P, P]]],
+  "/casa": [["/casa", [E, P, P, P, P, P, P, E, E]]],
+  "/cosa-vedi": [["/cosa-vedi", [E, P, P, P, P, P, P, E, E]]],
+  "/cosa-vedi/:casa": [
+    [`/cosa-vedi/${ID_TIGLI}`, [E, P, P, P, P, P, NT, E, E]],
+    [`/cosa-vedi/${ID_SAN_VITALE}`, [E, NT, NT, NT, NT, NT, P, E, E]],
+    [`/cosa-vedi/${ID_CHE_NON_ESISTE}`, [E, NT, NT, NT, NT, NT, NT, E, E]],
+    ["/cosa-vedi/1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E]],
+  ],
+  "/lavoro": [["/lavoro", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/entra": [["/lavoro/entra", [P, P, P, P, P, P, P, A, A]]],
+  "/lavoro/passkey": [["/lavoro/passkey", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/cosa-vedi": [["/lavoro/cosa-vedi", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/persone": [["/lavoro/persone?cerca=Ferri", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/persone/:persona": [
+    [`/lavoro/persone/${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+  ],
+  "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P]]],
+};
+
+type Modulo = {
+  loader?: (argomenti: { request: Request; params: Record<string, string>; context: unknown }) => unknown;
+  action?: (argomenti: { request: Request; params: Record<string, string>; context: unknown }) => unknown;
+};
+
+let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+let accesso: Accesso;
+let pagine: Pagina[];
+const moduli = new Map<string, Modulo>();
+const cookie = new Map<Chi, string>();
+
+const richiesta = (dove: string, chi: Chi, modulo?: Record<string, string>) =>
+  new Request(`${ORIGINE}${dove}`, {
+    method: modulo ? "POST" : "GET",
+    headers: { cookie: cookie.get(chi) ?? "", origin: ORIGINE, "user-agent": "Prova" },
+    body: modulo ? new URLSearchParams(modulo) : undefined,
+  });
+
+// I parametri dell'indirizzo, come li dà React Router: «/cosa-vedi/:casa» con «/cosa-vedi/123» dà { casa: "123" }.
+function parametri(percorso: string, indirizzo: string) {
+  const sagoma = percorso.split("/");
+  const parti = new URL(indirizzo, ORIGINE).pathname.split("/");
+  return Object.fromEntries(
+    sagoma.flatMap((pezzo, n) => (pezzo.startsWith(":") ? [[pezzo.slice(1), decodeURIComponent(parti[n] ?? "")]] : [])),
+  );
+}
+
+async function esitoDi(chiama: () => unknown): Promise<{ esito: Esito; dati: unknown }> {
+  try {
+    return { esito: "pagina", dati: await chiama() };
+  } catch (lanciato) {
+    if (!(lanciato instanceof Response)) throw lanciato;
+    if (lanciato.status === 404) return { esito: "non trovata", dati: null };
+    const verso = lanciato.headers.get("location") ?? "";
+    if (lanciato.status >= 300 && lanciato.status < 400) {
+      if (verso.startsWith("/lavoro/entra")) return { esito: "entra al lavoro", dati: verso };
+      if (verso.startsWith("/entra")) return { esito: "entra", dati: verso };
+      return { esito: "altrove", dati: verso };
+    }
+    throw new Error(`risposta ${String(lanciato.status)} non attesa`, { cause: lanciato });
+  }
+}
+
+async function cookieDelCliente(email: string) {
+  const domanda = new Request(`${ORIGINE}/entra`, { method: "POST", headers: { origin: ORIGINE, "user-agent": "Prova" } });
+  expect((await chiediCodice(accesso, domanda, email)).esito).toBe("inviato");
+  const codice = /\b(\d{6})\b/.exec(messaggiFinti().findLast((m) => m.a === email && m.tipo === "codice")?.testo ?? "")?.[1];
+  const esito = await entra(accesso, domanda, email, codice ?? "");
+  if (esito.esito !== "entrato") throw new Error(`${email}: ${esito.esito}`);
+  return esito.intestazioni.getSetCookie().map((c) => c.split(";")[0] ?? "").filter((c) => !c.endsWith("=")).join("; ");
+}
+
+async function cookieDiLavoro(email: string) {
+  const invito = await creaInvito(prova.db, email);
+  if (invito.esito !== "creato") throw new Error(`invito: ${invito.esito}`);
+  const barattolo = new Map<string, string>();
+  const ricevi = (intestazioni: Headers) => {
+    for (const riga of intestazioni.getSetCookie()) {
+      const [nome = "", ...valore] = (riga.split(";")[0] ?? "").split("=");
+      barattolo.set(nome, valore.join("="));
+    }
+  };
+  const domanda = () =>
+    new Request(`${ORIGINE}/lavoro/entra`, {
+      method: "POST",
+      headers: { origin: ORIGINE, cookie: [...barattolo].map(([n, v]) => `${n}=${v}`).join("; ") },
+    });
+  const aperto = await apriInvito(accesso, domanda(), invito.codice);
+  if (aperto.esito !== "valido") throw new Error(`invito: ${aperto.esito}`);
+  ricevi(aperto.intestazioni);
+  const creata = await creaPasskeyConInvito(accesso, domanda(), creaAutenticatore().crea(aperto.opzioni, ORIGINE));
+  if (creata.esito !== "creata") throw new Error(`passkey: ${creata.esito}`);
+  ricevi(creata.intestazioni);
+  return [...barattolo].filter(([nome]) => nome.includes("session_token")).map(([n, v]) => `${n}=${v}`).join("; ");
+}
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T09:00:00Z"));
+  prova = await databaseVuoto();
+  await applicaMigrazioni(prova.db);
+  await caricaViaDeiTigli(prova.db);
+  await prova.pool.query("insert into agenzia (id, nome) values ($1, 'Altra agenzia')", [ID_ALTRA_AGENZIA]);
+  await prova.pool.query("insert into account_di_lavoro (id, agenzia_id, nome, cognome) values ($1, $2, 'Paola', 'Neri')", [
+    ID_PAOLA,
+    ID_ALTRA_AGENZIA,
+  ]);
+  await prova.pool.query(
+    "insert into account (tipo, account_di_lavoro_id, email, email_verificata) values ('lavoro', $1, 'paola.neri@altra-esempio.it', true)",
+    [ID_PAOLA],
+  );
+  // Le pagine usano il collegamento unico del server (src/servizi.server.ts): qui, verso il database di questa prova.
+  process.env.DATABASE_URL = prova.url;
+  process.env.CONNETTO_PROVA = "1";
+  accesso = creaAccesso(prova.db);
+  pagine = pagineDa((await import("../src/routes")).default);
+  for (const { file } of pagine) moduli.set(file, (await import(`../src/${file}`)) as Modulo);
+
+  for (const tipo of CHI) {
+    if (tipo === "nessuno") continue;
+    if (tipo === "operatrice di un'altra agenzia") cookie.set(tipo, await cookieDiLavoro("paola.neri@altra-esempio.it"));
+    else if (tipo === "operatore") cookie.set(tipo, await cookieDiLavoro(persona(tipo).email));
+    else cookie.set(tipo, await cookieDelCliente(persona(tipo).email));
+  }
+}, 60_000);
+
+afterAll(async () => {
+  vi.useRealTimers();
+  await prova.chiudi();
+});
+
+describe("ogni pagina aperta come ognuna delle 7 persone", () => {
+  test("ogni pagina dell'elenco ha le sue righe qui", () => {
+    expect(pagine.map((p) => p.percorso).sort()).toEqual(Object.keys(ATTESI).sort());
+  });
+
+  const righe = Object.entries(ATTESI).flatMap(([percorso, indirizzi]) =>
+    indirizzi.map(([indirizzo, esiti]) => [percorso, indirizzo, esiti] as const),
+  );
+  test.each(righe)("%s: %s", async (percorso, indirizzo, esiti) => {
+    const pagina = pagine.find((p) => p.percorso === percorso);
+    const modulo = pagina && moduli.get(pagina.file);
+    if (!modulo?.loader) throw new Error(`${percorso} non ha dati da aprire`);
+    const loader = modulo.loader;
+    const visti: Record<string, Esito> = {};
+    const voluti: Record<string, Esito> = {};
+    for (const [n, chi] of CHI.entries()) {
+      voluti[chi] = esiti[n] ?? P;
+      visti[chi] = (
+        await esitoDi(() => loader({ request: richiesta(indirizzo, chi), params: parametri(percorso, indirizzo), context: {} }))
+      ).esito;
+    }
+    expect(visti).toEqual(voluti);
+  });
+
+  test("ognuno vede nell'elenco «Cosa vedi» solo le case con cui ha un rapporto", async () => {
+    const modulo = moduli.get(pagine.find((p) => p.percorso === "/cosa-vedi")?.file ?? "");
+    const attese: [Chi, string[]][] = [
+      ["proprietario", ["Via dei Tigli"]],
+      ["coproprietario", ["Via dei Tigli"]],
+      ["inquilino", ["Via dei Tigli"]],
+      ["coinquilino", ["Via dei Tigli"]],
+      ["ex inquilino", ["Via dei Tigli"]],
+      ["proprietario di un'altra casa", ["Via San Vitale"]],
+    ];
+    for (const [chi, vie] of attese) {
+      const testo = JSON.stringify(await modulo?.loader?.({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
+      for (const via of ["Via dei Tigli", "Via San Vitale"]) {
+        if (vie.includes(via)) expect(testo, chi).toContain(via);
+        else expect(testo, chi).not.toContain(via);
+      }
+    }
+  });
+
+  test("l'operatrice di un'altra agenzia non trova le persone di ƎE", async () => {
+    const modulo = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone")?.file ?? "");
+    const trovate = async (chi: Chi) =>
+      ((await modulo?.loader?.({ request: richiesta("/lavoro/persone?cerca=Ferri", chi), params: {}, context: {} })) as {
+        trovate: { nome: string }[];
+      }).trovate.map((t) => t.nome);
+    expect(await trovate("operatrice di un'altra agenzia")).toEqual([]);
+    expect(await trovate("operatore")).toEqual(["Marta Ferri"]);
+  });
+});
+
+describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", () => {
+  const fatti = async () => Number((await prova.pool.query<{ n: string }>("select count(*) as n from fatto")).rows[0]?.n);
+  const fermi = async () =>
+    Number((await prova.pool.query<{ n: string }>("select count(*) as n from account where fermato_il is not null")).rows[0]?.n);
+
+  test.each([
+    ["Giorgio, cliente di un'altra casa", "proprietario di un'altra casa" as const, "entra al lavoro" as const],
+    ["Luca, inquilino di Marta", "inquilino" as const, "entra al lavoro" as const],
+    ["nessuno", "nessuno" as const, "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, "non trovata" as const],
+  ])("%s non ferma l'accesso di Marta", async (_chi, chi, atteso) => {
+    const pagina = pagine.find((p) => p.percorso === "/lavoro/persone/:persona");
+    const action = moduli.get(pagina?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina della persona");
+    const prima = { fatti: await fatti(), fermi: await fermi() };
+    const modulo = { intento: "ferma", motivo: "altro", nota: "prova" };
+    const { esito } = await esitoDi(() =>
+      action({ request: richiesta(`/lavoro/persone/${MARTA}`, chi, modulo), params: { persona: MARTA }, context: {} }),
+    );
+    expect(esito).toBe(atteso);
+    expect({ fatti: await fatti(), fermi: await fermi() }).toEqual(prima);
+  });
+
+  test("Sara non esce dallo spazio di lavoro con l'«Esci» dei clienti, né Luca con quello di lavoro", async () => {
+    const casa = moduli.get(pagine.find((p) => p.percorso === "/casa")?.file ?? "")?.action;
+    const oggi = moduli.get(pagine.find((p) => p.percorso === "/lavoro")?.file ?? "")?.action;
+    const sessioni = async () => Number((await prova.pool.query<{ n: string }>("select count(*) as n from sessione")).rows[0]?.n);
+    const prima = await sessioni();
+    expect((await esitoDi(() => casa?.({ request: richiesta("/casa", "operatore", {}), params: {}, context: {} }))).esito).toBe(E);
+    expect((await esitoDi(() => oggi?.({ request: richiesta("/lavoro", "inquilino", {}), params: {}, context: {} }))).esito).toBe(EL);
+    expect(await sessioni()).toBe(prima);
+  });
+});
+
+describe("una persona ferma non vede niente, nemmeno con una sessione rimasta aperta", () => {
+  test("Luca fermato a mano nel database, con la sessione ancora lì: ogni pagina lo tratta come nessuno", async () => {
+    // «Ferma l'accesso» chiude le sessioni nella stessa transazione: qui si salta apposta, per provare che il guardiano
+    // guarda anche il fermo e non solo la sessione.
+    await prova.pool.query("update account set fermato_il = now() where persona_id = $1", [persona("inquilino").id]);
+    try {
+      for (const [percorso, indirizzi] of Object.entries(ATTESI)) {
+        const pagina = pagine.find((p) => p.percorso === percorso);
+        const loader = pagina && moduli.get(pagina.file)?.loader;
+        if (!loader) continue;
+        for (const [indirizzo, esiti] of indirizzi) {
+          const { esito } = await esitoDi(() =>
+            loader({ request: richiesta(indirizzo, "inquilino"), params: parametri(percorso, indirizzo), context: {} }),
+          );
+          expect(esito, indirizzo).toBe(esiti[0]);
+        }
+      }
+    } finally {
+      await prova.pool.query("update account set fermato_il = null where persona_id = $1", [persona("inquilino").id]);
+    }
+  });
+});

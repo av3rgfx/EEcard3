@@ -1,9 +1,8 @@
 import { Link, useLoaderData } from "react-router";
 import { cercaPersone } from "../accesso/banco.server.ts";
-import { richiediLavoro } from "../accesso/lavoro.server.ts";
 import { mostraRecapito } from "../accesso/recapiti.ts";
 import { CercaPersona } from "../componenti.tsx";
-import { accesso } from "../servizi.server.ts";
+import { lavoro } from "../guardiano/guardiano.server.ts";
 import type { Route } from "./+types/lavoro-persone";
 
 // I risultati di «Trova una persona», provvisoria fino alla ricerca dell'operatore del pezzo 2 (DESIGN.md, decisione
@@ -13,9 +12,9 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const chi = await richiediLavoro(accesso(), request);
+  const { chi, accesso } = await lavoro(request);
   const scritto = (new URL(request.url).searchParams.get("cerca") ?? "").slice(0, 100);
-  const trovate = await cercaPersone(accesso().db, chi, scritto);
+  const trovate = await cercaPersone(accesso.db, chi, scritto);
   return {
     scritto,
     corto: scritto.trim().length < 2,

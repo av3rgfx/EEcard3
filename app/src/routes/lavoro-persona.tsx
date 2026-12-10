@@ -13,7 +13,6 @@ import {
 import type { Canale, EsitoCodiceDelCambio, EsitoConfermaDelCambio } from "../accesso/banco.server.ts";
 import { confermaCambio, fermaLAccesso, mandaCodiceDelCambio, riapriLAccesso, schedaDiAccesso } from "../accesso/banco.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI, type Motivo } from "../accesso/motivi.ts";
-import { richiediLavoro } from "../accesso/lavoro.server.ts";
 import { copriRecapito, mostraRecapito } from "../accesso/recapiti.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { avvisoDelFermoDaEE, giornoEMese, quandoDaOggi } from "../accesso/testi.server.ts";
@@ -27,7 +26,7 @@ import {
   Riquadro,
   secondarioNelFoglio,
 } from "../componenti.tsx";
-import { accesso } from "../servizi.server.ts";
+import { lavoro, nonTrovata } from "../guardiano/guardiano.server.ts";
 import type { Route } from "./+types/lavoro-persona";
 
 // La pagina della persona per l'operatore, nella forma più piccola (DESIGN.md, decisione del 10/12/2026): solo la carta
@@ -79,10 +78,10 @@ function cosaDice(fatto: {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const chi = await richiediLavoro(accesso(), request);
+  const { chi, accesso } = await lavoro(request);
   const q = new URL(request.url).searchParams;
-  const scheda = await schedaDiAccesso(accesso().db, chi, params.persona, { conICambi: q.get("foglio") === "cambia" });
-  if (!scheda) throw new Response(null, { status: 404 });
+  const scheda = await schedaDiAccesso(accesso.db, chi, params.persona, { conICambi: q.get("foglio") === "cambia" });
+  if (!scheda) nonTrovata();
   const { stato } = scheda;
 
   // Quale foglio è aperto, solo se ha senso nello stato di adesso.
@@ -163,32 +162,31 @@ type Errore =
 
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
-  const chi = await richiediLavoro(accesso(), request);
+  const { chi, accesso } = await lavoro(request);
   const modulo = await request.formData();
   const campo = (nome: string) => {
     const valore = modulo.get(nome);
     return typeof valore === "string" ? valore : "";
   };
   const qui = `/lavoro/persone/${encodeURIComponent(params.persona)}`;
-  const nonTrovata = () => new Response(null, { status: 404 });
   const errore = (e: Errore) => data({ errore: e }, { status: 400 });
 
   switch (campo("intento")) {
     case "ferma": {
-      const esito = await fermaLAccesso(accesso(), chi, params.persona, {
+      const esito = await fermaLAccesso(accesso, chi, params.persona, {
         motivo: campo("motivo"),
         nota: campo("nota"),
       });
-      if (esito.esito === "non-trovata") throw nonTrovata();
+      if (esito.esito === "non-trovata") nonTrovata();
       if (esito.esito === "motivo-mancante" || esito.esito === "nota-mancante")
         return errore({ foglio: "ferma", esito: esito.esito });
       return redirect(`${qui}?fatto=fermato`);
     }
     case "riapri": {
-      const esito = await riapriLAccesso(accesso(), chi, params.persona, {
+      const esito = await riapriLAccesso(accesso, chi, params.persona, {
         ritrovato: campo("ritrovato") === "1",
       });
-      if (esito.esito === "non-trovata") throw nonTrovata();
+      if (esito.esito === "non-trovata") nonTrovata();
       if (esito.esito === "serve-la-scelta") return errore({ foglio: "riapri", esito: esito.esito });
       return redirect(esito.esito === "riaperto" ? `${qui}?fatto=riaperto` : qui);
     }
@@ -196,24 +194,24 @@ export async function action({ request, params }: Route.ActionArgs) {
       const canale = campo("canale");
       if (!eCanale(canale)) throw new Response(null, { status: 400 });
       const riapre = campo("riapre") === "1";
-      const esito = await mandaCodiceDelCambio(accesso(), chi, params.persona, {
+      const esito = await mandaCodiceDelCambio(accesso, chi, params.persona, {
         canale,
         scritto: campo("recapito"),
         documento: campo("documento") === "si",
         riapre,
       });
-      if (esito.esito === "non-trovata") throw nonTrovata();
+      if (esito.esito === "non-trovata") nonTrovata();
       if (esito.esito !== "partito") return errore({ foglio: "cambia", esito: esito.esito });
       return redirect(`${qui}?foglio=cambia&canale=${canale}${riapre ? "&riapre=1" : ""}`);
     }
     case "conferma-codice": {
       const canale = campo("canale");
       if (!eCanale(canale)) throw new Response(null, { status: 400 });
-      const esito = await confermaCambio(accesso(), chi, params.persona, {
+      const esito = await confermaCambio(accesso, chi, params.persona, {
         canale,
         codice: campo("codice"),
       });
-      if (esito.esito === "non-trovata") throw nonTrovata();
+      if (esito.esito === "non-trovata") nonTrovata();
       if (esito.esito === "sbagliato")
         return errore({
           foglio: "cambia",

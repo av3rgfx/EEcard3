@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Connetto non risponde</title>
+<!--
+  La pagina fissa che Scalingo mostra quando Connetto è ferma, bloccata o lenta (ARCHITECTURE.md, «Verifiche su
+  Scalingo»; docs/consegne-al-sito.md, 28/11/2026). Un file solo, senza niente da fuori: stile qui dentro, nessuno
+  script, nessun carattere scaricato (Manrope non c'è: si usa quello del telefono). I colori sono quelli di
+  src/tema.css, in chiaro e in scuro. «Riprova» ricarica lo stesso indirizzo, che è quello di Connetto.
+  Testo proposto nella sessione 1.5, da confermare (DESIGN.md, «Stati comuni»).
+-->
+<style>
+  :root { color-scheme: light dark; --fondo: #efedea; --carta: #ffffff; --testo: #1b1714; --secondario: #5d554e;
+    --rame: #97502a; --principale: #c4460f; --su-principale: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo: #0a0a0a; --carta: #1b1b1b; --testo: #f4f4f4; --secondario: #b3b3b3; --rame: #dba47e;
+      --principale: #ff7a45; --su-principale: #160800; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--testo); font: 450 1rem/1.5 ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { display: flex; flex-direction: column; justify-content: center; gap: 1.5rem; min-height: 100svh;
+    max-width: 28rem; margin: 0 auto; padding: 2.5rem 1.5rem; }
+  .occhiello { margin: 0; color: var(--rame); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; }
+  h1 { margin: 0; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.028em; line-height: 1.2; }
+  p { margin: 0; }
+  .secondario { color: var(--secondario); }
+  .riprova { display: block; min-height: 2.75rem; padding: 0.75rem 1.25rem; border-radius: 0.75rem;
+    background: var(--principale); color: var(--su-principale); font-weight: 650; text-align: center;
+    text-decoration: none; }
+  .riprova:focus-visible { outline: 3px solid var(--testo); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="occhiello">Connetto</p>
+  <h1>Connetto non risponde</h1>
+  <p>Non dipende da te, e i tuoi dati sono al sicuro.</p>
+  <p class="secondario">Riprova tra qualche minuto. Se ti serve subito pagare o un documento, chiama ƎE o passa in agenzia.</p>
+  <a class="riprova" href="">Riprova</a>
+</main>
+</body>
+</html>

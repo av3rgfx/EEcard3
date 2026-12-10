@@ -1,11 +1,11 @@
 import { startRegistration } from "@simplewebauthn/browser";
 import { useEffect, useState } from "react";
 import { data, Link, redirect, type ShouldRevalidateFunctionArgs, useFetcher, useLoaderData } from "react-router";
-import { aggiungiPasskey, opzioniPerAggiungere, percorsoDiLavoro, richiediLavoro, rispostaDelComputer } from "../accesso/lavoro.server.ts";
+import { aggiungiPasskey, opzioniPerAggiungere, percorsoDiLavoro, rispostaDelComputer } from "../accesso/lavoro.server.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { alle } from "../accesso/testi.server.ts";
 import { pulsantePrincipale, pulsanteSecondario, Riquadro } from "../componenti.tsx";
-import { accesso } from "../servizi.server.ts";
+import { lavoro } from "../guardiano/guardiano.server.ts";
 import type { Route } from "./+types/lavoro-passkey";
 
 // La seconda passkey (DESIGN.md, primo accesso dell'operatore): proposta subito dopo la prima e rimandabile; finché
@@ -15,7 +15,7 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const chi = await richiediLavoro(accesso(), request);
+  const { chi } = await lavoro(request);
   const indirizzo = new URL(request.url);
   const torna = percorsoDiLavoro(indirizzo.searchParams.get("torna"));
   if (chi.passkey >= 2) throw redirect(torna);
@@ -32,6 +32,8 @@ type Errore = { esito: "non-creata" } | { esito: "connessione"; alle: string };
 
 export async function action({ request }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
+  // Prima il guardiano, senza contare come uso: le opzioni si rinnovano da sole ogni 4 minuti.
+  const { accesso } = await lavoro(request, { uso: false });
   const modulo = await request.formData();
   const torna = percorsoDiLavoro(new URL(request.url).searchParams.get("torna"));
   // Fuori, o passata l'ora senza uso: all'entrata, e dopo di nuovo qui.
@@ -41,13 +43,13 @@ export async function action({ request }: Route.ActionArgs) {
     );
   switch (modulo.get("intento")) {
     case "opzioni": {
-      const esito = await opzioniPerAggiungere(accesso(), request);
+      const esito = await opzioniPerAggiungere(accesso, request);
       if (esito.esito === "non-permesso" || esito.esito === "scaduta") return fuori(esito.esito);
       if (esito.esito === "connessione") return data({ errore: { esito: "connessione", alle: alle(esito.alle) } satisfies Errore }, { status: 429 });
       return data({ opzioni: esito.opzioni }, { headers: esito.intestazioni });
     }
     case "aggiungi": {
-      const esito = await aggiungiPasskey(accesso(), request, rispostaDelComputer(modulo.get("risposta")));
+      const esito = await aggiungiPasskey(accesso, request, rispostaDelComputer(modulo.get("risposta")));
       if (esito.esito === "non-permesso" || esito.esito === "scaduta") return fuori(esito.esito);
       if (esito.esito === "connessione") return data({ errore: { esito: "connessione", alle: alle(esito.alle) } satisfies Errore }, { status: 429 });
       if (esito.esito !== "creata") return data({ errore: { esito: "non-creata" } satisfies Errore }, { status: 400 });

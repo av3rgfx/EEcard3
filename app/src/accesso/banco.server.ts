@@ -5,13 +5,14 @@ import {
   account,
   accountDiLavoro,
   cambioDiRecapito,
-  fattoDiAccesso,
+  fatto as quaderno,
   limiteDiAccesso,
   passkey,
   persona,
   sessione,
   verifica,
 } from "../db/schema.ts";
+import { filtroDellePersone, vociDelQuaderno, type ChiLavoro } from "../guardiano/guardiano.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI_DEL_FERMO, type Motivo } from "./motivi.ts";
@@ -24,10 +25,13 @@ import { avvisoDelCambio, avvisoDelFermoDaEE, testoDelCodiceDelCambio } from "./
 // L'accesso di una persona cliente, al banco (ARCHITECTURE.md, «Accesso», «Cambi», e «Richieste del collaboratore di
 // ƎE», «Ferma l'accesso»; DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate»; storia 3 in
 // docs/storie-di-prova.md): «Trova una persona», «Ferma l'accesso», «Riapri l'accesso» e il cambio di email e
-// cellulare. Ogni funzione riceve l'operatore già entrato (src/accesso/lavoro.server.ts) e trova la persona solo fra
-// i clienti della sua agenzia: è il permesso di queste pagine finché non arriva il guardiano (1.5).
+// cellulare. Ogni funzione riceve l'operatore già entrato dal guardiano e trova la persona solo dove il guardiano lo
+// lascia vedere: la voce «accesso» della persona (src/guardiano/tabella.ts), scritta come condizione dentro la stessa
+// richiesta che la legge (filtroDellePersone). I fatti vanno nel quaderno (tabella «fatto»), dal banco.
 
-export type Operatore = { accountId: string; accountDiLavoroId: string; agenziaId: string; nome: string; cognome: string };
+export type Operatore = Omit<ChiLavoro, "tipo" | "passkey">;
+const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId: operatore.agenziaId });
+const DAL_BANCO = { voce: "accesso", fonte: "banco" } as const;
 export type Canale = "email" | "cellulare";
 const eMotivo = (valore: string): valore is Motivo => (MOTIVI_DEL_FERMO as readonly string[]).includes(valore);
 
@@ -36,7 +40,7 @@ export const TENTATIVI_DEL_CAMBIO = 3;
 const RISULTATI = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// La persona cliente con il suo account, se è dell'agenzia di chi chiede.
+// La persona cliente con il suo account, se il guardiano la lascia vedere a chi chiede.
 async function clienteDellAgenzia(db: Database, operatore: Operatore, personaId: string) {
   if (!UUID.test(personaId)) return null;
   const [trovato] = await db
@@ -49,8 +53,8 @@ async function clienteDellAgenzia(db: Database, operatore: Operatore, personaId:
     })
     .from(persona)
     .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
-    .where(and(eq(persona.id, personaId), eq(persona.agenziaId, operatore.agenziaId)));
-  return trovato ?? null;
+    .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")));
+  return trovato ? { ...trovato, personaId } : null;
 }
 type ClienteAlBanco = NonNullable<Awaited<ReturnType<typeof clienteDellAgenzia>>>;
 
@@ -81,10 +85,34 @@ export async function cercaPersone(db: Database, operatore: Operatore, scritto: 
     .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
     // «= any(array(…))» legge le persone trovate dalla chiave, una per una: con «in (…)» PostgreSQL preferisce leggere
     // tutte le persone dell'agenzia e confrontarle con l'elenco.
-    .where(and(eq(persona.agenziaId, operatore.agenziaId), sql`${persona.id} = any(array(${scelte}))`))
+    .where(and(filtroDellePersone(comeChi(operatore), "accesso"), sql`${persona.id} = any(array(${scelte}))`))
     .orderBy(asc(persona.cognome), asc(persona.nome), asc(persona.id))
     .limit(RISULTATI);
   return trovate.map((t) => ({ ...t, email: emailVera(t.email) }));
+}
+
+// --- «Oggi»: le entrate ferme da sole (10 codici sbagliati di fila) delle persone che l'operatore vede, dalla più
+// recente; non quelle di un accesso fermato da ƎE, che ha già il suo stato. Al massimo 10, con quante sono in tutto.
+export type FermoDaSolo = { personaId: string; nome: string; cognome: string; il: Date; errori: number };
+
+export async function entrateFermeDaSole(db: Database, operatore: Operatore): Promise<{ fermi: FermoDaSolo[]; quanti: number }> {
+  const righe = await db
+    .select({
+      personaId: persona.id,
+      nome: persona.nome,
+      cognome: persona.cognome,
+      il: sql<Date>`${limiteDiAccesso.fermoIl}`.mapWith(limiteDiAccesso.fermoIl),
+      errori: limiteDiAccesso.erroriDiFila,
+      quanti: sql<number>`count(*) over ()`.mapWith(Number),
+    })
+    .from(limiteDiAccesso)
+    .innerJoin(account, and(eq(account.id, limiteDiAccesso.accountId), eq(account.tipo, "cliente"), isNull(account.fermatoIl)))
+    .innerJoin(persona, eq(persona.id, account.personaId))
+    .where(and(sql`${limiteDiAccesso.fermoIl} is not null`, filtroDellePersone(comeChi(operatore), "accesso")))
+    .orderBy(desc(limiteDiAccesso.fermoIl), asc(persona.id))
+    .limit(RISULTATI);
+  const fermi = righe.map((r) => ({ personaId: r.personaId, nome: r.nome, cognome: r.cognome, il: r.il, errori: r.errori }));
+  return { fermi, quanti: righe[0]?.quanti ?? 0 };
 }
 
 // --- La carta «Accesso» e «Modifiche» della pagina della persona.
@@ -139,26 +167,27 @@ export async function schedaDiAccesso(
     .from(persona)
     .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
     .leftJoin(limiteDiAccesso, eq(limiteDiAccesso.accountId, account.id))
-    .where(and(eq(persona.id, personaId), eq(persona.agenziaId, operatore.agenziaId)));
+    .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")));
   if (!chi) return null;
 
   const modifiche: Fatto[] = (
     await db
       .select({
-        tipo: fattoDiAccesso.tipo,
-        il: fattoDiAccesso.il,
+        tipo: quaderno.tipo,
+        il: quaderno.il,
         nome: accountDiLavoro.nome,
         cognome: accountDiLavoro.cognome,
-        motivo: fattoDiAccesso.motivo,
-        nota: fattoDiAccesso.nota,
-        canale: fattoDiAccesso.canale,
-        prima: fattoDiAccesso.prima,
-        passkeyCancellate: fattoDiAccesso.passkeyCancellate,
+        motivo: quaderno.motivo,
+        nota: quaderno.nota,
+        canale: quaderno.canale,
+        prima: quaderno.prima,
+        passkeyCancellate: quaderno.passkeyCancellate,
       })
-      .from(fattoDiAccesso)
-      .innerJoin(accountDiLavoro, eq(accountDiLavoro.id, fattoDiAccesso.daLavoroId))
-      .where(eq(fattoDiAccesso.accountId, chi.accountId))
-      .orderBy(desc(fattoDiAccesso.il), desc(fattoDiAccesso.id))
+      .from(quaderno)
+      .innerJoin(accountDiLavoro, eq(accountDiLavoro.id, quaderno.daLavoroId))
+      // Il quaderno della persona, solo per le voci che il guardiano lascia leggere a chi chiede.
+      .where(and(eq(quaderno.personaId, personaId), inArray(sql`${quaderno.voce}`, vociDelQuaderno(comeChi(operatore)))))
+      .orderBy(desc(quaderno.il), desc(quaderno.id))
   ).map(({ nome, cognome, ...fatto }) => ({ ...fatto, da: `${nome} ${cognome}` }));
 
   const cambi = !conICambi
@@ -253,8 +282,9 @@ export async function fermaLAccesso(
       .where(and(eq(account.id, chi.accountId), isNull(account.fermatoIl)))
       .returning({ il: account.fermatoIl });
     if (!fermato?.il) return null;
-    await tx.insert(fattoDiAccesso).values({
-      accountId: chi.accountId,
+    await tx.insert(quaderno).values({
+      ...DAL_BANCO,
+      personaId: chi.personaId,
       tipo: "fermato",
       motivo,
       nota: riga,
@@ -280,7 +310,12 @@ export type EsitoRiapri =
 
 type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-async function riapriDentro(tx: Transazione, accountId: string, operatore: Operatore, ritrovato: boolean): Promise<EsitoRiapri> {
+async function riapriDentro(
+  tx: Transazione,
+  { accountId, personaId }: { accountId: string; personaId: string },
+  operatore: Operatore,
+  ritrovato: boolean,
+): Promise<EsitoRiapri> {
   // La riga dell'account resta bloccata fino alla fine: due riaperture insieme si mettono in fila.
   const [stato] = await tx
     .select({ fermatoIl: account.fermatoIl, fermoDaSolo: limiteDiAccesso.fermoIl })
@@ -294,10 +329,10 @@ async function riapriDentro(tx: Transazione, accountId: string, operatore: Opera
   let cancellate: number | null = null;
   if (stato.fermatoIl) {
     const [ultimo] = await tx
-      .select({ motivo: fattoDiAccesso.motivo })
-      .from(fattoDiAccesso)
-      .where(and(eq(fattoDiAccesso.accountId, accountId), eq(fattoDiAccesso.tipo, "fermato")))
-      .orderBy(desc(fattoDiAccesso.il), desc(fattoDiAccesso.id))
+      .select({ motivo: quaderno.motivo })
+      .from(quaderno)
+      .where(and(eq(quaderno.personaId, personaId), eq(quaderno.voce, "accesso"), eq(quaderno.tipo, "fermato")))
+      .orderBy(desc(quaderno.il), desc(quaderno.id))
       .limit(1);
     motivo = ultimo?.motivo && ultimo.motivo !== "fermo-da-solo" ? ultimo.motivo : "altro";
     if (motivo === "perso-o-rubato" && !ritrovato) return { esito: "serve-la-scelta" };
@@ -311,8 +346,9 @@ async function riapriDentro(tx: Transazione, accountId: string, operatore: Opera
     .update(limiteDiAccesso)
     .set({ erroriDiFila: 0, pausaFinoAl: null, fermoIl: null, codiciChiesti: sql`'{}'` })
     .where(eq(limiteDiAccesso.accountId, accountId));
-  await tx.insert(fattoDiAccesso).values({
-    accountId,
+  await tx.insert(quaderno).values({
+    ...DAL_BANCO,
+    personaId,
     tipo: "riaperto",
     motivo,
     passkeyCancellate: cancellate,
@@ -329,7 +365,7 @@ export async function riapriLAccesso(
 ): Promise<EsitoRiapri> {
   const chi = await clienteDellAgenzia(db, operatore, personaId);
   if (!chi) return { esito: "non-trovata" };
-  return db.transaction((tx) => riapriDentro(tx, chi.accountId, operatore, ritrovato));
+  return db.transaction((tx) => riapriDentro(tx, chi, operatore, ritrovato));
 }
 
 // --- Cambio di email e cellulare al banco: il documento spuntato, un codice al recapito nuovo che la persona legge
@@ -491,8 +527,9 @@ export async function confermaCambio(
             : { cellulare: tentato.nuovo, cellulareVerificato: true, aggiornatoIl: sql`now()` },
         )
         .where(eq(account.id, chi.accountId));
-      await tx.insert(fattoDiAccesso).values({
-        accountId: chi.accountId,
+      await tx.insert(quaderno).values({
+        ...DAL_BANCO,
+        personaId: chi.personaId,
         tipo: "recapito-cambiato",
         canale,
         prima,
@@ -509,7 +546,7 @@ export async function confermaCambio(
         .update(limiteDiAccesso)
         .set({ codiceScadeIl: null, tentativiSulCodice: 0, canale: null })
         .where(eq(limiteDiAccesso.accountId, chi.accountId));
-      const riaperto = tentato.riapre ? (await riapriDentro(tx, chi.accountId, operatore, true)).esito === "riaperto" : false;
+      const riaperto = tentato.riapre ? (await riapriDentro(tx, chi, operatore, true)).esito === "riaperto" : false;
       return { prima, riaperto };
     });
   } catch (errore) {

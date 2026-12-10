@@ -51,9 +51,9 @@ const accountDi = async (personaId: string) =>
 const sessioniDi = async (personaId: string) => quanti("sessione where account_id = $1", [await accountDi(personaId)]);
 const fattiDi = async (personaId: string) =>
   righe<Record<string, unknown>>(
-    `select tipo, motivo, nota, canale, prima, dopo, passkey_cancellate, da_lavoro_id from fatto_di_accesso
-     where account_id = $1 order by il, id`,
-    [await accountDi(personaId)],
+    `select tipo, motivo, nota, canale, prima, dopo, passkey_cancellate, da_lavoro_id from fatto
+     where persona_id = $1 and voce = 'accesso' order by il, id`,
+    [personaId],
   );
 
 const richiesta = (programma = ANDROID) =>
@@ -629,8 +629,8 @@ describe("cambio di email e cellulare al banco", () => {
 describe("i fatti dell'accesso non si cambiano", () => {
   test("il database rifiuta di modificare o cancellare un fatto", async () => {
     await fermaLAccesso(accesso, sara, ID_MARTA, { motivo: "chiesto" });
-    await expect(prova.pool.query("update fatto_di_accesso set motivo = 'altro'")).rejects.toThrow(/non si cambiano/);
-    await expect(prova.pool.query("delete from fatto_di_accesso")).rejects.toThrow(/non si cambiano/);
+    await expect(prova.pool.query("update fatto set motivo = 'altro'")).rejects.toThrow(/quaderno/);
+    await expect(prova.pool.query("delete from fatto")).rejects.toThrow(/quaderno/);
   });
 
   test("«Modifiche»: i fatti dell'accesso dal più recente, con chi e quando", async () => {

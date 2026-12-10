@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
+import type { Route } from "./+types/root";
 import tema from "./tema.css?url";
 
 export function links() {
@@ -29,4 +30,39 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export default function App() {
   return <Outlet />;
+}
+
+// Gli stati comuni (DESIGN.md, «Accesso, tessera e situazioni comuni», «Stati comuni»; proposta della 1.5 da
+// confermare): una pagina che non c'è o che non è di chi chiede dice «non trovata», senza dire quale dei due; un errore
+// dice la causa senza gergo, che i dati sono al sicuro, e «Riprova». «Chiama ƎE» diventa un pulsante quando ci sarà il
+// numero. Mai il messaggio tecnico dell'errore: resta nel registro del server.
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // «Riprova» riapre lo stesso indirizzo, sempre dentro Connetto: mai «//altro-sito» da un indirizzo scritto apposta.
+  const { pathname, search } = useLocation();
+  // Una richiesta che Connetto rifiuta (4xx) non è un guasto: si dice «non trovata» anche lì.
+  const nonTrovata = isRouteErrorResponse(error) && error.status < 500;
+  const lavoro = pathname.startsWith("/lavoro");
+  return (
+    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
+      <p className="text-occhiello uppercase tracking-wide text-rame">{lavoro ? "ƎE · spazio di lavoro" : "Connetto"}</p>
+      <h1 className="text-titolo">{nonTrovata ? "Pagina non trovata" : "Connetto non risponde"}</h1>
+      <p className="text-base text-testo-secondario">
+        {nonTrovata
+          ? "Questo indirizzo non porta a niente che puoi aprire. Riparti dalla pagina iniziale."
+          : "Non dipende da te, e i tuoi dati sono al sicuro. Riprova tra qualche minuto; se ti serve subito pagare o un documento, chiama ƎE o passa in agenzia."}
+      </p>
+      {nonTrovata ? (
+        <a href={lavoro ? "/lavoro" : "/"} className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
+          {lavoro ? "Oggi" : "Pagina iniziale"}
+        </a>
+      ) : (
+        <a
+          href={pathname.replace(/^\/+/, "/") + search}
+          className="min-h-11 w-full rounded-interno bg-principale px-5 py-3 text-center text-base font-forte text-su-principale"
+        >
+          Riprova
+        </a>
+      )}
+    </main>
+  );
 }
