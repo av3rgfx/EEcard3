@@ -180,8 +180,52 @@ export const sessione = pgTable(
     programma: text("programma"),
     creataIl: creatoIl("creata_il"),
     aggiornataIl: creatoIl("aggiornata_il"),
+    // L'ultima pagina chiesta con questa sessione: l'account di lavoro esce dopo un'ora senza uso (src/accesso/lavoro.server.ts).
+    ultimoUso: creatoIl("ultimo_uso"),
   },
   (t) => [indice("sessione", t.accountId)],
+);
+
+// Le passkey (plugin della libreria): per entrare le usa solo l'account di lavoro; quelle facoltative dei clienti
+// arriveranno con il profilo. L'identificativo della credenziale è unico:
+// due passkey con lo stesso identificativo non si salvano.
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "cascade" }),
+    // Da cosa è stata creata, in parole semplici («Chrome su Windows»), per riconoscerla quando si toglie.
+    nome: text("nome"),
+    chiavePubblica: text("chiave_pubblica").notNull(),
+    idCredenziale: text("id_credenziale").notNull(),
+    // Il contatore delle entrate del dispositivo arriva fino a 2^32 - 1: oltre «integer».
+    contatore: bigint("contatore", { mode: "number" }).notNull(),
+    tipoDispositivo: text("tipo_dispositivo").notNull(),
+    salvataAltrove: boolean("salvata_altrove").notNull(),
+    trasporti: text("trasporti"),
+    aaguid: text("aaguid"),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [indice("passkey", t.accountId), uniqueIndex("passkey_id_credenziale_unico").on(t.idCredenziale)],
+);
+
+// L'invito per la prima passkey di un account di lavoro (o per un dispositivo nuovo): lo crea chi mantiene con un
+// comando, vale un'ora e una volta. Si salva solo l'impronta del codice; si consuma quando la passkey è creata.
+export const invito = pgTable(
+  "invito",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "cascade" }),
+    impronta: text("impronta").notNull(),
+    scadeIl: timestamp("scade_il", { withTimezone: true }).notNull(),
+    usatoIl: timestamp("usato_il", { withTimezone: true }),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [indice("invito", t.accountId), uniqueIndex("invito_impronta_unica").on(t.impronta)],
 );
 
 // Per la libreria: password e accessi da altri servizi. Resta vuota (niente password né OAuth, «Accesso»).

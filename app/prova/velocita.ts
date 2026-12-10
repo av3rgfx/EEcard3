@@ -8,7 +8,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // oltre 1 secondo. Alzare un tetto in tetti-velocita.json è una modifica ai controlli: aspetta l'utente.
 
 // «cliente»: la pagina si misura con un cliente entrato (il controllo entra prima con il codice, come Luca).
-export type Tetto = { richieste: number; riferimentoMs: number; cliente?: boolean };
+// «lavoro»: con un operatore entrato (il controllo crea prima la sua passkey da un invito, come Sara).
+export type Tetto = { richieste: number; riferimentoMs: number; cliente?: boolean; lavoro?: boolean };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
 // Ogni tabella conta come grande, così una tabella nuova è controllata da sé (canoni, ricevute…). Restano fuori solo

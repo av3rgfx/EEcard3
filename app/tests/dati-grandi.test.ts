@@ -81,10 +81,10 @@ describe("dati grandi nel database", () => {
     await caricaDatiGrandi(prova.db, dati);
     const secondi = (performance.now() - inizio) / 1000;
     console.info(`Dati grandi caricati in ${secondi.toFixed(1)} s`);
-    const conta = await prova.pool.query<{ case: string; persone: string; inquilini: string; account: string; sessioni: string }>(
+    const conta = await prova.pool.query<{ case: string; persone: string; inquilini: string; account: string; sessioni: string; passkey: string }>(
       `select (select count(*) from casa) as case, (select count(*) from persona) as persone,
               (select count(*) from inquilino) as inquilini, (select count(*) from account) as account,
-              (select count(*) from sessione) as sessioni`,
+              (select count(*) from sessione) as sessioni, (select count(*) from passkey) as passkey`,
     );
     expect(conta.rows[0]).toEqual({
       case: String(dati.case.length),
@@ -92,6 +92,9 @@ describe("dati grandi nel database", () => {
       inquilini: String(dati.inquilini.length),
       account: String(dati.account.length),
       sessioni: String(dati.sessioni.length),
+      passkey: String(dati.passkey.length),
     });
+    // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
+    expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
   }, 60_000);
 });

@@ -1,5 +1,5 @@
 import type { Database } from "../src/db.server.ts";
-import { account, agenzia, casa, inquilino, locazione, persona, proprieta, sessione } from "../src/db/schema.ts";
+import { account, agenzia, casa, inquilino, locazione, passkey, persona, proprieta, sessione } from "../src/db/schema.ts";
 import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
@@ -14,6 +14,7 @@ export type DatiGrandi = {
   persone: Riga<typeof persona>[];
   account: Riga<typeof account>[];
   sessioni: Riga<typeof sessione>[];
+  passkey: Riga<typeof passkey>[];
   proprieta: (Riga<typeof proprieta> & { al: string | null })[];
   locazioni: (Riga<typeof locazione> & { al: string | null })[];
   inquilini: (Riga<typeof inquilino> & { al: string | null })[];
@@ -75,6 +76,7 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     case: [],
     persone: [],
     account: [],
+    passkey: [],
     sessioni: [],
     proprieta: [],
     locazioni: [],
@@ -148,6 +150,21 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     const scade = oggi + c.intero(-30, 30);
     dati.sessioni.push({ id: c.id(), accountId: a.id, token: c.id(), scadeIl: new Date(scade * GIORNO) });
   }
+  // Le passkey facoltative dei clienti (decise il 30/10/2026, «Passkey dei clienti»): una ogni tre account, così la
+  // tabella non è quasi vuota e PostgreSQL la legge come quando saranno tante. Chiavi inventate, non usabili.
+  dati.account.forEach((a, n) => {
+    if (n % 3 !== 0) return;
+    dati.passkey.push({
+      id: c.id(),
+      accountId: a.id,
+      nome: "Safari su iPhone",
+      chiavePubblica: c.id(),
+      idCredenziale: c.id(),
+      contatore: 0,
+      tipoDispositivo: "multiDevice",
+      salvataAltrove: true,
+    });
+  });
   return dati;
 }
 
@@ -164,6 +181,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.persone, (b) => tx.insert(persona).values(b));
     await aBlocchi(dati.account, (b) => tx.insert(account).values(b));
     await aBlocchi(dati.sessioni, (b) => tx.insert(sessione).values(b));
+    await aBlocchi(dati.passkey, (b) => tx.insert(passkey).values(b));
     await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));
     await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));

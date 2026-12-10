@@ -2,15 +2,18 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 import { findInvalidTrustedProxies, getIPFromHeader } from "@better-auth/core/utils/ip";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { passkey as pluginPasskey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { emailOTP, phoneNumber } from "better-auth/plugins";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
-import { account, credenziale, limiteRichieste, sessione, verifica } from "../db/schema.ts";
+import { account, credenziale, limiteRichieste, passkey, sessione, verifica } from "../db/schema.ts";
 import { invia } from "../messaggi.server.ts";
-import { FRENO_RICHIESTE, FRENO_TENTATIVI, inviaAvvisoPerSms } from "./limiti.server.ts";
-import { avvisoDiAccesso } from "./testi.server.ts";
+import { consumaInvito, invitoValido } from "./inviti.server.ts";
+import { FRENO_INVITI, FRENO_RICHIESTE, FRENO_TENTATIVI, inviaAvvisoPerSms } from "./limiti.server.ts";
+import { segreto } from "./segreto.server.ts";
+import { avvisoDiAccesso, daCosa, giornoBreve } from "./testi.server.ts";
 import { eSegnaposto } from "./recapiti.ts";
 
 // Better Auth 1.7.29 (ARCHITECTURE.md, «Accesso»; esiti del pezzo 0). Le regole nostre stanno sopra la libreria:
@@ -20,14 +23,9 @@ import { eSegnaposto } from "./recapiti.ts";
 export const MINUTI_DEL_CODICE = 10;
 export const TENTATIVI_PER_CODICE = 3;
 export const GIORNI_DELLA_SESSIONE = 30;
-
-function segreto() {
-  const valore = process.env.BETTER_AUTH_SECRET;
-  if (!valore || valore.length < 32) {
-    throw new Error("BETTER_AUTH_SECRET non è impostata o è più corta di 32 caratteri");
-  }
-  return valore;
-}
+// Account di lavoro: la sessione dura al massimo 12 ore dall'entrata; l'ora senza uso la controlla
+// src/accesso/lavoro.server.ts.
+export const ORE_DELLA_SESSIONE_DI_LAVORO = 12;
 
 // Il codice parte solo se l'indirizzo è di un account da cliente, verificato al banco.
 export type Cliente = { id: string; email: string; cellulare: string | null; cellulareVerificato: boolean };
@@ -70,7 +68,61 @@ export function leggiProxyFidati() {
     .filter(Boolean);
 }
 
-export function creaAccesso(db: Database, { proxyFidati = leggiProxyFidati() }: { proxyFidati?: string[] } = {}) {
+// L'indirizzo pubblico di Connetto (CONNETTO_INDIRIZZO, per esempio https://connetto.esempio): le passkey sono legate
+// al suo nome, e il browser le usa solo lì. Nell'ambiente di prova è http://localhost con la porta: le passkey non
+// accettano un indirizzo numerico come 127.0.0.1. Quello vero si fissa nella 1.6.
+export function leggiIndirizzo(scritto = process.env.CONNETTO_INDIRIZZO) {
+  let indirizzo: URL;
+  try {
+    indirizzo = new URL(scritto ?? "");
+  } catch {
+    throw new Error("CONNETTO_INDIRIZZO non è impostata o non è un indirizzo, per esempio https://connetto.esempio");
+  }
+  if (!["https:", "http:"].includes(indirizzo.protocol) || indirizzo.pathname !== "/" || indirizzo.search) {
+    throw new Error("CONNETTO_INDIRIZZO deve essere solo l'indirizzo del sito, senza percorso");
+  }
+  return indirizzo;
+}
+
+// Le passkey passano dalla libreria solo dentro le richieste di src/accesso/lavoro.server.ts, che dicono qui perché
+// chiamano: «invito» (la prima passkey, o un dispositivo nuovo), «dentro» (una passkey in più, con la sessione di
+// lavoro), «lavoro» (l'entrata nello spazio di lavoro). Fuori da quelle richieste nessuna passkey nasce né apre.
+export type Cerimonia = {
+  via: "invito" | "dentro" | "lavoro";
+  invitoUsato?: string;
+  accountId?: string;
+  invitoNonValido?: boolean;
+};
+export const cerimonia = new AsyncLocalStorage<Cerimonia>();
+
+// La verifica dell'utente (impronta, viso o PIN) la controlliamo noi, anche se la libreria la chiede già: senza, la
+// passkey è solo un oggetto in mano a chiunque (ARCHITECTURE.md, «Account di lavoro»).
+export function controllaVerificaDellUtente(verificato: boolean) {
+  if (!verificato) throw new APIError("FORBIDDEN", { message: "Serve la verifica dell'utente" });
+}
+
+const nonPermesso = () => new APIError("FORBIDDEN", { message: "Accesso non permesso" });
+
+// Il registro della libreria: solo la parte fissa del suo messaggio e il tipo dell'errore, con il codice di PostgreSQL
+// se c'è. Mai i valori: un errore del database porterebbe con sé la query con il token della sessione, l'email, il
+// codice e l'indirizzo (ARCHITECTURE.md, «Registri»).
+export function registroDellaLibreria(livello: "debug" | "info" | "warn" | "error", messaggio: string, ...altro: unknown[]) {
+  const fisso = messaggio.split(/[:"`]/)[0]?.trim().slice(0, 120) ?? "";
+  const tipi = altro
+    .filter((parte): parte is Error => parte instanceof Error)
+    .map((errore) => {
+      const codice = (errore.cause as { code?: unknown } | undefined)?.code;
+      return typeof codice === "string" && /^[0-9A-Z]{5}$/.test(codice) ? `${errore.name} ${codice}` : errore.name;
+    });
+  const riga = `[Better Auth] ${fisso}${tipi.length > 0 ? ` (${tipi.join(", ")})` : ""}`;
+  if (livello === "error") console.error(riga);
+  else if (livello === "warn") console.warn(riga);
+}
+
+export function creaAccesso(
+  db: Database,
+  { proxyFidati = leggiProxyFidati(), indirizzo = leggiIndirizzo() }: { proxyFidati?: string[]; indirizzo?: URL } = {},
+) {
   if (findInvalidTrustedProxies(proxyFidati).length > 0) {
     throw new Error("CONNETTO_PROXY_FIDATI: uno degli indirizzi dei proxy non è un indirizzo né una rete");
   }
@@ -84,7 +136,11 @@ export function creaAccesso(db: Database, { proxyFidati = leggiProxyFidati() }: 
     appName: "Connetto",
     secret: segreto(),
     telemetry: { enabled: false },
-    database: drizzleAdapter(db, { provider: "pg", schema: { account, sessione, credenziale, verifica, limiteRichieste } }),
+    logger: { log: registroDellaLibreria },
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: { account, sessione, credenziale, verifica, limiteRichieste, passkey },
+    }),
     user: {
       modelName: "account",
       fields: {
@@ -159,19 +215,23 @@ export function creaAccesso(db: Database, { proxyFidati = leggiProxyFidati() }: 
         "/sign-in/email-otp": freno(FRENO_TENTATIVI),
         "/phone-number/verify": freno(FRENO_TENTATIVI),
         "/sign-out": freno({ window: 60, max: 60 }),
+        "/passkey/generate-register-options": freno(FRENO_INVITI),
+        "/passkey/verify-registration": freno(FRENO_TENTATIVI),
+        "/passkey/generate-authenticate-options": freno(FRENO_TENTATIVI),
+        "/passkey/verify-authentication": freno(FRENO_TENTATIVI),
       },
     },
     databaseHooks: {
       session: {
         create: {
-          // Il punto unico dove si rifiuta una sessione: l'account di lavoro entra solo con la passkey (1.4c).
-          // Qui arriverà anche «Ferma l'accesso» (1.4d).
+          // Il punto unico dove si rifiuta una sessione: l'account di lavoro entra solo con la passkey, e la sua
+          // sessione dura al massimo 12 ore. Qui arriverà anche «Ferma l'accesso» (1.4d).
           async before(nuova, ctx) {
             const [chi] = await db.select({ tipo: account.tipo }).from(account).where(eq(account.id, nuova.userId));
-            if (!chi) throw new APIError("FORBIDDEN", { message: "Accesso non permesso" });
-            if (chi.tipo === "lavoro" && !ctx?.path.startsWith("/passkey/")) {
-              throw new APIError("FORBIDDEN", { message: "Accesso non permesso" });
-            }
+            if (!chi) throw nonPermesso();
+            if (chi.tipo !== "lavoro") return;
+            if (!ctx?.path.startsWith("/passkey/")) throw nonPermesso();
+            return { data: { expiresAt: new Date(Date.now() + ORE_DELLA_SESSIONE_DI_LAVORO * 60 * 60 * 1000) } };
           },
           // Avviso al cliente dopo ogni accesso: all'email se c'è, altrimenti per SMS. Un avviso che non parte
           // non annulla l'accesso; nel registro solo il tipo dell'errore.
@@ -196,6 +256,70 @@ export function creaAccesso(db: Database, { proxyFidati = leggiProxyFidati() }: 
       },
     },
     plugins: [
+      pluginPasskey({
+        rpID: indirizzo.hostname,
+        rpName: "Connetto",
+        origin: indirizzo.origin,
+        authenticatorSelection: { userVerification: "required", residentKey: "required" },
+        advanced: { webAuthnChallengeCookie: "passkey_sfida" },
+        schema: {
+          passkey: {
+            modelName: "passkey",
+            fields: {
+              name: "nome",
+              publicKey: "chiavePubblica",
+              userId: "accountId",
+              credentialID: "idCredenziale",
+              counter: "contatore",
+              deviceType: "tipoDispositivo",
+              backedUp: "salvataAltrove",
+              transports: "trasporti",
+              createdAt: "creataIl",
+            },
+          },
+        },
+        registration: {
+          // Senza sessione, la passkey nasce solo da un invito valido: l'account è quello dell'invito, mai un altro.
+          requireSession: false,
+          async resolveUser({ context }) {
+            const invito = cerimonia.getStore()?.via === "invito" && context ? await invitoValido(db, context) : null;
+            if (!invito) throw new APIError("BAD_REQUEST", { message: "Invito non valido" });
+            return { id: invito.accountId, name: invito.email, displayName: `${invito.nome} ${invito.cognome}` };
+          },
+          async afterVerification({ ctx, verification, user, context }) {
+            const stato = cerimonia.getStore();
+            controllaVerificaDellUtente(verification.registrationInfo?.userVerified === true);
+            const [chi] = await db.select({ tipo: account.tipo }).from(account).where(eq(account.id, user.id));
+            if (!stato || stato.via === "lavoro" || chi?.tipo !== "lavoro") throw nonPermesso();
+            if (stato.via === "invito") {
+              // L'invito si consuma qui, dopo le verifiche della libreria e prima di salvare la passkey.
+              const usato = context ? await consumaInvito(db, context, user.id) : null;
+              if (!usato) {
+                stato.invitoNonValido = true;
+                throw new APIError("BAD_REQUEST", { message: "Invito non valido" });
+              }
+              stato.invitoUsato = usato;
+            } else if (context) {
+              throw nonPermesso();
+            }
+            stato.accountId = user.id;
+            const programma = ctx.request?.headers.get("user-agent") ?? "";
+            return { name: `${daCosa(programma)}, ${giornoBreve(new Date())}` };
+          },
+        },
+        authentication: {
+          async afterVerification({ verification, clientData }) {
+            controllaVerificaDellUtente(verification.authenticationInfo.userVerified);
+            // Lo spazio di lavoro si apre solo con la passkey di un account di lavoro.
+            const [chi] = await db
+              .select({ tipo: account.tipo })
+              .from(passkey)
+              .innerJoin(account, eq(account.id, passkey.accountId))
+              .where(eq(passkey.idCredenziale, clientData.id));
+            if (cerimonia.getStore()?.via !== "lavoro" || chi?.tipo !== "lavoro") throw nonPermesso();
+          },
+        },
+      }),
       emailOTP({
         otpLength: 6,
         expiresIn: MINUTI_DEL_CODICE * 60,

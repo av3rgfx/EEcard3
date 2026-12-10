@@ -18,12 +18,20 @@ export async function clienteEntrato(richiesta: Request): Promise<Cliente | null
   return chi ? { accountId: letta.user.id, personaId: letta.user.personaId, ...chi } : null;
 }
 
+// La pagina di una richiesta, per tornarci dopo l'accesso. Navigando senza ricaricare, React Router chiede i dati della
+// pagina a «/pagina.data» (con «_routes» per dire quali): si torna alla pagina, non ai suoi dati.
+export function paginaDellaRichiesta(richiesta: Request) {
+  const indirizzo = new URL(richiesta.url);
+  const percorso = indirizzo.pathname.endsWith("/_.data") ? indirizzo.pathname.slice(0, -"_.data".length) : indirizzo.pathname.replace(/\.data$/, "");
+  indirizzo.searchParams.delete("_routes");
+  return percorso + (indirizzo.searchParams.size > 0 ? `?${indirizzo.searchParams.toString()}` : "");
+}
+
 // Senza sessione si va all'accesso, che dopo il codice riporta alla pagina di prima.
 export async function richiediCliente(richiesta: Request): Promise<Cliente> {
   const cliente = await clienteEntrato(richiesta);
   if (cliente) return cliente;
-  const { pathname, search } = new URL(richiesta.url);
-  throw redirect(`/entra?torna=${encodeURIComponent(pathname + search)}`);
+  throw redirect(`/entra?torna=${encodeURIComponent(paginaDellaRichiesta(richiesta))}`);
 }
 
 // Solo percorsi di Connetto: niente indirizzi di altri siti nel «torna». Mai di nuovo l'accesso: chi è già dentro

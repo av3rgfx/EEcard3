@@ -4,6 +4,8 @@ const giorno = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekd
 const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" });
 
 export const quando = (il: Date) => `${giorno.format(il)} alle ${ora.format(il)}`;
+const breve = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "short", year: "numeric" });
+export const giornoBreve = (il: Date) => breve.format(il);
 
 export function testoDelCodice(codice: string) {
   const avvertenza = "Non darlo a nessuno, nemmeno a chi dice di essere di ƎE.";
@@ -72,3 +74,44 @@ export function avvisoDelTettoSms(tetto: number) {
 // L'ora delle frasi dei limiti, «alle 10:57»: arrotondata al minuto dopo, così a quell'ora si può davvero.
 const oraDelleFrasi = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "numeric", minute: "2-digit" });
 export const alle = (il: Date) => oraDelleFrasi.format(new Date(Math.ceil(il.getTime() / 60_000) * 60_000));
+
+// Account di lavoro: gli avvisi all'operatore e a chi mantiene quando si usa un invito o si aggiunge o toglie una
+// passkey (ARCHITECTURE.md, «Accesso», «Avvisi»). Mai il codice dell'invito.
+export type AvvisoDiLavoro = "invito-usato" | "passkey-aggiunta" | "passkey-tolta";
+
+const togliLaPasskey = (chi: string) =>
+  `Se non te lo aspettavi, chiama ${chi} al numero dell'agenzia e togli la passkey: «npm run lavoro -- passkey <email>» ` +
+  "le elenca, «npm run lavoro -- togli <email> <numero>» la toglie.";
+
+export function avvisoDiLavoro(
+  tipo: AvvisoDiLavoro,
+  { chi, il, programma = "", passkey = "" }: { chi: string; il: Date; programma?: string; passkey?: string },
+) {
+  const daDove = `${quando(il)}, da ${daCosa(programma)}`;
+  const nonSeiTu = "Se sei tu, non serve fare nulla. Non sei tu? Avvisa subito chi gestisce Connetto, di persona o al numero dell'agenzia.";
+  switch (tipo) {
+    case "invito-usato":
+      return {
+        oggetto: "Nuova passkey per entrare in Connetto",
+        operatore: `Con il tuo invito è stata creata una passkey per entrare in Connetto: ${daDove}.\n${nonSeiTu}`,
+        manutenzione:
+          `${chi} ha usato l'invito e ha creato una passkey: ${daDove}.\n` +
+          togliLaPasskey(chi),
+      };
+    case "passkey-aggiunta":
+      return {
+        oggetto: "Passkey aggiunta al tuo account di Connetto",
+        operatore: `Al tuo account di Connetto è stata aggiunta una passkey: ${daDove}.\n${nonSeiTu}`,
+        manutenzione:
+          `${chi} ha aggiunto una passkey: ${daDove}.\n` +
+          togliLaPasskey(chi),
+      };
+    case "passkey-tolta":
+      return {
+        oggetto: "Passkey tolta dal tuo account di Connetto",
+        operatore: `Dal tuo account di Connetto è stata tolta la passkey «${passkey}»: ${quando(il)}. Con quella non si entra più.\n` +
+          "Se non te lo aspettavi, avvisa subito chi gestisce Connetto, di persona o al numero dell'agenzia.",
+        manutenzione: `È stata tolta la passkey «${passkey}» di ${chi}: ${quando(il)}.`,
+      };
+  }
+}

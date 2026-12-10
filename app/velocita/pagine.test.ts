@@ -1,6 +1,9 @@
 import { createRequestHandler, type ServerBuild } from "react-router";
 import { afterAll, describe, expect, test } from "vitest";
+import { creaAutenticatore } from "../prova/autenticatore";
 import { giudica, misura, TETTI } from "../prova/velocita";
+import { creaAccesso } from "../src/accesso/auth.server";
+import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
 import { creaDatabase } from "../src/db.server";
 import { messaggiFinti } from "../src/messaggi.server";
 
@@ -8,7 +11,7 @@ import { messaggiFinti } from "../src/messaggi.server";
 // La risposta del server si misura dentro il processo, senza rete: dalla richiesta all'ultima riga della pagina.
 const build = (await import(new URL("../build/server/index.js", import.meta.url).href)) as ServerBuild;
 const rispondi = createRequestHandler(build, "production");
-const { pool, chiudi } = creaDatabase(process.env.DATABASE_URL);
+const { db, pool, chiudi } = creaDatabase(process.env.DATABASE_URL);
 const QUI = "http://127.0.0.1";
 
 // Entra come un cliente dei dati grandi, dalla pagina d'accesso e con il codice del finto servizio dei messaggi.
@@ -38,6 +41,45 @@ async function cookieDiUnCliente() {
   return dentro.filter((c) => !c.endsWith("=")).join("; ");
 }
 
+// Entra come un operatore inventato, aggiunto ai dati grandi se manca: un invito, la passkey dall'autenticatore finto
+// (prova/autenticatore.ts), con le stesse funzioni che usa la pagina d'entrata. Ogni giro riparte da una passkey sola.
+const OPERATORE = "velocita@ee-esempio.it";
+async function cookieDiLavoro() {
+  await pool.query(
+    `with nuovo as (
+       insert into account_di_lavoro (id, agenzia_id, nome, cognome)
+       select '00000000-0000-4000-8000-0000000009ff', id, 'Prova', 'Velocità' from agenzia order by id limit 1
+       on conflict (id) do nothing returning id)
+     insert into account (tipo, account_di_lavoro_id, email, email_verificata)
+     select 'lavoro', id, $1, true from nuovo on conflict do nothing`,
+    [OPERATORE],
+  );
+  await pool.query("delete from passkey where account_id = (select id from account where email = $1)", [OPERATORE]);
+  const invito = await creaInvito(db, OPERATORE);
+  expect(invito.esito).toBe("creato");
+  const accesso = creaAccesso(db);
+  const cookie = new Map<string, string>();
+  const ricevi = (intestazioni: Headers) => {
+    for (const riga of intestazioni.getSetCookie()) {
+      const [nome = "", ...valore] = (riga.split(";")[0] ?? "").split("=");
+      cookie.set(nome, valore.join("="));
+    }
+  };
+  const richiesta = () =>
+    new Request(`${QUI}/lavoro/entra`, {
+      method: "POST",
+      headers: { origin: QUI, cookie: [...cookie].map(([n, v]) => `${n}=${v}`).join("; ") },
+    });
+  const aperto = await apriInvito(accesso, richiesta(), invito.esito === "creato" ? invito.codice : "");
+  if (aperto.esito !== "valido") throw new Error(`invito: ${aperto.esito}`);
+  ricevi(aperto.intestazioni);
+  const indirizzo = process.env.CONNETTO_INDIRIZZO ?? "";
+  const creata = await creaPasskeyConInvito(accesso, richiesta(), creaAutenticatore().crea(aperto.opzioni, indirizzo));
+  if (creata.esito !== "creata") throw new Error(`passkey: ${creata.esito}`);
+  ricevi(creata.intestazioni);
+  return [...cookie].filter(([nome]) => nome.includes("session_token")).map(([n, v]) => `${n}=${v}`).join("; ");
+}
+
 describe("velocità delle pagine sui dati grandi", () => {
   afterAll(chiudi);
 
@@ -47,7 +89,9 @@ describe("velocità delle pagine sui dati grandi", () => {
   });
 
   test.each(Object.entries(TETTI))("%s resta nei suoi tetti", async (percorso, tetto) => {
-    const cookie = tetto.cliente ? await cookieDiUnCliente() : "";
+    let cookie = "";
+    if (tetto.cliente) cookie = await cookieDiUnCliente();
+    if (tetto.lavoro) cookie = await cookieDiLavoro();
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(new Request(`${QUI}${percorso}`, { headers: { cookie } }));
       expect(risposta.status).toBe(200);
