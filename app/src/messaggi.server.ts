@@ -5,7 +5,17 @@
 export type Messaggio = {
   canale: "email" | "sms";
   a: string;
-  tipo: "codice" | "avviso-accesso" | "accesso-fermo" | "tetto-sms" | "invito-usato" | "passkey-aggiunta" | "passkey-tolta";
+  tipo:
+    | "codice"
+    | "avviso-accesso"
+    | "accesso-fermo"
+    | "tetto-sms"
+    | "invito-usato"
+    | "passkey-aggiunta"
+    | "passkey-tolta"
+    | "accesso-fermato"
+    | "codice-cambio"
+    | "recapito-cambiato";
   oggetto?: string;
   testo: string;
 };

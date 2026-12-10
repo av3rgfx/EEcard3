@@ -1,0 +1,94 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
+import pg from "pg";
+
+// Aiuti comuni delle storie nel browser che arrivano dopo la 1.4c. Dati inventati di Via dei Tigli 14; i messaggi
+// arrivano al finto servizio e si leggono nella pagina della prova.
+export const SARA = "sara.bianchi@ee-esempio.it";
+const COMANDO = fileURLToPath(new URL("../comandi/lavoro.ts", import.meta.url));
+
+export async function database<T>(fai: (client: pg.Client) => Promise<T>) {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    return await fai(client);
+  } finally {
+    await client.end();
+  }
+}
+
+export async function senzaErroriDiAccessibilita(pagina: Page) {
+  const esito = await new AxeBuilder({ page: pagina })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(esito.violations).toEqual([]);
+}
+
+// L'ultimo messaggio di quel tipo arrivato a quell'indirizzo («a» com'è salvato: +39… per i cellulari).
+export async function ultimoMessaggio(pagina: Page, a: string, tipo: string) {
+  await pagina.goto("/prova/codici");
+  const riga = pagina.locator(`li[data-a="${a}"][data-tipo="${tipo}"]`).first();
+  await expect(riga).toBeVisible();
+  return (await riga.textContent()) ?? "";
+}
+
+export async function ultimoCodice(pagina: Page, a: string, tipo = "codice") {
+  const codice = /\b(\d{6})\b/.exec(await ultimoMessaggio(pagina, a, tipo))?.[1];
+  if (!codice) throw new Error(`nessun codice arrivato a ${a}`);
+  return codice;
+}
+
+// Chiede il codice dalla pagina dei clienti e aspetta la risposta: solo dopo il codice è arrivato.
+export async function chiediIlCodice(pagina: Page, scritto: string) {
+  await pagina.getByLabel("Email o numero di cellulare").fill(scritto);
+  await pagina.getByRole("button", { name: "Chiedi il codice" }).click();
+  await expect(pagina.getByText(/^Il codice di 6 cifre parte verso/)).toBeVisible();
+}
+
+// Sara entra nello spazio di lavoro sul computer del banco: un invito nuovo dal comando di chi gestisce Connetto e la
+// passkey con il PIN, nell'autenticatore virtuale di Chromium (come nella storia 2, che ne prova ogni passo).
+export async function saraEntra(pagina: Page, contesto: BrowserContext) {
+  await database(async (db) => {
+    for (const tabella of ["passkey", "invito", "sessione"]) {
+      await db.query(`delete from ${tabella} where account_id in (select id from account where email = $1)`, [SARA]);
+    }
+  });
+  const uscita = execFileSync(
+    process.execPath,
+    ["--disable-warning=ExperimentalWarning", COMANDO, "--prova", "invito", SARA],
+    { encoding: "utf8" },
+  );
+  const invito = /: ([A-Z0-9]{4}-[A-Z0-9]{4})$/m.exec(uscita)?.[1];
+  if (!invito) throw new Error(`il comando non ha dato un invito: ${uscita}`);
+  const cdp = await contesto.newCDPSession(pagina);
+  await cdp.send("WebAuthn.enable", { enableUI: false });
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  await pagina.goto("/lavoro/entra");
+  await pagina.getByRole("button", { name: "Primo accesso o dispositivo nuovo? Scrivi il codice d'invito" }).click();
+  await pagina.getByLabel("Codice d'invito").fill(invito);
+  await pagina.getByRole("button", { name: "Continua" }).click();
+  await pagina.getByRole("button", { name: "Crea la passkey" }).click();
+  await expect(pagina.getByRole("heading", { level: 1, name: "La passkey è pronta" })).toBeVisible();
+  await pagina.getByRole("link", { name: "Più tardi" }).click();
+  await expect(pagina.getByRole("heading", { level: 1, name: "Oggi" })).toBeVisible();
+}
+
+// Da «Oggi», «Trova una persona» fino alla sua pagina.
+export async function apriLaPersona(pagina: Page, cerca: string, nome: string) {
+  await pagina.goto("/lavoro");
+  await pagina.getByRole("searchbox", { name: "Trova una persona" }).fill(cerca);
+  await pagina.getByRole("button", { name: "Cerca" }).click();
+  await pagina.getByRole("link", { name: new RegExp(`^${nome}`) }).click();
+  await expect(pagina.getByRole("heading", { level: 1, name: nome })).toBeVisible();
+}

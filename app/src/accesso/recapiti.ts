@@ -26,5 +26,16 @@ export function mostraRecapito(recapito: Recapito): string {
   return italiano ? italiano.slice(1).join(" ") : recapito.cellulare;
 }
 
+// Il recapito coperto, per gli avvisi e per «Modifiche» (DESIGN.md, cambio di email e cellulare al banco):
+// «347 •••• 182», «m•••@esempio.it». Si riconosce senza poterlo usare.
+export function copriRecapito(scritto: string): string {
+  if (scritto.includes("@")) {
+    const [nome = "", dominio = ""] = scritto.split("@");
+    return `${nome.slice(0, 1)}•••@${dominio}`;
+  }
+  const cifre = mostraRecapito({ tipo: "cellulare", cellulare: scritto }).replace(/\D/g, "");
+  return `${cifre.slice(0, 3)} •••• ${cifre.slice(-3)}`;
+}
+
 // Chi ha solo il cellulare ha un'email segnaposto: il dominio .invalid non riceve mai niente (RFC 2606).
 export const eSegnaposto = (email: string) => email.endsWith(".invalid");

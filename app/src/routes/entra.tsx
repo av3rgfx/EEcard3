@@ -3,7 +3,7 @@ import { chiediCodice, entra, type EsitoChiedi, type EsitoEntra } from "../acces
 import { leggiRecapito, mostraRecapito } from "../accesso/recapiti.ts";
 import { cancellaCookie, ERA_DENTRO, leggiCookie, PASSO, scriviCookie } from "../accesso/cookie.server.ts";
 import { clienteEntrato, percorsoSicuro, stessaOrigine } from "../accesso/sessione.server.ts";
-import { alle } from "../accesso/testi.server.ts";
+import { alle, giornoEMese } from "../accesso/testi.server.ts";
 import { campoDiTesto, pulsantePrincipale, pulsanteTesto, Riquadro } from "../componenti.tsx";
 import { accesso } from "../servizi.server.ts";
 import type { Route } from "./+types/entra";
@@ -60,7 +60,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 // Quello che la pagina mostra sotto il pulsante: le ore già scritte come le legge la persona («10:57»).
 type ConOra<T> = T extends { alle: Date } ? Omit<T, "alle"> & { alle: string } : T;
 type Errore =
-  | ConOra<Exclude<EsitoEntra, { esito: "entrato" }>>
+  | ConOra<Exclude<EsitoEntra, { esito: "entrato" } | { esito: "fermato" }>>
+  | { esito: "fermato"; il: string }
   | ConOra<Exclude<EsitoChiedi, { esito: "inviato" } | { esito: "non-valido" }>>
   | { esito: "recapito-non-valido"; scritto: string };
 
@@ -97,6 +98,13 @@ export async function action({ request }: Route.ActionArgs) {
     }
     case "entra": {
       const esito = await entra(accesso(), request, campo("recapito"), campo("codice"));
+      // Accesso fermato da ƎE: il passo del codice finisce qui, e la pagina lo dice con il giorno (messaggio 8).
+      if (esito.esito === "fermato") {
+        return data<{ errore: Errore }>(
+          { errore: { esito: "fermato", il: giornoEMese(esito.il) } },
+          { status: 403, headers: { "set-cookie": cancellaCookie(request, PASSO) } },
+        );
+      }
       if (esito.esito !== "entrato") return data<{ errore: Errore }>({ errore: perLaPagina(esito) }, { status: 400 });
       const intestazioni = esito.intestazioni;
       intestazioni.append("set-cookie", cancellaCookie(request, PASSO));
@@ -137,6 +145,8 @@ function testoDellErrore(errore: Errore): string {
       return `Troppi codici sbagliati di fila. Per sicurezza puoi riprovare alle ${errore.alle}.`;
     case "fermo":
       return FERMO;
+    case "fermato":
+      return `L'ha fermato ƎE il ${errore.il}. Per riaprirlo chiama ƎE o passa in agenzia.`;
     case "troppi-codici":
       return `Hai già chiesto 3 codici. Puoi chiederne un altro alle ${errore.alle}. Intanto guarda l'ultimo messaggio arrivato, anche fra la posta indesiderata.`;
     case "troppi-oggi":
@@ -161,6 +171,17 @@ export default function Entra() {
   // Pausa: «Entra» spento fino all'ora scritta. Entrata ferma: niente campo né «Entra», la riapre ƎE.
   const pausa = errore?.esito === "pausa" ? errore : null;
   const fermo = errore?.esito === "fermo";
+
+  // Accesso fermato da ƎE, dopo il codice giusto: una pagina a sé, senza il motivo (DESIGN.md, messaggio 8).
+  if (errore?.esito === "fermato") {
+    return (
+      <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
+        <p className="text-occhiello uppercase tracking-wide text-rame">Connetto</p>
+        <h1 className="text-titolo">Il tuo accesso è fermo</h1>
+        <p className="text-base">{testoDellErrore(errore)}</p>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">

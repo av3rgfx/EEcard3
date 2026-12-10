@@ -11,5 +11,7 @@ export default [
   route("lavoro", "routes/lavoro.tsx"),
   route("lavoro/entra", "routes/lavoro-entra.tsx"),
   route("lavoro/passkey", "routes/lavoro-passkey.tsx"),
+  route("lavoro/persone", "routes/lavoro-persone.tsx"),
+  route("lavoro/persone/:persona", "routes/lavoro-persona.tsx"),
   ...pagineDellaProva,
 ] satisfies RouteConfig;

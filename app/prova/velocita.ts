@@ -97,5 +97,7 @@ const percorsi = (voci: RouteConfigEntry[], sopra = ""): string[] =>
     return [...(voce.index ? [qui || "/"] : voce.path ? [qui] : []), ...percorsi(voce.children ?? [], qui)];
   });
 
-// Ogni pagina nasce con il suo tetto: una pagina senza tetto fa diventare rosso il controllo.
-export const pagineSenzaTetto = (pagine: RouteConfigEntry[]) => percorsi(pagine).filter((p) => !(p in TETTI));
+// Ogni pagina nasce con il suo tetto: una pagina senza tetto fa diventare rosso il controllo. Una pagina di ricerca si
+// misura con una ricerca vera, scritta nell'indirizzo del suo tetto («/lavoro/persone?cerca=Colombo»).
+const coperte = new Set(Object.keys(TETTI).map((percorso) => percorso.split("?")[0]));
+export const pagineSenzaTetto = (pagine: RouteConfigEntry[]) => percorsi(pagine).filter((p) => !coperte.has(p));

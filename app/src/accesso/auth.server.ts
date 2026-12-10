@@ -102,6 +102,9 @@ export function controllaVerificaDellUtente(verificato: boolean) {
 }
 
 const nonPermesso = () => new APIError("FORBIDDEN", { message: "Accesso non permesso" });
+// «Ferma l'accesso» (1.4d): il codice d'errore con cui la libreria risponde quando la sessione è rifiutata perché ƎE ha
+// fermato l'accesso. La pagina dei clienti lo mostra solo dopo il codice giusto (DESIGN.md, messaggio 8).
+export const ACCESSO_FERMO = "ACCESSO_FERMO";
 
 // Il registro della libreria: solo la parte fissa del suo messaggio e il tipo dell'errore, con il codice di PostgreSQL
 // se c'è. Mai i valori: un errore del database porterebbe con sé la query con il token della sessione, l'email, il
@@ -137,6 +140,9 @@ export function creaAccesso(
     secret: segreto(),
     telemetry: { enabled: false },
     logger: { log: registroDellaLibreria },
+    // Gli errori che non sono della libreria escono dal suo gestore invece di finire nel registro con i valori: li
+    // prende src/accesso/entrata.server.ts (chiamaLaLibreria).
+    onAPIError: { throw: true },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: { account, sessione, credenziale, verifica, limiteRichieste, passkey },
@@ -224,11 +230,16 @@ export function creaAccesso(
     databaseHooks: {
       session: {
         create: {
-          // Il punto unico dove si rifiuta una sessione: l'account di lavoro entra solo con la passkey, e la sua
-          // sessione dura al massimo 12 ore. Qui arriverà anche «Ferma l'accesso» (1.4d).
+          // Il punto unico dove si rifiuta una sessione: con l'accesso fermato da ƎE non entra nessuno, da nessuna
+          // strada (codice, passkey); l'account di lavoro entra solo con la passkey, e la sua sessione dura al
+          // massimo 12 ore. Se «Ferma» arriva proprio adesso, lo ferma il database (migrazione 0005).
           async before(nuova, ctx) {
-            const [chi] = await db.select({ tipo: account.tipo }).from(account).where(eq(account.id, nuova.userId));
+            const [chi] = await db
+              .select({ tipo: account.tipo, fermatoIl: account.fermatoIl })
+              .from(account)
+              .where(eq(account.id, nuova.userId));
             if (!chi) throw nonPermesso();
+            if (chi.fermatoIl) throw new APIError("FORBIDDEN", { message: "Accesso fermo", code: ACCESSO_FERMO });
             if (chi.tipo !== "lavoro") return;
             if (!ctx?.path.startsWith("/passkey/")) throw nonPermesso();
             return { data: { expiresAt: new Date(Date.now() + ORE_DELLA_SESSIONE_DI_LAVORO * 60 * 60 * 1000) } };

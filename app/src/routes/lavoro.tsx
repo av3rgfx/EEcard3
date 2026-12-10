@@ -2,12 +2,13 @@ import { Form, Link, redirect, useLoaderData } from "react-router";
 import { esci } from "../accesso/entrata.server.ts";
 import { richiediLavoro } from "../accesso/lavoro.server.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { pulsanteSecondario } from "../componenti.tsx";
+import { CercaPersona, pulsanteSecondario } from "../componenti.tsx";
 import { accesso } from "../servizi.server.ts";
 import type { Route } from "./+types/lavoro";
 
 // «Oggi», la pagina dello spazio di lavoro dopo l'entrata. Provvisoria: il lavoro del giorno arriva con i pezzi dopo
-// (docs/PIANO.md). Qui chi è entrato, la fascia della seconda passkey finché manca (DESIGN.md, primo accesso) ed «Esci».
+// (docs/PIANO.md). Qui chi è entrato, la fascia della seconda passkey finché manca (DESIGN.md, primo accesso),
+// «Trova una persona» (provvisoria fino alla ricerca del pezzo 2: DESIGN.md, decisione del 10/12/2026) ed «Esci».
 export function meta() {
   return [{ title: "Oggi · Connetto" }];
 }
@@ -36,6 +37,7 @@ export default function Oggi() {
           </Link>
         </p>
       )}
+      <CercaPersona />
       <p className="text-base text-testo-secondario">Ciao {nome}. Il lavoro di oggi arriva nei prossimi pezzi.</p>
       <Form method="post">
         <button type="submit" className={pulsanteSecondario}>

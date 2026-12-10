@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
+  // Le storie condividono le persone di Via dei Tigli 14 (Sara entra nelle storie 1, 2 e 3): una alla volta.
+  workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: `http://127.0.0.1:${String(porta)}`, trace: "off" },
   projects: [

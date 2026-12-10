@@ -1,5 +1,20 @@
 import type { Database } from "../src/db.server.ts";
-import { account, agenzia, casa, inquilino, locazione, passkey, persona, proprieta, sessione } from "../src/db/schema.ts";
+import { MOTIVI_DEL_FERMO } from "../src/accesso/motivi.ts";
+import {
+  account,
+  accountDiLavoro,
+  agenzia,
+  cambioDiRecapito,
+  casa,
+  fattoDiAccesso,
+  inquilino,
+  limiteDiAccesso,
+  locazione,
+  passkey,
+  persona,
+  proprieta,
+  sessione,
+} from "../src/db/schema.ts";
 import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
@@ -15,6 +30,10 @@ export type DatiGrandi = {
   account: Riga<typeof account>[];
   sessioni: Riga<typeof sessione>[];
   passkey: Riga<typeof passkey>[];
+  operatori: Riga<typeof accountDiLavoro>[];
+  limiti: Riga<typeof limiteDiAccesso>[];
+  fatti: Riga<typeof fattoDiAccesso>[];
+  cambi: Riga<typeof cambioDiRecapito>[];
   proprieta: (Riga<typeof proprieta> & { al: string | null })[];
   locazioni: (Riga<typeof locazione> & { al: string | null })[];
   inquilini: (Riga<typeof inquilino> & { al: string | null })[];
@@ -78,6 +97,10 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     account: [],
     passkey: [],
     sessioni: [],
+    operatori: [],
+    limiti: [],
+    fatti: [],
+    cambi: [],
     proprieta: [],
     locazioni: [],
     inquilini: [],
@@ -165,6 +188,49 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
       salvataAltrove: true,
     });
   });
+  // Il banco (1.4d): dieci persone di ƎE; il limite dei codici per chi ha chiesto almeno un codice (quasi tutti); in
+  // 5 anni un account ogni 20 fermato e riaperto, a volte con il recapito cambiato; un cambio rimasto a metà ogni 50.
+  // Così le tabelle nuove non sono vuote e PostgreSQL le legge come quando saranno piene.
+  for (let n = 0; n < 10; n += 1) dati.operatori.push({ id: c.id(), agenziaId, nome: c.uno(NOMI), cognome: c.uno(COGNOMI) });
+  const momento = () => new Date((c.intero(inizio, oggi - 1) + c.numero()) * GIORNO);
+  dati.account.forEach((a, n) => {
+    if (c.numero() < 0.9) {
+      const ultimo = momento();
+      dati.limiti.push({ id: c.id(), accountId: a.id, codiciChiesti: [ultimo], aggiornatoIl: ultimo });
+    }
+    if (n % 20 === 0) {
+      const motivo = c.uno(MOTIVI_DEL_FERMO);
+      const da = c.uno(dati.operatori).id;
+      const fermato = momento();
+      const riaperto = new Date(fermato.getTime() + c.intero(1, 72) * 3_600_000);
+      const nota = motivo === "altro" ? "Chiesto dall'amministratore del condominio" : null;
+      dati.fatti.push({ id: c.id(), accountId: a.id, tipo: "fermato", motivo, nota, daLavoroId: da, il: fermato });
+      if (motivo === "perso-o-rubato" && a.cellulare) {
+        dati.fatti.push({
+          id: c.id(),
+          accountId: a.id,
+          tipo: "recapito-cambiato",
+          canale: "cellulare",
+          prima: `+39${c.uno(PREFISSI)}444${String(n % 10000).padStart(4, "0")}`,
+          dopo: a.cellulare,
+          daLavoroId: da,
+          il: riaperto,
+        });
+      }
+      dati.fatti.push({ id: c.id(), accountId: a.id, tipo: "riaperto", motivo, daLavoroId: da, il: riaperto });
+    }
+    if (n % 50 === 25) {
+      dati.cambi.push({
+        id: c.id(),
+        accountId: a.id,
+        canale: "email",
+        nuovo: `nuova.${String(n)}@esempio.it`,
+        impronta: c.id(),
+        scadeIl: new Date(momento().getTime() + 600_000),
+        daLavoroId: c.uno(dati.operatori).id,
+      });
+    }
+  });
   return dati;
 }
 
@@ -182,6 +248,10 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.account, (b) => tx.insert(account).values(b));
     await aBlocchi(dati.sessioni, (b) => tx.insert(sessione).values(b));
     await aBlocchi(dati.passkey, (b) => tx.insert(passkey).values(b));
+    await tx.insert(accountDiLavoro).values(dati.operatori);
+    await aBlocchi(dati.limiti, (b) => tx.insert(limiteDiAccesso).values(b));
+    await aBlocchi(dati.fatti, (b) => tx.insert(fattoDiAccesso).values(b));
+    await aBlocchi(dati.cambi, (b) => tx.insert(cambioDiRecapito).values(b));
     await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));
     await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));
