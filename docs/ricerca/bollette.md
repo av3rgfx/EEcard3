@@ -56,7 +56,7 @@ Legenda: **Fonte** = ciò che dice la fonte; **Inferenza** = ciò che ne deduce 
 
 - Fornitori dell'area di ƎE: quali allegano la bolletta all'email e quali no (**Da verificare** con la prova).
 - Indirizzo telematico SdI per consumatori persone fisiche: confermare o escludere sulle fonti ufficiali.
-- Collegamento della casella Outlook: requisiti Microsoft non verificati.
+- Collegamento della casella: requisiti, costi e tempi di Google (e un primo sguardo a Microsoft) in [accesso-gmail.md](accesso-gmail.md), 11/12/2026, letti negli estratti della ricerca web.
 - Trattamento dei dati: chi è titolare delle bollette nello spazio dell'inquilino, per quanto si conservano, cosa succede quando finisce la locazione (STUDIO, aree E e I). **Serve un parere professionale** prima di un uso reale.
 
 ## Fonti

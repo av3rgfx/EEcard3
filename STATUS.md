@@ -8,9 +8,11 @@ Analisi chiesta dall'utente della trascrizione delle **registrazioni 22 e 23** (
 
 *Verifiche eseguite:* solo lettura e confronto dei documenti; nessun codice, nessuna prova, nessun contatto.
 
-*Problemi aperti:* ticket 06 della mappa, punto 2 (ricerca sull'accesso a Gmail); domande al collaboratore di ƎE nelle Note della mappa.
+- **Ricerca sull'accesso a Gmail** (scelta dell'utente, come studio, senza cambiare il pilota): [docs/ricerca/accesso-gmail.md](docs/ricerca/accesso-gmail.md). Le pagine di Google non si aprivano dalla sessione: tutto viene dagli estratti della ricerca web, controllati a campione. Mappa chiusa: ogni punto nuovo ha il suo esito.
 
-*Prossimo passo:* la decisione del ticket 06; per la costruzione resta la sessione **«Fine del pezzo delle fondamenta»** (punto di ripresa qui sotto).
+*Problemi aperti:* domande al collaboratore di ƎE nelle Note della mappa (locazioni non abitative, rimborso dell'assicurazione, consegne ritirate in agenzia); per la ricerca su Gmail, pagine di Google da rileggere intere se un giorno si decidesse il collegamento.
+
+*Prossimo passo:* per la costruzione, la sessione **«Fine del pezzo delle fondamenta»** (punto di ripresa qui sotto).
 
 ## Punto di ripresa (10 dicembre 2026, costruzione: sessione 1.5 delle fondamenta, «Guardiano, quaderno e «cosa vedi»»)
 Fatta la **sessione 1.5** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.5), l'ultima delle fondamenta. **A che pezzo siamo:** fondamenta, sessioni finite; mancano i **controlli di fine pezzo** e il resoconto (PIANO, «Regole di ogni pezzo», punti 4 e 5), proposti per la sessione dopo; poi la **1.6 «Accensione su Scalingo»**. Proposta [av3rgfx/EEcard3#117](https://github.com/av3rgfx/EEcard3/pull/117), **unita l'11/12/2026 su richiesta dell'utente** con i controlli verdi, prima dei controlli di fine pezzo; senza unione automatica perché tocca regole d'accesso e permessi già finiti (chi è entrato, il permesso del banco, i fatti dell'accesso spostati nel quaderno) e aggiunge controlli. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 1.5»; testi miei in DESIGN.md, «Stati comuni» e «Riapri l'accesso» con un foglio.
