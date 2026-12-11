@@ -16,8 +16,9 @@ Due idee della [registrazione 23](../conversazione.md) che la proposta dell'agen
 
 **1. Siri al banco:** 11/12/2026, **scelta A dell'utente** (raccomandazione dell'agente), in chat. Registrata in PRODUCT.md §5.7 e §12. Rimandata all'app per iPhone; allora la voce compila soltanto la pagina dell'incasso e l'operatore controlla e registra. *Scartate:* B, scartarla; C, una scorciatoia con l'app «Comandi» già nel pilota (poco utile a chi lavora al computer fisso, da provare su ogni telefono e con l'accesso dell'operatore).
 
-**2. Ricerca sulle app che leggono Gmail:** da decidere.
+**2. Ricerca sulle app che leggono Gmail:** 11/12/2026, **scelta B dell'utente**: la ricerca si fa subito, come studio, senza cambiare il pilota (il collegamento della casella resta fuori, §12 del 19/10 e dell'8/12/2026). Consigliata era A (dopo il pilota), con B se il collaboratore di ƎE ci punta per vendere Connetto. *Scartate:* A, rimandarla; C, scartare per sempre il collegamento. Risultati in [docs/ricerca/accesso-gmail.md](../../../docs/ricerca/accesso-gmail.md).
 
 ## Commenti (Comments)
 
 - 11/12/2026, punto 1 portato in chat con un esempio inventato (Luca Bennati porta 950,00 € in contanti; la voce può capire «Benassi» o «915»): A, rimandare all'app per iPhone, la voce compila e non registra; B, scartarla; C, scorciatoia con «Comandi» nel pilota. Risposta dell'utente: «A».
+- 11/12/2026, punto 2 portato in chat: A, rimandare a dopo il pilota (consigliata, regole e prezzi di Google cambiano); B, farla ora come studio, una sessione, per dare al collaboratore numeri veri; C, scartare il collegamento. Risposta dell'utente: «b». Ricerca affidata a un sub-agente su fonti pubbliche, senza account né contatti.
