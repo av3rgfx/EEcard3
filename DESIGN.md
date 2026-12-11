@@ -8,6 +8,7 @@ Il design del percorso 1 è in corso dal 23/10/2026 nella mappa [Design del perc
 - Le **Apple Human Interface Guidelines** sono il riferimento di design più importante (16/10/2026), adattate alla piattaforma effettiva. Sintesi e fonti: [docs/rules/APPLE_DESIGN.md](docs/rules/APPLE_DESIGN.md). In caso di dubbio si rilegge la pagina ufficiale del componente.
 - Importi sempre con il separatore delle migliaia: «9.876,54 €» (16/10/2026).
 - Per proprietario e operatore il canone del contratto porta accanto l'annuo, «950,00 € al mese (11.400,00 € l'anno)»; per l'inquilino solo il mensile. Dove sì e dove no: PRODUCT.md §10.4, «Canone annuo» (11/12/2026).
+- Il rimborso dell'assicurazione è una riga a sé del dovuto, «Rimborso dell'assicurazione», come la quota del registro (PRODUCT.md §10.4, 11/12/2026).
 
 ## Indicazioni dell'utente sull'esperienza
 Riscontri dati dall'utente su proposte precedenti, riformulati come principi. Valgono come orientamento, non come soluzioni.
