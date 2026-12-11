@@ -28,6 +28,7 @@ Esito dell'analisi dell'11/12/2026:
 - [Consegna da ritirare in agenzia: quando è in ritardo](issues/02-ritardo-con-ritiro.md): scelta B dell'utente (11/12/2026); con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al proprietario al termine dell'incarico, per l'operatore fra le consegne da fare senza allarme; «in ritardo» resta per il bonifico.
 - [Il canone annuo](issues/03-canone-annuo.md): proposta dell'utente precisata e confermata (11/12/2026); per proprietario e operatore l'annuo accanto al canone del contratto, mai accanto alle somme che passano di mano; per l'inquilino solo il mensile; ricevute e messaggi invariati.
 - [Il rimborso dell'assicurazione](issues/04-rimborso-assicurazione.md): scelta B dell'utente (11/12/2026); somma a parte con il percorso della quota del registro, riga a sé nel dovuto, pagata come il canone e consegnata; fatti da chiedere a ƎE.
+- [Tipi di immobile oltre la casa](issues/05-tipi-di-immobile.md): scelta A dell'utente (11/12/2026); nel pilota solo abitazioni, le altre locazioni fuori da Connetto; domanda al collaboratore e, se sono molte, studio dopo il pilota.
 
 ## Non ancora specificato (Not yet specified)
 
