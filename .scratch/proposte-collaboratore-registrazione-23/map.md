@@ -29,6 +29,7 @@ Esito dell'analisi dell'11/12/2026:
 - [Il canone annuo](issues/03-canone-annuo.md): proposta dell'utente precisata e confermata (11/12/2026); per proprietario e operatore l'annuo accanto al canone del contratto, mai accanto alle somme che passano di mano; per l'inquilino solo il mensile; ricevute e messaggi invariati.
 - [Il rimborso dell'assicurazione](issues/04-rimborso-assicurazione.md): scelta B dell'utente (11/12/2026); somma a parte con il percorso della quota del registro, riga a sé nel dovuto, pagata come il canone e consegnata; fatti da chiedere a ƎE.
 - [Tipi di immobile oltre la casa](issues/05-tipi-di-immobile.md): scelta A dell'utente (11/12/2026); nel pilota solo abitazioni, le altre locazioni fuori da Connetto; domanda al collaboratore e, se sono molte, studio dopo il pilota.
+- [Idee per dopo: Siri e ricerca sull'accesso a Gmail](issues/06-siri-e-accesso-gmail.md), punto 1: scelta A dell'utente (11/12/2026); incasso a voce rimandato all'app per iPhone, solo per compilare la pagina. Punto 2 (ricerca su Gmail) da decidere.
 
 ## Non ancora specificato (Not yet specified)
 

@@ -4,11 +4,11 @@
 Analisi chiesta dall'utente della trascrizione delle **registrazioni 22 e 23** (privata, non nel repository), confrontata con PRODUCT.md, DESIGN.md, GLOSSARY.md e le mappe.
 - **Registrazione 22:** è la conversazione del 28/11/2026, già nella sua mappa; nessun punto nuovo. Restano aperti lì prezzi, visita-chat-avvisi, tessere ed Evolution, lancio e codici al banco, chiusura.
 - **Registrazione 23:** nuova. Restituzione per punti e mappa in [.scratch/proposte-collaboratore-registrazione-23/](.scratch/proposte-collaboratore-registrazione-23/map.md). Quasi tutto già coperto; nuovi: come il proprietario riceve la consegna, canone annuo, rimborso dell'assicurazione, tipi di immobile, Siri al banco, ricerca sulle app che leggono Gmail. Annotati due fatti da confermare: consegne quasi tutte ritirate in agenzia; contratti di ƎE con alcune compagnie, pagati su fattura.
-- **Decisioni dell'utente (11/12/2026):** la preferenza del proprietario «in agenzia» o «con bonifico»; con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al termine dell'incarico; canone annuo per proprietario e operatore, mai per l'inquilino; rimborso dell'assicurazione come somma a parte; nel pilota solo case (PRODUCT.md §10.2–§10.6 e §12; DESIGN.md; GLOSSARY.md). Entrano nei pezzi 2, 3, 4, 5, 6, 10 e 11, non ancora costruiti; nessun codice toccato.
+- **Decisioni dell'utente (11/12/2026):** la preferenza del proprietario «in agenzia» o «con bonifico»; con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al termine dell'incarico; canone annuo per proprietario e operatore, mai per l'inquilino; rimborso dell'assicurazione come somma a parte; nel pilota solo case; Siri rimandato all'app per iPhone (PRODUCT.md §5.7, §10.2–§10.6 e §12; DESIGN.md; GLOSSARY.md). Entrano nei pezzi 2, 3, 4, 5, 6, 10 e 11, non ancora costruiti; nessun codice toccato.
 
 *Verifiche eseguite:* solo lettura e confronto dei documenti; nessun codice, nessuna prova, nessun contatto.
 
-*Problemi aperti:* ticket 06 della mappa (idee per dopo: Siri e ricerca sull'accesso a Gmail); domande al collaboratore di ƎE nelle Note della mappa.
+*Problemi aperti:* ticket 06 della mappa, punto 2 (ricerca sull'accesso a Gmail); domande al collaboratore di ƎE nelle Note della mappa.
 
 *Prossimo passo:* la decisione del ticket 06; per la costruzione resta la sessione **«Fine del pezzo delle fondamenta»** (punto di ripresa qui sotto).
 

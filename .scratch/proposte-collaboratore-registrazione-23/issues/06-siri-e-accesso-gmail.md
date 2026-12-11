@@ -14,4 +14,10 @@ Due idee della [registrazione 23](../conversazione.md) che la proposta dell'agen
 
 ## Risposta (Answer)
 
+**1. Siri al banco:** 11/12/2026, **scelta A dell'utente** (raccomandazione dell'agente), in chat. Registrata in PRODUCT.md §5.7 e §12. Rimandata all'app per iPhone; allora la voce compila soltanto la pagina dell'incasso e l'operatore controlla e registra. *Scartate:* B, scartarla; C, una scorciatoia con l'app «Comandi» già nel pilota (poco utile a chi lavora al computer fisso, da provare su ogni telefono e con l'accesso dell'operatore).
+
+**2. Ricerca sulle app che leggono Gmail:** da decidere.
+
 ## Commenti (Comments)
+
+- 11/12/2026, punto 1 portato in chat con un esempio inventato (Luca Bennati porta 950,00 € in contanti; la voce può capire «Benassi» o «915»): A, rimandare all'app per iPhone, la voce compila e non registra; B, scartarla; C, scorciatoia con «Comandi» nel pilota. Risposta dell'utente: «A».
