@@ -332,7 +332,7 @@ Decisi dall'utente il 25/10/2026, una scelta alla volta, nel ticket [Testi dell'
 **Stati, sempre parola e icona**
 - *Canone:* «Da pagare» (con «entro giovedì 5», poi «era da pagare entro il 5», senza colore d'allarme), «Contabile da confermare», «Pagato», «Contestato». Nello spazio dell'operatore anche «scaduto il 5 ottobre».
 - *Consegna:* «Da consegnare», «Inviata» (bonifico di ƎE che aspetta il tuo «Ricevuto»), «Consegnata» (con «confermata da te il …» o «firmata da te in agenzia»), «In ritardo», «Contestata». «Confermata» non è un'etichetta.
-  - *Precisato l'11/12/2026* (PRODUCT.md §10.3): per il proprietario «Da consegnare» si legge secondo la sua preferenza, «Da ritirare in agenzia» o «Ti arriverà con bonifico»; l'operatore continua a vedere «Da consegnare». Il proprietario cambia la preferenza dalla casa.
+  - *Precisato l'11/12/2026* (PRODUCT.md §10.3): per il proprietario «Da consegnare» si legge secondo la sua preferenza, «Da ritirare in agenzia» o «Ti arriverà con bonifico»; l'operatore continua a vedere «Da consegnare». Il proprietario cambia la preferenza dalla casa. Con «in agenzia» non c'è «In ritardo»: resta «Da ritirare in agenzia dal 3 novembre», senza colore d'allarme, e nel lavoro in coda la voce sta fra le consegne da fare (PRODUCT.md §10.3).
 - *Adesione:* «Attiva», «Senza rinnovo» (con «fino al 1° ottobre 2027»), «Finita».
 
 **Testi delle situazioni comuni** (dai prototipi approvati, con le regole qui sopra)

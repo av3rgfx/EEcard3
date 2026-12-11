@@ -25,6 +25,7 @@ Esito dell'analisi dell'11/12/2026:
 <!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
 
 - [Come il proprietario riceve il canone](issues/01-consegna-come-la-riceve.md): scelta B dell'utente (11/12/2026); preferenza «in agenzia» o «con bonifico» nella scheda della casa, scelta al banco e cambiabile dal proprietario o in agenzia; la pagina e il messaggio «canone pagato» lo dicono; l'operatore trova il mezzo già scelto e può cambiarlo per quella volta; contanti da 5.000 € in su sempre bloccati. Partenza «in agenzia» se il collaboratore conferma.
+- [Consegna da ritirare in agenzia: quando è in ritardo](issues/02-ritardo-con-ritiro.md): scelta B dell'utente (11/12/2026); con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al proprietario al termine dell'incarico, per l'operatore fra le consegne da fare senza allarme; «in ritardo» resta per il bonifico.
 
 ## Non ancora specificato (Not yet specified)
 
