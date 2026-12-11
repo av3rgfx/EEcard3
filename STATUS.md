@@ -4,13 +4,13 @@
 Analisi chiesta dall'utente della trascrizione delle **registrazioni 22 e 23** (privata, non nel repository), confrontata con PRODUCT.md, DESIGN.md, GLOSSARY.md e le mappe.
 - **Registrazione 22:** è la conversazione del 28/11/2026, già nella sua mappa; nessun punto nuovo. Restano aperti lì prezzi, visita-chat-avvisi, tessere ed Evolution, lancio e codici al banco, chiusura.
 - **Registrazione 23:** nuova. Restituzione per punti e mappa in [.scratch/proposte-collaboratore-registrazione-23/](.scratch/proposte-collaboratore-registrazione-23/map.md). Quasi tutto già coperto; nuovi: come il proprietario riceve la consegna, canone annuo, rimborso dell'assicurazione, tipi di immobile, Siri al banco, ricerca sulle app che leggono Gmail. Annotati due fatti da confermare: consegne quasi tutte ritirate in agenzia; contratti di ƎE con alcune compagnie, pagati su fattura.
-- **Decisioni dell'utente (11/12/2026):** la preferenza del proprietario «in agenzia» o «con bonifico»; con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al termine dell'incarico (PRODUCT.md §10.3, §10.5, §10.6 e §12; DESIGN.md; GLOSSARY.md). Entrano nei pezzi 2, 3, 6 e 10, non ancora costruiti; nessun codice toccato.
+- **Decisioni dell'utente (11/12/2026):** la preferenza del proprietario «in agenzia» o «con bonifico»; con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al termine dell'incarico; canone annuo per proprietario e operatore, mai per l'inquilino (PRODUCT.md §10.3–§10.6 e §12; DESIGN.md; GLOSSARY.md). Entrano nei pezzi 2, 3, 4, 6, 10 e 11, non ancora costruiti; nessun codice toccato.
 
 *Verifiche eseguite:* solo lettura e confronto dei documenti; nessun codice, nessuna prova, nessun contatto.
 
-*Problemi aperti:* ticket 03–06 della mappa (canone annuo, assicurazione, tipi di immobile, idee per dopo); domande al collaboratore di ƎE nelle Note della mappa.
+*Problemi aperti:* ticket 04–06 della mappa (assicurazione, tipi di immobile, idee per dopo); domande al collaboratore di ƎE nelle Note della mappa.
 
-*Prossimo passo:* le decisioni dei ticket 03–06, una alla volta; per la costruzione resta la sessione **«Fine del pezzo delle fondamenta»** (punto di ripresa qui sotto).
+*Prossimo passo:* le decisioni dei ticket 04–06, una alla volta; per la costruzione resta la sessione **«Fine del pezzo delle fondamenta»** (punto di ripresa qui sotto).
 
 ## Punto di ripresa (10 dicembre 2026, costruzione: sessione 1.5 delle fondamenta, «Guardiano, quaderno e «cosa vedi»»)
 Fatta la **sessione 1.5** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.5), l'ultima delle fondamenta. **A che pezzo siamo:** fondamenta, sessioni finite; mancano i **controlli di fine pezzo** e il resoconto (PIANO, «Regole di ogni pezzo», punti 4 e 5), proposti per la sessione dopo; poi la **1.6 «Accensione su Scalingo»**. Proposta [av3rgfx/EEcard3#117](https://github.com/av3rgfx/EEcard3/pull/117), **unita l'11/12/2026 su richiesta dell'utente** con i controlli verdi, prima dei controlli di fine pezzo; senza unione automatica perché tocca regole d'accesso e permessi già finiti (chi è entrato, il permesso del banco, i fatti dell'accesso spostati nel quaderno) e aggiunge controlli. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 1.5»; testi miei in DESIGN.md, «Stati comuni» e «Riapri l'accesso» con un foglio.
