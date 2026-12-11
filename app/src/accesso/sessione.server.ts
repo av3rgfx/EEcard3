@@ -1,10 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { redirect } from "react-router";
-import { persona } from "../db/schema.ts";
+import { account, persona } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
 
-// Chi è entrato, letto a ogni richiesta dalla sessione della libreria (ARCHITECTURE.md, «Accesso»). Il guardiano
-// con i permessi per casa arriva nella 1.5: qui si sa solo se è un cliente e chi è.
+// Chi è entrato, letto a ogni richiesta dalla sessione della libreria (ARCHITECTURE.md, «Accesso»). Qui si sa solo se è
+// un cliente e chi è; i permessi li decide il guardiano (src/guardiano/guardiano.server.ts), da cui passano le pagine.
+// Un account fermo non è entrato, anche se una sessione fosse rimasta: «Ferma l'accesso» le chiude nella stessa
+// transazione e il database non ne fa nascere di nuove, e qui si guarda di nuovo, con la stessa richiesta.
 export type Cliente = { accountId: string; personaId: string; nome: string; cognome: string };
 
 export async function clienteEntrato(richiesta: Request): Promise<Cliente | null> {
@@ -14,6 +16,7 @@ export async function clienteEntrato(richiesta: Request): Promise<Cliente | null
   const [chi] = await db
     .select({ nome: persona.nome, cognome: persona.cognome })
     .from(persona)
+    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.id, letta.user.id), isNull(account.fermatoIl)))
     .where(eq(persona.id, letta.user.personaId));
   return chi ? { accountId: letta.user.id, personaId: letta.user.personaId, ...chi } : null;
 }

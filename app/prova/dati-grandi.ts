@@ -6,7 +6,7 @@ import {
   agenzia,
   cambioDiRecapito,
   casa,
-  fattoDiAccesso,
+  fatto,
   inquilino,
   limiteDiAccesso,
   locazione,
@@ -32,7 +32,7 @@ export type DatiGrandi = {
   passkey: Riga<typeof passkey>[];
   operatori: Riga<typeof accountDiLavoro>[];
   limiti: Riga<typeof limiteDiAccesso>[];
-  fatti: Riga<typeof fattoDiAccesso>[];
+  fatti: Riga<typeof fatto>[];
   cambi: Riga<typeof cambioDiRecapito>[];
   proprieta: (Riga<typeof proprieta> & { al: string | null })[];
   locazioni: (Riga<typeof locazione> & { al: string | null })[];
@@ -196,19 +196,23 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   dati.account.forEach((a, n) => {
     if (c.numero() < 0.9) {
       const ultimo = momento();
-      dati.limiti.push({ id: c.id(), accountId: a.id, codiciChiesti: [ultimo], aggiornatoIl: ultimo });
+      // Uno ogni 400 con l'entrata ferma da sola (10 codici sbagliati di fila), la voce di «Oggi» (1.5): sono rari, e con
+      // uno ogni 40 PostgreSQL leggerebbe tutti gli account, come conviene quando sono tanti.
+      const fermo = n % 400 === 10 ? { erroriDiFila: 10, fermoIl: ultimo } : {};
+      dati.limiti.push({ id: c.id(), accountId: a.id, codiciChiesti: [ultimo], aggiornatoIl: ultimo, ...fermo });
     }
-    if (n % 20 === 0) {
+    if (n % 20 === 0 && a.personaId) {
       const motivo = c.uno(MOTIVI_DEL_FERMO);
       const da = c.uno(dati.operatori).id;
       const fermato = momento();
       const riaperto = new Date(fermato.getTime() + c.intero(1, 72) * 3_600_000);
       const nota = motivo === "altro" ? "Chiesto dall'amministratore del condominio" : null;
-      dati.fatti.push({ id: c.id(), accountId: a.id, tipo: "fermato", motivo, nota, daLavoroId: da, il: fermato });
+      const dalBanco = { voce: "accesso", fonte: "banco", personaId: a.personaId } as const;
+      dati.fatti.push({ id: c.id(), ...dalBanco, tipo: "fermato", motivo, nota, daLavoroId: da, il: fermato });
       if (motivo === "perso-o-rubato" && a.cellulare) {
         dati.fatti.push({
           id: c.id(),
-          accountId: a.id,
+          ...dalBanco,
           tipo: "recapito-cambiato",
           canale: "cellulare",
           prima: `+39${c.uno(PREFISSI)}444${String(n % 10000).padStart(4, "0")}`,
@@ -217,7 +221,7 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
           il: riaperto,
         });
       }
-      dati.fatti.push({ id: c.id(), accountId: a.id, tipo: "riaperto", motivo, daLavoroId: da, il: riaperto });
+      dati.fatti.push({ id: c.id(), ...dalBanco, tipo: "riaperto", motivo, daLavoroId: da, il: riaperto });
     }
     if (n % 50 === 25) {
       dati.cambi.push({
@@ -250,7 +254,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.passkey, (b) => tx.insert(passkey).values(b));
     await tx.insert(accountDiLavoro).values(dati.operatori);
     await aBlocchi(dati.limiti, (b) => tx.insert(limiteDiAccesso).values(b));
-    await aBlocchi(dati.fatti, (b) => tx.insert(fattoDiAccesso).values(b));
+    await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
     await aBlocchi(dati.cambi, (b) => tx.insert(cambioDiRecapito).values(b));
     await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));

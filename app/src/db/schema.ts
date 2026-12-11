@@ -303,6 +303,8 @@ export const limiteDiAccesso = pgTable(
     uniqueIndex("limite_di_accesso_account_id_unico").on(t.accountId),
     uniqueIndex("limite_di_accesso_impronta_unica").on(t.impronta),
     index("limite_di_accesso_aggiornato_il_indice").on(t.aggiornatoIl),
+    // Le entrate ferme da sole, per la voce di «Oggi»: poche righe, lette dalla più recente.
+    index("limite_di_accesso_fermo_il_indice").on(t.fermoIl).where(sql`${t.fermoIl} is not null`),
     check("limite_di_accesso_di_chi", sql`(${t.accountId} is null) <> (${t.impronta} is null)`),
   ],
 );
@@ -321,39 +323,50 @@ export const limiteRichieste = pgTable("limite_richieste", {
   ultima: bigint("ultima", { mode: "number" }).notNull(),
 });
 
-// I fatti dell'accesso fatti al banco (ARCHITECTURE.md, «Richieste del collaboratore di ƎE», «Ferma l'accesso», e voce 2
-// di «Cosa chiede il percorso 3 alle fondamenta»): fermato, riaperto, recapito cambiato, con chi, quando e perché.
-// Si aggiungono e non si cambiano: lo rifiuta il database (migrazione 0005). Il cambio di recapito conserva quello di
-// prima, così un avviso al vecchio recapito resta possibile. Il quaderno della 1.5 li potrà leggere da qui.
-export const fattoDiAccesso = pgTable(
-  "fatto_di_accesso",
+// Il quaderno dei fatti (ARCHITECTURE.md, «Dati e permessi», «Versioni e quaderno»): chi ha fatto cosa, quando, da
+// quale fonte e dove, anche per le azioni che non sono versioni; il fatto, mai il contenuto né un codice. Si aggiunge e
+// non si cambia: lo rifiuta il database (migrazione 0007). Ogni fatto sta in un contenitore e appartiene a una voce del
+// guardiano (src/guardiano/tabella.ts), che decide chi lo legge: un fatto dello spazio delle bollette, quando ci sarà,
+// non arriverà mai all'operatore (voce 3 di «Cosa chiede il percorso 3 alle fondamenta»).
+// Oggi ci sono i fatti dell'accesso fatti al banco (1.4d): fermato, riaperto, recapito cambiato. Il cambio di recapito
+// conserva quello di prima, così un avviso al vecchio recapito resta possibile (voce 2). Le voci, i tipi, i contenitori
+// (casa, locazione) e chi li fa (persona cliente, Connetto da sé) si aggiungono con i pezzi che li creano.
+export const fatto = pgTable(
+  "fatto",
   {
     id: id(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => account.id),
+    // L'ora vera di ogni riga, non quella d'inizio della transazione: due fatti scritti insieme (un cambio di recapito
+    // che riapre) restano nell'ordine in cui sono avvenuti.
+    il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    voce: text("voce", { enum: ["accesso"] }).notNull(),
     tipo: text("tipo", { enum: ["fermato", "riaperto", "recapito-cambiato"] }).notNull(),
-    // Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto» il motivo del blocco tolto, o
-    // «fermo-da-solo» dopo 10 codici sbagliati di fila.
+    // Da dove arriva: piattaforma, banco, telefono, email, piano carta.
+    fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta"] }).notNull(),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    // Il contenitore: la persona.
+    personaId: uuid("persona_id")
+      .notNull()
+      .references(() => persona.id),
+    // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
+    // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
     nota: text("nota"),
     canale: text("canale", { enum: ["email", "cellulare"] }),
     prima: text("prima"),
     dopo: text("dopo"),
     passkeyCancellate: integer("passkey_cancellate"),
-    daLavoroId: uuid("da_lavoro_id")
-      .notNull()
-      .references(() => accountDiLavoro.id),
-    // L'ora vera di ogni riga, non quella d'inizio della transazione: due fatti scritti insieme (un cambio di recapito
-    // che riapre) restano nell'ordine in cui sono avvenuti.
-    il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
   },
   (t) => [
-    index("fatto_di_accesso_account_id_il_indice").on(t.accountId, t.il),
-    indice("fatto_di_accesso", t.daLavoroId),
+    index("fatto_persona_id_il_indice").on(t.personaId, t.il),
+    indice("fatto", t.daLavoroId),
+    check("fatto_voce_e_tipo", sql`${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato')`),
+    check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
     check(
-      "fatto_di_accesso_completo",
-      sql`(${t.tipo} = 'fermato' and ${t.motivo} is not null and ${t.motivo} <> 'fermo-da-solo'
+      "fatto_accesso_completo",
+      sql`${t.voce} <> 'accesso'
+        or (${t.tipo} = 'fermato' and ${t.motivo} is not null and ${t.motivo} <> 'fermo-da-solo'
             and (${t.motivo} <> 'altro' or ${t.nota} is not null) and ${t.canale} is null)
         or (${t.tipo} = 'riaperto' and ${t.motivo} is not null and ${t.canale} is null)
         or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)`,

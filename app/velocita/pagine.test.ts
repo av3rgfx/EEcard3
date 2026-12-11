@@ -99,11 +99,24 @@ describe("velocità delle pagine sui dati grandi", () => {
           await pool.query<{ id: string }>(
             `select p.id from persona p join account a on a.persona_id = p.id and a.tipo = 'cliente'
              where p.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-             order by (select count(*) from fatto_di_accesso f where f.account_id = a.id) desc, p.id limit 1`,
+             order by (select count(*) from fatto f where f.persona_id = p.id) desc, p.id limit 1`,
           )
         ).rows[0]?.id
       : undefined;
-    const indirizzo = persona ? percorso.replace(":persona", persona) : percorso;
+    // «:casa» nel percorso: una casa con cui il cliente del controllo ha oggi un rapporto (proprietà o affitto in corso).
+    const casa = percorso.includes(":casa")
+      ? (
+          await pool.query<{ id: string }>(
+            `select c.id from casa c join account a on a.tipo = 'cliente'
+               and a.email = (select email from account where tipo = 'cliente' order by email limit 1)
+             where exists (select 1 from proprieta r where r.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
+                or exists (select 1 from inquilino r join locazione l on l.id = r.locazione_id
+                           where l.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
+             order by c.id limit 1`,
+          )
+        ).rows[0]?.id
+      : undefined;
+    const indirizzo = percorso.replace(":persona", persona ?? ":persona").replace(":casa", casa ?? ":casa");
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(new Request(`${QUI}${indirizzo}`, { headers: { cookie } }));
       expect(risposta.status).toBe(200);

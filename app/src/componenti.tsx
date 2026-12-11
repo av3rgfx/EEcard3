@@ -164,3 +164,17 @@ export function Conferma({ testo }: { testo: string }) {
     </p>
   );
 }
+
+// Le risposte del guardiano nelle pagine «Cosa vedi» (provvisorie, 1.5): una riga per voce, «No» in tono secondario.
+export function Risposte({ righe }: { righe: { voce: string; titolo: string; risposta: string }[] }) {
+  return (
+    <dl className="flex flex-col">
+      {righe.map((r) => (
+        <div key={r.voce} className="flex flex-col gap-1 border-b border-linea-leggera py-3 last:border-b-0">
+          <dt className="text-base">{r.titolo}</dt>
+          <dd className={`text-secondario ${r.risposta === "No" ? "text-testo-secondario" : "font-forte"}`}>{r.risposta}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
