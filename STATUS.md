@@ -8,7 +8,7 @@ Fatta la **sessione 1.5** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1
 - **«Oggi»:** la voce «Fermi da soli» (al massimo 10, dalla più recente, con «E altri…»); la storia 1 trova Luca da lì.
 - **«Cosa vedi»**, provvisorie: `/cosa-vedi` e `/cosa-vedi/:casa` per i clienti, `/lavoro/cosa-vedi` per l'operatore; collegate da «La tua casa» e da «Oggi».
 - **Stati comuni** nella pagina d'errore dell'app e **pagina fissa** `app/pagine-fisse/connetto-non-risponde.html` per il sito di ƎE: proposte mie, da confermare.
-- **Tetti di velocità** (dati grandi, sessione cloud): pagine nuove `/cosa-vedi` 4 richieste (6–13 ms, riferimento 13), `/cosa-vedi/:casa` 4 (7–9 ms, riferimento 9), `/lavoro/cosa-vedi` 4 (7–9 ms, riferimento 9). **Cambia un tetto esistente:** `/lavoro` («Oggi») da 4 a 5 richieste, riferimento da 7 a 12 ms (misurato 10–15 ms), per la voce «Fermi da soli»: **aspetta il tuo sì**; è in un commit a parte della proposta (11c6836), solo perché i controlli girino interi.
+- **Tetti di velocità** (dati grandi, sessione cloud): pagine nuove `/cosa-vedi` 4 richieste (6–13 ms, riferimento 13), `/cosa-vedi/:casa` 4 (7–9 ms, riferimento 9), `/lavoro/cosa-vedi` 4 (7–9 ms, riferimento 9). **Cambia un tetto esistente:** `/lavoro` («Oggi») da 4 a 5 richieste, riferimento da 7 a 12 ms (misurato 10–15 ms), per la voce «Fermi da soli»: **deciso da te l'11/12/2026** (sì), nel commit 11c6836 della proposta; registrato in ARCHITECTURE.md, «Esiti della sessione 1.5».
 
 *Verifiche eseguite:*
 - **Ambiente «EECard3»** (rete limitata, nessun sito bloccato); `npm run ambiente -- --senza-app` partito più volte, anche con le migrazioni nuove («migrazioni e descrizione dei dati coincidono»). La proposta della 1.4d ([av3rgfx/EEcard3#116](https://github.com/av3rgfx/EEcard3/pull/116)) era già nel ramo principale.
@@ -20,7 +20,7 @@ Fatta la **sessione 1.5** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1
 - **Dependabot:** nessuna proposta aperta né nuova (l'ultima, [av3rgfx/EEcard3#110](https://github.com/av3rgfx/EEcard3/pull/110), chiusa il 9/12). Oggi è giovedì 10/12: le proposte di **lunedì 14/12 non possono ancora esserci**; da guardare nella sessione dopo.
 
 *Problemi aperti:*
-- **Da decidere tu:** il tetto di «Oggi» da 4 a 5 richieste; i testi miei degli stati comuni, della pagina fissa e di «Fermi da soli» (DESIGN.md). Dopo il sì al testo della pagina fissa, la consegna al sito in [docs/consegne-al-sito.md](docs/consegne-al-sito.md).
+- **Da decidere tu:** i testi miei degli stati comuni, della pagina fissa e di «Fermi da soli» (DESIGN.md). Dopo il sì al testo della pagina fissa, la consegna al sito in [docs/consegne-al-sito.md](docs/consegne-al-sito.md).
 - **Controlli di fine pezzo non ancora fatti:** browser a 360, 390, 768 e 1440 px con testo ingrandito, tastiera, scuro e movimento ridotto; dati limite; memoria con tetto 256 e 512 MB; **prova piccola con i clienti simulati**; ciò che resta fuori; resoconto. Le storie in automatico, la revisione di sicurezza e i tetti delle pagine nuove sono fatti.
 - **§10.7:** la voce «accesso» della persona (stato, recapiti, modifiche; la persona e ƎE al banco) è nel guardiano ma non è una riga di PRODUCT.md §10.7: da aggiungere con il tuo sì.
 - **Limiti voluti** (ARCHITECTURE.md, «Esiti della sessione 1.5»): incarico chiesto con la casa fino al pezzo 3; chi vende non vede niente dal giorno dopo; «quelle che lo riguardano» e «le sue» contestazioni quando le cose esistono.
