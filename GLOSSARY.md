@@ -117,8 +117,8 @@ La conferma, data da chi ha ricevuto il denaro, che un importo è arrivato. Dire
 _Da evitare_: pagato (senza dire chi lo conferma), saldato
 
 **Consegna**:
-Il passaggio con cui l'agenzia dà al proprietario il canone incassato per lui, con il rendiconto. Ha stati propri, distinti da quelli del canone: da consegnare, inviata (con bonifico, finché il proprietario non conferma di averla ricevuta), consegnata (confermata dal proprietario o firmata da lui in agenzia), in ritardo, contestata.
-_Da evitare_: rimessa, versamento, ritiro
+Il passaggio con cui l'agenzia dà al proprietario il canone incassato per lui, con il rendiconto. Ha stati propri, distinti da quelli del canone: da consegnare, inviata (con bonifico, finché il proprietario non conferma di averla ricevuta), consegnata (confermata dal proprietario o firmata da lui in agenzia), in ritardo, contestata. Il proprietario sceglie se riceverla in agenzia o con bonifico (dall'11/12/2026, PRODUCT.md §10.3).
+_Da evitare_: rimessa, versamento, ritiro (come nome del passaggio; il verbo resta nell'etichetta «Da ritirare in agenzia»)
 
 **Documento da firmare**:
 Un documento che la piattaforma prepara dai dati e che una persona firma per provare di averlo ricevuto, a penna o con una firma digitale; la firma non vuol dire accordo. Nel percorso 1 è solo l'aggiornamento del canone ISTAT.
