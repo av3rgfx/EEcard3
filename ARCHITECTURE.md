@@ -433,6 +433,12 @@ Ultima sessione delle fondamenta ([docs/PIANO.md](docs/PIANO.md), riga 1.5): gua
 - **Stati comuni:** la pagina d'errore di tutta l'app (`app/src/root.tsx`): «non trovata» per ogni richiesta rifiutata (4xx), «Connetto non risponde» per i guasti, mai il messaggio tecnico; «Riprova» riapre lo stesso indirizzo, sempre dentro Connetto. La pagina fissa per il sito di ƎE è `app/pagine-fisse/connetto-non-risponde.html`, provata nel browser (un file solo sotto i 10 MB, senza niente da fuori, accessibile in chiaro e in scuro); la consegna al sito ([docs/consegne-al-sito.md](docs/consegne-al-sito.md)) si scrive dopo che l'utente ha confermato il testo.
 - **Giorno delle prove:** la prova delle sette persone finge solo l'orologio di JavaScript sul giorno delle storie (15/12/2026); il database tiene il suo, e nessuna regola del guardiano lo usa.
 
+## Esiti della fine del pezzo delle fondamenta (13/12/2026, prove dell'agente)
+Controlli di fine pezzo ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 4); il resoconto e ciò che resta fuori sono in STATUS.md.
+- **Memoria dell'app delle fondamenta** (costruzione di prova, contenitore Docker senza swap, dati grandi; «provato in un contenitore simile, non su Scalingo»): tetto 256 MB, 57 MB a riposo e **picco 123 MB** con 18 clienti che entrano e aprono 540 pagine insieme, nessun errore; tetto 512 MB, picco 101 MB. Nel carico solo pagine dei clienti; gli accessi sono 18 perché il freno ammette 20 richieste di codice ogni 15 minuti dallo stesso indirizzo. La misura su Scalingo resta alla 1.6.
+- **Fogli** (`app/src/componenti.tsx`, `app/src/routes/lavoro-persona.tsx`): chiusi con Esc o «Annulla», il fuoco torna sul collegamento che li ha aperti (segnato `data-apre`); il cambio aperto da «Riaprire» riporta a «Riapri l'accesso». Sul computer i pulsanti vanno a capo se non ci stanno affiancati.
+- **Pagina d'errore** (`app/src/root.tsx`): ha il suo titolo, «Pagina non trovata · Connetto» o «Connetto non risponde» (WCAG 2.4.2).
+
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
 - Controlli del codice, aggiornamenti, migrazioni, lavori a orario, avvisi di guasto, piano carta e ambiente di prova: decisi il 1/11/2026 («Decisioni confermate», «Verifica operativa»).

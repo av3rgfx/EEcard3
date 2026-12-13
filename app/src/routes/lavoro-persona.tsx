@@ -286,8 +286,20 @@ export default function Persona() {
   const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
   const { stato } = pagina;
 
-  // Il foglio si chiude con «Annulla» o con Esc: la pagina torna senza.
-  const chiudi = () => void navigate(qui, { replace: true, preventScrollReset: true });
+  // Il foglio si chiude con «Annulla» o con Esc: la pagina torna senza, e il fuoco torna sul collegamento che l'ha
+  // aperto (chi usa la tastiera riparte da lì, non dall'inizio della pagina). Il cambio aperto da «Riaprire» riporta
+  // a «Riapri l'accesso».
+  const daRiprendere = useRef<string | null>(null);
+  const chiudi = () => {
+    daRiprendere.current =
+      pagina.foglio === "cambia" ? (pagina.riapre ? "riapri" : `cambia-${pagina.canale ?? ""}`) : pagina.foglio;
+    void navigate(qui, { replace: true, preventScrollReset: true });
+  };
+  useEffect(() => {
+    if (pagina.foglio || !daRiprendere.current) return;
+    document.querySelector<HTMLElement>(`[data-apre="${daRiprendere.current}"]`)?.focus();
+    daRiprendere.current = null;
+  }, [pagina.foglio]);
 
   // Dopo «Ferma l'accesso» il fuoco va sull'avviso ambra in cima.
   const avvisoFermato = useRef<HTMLDivElement>(null);
@@ -347,13 +359,20 @@ export default function Persona() {
                 className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0"
               >
                 <dt className="text-secondario text-testo-secondario">{canale === "email" ? "Email" : "Cellulare"}</dt>
-                <dd className="flex min-w-0 items-center gap-3">
-                  <Lucchetto />
-                  <span className="min-w-0 break-all text-base">{valore ?? (canale === "email" ? "nessuna" : "nessuno")}</span>
+                {/* Con il testo grande la riga va a capo: il recapito sotto il nome della voce e «Cambia» sotto il
+                    recapito, invece di stringere il numero in una colonna (controlli di fine pezzo, 13/12/2026). */}
+                <dd className="flex min-w-0 grow basis-[20ch] flex-wrap items-center justify-end gap-x-3">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Lucchetto />
+                    <span className="min-w-0 text-base [overflow-wrap:anywhere]">
+                      {valore ?? (canale === "email" ? "nessuna" : "nessuno")}
+                    </span>
+                  </span>
                   <Link
                     to={`${qui}?foglio=cambia&canale=${canale}`}
                     preventScrollReset
                     aria-label={canale === "email" ? "Cambia l'email" : "Cambia il cellulare"}
+                    data-apre={`cambia-${canale}`}
                     className="flex min-h-11 shrink-0 items-center px-1 text-base font-forte text-rame underline underline-offset-4"
                   >
                     Cambia
@@ -370,6 +389,7 @@ export default function Persona() {
           <Link
             to={`${qui}?foglio=ferma`}
             preventScrollReset
+            data-apre="ferma"
             className="min-h-12 rounded-interno bg-pulsante-secondario px-5 py-3 text-center text-base font-forte text-testo"
           >
             Ferma l'accesso
@@ -378,6 +398,7 @@ export default function Persona() {
           <Link
             to={`${qui}?foglio=riapri`}
             preventScrollReset
+            data-apre="riapri"
             className="min-h-12 rounded-interno bg-principale px-5 py-3 text-center text-base font-forte text-su-principale"
           >
             Riapri l'accesso
