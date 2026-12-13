@@ -230,3 +230,5 @@ Grazie delle risposte. Restano pochi dubbi. Come prima: solo numeri complessivi 
    [Pre-adesione, Colloqui]
 6. Le 1–1,5 ore al giorno del servizio del pilota chi le farebbe? ☐ il capo ☐ un'altra persona di ƎE (ruolo, non nome) ___ ☐ una persona da trovare.
    [Specifica]
+
+- 11/12/2026, **dalla registrazione 23** con il collaboratore di ƎE (restituzione in [conversazione.md](../../proposte-collaboratore-registrazione-23/conversazione.md), punto 3; passaggio confuso, **da confermare**): sul mezzo della consegna (chiarimento 3) sembra che ƎE non mandi quasi mai bonifici ai proprietari, che passano a ritirare in agenzia, salvo un caso. Serve alla partenza della preferenza decisa l'11/12/2026 (PRODUCT.md §10.3, «Come il proprietario riceve la consegna»). Resta senza risposta entro quanti giorni dall'incasso.

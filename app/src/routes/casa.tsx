@@ -31,7 +31,7 @@ export default function Casa() {
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
       <p className="text-occhiello uppercase tracking-wide text-rame">Connetto</p>
       <h1 className="text-titolo">Ciao {nome}</h1>
-      <p className="text-base text-testo-secondario">Sei dentro Connetto. La pagina della tua casa arriva nel prossimo pezzo.</p>
+      <p className="text-base text-testo-secondario">Sei dentro Connetto. La pagina della tua casa arriverà qui presto.</p>
       <Link to="/cosa-vedi" className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
         Cosa vedi in Connetto
       </Link>

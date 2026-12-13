@@ -1,5 +1,49 @@
 # Stato del progetto
 
+## Punto di ripresa (13 dicembre 2026, costruzione: fine del pezzo delle fondamenta)
+Fatti i **controlli di fine pezzo** delle fondamenta ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 4) e il resoconto, su richiesta dell'utente, che ha chiesto anche di unire la proposta. **A che pezzo siamo:** fondamenta finite; la prossima sessione è la **1.6, accensione su Scalingo**.
+
+*Verifiche eseguite (sessione cloud, ambiente «EECard3», solo dati inventati):*
+- **Controlli completi verdi:** tipi, regole di scrittura, 312 prove su PostgreSQL 17, costruzione, 13 controlli di velocità sui dati grandi, **24 prove nel browser con axe** (18 di prima e 6 nuove).
+- **Browser:** 13 pagine delle fondamenta (comprese la pagina iniziale, «non trovata» e la pagina fissa) a 360, 390, 768 e 1440 px, in chiaro e in scuro, con il testo al 100% e al 200%: 208 casi. Niente esce in orizzontale, niente testo tagliato, fuoco sempre visibile e dentro lo schermo con la tastiera, nessuna animazione in corso con il movimento ridotto. axe in scuro e al 200%: un solo difetto, la pagina «non trovata» **senza titolo** (corretto).
+- **Dati limite** (`break-ui`, in una copia del database): nomi lunghi e di una lettera, caratteri non latini, tre omonimi, email senza punti di rottura, nessun cellulare, 12 case con indirizzi lunghi, 10 accessi fermi da soli. «Oggi», ricerca, pagina della persona, «Cosa vedi» e pagina della casa: 96 casi, nessun problema misurato.
+- **Memoria**, in un contenitore Docker senza swap (non Scalingo): tetto **256 MB**, 57 MB a riposo, **picco 123 MB** con 18 clienti dei dati grandi che entrano con il codice e aprono 540 pagine insieme, nessun errore, pagina mediana 112 ms; tetto **512 MB**, picco 101 MB. Solo pagine dei clienti: gli accessi sono 18 perché il freno ammette 20 richieste di codice ogni 15 minuti dallo stesso indirizzo.
+- **Prova piccola con i clienti simulati** (ticket [Prova con i sub-agenti](.scratch/costruzione-percorso-1/issues/09-prova-con-sub-agenti.md)), tre sub-agenti che vedono solo lo schermo:
+  - **Luca**, inquilino, telefono di 360 px con il testo al 200%: obiettivo raggiunto, nessun «blocca».
+  - **Sara**, operatrice, **solo tastiera**: «Ferma l'accesso» fatto; due obiettivi mancati per **errori della mia preparazione**, non dell'app («cosa vede Luca» arriva con il pezzo 2; non le avevo detto dove leggere il codice mandato al numero nuovo di Marta).
+  - **Giorgio**, proprietario di un'altra casa, **curioso**: una cinquantina di indirizzi provati, **niente di non suo**.
+  - Superata: nessun «blocca» rimasto.
+- **Difetti corretti, ciascuno con una prova vista rossa** (`app/e2e/fine-delle-fondamenta.spec.ts`): la pagina iniziale non portava all'entrata; la pagina «non trovata» non aveva titolo; «pezzo» e «pezzi» nelle pagine provvisorie di cliente e operatrice; nella pagina della persona, al telefono con il testo grande, email e cellulare stretti in una colonna (ora la riga va a capo); con Esc o «Annulla» il fuoco non tornava sul collegamento che aveva aperto il foglio; sul computer i tre pulsanti del foglio «Riaprire» uscivano dal foglio (ora vanno a capo).
+- **Revisione OCR** (modo delegato) sui 6 file dell'app, tutti rivisti: nessun difetto critico, alto o medio. La prova nuova, esclusa da OCR, l'ho riletta io.
+- **Non è un difetto:** il messaggio «ogni 30 giorni serve un codice nuovo» visto da Giorgio veniva da cookie vecchi rimessi a mano dopo «Esci»; nel browser vero le schede condividono i cookie.
+- **Dependabot:** nessuna proposta aperta; oggi è domenica 13/12, le proposte di lunedì 14/12 si guardano nella 1.6.
+
+*Ciò che resta fuori dal pezzo* (decide l'utente, o lo fanno i pezzi indicati):
+- **Ordine del fuoco nei fogli sul computer:** il pulsante principale sta a destra ma è il primo con Tab (DESIGN.md, «Pulsanti nei fogli»). Da decidere.
+- **Pagina iniziale:** provvisoria, con «Entra in Connetto»; che cosa mostra l'indirizzo base resta da decidere.
+- **«Cosa vedi» provvisoria:** risposte «Sì» e «Il tuo» poco chiare, sigle (APE, POD, PDR) non spiegate. Resta finché le pagine vere la sostituiscono.
+- **Pezzo 2:** casa e ruolo nella ricerca, nella pagina della persona e in «Fermi da soli» (oggi tre omonimi lì non si distinguono); ricerca per indirizzo.
+- **Suggerimenti dei clienti simulati:** «Sei uscito» dopo «Esci»; fuoco sul campo del codice dopo «Chiedi il codice»; numero vecchio accanto al nuovo nel cambio; avviso del codice in attesa nella pagina della persona; per un cliente, un indirizzo `/lavoro/…` che non c'è mostra l'intestazione dello spazio di lavoro (nessun dato).
+- **Sessione cloud:** all'inizio mancavano librerie dell'app (`npm ci` rifatto a mano) e Node è 22.23.5, sotto il 22.24.0 chiesto da `app/package.json` (solo un avviso). Da guardare all'inizio della 1.6.
+
+*Problemi aperti:* restano quelli del punto di ripresa del 10/12 (testi proposti degli stati comuni, della pagina fissa e di «Fermi da soli»; la voce «accesso» da aggiungere a §10.7) e le domande al collaboratore di ƎE dell'11/12.
+
+*Prossimo passo:* **1.6, accensione su Scalingo** (messaggio in START_HERE.md). Prima, a cura dell'utente: l'account Scalingo di sviluppo e la chiave d'accesso ([ARCHITECTURE.md](ARCHITECTURE.md), «Verifiche su Scalingo»).
+
+## Punto di ripresa (11 dicembre 2026, registrazioni 22 e 23 del collaboratore di ƎE)
+Analisi chiesta dall'utente della trascrizione delle **registrazioni 22 e 23** (privata, non nel repository), confrontata con PRODUCT.md, DESIGN.md, GLOSSARY.md e le mappe.
+- **Registrazione 22:** è la conversazione del 28/11/2026, già nella sua mappa; nessun punto nuovo. Restano aperti lì prezzi, visita-chat-avvisi, tessere ed Evolution, lancio e codici al banco, chiusura.
+- **Registrazione 23:** nuova. Restituzione per punti e mappa in [.scratch/proposte-collaboratore-registrazione-23/](.scratch/proposte-collaboratore-registrazione-23/map.md). Quasi tutto già coperto; nuovi: come il proprietario riceve la consegna, canone annuo, rimborso dell'assicurazione, tipi di immobile, Siri al banco, ricerca sulle app che leggono Gmail. Annotati due fatti da confermare: consegne quasi tutte ritirate in agenzia; contratti di ƎE con alcune compagnie, pagati su fattura.
+- **Decisioni dell'utente (11/12/2026):** la preferenza del proprietario «in agenzia» o «con bonifico»; con il ritiro in agenzia nessun ritardo di ƎE, un solo promemoria al termine dell'incarico; canone annuo per proprietario e operatore, mai per l'inquilino; rimborso dell'assicurazione come somma a parte; nel pilota solo case; Siri rimandato all'app per iPhone (PRODUCT.md §5.7, §10.2–§10.6 e §12; DESIGN.md; GLOSSARY.md). Entrano nei pezzi 2, 3, 4, 5, 6, 10 e 11, non ancora costruiti; nessun codice toccato.
+
+*Verifiche eseguite:* solo lettura e confronto dei documenti; nessun codice, nessuna prova, nessun contatto.
+
+- **Ricerca sull'accesso a Gmail** (scelta dell'utente, come studio, senza cambiare il pilota): [docs/ricerca/accesso-gmail.md](docs/ricerca/accesso-gmail.md). Le pagine di Google non si aprivano dalla sessione: tutto viene dagli estratti della ricerca web, controllati a campione. Mappa chiusa: ogni punto nuovo ha il suo esito.
+
+*Problemi aperti:* domande al collaboratore di ƎE nelle Note della mappa (locazioni non abitative, rimborso dell'assicurazione, consegne ritirate in agenzia); per la ricerca su Gmail, pagine di Google da rileggere intere se un giorno si decidesse il collegamento.
+
+*Prossimo passo:* per la costruzione, la sessione **«Fine del pezzo delle fondamenta»** (punto di ripresa qui sotto).
+
 ## Punto di ripresa (10 dicembre 2026, costruzione: sessione 1.5 delle fondamenta, «Guardiano, quaderno e «cosa vedi»»)
 Fatta la **sessione 1.5** del percorso 1 ([docs/PIANO.md](docs/PIANO.md), riga 1.5), l'ultima delle fondamenta. **A che pezzo siamo:** fondamenta, sessioni finite; mancano i **controlli di fine pezzo** e il resoconto (PIANO, «Regole di ogni pezzo», punti 4 e 5), proposti per la sessione dopo; poi la **1.6 «Accensione su Scalingo»**. Proposta [av3rgfx/EEcard3#117](https://github.com/av3rgfx/EEcard3/pull/117), **unita l'11/12/2026 su richiesta dell'utente** con i controlli verdi, prima dei controlli di fine pezzo; senza unione automatica perché tocca regole d'accesso e permessi già finiti (chi è entrato, il permesso del banco, i fatti dell'accesso spostati nel quaderno) e aggiunge controlli. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 1.5»; testi miei in DESIGN.md, «Stati comuni» e «Riapri l'accesso» con un foglio.
 - **Guardiano** (`app/src/guardiano/`): la tabella di §10.7 scritta una volta e la decisione dalle fonti con le date (proprietà, inquilino, ex inquilino per 5 anni in sola lettura nella sua locazione, agenzia dell'operatore), mai da un ruolo. Ogni pagina gli chiede prima chi è entrato; ciò che non c'è e ciò che non è tuo danno la stessa «non trovata»; una persona ferma con la sessione rimasta vale come nessuno.

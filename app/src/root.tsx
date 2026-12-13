@@ -44,6 +44,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const lavoro = pathname.startsWith("/lavoro");
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
+      {/* Il titolo della scheda: anche qui, come in ogni pagina (WCAG 2.4.2). */}
+      <title>{nonTrovata ? "Pagina non trovata · Connetto" : "Connetto non risponde"}</title>
       <p className="text-occhiello uppercase tracking-wide text-rame">{lavoro ? "ƎE · spazio di lavoro" : "Connetto"}</p>
       <h1 className="text-titolo">{nonTrovata ? "Pagina non trovata" : "Connetto non risponde"}</h1>
       <p className="text-base text-testo-secondario">

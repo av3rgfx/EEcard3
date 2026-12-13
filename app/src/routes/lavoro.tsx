@@ -83,7 +83,7 @@ export default function Oggi() {
         </section>
       )}
       <CercaPersona />
-      <p className="text-base text-testo-secondario">Ciao {nome}. Il lavoro di oggi arriva nei prossimi pezzi.</p>
+      <p className="text-base text-testo-secondario">Ciao {nome}. Il lavoro di oggi arriverà qui presto.</p>
       <Link to="/lavoro/cosa-vedi" className={collegamento}>
         Cosa vedi in Connetto
       </Link>

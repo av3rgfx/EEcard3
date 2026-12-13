@@ -60,7 +60,8 @@ export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-cen
 // Il pulsante spento «con il perché» (DESIGN.md, «Interazioni e stati (percorso 1)»): leggibile, raggiungibile con Tab,
 // la pressione non lo abbassa.
 const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-secondario text-testo-secondario`;
-export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row-reverse";
+// Se non ci stanno affiancati (tre pulsanti, testo grande) vanno a capo invece di uscire dal foglio.
+export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row-reverse laterale:flex-wrap";
 
 // Un foglio: dal basso sul telefono, al centro sul computer (DESIGN.md, «Chiama»). Si apre con la pagina; «Annulla» ed
 // Esc chiamano «chiudi», che riporta la pagina senza il foglio.
