@@ -6,6 +6,22 @@ Ogni voce segue la [§10 del contratto](integrazione-sito.md#10-aggiornamenti-fr
 
 ---
 
+## 17/12/2026: il file della pagina d'errore fissa, da pubblicare
+
+**Decisione e fonte.** Testo confermato dall'utente il 17/12/2026 ([DESIGN.md](../DESIGN.md), «Stati comuni», «Pagina fissa»), che completa la voce del 28/11/2026 qui sotto. Il file è [`app/pagine-fisse/connetto-non-risponde.html`](../app/pagine-fisse/connetto-non-risponde.html) in questo repository.
+
+**Cosa cambia per il sito.** Il sito pubblica quel file **così com'è**, senza cambiarne il testo, a un indirizzo fisso, senza reindirizzamenti né pagine intermedie. È un file solo (circa 2,5 KB): stile dentro, nessuno script, nessun carattere scaricato, in chiaro e in scuro. «Riprova» ricarica l'indirizzo di Connetto, perché è Scalingo a mostrare la pagina al posto dell'app.
+
+**Compatibilità.** Nessun cambio al contratto tecnico né agli elenchi (versione 1).
+
+**Disponibilità effettiva.** Il file c'è da oggi. **Arriverà una seconda versione** quando ƎE decide il numero da chiamare: la frase diventerà «…chiama ƎE allo [numero] o passa in agenzia.», con il numero che si tocca e chiama; la consegna avrà una voce nuova qui. Finché il sito non lo pubblica, le prove di Connetto usano il file di questo repository.
+
+**Prove.** Nell'accensione dell'app di prova su Scalingo (sessione 1.6) con il file di questo repository; l'esito è in [ARCHITECTURE.md](../ARCHITECTURE.md), «Esiti dell'accensione su Scalingo». Da rifare una volta con l'indirizzo del sito, quando c'è.
+
+**Azione richiesta al sito.** Pubblicare il file a un indirizzo fisso e scrivere qui (o dire all'utente) quell'indirizzo; resta la domanda della voce del 28/11/2026 su dove gira il sito (se gira su Scalingo, la scelta torna a Connetto).
+
+---
+
 ## 28/11/2026: pagina d'errore fissa di Connetto ospitata sul sito
 
 **Decisione e fonte.** Decisione dell'utente del 28/11/2026 ([ARCHITECTURE.md](../ARCHITECTURE.md), «Verifiche su Scalingo»; [ticket](../.scratch/costruzione-percorso-1/issues/07-verifiche-su-scalingo.md)). Quando Connetto è ferma, bloccata o lenta, Scalingo mostra ai clienti una pagina fissa («Connetto non risponde, i tuoi dati sono al sicuro…», testo in [ARCHITECTURE.md](../ARCHITECTURE.md), «Piano carta», da rivedere con DESIGN.md). Quella pagina deve stare a un indirizzo pubblico fuori da Connetto: si è scelto il sito di ƎE.
