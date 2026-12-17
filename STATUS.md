@@ -1,5 +1,16 @@
 # Stato del progetto
 
+## Punto di ripresa (17 dicembre 2026, libretto per l'avvocato)
+Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un avvocato, per l'incontro del collaboratore di ƎE del 18/12/2026: [docs/libretto-avvocato/](docs/libretto-avvocato/), sorgente `libretto.html` e `Connetto-libretto-avvocato.pdf` (A4, 30 pagine) fatto da quella. Copia web privata nell'account dell'utente: [artifact](https://claude.ai/artifact/EodDYpWyXKd3Uue9SL8d1J), da condividere a sua scelta.
+- **Contenuto:** 21 capitoli tratti da PRODUCT.md, ARCHITECTURE.md, DESIGN.md, GLOSSARY.md, docs/PIANO.md e dalle ricerche in docs/ricerca/; ogni scelta porta un'etichetta (deciso, ipotesi, aperto, spento, dopo il pilota); un capitolo finale elenca le aree in cui il progetto tocca le norme, con i riferimenti trovati dal gruppo e la nota che non sono valutazioni professionali. **Nessuna domanda diretta all'avvocato**, come chiesto; solo esempi inventati, nessun dato di clienti.
+- È una **fotografia al 17/12/2026**, non una fonte: se una decisione cambia, vale PRODUCT.md e il libretto si rifà dalla sorgente.
+
+*Verifiche eseguite:* PDF generato con Chromium dalla sorgente, carattere Manrope caricato e incorporato, testo estraibile, PDF con struttura per la lettura; tutte le 30 pagine guardate (copertina, schemi delle parti e dei pagamenti, tabelle, nessun titolo rimasto in fondo a una pagina). Versione web a 760 e 390 px: niente esce in orizzontale. Rilettura dei fatti contro i documenti: tolte una frase sulla proprietà del codice (non decisa) e una sui servizi esterni, sostituita con i fatti di ARCHITECTURE.md. Nessuna revisione OCR: non è codice dell'app.
+
+*Problemi aperti:* fatti da confermare con ƎE già segnalati nel libretto (incarico di gestione scritto: ƎE ha risposto «no» il 21/10 ma ha spuntato i contenuti); i pareri, quando arrivano, si registrano in PRODUCT.md §12 e nei ticket, non nel libretto. **Più avanti**, su richiesta dell'utente: piano annuale, business plan e documenti della startup; non iniziati.
+
+*Prossimo passo:* invariato, **1.6, accensione su Scalingo** (punto di ripresa del 13/12 qui sotto).
+
 ## Punto di ripresa (13 dicembre 2026, costruzione: fine del pezzo delle fondamenta)
 Fatti i **controlli di fine pezzo** delle fondamenta ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 4) e il resoconto, su richiesta dell'utente, che ha chiesto anche di unire la proposta. **A che pezzo siamo:** fondamenta finite; la prossima sessione è la **1.6, accensione su Scalingo**.
 
