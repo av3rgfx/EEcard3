@@ -18,6 +18,7 @@ Il documento descrive **cosa si vuole ottenere**, non come realizzarlo. Architet
 
 - Il nome del prodotto è **Connetto** (§12, 23/10/2026). **Confermato come nome di lavoro**, in attesa del parere di un consulente in marchi: esiste già un marchio UE identico ([ricerca preliminare](docs/ricerca/nome-connetto.md)). Il parere serve anche prima che il sito di ƎE mostri il nome (12/11/2026, §12). EECard3 resta il nome del repository.
 - L'idea nasce dalla collaborazione con un'agenzia immobiliare, Enrico Erca (sigla ƎE). Il prodotto deve avere un **marchio autonomo**, utilizzabile anche da altre agenzie. **Confermato**.
+- I **fondatori** sono due: l'utente, che progetta e sviluppa la piattaforma, e il collaboratore di ƎE, che è il titolare dell'agenzia. **Confermato** (precisato dall'utente il 17/12/2026).
 - Simbolo: **C–Legame**, scelto dall'utente (23/10/2026; file e regole d'uso in [assets/marchio/](assets/marchio/README.md)). Il resto dell'identità visiva è **da decidere** (vedi [DESIGN.md](DESIGN.md)).
 
 ## 2. L'idea in breve
