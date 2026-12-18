@@ -21,7 +21,12 @@ Mancano anche i preventivi dei pareri, oggi a 0, che rendono il risultato troppo
 
 **Prezzo di lavoro scelto dall'utente: 10 € al mese per casa** (PRODUCT.md §12, 18/12/2026), da verificare nella prima fase.
 
-*Prossimo passo del business plan:* lo strato 2 (altre agenzie, 3 anni): una ricerca su quante agenzie ci sono, in docs/ricerca/, e le decisioni su come pagano le altre agenzie. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
+Per lo strato 2, ricerca [agenzie immobiliari](docs/ricerca/agenzie-immobiliari.md) (18/12/2026). I numeri vengono dagli estratti del motore di ricerca: la rete della sessione blocca ISTAT, Agenzia delle Entrate, Banca d'Italia ed Eurostat.
+- Le imprese di mediazione sono fra circa 38 e 65 mila, da fonti non primarie; il conteggio ISTAT non è stato letto.
+- Circa 4 agenzie su 5 affittano almeno un immobile ogni trimestre (Banca d'Italia).
+- Nessuna fonte dice quante agenzie gestiscono gli affitti dopo la firma.
+
+*Prossimo passo del business plan:* l'utente decide come pagano Connetto le altre agenzie (domanda posta il 18/12); poi il foglio dello strato 2, con intervalli al posto dei numeri mancanti. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
 
 ## Punto di ripresa (17 dicembre 2026, libretto per l'avvocato)
 Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un avvocato, per l'incontro del collaboratore di ƎE del 18/12/2026: [docs/libretto-avvocato/](docs/libretto-avvocato/), sorgente `libretto.html` e `Connetto-libretto-avvocato.pdf` (A4, 27 pagine) fatto da quella. Copia web privata nell'account dell'utente: [artifact](https://claude.ai/artifact/EodDYpWyXKd3Uue9SL8d1J), da condividere a sua scelta.
