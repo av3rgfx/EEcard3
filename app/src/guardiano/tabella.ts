@@ -37,7 +37,7 @@ export type Voce = (typeof VOCI)[number];
 // e come lo dice la tabella; chi non c'è non la vede. «mai»: chi non la vede mai, scritto apposta.
 export type Riga = {
   titolo: string;
-  riga: string | null;
+  riga: string;
   contenitore: Contenitore;
   vede: Partial<Record<Rapporto, string>>;
   mai?: Rapporto[];
@@ -126,12 +126,12 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
     vede: { "la-persona": "sì" },
     mai: ["operatore"],
   },
-  // Non è una riga di §10.7: la carta dell'accesso della persona (stato, recapiti, modifiche), per lei e per ƎE al banco.
+  // La carta dell'accesso della persona, per lei e per ƎE al banco: riga aggiunta a §10.7 dall'utente il 18/12/2026.
   accesso: {
-    titolo: "Accesso: stato, email e cellulare, modifiche",
-    riga: null,
+    titolo: "Accesso: stato, email e cellulare, passkey, modifiche",
+    riga: "Accesso: stato, email e cellulare, passkey, modifiche",
     contenitore: "persona",
-    vede: { "la-persona": "sì", ...OPERATORE },
+    vede: { "la-persona": "il suo", ...OPERATORE },
   },
 };
 
