@@ -11,7 +11,7 @@ I conti stanno nel foglio [Connetto-business-plan.xlsx](Connetto-business-plan.x
 
 ## Che cosa si vende
 
-Si vende l'adesione del proprietario di una casa gestita da ƎE: un tanto per casa, con l'inquilino gratis. Si aggiunge la tessera, proposta in agenzia. Prezzo e periodicità non sono decisi: l'ipotesi di partenza è «circa 10 €» ([PRODUCT.md](../../PRODUCT.md) §6). Il servizio di gestione che ƎE offre già oggi resta a parte e non entra nei conti.
+Si vende l'adesione del proprietario di una casa gestita da ƎE: un tanto per casa, con l'inquilino gratis. Si aggiunge la tessera, proposta in agenzia. Il **prezzo di lavoro è 10 € al mese per casa**, cioè 120 € l'anno: lo ha scelto l'utente il 18/12/2026 fra tre ipotesi messe a confronto qui sotto ([PRODUCT.md](../../PRODUCT.md) §12). Non è il prezzo definitivo: si verifica nella prima fase. Il servizio di gestione che ƎE offre già oggi resta a parte e non entra nei conti.
 
 **Il mercato, in breve** (dettagli e fonti in [ricerca sul mercato](../ricerca/mercato.md), 19/10/2026):
 - le app per proprietari costano da 0 a 15 € al mese;
@@ -30,7 +30,7 @@ Ogni numero nel foglio porta un tipo: **Fatto**, **Stima**, **Ipotesi** o **Da c
 | Case attivate ogni mese | 20 | Ipotesi |
 | Proprietari che aderiscono | 40% | Ipotesi |
 | Inquilini che aderiscono | 50% | Ipotesi |
-| Prezzo per casa | 10 € al mese | Ipotesi |
+| Prezzo per casa | 10 € al mese | Ipotesi di lavoro scelta |
 | Servizi tecnici | 20 € al mese | Stima |
 | SMS per chi non ha email | 0,39 € al mese a persona, per il 20% delle persone | Stima e Da chiedere |
 | Tessera con chip | 3 € l'una | Stima |
@@ -80,5 +80,5 @@ Che cosa se ne ricava:
 
 ## Prossimi passi
 
-1. Scegliere il prezzo da usare come ipotesi di lavoro, con questi conti davanti. Il prezzo definitivo resta da verificare nella prima fase.
+1. Prezzo di lavoro: scelto il 18/12/2026, 10 € al mese per casa.
 2. Strato 2: altre agenzie su 3 anni. Prima serve una ricerca su quante agenzie ci sono e come comprano i programmi, con fonti in `docs/ricerca/`; poi bisogna decidere che cosa si vende alle agenzie.

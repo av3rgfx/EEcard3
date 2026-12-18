@@ -19,7 +19,9 @@ L'utente ha scelto un **business plan interno**, per i fondatori e per ƎE, in *
 
 Mancano anche i preventivi dei pareri, oggi a 0, che rendono il risultato troppo ottimista.
 
-*Prossimo passo del business plan:* l'utente sceglie il prezzo da usare come ipotesi di lavoro; poi lo strato 2, con prima una ricerca sulle agenzie in docs/ricerca/. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
+**Prezzo di lavoro scelto dall'utente: 10 € al mese per casa** (PRODUCT.md §12, 18/12/2026), da verificare nella prima fase.
+
+*Prossimo passo del business plan:* lo strato 2 (altre agenzie, 3 anni): una ricerca su quante agenzie ci sono, in docs/ricerca/, e le decisioni su come pagano le altre agenzie. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
 
 ## Punto di ripresa (17 dicembre 2026, libretto per l'avvocato)
 Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un avvocato, per l'incontro del collaboratore di ƎE del 18/12/2026: [docs/libretto-avvocato/](docs/libretto-avvocato/), sorgente `libretto.html` e `Connetto-libretto-avvocato.pdf` (A4, 27 pagine) fatto da quella. Copia web privata nell'account dell'utente: [artifact](https://claude.ai/artifact/EodDYpWyXKd3Uue9SL8d1J), da condividere a sua scelta.
