@@ -1,28 +1,38 @@
-# Business plan interno · strato 1: la prima fase con ƎE
+# Business plan interno di Connetto
 
 Versione del 18 dicembre 2026. **Documento riservato** ai fondatori e a ƎE: contiene stime interne dell'agenzia (case, ore). Non va dato a terzi così com'è.
 
-I conti stanno nel foglio [Connetto-business-plan.xlsx](Connetto-business-plan.xlsx). Questo testo dice a cosa serve, che cosa mostrano i numeri e che cosa manca.
+I conti stanno nel foglio [Connetto-business-plan.xlsx](Connetto-business-plan.xlsx). Questo testo spiega a cosa serve il piano, che cosa mostrano i numeri e che cosa manca. Ha due strati:
+- **lo strato 1**, la prima fase con ƎE (anno 1): sono i conti di ƎE;
+- **lo strato 2**, la società che vende Connetto alle altre agenzie (anni 2 e 3): sono i conti della società.
 
 ## Le scelte dell'utente (18/12/2026)
 
-- **Per chi è:** un piano interno, per i fondatori e per ƎE. Serve a decidere il prezzo con i conti davanti. Ha però la struttura classica (offerta, mercato, costi, ricavi, rischi), così che dopo si possa adattare per una banca o per un bando. *Motivo:* oggi mancano il prezzo, la forma della società, che aspetta il parere legale, e qualunque numero di clienti veri.
-- **Fin dove guarda:** in due strati. Lo **strato 1**, questo, copre la prima fase con ƎE per 12 mesi. Lo **strato 2** coprirà le altre agenzie per 3 anni, come scenario separato e segnato come ipotesi. *Motivo:* la parte su ƎE decide il prezzo e deve restare leggibile da sola.
+- **Per chi è:** un piano interno, per i fondatori e per ƎE, per decidere con i conti davanti. Ha però la struttura classica (offerta, mercato, costi, ricavi, rischi), così che dopo si possa adattare per una banca o per un bando. *Motivo:* oggi mancano la forma della società, che aspetta il parere legale, e qualunque numero di clienti veri.
+- **Fin dove guarda:** in due strati. Prima la fase con ƎE, completa; poi le altre agenzie, come scenario separato e segnato come ipotesi. *Motivo:* la parte su ƎE decide il prezzo e deve restare leggibile da sola.
+- **Prezzi di lavoro**, registrati con i motivi in [PRODUCT.md](../../PRODUCT.md) §12:
+  - **10 € al mese per casa** pagati dal proprietario;
+  - per le altre agenzie **500 € d'ingresso più 3 € al mese per ogni casa che aderisce**;
+  - **ƎE, agenzia fondatrice, non paga.**
 
-## Che cosa si vende
+  Sono ipotesi su cui si costruisce il piano. Si verificano nella prima fase e con le prime agenzie.
 
-Si vende l'adesione del proprietario di una casa gestita da ƎE: un tanto per casa, con l'inquilino gratis. Si aggiunge la tessera, proposta in agenzia. Il **prezzo di lavoro è 10 € al mese per casa**, cioè 120 € l'anno: lo ha scelto l'utente il 18/12/2026 fra tre ipotesi messe a confronto qui sotto ([PRODUCT.md](../../PRODUCT.md) §12). Non è il prezzo definitivo: si verifica nella prima fase. Il servizio di gestione che ƎE offre già oggi resta a parte e non entra nei conti.
+## Strato 1: la prima fase con ƎE
+
+### Che cosa si vende
+
+Si vende l'adesione del proprietario di una casa gestita da ƎE: 10 € al mese per casa, con l'inquilino gratis. Si aggiunge la tessera, proposta in agenzia. Il servizio di gestione che ƎE offre già oggi resta a parte e non entra nei conti.
 
 **Il mercato, in breve** (dettagli e fonti in [ricerca sul mercato](../ricerca/mercato.md), 19/10/2026):
 - le app per proprietari costano da 0 a 15 € al mese;
 - i servizi che incassano il canone chiedono dal 5 al 7% del canone;
 - i programmi per agenzie si pagano a licenza o a utente.
 
-Per il proprietario, però, l'alternativa vera è gratuita: chiedere all'agenzia. **10 € al mese (120 € l'anno) e 10 € l'anno sono due prodotti diversi.**
+Per il proprietario, però, l'alternativa vera è gratuita: chiedere all'agenzia.
 
-## Le ipotesi di base
+### Le ipotesi di base
 
-Ogni numero nel foglio porta un tipo: **Fatto**, **Stima**, **Ipotesi** o **Da chiedere**. I principali:
+Ogni numero nel foglio porta un tipo: **Fatto**, **Stima**, **Ipotesi**, **Da chiedere** o **Da decidere**. I principali:
 
 | Voce | Valore | Tipo |
 |---|---|---|
@@ -37,7 +47,7 @@ Ogni numero nel foglio porta un tipo: **Fatto**, **Stima**, **Ipotesi** o **Da c
 | Lavoro in agenzia | 1,25 ore al giorno a 20 € l'ora | Stima e Da chiedere |
 | Pareri professionali | 0 € finché mancano i preventivi | Da chiedere |
 
-## Che cosa dicono i numeri, con le ipotesi di base
+### Che cosa dicono i numeri
 
 | | Primo anno | Al mese, a regime |
 |---|---:|---:|
@@ -58,16 +68,75 @@ Che cosa se ne ricava:
    | 40% | circa 9,30 € al mese |
    | 60% | circa 6,20 € al mese |
 
-4. **Con 10 € l'anno** (0,83 € al mese) si coprono i costi in denaro ma mai il lavoro, nemmeno se aderissero tutti. Il tempo dell'agenzia andrebbe pagato con altro, per esempio con il servizio di gestione che i proprietari pagano già.
-5. **Il valore indiretto non è incassato.** Se Connetto facesse risparmiare il 20% delle 7 ore settimanali spese oggi su incassi, ricevute, telefonate e richieste, varrebbe circa 120 € al mese di tempo. È un'ipotesi da misurare.
+4. **Il valore indiretto non è incassato.** Se Connetto facesse risparmiare il 20% delle 7 ore settimanali spese oggi su incassi, ricevute, telefonate e richieste, varrebbe circa 120 € al mese di tempo. È un'ipotesi da misurare.
+
+## Strato 2: la società e le altre agenzie
+
+### Come funziona
+
+Dal mese 13 una società nuova vende Connetto alle altre agenzie e paga i costi tecnici di tutti, ƎE compresa. La forma della società aspetta il parere legale: se cambia, si rifanno i conti.
+- **Le agenzie pagano il listino** e decidono loro quanto chiedere ai propri proprietari.
+- **ƎE usa Connetto senza pagare.**
+- **Il lavoro dentro ogni agenzia è un costo dell'agenzia**, come per ƎE.
+- **Le tessere fisiche si suppongono pagate dalle agenzie.**
+
+**Il mercato delle agenzie, in breve** (dettagli e limiti in [ricerca sulle agenzie](../ricerca/agenzie-immobiliari.md), 18/12/2026):
+- in Italia le imprese di mediazione immobiliare sono fra circa 38 e 65 mila, secondo fonti non ufficiali; il conteggio ISTAT non è stato letto;
+- circa 4 agenzie su 5 affittano almeno una casa ogni trimestre (Banca d'Italia);
+- **nessuna fonte dice quante agenzie gestiscono le case dopo la firma**, come fa ƎE, cioè i clienti giusti per Connetto.
+
+Anche 20 agenzie in 3 anni sono una parte minima del totale: il limite non è il mercato, ma il tempo per trovarle e seguirle.
+
+### Le ipotesi
+
+| Voce | Valore | Tipo |
+|---|---|---|
+| Agenzie nuove al mese | una ogni due mesi nel secondo anno, una al mese nel terzo | Ipotesi |
+| Case gestite da ogni agenzia | 100 | Ipotesi |
+| Proprietari che aderiscono | 40%, come per ƎE | Ipotesi |
+| Mesi perché le case di un'agenzia aderiscano | 6 | Ipotesi |
+| Agenzie che lasciano ogni anno | 10% | Ipotesi |
+| Lavoro per avviare un'agenzia | 20 ore | Ipotesi |
+| Assistenza a ogni agenzia | 2 ore al mese | Ipotesi |
+| Costo di un'ora di lavoro della società | 25 € | Da chiedere |
+| Spese per trovare un'agenzia | 200 € ciascuna, più 100 € al mese di promozione | Ipotesi |
+| Costi fissi della società | 250 € al mese | Da chiedere |
+| Costituzione della società | 2.000 € una volta | Da chiedere |
+| Compensi dei fondatori | 0 € | Da decidere |
+
+### Che cosa dicono i numeri
+
+| | Anno 2 | Anno 3 |
+|---|---:|---:|
+| Agenzie clienti a fine anno, oltre a ƎE | circa 6 | circa 17 |
+| Case aderenti nelle altre agenzie, a fine anno | 183 | 578 |
+| Ricavi della società | 6.004 € | 19.792 € |
+| Costi, compreso il lavoro di avvio e assistenza | 13.003 € | 21.430 € |
+| **Risultato prima dei compensi dei fondatori** | **−7.000 €** | **−1.638 €** |
+
+Che cosa se ne ricava:
+1. **Un'agenzia avviata rende circa 120 € al mese e ne lascia circa 59.** Il resto se ne va in SMS, servizi tecnici e soprattutto assistenza: 2 ore al mese valgono 50 €. Come per ƎE, il costo vero è il tempo delle persone.
+2. **Crescere costa denaro all'inizio.** Avviare un'agenzia e trovarla costa circa 700 €, mentre la quota d'ingresso ne porta 500. Più agenzie si prendono in fretta, più denaro serve prima che i canoni rientrino.
+3. **Con queste ipotesi la società copre i suoi costi solo verso la fine del terzo anno** (primo mese in positivo: il 34°). Prima di arrivarci servono circa **9.000 €** messi all'inizio. **I fondatori non sono pagati.**
+4. **Se avvio e assistenza li fanno i fondatori senza paga**, il loro tempo non è più un costo. Allora il terzo anno chiude a circa +11.400 € invece di −1.638 €: è, in pratica, il loro compenso.
+5. **Quante agenzie avviate servono:**
+
+   | Compensi dei due fondatori, in tutto | Con 3 € per casa | Con 4 € per casa |
+   |---|---:|---:|
+   | 0 € (solo i costi fissi) | 7 | 4 |
+   | 1.000 € al mese | 24 | 14 |
+   | 2.000 € al mese | 41 | 25 |
+   | 3.000 € al mese | 58 | 35 |
 
 ## Rischi principali
 
 - **Adesione sconosciuta.** Tutto dipende da quanti proprietari pagano, e lo dirà solo la prima fase.
-- **Tempo dell'agenzia.** All'inizio il servizio può richiedere più di 1–1,5 ore al giorno. Non è chiaro quanta parte di quel tempo sia lavoro nuovo e quanta sostituisca quello di oggi.
-- **Costi ancora a zero:** pareri professionali e strumenti di chi sviluppa. Finché valgono 0, il risultato è troppo ottimista.
+- **Tempo delle persone.** In ƎE il servizio può richiedere più di 1–1,5 ore al giorno, e non è chiaro quanta parte sia lavoro nuovo. Per la società, il tempo di assistenza a ogni agenzia decide il margine.
+- **Velocità di vendita.** Nessun dato su quante agenzie si possono trovare in un mese, né su quante gestiscono le case dopo la firma.
+- **Costi ancora a zero o di esempio:** pareri professionali, strumenti di chi sviluppa, costi fissi e costituzione della società. Finché non arrivano i preventivi, il risultato è troppo ottimista.
 - **Tessere:** chi le paga non è deciso; se le paga ƎE, nel primo anno pesano circa 400 €.
 - **Prezzo percepito:** il confronto è con «chiedo all'agenzia», che è gratis, oltre che con le app da 0 a 15 € al mese.
+- **Accordo fra ƎE e la società:** va scritto e mostrato all'avvocato, perché uno dei fondatori è il titolare di ƎE.
 
 ## Dati da chiedere
 
@@ -77,8 +146,14 @@ Che cosa se ne ricava:
   - quante persone non hanno un'email;
   - i prezzi delle pratiche a pagamento.
 - **All'avvocato e agli altri professionisti:** un preventivo per i pareri.
+- **Al commercialista:**
+  - i costi fissi di una società come questa;
+  - il costo di costituzione;
+  - il costo del lavoro se la società paga qualcuno.
+- **A due o tre agenzie, quando si potrà:** quante case gestiscono e se pagherebbero 500 € più 3 € al mese per casa.
 
 ## Prossimi passi
 
-1. Prezzo di lavoro: scelto il 18/12/2026, 10 € al mese per casa.
-2. Strato 2: altre agenzie su 3 anni. Fatta la [ricerca sulle agenzie](../ricerca/agenzie-immobiliari.md). Scelto il 18/12/2026 come pagano le altre agenzie: **quota d'ingresso più un tanto al mese per ogni casa che aderisce**, con il listino di lavoro **500 € più 3 € al mese per casa** ([PRODUCT.md](../../PRODUCT.md) §12). Resta da decidere se ƎE paga come le altre.
+1. Decidere i compensi dei fondatori e da quando: dicono quante agenzie servono.
+2. Rivedere la velocità di vendita con il tempo che i fondatori possono dedicarle.
+3. Dopo il parere legale: forma della società e accordo con ƎE, poi il piano annuale.

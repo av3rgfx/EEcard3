@@ -1,36 +1,40 @@
 # Stato del progetto
 
-## Punto di ripresa (18 dicembre 2026, business plan interno: strato 1)
-L'utente ha scelto un **business plan interno**, per i fondatori e per ƎE, in **due strati**: prima la fase con ƎE per 12 mesi, poi le altre agenzie per 3 anni (scelte e motivi nel documento). Fatto lo **strato 1** in [docs/business-plan/](docs/business-plan/):
-- `piano-interno.md`, il testo breve: offerta, mercato, ipotesi, risultati, rischi, dati da chiedere;
-- `Connetto-business-plan.xlsx`, il foglio con le formule, che si cambia solo nel foglio «Ipotesi».
+## Punto di ripresa (18 dicembre 2026, business plan interno)
+L'utente ha chiesto il business plan e ha scelto un **piano interno**, per i fondatori e per ƎE, in **due strati**: la prima fase con ƎE (anno 1) e la società che vende Connetto alle altre agenzie (anni 2 e 3). Tutto in [docs/business-plan/](docs/business-plan/), **riservato** perché contiene stime interne di ƎE:
+- `piano-interno.md`: il testo breve;
+- `Connetto-business-plan.xlsx`: il foglio con le formule, che si cambia solo nel foglio «Ipotesi».
 
-**Riservato:** contiene stime interne di ƎE.
-- **Con le ipotesi di base** (150 case, 40% di proprietari aderenti, 10 € al mese per casa, lavoro a 20 € l'ora): nel primo anno +4.503 € in denaro e −1.797 € contando il lavoro; a regime +44 € al mese, in positivo dall'ottavo mese.
-- **Prezzo minimo che ripaga il lavoro:** circa 9,30 € per casa al mese con il 40% di adesioni. Con 10 € l'anno si coprono i soli costi in denaro.
+Ricerca per lo strato 2 in [agenzie immobiliari](docs/ricerca/agenzie-immobiliari.md). I numeri vengono dagli estratti del motore di ricerca, perché la rete della sessione blocca ISTAT, Agenzia delle Entrate, Banca d'Italia ed Eurostat.
 
-*Verifiche eseguite:* ricalcolo con LibreOffice, 448 formule e nessun errore; controllati a mano il mese 1, il prezzo minimo e le case necessarie. Le leve provate su una copia (prezzo 0,83 €, adesione 20%, pareri 1.500 €) cambiano i risultati e accendono gli avvisi.
+**Scelte dell'utente del 18/12, registrate in PRODUCT.md §12:**
+- 10 € al mese per casa ai proprietari;
+- per le altre agenzie quota d'ingresso più un tanto per casa, con listino 500 € più 3 € al mese per casa che aderisce;
+- ƎE, agenzia fondatrice, non paga.
 
-*Problemi aperti:* mancano, da chiedere al collaboratore:
-- il costo vero di un'ora di lavoro in agenzia;
-- se le ore del servizio sono lavoro nuovo;
-- la quota di persone senza email;
-- i prezzi delle pratiche.
+**Risultati con le ipotesi di base:**
+- **ƎE, anno 1:** −1.797 € contando il lavoro in agenzia; in pari dall'ottavo mese.
+- **Società:** −7.000 € nel secondo anno e −1.638 € nel terzo, prima dei compensi dei fondatori; in positivo dal mese 34; circa 9.000 € da mettere all'inizio.
+- **Margine:** un'agenzia avviata lascia circa 59 € al mese.
+- **Agenzie per pagare i fondatori:** 24 per pagare 1.000 € al mese in tutto, 58 per 3.000 €.
 
-Mancano anche i preventivi dei pareri, oggi a 0, che rendono il risultato troppo ottimista.
+*Verifiche eseguite:*
+- ricalcolo con LibreOffice: 1.119 formule, nessun errore;
+- controllati a mano il mese 1 dei due strati, il margine per agenzia e i costi fissi;
+- leve provate su copie (prezzo, adesioni, pareri, compensi, velocità di vendita): i risultati cambiano e gli avvisi si accendono.
 
-**Prezzo di lavoro scelto dall'utente: 10 € al mese per casa** (PRODUCT.md §12, 18/12/2026), da verificare nella prima fase.
+*Problemi aperti:*
+- **Dal collaboratore:**
+  - il costo orario in agenzia;
+  - se le ore del servizio sono lavoro nuovo;
+  - la quota di persone senza email;
+  - i prezzi delle pratiche.
+- **Dal commercialista:** costi fissi, costituzione e costo del lavoro della società (oggi valori di esempio).
+- **Dai professionisti:** i preventivi dei pareri, oggi a 0.
+- **Dai fondatori:** i compensi, da decidere.
+- **Ricerca sulle agenzie:** il conteggio ufficiale ISTAT non è stato letto.
 
-Per lo strato 2, ricerca [agenzie immobiliari](docs/ricerca/agenzie-immobiliari.md) (18/12/2026). I numeri vengono dagli estratti del motore di ricerca: la rete della sessione blocca ISTAT, Agenzia delle Entrate, Banca d'Italia ed Eurostat.
-- Le imprese di mediazione sono fra circa 38 e 65 mila, da fonti non primarie; il conteggio ISTAT non è stato letto.
-- Circa 4 agenzie su 5 affittano almeno un immobile ogni trimestre (Banca d'Italia).
-- Nessuna fonte dice quante agenzie gestiscono gli affitti dopo la firma.
-
-**Come pagano le altre agenzie, scelta dell'utente:** quota d'ingresso più un tanto al mese per casa che aderisce (PRODUCT.md §12, 18/12/2026).
-
-**Listino di lavoro per le altre agenzie:** 500 € d'ingresso più 3 € al mese per casa che aderisce (PRODUCT.md §12, 18/12/2026).
-
-*Prossimo passo del business plan:* l'utente decide se ƎE paga come le altre agenzie (domanda posta il 18/12); quindi il foglio dello strato 2, con intervalli al posto dei numeri mancanti. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
+*Prossimo passo del business plan:* l'utente decide i compensi dei fondatori e da quando (domanda posta il 18/12). Il **piano annuale** viene dopo il parere legale. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
 
 ## Punto di ripresa (17 dicembre 2026, libretto per l'avvocato)
 Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un avvocato, per l'incontro del collaboratore di ƎE del 18/12/2026: [docs/libretto-avvocato/](docs/libretto-avvocato/), sorgente `libretto.html` e `Connetto-libretto-avvocato.pdf` (A4, 27 pagine) fatto da quella. Copia web privata nell'account dell'utente: [artifact](https://claude.ai/artifact/EodDYpWyXKd3Uue9SL8d1J), da condividere a sua scelta.
@@ -40,7 +44,7 @@ Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un
 
 *Verifiche eseguite:* PDF generato con Chromium dalla sorgente, carattere Manrope caricato e incorporato, testo estraibile, PDF con struttura per la lettura; tutte le 30 pagine guardate (copertina, schemi delle parti e dei pagamenti, tabelle, nessun titolo rimasto in fondo a una pagina). Versione web a 760 e 390 px: niente esce in orizzontale. Rilettura dei fatti contro i documenti: tolte una frase sulla proprietà del codice (non decisa) e una sui servizi esterni, sostituita con i fatti di ARCHITECTURE.md. Nessuna revisione OCR: non è codice dell'app.
 
-*Problemi aperti:* l'incarico di gestione scritto resta da chiarire con ƎE (ha risposto «no» il 21/10 ma ha spuntato i contenuti), ora fuori dal libretto; i pareri, quando arrivano, si registrano in PRODUCT.md §12 e nei ticket, non nel libretto. **Più avanti**, su richiesta dell'utente: piano annuale e documenti della startup (il business plan è iniziato il 18/12, vedi sopra).
+*Problemi aperti:* l'incarico di gestione scritto resta da chiarire con ƎE (ha risposto «no» il 21/10 ma ha spuntato i contenuti), ora fuori dal libretto; i pareri, quando arrivano, si registrano in PRODUCT.md §12 e nei ticket, non nel libretto. **Più avanti**, su richiesta dell'utente: piano annuale e documenti della startup (il business plan è del 18/12, vedi sopra).
 
 *Prossimo passo:* invariato, **1.6, accensione su Scalingo** (punto di ripresa del 13/12 qui sotto).
 
