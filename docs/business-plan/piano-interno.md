@@ -81,4 +81,4 @@ Che cosa se ne ricava:
 ## Prossimi passi
 
 1. Prezzo di lavoro: scelto il 18/12/2026, 10 € al mese per casa.
-2. Strato 2: altre agenzie su 3 anni. Fatta la [ricerca sulle agenzie](../ricerca/agenzie-immobiliari.md). Scelto il 18/12/2026 come pagano le altre agenzie: **quota d'ingresso più un tanto al mese per ogni casa che aderisce** ([PRODUCT.md](../../PRODUCT.md) §12). Restano da decidere gli importi e se ƎE paga come le altre.
+2. Strato 2: altre agenzie su 3 anni. Fatta la [ricerca sulle agenzie](../ricerca/agenzie-immobiliari.md). Scelto il 18/12/2026 come pagano le altre agenzie: **quota d'ingresso più un tanto al mese per ogni casa che aderisce**, con il listino di lavoro **500 € più 3 € al mese per casa** ([PRODUCT.md](../../PRODUCT.md) §12). Resta da decidere se ƎE paga come le altre.
