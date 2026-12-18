@@ -26,7 +26,9 @@ Per lo strato 2, ricerca [agenzie immobiliari](docs/ricerca/agenzie-immobiliari.
 - Circa 4 agenzie su 5 affittano almeno un immobile ogni trimestre (Banca d'Italia).
 - Nessuna fonte dice quante agenzie gestiscono gli affitti dopo la firma.
 
-*Prossimo passo del business plan:* l'utente decide come pagano Connetto le altre agenzie (domanda posta il 18/12); poi il foglio dello strato 2, con intervalli al posto dei numeri mancanti. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
+**Come pagano le altre agenzie, scelta dell'utente:** quota d'ingresso più un tanto al mese per casa che aderisce (PRODUCT.md §12, 18/12/2026).
+
+*Prossimo passo del business plan:* l'utente decide gli importi (domanda posta il 18/12), poi se ƎE paga come le altre agenzie; quindi il foglio dello strato 2, con intervalli al posto dei numeri mancanti. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
 
 ## Punto di ripresa (17 dicembre 2026, libretto per l'avvocato)
 Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un avvocato, per l'incontro del collaboratore di ƎE del 18/12/2026: [docs/libretto-avvocato/](docs/libretto-avvocato/), sorgente `libretto.html` e `Connetto-libretto-avvocato.pdf` (A4, 27 pagine) fatto da quella. Copia web privata nell'account dell'utente: [artifact](https://claude.ai/artifact/EodDYpWyXKd3Uue9SL8d1J), da condividere a sua scelta.
