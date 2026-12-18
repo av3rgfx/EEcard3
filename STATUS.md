@@ -1,5 +1,26 @@
 # Stato del progetto
 
+## Punto di ripresa (18 dicembre 2026, business plan interno: strato 1)
+L'utente ha scelto un **business plan interno**, per i fondatori e per ƎE, in **due strati**: prima la fase con ƎE per 12 mesi, poi le altre agenzie per 3 anni (scelte e motivi nel documento). Fatto lo **strato 1** in [docs/business-plan/](docs/business-plan/):
+- `piano-interno.md`, il testo breve: offerta, mercato, ipotesi, risultati, rischi, dati da chiedere;
+- `Connetto-business-plan.xlsx`, il foglio con le formule, che si cambia solo nel foglio «Ipotesi».
+
+**Riservato:** contiene stime interne di ƎE.
+- **Con le ipotesi di base** (150 case, 40% di proprietari aderenti, 10 € al mese per casa, lavoro a 20 € l'ora): nel primo anno +4.503 € in denaro e −1.797 € contando il lavoro; a regime +44 € al mese, in positivo dall'ottavo mese.
+- **Prezzo minimo che ripaga il lavoro:** circa 9,30 € per casa al mese con il 40% di adesioni. Con 10 € l'anno si coprono i soli costi in denaro.
+
+*Verifiche eseguite:* ricalcolo con LibreOffice, 448 formule e nessun errore; controllati a mano il mese 1, il prezzo minimo e le case necessarie. Le leve provate su una copia (prezzo 0,83 €, adesione 20%, pareri 1.500 €) cambiano i risultati e accendono gli avvisi.
+
+*Problemi aperti:* mancano, da chiedere al collaboratore:
+- il costo vero di un'ora di lavoro in agenzia;
+- se le ore del servizio sono lavoro nuovo;
+- la quota di persone senza email;
+- i prezzi delle pratiche.
+
+Mancano anche i preventivi dei pareri, oggi a 0, che rendono il risultato troppo ottimista.
+
+*Prossimo passo del business plan:* l'utente sceglie il prezzo da usare come ipotesi di lavoro; poi lo strato 2, con prima una ricerca sulle agenzie in docs/ricerca/. Il prossimo passo della costruzione resta la **1.6, accensione su Scalingo**.
+
 ## Punto di ripresa (17 dicembre 2026, libretto per l'avvocato)
 Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un avvocato, per l'incontro del collaboratore di ƎE del 18/12/2026: [docs/libretto-avvocato/](docs/libretto-avvocato/), sorgente `libretto.html` e `Connetto-libretto-avvocato.pdf` (A4, 27 pagine) fatto da quella. Copia web privata nell'account dell'utente: [artifact](https://claude.ai/artifact/EodDYpWyXKd3Uue9SL8d1J), da condividere a sua scelta.
 - **Contenuto:** 21 capitoli tratti da PRODUCT.md, ARCHITECTURE.md, DESIGN.md, GLOSSARY.md, docs/PIANO.md e dalle ricerche in docs/ricerca/; ogni scelta porta un'etichetta (deciso, ipotesi, aperto, spento, dopo il pilota); un capitolo finale elenca le aree in cui il progetto tocca le norme, con i riferimenti trovati dal gruppo e la nota che non sono valutazioni professionali. **Nessuna domanda diretta all'avvocato**, come chiesto; solo esempi inventati, nessun dato di clienti.
@@ -8,7 +29,7 @@ Su richiesta dell'utente, un **libretto che spiega il progetto per intero** a un
 
 *Verifiche eseguite:* PDF generato con Chromium dalla sorgente, carattere Manrope caricato e incorporato, testo estraibile, PDF con struttura per la lettura; tutte le 30 pagine guardate (copertina, schemi delle parti e dei pagamenti, tabelle, nessun titolo rimasto in fondo a una pagina). Versione web a 760 e 390 px: niente esce in orizzontale. Rilettura dei fatti contro i documenti: tolte una frase sulla proprietà del codice (non decisa) e una sui servizi esterni, sostituita con i fatti di ARCHITECTURE.md. Nessuna revisione OCR: non è codice dell'app.
 
-*Problemi aperti:* l'incarico di gestione scritto resta da chiarire con ƎE (ha risposto «no» il 21/10 ma ha spuntato i contenuti), ora fuori dal libretto; i pareri, quando arrivano, si registrano in PRODUCT.md §12 e nei ticket, non nel libretto. **Più avanti**, su richiesta dell'utente: piano annuale, business plan e documenti della startup; non iniziati.
+*Problemi aperti:* l'incarico di gestione scritto resta da chiarire con ƎE (ha risposto «no» il 21/10 ma ha spuntato i contenuti), ora fuori dal libretto; i pareri, quando arrivano, si registrano in PRODUCT.md §12 e nei ticket, non nel libretto. **Più avanti**, su richiesta dell'utente: piano annuale e documenti della startup (il business plan è iniziato il 18/12, vedi sopra).
 
 *Prossimo passo:* invariato, **1.6, accensione su Scalingo** (punto di ripresa del 13/12 qui sotto).
 
