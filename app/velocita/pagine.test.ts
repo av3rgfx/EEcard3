@@ -119,7 +119,7 @@ describe("velocità delle pagine sui dati grandi", () => {
     const indirizzo = percorso.replace(":persona", persona ?? ":persona").replace(":casa", casa ?? ":casa");
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(new Request(`${QUI}${indirizzo}`, { headers: { cookie } }));
-      expect(risposta.status).toBe(200);
+      expect(risposta.status).toBe(tetto.rimanda ? 302 : 200);
       await risposta.text();
     });
     console.info(
