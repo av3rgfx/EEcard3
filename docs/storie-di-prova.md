@@ -37,3 +37,27 @@ Approvate dall'utente il 9/12/2026, dopo la [revisione delle pagine d'accesso](.
 7. Marta entra con un codice arrivato al numero nuovo.
 
 *Quando ci saranno le passkey dei clienti* (dal profilo, più avanti): la storia controlla anche che la passkey sul telefono rubato non apra l'accesso e che alla riapertura sia cancellata.
+
+## Pezzo 2, «Attivazione in ufficio» (tappa 1)
+
+Approvate dall'utente il 19/12/2026, dopo la [revisione dell'attivazione in ufficio](../.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). Pagine e testi in [DESIGN.md](../DESIGN.md) («Spazio dell'operatore», «Attivazione» e «Al banco»; «Richieste del collaboratore di ƎE», «Schermate»: «Chi è e dove, e ricerca per indirizzo»), regola della casa non ancora attiva in [PRODUCT.md](../PRODUCT.md) §10.7. Le persone e le case nuove (Via del Pratello 12, Chiara Monti, il secondo Marco Rinaldi in Via San Felice 8) le crea la prova stessa, senza toccare Via dei Tigli 14 dell'ambiente.
+
+### Storia 1. Sara inserisce in ufficio l'altra casa di Marta
+1. Lunedì 11 gennaio 2027, ore 9:10, in ufficio. Sara Bianchi apre la coda e legge «Niente in coda».
+2. Preme «Nuova casa» e per sbaglio scrive Via dei Tigli 14, interno 3, Bologna: legge che la casa è già in Connetto, con «Aprila». Corregge in Via del Pratello 12, interno 2, Bologna; si apre la scheda con «Per attivarla mancano 2 cose» e «I clienti la vedono dall'attivazione.»
+3. «Aggiungi un proprietario»: scrive «ferri» e sceglie «Marta Ferri · possiede Via dei Tigli 14, int. 3».
+4. Per Paolo, di fretta, preme «Aggiungi una persona nuova» e scrive Paolo Gentile: Connetto chiede «In Connetto c'è già Paolo Gentile · possiede Via dei Tigli 14, int. 3. È la stessa persona?». Sceglie «Sì, usa questa»: nessuna persona doppia.
+5. «Aggiungi un inquilino»: scrive «monti», non trova nessuno e aggiunge Chiara Monti come persona nuova, con nome e cognome.
+6. Nella locazione scrive la decorrenza 1 febbraio 2027, il canone «850», gli oneri «60,00» e il regime fiscale di Marta e di Paolo; lascia vuoti gli estremi della registrazione, che restano «da inserire» in arancio. Scrive per sbaglio l'ingresso di Chiara il 1° gennaio: il modulo dice che è prima della decorrenza, e lei corregge.
+7. La casa entra in coda fra le «Attivazioni da completare»: «Via del Pratello 12, int. 2 · Marta Ferri · mancano incarico e adesione». Le voci in coda passano a 1.
+8. Marta entra in Connetto con il codice: vede solo Via dei Tigli 14. Nella pagina di Marta, in «Cosa vede Marta in Connetto», Sara legge «Via del Pratello 12 · la vedrà dall'attivazione».
+
+### Storia 2. Chi chiama è il Marco Rinaldi giusto?
+1. Martedì 12 gennaio 2027, ore 10:30. In «Oggi», fra i «Fermi da soli», ci sono due Marco Rinaldi: «in affitto fino al 31/12/2023 · Via dei Tigli 14, int. 3, Bologna» e «possiede Via San Felice 8, Bologna».
+2. Chiama Marco Rinaldi: non ricorda con quale email era iscritto e dice «abitavo in via dei Tigli». Sara scrive «tigli 14»: in «Case» trova Via dei Tigli 14 con chi la possiede e chi ci abita; in «Persone», in fondo, «Marco Rinaldi · in affitto fino al 31/12/2023 · Via dei Tigli 14, int. 3».
+3. Apre la sua pagina: sotto il titolo legge la stessa riga. In «Cosa vede Marco in Connetto» legge che vede, senza poter cambiare niente, il suo contratto e le sue ricevute, fino al 31/12/2028.
+4. Sara lo richiama al numero che ha in Connetto e preme «Riapri l'accesso»: il foglio dice di quale Marco Rinaldi si tratta. L'altro Marco Rinaldi resta fra i «Fermi da soli».
+5. Marco entra con un codice nuovo.
+6. Mercoledì Sara tocca la ricerca: fra «Aperti di recente» c'è Marco Rinaldi con la sua casa. Preme «Svuota» e l'elenco si vuota.
+
+*Prove automatiche normali, non storie:* i cinque suggerimenti dei clienti simulati (DESIGN.md, «Accesso» e «Cambio di email e cellulare al banco», 19/12/2026) e il tasto «/» che apre la ricerca solo fuori dai campi.

@@ -158,30 +158,30 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 2, revisione e storie di prova
+## Costruzione: pezzo 2, sessione 2a «Trovare la persona giusta»
 
-**Prossima sessione.** Il 19/12/2026 è fatta la **1.6, accensione su Scalingo**. App di prova accesa e poi cancellata; due difetti corretti con le loro prove (STATUS.md, primo punto di ripresa; esiti in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»). La proposta della 1.6 ([av3rgfx/EEcard3#121](https://github.com/av3rgfx/EEcard3/pull/121)) è già nel ramo principale. **A cura dell'utente:**
+**Prossima sessione.** Il 19/12/2026 è fatta la sessione **«revisione e storie di prova» del pezzo 2**: sette proposte decise dall'utente, tutte sull'opzione consigliata, e due storie di prova approvate (STATUS.md, primo punto di ripresa; ticket [Revisione dell'attivazione in ufficio](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md)). La divisione del pezzo in sessioni è una proposta dell'agente: **2a** telaio dello spazio di lavoro, ricerca e pagina della persona; **2b** casa nuova, persone, più proprietari e locazione; **2c** coda, «Oggi» e suggerimenti dei clienti simulati; **2d** fine del pezzo. **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
-- quando può (non blocca la sessione): cancellare la **chiave d'accesso di Scalingo** dal profilo, il segreto salvato per `auth.scalingo.com` nelle impostazioni dell'ambiente «EECard3» e, se vuole, le due passkey di prova sull'iPhone.
+- unire la proposta della revisione, se non l'ha già fatto: aspetta l'utente perché porta una regola nuova sui permessi (PRODUCT.md §10.7, casa non ancora attiva);
+- quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio» (tappa 1): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2 e «Regole di ogni pezzo», punto 2).
+Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio», sessione 2a: telaio dello spazio di lavoro, ricerca e pagina della persona ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2. In DESIGN.md leggi «Revisione dell'esperienza durante la costruzione», «Spazio dell'operatore (percorso 1)» e le parti sulla ricerca dell'operatore, sulla pagina della persona e su «Ferma l'accesso»; in PRODUCT.md le parti della tappa 1. Come esempio di forma, la revisione delle fondamenta in `.scratch/fondamenta/01-revisione-accesso.md`. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2, il ticket `.scratch/attivazione-in-ufficio/01-revisione-attivazione.md` (proposte decise, scelte dell'agente A–L, divisione in sessioni) e in docs/storie-di-prova.md la sezione del pezzo 2. In DESIGN.md: «Direzione del percorso 1» per l'operatore; in «Spazio dell'operatore (percorso 1)» le larghezze, «Lavoro in coda» e «Al banco»; in «Richieste del collaboratore di ƎE» la ricerca dell'operatore, «Ferma l'accesso» e le «Schermate» fino al cambio di email e cellulare; in «Componenti e token» i valori che servono. In PRODUCT.md §10.7. In ARCHITECTURE.md «Dati e permessi» (guardiano) e «Velocità con molti utenti». Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- **Niente codice dell'app** in questa sessione.
-- Controlla l'ambiente (librerie di `app/`, Node, `npm run ambiente -- --senza-app`) e che la proposta della 1.6 sia nel ramo principale; parti da lì. Le librerie sono cambiate con la proposta di Dependabot entrata da sola il 19/12 (#122): serve `npm ci` in `app/`. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola (dal 19/12 salta le versioni grandi di `@simplewebauthn/browser`).
-- **Scheda di revisione** dei compiti del pezzo 2, sul design approvato, con le persone inventate di Via dei Tigli 14: passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare. Le proposte come «prima e dopo», **una alla volta in chat**, in parole semplici, con un esempio e la raccomandazione. Nessuna pagina interattiva salvo che la chieda io.
-- Porta nella scheda ciò che le fondamenta hanno lasciato al pezzo 2 (STATUS.md, punto di ripresa del 13/12):
-  - casa e ruolo nella ricerca, nella pagina della persona e in «Fermi da soli»: oggi tre omonimi non si distinguono;
-  - la ricerca per indirizzo;
-  - «cosa vede Luca» per l'operatrice;
-  - i suggerimenti dei clienti simulati.
-- **1–3 storie di prova** del pezzo, che approvo io.
-- Registra ciò che confermo in DESIGN.md o PRODUCT.md §12, con data e motivo; la discussione resta nel ticket.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della revisione del pezzo 2 sia nel ramo principale: se è ancora aperta, chiedimi se unirla prima di partire. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
+- Costruisci, nel design approvato e con le decisioni del 19/12:
+  - il telaio dello spazio di lavoro: barra laterale da 860 px, schede Coda, Case, Persone e Oggi sotto, «Trova cliente o casa» in cima a ogni pagina, il tasto «/» solo fuori dai campi;
+  - la ricerca: «Aperti di recente» sul server per account di lavoro, con «Svuota»; nome, indirizzo, email e cellulare (scelta A); la riga «chi è e dove» con i verbi senza genere; le persone della casa trovata per indirizzo;
+  - la pagina della persona vera, al posto di «Trova una persona» e della pagina ridotta della 1.4d: riga sotto il titolo, case della persona (la scheda della casa arriva con la 2b), ultimo accesso, «Modifica» con la forma per ruolo e saluti, carta «Accesso» con «Ferma» e «Riapri», «Cosa vede … in Connetto», «Modifiche»;
+  - la stessa riga in «Fermi da soli» e nei fogli «Fermare l'accesso» e «Riaprire l'accesso».
+- Prove scritte prima e viste fallire: omonimi distinti nella ricerca, nella pagina, nei fogli e in «Fermi da soli»; ricerca per indirizzo con le scritture della scelta A; «Aperti di recente» solo di chi li ha aperti, mai il testo scritto; «Cosa vede» uguale alla tabella del guardiano; un cliente non apre nessuna pagina dello spazio di lavoro; la **storia 2** del pezzo nel browser. Velocità della ricerca sui dati grandi: se un tetto cambia, dimmelo, alzarlo aspetta me.
+- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. `sentry-security-review` sulla ricerca e sulla pagina della persona. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
+- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la prima sessione di costruzione del pezzo 2), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 2b), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

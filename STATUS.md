@@ -1,5 +1,37 @@
 # Stato del progetto
 
+## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, revisione e storie di prova)
+Fatta la sessione **«revisione e storie di prova» del pezzo 2, «Attivazione in ufficio»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione dell'attivazione in ufficio](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). **A che pezzo siamo:** pezzo 2 aperto; la prossima è la prima sessione di costruzione, **2a**.
+
+*Decisioni dell'utente* (sette proposte, una alla volta in chat, tutte sull'opzione consigliata):
+1. **chi è e dove:** sotto il nome la casa e il rapporto con verbi senza genere («in affitto fino al 31/12/2023 · Via dei Tigli 14, int. 3»), nella ricerca, nella pagina della persona, nei fogli e in «Fermi da soli»;
+2. **ricerca per indirizzo:** le case con chi le possiede e chi ci abita, e in «Persone» anche le persone della casa trovata;
+3. **casa nuova e persone senza doppioni:** «Nuova casa» con il controllo dell'indirizzo; «Aggiungi un proprietario» o «un inquilino» cerca prima fra le persone dell'agenzia;
+4. **una casa non ancora attiva la vede solo ƎE** (PRODUCT.md §10.7 e §12): nuova riga della tabella del guardiano;
+5. **documenti della casa tutti nel pezzo 12** (righe dei pezzi 2 e 12 in docs/PIANO.md);
+6. **«Cosa vede Luca in Connetto»** in parole nella pagina della persona, dalla stessa tabella del guardiano;
+7. **i cinque suggerimenti dei clienti simulati** nel pezzo 2.
+
+Registrate in DESIGN.md («Attivazione», «Al banco», «Accesso»; «Richieste del collaboratore di ƎE», «Schermate»), PRODUCT.md e docs/PIANO.md. **Storie di prova approvate:** «Sara inserisce in ufficio l'altra casa di Marta» e «Chi chiama è il Marco Rinaldi giusto?» ([docs/storie-di-prova.md](docs/storie-di-prova.md)).
+
+*Scelte dell'agente* (reversibili, nel ticket, A–L): fra le altre, email e cellulare si scrivono solo al banco, con l'account (pezzo 3); «Aperti di recente» sul server, per account di lavoro; il codice della tessera nella ricerca dal pezzo 4; «incassi di oggi» dal pezzo 5; il velo dietro i fogli diventa un token.
+
+*Divisione proposta del pezzo* (dell'agente, da confermare): **2a** telaio dello spazio di lavoro, ricerca e pagina della persona (proposte 1, 2, 6; storia 2); **2b** casa nuova, persone, più proprietari e locazione (proposte 3, 4; storia 1); **2c** coda, «Oggi» e suggerimenti (proposta 7); **2d** controlli di fine pezzo e resoconto.
+
+*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
+- **Ambiente:** il ramo principale contiene la 1.6 ([#121](https://github.com/av3rgfx/EEcard3/pull/121)), la proposta di Dependabot ([#122](https://github.com/av3rgfx/EEcard3/pull/122)) e la ripresa ([#123](https://github.com/av3rgfx/EEcard3/pull/123)); `npm ci` in `app/` (388 pacchetti, nessuna vulnerabilità); `npm run ambiente -- --senza-app` parte (Via dei Tigli 14 e i dati grandi). Node della sessione 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
+- **Dependabot:** oggi è sabato 19/12, la proposta di lunedì 21/12 non c'è ancora; nessuna proposta aperta. Da guardare nella 2a.
+- Nessun codice dell'app, nessuna prova eseguita: solo documenti e ticket.
+
+*Da decidere nella costruzione, o aperto:*
+- come si segna «attiva» una casa prima del pezzo 3, che la attiva al banco: le case dei dati inventati contano come attive (scelta tecnica della 2b, in ARCHITECTURE.md);
+- nel foglio «Riapri» con l'email persa, il cambio dell'email resta un passo a parte (dal 10/12/2026);
+- restano i testi dell'agente della 1.4d in attesa (pezzo 13) e «Ciò che resta fuori» del punto di ripresa qui sotto (chiave di Scalingo, configurazione vera prima del pilota, pagina fissa sul sito di ƎE, `/favicon.ico`).
+
+*Proposta:* [av3rgfx/EEcard3#124](https://github.com/av3rgfx/EEcard3/pull/124), solo documenti; aspetta l'utente perché porta una regola nuova sui permessi (§10.7).
+
+*Prossimo passo:* **pezzo 2, sessione 2a** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (19 dicembre 2026, costruzione: sessione 1.6, accensione su Scalingo)
 Fatta la **sessione 1.6** ([docs/PIANO.md](docs/PIANO.md), riga 1.6). **A che pezzo siamo:** fondamenta chiuse, accensione compresa; il prossimo è il **pezzo 2, «Attivazione in ufficio»**, che si apre con la sessione «revisione e storie di prova». Esiti tecnici in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo».
 
