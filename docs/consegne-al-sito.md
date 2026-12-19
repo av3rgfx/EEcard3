@@ -6,6 +6,25 @@ Ogni voce segue la [§10 del contratto](integrazione-sito.md#10-aggiornamenti-fr
 
 ---
 
+## 19/12/2026: come servire la pagina d'errore fissa (prova su Scalingo)
+
+**Decisione e fonte.** Esito dell'accensione dell'app di prova su Scalingo del 19/12/2026 ([ARCHITECTURE.md](../ARCHITECTURE.md), «Esiti dell'accensione su Scalingo»). Completa la voce del 17/12/2026 qui sotto; il file non cambia.
+
+**Cosa cambia per il sito.** Tre condizioni per l'indirizzo del file:
+- servirlo come **`Content-Type: text/html; charset=utf-8`**. Scalingo ripete il tipo dichiarato da chi ospita il file: servito come testo semplice, il browser dei clienti mostrerebbe il codice della pagina invece della pagina;
+- indirizzo **https**, **sempre raggiungibile**, senza reindirizzamenti, senza cookie né accesso. Scalingo scarica il file solo quando l'app di Connetto riparte; se in quel momento non lo raggiunge, ai clienti mostra la sua pagina in inglese;
+- dopo ogni cambio del file sul sito, **Connetto deve far ripartire l'app** perché Scalingo prenda la versione nuova: il sito lo dice all'utente, con una voce o di persona.
+
+**Compatibilità.** Nessun cambio al contratto tecnico né agli elenchi (versione 1).
+
+**Disponibilità effettiva.** Da subito; vale anche per la seconda versione, quella con il numero.
+
+**Prove.** Sull'app di prova, con il file messo a disposizione dall'app stessa come `text/html`: app ferma, nessun contenitore web, connessione interrotta e lentezza oltre 60 secondi mostrano la pagina giusta come pagina; con il file grezzo di GitHub il testo arrivava come testo semplice; con un indirizzo che non esiste, la pagina di Scalingo. Da rifare una volta con l'indirizzo del sito.
+
+**Azione richiesta al sito.** Quando pubblica il file, controllare il tipo con cui il server lo serve e scrivere qui l'indirizzo; resta la domanda della voce del 28/11/2026 su dove gira il sito.
+
+---
+
 ## 17/12/2026: il file della pagina d'errore fissa, da pubblicare
 
 **Decisione e fonte.** Testo confermato dall'utente il 17/12/2026 ([DESIGN.md](../DESIGN.md), «Stati comuni», «Pagina fissa»), che completa la voce del 28/11/2026 qui sotto. Il file è [`app/pagine-fisse/connetto-non-risponde.html`](../app/pagine-fisse/connetto-non-risponde.html) in questo repository.

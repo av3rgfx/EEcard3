@@ -158,41 +158,31 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: 1.6, accensione su Scalingo
+## Costruzione: pezzo 2, revisione e storie di prova
 
-**Prossima sessione.** Il 13/12/2026 è **finito il pezzo delle fondamenta**: controlli di fine pezzo, prova piccola con i clienti simulati e sei difetti corretti con le loro prove (STATUS.md, primo punto di ripresa). La proposta è **unita su richiesta dell'utente**. **Prima, a cura dell'utente:**
-- aprire la sessione sull'ambiente «EECard3» (menu dell'ambiente, in alto nella sessione);
-- aprire l'**account Scalingo di sviluppo** con un Gmail nuovo dedicato, la verifica in due passaggi e un metodo di pagamento (ARCHITECTURE.md, «Verifiche su Scalingo», 30/11/2026);
-- tenere a portata di mano l'**iPhone** per la prova della passkey.
-
-Se l'account non è pronto, la 1.6 può aspettare fino a prima del pezzo 11 (docs/PIANO.md, riga 1.6). In quel caso si apre il **pezzo 2** con la sessione «revisione e storie di prova», con il messaggio «Leggi AGENTS.md e STATUS.md e apri il pezzo 2 del piano con la sessione «revisione e storie di prova»».
+**Prossima sessione.** Il 19/12/2026 è fatta la **1.6, accensione su Scalingo**. App di prova accesa e poi cancellata; due difetti corretti con le loro prove (STATUS.md, primo punto di ripresa; esiti in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»). **Prima, a cura dell'utente:**
+- cancellare la **chiave d'accesso di Scalingo** dal profilo e il segreto salvato per `auth.scalingo.com` nelle impostazioni dell'ambiente «EECard3»;
+- unire la proposta della 1.6, se va bene;
+- aprire la sessione sull'ambiente «EECard3».
 
 Messaggio:
 
-Costruzione del percorso 1, sessione 1.6: accensione su Scalingo ([docs/PIANO.md](docs/PIANO.md), riga 1.6).
+Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio» (tappa 1): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2 e «Regole di ogni pezzo», punto 2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga 1.6. In ARCHITECTURE.md leggi «Verifiche su Scalingo», il punto 3 di «Esiti del pezzo 0» (memoria, DSS) e «Esiti della fine del pezzo delle fondamenta». Poi docs/consegne-al-sito.md e, solo per le parti che servono, docs/ricerca/inizio-costruzione-piattaforma.md §3–§7. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2. In DESIGN.md leggi «Revisione dell'esperienza durante la costruzione», «Spazio dell'operatore (percorso 1)» e le parti sulla ricerca dell'operatore, sulla pagina della persona e su «Ferma l'accesso»; in PRODUCT.md le parti della tappa 1. Come esempio di forma, la revisione delle fondamenta in `.scratch/fondamenta/01-revisione-accesso.md`. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- **Prima le decisioni rimaste** dal resoconto delle fondamenta, una alla volta in chat, in parole semplici, con un esempio e la raccomandazione:
-  - l'ordine del fuoco nei fogli sul computer;
-  - i testi proposti: stati comuni, pagina fissa (serve per consegnarla al sito di ƎE), «Fermi da soli»;
-  - la voce «accesso» da aggiungere a §10.7;
-  - che cosa mostra la pagina iniziale.
-  Nessuna pagina interattiva salvo che la chieda io.
-- Controlla l'ambiente: che le librerie di `app/` ci siano (all'ultima sessione mancavano: `npm ci`), la versione di Node rispetto a `app/package.json`, che `npm run ambiente -- --senza-app` parta. Controlla che la proposta delle fondamenta sia nel ramo principale e parti da lì. Guarda se le proposte di Dependabot di lunedì 14/12 sono entrate da sole e, se no, perché.
-- **Scalingo:** la chiave d'accesso me la chiedi con il modulo sicuro della sessione, mai in chat. Se un sito di Scalingo è bloccato dalla rete dell'ambiente, chiedilo con gli strumenti dell'ambiente, dicendomi il nome del sito.
-- **Fai l'accensione come dice «Verifiche su Scalingo»:**
-  - l'app di prova da archivio, con soli dati inventati;
-  - dietro il proxy vero: `CONNETTO_PROXY_FIDATI` e i limiti dei tentativi con l'indirizzo vero, `CONNETTO_INDIRIZZO`, cookie `Secure`;
-  - la passkey sul mio iPhone;
-  - la pagina d'errore fissa, Typst nella costruzione, DSS nel lavoro notturno, la memoria;
-  - un promemoria al 25° giorno della prova gratuita;
-  - alla fine cancella l'app e ricordami di cancellare la chiave.
-  Se DSS non regge senza costi in più, la strada di riserva si decide con me.
-- Ogni difetto trovato si corregge con una prova vista rossa; revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`). Nessun servizio reale oltre a Scalingo, nessun messaggio vero.
-- Portami il resoconto in chat, in parole semplici, una decisione alla volta.
+- **Niente codice dell'app** in questa sessione.
+- Controlla l'ambiente (librerie di `app/`, Node, `npm run ambiente -- --senza-app`) e che la proposta della 1.6 sia nel ramo principale; parti da lì. Guarda come è finita la proposta di Dependabot [av3rgfx/EEcard3#120](https://github.com/av3rgfx/EEcard3/pull/120) (decisione nel resoconto della 1.6).
+- **Scheda di revisione** dei compiti del pezzo 2, sul design approvato, con le persone inventate di Via dei Tigli 14: passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare. Le proposte come «prima e dopo», **una alla volta in chat**, in parole semplici, con un esempio e la raccomandazione. Nessuna pagina interattiva salvo che la chieda io.
+- Porta nella scheda ciò che le fondamenta hanno lasciato al pezzo 2 (STATUS.md, punto di ripresa del 13/12):
+  - casa e ruolo nella ricerca, nella pagina della persona e in «Fermi da soli»: oggi tre omonimi non si distinguono;
+  - la ricerca per indirizzo;
+  - «cosa vede Luca» per l'operatrice;
+  - i suggerimenti dei clienti simulati.
+- **1–3 storie di prova** del pezzo, che approvo io.
+- Registra ciò che confermo in DESIGN.md o PRODUCT.md §12, con data e motivo; la discussione resta nel ticket.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per il pezzo 2, sessione «revisione e storie di prova»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la prima sessione di costruzione del pezzo 2), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

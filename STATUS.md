@@ -1,5 +1,39 @@
 # Stato del progetto
 
+## Punto di ripresa (19 dicembre 2026, costruzione: sessione 1.6, accensione su Scalingo)
+Fatta la **sessione 1.6** ([docs/PIANO.md](docs/PIANO.md), riga 1.6). **A che pezzo siamo:** fondamenta chiuse, accensione compresa; il prossimo è il **pezzo 2, «Attivazione in ufficio»**, che si apre con la sessione «revisione e storie di prova». Esiti tecnici in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo».
+
+*Decisioni dell'utente* (le sei rimaste dal resoconto delle fondamenta, una alla volta in chat, tutte sull'opzione consigliata):
+- fogli sul computer: il principale a sinistra, primo con Tab (DESIGN.md, «Pulsanti nei fogli»);
+- stati comuni confermati, con «Pagina non trovata» riscritta (DESIGN.md, «Stati comuni»);
+- pagina fissa confermata, con il numero di ƎE da aggiungere appena deciso; consegnata al sito ([docs/consegne-al-sito.md](docs/consegne-al-sito.md), 17/12 e 19/12);
+- «Fermi da soli» con la nuova ultima riga;
+- la riga «Accesso» in PRODUCT.md §10.7 (e §12);
+- l'indirizzo base porta dritto dove serve: casa, «Oggi» o entrata (DESIGN.md, «Indirizzo base di Connetto»).
+
+*Verifiche eseguite (sessione cloud, ambiente «EECard3», solo dati inventati):*
+- **Ambiente:** librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte. Partenza dal ramo principale con le fondamenta ([av3rgfx/EEcard3#119](https://github.com/av3rgfx/EEcard3/pull/119)). Node della sessione 22.23.5 (solo un avviso); Scalingo ha il 22.24.0 chiesto da `app/package.json`. Dopo una ripartenza del lavoratore della sessione Docker non partiva per un file `containerd.pid` rimasto: tolto a mano.
+- **Controlli completi verdi:** tipi, regole di scrittura, 314 prove su PostgreSQL 17, costruzione, 13 controlli di velocità sui dati grandi, **32 prove nel browser con axe**.
+- **Accensione su Scalingo** (app di prova da archivio, cancellata alla fine con il database, costo zero): costruzione con Node, Java e Typst; database con certificato verificato; entrata di Luca con il codice e cookie `Secure`; freno per connessione con l'indirizzo vero; **passkey sul tuo iPhone** (due passkey create, rientro con Face ID); pagina fissa in quattro guasti; **DSS nel lavoro notturno regge in M** (425 MB su 512, nessun costo in più); app web a 92 MB.
+- **Difetti corretti, ciascuno con una prova vista rossa:**
+  - **dietro il proxy https ogni modulo era rifiutato** (400) e i cookie dell'app uscivano senza `Secure`: nuovo `app/server.js` con `trust proxy` (`app/e2e/dietro-il-proxy.spec.ts`);
+  - **chi aggiungeva `X-Forwarded-For` saltava il freno per connessione:** valore di `CONNETTO_PROXY_FIDATI` per Scalingo, provato dal vivo (`app/tests/limiti.test.ts`);
+  - il controllo di velocità dell'indirizzo base aspettava una pagina e non il rimando (`app/velocita/pagine.test.ts`);
+  - le correzioni delle decisioni 1, 2, 4 e 6 (`app/e2e/decisioni-della-1-6.spec.ts`).
+- **Revisione OCR** (modo delegato) sui 12 file dell'app, tutti rivisti: nessun difetto critico, alto o medio. Le prove, escluse da OCR, le ho scritte e rilette io.
+- **Dependabot:** la proposta di lunedì 14/12, [av3rgfx/EEcard3#120](https://github.com/av3rgfx/EEcard3/pull/120), è ancora aperta, con i controlli verdi. Non è entrata da sola perché porta `@simplewebauthn/browser` da 13.3.0 a **14.0.0**, una versione grande: per le versioni grandi il lavoro di unione aspetta una sessione con gli agenti. La libreria delle passkey (`@better-auth/passkey`, anche la 1.7.31) chiede ancora la 13.
+- **Promemoria** fissato per il 24/12/2026 alle 9:00, 25° giorno della prova gratuita, che finisce il 30/12/2026 alle 23:41.
+
+*Ciò che resta fuori* (decide l'utente, o lo fanno i pezzi indicati):
+- **Tu:** cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente; se vuoi, togliere dall'iPhone le due passkey di prova (Impostazioni › Password). I siti di Scalingo aggiunti alla rete dell'ambiente si possono lasciare, o togliere.
+- **Dependabot #120:** da decidere se aspettare o chiudere (resoconto della 1.6).
+- **Configurazione vera, prima del pilota** (ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»): «Force HTTPS» acceso, `sslmode=verify-full`, ruolo del database senza `TRUNCATE`, `CONNETTO_PROXY_FIDATI`, le pagine d'errore verso il sito servite come `text/html`, `scalingo-postbuild` con la costruzione dentro, Java 21 o il predefinito; la taglia del contenitore web alla seconda accensione.
+- **Sito di ƎE:** pubblicare la pagina fissa come `text/html` (consegna del 19/12).
+- **Piccolo:** l'app non ha `/favicon.ico`, e ogni visita da Safari scrive un errore nel registro; passkey sul Mac non provata.
+- Restano dal 13/12: «Cosa vedi» provvisoria; per il pezzo 2 casa e ruolo nella ricerca, ricerca per indirizzo, suggerimenti dei clienti simulati; le domande al collaboratore di ƎE dell'11/12.
+
+*Prossimo passo:* **pezzo 2, sessione «revisione e storie di prova»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (13 dicembre 2026, costruzione: fine del pezzo delle fondamenta)
 Fatti i **controlli di fine pezzo** delle fondamenta ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 4) e il resoconto, su richiesta dell'utente, che ha chiesto anche di unire la proposta. **A che pezzo siamo:** fondamenta finite; la prossima sessione è la **1.6, accensione su Scalingo**.
 
