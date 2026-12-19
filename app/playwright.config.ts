@@ -24,7 +24,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run --silent build:prova && react-router-serve ./build-prova/server/index.js",
+    command: "npm run --silent build:prova && node server.js ./build-prova/server/index.js",
     url: `http://127.0.0.1:${String(porta)}`,
     // Le passkey vogliono un nome per l'app, non 127.0.0.1: la storia 2 la apre come localhost.
     env: { PORT: String(porta), HOST: "127.0.0.1", ...AMBIENTE_DELLA_PROVA, CONNETTO_INDIRIZZO: `http://localhost:${String(porta)}` },

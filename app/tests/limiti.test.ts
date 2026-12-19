@@ -379,6 +379,8 @@ describe("il servizio dei messaggi non risponde", () => {
 // l'indirizzo di chi si collega, e un proxy interno (10.20.0.7) aggiunge il suo. Chi chiede può mandare
 // l'intestazione già scritta: resta in testa e non si deve credere.
 const PROXY_INTERNO = "10.20.0.7";
+// Il valore da scrivere su Scalingo (ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»): le reti interne.
+const CONNETTO_PROXY_FIDATI_SU_SCALINGO = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7";
 const dalProxy = (cliente: string, mandato?: string) =>
   richiesta({ "x-forwarded-for": [mandato, cliente, PROXY_INTERNO].filter(Boolean).join(", ") });
 
@@ -439,6 +441,19 @@ describe("il freno per connessione, con trustedProxies e il proxy simulato", () 
     );
     expect(esiti.filter((e) => e.esito === "inviato")).toHaveLength(FRENO_RICHIESTE.max);
     expect(esiti.filter((e) => e.esito === "connessione")).toHaveLength(5);
+  });
+
+  test("la catena vera di Scalingo: con le reti interne fidate conta l'ultimo indirizzo, quello del proxy d'ingresso", async () => {
+    // Vista all'accensione (19/12/2026): il proxy d'ingresso aggiunge in fondo l'indirizzo di chi si collega, nessun
+    // proxy interno si aggiunge dopo, e ciò che chi chiede scrive da sé resta in testa (ARCHITECTURE.md).
+    const suScalingo = creaAccesso(prova.db, { proxyFidati: CONNETTO_PROXY_FIDATI_SU_SCALINGO.split(",").filter(Boolean) });
+    const daScalingo = (cliente: string, mandato: string) => richiesta({ "x-forwarded-for": `${mandato}, ${cliente}` });
+    for (let i = 0; i < FRENO_RICHIESTE.max; i += 1) {
+      const esito = await chiediCodice(suScalingo, daScalingo("203.0.113.5", `198.51.100.${String(i)}`), `sc${String(i)}@esempio.it`);
+      expect(esito.esito).toBe("inviato");
+    }
+    expect((await chiediCodice(suScalingo, daScalingo("203.0.113.5", "10.0.0.1"), "sc-oltre@esempio.it")).esito).toBe("connessione");
+    expect((await chiediCodice(suScalingo, daScalingo("203.0.113.6", "203.0.113.5"), "sc-altra@esempio.it")).esito).toBe("inviato");
   });
 
   test("senza un indirizzo credibile il freno non si usa: mai un conto unico per tutti", async () => {
