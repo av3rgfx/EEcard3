@@ -21,7 +21,7 @@ Fatta la **sessione 1.6** ([docs/PIANO.md](docs/PIANO.md), riga 1.6). **A che pe
   - il controllo di velocità dell'indirizzo base aspettava una pagina e non il rimando (`app/velocita/pagine.test.ts`);
   - le correzioni delle decisioni 1, 2, 4 e 6 (`app/e2e/decisioni-della-1-6.spec.ts`).
 - **Revisione OCR** (modo delegato) sui 12 file dell'app, tutti rivisti: nessun difetto critico, alto o medio. Le prove, escluse da OCR, le ho scritte e rilette io.
-- **Dependabot:** la proposta di lunedì 14/12, [av3rgfx/EEcard3#120](https://github.com/av3rgfx/EEcard3/pull/120), è ancora aperta, con i controlli verdi. Non è entrata da sola perché porta `@simplewebauthn/browser` da 13.3.0 a **14.0.0**, una versione grande: per le versioni grandi il lavoro di unione aspetta una sessione con gli agenti. La libreria delle passkey (`@better-auth/passkey`, anche la 1.7.31) chiede ancora la 13. **Decisione dell'utente (19/12):** proposta chiusa, e Dependabot salta le versioni grandi di quel pacchetto finché la libreria non passa alla 14; l'aggiornamento piccolo di OCR torna lunedì prossimo.
+- **Dependabot:** la proposta di lunedì 14/12, [av3rgfx/EEcard3#120](https://github.com/av3rgfx/EEcard3/pull/120), era ancora aperta, con i controlli verdi. Non è entrata da sola perché porta `@simplewebauthn/browser` da 13.3.0 a **14.0.0**, una versione grande: per le versioni grandi il lavoro di unione aspetta una sessione con gli agenti. La libreria delle passkey (`@better-auth/passkey`, anche la 1.7.31) chiede ancora la 13. **Decisione dell'utente (19/12):** proposta chiusa, e Dependabot salta le versioni grandi di quel pacchetto finché la libreria non passa alla 14; l'aggiornamento piccolo di OCR torna lunedì prossimo. Dopo il cambio delle impostazioni Dependabot ha subito rifatto la proposta senza la 14: [av3rgfx/EEcard3#122](https://github.com/av3rgfx/EEcard3/pull/122), 14 aggiornamenti piccoli (fra cui Better Auth 1.7.30, React Router 8.5.4, Playwright 1.66.0, OCR 1.14.12), è **entrata da sola** il 19/12 con i controlli verdi.
 - **Promemoria** fissato per il 24/12/2026 alle 9:00, 25° giorno della prova gratuita, che finisce il 30/12/2026 alle 23:41.
 
 *Ciò che resta fuori* (decide l'utente, o lo fanno i pezzi indicati):
@@ -30,6 +30,8 @@ Fatta la **sessione 1.6** ([docs/PIANO.md](docs/PIANO.md), riga 1.6). **A che pe
 - **Sito di ƎE:** pubblicare la pagina fissa come `text/html` (consegna del 19/12).
 - **Piccolo:** l'app non ha `/favicon.ico`, e ogni visita da Safari scrive un errore nel registro; passkey sul Mac non provata.
 - Restano dal 13/12: «Cosa vedi» provvisoria; per il pezzo 2 casa e ruolo nella ricerca, ricerca per indirizzo, suggerimenti dei clienti simulati; le domande al collaboratore di ƎE dell'11/12.
+
+*Proposta:* [av3rgfx/EEcard3#121](https://github.com/av3rgfx/EEcard3/pull/121), unita nel ramo principale il 19/12 su richiesta dell'utente, con i controlli di GitHub verdi prima e dopo l'unione.
 
 *Prossimo passo:* **pezzo 2, sessione «revisione e storie di prova»** (messaggio in START_HERE.md).
 
