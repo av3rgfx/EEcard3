@@ -63,7 +63,13 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/lavoro/entra": [["/lavoro/entra", [P, P, P, P, P, P, P, A, A]]],
   "/lavoro/passkey": [["/lavoro/passkey", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
   "/lavoro/cosa-vedi": [["/lavoro/cosa-vedi", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
-  "/lavoro/persone": [["/lavoro/persone?cerca=Ferri", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  // Le pagine dello spazio di lavoro del pezzo 2: nessun cliente ne apre una (sessione 2a).
+  "/lavoro/coda": [["/lavoro/coda", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/case": [["/lavoro/case", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/cerca": [
+    ["/lavoro/cerca", [EL, EL, EL, EL, EL, EL, EL, P, P]],
+  ],
+  "/lavoro/persone": [["/lavoro/persone", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
   "/lavoro/persone/:persona": [
     [`/lavoro/persone/${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
@@ -225,14 +231,18 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     }
   });
 
-  test("l'operatrice di un'altra agenzia non trova le persone di ƎE", async () => {
-    const modulo = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone")?.file ?? "");
-    const trovate = async (chi: Chi) =>
-      ((await modulo?.loader?.({ request: richiesta("/lavoro/persone?cerca=Ferri", chi), params: {}, context: {} })) as {
-        trovate: { nome: string }[];
-      }).trovate.map((t) => t.nome);
-    expect(await trovate("operatrice di un'altra agenzia")).toEqual([]);
-    expect(await trovate("operatore")).toEqual(["Marta Ferri"]);
+  test("l'operatrice di un'altra agenzia non trova le persone e le case di ƎE", async () => {
+    const modulo = moduli.get(pagine.find((p) => p.percorso === "/lavoro/cerca")?.file ?? "");
+    // La ricerca è un invio: il testo nel corpo, mai nell'indirizzo.
+    const trovate = async (chi: Chi, scritto: string) => {
+      const risposta = (await modulo?.action?.({ request: richiesta("/lavoro/cerca", chi, { q: scritto }), params: {}, context: {} })) as {
+        data: { persone: { nome: string; cognome: string }[]; case: { indirizzo: string }[] };
+      };
+      return [...risposta.data.persone.map((p) => `${p.nome} ${p.cognome}`), ...risposta.data.case.map((c) => c.indirizzo)];
+    };
+    expect(await trovate("operatrice di un'altra agenzia", "Ferri")).toEqual([]);
+    expect(await trovate("operatrice di un'altra agenzia", "tigli")).toEqual([]);
+    expect(await trovate("operatore", "Ferri")).toEqual(["Marta Ferri"]);
   });
 });
 
@@ -257,6 +267,33 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     );
     expect(esito).toBe(atteso);
     expect({ fatti: await fatti(), fermi: await fermi() }).toEqual(prima);
+  });
+
+  test.each([
+    ["Giorgio, cliente di un'altra casa", "proprietario di un'altra casa" as const, "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, "non trovata" as const],
+  ])("%s non cambia il nome di Marta con «Modifica»", async (_chi, chi, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina della persona");
+    const prima = await fatti();
+    const modulo = { intento: "modifica", nome: "Altra", cognome: "Persona", forma: "" };
+    const { esito } = await esitoDi(() =>
+      action({ request: richiesta(`/lavoro/persone/${MARTA}`, chi, modulo), params: { persona: MARTA }, context: {} }),
+    );
+    expect(esito).toBe(atteso);
+    const nome = await prova.pool.query<{ nome: string }>("select nome || ' ' || cognome as nome from persona where id = $1", [MARTA]);
+    expect([nome.rows[0]?.nome, await fatti()]).toEqual(["Marta Ferri", prima]);
+  });
+
+  test("un cliente non cerca fra le persone e non svuota gli «Aperti di recente» di chi lavora", async () => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/cerca")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della ricerca");
+    for (const chi of ["inquilino", "proprietario di un'altra casa", "nessuno"] as const) {
+      const cerca = richiesta("/lavoro/cerca", chi, { q: "Ferri" });
+      expect((await esitoDi(() => action({ request: cerca, params: {}, context: {} }))).esito, chi).toBe(EL);
+    }
+    const richiestaSvuota = richiesta("/lavoro/cerca", "inquilino", { intento: "svuota" });
+    expect((await esitoDi(() => action({ request: richiestaSvuota, params: {}, context: {} }))).esito).toBe(EL);
   });
 
   test("Sara non esce dallo spazio di lavoro con l'«Esci» dei clienti, né Luca con quello di lavoro", async () => {

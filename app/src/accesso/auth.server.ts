@@ -244,14 +244,16 @@ export function creaAccesso(
             if (!ctx?.path.startsWith("/passkey/")) throw nonPermesso();
             return { data: { expiresAt: new Date(Date.now() + ORE_DELLA_SESSIONE_DI_LAVORO * 60 * 60 * 1000) } };
           },
-          // Avviso al cliente dopo ogni accesso: all'email se c'è, altrimenti per SMS. Un avviso che non parte
-          // non annulla l'accesso; nel registro solo il tipo dell'errore.
+          // Dopo ogni accesso di un cliente: l'ora dell'ultimo accesso, per la carta «Accesso» dell'operatore (pezzo 2),
+          // e l'avviso, all'email se c'è, altrimenti per SMS. Un avviso che non parte non annulla l'accesso; nel
+          // registro solo il tipo dell'errore.
           async after(nuova) {
             const [chi] = await db
-              .select({ tipo: account.tipo, email: account.email, cellulare: account.cellulare })
-              .from(account)
-              .where(eq(account.id, nuova.userId));
-            if (chi?.tipo !== "cliente") return;
+              .update(account)
+              .set({ ultimoAccesso: new Date(nuova.createdAt) })
+              .where(and(eq(account.id, nuova.userId), eq(account.tipo, "cliente")))
+              .returning({ email: account.email, cellulare: account.cellulare });
+            if (!chi) return;
             const testo = avvisoDiAccesso(new Date(nuova.createdAt), nuova.userAgent ?? "");
             try {
               if (!eSegnaposto(chi.email)) {

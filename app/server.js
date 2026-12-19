@@ -24,7 +24,10 @@ app.use(compression());
 app.use(path.posix.join(pubblico, "assets"), express.static(path.join(risorse, "assets"), { immutable: true, maxAge: "1y" }));
 app.use(pubblico, express.static(risorse));
 app.use(express.static("public", { maxAge: "1h" }));
-app.use(morgan("tiny"));
+// Nei registri solo il percorso, mai i parametri dell'indirizzo, che potrebbero portare nomi, email o cellulari
+// (ARCHITECTURE.md, «Registri»). La ricerca dell'operatore li manda già nel corpo dell'invio: questa è una difesa in più.
+morgan.token("percorso", (richiesta) => (richiesta.originalUrl ?? richiesta.url ?? "").split("?")[0]);
+app.use(morgan(":method :percorso :status :res[content-length] - :response-time ms"));
 app.all("/{*tutto}", createRequestHandler({ build, mode: process.env.NODE_ENV }));
 
 const porta = Number(process.env.PORT ?? 3000);

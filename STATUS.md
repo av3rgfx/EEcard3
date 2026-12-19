@@ -1,5 +1,37 @@
 # Stato del progetto
 
+## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, sessione 2a)
+Fatta la **sessione 2a del pezzo 2, «Attivazione in ufficio»**: telaio dello spazio di lavoro, ricerca e pagina della persona ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 1, 2 e 6) e la **storia 2** «Chi chiama è il Marco Rinaldi giusto?». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2a»; testi e forme dell'agente in DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2b**.
+
+*Cosa c'è di nuovo nell'app (solo dati inventati):*
+- **telaio:** barra laterale da 860 px, sotto le schede Coda, Case, Persone e Oggi in basso; «Trova cliente o casa» in cima a ogni pagina, anche in «Cosa vedi» dell'operatore; il tasto «/» apre la ricerca solo fuori dai campi; «Esci» nel telaio. Coda e Case sono pagine vuote che si riempiono con la 2b e la 2c;
+- **ricerca** (scelta A): nome, indirizzo, email e cellulare interi, senza maiuscole né accenti, parole in qualsiasi ordine, «via», «piazza», «int.» facoltativi; le case con chi le possiede e chi ci abita; le persone con la riga «chi è e dove» e, per un indirizzo, anche quelle della casa trovata; «Aperti di recente» sul server per account di lavoro, con «Svuota». Il testo cercato non finisce mai in un indirizzo;
+- **pagina della persona vera**, al posto di «Trova una persona» e della pagina ridotta della 1.4d: riga sotto il titolo, case con il rapporto, ultimo accesso, «Modifica» (nome, cognome, forma per ruolo e saluti), carta «Accesso» con «Ferma» e «Riapri», «Cosa vede … in Connetto» dalla tabella del guardiano, «Modifiche»;
+- **la stessa riga** in «Fermi da soli» e nei fogli «Fermare l'accesso» e «Riaprire l'accesso».
+
+*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
+- **Ambiente:** il ramo principale contiene la revisione del pezzo 2 ([#124](https://github.com/av3rgfx/EEcard3/pull/124)); librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte, anche dopo le migrazioni nuove. Node della sessione 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
+- **Dependabot:** oggi è sabato 19/12, la proposta di lunedì 21/12 non c'è ancora; aperta solo [#62](https://github.com/av3rgfx/EEcard3/pull/62), un documento. Da guardare nella 2b.
+- **Controlli completi verdi:** tipi, regole di scrittura, **359 prove** su PostgreSQL 17 (una salta da sola nei primi 16 minuti dopo la mezzanotte di Roma, come prima), costruzione, **18 controlli di velocità** sui dati grandi, **34 prove nel browser** con axe, fra cui la storia 2.
+- **Prove nuove:** omonimi distinti nella ricerca, nella pagina, nei fogli e in «Fermi da soli»; ricerca per indirizzo con le scritture della scelta A e con nomi di altre lingue; «Aperti di recente» solo di chi li ha aperti, mai il testo scritto; «Cosa vede» uguale alla tabella del guardiano; un cliente non apre nessuna pagina dello spazio di lavoro, non cerca e non svuota; la storia 2 nel browser, anche senza il testo cercato negli indirizzi delle richieste. **Viste fallire:** le prove nuove di `chi-e-dove`, `cosa-vede` e `ricerca` fallivano tutte all'inizio perché i moduli non c'erano ancora, e quelle di «Cosa vede» anche sui valori; le singole attese della ricerca e della storia 2 non le ho viste rosse una per una. I quattro difetti della revisione qui sotto li ho visti rossi uno per uno.
+- **Velocità:** i tetti esistenti **non cambiano**; la ricerca resta a 5 richieste, come «Trova una persona». Misurati alla nascita i tetti delle pagine nuove (Coda, Case, Persone 4 richieste; ricerca vuota 5). **Cambio nei controlli:** la chiave `/lavoro/persone?cerca=Colombo` diventa `/lavoro/cerca?q=Colombo`, con gli stessi valori, più `/lavoro/cerca?q=castagni` per indirizzo; tutte e due si misurano come le manda la pagina, con un invio (`"invio": true`).
+- **Revisione OCR** (modo delegato, 28 file dell'app tutti rivisti; le prove escluse da OCR le ho rilette io). **Difetti corretti, con prova vista rossa:** nomi come «Kovačević» o «Łukasz» non si trovavano scritti senza segni (alto); il testo cercato finiva nell'indirizzo della richiesta, contro la regola «Registri» (medio); la scheda «Persone» non risultava scelta dentro la pagina di una persona (medio). Corretti senza prova: «Cosa vedi» dell'operatore fuori dal telaio; senza JavaScript mancava «ce ne sono altre». Lasciati: i condizionali annidati, come nel resto del codice.
+- **`sentry-security-review`** su ricerca e pagina della persona: nessuna vulnerabilità certa. Un rinforzo, con prova vista rossa: un rapporto con la casa di un'altra agenzia (oggi il database non lo vieta) non porta indirizzi né nomi nella ricerca e nella pagina.
+
+*Cambi di comportamento:* «Trova una persona» non c'è più e `/lavoro/persone?cerca=` non cerca; un'email si trova solo intera, non dall'inizio (scelta A); «Esci» è nel telaio, in ogni pagina.
+
+*Aperto, per la 2b e dopo:*
+- **vincolo nel database:** un rapporto solo con una casa della stessa agenzia della persona (2b, che crea i rapporti);
+- nella ricerca le case non si aprono ancora e gli «Aperti di recente» sono solo persone: la scheda della casa arriva con la 2b;
+- una persona senza account non ha ancora una pagina (oggi tutte le persone dei dati inventati hanno l'account): serve con la 2b;
+- la pagina della persona non ha «Indietro» e non dice `no-store` (come nella 1.4d);
+- i tre numeri della coda e i suggerimenti dei clienti simulati (2c);
+- restano i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
+
+*Proposta:* da guardare prima di unirla, non entra da sola: cambia i controlli (il controllo di velocità misura gli invii; le prove di «Trova una persona» tolte da `banco.test.ts` e riscritte per la ricerca in `ricerca.test.ts`; cambiate le attese di due storie delle fondamenta) e tocca l'accesso (l'ultimo accesso scritto alla nascita della sessione, fatti nuovi nel quaderno, due migrazioni).
+
+*Prossimo passo:* **pezzo 2, sessione 2b** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova» del pezzo 2, «Attivazione in ufficio»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione dell'attivazione in ufficio](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). **A che pezzo siamo:** pezzo 2 aperto; la prossima è la prima sessione di costruzione, **2a**.
 

@@ -10,7 +10,16 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «cliente»: la pagina si misura con un cliente entrato (il controllo entra prima con il codice, come Luca).
 // «lavoro»: con un operatore entrato (il controllo crea prima la sua passkey da un invito, come Sara).
 // «rimanda»: l'indirizzo non è una pagina ma porta altrove (l'indirizzo base, DESIGN.md): risponde 302, non 200.
-export type Tetto = { richieste: number; riferimentoMs: number; cliente?: boolean; lavoro?: boolean; rimanda?: boolean };
+// «invio»: si misura l'invio della pagina come lo fa la pagina stessa (ai dati, con i campi dopo «?» nel corpo, come la
+// ricerca dell'operatore, che non mette mai il testo nell'indirizzo), non la sua lettura.
+export type Tetto = {
+  richieste: number;
+  riferimentoMs: number;
+  cliente?: boolean;
+  lavoro?: boolean;
+  rimanda?: boolean;
+  invio?: boolean;
+};
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
 // Ogni tabella conta come grande, così una tabella nuova è controllata da sé (canoni, ricevute…). Restano fuori solo
@@ -99,6 +108,6 @@ const percorsi = (voci: RouteConfigEntry[], sopra = ""): string[] =>
   });
 
 // Ogni pagina nasce con il suo tetto: una pagina senza tetto fa diventare rosso il controllo. Una pagina di ricerca si
-// misura con una ricerca vera, scritta nell'indirizzo del suo tetto («/lavoro/persone?cerca=Colombo»).
+// misura con una ricerca vera, scritta dopo «?» nel suo tetto e mandata con l'invio («/lavoro/cerca?q=Colombo»).
 const coperte = new Set(Object.keys(TETTI).map((percorso) => percorso.split("?")[0]));
 export const pagineSenzaTetto = (pagine: RouteConfigEntry[]) => percorsi(pagine).filter((p) => !coperte.has(p));

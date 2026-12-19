@@ -1,0 +1,79 @@
+// La riga «chi è e dove» sotto il nome di una persona (DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate»,
+// «Chi è e dove, e ricerca per indirizzo»; decisione dell'utente del 19/12/2026): la casa e il rapporto con la casa,
+// con verbi senza genere, nella ricerca, sotto il titolo della pagina della persona, nei fogli «Fermare l'accesso» e
+// «Riaprire l'accesso» e in «Fermi da soli». Niente database qui: le righe arrivano già lette.
+//
+// Scelte dell'agente (reversibili): il comune c'è sempre, perché la stessa via sta in più comuni; prima i rapporti di
+// oggi (la proprietà prima dell'affitto), poi quelli che cominciano più avanti, poi il più recente di quelli finiti;
+// «e altre 2» conta le altre case dello stesso tempo (oggi e più avanti, oppure solo quelle di prima).
+
+export type Indirizzo = { via: string; civico: string; interno: string | null; comune: string };
+export type RapportoConLaCasa = Indirizzo & { casaId: string; tipo: "proprieta" | "inquilino"; dal: string; al: string | null };
+
+export const indirizzoBreve = (c: Indirizzo) => `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}, ${c.comune}`;
+
+// «2023-12-31» → «31/12/2023».
+export const data = (giorno: string) => giorno.split("-").reverse().join("/");
+
+type Tempo = "oggi" | "dopo" | "prima";
+const tempo = (r: { dal: string; al: string | null }, oggi: string): Tempo =>
+  r.dal > oggi ? "dopo" : r.al !== null && r.al < oggi ? "prima" : "oggi";
+
+// La frase di un rapporto, senza le altre case.
+export function rapportoInParole(r: RapportoConLaCasa, oggi: string): string {
+  const dove = indirizzoBreve(r);
+  const quando = tempo(r, oggi);
+  if (r.tipo === "proprieta") {
+    if (quando === "oggi") return `possiede ${dove}`;
+    return quando === "dopo" ? `proprietà dal ${data(r.dal)} · ${dove}` : `proprietà fino al ${data(r.al ?? r.dal)} · ${dove}`;
+  }
+  if (quando === "oggi") return `in affitto · ${dove}`;
+  return quando === "dopo" ? `in affitto dal ${data(r.dal)} · ${dove}` : `in affitto fino al ${data(r.al ?? r.dal)} · ${dove}`;
+}
+
+// Lo stesso rapporto visto dalla casa, senza l'indirizzo: «in affitto fino al 31/12/2023», «proprietà».
+export function rapportoSenzaIndirizzo(r: { tipo: RapportoConLaCasa["tipo"]; dal: string; al: string | null }, oggi: string): string {
+  const quando = tempo(r, oggi);
+  const parola = r.tipo === "proprieta" ? "proprietà" : "in affitto";
+  if (quando === "oggi") return parola;
+  return quando === "dopo" ? `${parola} dal ${data(r.dal)}` : `${parola} fino al ${data(r.al ?? r.dal)}`;
+}
+
+const ORDINE: Record<Tempo, number> = { oggi: 0, dopo: 1, prima: 2 };
+
+// Prima i rapporti di oggi (la proprietà prima dell'affitto), poi quelli che cominciano più avanti (il più vicino),
+// poi quelli finiti (il più recente).
+export function inOrdine<R extends RapportoConLaCasa>(rapporti: readonly R[], oggi: string): R[] {
+  return [...rapporti].sort(
+    (a, b) =>
+      ORDINE[tempo(a, oggi)] - ORDINE[tempo(b, oggi)] ||
+      // Oggi la proprietà prima dell'affitto; più avanti il più vicino; di prima il più recente.
+      (tempo(a, oggi) === "oggi" ? (a.tipo === b.tipo ? 0 : a.tipo === "proprieta" ? -1 : 1) : 0) ||
+      (tempo(a, oggi) === "dopo" ? a.dal.localeCompare(b.dal) : 0) ||
+      (b.al ?? "").localeCompare(a.al ?? "") ||
+      a.casaId.localeCompare(b.casaId),
+  );
+}
+
+export function chiEDove(rapporti: readonly RapportoConLaCasa[], oggi: string): string {
+  const ordinati = inOrdine(rapporti, oggi);
+  const primo = ordinati[0];
+  if (!primo) return "nessuna casa ancora";
+  const diPrima = tempo(primo, oggi) === "prima";
+  const altre = new Set(
+    ordinati.filter((r) => r.casaId !== primo.casaId && (tempo(r, oggi) === "prima") === diPrima).map((r) => r.casaId),
+  ).size;
+  const coda = altre === 0 ? "" : altre === 1 ? " e un'altra" : ` e altre ${String(altre)}`;
+  return `${rapportoInParole(primo, oggi)}${coda}`;
+}
+
+const elenco = (nomi: readonly string[]) =>
+  nomi.length <= 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
+
+// Sotto l'indirizzo di una casa trovata: chi la possiede e chi ci abita oggi.
+export function chiAbita(proprietari: readonly string[], inquilini: readonly string[]): string {
+  const di = proprietari.length > 0 ? `di ${elenco(proprietari)}` : "nessun proprietario ancora";
+  const abita =
+    inquilini.length === 0 ? "nessuno in affitto" : `${inquilini.length === 1 ? "ci abita" : "ci abitano"} ${elenco(inquilini)}`;
+  return `${di} · ${abita}`;
+}

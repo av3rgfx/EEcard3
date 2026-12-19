@@ -1,5 +1,4 @@
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
-import { Form } from "react-router";
 
 // Pezzi comuni delle pagine d'accesso (DESIGN.md, «Componenti e token»): pulsanti, campo di testo e il riquadro
 // ambra dell'errore al suo posto.
@@ -18,37 +17,6 @@ export function Riquadro({ id, testo, annuncio = "alert" }: { id: string; testo:
     <p id={id} role={annuncio} className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra">
       {testo}
     </p>
-  );
-}
-
-// «Trova una persona», provvisoria fino alla ricerca dell'operatore del pezzo 2 (DESIGN.md, decisione del 10/12/2026):
-// nome, cognome, email o cellulare, al massimo 10 risultati.
-export function CercaPersona({ scritto = "" }: { scritto?: string }) {
-  return (
-    <Form method="get" action="/lavoro/persone" role="search" className="flex flex-col gap-2">
-      <label htmlFor="cerca" className="text-base font-forte">
-        Trova una persona
-      </label>
-      <p id="cerca-aiuto" className="text-secondario text-testo-secondario">
-        Nome, email o cellulare
-      </p>
-      <div className="flex gap-2">
-        <input
-          id="cerca"
-          name="cerca"
-          type="search"
-          defaultValue={scritto}
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={100}
-          aria-describedby="cerca-aiuto"
-          className="min-h-12 w-full rounded-full border border-contorno bg-carta px-4 py-3 text-base text-testo"
-        />
-        <button type="submit" className="min-h-12 shrink-0 rounded-full bg-pulsante-secondario px-5 text-base font-forte text-testo">
-          Cerca
-        </button>
-      </div>
-    </Form>
   );
 }
 
@@ -83,7 +51,7 @@ export function Foglio({ id, titolo, chiudi, children }: { id: string; titolo: s
           evento.preventDefault();
           chiudi();
         }}
-        className="mx-0 mt-auto mb-0 max-h-[92svh] w-full max-w-none overflow-y-auto rounded-t-carta bg-carta p-6 text-testo shadow-carta backdrop:bg-[rgb(0_0_0/0.45)] laterale:m-auto laterale:max-w-lg laterale:rounded-carta"
+        className="mx-0 mt-auto mb-0 max-h-[92svh] w-full max-w-none overflow-y-auto rounded-t-carta bg-carta p-6 text-testo shadow-carta backdrop:bg-velo laterale:m-auto laterale:max-w-lg laterale:rounded-carta"
       >
         <div className="flex flex-col gap-4">
           <h2 id={`${id}-titolo`} className="text-sezione">

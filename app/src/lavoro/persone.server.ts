@@ -1,0 +1,196 @@
+import { and, eq, sql, type SQL } from "drizzle-orm";
+import type { Operatore } from "../accesso/banco.server.ts";
+import { leggiRecapito } from "../accesso/recapiti.ts";
+import type { Database } from "../db.server.ts";
+import { accountDiLavoro, fatto as quaderno, persona } from "../db/schema.ts";
+import { filtroDellePersone, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
+import { daCercare, FACOLTATIVE, type PersonaInElenco, type Ricerca } from "./ricerca.ts";
+
+export type { PersonaInElenco, Ricerca };
+
+// La ricerca dell'operatore, «Aperti di recente» e «Modifica» della persona (DESIGN.md, «Richieste del collaboratore di
+// ƎE», «Ricerca dell'operatore» e «Schermate»; scelte dell'agente A, B ed E nel ticket
+// .scratch/attivazione-in-ufficio/01-revisione-attivazione.md). Ogni funzione riceve l'operatore già entrato dal
+// guardiano e trova persone e case solo della sua agenzia: per le persone la voce «accesso» della tabella
+// (filtroDellePersone), scritta dentro la stessa richiesta che le legge; per le case l'agenzia della casa, che è la regola
+// del guardiano per l'operatore («stessaAgenzia»). Una casa non ancora attiva la vede solo ƎE (§10.7): qui è sempre ƎE.
+
+const RISULTATI = 10;
+const RECENTI = 8;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId: operatore.agenziaId });
+
+// I rapporti di una persona con le case, come json, per la riga «chi è e dove» e per «Cosa vede»: una richiesta sola
+// dentro quella che legge la persona, senza alias: il filtro del guardiano la chiama «persona». Solo le case della sua
+// agenzia: il database non vieta ancora un rapporto con la casa di un'altra agenzia (da chiudere quando i rapporti si
+// creano, sessione 2b), e il suo indirizzo non deve arrivare a chi lavora qui.
+export const rapportiInJson = sql`(
+  select coalesce(json_agg(r order by r.dal), '[]') from (
+    select 'proprieta' as tipo, c.id as "casaId", c.via, c.civico, c.interno, c.comune, x.dal::text as dal, x.al::text as al,
+      null::uuid as "locazioneId", null::text as "locazioneAl"
+    from proprieta x join casa c on c.id = x.casa_id where x.persona_id = persona.id and c.agenzia_id = persona.agenzia_id
+    union all
+    select 'inquilino', c.id, c.via, c.civico, c.interno, c.comune, x.dal::text, x.al::text, l.id, l.al::text
+    from inquilino x join locazione l on l.id = x.locazione_id join casa c on c.id = l.casa_id
+    where x.persona_id = persona.id and c.agenzia_id = persona.agenzia_id
+  ) r)`;
+
+type RigaDellaPersona = { id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[] };
+const inElenco = (r: RigaDellaPersona, oggi: string): PersonaInElenco => ({ id: r.id, nome: r.nome, cognome: r.cognome, riga: chiEDove(r.rapporti, oggi) });
+
+const VUOTA: Ricerca = { persone: [], altrePersone: false, case: [], altreCase: false };
+
+// Le parole da cercare, come le spezza il database, senza quelle facoltative.
+const scritte = (testo: string) =>
+  sql`select w from parole_di_ricerca(${testo}) w where w <> all(${`{${FACOLTATIVE.join(",")}}`}::text[])`;
+// L'inizio di una parola salvata: un intervallo che l'indice legge senza scorrere la tabella («{» viene dopo «z» e «9»).
+const comincia = sql`r.parola ~>=~ s.w and r.parola ~<~ (s.w || '{')`;
+
+// Una richiesta sola (il tetto della pagina, prova/tetti-velocita.json): prima le case, per indirizzo, con chi le
+// possiede e chi ci abita oggi; poi le persone, per nome e cognome, per email o cellulare scritti per intero, e quelle
+// delle prime 10 case trovate. Prima quelle che si cercavano e quelle di oggi, in fondo quelle di prima. Un'email o un
+// cellulare non cercano case.
+type RigaCasa = Indirizzo & { id: string; proprietari: string[] | null; inquilini: string[] | null };
+
+export async function cerca(db: Database, operatore: Operatore, scritto: string, oggi = oggiARoma()): Promise<Ricerca> {
+  const testo = scritto.trim().replace(/\s+/g, " ").slice(0, 100);
+  if (!daCercare(testo)) return VUOTA;
+  const recapito = leggiRecapito(testo);
+  const tutteLeParole = sql`count(distinct s.w) = (select count(*) from s) and (select count(*) from s) > 0`;
+  const personeScritte: SQL = recapito
+    ? recapito.tipo === "email"
+      ? sql`select persona_id as id, true as oggi from account where tipo = 'cliente' and email = ${recapito.email}`
+      : sql`select persona_id as id, true as oggi from account where tipo = 'cliente' and cellulare = ${recapito.cellulare}`
+    : sql`select r.persona_id as id, true as oggi from s join parola_di_ricerca r on ${comincia} and r.persona_id is not null
+        group by r.persona_id having ${tutteLeParole}`;
+  const caseScritte: SQL = recapito
+    ? sql`select null::uuid as casa_id where false`
+    : sql`select r.casa_id from s join parola_di_ricerca r on ${comincia} and r.casa_id is not null
+        group by r.casa_id having ${tutteLeParole}`;
+
+  const [trovato] = (
+    await db.execute<{ case: RigaCasa[]; persone: (RigaDellaPersona & { oggi: boolean })[] }>(sql`
+      with s as (${scritte(testo)}),
+      case_trovate as (
+        select c.id, c.via, c.civico, c.interno, c.comune,
+          row_number() over (order by c.via, c.comune, length(c.civico), c.civico, length(coalesce(c.interno, '')),
+            c.interno nulls first, c.id) as n
+        from casa c
+        where c.id = any(array(${caseScritte})) and c.agenzia_id = ${operatore.agenziaId}
+        order by n
+        limit ${RISULTATI + 1}),
+      prime_case as (select id from case_trovate where n <= ${RISULTATI}),
+      persone_trovate as (
+        select id, bool_or(oggi) as oggi from (
+          ${personeScritte}
+          union all
+          select x.persona_id, x.al is null or x.al >= ${oggi}::date from proprieta x
+          where x.casa_id = any(array(select id from prime_case))
+          union all
+          select x.persona_id, x.al is null or x.al >= ${oggi}::date from inquilino x
+          where x.locazione_id = any(array(select l.id from locazione l where l.casa_id = any(array(select id from prime_case))))
+        ) t where id is not null group by id),
+      persone as (
+        select persona.id, persona.nome, persona.cognome, t.oggi, ${rapportiInJson} as rapporti,
+          row_number() over (order by t.oggi desc, persona.cognome, persona.nome, persona.id) as n
+        from persone_trovate t join persona on persona.id = t.id
+        where ${filtroDellePersone(comeChi(operatore), "accesso")}
+        order by n
+        limit ${RISULTATI + 1})
+      select
+        (select coalesce(json_agg(json_build_object('id', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno,
+            'comune', c.comune,
+            'proprietari', (select array_agg(p.nome || ' ' || p.cognome order by p.cognome, p.nome, p.id)
+              from proprieta x join persona p on p.id = x.persona_id and p.agenzia_id = ${operatore.agenziaId}
+              where x.casa_id = c.id and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)),
+            'inquilini', (select array_agg(p.nome || ' ' || p.cognome order by x.dal, p.cognome, p.nome, p.id)
+              from inquilino x join locazione l on l.id = x.locazione_id
+                join persona p on p.id = x.persona_id and p.agenzia_id = ${operatore.agenziaId}
+              where l.casa_id = c.id and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date))
+          ) order by c.n), '[]') from case_trovate c) as "case",
+        (select coalesce(json_agg(p order by p.n), '[]') from persone p) as "persone"`)
+  ).rows;
+  const case_ = trovato?.case ?? [];
+  const persone = trovato?.persone ?? [];
+  return {
+    persone: persone.slice(0, RISULTATI).map((r) => inElenco(r, oggi)),
+    altrePersone: persone.length > RISULTATI,
+    case: case_.slice(0, RISULTATI).map((c) => ({ id: c.id, indirizzo: indirizzoBreve(c), chi: chiAbita(c.proprietari ?? [], c.inquilini ?? []) })),
+    altreCase: case_.length > RISULTATI,
+  };
+}
+
+// --- «Aperti di recente»: le persone aperte con il proprio account di lavoro, dalla più recente (la colonna
+// aperti_di_recente dell'account di lavoro, al massimo 8). Una persona che il guardiano non lascia più vedere non c'è.
+export async function apertiDiRecente(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<PersonaInElenco[]> {
+  const righe = (
+    await db.execute<RigaDellaPersona>(sql`
+      select persona.id, persona.nome, persona.cognome, ${rapportiInJson} as rapporti
+      from account_di_lavoro l
+      cross join lateral unnest(l.aperti_di_recente) with ordinality as a(persona_id, n)
+      join persona on persona.id = a.persona_id
+      where l.id = ${operatore.accountDiLavoroId} and ${filtroDellePersone(comeChi(operatore), "accesso")}
+      order by a.n
+      limit ${RECENTI}`)
+  ).rows;
+  return righe.map((r) => inElenco(r, oggi));
+}
+
+// Mette la persona in cima agli aperti di recente di chi la apre, solo se il guardiano gliela lascia vedere; le più
+// vecchie oltre le 8 escono. Una richiesta sola.
+export async function segnaAperta(db: Database, operatore: Operatore, personaId: string) {
+  if (!UUID.test(personaId)) return;
+  await db.execute(sql`
+    update account_di_lavoro
+    set aperti_di_recente = (array_prepend(persona.id, array_remove(aperti_di_recente, persona.id)))[1:${RECENTI}]
+    from persona
+    where account_di_lavoro.id = ${operatore.accountDiLavoroId}
+      and persona.id = ${personaId} and ${filtroDellePersone(comeChi(operatore), "accesso")}`);
+}
+
+export async function svuotaRecenti(db: Database, operatore: Operatore) {
+  await db.update(accountDiLavoro).set({ apertiDiRecente: null }).where(eq(accountDiLavoro.id, operatore.accountDiLavoroId));
+}
+
+// --- «Modifica»: nome, cognome e forma per ruolo e saluti (DESIGN.md, «Ferma l'accesso», «Modifica»; scelta E). Email
+// e cellulare no: si cambiano al banco, con il loro foglio. Ogni cambio entra nel quaderno, dal banco.
+export type Forma = "femminile" | "maschile";
+export type EsitoModifica =
+  | { esito: "modificata" }
+  | { esito: "nome-mancante" | "cognome-mancante" | "forma-non-valida" | "non-trovata" };
+export const LUNGHEZZA_DEL_NOME = 60;
+const pulito = (testo: string) => testo.normalize("NFC").trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DEL_NOME);
+
+export async function modificaLaPersona(
+  db: Database,
+  operatore: Operatore,
+  personaId: string,
+  scritto: { nome: string; cognome: string; forma: string },
+): Promise<EsitoModifica> {
+  const nome = pulito(scritto.nome);
+  const cognome = pulito(scritto.cognome);
+  if (!nome) return { esito: "nome-mancante" };
+  if (!cognome) return { esito: "cognome-mancante" };
+  if (!["", "femminile", "maschile"].includes(scritto.forma)) return { esito: "forma-non-valida" };
+  const forma = scritto.forma === "" ? null : (scritto.forma as Forma);
+  if (!UUID.test(personaId)) return { esito: "non-trovata" };
+  return db.transaction(async (tx) => {
+    const [prima] = await tx
+      .select({ nome: persona.nome, cognome: persona.cognome, forma: persona.forma })
+      .from(persona)
+      .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")))
+      .for("update");
+    if (!prima) return { esito: "non-trovata" } as const;
+    const fatti: (typeof quaderno.$inferInsert)[] = [];
+    const dalBanco = { voce: "accesso", fonte: "banco", daLavoroId: operatore.accountDiLavoroId, personaId } as const;
+    if (prima.nome !== nome || prima.cognome !== cognome) {
+      fatti.push({ ...dalBanco, tipo: "nome-cambiato", prima: `${prima.nome} ${prima.cognome}`, dopo: `${nome} ${cognome}` });
+    }
+    if (prima.forma !== forma) fatti.push({ ...dalBanco, tipo: "forma-cambiata", prima: prima.forma, dopo: forma });
+    if (fatti.length === 0) return { esito: "modificata" } as const;
+    await tx.update(persona).set({ nome, cognome, forma }).where(eq(persona.id, personaId));
+    await tx.insert(quaderno).values(fatti);
+    return { esito: "modificata" } as const;
+  });
+}
