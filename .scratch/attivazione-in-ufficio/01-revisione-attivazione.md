@@ -1,7 +1,7 @@
 # Pezzo 2, «Attivazione in ufficio»: revisione dell'esperienza e storie di prova
 
 Type: revisione (scheda di revisione e «prima e dopo»)
-Status: claimed
+Status: resolved
 Piano: [docs/PIANO.md](../../docs/PIANO.md), riga del pezzo 2 e «Regole di ogni pezzo», punto 2; regola della revisione in [DESIGN.md](../../DESIGN.md), «Pacchetto per il controllo B (percorso 1)», «Revisione dell'esperienza durante la costruzione»
 
 Aperta il 19/12/2026. Parere esperto dell'agente, non un'evidenza con persone. Fonti lette: DESIGN.md «Punti fermi», «Direzione» (operatore), «Spazio dell'operatore (percorso 1)» («Lavoro in coda», «Al banco», «Attivazione», «Oggi»), «Richieste del collaboratore di ƎE» («Ricerca dell'operatore», «Ferma l'accesso», «Schermate»); PRODUCT.md §10.1, §10.2, §10.6 («Più proprietari»), §10.7; ARCHITECTURE.md «Dati e permessi», «Documenti, foto e ricevute»; la prima revisione della tappa 1 (27/10/2026, ticket [Pagina del pacchetto: telaio, operatore e ricevute](../design-percorso-1/issues/22-pacchetto-operatore-ricevute.md)); ciò che le fondamenta lasciano al pezzo 2 (STATUS.md, punti di ripresa del 10/12, 13/12 e 19/12); le pagine provvisorie oggi nello spazio di lavoro. Solo dati inventati; nessun codice dell'app.
@@ -91,6 +91,8 @@ Tre sessioni di costruzione, poi la fine del pezzo: **2a** telaio dello spazio d
 
 ## Risposta (Answer)
 
+Chiusa il 19/12/2026: sette proposte decise dall'utente, una alla volta, tutte sull'opzione consigliata (commenti qui sotto), e due storie di prova approvate, scritte in [docs/storie-di-prova.md](../../docs/storie-di-prova.md). Registrate in DESIGN.md («Attivazione», «Al banco», «Accesso»; «Richieste del collaboratore di ƎE», «Schermate»), PRODUCT.md §10.7 e §12 (proposta 4) e docs/PIANO.md, righe dei pezzi 2 e 12 (proposta 5). Le scelte dell'agente A–L restano valide finché l'utente non le cambia; entrano nelle prove del pezzo 2. La divisione in sessioni sopra è una proposta dell'agente, scritta anche in STATUS.md.
+
 ## Commenti (Comments)
 
 - 19/12/2026, agente: schede scritte; proposte da portare all'utente una alla volta.
@@ -101,4 +103,4 @@ Tre sessioni di costruzione, poi la fine del pezzo: **2a** telaio dello spazio d
 - 19/12/2026, **proposta 5, documenti della casa: A, tutti nel pezzo 12** (scelta dell'utente, sulla raccomandazione): elenco, «Carica» con l'anteprima e «Non serve» con il motivo arrivano insieme nel pezzo 12, che riusa il caricamento della contabile del pezzo 7. Nel pezzo 2 la scheda ha indirizzo, persone e rapporti, locazione e «Per attivarla mancano 2 cose»; nella coda «Attivazioni da completare», che prende i documenti mancanti dal pezzo 12; nel pezzo 3 la firma dell'incarico si registra al banco e la copia firmata si carica dal pezzo 12. *Scartate:* B, l'elenco con «Non serve» nel pezzo 2 e «Carica» nel 12 (un elenco a metà per mesi); C, tutto nel pezzo 2 (una o due sessioni in più, primo caricamento di file qui). Da registrare nelle righe dei pezzi 2 e 12 di docs/PIANO.md.
 - 19/12/2026, **proposta 6, «Cosa vede Luca» per l'operatrice: A**, nella pagina della persona la carta «Cosa vede Luca in Connetto», in parole, una riga per casa con il rapporto, «Vede: …» e «Non vede: …», presa dalla stessa tabella del guardiano; per l'ex inquilino la sola lettura con la data di fine, per una casa non attiva «la vedrà dall'attivazione» (scelta dell'utente, sulla raccomandazione). *Scartate:* B, «Guarda come Luca» con le sue pagine in sola lettura (un secondo modo di aprire le pagine dei clienti, da proteggere e registrare; da riconsiderare con le pagine vere se lo chiede il collaboratore di ƎE); C, niente per ora.
 - 19/12/2026, **proposta 7, suggerimenti dei clienti simulati: A, tutti e cinque nel pezzo 2** (scelta dell'utente, sulla raccomandazione): dopo «Esci» del cliente «Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.»; dopo «Chiedi il codice» il fuoco nel campo del codice; nel cambio al banco «Prima: 347 •••• 101 → nuovo: 347 555 0182»; nella pagina della persona, con un codice del cambio in attesa, «Un codice per il numero nuovo è partito alle 18:15 e vale fino alle 18:25. Continua il cambio»; per un cliente un indirizzo `/lavoro/…` che non c'è dà la «Pagina non trovata» dei clienti. *Scartate:* B, solo quelli dello spazio di lavoro; C, nessuno.
-- 19/12/2026, agente: due storie di prova proposte all'utente, «Sara inserisce in ufficio l'altra casa di Marta» e «Chi chiama è il Marco Rinaldi giusto?»; in attesa di approvazione.
+- 19/12/2026, **storie di prova approvate** dall'utente così come proposte: «Sara inserisce in ufficio l'altra casa di Marta» e «Chi chiama è il Marco Rinaldi giusto?», in [docs/storie-di-prova.md](../../docs/storie-di-prova.md).
