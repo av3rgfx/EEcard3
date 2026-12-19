@@ -21,12 +21,11 @@ Fatta la **sessione 1.6** ([docs/PIANO.md](docs/PIANO.md), riga 1.6). **A che pe
   - il controllo di velocità dell'indirizzo base aspettava una pagina e non il rimando (`app/velocita/pagine.test.ts`);
   - le correzioni delle decisioni 1, 2, 4 e 6 (`app/e2e/decisioni-della-1-6.spec.ts`).
 - **Revisione OCR** (modo delegato) sui 12 file dell'app, tutti rivisti: nessun difetto critico, alto o medio. Le prove, escluse da OCR, le ho scritte e rilette io.
-- **Dependabot:** la proposta di lunedì 14/12, [av3rgfx/EEcard3#120](https://github.com/av3rgfx/EEcard3/pull/120), è ancora aperta, con i controlli verdi. Non è entrata da sola perché porta `@simplewebauthn/browser` da 13.3.0 a **14.0.0**, una versione grande: per le versioni grandi il lavoro di unione aspetta una sessione con gli agenti. La libreria delle passkey (`@better-auth/passkey`, anche la 1.7.31) chiede ancora la 13.
+- **Dependabot:** la proposta di lunedì 14/12, [av3rgfx/EEcard3#120](https://github.com/av3rgfx/EEcard3/pull/120), è ancora aperta, con i controlli verdi. Non è entrata da sola perché porta `@simplewebauthn/browser` da 13.3.0 a **14.0.0**, una versione grande: per le versioni grandi il lavoro di unione aspetta una sessione con gli agenti. La libreria delle passkey (`@better-auth/passkey`, anche la 1.7.31) chiede ancora la 13. **Decisione dell'utente (19/12):** proposta chiusa, e Dependabot salta le versioni grandi di quel pacchetto finché la libreria non passa alla 14; l'aggiornamento piccolo di OCR torna lunedì prossimo.
 - **Promemoria** fissato per il 24/12/2026 alle 9:00, 25° giorno della prova gratuita, che finisce il 30/12/2026 alle 23:41.
 
 *Ciò che resta fuori* (decide l'utente, o lo fanno i pezzi indicati):
 - **Tu:** cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente; se vuoi, togliere dall'iPhone le due passkey di prova (Impostazioni › Password). I siti di Scalingo aggiunti alla rete dell'ambiente si possono lasciare, o togliere.
-- **Dependabot #120:** da decidere se aspettare o chiudere (resoconto della 1.6).
 - **Configurazione vera, prima del pilota** (ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»): «Force HTTPS» acceso, `sslmode=verify-full`, ruolo del database senza `TRUNCATE`, `CONNETTO_PROXY_FIDATI`, le pagine d'errore verso il sito servite come `text/html`, `scalingo-postbuild` con la costruzione dentro, Java 21 o il predefinito; la taglia del contenitore web alla seconda accensione.
 - **Sito di ƎE:** pubblicare la pagina fissa come `text/html` (consegna del 19/12).
 - **Piccolo:** l'app non ha `/favicon.ico`, e ogni visita da Safari scrive un errore nel registro; passkey sul Mac non provata.
