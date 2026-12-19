@@ -1,19 +1,18 @@
-import { Link } from "react-router";
+import { redirect } from "react-router";
+import { lavoroEntrato } from "../accesso/lavoro.server.ts";
+import { clienteEntrato } from "../accesso/sessione.server.ts";
+import { accesso } from "../servizi.server.ts";
+import type { Route } from "./+types/inizio";
 
-// Pagina minima, provvisoria: porta all'entrata dei clienti finché non si decide che cosa mostra l'indirizzo base
-// (controlli di fine pezzo delle fondamenta, 13/12/2026: chi apriva l'indirizzo non trovava come entrare).
-export function meta() {
-  return [{ title: "Connetto" }];
+// L'indirizzo base non ha una pagina sua: porta dritto dove serve (DESIGN.md, «Indirizzo base di Connetto», decisione
+// dell'utente del 18/12/2026). Il cliente entrato va alla sua casa, chi ha aperto lo spazio di lavoro a «Oggi» (anche con
+// l'ora senza uso finita: lì «Oggi» manda all'entrata di lavoro e dice perché), tutti gli altri all'entrata dei clienti.
+export async function loader({ request }: Route.LoaderArgs) {
+  if (await clienteEntrato(request)) throw redirect("/casa");
+  if ((await lavoroEntrato(accesso(), request, { uso: false })).esito !== "fuori") throw redirect("/lavoro");
+  throw redirect("/entra");
 }
 
 export default function Inizio() {
-  return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
-      <h1 className="text-titolo">Connetto</h1>
-      <p className="text-base text-testo-secondario">In costruzione.</p>
-      <Link to="/entra" className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
-        Entra in Connetto
-      </Link>
-    </main>
-  );
+  return null;
 }

@@ -9,7 +9,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 
 // «cliente»: la pagina si misura con un cliente entrato (il controllo entra prima con il codice, come Luca).
 // «lavoro»: con un operatore entrato (il controllo crea prima la sua passkey da un invito, come Sara).
-export type Tetto = { richieste: number; riferimentoMs: number; cliente?: boolean; lavoro?: boolean };
+// «rimanda»: l'indirizzo non è una pagina ma porta altrove (l'indirizzo base, DESIGN.md): risponde 302, non 200.
+export type Tetto = { richieste: number; riferimentoMs: number; cliente?: boolean; lavoro?: boolean; rimanda?: boolean };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
 // Ogni tabella conta come grande, così una tabella nuova è controllata da sé (canoni, ricevute…). Restano fuori solo

@@ -53,7 +53,8 @@ export function CercaPersona({ scritto = "" }: { scritto?: string }) {
 }
 
 // I pulsanti dei fogli (DESIGN.md, «Componenti e token», «Pulsanti nei fogli»): sul telefono uno sotto l'altro, a tutta
-// larghezza e alti 52 px, il principale sopra; sul computer affiancati, larghi e alti uguali (48 px).
+// larghezza e alti 52 px, il principale sopra; sul computer affiancati, larghi e alti uguali (48 px), il principale a
+// sinistra (decisione dell'utente del 13/12/2026): l'ordine della pagina è quello degli occhi, di Tab e dello screen reader.
 const nelFoglio = "min-h-13 w-full whitespace-nowrap rounded-interno px-5 py-3 text-base font-forte laterale:min-h-12 laterale:flex-1";
 export const principaleNelFoglio = `${nelFoglio} bg-principale text-su-principale transition-transform duration-(--durata-pressione) active:scale-97 disabled:opacity-60 motion-reduce:active:scale-100`;
 export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-center text-testo`;
@@ -61,7 +62,7 @@ export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-cen
 // la pressione non lo abbassa.
 const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-secondario text-testo-secondario`;
 // Se non ci stanno affiancati (tre pulsanti, testo grande) vanno a capo invece di uscire dal foglio.
-export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row-reverse laterale:flex-wrap";
+export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row laterale:flex-wrap";
 
 // Un foglio: dal basso sul telefono, al centro sul computer (DESIGN.md, «Chiama»). Si apre con la pagina; «Annulla» ed
 // Esc chiamano «chiudi», che riporta la pagina senza il foglio.

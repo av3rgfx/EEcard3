@@ -1,0 +1,42 @@
+// Il server di Connetto: quello di react-router-serve, più la fiducia nel proxy d'ingresso (ARCHITECTURE.md, «Esiti
+// dell'accensione su Scalingo»). Su Scalingo il collegamento https finisce nel proxy, che passa la richiesta in chiaro
+// con X-Forwarded-Proto: https; senza «trust proxy» l'app la crede http, rifiuta ogni modulo (il controllo d'origine
+// di React Router) e scrive i suoi cookie senza Secure. Uso: node server.js ./build/server/index.js
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+// Prima di caricare React: con NODE_ENV letto dopo, React partirebbe nel modo di sviluppo e il resto in produzione.
+process.env.NODE_ENV ??= "production";
+const { createRequestHandler } = await import("@react-router/express");
+const { default: compression } = await import("compression");
+const { default: express } = await import("express");
+const { default: morgan } = await import("morgan");
+const build = await import(pathToFileURL(path.resolve(process.argv[2] ?? "build/server/index.js")).href);
+const risorse = path.resolve(build.assetsBuildDirectory);
+const pubblico = build.publicPath.replace(/\/$/, "") || "/";
+
+const app = express();
+app.disable("x-powered-by");
+// Un solo proxy davanti all'app: si crede a quello che dice dell'ultimo passaggio (protocollo e nome). L'indirizzo di
+// chi chiede non passa di qui: lo legge la libreria d'accesso con CONNETTO_PROXY_FIDATI.
+app.set("trust proxy", 1);
+app.use(compression());
+app.use(path.posix.join(pubblico, "assets"), express.static(path.join(risorse, "assets"), { immutable: true, maxAge: "1y" }));
+app.use(pubblico, express.static(risorse));
+app.use(express.static("public", { maxAge: "1h" }));
+app.use(morgan("tiny"));
+app.all("/{*tutto}", createRequestHandler({ build, mode: process.env.NODE_ENV }));
+
+const porta = Number(process.env.PORT ?? 3000);
+const ascolta = (errore) => {
+  if (errore) throw errore;
+  console.log(`Connetto in ascolto sulla porta ${String(porta)}`);
+};
+const server = process.env.HOST ? app.listen(porta, process.env.HOST, ascolta) : app.listen(porta, ascolta);
+for (const segnale of ["SIGTERM", "SIGINT"]) {
+  process.once(segnale, () => {
+    server.close((errore) => {
+      if (errore) console.error(errore);
+    });
+  });
+}

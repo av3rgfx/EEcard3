@@ -48,7 +48,8 @@ const MARTA = persona("proprietario").id;
 
 // Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola.
 const ATTESI: Record<string, [string, Esito[]][]> = {
-  "/": [],
+  // L'indirizzo base non ha una pagina sua: i clienti vanno alla casa, chi lavora a «Oggi» (DESIGN.md, 18/12/2026).
+  "/": [["/", [E, A, A, A, A, A, A, A, A]]],
   "/entra": [["/entra", [P, A, A, A, A, A, A, P, P]]],
   "/casa": [["/casa", [E, P, P, P, P, P, P, E, E]]],
   "/cosa-vedi": [["/cosa-vedi", [E, P, P, P, P, P, P, E, E]]],

@@ -145,7 +145,7 @@ describe("la tabella di §10.7 per le 7 persone di Via dei Tigli 14", () => {
       .split("\n")
       .filter((r) => r.startsWith("| ") && !r.startsWith("| ---") && !r.startsWith("| |"))
       .map((r) => r.split("|")[1]?.trim());
-    expect(new Set(Object.values(TABELLA).flatMap((r) => (r.riga ? [r.riga] : [])))).toEqual(new Set(righe));
+    expect(new Set(Object.values(TABELLA).map((r) => r.riga))).toEqual(new Set(righe));
   });
 });
 

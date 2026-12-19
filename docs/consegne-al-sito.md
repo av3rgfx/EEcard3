@@ -6,6 +6,41 @@ Ogni voce segue la [§10 del contratto](integrazione-sito.md#10-aggiornamenti-fr
 
 ---
 
+## 19/12/2026: come servire la pagina d'errore fissa (prova su Scalingo)
+
+**Decisione e fonte.** Esito dell'accensione dell'app di prova su Scalingo del 19/12/2026 ([ARCHITECTURE.md](../ARCHITECTURE.md), «Esiti dell'accensione su Scalingo»). Completa la voce del 17/12/2026 qui sotto; il file non cambia.
+
+**Cosa cambia per il sito.** Tre condizioni per l'indirizzo del file:
+- servirlo come **`Content-Type: text/html; charset=utf-8`**. Scalingo ripete il tipo dichiarato da chi ospita il file: servito come testo semplice, il browser dei clienti mostrerebbe il codice della pagina invece della pagina;
+- indirizzo **https**, **sempre raggiungibile**, senza reindirizzamenti, senza cookie né accesso. Scalingo scarica il file solo quando l'app di Connetto riparte; se in quel momento non lo raggiunge, ai clienti mostra la sua pagina in inglese;
+- dopo ogni cambio del file sul sito, **Connetto deve far ripartire l'app** perché Scalingo prenda la versione nuova: il sito lo dice all'utente, con una voce o di persona.
+
+**Compatibilità.** Nessun cambio al contratto tecnico né agli elenchi (versione 1).
+
+**Disponibilità effettiva.** Da subito; vale anche per la seconda versione, quella con il numero.
+
+**Prove.** Sull'app di prova, con il file messo a disposizione dall'app stessa come `text/html`: app ferma, nessun contenitore web, connessione interrotta e lentezza oltre 60 secondi mostrano la pagina giusta come pagina; con il file grezzo di GitHub il testo arrivava come testo semplice; con un indirizzo che non esiste, la pagina di Scalingo. Da rifare una volta con l'indirizzo del sito.
+
+**Azione richiesta al sito.** Quando pubblica il file, controllare il tipo con cui il server lo serve e scrivere qui l'indirizzo; resta la domanda della voce del 28/11/2026 su dove gira il sito.
+
+---
+
+## 17/12/2026: il file della pagina d'errore fissa, da pubblicare
+
+**Decisione e fonte.** Testo confermato dall'utente il 17/12/2026 ([DESIGN.md](../DESIGN.md), «Stati comuni», «Pagina fissa»), che completa la voce del 28/11/2026 qui sotto. Il file è [`app/pagine-fisse/connetto-non-risponde.html`](../app/pagine-fisse/connetto-non-risponde.html) in questo repository.
+
+**Cosa cambia per il sito.** Il sito pubblica quel file **così com'è**, senza cambiarne il testo, a un indirizzo fisso, senza reindirizzamenti né pagine intermedie. È un file solo (circa 2,5 KB): stile dentro, nessuno script, nessun carattere scaricato, in chiaro e in scuro. «Riprova» ricarica l'indirizzo di Connetto, perché è Scalingo a mostrare la pagina al posto dell'app.
+
+**Compatibilità.** Nessun cambio al contratto tecnico né agli elenchi (versione 1).
+
+**Disponibilità effettiva.** Il file c'è da oggi. **Arriverà una seconda versione** quando ƎE decide il numero da chiamare: la frase diventerà «…chiama ƎE allo [numero] o passa in agenzia.», con il numero che si tocca e chiama; la consegna avrà una voce nuova qui. Finché il sito non lo pubblica, le prove di Connetto usano il file di questo repository.
+
+**Prove.** Nell'accensione dell'app di prova su Scalingo (sessione 1.6) con il file di questo repository; l'esito è in [ARCHITECTURE.md](../ARCHITECTURE.md), «Esiti dell'accensione su Scalingo». Da rifare una volta con l'indirizzo del sito, quando c'è.
+
+**Azione richiesta al sito.** Pubblicare il file a un indirizzo fisso e scrivere qui (o dire all'utente) quell'indirizzo; resta la domanda della voce del 28/11/2026 su dove gira il sito (se gira su Scalingo, la scelta torna a Connetto).
+
+---
+
 ## 28/11/2026: pagina d'errore fissa di Connetto ospitata sul sito
 
 **Decisione e fonte.** Decisione dell'utente del 28/11/2026 ([ARCHITECTURE.md](../ARCHITECTURE.md), «Verifiche su Scalingo»; [ticket](../.scratch/costruzione-percorso-1/issues/07-verifiche-su-scalingo.md)). Quando Connetto è ferma, bloccata o lenta, Scalingo mostra ai clienti una pagina fissa («Connetto non risponde, i tuoi dati sono al sicuro…», testo in [ARCHITECTURE.md](../ARCHITECTURE.md), «Piano carta», da rivedere con DESIGN.md). Quella pagina deve stare a un indirizzo pubblico fuori da Connetto: si è scelto il sito di ƎE.

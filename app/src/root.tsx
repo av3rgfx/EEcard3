@@ -50,7 +50,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <h1 className="text-titolo">{nonTrovata ? "Pagina non trovata" : "Connetto non risponde"}</h1>
       <p className="text-base text-testo-secondario">
         {nonTrovata
-          ? "Questo indirizzo non porta a niente che puoi aprire. Riparti dalla pagina iniziale."
+          ? "Questa pagina non c'è, o non è fra quelle che puoi aprire. Riparti dalla pagina iniziale."
           : "Non dipende da te, e i tuoi dati sono al sicuro. Riprova tra qualche minuto; se ti serve subito pagare o un documento, chiama ƎE o passa in agenzia."}
       </p>
       {nonTrovata ? (
