@@ -26,7 +26,7 @@ test("sul computer il principale del foglio sta a sinistra, ed è anche il primo
   // Stessa fila, e lo stesso ordine per la tastiera e per il lettore dello schermo.
   expect(a && b && Math.abs(a.y - b.y) < 2).toBe(true);
   const primaNellaPagina = await principale.evaluate(
-    (p, altro) => Boolean(altro && p.compareDocumentPosition(altro) & Node.DOCUMENT_POSITION_FOLLOWING),
+    (p, altro) => Boolean(p.compareDocumentPosition(altro) & Node.DOCUMENT_POSITION_FOLLOWING),
     await annulla.elementHandle(),
   );
   expect(primaNellaPagina).toBe(true);
