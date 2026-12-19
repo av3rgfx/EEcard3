@@ -1,0 +1,44 @@
+# Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026
+
+Type: map (wayfinder:map)
+Status: aperta
+Aperta: 19/12/2026. Fonte: [nota vocale e appunti del 16/12/2026](restituzione.md), restituiti per punti; trascrizione e foto degli appunti sono private e non sono nel repository. Aperta dopo l'analisi chiesta dall'utente (19/12/2026), in parallelo al pezzo 2 della costruzione.
+
+## Destinazione (Destination)
+
+Per ogni **punto nuovo** l'utente sceglie un esito (da integrare, da rimandare, da scartare), una decisione alla volta, in chat (AGENTS.md). Le decisioni confermate vanno nei documenti canonici con data e motivo. La mappa si chiude quando ogni punto ha il suo esito.
+
+Esito dell'analisi del 19/12/2026 (dettagli nella [restituzione](restituzione.md)):
+- **Coerente, senza decisione:** punto 2 (gli adempimenti del contratto restano all'agenzia: §10.4, D19; §10.7).
+- **Già coperti:** nel punto 4, i contatori intestati alla persona e i dati per i contratti (§10.13) e i soldi del condominio negli oneri accessori in acconto (§10.4); nel punto 5, le letture d'ingresso e d'uscita (§10.13, C2 e C8).
+- **In contrasto con decisioni prese, se entrassero ora:** punti 1, 3, 7, 9 e 10 (pilota di ƎE, ordine dei percorsi, ore di ƎE, §4, §7.1, §7.8, §7.9, §9); la foto del punto 5 con le foto interne (§12, 26/10/2026).
+- **Punti nuovi**, un ticket ciascuno: gli amministratori dentro Connetto (punti 1, 3, 7, 9, 10), il regolamento di condominio (8), le utenze del condominio (4), foto e posto dei contatori (5, 6). In più una deduzione dell'agente: la comunicazione della registrazione all'amministratore, che manca nello scadenzario.
+
+## Note (Notes)
+
+- **Ordine delle decisioni:** prima il ticket 01, perché gli altri cambiano se gli amministratori entrano subito; poi 02, 03, 04, 05.
+- **Effetto sul piano:** nessun pezzo costruito cambia. I ticket 02 e 05 cadono nel pezzo 12; il 04 nel pezzo 12 e nel 17; il 03 e il 04 nella specifica del percorso 3, ancora prima del suo controllo B. Il recapito dell'amministratore (ticket 05) è un campo della scheda della casa, cioè del pezzo 2: **lo decide l'utente prima di registrarlo**, e se e quando portarlo nella costruzione. [docs/PIANO.md](../../docs/PIANO.md) non si tocca da qui: le righe dei pezzi si aggiornano nella loro sessione «revisione e storie di prova».
+- **Fatti da chiedere al collaboratore di ƎE** (nessun messaggio parte da qui): in quanti condomìni stanno le case gestite da ƎE e con quanti amministratori; se qualche amministratore ha chiesto qualcosa del genere; se ƎE comunica oggi la registrazione all'amministratore; in quante case gas o acqua sono del condominio.
+- **Da verificare sulle fonti e con un parere, solo se gli amministratori entrano:** regole dell'assemblea e del voto, anche dell'inquilino; dati che l'amministratore deve tenere; dati dei condòmini mandati all'amministratore (privacy).
+- **Regole del progetto:** [AGENTS.md](../../AGENTS.md). Domande in chat, una alla volta, in parole semplici, con esempio inventato e raccomandazione. Dati solo inventati. Parole di [GLOSSARY.md](../../GLOSSARY.md).
+- **Tracker:** Local Markdown ([riferimento](../../.agents/skills/setup-matt-pocock-skills/issue-tracker-local.md)).
+
+## Decisioni finora (Decisions so far)
+
+<!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
+
+## Ticket aperti
+
+- [Gli amministratori di condominio dentro Connetto](issues/01-amministratori-in-connetto.md)
+- [Il regolamento di condominio fra i documenti della casa](issues/02-regolamento-di-condominio.md)
+- [Le utenze del condominio](issues/03-utenze-del-condominio.md)
+- [La foto del contatore alla consegna delle chiavi e dove si trova](issues/04-foto-e-posto-dei-contatori.md)
+- [Comunicare la registrazione all'amministratore, e il suo recapito nella casa](issues/05-comunicazione-all-amministratore.md)
+
+## Non ancora specificato (Not yet specified)
+
+- **Testi definitivi** delle righe nuove: si rifiniscono nel design dei pezzi e del percorso 3, con le regole di DESIGN.md.
+
+## Fuori dalla destinazione (Out of scope)
+
+- Accordi fra l'utente e il collaboratore; contatti con amministratori veri.
