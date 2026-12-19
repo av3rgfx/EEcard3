@@ -160,10 +160,9 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 2, revisione e storie di prova
 
-**Prossima sessione.** Il 19/12/2026 è fatta la **1.6, accensione su Scalingo**. App di prova accesa e poi cancellata; due difetti corretti con le loro prove (STATUS.md, primo punto di ripresa; esiti in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»). **Prima, a cura dell'utente:**
-- cancellare la **chiave d'accesso di Scalingo** dal profilo e il segreto salvato per `auth.scalingo.com` nelle impostazioni dell'ambiente «EECard3»;
-- unire la proposta della 1.6, se va bene;
-- aprire la sessione sull'ambiente «EECard3».
+**Prossima sessione.** Il 19/12/2026 è fatta la **1.6, accensione su Scalingo**. App di prova accesa e poi cancellata; due difetti corretti con le loro prove (STATUS.md, primo punto di ripresa; esiti in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»). La proposta della 1.6 ([av3rgfx/EEcard3#121](https://github.com/av3rgfx/EEcard3/pull/121)) è già nel ramo principale. **A cura dell'utente:**
+- aprire la sessione sull'ambiente «EECard3»;
+- quando può (non blocca la sessione): cancellare la **chiave d'accesso di Scalingo** dal profilo, il segreto salvato per `auth.scalingo.com` nelle impostazioni dell'ambiente «EECard3» e, se vuole, le due passkey di prova sull'iPhone.
 
 Messaggio:
 
@@ -172,7 +171,7 @@ Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio» (tappa 1): sessio
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2. In DESIGN.md leggi «Revisione dell'esperienza durante la costruzione», «Spazio dell'operatore (percorso 1)» e le parti sulla ricerca dell'operatore, sulla pagina della persona e su «Ferma l'accesso»; in PRODUCT.md le parti della tappa 1. Come esempio di forma, la revisione delle fondamenta in `.scratch/fondamenta/01-revisione-accesso.md`. Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - **Niente codice dell'app** in questa sessione.
-- Controlla l'ambiente (librerie di `app/`, Node, `npm run ambiente -- --senza-app`) e che la proposta della 1.6 sia nel ramo principale; parti da lì. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola (dal 19/12 salta le versioni grandi di `@simplewebauthn/browser`).
+- Controlla l'ambiente (librerie di `app/`, Node, `npm run ambiente -- --senza-app`) e che la proposta della 1.6 sia nel ramo principale; parti da lì. Le librerie sono cambiate con la proposta di Dependabot entrata da sola il 19/12 (#122): serve `npm ci` in `app/`. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola (dal 19/12 salta le versioni grandi di `@simplewebauthn/browser`).
 - **Scheda di revisione** dei compiti del pezzo 2, sul design approvato, con le persone inventate di Via dei Tigli 14: passi, cosa deve sapere la persona, dove può sbagliare, cosa si può togliere o anticipare. Le proposte come «prima e dopo», **una alla volta in chat**, in parole semplici, con un esempio e la raccomandazione. Nessuna pagina interattiva salvo che la chieda io.
 - Porta nella scheda ciò che le fondamenta hanno lasciato al pezzo 2 (STATUS.md, punto di ripresa del 13/12):
   - casa e ruolo nella ricerca, nella pagina della persona e in «Fermi da soli»: oggi tre omonimi non si distinguono;
