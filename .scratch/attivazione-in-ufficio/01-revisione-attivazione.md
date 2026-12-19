@@ -94,3 +94,4 @@ Tre sessioni di costruzione, poi la fine del pezzo: **2a** telaio dello spazio d
 ## Commenti (Comments)
 
 - 19/12/2026, agente: schede scritte; proposte da portare all'utente una alla volta.
+- 19/12/2026, **proposta 1, chi è e dove: A, casa e rapporto con verbi senza genere** sotto il nome, nella ricerca, sotto il titolo della pagina della persona, nei fogli «Fermare l'accesso» e «Riaprire l'accesso» e in «Fermi da soli» («in affitto fino al 31/12/2023 · Via dei Tigli 14, int. 3, Bologna», «possiede … e altre 2», «nessuna casa ancora») (scelta dell'utente, sulla raccomandazione). *Scartate:* B, il ruolo con le parole «proprietaria», «inquilino» (serve la forma scelta in agenzia, che manca per chi è inserito in ufficio); C, solo la casa (non distingue proprietaria e inquilino della stessa casa).
