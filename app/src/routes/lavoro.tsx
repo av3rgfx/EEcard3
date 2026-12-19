@@ -77,7 +77,8 @@ export default function Oggi() {
           </ul>
           {quanti > fermi.length && (
             <p className="text-secondario text-testo-secondario">
-              E altri {String(quanti - fermi.length)}: li vedi cercando la persona.
+              E altri {String(quanti - fermi.length)}, più vecchi. Se una di queste persone chiama o passa in agenzia, la trovi
+              cercando il nome.
             </p>
           )}
         </section>

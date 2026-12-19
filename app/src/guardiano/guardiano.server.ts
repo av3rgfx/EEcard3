@@ -30,7 +30,7 @@ export type Chi = ChiCliente | ChiLavoro;
 
 // Le pagine che non chiedono chi sei, ciascuna con il perché. Tutte le altre passano dal guardiano.
 export const PAGINE_APERTE: Readonly<Record<string, string>> = {
-  "/": "la pagina iniziale, senza dati di nessuno",
+  "/": "l'indirizzo base: manda all'entrata, o chi è già entrato alla sua pagina, senza mostrare dati di nessuno",
   "/entra": "l'accesso dei clienti con il codice: chi non è ancora entrato deve poterla aprire",
   "/lavoro/entra": "l'entrata dello spazio di lavoro con la passkey o il codice d'invito, prima di essere dentro",
   "/prova/codici": "solo nella costruzione di prova, con i messaggi del finto servizio; in produzione non esiste",

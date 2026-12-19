@@ -18,9 +18,9 @@ async function testoAl200(pagina: Page) {
   await pagina.addStyleTag({ content: "html { font-size: 200% !important; }" });
 }
 
+// Dal 18/12/2026 l'indirizzo base porta dritto all'entrata, senza la pagina provvisoria (e2e/decisioni-della-1-6.spec.ts).
 test("la pagina iniziale porta all'entrata", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Entra in Connetto" }).click();
   await expect(page).toHaveURL(/\/entra$/);
 });
 
