@@ -1,7 +1,7 @@
 # Gli amministratori di condominio dentro Connetto
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026](../map.md)
 
@@ -32,6 +32,15 @@ Riguarda i punti 1, 3, 7, 9 e 10 della [restituzione](../restituzione.md). Il co
 
 ## Risposta (Answer)
 
-<!-- da scrivere dopo la scelta dell'utente -->
+19/12/2026, **scelta D dell'utente** (raccomandazione dell'agente), in chat. Registrata in PRODUCT.md §5.9, §10.10 e §12.
+
+- Nel pilota **nessun amministratore come utente**. L'idea, con tutti i punti del collaboratore (persone senza Connetto, voti e foglio per l'assemblea, contatori, letture, lavori, aiuto di ƎE), resta in PRODUCT.md §5.9.
+- **Dopo il pilota, uno studio sugli amministratori** prima di decidere, dopo il percorso per chi vende e insieme alle altre agenzie: 2–3 colloqui con amministratori della zona tramite il collaboratore; una ricerca su assemblea e voti, dati che l'amministratore deve tenere, privacy e programmi che già usano; poi la scelta fra farli entrare e collegare Connetto al loro programma.
+- **Fatti da chiedere al collaboratore** (PRODUCT.md §10.10): in quanti condomìni stanno le case gestite e con quanti amministratori; se qualche amministratore l'ha chiesto.
+- Le persone della casa ricevono la parte utile senza l'amministratore dentro: ticket 02–05.
+
+*Scartate:* A, niente (l'idea si perde); B, solo l'idea scritta, senza studio; C, dentro subito (riapre il controllo B del percorso 1, persona e permessi nuovi, pareri, ore di ƎE).
 
 ## Commenti (Comments)
+
+- 19/12/2026, opzioni portate in chat con un esempio inventato (Via dei Tigli 14, 10 appartamenti, 2 gestiti da ƎE, la casa di Marta affittata a Luca, amministratore «Studio Bassi» con un suo programma): A, niente; B, fuori dal pilota con l'idea scritta; C, dentro subito; D, come B e uno studio dopo il pilota. Risposta dell'utente: «D».

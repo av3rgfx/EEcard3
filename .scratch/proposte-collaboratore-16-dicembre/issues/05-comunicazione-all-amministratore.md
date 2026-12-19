@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 01
+Blocked by: —
 Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026](../map.md)
 
 ## Domanda (Question)

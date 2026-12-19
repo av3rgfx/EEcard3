@@ -27,9 +27,10 @@ Esito dell'analisi del 19/12/2026 (dettagli nella [restituzione](restituzione.md
 
 <!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
 
+- [Gli amministratori di condominio dentro Connetto](issues/01-amministratori-in-connetto.md): scelta D dell'utente (19/12/2026); nel pilota nessun amministratore come utente, idea in PRODUCT.md §5.9; dopo il pilota, con le altre agenzie, uno studio (colloqui con 2–3 amministratori, ricerca su assemblea, dati, privacy e loro programmi) prima di decidere; fatti chiesti al collaboratore in §10.10.
+
 ## Ticket aperti
 
-- [Gli amministratori di condominio dentro Connetto](issues/01-amministratori-in-connetto.md)
 - [Il regolamento di condominio fra i documenti della casa](issues/02-regolamento-di-condominio.md)
 - [Le utenze del condominio](issues/03-utenze-del-condominio.md)
 - [La foto del contatore alla consegna delle chiavi e dove si trova](issues/04-foto-e-posto-dei-contatori.md)
