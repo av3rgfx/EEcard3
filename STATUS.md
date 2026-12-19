@@ -28,7 +28,7 @@ Registrate in DESIGN.md («Attivazione», «Al banco», «Accesso»; «Richieste
 - nel foglio «Riapri» con l'email persa, il cambio dell'email resta un passo a parte (dal 10/12/2026);
 - restano i testi dell'agente della 1.4d in attesa (pezzo 13) e «Ciò che resta fuori» del punto di ripresa qui sotto (chiave di Scalingo, configurazione vera prima del pilota, pagina fissa sul sito di ƎE, `/favicon.ico`).
 
-*Proposta:* da creare a fine sessione; aspetta l'utente perché porta una regola nuova sui permessi (§10.7).
+*Proposta:* [av3rgfx/EEcard3#124](https://github.com/av3rgfx/EEcard3/pull/124), solo documenti; aspetta l'utente perché porta una regola nuova sui permessi (§10.7).
 
 *Prossimo passo:* **pezzo 2, sessione 2a** (messaggio in START_HERE.md).
 
