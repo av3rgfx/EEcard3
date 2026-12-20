@@ -103,7 +103,7 @@ type Risposta =
   | { tipo: "ricerca"; scritto: string; persone: PersonaInElenco[]; altre: boolean }
   | { tipo: "gia-c-e"; ruolo: Ruolo }
   | { tipo: "nome"; ruolo: Ruolo; manca: "nome" | "cognome"; modulo: { id: string; nome: string; cognome: string } }
-  | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; modulo: { id: string; nome: string; cognome: string } }
+  | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; altre: boolean; modulo: { id: string; nome: string; cognome: string } }
   | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> };
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -142,7 +142,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "casa-attiva") return redirect(qui);
       if (esito.esito === "nome-mancante" || esito.esito === "cognome-mancante")
         return risposta({ tipo: "nome", ruolo, manca: esito.esito === "nome-mancante" ? "nome" : "cognome", modulo: scritto }, 400);
-      if (esito.esito === "stessa-persona") return risposta({ tipo: "stessa-persona", ruolo, uguali: esito.uguali, modulo: scritto });
+      if (esito.esito === "stessa-persona") return risposta({ tipo: "stessa-persona", ruolo, uguali: esito.uguali, altre: esito.altre, modulo: scritto });
       return redirect(`${qui}?fatto=${ruolo}&persona=${esito.personaId}`);
     }
     case "locazione": {
@@ -235,9 +235,10 @@ export default function Casa() {
 
   return (
     <Telaio operatore={pagina.operatore} scheda="case">
-      <section aria-labelledby="indirizzo" className="flex items-center gap-5 rounded-carta bg-carta p-5 shadow-carta laterale:p-6">
-        <DisegnoDellaCasa className="size-20 due-colonne:size-24" />
-        <div className="flex min-w-0 flex-col gap-1">
+      {/* Con il testo grande il testo va sotto il disegno: accanto, «dall'attivazione» non ci starebbe (fine del pezzo 2). */}
+      <section aria-labelledby="indirizzo" className="flex flex-wrap items-center gap-5 rounded-carta bg-carta p-5 shadow-carta laterale:p-6">
+        <DisegnoDellaCasa className="size-20 shrink-0 due-colonne:size-24" />
+        <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 break-words">
           <h1 id="indirizzo" className="text-titolo break-words">
             {scheda.via} {scheda.civico}
             {scheda.interno ? `, int. ${scheda.interno}` : ""}
@@ -451,6 +452,10 @@ function FoglioPersona({
   useEffect(() => {
     if (stessa) domanda.current?.focus();
   }, [stessa]);
+  const quanti = String(stessa?.uguali.length ?? 0);
+  const domandaPerTante = stessa?.altre
+    ? `In Connetto ci sono già più di ${quanti} persone con questo nome. Qui le prime ${quanti}: è una di loro?`
+    : `In Connetto ci sono già ${quanti} persone con questo nome. È una di loro?`;
 
   return (
     <Foglio id="foglio-persona" titolo={titolo} chiudi={chiudi}>
@@ -466,9 +471,7 @@ function FoglioPersona({
                 · {stessa.uguali[0].riga}. È la stessa persona?
               </>
             ) : (
-              <>
-                In Connetto ci sono già {String(stessa.uguali.length)} persone con questo nome. È una di loro?
-              </>
+              domandaPerTante
             )}
           </p>
           <ul className="flex flex-col gap-3">
@@ -498,6 +501,7 @@ function FoglioPersona({
               </li>
             ))}
           </ul>
+          {stessa.altre && <p className="text-base">Se non è fra queste, annulla e cercala scrivendo anche l&apos;indirizzo.</p>}
           <Form method="post" action={azione} className={filaDelFoglio}>
             <input type="hidden" name="intento" value="nuova" />
             <input type="hidden" name="ruolo" value={ruolo} />
@@ -552,7 +556,7 @@ function FoglioPersona({
           <div role="status" className="sr-only">
             {trovati && trovati.persone.length === 0 && `Nessuna persona per «${trovati.scritto}».`}
             {trovati && trovati.persone.length === 1 && "1 persona trovata"}
-            {trovati && trovati.persone.length > 1 && `${String(trovati.persone.length)} persone trovate`}
+            {trovati && trovati.persone.length > 1 && `${trovati.altre ? "Più di " : ""}${String(trovati.persone.length)} persone trovate`}
           </div>
           {trovati && trovati.persone.length === 0 && (
             <p className="text-base text-testo-secondario">Nessuna persona per «{trovati.scritto}».</p>
@@ -806,7 +810,7 @@ function FoglioLocazione({
           {campo("assicurazione", "Rimborso dell'assicurazione (se c'è)", "importo")}
           {scelta(
             "assicurazioneMese",
-            "Mese in cui si paga",
+            "Mese del rimborso dell'assicurazione",
             MESI.map((m, n): [string, string] => [String(n + 1), m.charAt(0).toUpperCase() + m.slice(1)]),
           )}
         </fieldset>

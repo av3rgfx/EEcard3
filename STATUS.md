@@ -1,5 +1,74 @@
 # Stato del progetto
 
+## Punto di ripresa (20 dicembre 2026, costruzione: fine del pezzo 2, sessione 2d)
+Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2d». **A che pezzo siamo:** **pezzo 2 finito**: l'utente ha letto il resoconto e ha chiesto di unire la proposta (20/12/2026). Il prossimo è la revisione del pezzo «La casa di una società», poi il pezzo 3.
+
+*Ambiente:* la 2c ([#129](https://github.com/av3rgfx/EEcard3/pull/129)) è nel ramo principale, che è il punto di partenza del ramo della sessione: nessuna unione da fare. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non può esserci ancora, perché oggi è domenica 20/12 e Dependabot parte il lunedì alle 06:00, ora di Roma. L'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12.
+
+### Resoconto di fine pezzo
+**Le storie** (docs/storie-di-prova.md, pezzo 2), **in automatico nel browser, tutte e due verdi**. Le 15 schermate dei passi sono nel resoconto in chat del 20/12. Nel repository non ci sono immagini: si rifanno con `CONNETTO_SCHERMATE=<cartella> npx playwright test e2e/pezzo-2-storia-*`.
+- *Storia 1, «Sara inserisce in ufficio l'altra casa di Marta»:* coda vuota; «Via dei Tigli 14» è già in Connetto; scheda nuova di Via del Pratello 12 con «Per attivarla mancano 2 cose»; Marta scelta dalla ricerca; Paolo riconosciuto come «la stessa persona»; Chiara aggiunta; ingresso prima della decorrenza segnalato e corretto; locazione salvata; la casa in coda con «voci in coda» a 1 («registrato oggi» conta anche le prove girate prima, nello stesso giorno, sul database di prova); Marta che vede solo Via dei Tigli 14 e «la vedrà dall'attivazione» nella sua pagina.
+- *Storia 2, «Chi chiama è il Marco Rinaldi giusto?»:* due Marco Rinaldi in «Fermi da soli»; «tigli 14» trova casa e persona; la pagina di Marco con «Cosa vede»; il foglio «Riapri» che dice quale Marco; «Aperti di recente» con «Svuota».
+
+**Lista di fine pezzo, con gli esiti** (sessione cloud, ambiente «EECard3», solo dati inventati):
+- **Controlli completi verdi:** tipi, regole di scrittura, **488 prove** su PostgreSQL 17, costruzione, **20 controlli di velocità su 20** sui dati grandi e **45 prove nel browser** con axe. Rifatti per intero dopo l'ultima correzione.
+- **`sentry-security-review`** su guardiano con la casa non attiva, pagina d'errore e `/lavoro/…`, cambio di recapito e scheda della casa, compreso l'utente entrato ma di un'altra casa. **Un solo difetto, di gravità media, corretto:** con un errore del database il server scriveva nel registro la richiesta con i suoi parametri (il punto aperto dalla 2a; visto dal vivo, con un'email nel registro). Ora scrive una riga sola, senza il messaggio, con una prova vista rossa. Da guardare nel pezzo 3: «casa già attiva» si legge prima della transazione in `aggiungiAllaCasa` e `salvaLocazione`; due salvataggi nello stesso istante dell'attivazione potrebbero passare.
+- **Browser:** 19 pagine del pezzo 2 (comprese «Nuova casa», i fogli delle persone e della locazione, la ricerca, la pagina della persona e i cinque suggerimenti) a 360, 390, 768 e 1440 px, in chiaro e in scuro, al 100% e al 200%, più il movimento ridotto: **338 casi**. Un difetto: a 360 px con il testo al 200% la scheda della casa scorreva di lato (366 px). Corretto, con una prova vista rossa. Nessuna animazione con il movimento ridotto; axe pulito. **Solo tastiera:** mancava un modo per saltare la barra laterale; ora c'è «Vai al contenuto», con una prova vista rossa.
+- **Dati limite** (`break-ui`, in una copia del database poi cancellata): nomi e indirizzi lunghi, 14 omonimi, 46 case da attivare, 12 fermi, molti fatti di oggi, la scheda con 4 proprietari e una cifra a 5 cifre: **152 casi**. Due difetti, corretti con prove viste rosse:
+  - con più di 5 persone dello stesso nome il foglio diceva «ci sono già 5 persone», e la persona giusta poteva restare fuori, così si creava un doppione;
+  - la ricerca diceva «10 persone» quando erano di più.
+
+  Tutto il resto ha tenuto: la coda («E altre 26, più recenti…»), «Oggi» («E altri 2»), i nomi lunghi, l'email lunga di Marta, la coda vuota con «Registrato oggi».
+- **Memoria** (costruzione di produzione, contenitore Docker senza swap, copia dei dati grandi; non Scalingo): con il tetto **256 MB**, 61 MB a riposo e **picco 86 MB**, con 18 clienti e 6 operatori che aprono insieme 720 pagine, coda, case, scheda, persona e ricerca comprese; nessun errore. Con il tetto **512 MB**, picco 81 MB.
+- **Velocità** sui dati grandi: le 20 pagine dentro i loro tetti, **nessun tetto cambiato**. La coda resta a 5 richieste e 19 ms (riferimento 10 ms, limite 30), come nella 2c. Sulla stessa macchina anche le altre pagine di lavoro stanno sopra il riferimento («Oggi» 21 ms su 12, case e persone 15 su 10), quindi la differenza viene dalla macchina e non dalla coda: **non cambia niente**.
+- **Tabella di §10.7, la casa non ancora attiva**, nella prova delle sette persone: Via del Pratello 12 con Marta e Giorgio proprietari e Luca inquilino. Per tutti i clienti è «non trovata» e resta fuori da «Cosa vedi»; la scheda e la locazione le vede solo l'operatore. Le righe sono state viste rosse togliendo per prova il controllo dal guardiano.
+- **Prova piccola con i clienti simulati** (sub-agenti che vedono solo lo schermo, senza sapere dove sono le cose). **Superata: nessun «blocca».**
+  - **Marta**, telefono a 360 px con il testo al 200%: entra e trova la sua casa. Le confonde ciò che è già noto: la casa nuova che non c'è, senza spiegazione (scelta dell'utente del 19/12); la pagina della casa provvisoria; «Cosa vedi» provvisoria; «chiama ƎE» senza numero.
+  - **Sara**, al computer con la sola tastiera, fa la storia 1 da sola in circa 105 comandi: **obiettivo raggiunto**, nessun doppione, niente di non suo. Dai suoi appunti sono venuti due cambi: «Vai al contenuto» e l'etichetta «Mese del rimborso dell'assicurazione», che prima era «Mese in cui si paga». Il «fuoco fuori dallo schermo» nella locazione non si ripete: 19 campi controllati a tre grandezze di finestra.
+  - **Giorgio**, cliente curioso: entra con il codice e apre 15 indirizzi `/lavoro/…` e `/cosa-vedi/…`, prima e dopo «Esci». Vede solo la pagina d'ingresso dello spazio di lavoro, «Pagina non trovata» o «Casa non trovata»: **nessun dato non suo**. Il primo tentativo era stato fermato dal filtro di sicurezza del servizio; il secondo, con una consegna più stretta, è andato.
+- **I due bassi della 2c, corretti** con prove viste rosse: il fuoco torna su «Continua il cambio»; un numero estero coperto tiene il «+».
+- **Revisione OCR** (modo delegato, 8 file dell'app, tutti rivisti; le prove e i documenti esclusi da OCR li ho riletti io): **nessun difetto critico o alto**. Due bassi, corretti:
+  - chiuso con «Indietro» il foglio aperto da «Continua il cambio», il fuoco poteva tornare lì anche dopo un altro foglio (prova vista rossa);
+  - una condizione annidata nel foglio degli omonimi.
+
+  Uno lasciato: al telefono, con la ricerca aperta a tutto schermo, «Vai al contenuto» non ha dove andare.
+
+*Cambi di comportamento:*
+- il registro del server scrive una riga sola per errore, senza il messaggio; per cercare un guasto restano il tipo, i codici del database e le righe della pila;
+- il foglio degli omonimi ne mostra 5 e dice quando sono di più;
+- la ricerca dice «più di 10»;
+- il primo Tab nelle pagine di lavoro è «Vai al contenuto».
+
+**Cambi nei controlli:** una prova nel browser nuova (`fine-del-pezzo-2.spec.ts`); le righe nuove della prova delle sette persone; il passo in più nella prova del cambio al banco; l'aiuto `schermata()`, che senza `CONNETTO_SCHERMATE` non fa niente.
+
+### Ciò che resta fuori dal pezzo 2 (chi lo decide, o in quale pezzo arriva)
+- **Il numero accanto a «Coda» nella barra laterale** (DESIGN.md, 27/10/2026): non costruito. Costa una richiesta in più su ogni pagina di lavoro, oppure un cambio alla lettura dell'accesso. Arriva con il pezzo 5, quando la coda ha anche gli incassi; **decide l'utente** se anticiparlo.
+- **«Casa già attiva» letta prima della transazione** (revisione di sicurezza): nel pezzo 3, che costruisce l'attivazione.
+- **Un proprietario o un inquilino in più su una casa già attiva:** non c'è un pezzo nel piano. **Decide l'utente**, oppure lo porta la revisione del pezzo 3.
+- **Le società:** il pezzo «La casa di una società» estende la 2b (prossima sessione).
+- **La pagina della persona non ha «Indietro»** (dalla 2b): **decide l'utente**.
+- **Nei dati grandi i fatti «di oggi» stanno nel giorno delle storie:** il controllo di velocità misura «registrato oggi» su un giorno vuoto. Da sistemare quando si toccano i dati grandi.
+- **Dai clienti simulati, da decidere (utente):**
+  - un cliente non ha spiegazioni per una casa non ancora attiva; resta la scelta del 19/12;
+  - «La vedrà dall'attivazione» potrebbe dire che cosa manca;
+  - le date native chiedono 4 Tab;
+  - i suggerimenti grigi nei campi sembrano dati;
+  - «Al banco» c'è solo per il primo proprietario (pezzo 3);
+  - l'anello del fuoco copre «ƎE» nel marchio;
+  - «e un'altra» è vago;
+  - la pagina d'ingresso dello spazio di lavoro non dice che è per il personale (Giorgio pensava fosse un altro modo per entrare);
+  - un indirizzo `/lavoro/…` inesistente dà «Pagina non trovata», mentre gli altri portano all'ingresso.
+- **Dalle fondamenta, ancora da decidere:** l'ordine del fuoco nei fogli sul computer; la pagina iniziale; «Cosa vedi» provvisoria (sigle, «Sì» e «Il tuo»); «chiama ƎE» senza numero.
+
+*Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 2a, 2b, 2c e 2d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente.
+
+*Proposta:* [av3rgfx/EEcard3#130](https://github.com/av3rgfx/EEcard3/pull/130), **unita il 20/12/2026 su richiesta dell'utente**, dopo il resoconto e con i controlli di GitHub verdi. Non entrava da sola: è l'ultima del pezzo, cambia i controlli e tocca il registro e l'ingresso del server (`app/src/entry.server.tsx`). Prima di unirla, guardare:
+- le schermate delle storie;
+- che `/lavoro/case/<una casa>` a 360 px con il testo grande non scorra di lato;
+- che il primo Tab in «Oggi» mostri «Vai al contenuto».
+
+*Prossimo passo:* revisione del pezzo **«La casa di una società»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2, sessione 2c)
 Fatta la **sessione 2c del pezzo 2, «Attivazione in ufficio»**: la coda con i numeri, «Oggi» e i suggerimenti dei clienti simulati ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con la scelta dell'agente H e la proposta 7 del [ticket](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). La **storia 1** «Sara inserisce in ufficio l'altra casa di Marta» ora passa per intero nel browser, con il passo 7 «Le voci in coda passano a 1». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2c»; testi e forme dell'agente in DESIGN.md, «Schermate», «Testi e forme dell'agente nella sessione 2c». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2d, fine del pezzo**.
 
@@ -32,7 +101,7 @@ Fatta la **sessione 2c del pezzo 2, «Attivazione in ufficio»**: la coda con i 
 
 *Proposta:* [av3rgfx/EEcard3#129](https://github.com/av3rgfx/EEcard3/pull/129). **Non entra da sola:** cambia i controlli (prove nel browser, prova delle sette persone, tetto nuovo e segno `nonTrovata` nel controllo di velocità, dati grandi, pulizia con il blocco del quaderno sospeso) e tocca l'accesso già finito (pagina d'errore e guardiano per `/lavoro/…`, entrata dopo «Esci»). Prima di unirla guardare: che `/lavoro/qualcosa` da cliente mostri la pagina dei clienti e da operatrice quella con «Oggi»; che la storia 1 passi; che nessun tetto esistente sia cambiato (`app/prova/tetti-velocita.json`, una riga sola aggiunta).
 
-*Prossimo passo:* **pezzo 2, sessione 2d**, controlli di fine pezzo e resoconto (messaggio in START_HERE.md).
+*Prossimo passo:* **pezzo 2, sessione 2d**, controlli di fine pezzo e resoconto (fatta il 20/12/2026, punto di ripresa sopra).
 
 ## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2, sessione 2b)
 Fatta la **sessione 2b del pezzo 2, «Attivazione in ufficio»**: casa nuova, persone, più proprietari e locazione in corso ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 3 e 4; scelte dell'agente D, F, G, I, J, L) e la **storia 1** «Sara inserisce in ufficio l'altra casa di Marta», passi 1–8 («Le voci in coda passano a 1», nel passo 7, aspetta i numeri della 2c). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2b»; testi e forme dell'agente in DESIGN.md, «Schermate», «Testi e forme dell'agente nella sessione 2b». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2c**.

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chiediIlCodice, database, saraEntra, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
+import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
 
 // Storia 1 del pezzo 2 in docs/storie-di-prova.md, «Sara inserisce in ufficio l'altra casa di Marta», nel browser,
 // sull'app costruita (build-prova). Via del Pratello 12 e Chiara Monti le crea la prova stessa, senza toccare Via dei
@@ -52,6 +52,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     expect(await numero(sara, "voci in coda")).toBe(0);
     const registratoPrima = await numero(sara, "registrato oggi");
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-1-coda-vuota");
 
     // 2. «Nuova casa»: per sbaglio Via dei Tigli 14, interno 3, che c'è già, con «Aprila»; poi Via del Pratello 12.
     // «Nuova casa» sta nella scheda «Case» e in fondo alla ricerca senza risultati (DESIGN.md, «come nasce una casa»).
@@ -72,6 +73,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(nuova.getByText("Via dei Tigli 14, int. 3, Bologna è già in Connetto.")).toBeVisible();
     await expect(nuova.getByRole("link", { name: "Aprila" })).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-2-gia-in-connetto");
     await nuova.getByLabel("Via").fill(PRATELLO);
     await nuova.getByLabel("Civico").fill("12");
     await nuova.getByLabel("Interno").fill("2");
@@ -80,6 +82,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(sara.getByRole("heading", { level: 2, name: "Per attivarla mancano 2 cose" })).toBeVisible();
     await expect(sara.getByText("I clienti la vedono dall'attivazione.")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-2-scheda-nuova");
     const casa = new URL(sara.url()).pathname;
     const persone = sara.getByRole("region", { name: "Persone" });
 
@@ -90,6 +93,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     const trovate = proprietario.getByRole("list", { name: "Persone trovate" });
     await expect(trovate.getByText(/^Marta Ferri · possiede Via dei Tigli 14, int\. 3/)).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-3-scegli-marta");
     await trovate.getByRole("button", { name: "Scegli Marta Ferri" }).click();
     await expect(sara.getByText("Marta Ferri è fra i proprietari.")).toBeVisible();
 
@@ -103,6 +107,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
       /^In Connetto c'è già Paolo Gentile · possiede Via dei Tigli 14, int\. 3.*\. È la stessa persona\?$/,
     );
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-4-stessa-persona");
     await proprietario.getByRole("button", { name: "Sì, usa questa" }).click();
     await expect(sara.getByText("Paolo Gentile è fra i proprietari.")).toBeVisible();
     await expect(persone.getByRole("link", { name: /^(Marta Ferri|Paolo Gentile)$/ })).toHaveText(["Marta Ferri", "Paolo Gentile"]);
@@ -140,6 +145,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     );
     await expect(foglio.getByLabel("Canone", { exact: true })).toHaveValue("850");
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-6-ingresso-prima");
     await foglio.getByLabel("Ingresso di Chiara Monti").fill("2027-02-01");
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(sara.getByText("Locazione salvata.")).toBeVisible();
@@ -153,6 +159,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(dato("Estremi della registrazione").locator("span")).toHaveClass(/text-ambra/);
     await expect(persone.getByText("Ingresso: 1 febbraio 2027")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-6-locazione-salvata");
 
     // 7. La casa entra in coda fra le «Attivazioni da completare». Le voci in coda passano a 1.
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
@@ -162,6 +169,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     expect(await numero(sara, "registrato oggi")).toBe(registratoPrima + 5);
     await expect(sara.getByText("Niente in coda")).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-7-coda-con-attivazione");
     await attivazioni.getByRole("link").click();
     await expect(sara.getByRole("heading", { level: 1, name: "Via del Pratello 12, int. 2" })).toBeVisible();
     expect(new URL(sara.url()).pathname).toBe(casa);
@@ -180,6 +188,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(sue.getByRole("link")).toHaveCount(1);
     await expect(sue.getByRole("link")).toContainText("Via dei Tigli 14");
     await expect(telefono.getByText(/Pratello/)).toHaveCount(0);
+    await schermata(telefono, "s1-8-marta-cosa-vedi");
     const idPratello = casa.split("/").at(-1) ?? "";
     expect((await telefono.goto(`/cosa-vedi/${idPratello}`))?.status()).toBe(404);
     await expect(telefono.getByRole("heading", { level: 1, name: "Casa non trovata" })).toBeVisible();
@@ -189,5 +198,6 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     const riga = cosaVede.getByRole("listitem").filter({ hasText: "Via del Pratello 12" });
     await expect(riga).toContainText("La vedrà dall'attivazione.");
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-8-cosa-vede-marta");
   });
 });

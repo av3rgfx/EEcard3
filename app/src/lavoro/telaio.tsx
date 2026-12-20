@@ -47,6 +47,20 @@ export function Telaio({
   const iniziali = `${operatore.nome.slice(0, 1)}${operatore.cognome.slice(0, 1)}`.toUpperCase();
   return (
     <div className="min-h-svh laterale:p-4">
+      {/* Il primo Tab salta marchio, schede, «Esci» e ricerca (WCAG 2.4.1; Sara simulata con la sola tastiera, fine del
+          pezzo 2). Con JavaScript sposta il fuoco senza cambiare l'indirizzo, così «Indietro» non si ferma qui. */}
+      <a
+        href="#contenuto"
+        onClick={(evento) => {
+          const contenuto = document.getElementById("contenuto");
+          if (!contenuto) return;
+          evento.preventDefault();
+          contenuto.focus();
+        }}
+        className="sr-only z-50 rounded-interno bg-pannello px-4 py-3 text-base font-forte text-rame underline underline-offset-4 shadow-carta focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+      >
+        Vai al contenuto
+      </a>
       <div className="laterale:flex laterale:min-h-[calc(100svh-2rem)] laterale:rounded-riquadro laterale:bg-pannello laterale:shadow-carta">
         <aside className="hidden w-60 shrink-0 flex-col gap-8 border-r border-linea px-5 py-6 laterale:flex">
           <Marchio />
@@ -100,7 +114,9 @@ export function Telaio({
             <RicercaDiLavoro aperta={ricercaAperta} cambia={setRicercaAperta} />
           </div>
           <main
-            className={`flex min-w-0 flex-1 flex-col gap-6 px-4 pt-3 pb-28 laterale:px-8 laterale:pb-10 ${ricercaAperta ? "max-laterale:hidden" : ""}`}
+            id="contenuto"
+            tabIndex={-1}
+            className={`flex min-w-0 flex-1 flex-col gap-6 px-4 pt-3 pb-28 outline-none laterale:px-8 laterale:pb-10 ${ricercaAperta ? "max-laterale:hidden" : ""}`}
           >
             {children}
           </main>
@@ -365,6 +381,9 @@ export function NuovaCasa() {
 }
 
 const quante = (n: number, una: string, tante: string) => `${String(n)} ${n === 1 ? una : tante}`;
+// Oltre i risultati mostrati il conteggio dice «più di 10»: «10 persone» sarebbe falso (dati limite, fine del pezzo 2).
+const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
+const almeno = (n: number, altre: boolean, una: string, tante: string) => (altre ? `più di ${String(n)} ${tante}` : quante(n, una, tante));
 
 function Risultati({ dati, cercando }: { dati: DallaRicerca | undefined; cercando: boolean }) {
   const trovati = dati && "scritto" in dati ? dati : null;
@@ -374,7 +393,7 @@ function Risultati({ dati, cercando }: { dati: DallaRicerca | undefined; cercand
   if (trovati) {
     stato =
       trovati.persone.length + trovati.case.length > 0
-        ? `${quante(trovati.persone.length, "persona", "persone")} e ${quante(trovati.case.length, "casa", "case")}`
+        ? maiuscola(`${almeno(trovati.persone.length, trovati.altrePersone, "persona", "persone")} e ${almeno(trovati.case.length, trovati.altreCase, "casa", "case")}`)
         : nuova
           ? `Nessuna casa per «${trovati.scritto}».`
           : `Nessun risultato per «${trovati.scritto}».`;

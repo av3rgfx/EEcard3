@@ -362,12 +362,18 @@ export default function Persona() {
   // aperto (chi usa la tastiera riparte da lì, non dall'inizio della pagina). Il cambio aperto da «Riaprire» riporta
   // a «Riapri l'accesso».
   const daRiprendere = useRef<string | null>(null);
+  // Chi ha aperto il foglio con un clic, quando non si ricava dal foglio: «Continua il cambio» (revisione della 2c).
+  const apertoDa = useRef<string | null>(null);
   const chiudi = () => {
-    daRiprendere.current =
-      pagina.foglio === "cambia" ? (pagina.riapre ? "riapri" : `cambia-${pagina.canale ?? ""}`) : pagina.foglio;
+    const solito = pagina.foglio === "cambia" ? (pagina.riapre ? "riapri" : `cambia-${pagina.canale ?? ""}`) : pagina.foglio;
+    const daQui = apertoDa.current;
+    daRiprendere.current = daQui && document.querySelector(`[data-apre="${daQui}"]`) ? daQui : solito;
+    apertoDa.current = null;
     void navigate(qui, { replace: true, preventScrollReset: true });
   };
   useEffect(() => {
+    // Chiuso in qualunque modo (anche con «Indietro» del browser), chi l'aveva aperto non vale più (revisione OCR della 2d).
+    if (!pagina.foglio) apertoDa.current = null;
     if (pagina.foglio || !daRiprendere.current) return;
     document.querySelector<HTMLElement>(`[data-apre="${daRiprendere.current}"]`)?.focus();
     daRiprendere.current = null;
@@ -481,6 +487,10 @@ export default function Persona() {
                 <Link
                   to={`${qui}?foglio=cambia&canale=${c.canale}${c.riapre ? "&riapre=1" : ""}`}
                   preventScrollReset
+                  data-apre={`continua-${c.canale}`}
+                  onClick={() => {
+                    apertoDa.current = `continua-${c.canale}`;
+                  }}
                   className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4"
                 >
                   Continua il cambio
