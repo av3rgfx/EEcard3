@@ -40,7 +40,7 @@ Registrate in PRODUCT.md (§10.2, §10.7, §12), DESIGN.md («Spazio dell'operat
 
 *Da riprendere* nelle revisioni dei pezzi 3, 4, 5, 11, 12 e 17 e nel percorso 3: elenco nel ticket. Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
 
-*Proposta:* PROPOSTA_DA_SCRIVERE, solo documenti. **Aspetta l'utente**, perché porta una regola nuova sui permessi (§10.7), come la revisione del pezzo 2.
+*Proposta:* [av3rgfx/EEcard3#131](https://github.com/av3rgfx/EEcard3/pull/131), solo documenti. **Aspetta l'utente**, perché porta una regola nuova sui permessi (§10.7), come la revisione del pezzo 2.
 
 *Prossimo passo:* **pezzo 2-bis, sessione 2-bis a** (messaggio in START_HERE.md).
 
