@@ -1,0 +1,45 @@
+# Registrazione 25 del collaboratore di ƎE: vendita, amministratori e professionisti
+
+Type: map (wayfinder:map)
+Status: aperta
+Aperta: 20/12/2026. Fonte: [registrazione 25](restituzione.md), una conversazione fra il collaboratore di ƎE e l'utente, restituita per punti; la trascrizione è privata e non è nel repository. Aperta dopo l'analisi chiesta dall'utente (20/12/2026), in parallelo al pezzo 2 della costruzione.
+
+## Destinazione (Destination)
+
+Per ogni **punto nuovo** l'utente sceglie un esito (da integrare, da rimandare, da scartare), una decisione alla volta, in chat (AGENTS.md). Le decisioni confermate vanno nei documenti canonici con data e motivo. La mappa si chiude quando ogni punto ha il suo esito.
+
+Esito dell'analisi del 20/12/2026 (dettagli nella [restituzione](restituzione.md)):
+- **Coerenti, senza decisione:** punto 2 (marchio autonomo, §1; «non è un gestionale generico», §9); la vendita di ƎE e l'ordine «prima le persone, poi le società» del punto 1 (§12, 20/10/2026, T7, 24/11/2026).
+- **Già decisi o già coperti:** punti 4 (§4, §10.13), 8 (studio del 19/12/2026), 9 (utenza del condominio, 20/12/2026), 10 (§4, §10.2, §10.10), 13 (chi tiene in funzione la piattaforma, 30/10/2026), 14 (§5.1), 15 (§5.9, T7).
+- **In contrasto con decisioni prese, se entrassero ora:** l'abbonamento dell'amministratore (punto 7: 19/12/2026, §7.1, §7.9); i conti del riscaldamento in Connetto (punto 9: 20/12/2026); un numero per i clienti che chiamano chi ha fondato Connetto (punto 13: 30/10/2026); un «canale ufficiale» dei documenti (punto 14: §9).
+- **Senza punto di prodotto:** punto 3.
+- **Punti nuovi**, un ticket ciascuno: la casa intestata a una società (punto 1); cosa aggiungere all'idea e allo studio sugli amministratori (punti 5, 6, 7, 9); le schermate dei professionisti (punti 11, 12).
+
+## Note (Notes)
+
+- **Ordine delle decisioni:** prima il ticket 01, l'unico che tocca il pilota; poi 02 e 03.
+- **Pezzo 2:** il ticket 01 lo riguarda, perché la persona ha nome, cognome e forma. Con l'opzione consigliata il pezzo 2 non cambia; con C e D cambia mentre è in costruzione. Va detto all'utente prima di registrare. [docs/PIANO.md](../../docs/PIANO.md) e la sezione del pezzo 2 in START_HERE.md non si toccano da qui.
+- **Fatti da chiedere al collaboratore di ƎE** (nessun messaggio parte da qui): quante case gestite hanno un proprietario o un inquilino società; chi fattura la quota, ƎE o lui; quali programmi usano gli amministratori delle case gestite.
+- **Da vedere con un professionista, quando serve:** le regole fiscali di una società che affitta una casa (commercialista); la forma dell'impresa che offrirà Connetto dopo il pilota (commercialista e avvocato).
+- **Regole del progetto:** [AGENTS.md](../../AGENTS.md). Domande in chat, una alla volta, in parole semplici, con esempio inventato e raccomandazione. Dati solo inventati. Parole di [GLOSSARY.md](../../GLOSSARY.md).
+- **Tracker:** Local Markdown ([riferimento](../../.agents/skills/setup-matt-pocock-skills/issue-tracker-local.md)).
+
+## Decisioni finora (Decisions so far)
+
+<!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
+
+Nessuna.
+
+## Ticket aperti
+
+- [La casa intestata a una società](issues/01-casa-di-una-societa.md) (punto 1; tocca il pezzo 2)
+- [Amministratori: cosa aggiungere all'idea e allo studio](issues/02-amministratori-idea-e-studio.md) (punti 5, 6, 7, 9)
+- [Le schermate dei professionisti: uguali per mestiere o personalizzabili](issues/03-schermate-dei-professionisti.md) (punti 11, 12)
+
+## Non ancora specificato (Not yet specified)
+
+- **Testi definitivi** delle righe nuove: si scrivono nei documenti canonici solo dopo le decisioni.
+
+## Fuori dalla destinazione (Out of scope)
+
+- Accordi fra l'utente e il collaboratore, forma dell'impresa e nomi di chi la fonda; contatti con amministratori, studi o società veri.
