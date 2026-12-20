@@ -205,6 +205,31 @@ Chiudi aggiornando la mappa, STATUS.md e START_HERE.md, poi fai commit e push su
 
 ---
 
+## Registrazione 25 del collaboratore di ƎE: cosa riprendere
+
+Mappa [Registrazione 25](.scratch/proposte-collaboratore-20-dicembre/map.md), chiusa il 20/12/2026 con tre decisioni dell'utente (PRODUCT.md §12, 20/12/2026). Il pezzo 2 non cambia.
+
+- **Dopo la fine del pezzo 2 (2d), prima del pezzo 3:** il pezzo nuovo «La casa di una società» (§10.2, §10.7), messaggio qui sotto. Estende il guardiano della 1.5 e la pagina della persona della 2a.
+- **Prima del pezzo 5** (ricevuta): una ricerca sulle fonti ufficiali, un file in docs/ricerca/, sul canone di una società locatrice (fattura o ricevuta di ƎE, registrazione, bollo) e il parere di un commercialista (§10.10). La ricerca si può fare quando si vuole, in una sessione breve in parallelo.
+- **Revisioni dei pezzi 3, 4, 5 e 17:** incarico e adesione firmati dal rappresentante; tessera e forma con cui Connetto scrive a una società; documento del canone; fine della locazione. **Percorso 3** (architettura e controllo B): utenze e spazio delle bollette di un inquilino società.
+- **Al collaboratore di ƎE**, quando l'utente lo sente (nessun messaggio parte da qui): i fatti di PRODUCT.md §10.10 del 20/12/2026 (case di società, chi fattura la quota, programmi e modo di lavorare di amministratori e tecnici).
+- **Quando arrivano le risposte su programmi e modo di lavorare:** l'utente valuta se anticipare lo studio sugli amministratori o un pannello dei tecnici. Sarebbe una nuova decisione: oggi lo studio è dopo il pilota (19/12/2026) e i tecnici entrano con il percorso 2 (D5).
+- **Specifica del percorso 2:** la schermata del tecnico è fissa per mestiere, uguale per tutti, disegnata partendo da come lavorano oggi (§5.9, 20/12/2026).
+
+Messaggio per la revisione del pezzo nuovo, da usare dopo la fine del pezzo 2:
+
+Costruzione del percorso 1, pezzo nuovo «La casa di una società», fra il pezzo 2 e il pezzo 3: sessione «revisione e storie di prova» (PRODUCT.md §10.2, §10.7 e §12 del 20/12/2026).
+
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e le righe dei pezzi 1.5, 2 e 3, il ticket `.scratch/proposte-collaboratore-20-dicembre/issues/01-casa-di-una-societa.md`, in PRODUCT.md §4, §10.2, §10.7 e la riga «La casa intestata a una società» di §12, in GLOSSARY.md «Rapporto con la casa» e «Rappresentante della società»; in ARCHITECTURE.md e DESIGN.md solo le parti su guardiano, persone, rapporti e pagina della persona.
+
+- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta (scheda della società, rappresentante e suo cambio, guardiano e tabella di §10.7, ricerca, regime «società»), e 1–3 storie di prova con dati inventati, per esempio la Glicini Immobiliare S.r.l. con Giulia Neri che smette di rappresentarla e non vede più la casa.
+- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi; il cambio del guardiano ha `sentry-security-review` e la sua proposta aspetta me.
+- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
+
+Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+
+---
+
 ## Nota del collaboratore di ƎE del 16/12/2026: cosa riprendere
 
 Mappa [Amministratori di condominio](.scratch/proposte-collaboratore-16-dicembre/map.md), chiusa il 20/12/2026 con cinque decisioni dell'utente (PRODUCT.md §12, 19 e 20/12/2026). Non c'è una sessione da aprire apposta: le decisioni si portano nelle sessioni che le toccano.

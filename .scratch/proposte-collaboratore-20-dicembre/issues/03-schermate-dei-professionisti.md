@@ -1,7 +1,7 @@
 # Le schermate dei professionisti: uguali per mestiere o personalizzabili
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Registrazione 25 del collaboratore di ƎE](../map.md)
 
@@ -33,6 +33,14 @@ Riguarda i punti 11 e 12 della [restituzione](../restituzione.md). Nella convers
 
 ## Risposta (Answer)
 
-In attesa della scelta dell'utente.
+20/12/2026, **scelta D dell'utente** (raccomandazione dell'agente), in chat: «prima una schermata fissa per mestiere, poi i modelli». Registrata in PRODUCT.md §5.9 e §12.
+
+- Quando tecnici o amministratori avranno una loro schermata: prima una schermata fissa per ogni mestiere, uguale per tutti, disegnata dopo aver sentito come lavorano 2–3 persone di quel mestiere. Per i tecnici nella specifica del percorso 2, partendo dalle risposte chieste al collaboratore (§10.10); per gli amministratori nello studio.
+- Modelli da scegliere e ritoccare, editor semplice e descrizione scritta o a voce solo dopo, se l'uso dice che servono. La descrizione a voce usa l'intelligenza artificiale, fuori dalla prima versione (T7).
+- Non cambia quando entrano i tecnici (percorso 2, D5) né lo studio sugli amministratori (19/12/2026).
+
+*Scartate:* A, niente; B, solo l'idea scritta; C, pannello personalizzabile progettato ora.
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (Mario Russo, idraulico di ƎE, che riceve le richieste; lo Studio Bassi che un giorno vedrebbe i documenti del palazzo), con pro e contro di ciascuna: A, niente; B, l'idea per dopo il pilota; C, pannello personalizzabile ora; D, B più l'ordine «prima fisse per mestiere, poi i modelli». Risposta dell'utente: «Prima una schermata fissa per mestiere, poi i modelli».
