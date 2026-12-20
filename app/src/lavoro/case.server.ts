@@ -33,12 +33,18 @@ export async function creaCasa(db: Database, operatore: Operatore, scritto: Indi
   if (!via) return { esito: "manca", campo: "via" };
   if (!civico) return { esito: "manca", campo: "civico" };
   if (!comune) return { esito: "manca", campo: "comune" };
+  // La casa e il suo fatto nel quaderno in un'istruzione sola: la stessa casa scritta due volte non scrive niente.
   const [creata] = (
     await db.execute<{ id: string }>(sql`
-      insert into casa (agenzia_id, via, civico, interno, comune)
-      values (${operatore.agenziaId}, ${via}, ${civico}, ${interno}::text, ${comune})
-      on conflict (agenzia_id, chiave_dell_indirizzo) do nothing
-      returning id`)
+      with nuova as (
+        insert into casa (agenzia_id, via, civico, interno, comune)
+        values (${operatore.agenziaId}, ${via}, ${civico}, ${interno}::text, ${comune})
+        on conflict (agenzia_id, chiave_dell_indirizzo) do nothing
+        returning id),
+      scritto as (
+        insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id)
+        select 'incarico-di-gestione', 'casa-creata', 'banco', ${operatore.accountDiLavoroId}, id from nuova)
+      select id from nuova`)
   ).rows;
   if (creata) return { esito: "creata", id: creata.id };
   const [ce] = (
@@ -79,20 +85,31 @@ async function locazioneInCorso(db: Esecutore, operatore: Operatore, casaId: str
   return (await trova()) ?? null;
 }
 
+// Il rapporto nuovo e il suo fatto nel quaderno (sessione 2c), nella stessa istruzione: un rapporto che c'è già non
+// scrive niente. Il proprietario nella voce «incarico-di-gestione» (la casa), l'inquilino nella voce «contratto» (la
+// locazione).
 async function collega(db: Esecutore, operatore: Operatore, casaId: string, ruolo: Ruolo, personaId: string, oggi: string) {
   if (ruolo === "proprietario") {
     const fatta = await db.execute(sql`
-      insert into proprieta (casa_id, persona_id, agenzia_id, dal)
-      values (${casaId}, ${personaId}, ${operatore.agenziaId}, ${oggi}::date)
-      on conflict (casa_id, persona_id) where al is null do nothing`);
+      with nuova as (
+        insert into proprieta (casa_id, persona_id, agenzia_id, dal)
+        values (${casaId}, ${personaId}, ${operatore.agenziaId}, ${oggi}::date)
+        on conflict (casa_id, persona_id) where al is null do nothing
+        returning casa_id, persona_id)
+      insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, persona_id)
+      select 'incarico-di-gestione', 'proprietario-aggiunto', 'banco', ${operatore.accountDiLavoroId}, casa_id, persona_id from nuova`);
     return (fatta.rowCount ?? 0) > 0;
   }
   const locazione = await locazioneInCorso(db, operatore, casaId, oggi);
   if (!locazione) throw new Error("La locazione in corso non si trova");
   const fatta = await db.execute(sql`
-    insert into inquilino (locazione_id, persona_id, agenzia_id)
-    values (${locazione.id}, ${personaId}, ${operatore.agenziaId})
-    on conflict (locazione_id, persona_id) do nothing`);
+    with nuovo as (
+      insert into inquilino (locazione_id, persona_id, agenzia_id)
+      values (${locazione.id}, ${personaId}, ${operatore.agenziaId})
+      on conflict (locazione_id, persona_id) do nothing
+      returning locazione_id, persona_id)
+    insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, persona_id)
+    select 'contratto', 'inquilino-aggiunto', 'banco', ${operatore.accountDiLavoroId}, locazione_id, persona_id from nuovo`);
   return (fatta.rowCount ?? 0) > 0;
 }
 
@@ -388,22 +405,46 @@ export async function salvaLocazione(
     await db.transaction(async (tx) => {
       const locazione = await locazioneInCorso(tx, operatore, casaId, oggi);
       if (!locazione) throw new Error("La locazione in corso non si trova");
-      await tx.execute(sql`
-        update locazione set dal = ${decorrenza}::date, tipo_di_contratto = ${tipo}, stipula = ${stipula}::date,
-          durata_mesi = ${"mesi" in durataLetta ? durataLetta.mesi : null}, canone = ${canone}, oneri = ${oneri},
-          registro = ${registro}, registrazione = ${registrazione}, istat = ${istat}, deposito = ${deposito},
-          deposito_presso = ${depositoPresso}, assicurazione = ${assicurazione}, assicurazione_mese = ${assicurazioneMese}
-        where id = ${locazione.id} and agenzia_id = ${operatore.agenziaId}`);
-      for (const [personaId, regime] of regimi) {
+      // Ogni istruzione cambia solo ciò che è diverso: il fatto «locazione salvata» nel quaderno si scrive se qualcosa
+      // è cambiato davvero (sessione 2c), come per «Modifica» della persona.
+      const durata = "mesi" in durataLetta ? durataLetta.mesi : null;
+      let cambiate = 0;
+      const conta = (fatta: { rowCount: number | null }) => {
+        cambiate += fatta.rowCount ?? 0;
+      };
+      conta(
         await tx.execute(sql`
-          update proprieta set regime_fiscale = ${regime}
-          where casa_id = ${casaId} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}
-            and (al is null or al >= ${oggi}::date)`);
+          update locazione set dal = ${decorrenza}::date, tipo_di_contratto = ${tipo}, stipula = ${stipula}::date,
+            durata_mesi = ${durata}, canone = ${canone}, oneri = ${oneri},
+            registro = ${registro}, registrazione = ${registrazione}, istat = ${istat}, deposito = ${deposito},
+            deposito_presso = ${depositoPresso}, assicurazione = ${assicurazione}, assicurazione_mese = ${assicurazioneMese}
+          where id = ${locazione.id} and agenzia_id = ${operatore.agenziaId}
+            and (dal, tipo_di_contratto, stipula, durata_mesi, canone, oneri, registro, registrazione, istat, deposito,
+                 deposito_presso, assicurazione, assicurazione_mese)
+              is distinct from (${decorrenza}::date, ${tipo}::text, ${stipula}::date, ${durata}::integer, ${canone}::integer,
+                 ${oneri}::integer, ${registro}::text, ${registrazione}::text, ${istat}::integer, ${deposito}::integer,
+                 ${depositoPresso}::text, ${assicurazione}::integer, ${assicurazioneMese}::integer)`),
+      );
+      for (const [personaId, regime] of regimi) {
+        conta(
+          await tx.execute(sql`
+            update proprieta set regime_fiscale = ${regime}
+            where casa_id = ${casaId} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}
+              and (al is null or al >= ${oggi}::date) and regime_fiscale is distinct from ${regime}::text`),
+        );
       }
       for (const [personaId, dal] of ingressi) {
+        conta(
+          await tx.execute(sql`
+            update inquilino set dal = ${dal}::date
+            where locazione_id = ${locazione.id} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}
+              and dal is distinct from ${dal}::date`),
+        );
+      }
+      if (cambiate > 0) {
         await tx.execute(sql`
-          update inquilino set dal = ${dal}::date
-          where locazione_id = ${locazione.id} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}`);
+          insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id)
+          values ('contratto', 'locazione-salvata', 'banco', ${operatore.accountDiLavoroId}, ${locazione.id})`);
       }
     });
   } catch (e) {
@@ -413,23 +454,4 @@ export async function salvaLocazione(
     throw e;
   }
   return { esito: "salvata" };
-}
-
-// --- «Attivazioni da completare» nella coda: le case non ancora attive, dalla più vecchia, con il primo proprietario
-// aggiunto. Fino al pezzo 3 mancano sempre incarico e adesione: le firme al banco.
-export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
-const ATTIVAZIONI = 50;
-
-export async function attivazioniDaCompletare(db: Database, operatore: Operatore): Promise<AttivazioneDaCompletare[]> {
-  const righe = (
-    await db.execute<Indirizzo & { id: string; chi: string | null }>(sql`
-      select c.id, c.via, c.civico, c.interno, c.comune,
-        (select p.nome || ' ' || p.cognome from proprieta x join persona p on p.id = x.persona_id
-         where x.casa_id = c.id and x.al is null order by x.creato_il, x.id limit 1) as chi
-      from casa c
-      where c.agenzia_id = ${operatore.agenziaId} and c.attiva_dal is null
-      order by c.creata_il, c.id
-      limit ${ATTIVAZIONI}`)
-  ).rows;
-  return righe.map((r) => ({ id: r.id, indirizzo: indirizzoBreve(r), chi: r.chi, manca: "mancano incarico e adesione" }));
 }

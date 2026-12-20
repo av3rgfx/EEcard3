@@ -133,14 +133,14 @@ export type Scheda = {
   cellulare: string | null;
   stato: Stato;
   passkey: number;
-  // I cambi di recapito in corso: il codice è partito e aspetta.
-  cambi: { canale: Canale; verso: string; riapre: boolean }[];
+  // I cambi di recapito in corso: il codice è partito e aspetta, fino a scadeIl.
+  cambi: { canale: Canale; verso: string; riapre: boolean; partitoIl: Date; scadeIl: Date }[];
   modifiche: Fatto[];
 };
 
 // Una richiesta sola per la persona, il suo account se c'è, le sue case e «Modifiche»: la pagina della persona ha anche da
-// segnarla fra gli aperti di recente, e resta nel suo tetto (prova/tetti-velocita.json). I cambi in corso servono solo
-// al foglio del cambio: senza il foglio aperto non si leggono.
+// segnarla fra gli aperti di recente, e resta nel suo tetto (prova/tetti-velocita.json). I cambi in corso si leggono
+// sempre, nella stessa richiesta: la carta «Accesso» dice quando il codice è partito (sessione 2c).
 const modificheInJson = (voci: string[]) => sql`(
   select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il, 'da', l.nome || ' ' || l.cognome,
     'motivo', f.motivo, 'nota', f.nota, 'canale', f.canale, 'prima', f.prima, 'dopo', f.dopo,
@@ -153,7 +153,7 @@ export async function schedaDiAccesso(
   db: Database,
   operatore: Operatore,
   personaId: string,
-  { conICambi = false, oggi = oggiARoma() } = {},
+  { oggi = oggiARoma() } = {},
 ): Promise<Scheda | null> {
   if (!UUID.test(personaId)) return null;
   const [chi] = await db
@@ -170,6 +170,11 @@ export async function schedaDiAccesso(
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${account.id})`,
       rapporti: sql<RapportoDellaPersona[]>`${rapportiInJson}`,
       modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
+      cambi: sql<{ canale: Canale; nuovo: string; riapre: boolean; partitoIl: string; scadeIl: string }[]>`(
+        select coalesce(json_agg(json_build_object('canale', c.canale, 'nuovo', c.nuovo, 'riapre', c.riapre,
+          'partitoIl', c.creato_il, 'scadeIl', c.scade_il) order by c.canale), '[]')
+        from ${cambioDiRecapito} c
+        where c.account_id = ${account.id} and c.scade_il > now() and c.tentativi < ${TENTATIVI_DEL_CAMBIO})`,
     })
     .from(persona)
     .leftJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
@@ -179,27 +184,13 @@ export async function schedaDiAccesso(
   const { accountId } = chi;
   const modifiche: Fatto[] = chi.modifiche.map((f) => ({ ...f, il: new Date(f.il) }));
 
-  const cambi = !conICambi || !accountId
-    ? []
-    : (
-        await db
-          .select({ canale: cambioDiRecapito.canale, nuovo: cambioDiRecapito.nuovo, riapre: cambioDiRecapito.riapre })
-          .from(cambioDiRecapito)
-          .where(
-            and(
-              eq(cambioDiRecapito.accountId, accountId),
-              gt(cambioDiRecapito.scadeIl, sql`now()`),
-              lt(cambioDiRecapito.tentativi, TENTATIVI_DEL_CAMBIO),
-            ),
-          )
-          .orderBy(asc(cambioDiRecapito.canale))
-      ).map((c) => ({
-        canale: c.canale,
-        verso: mostraRecapito(
-          c.canale === "email" ? { tipo: "email", email: c.nuovo } : { tipo: "cellulare", cellulare: c.nuovo },
-        ),
-        riapre: c.riapre,
-      }));
+  const cambi = chi.cambi.map((c) => ({
+    canale: c.canale,
+    verso: mostraRecapito(c.canale === "email" ? { tipo: "email", email: c.nuovo } : { tipo: "cellulare", cellulare: c.nuovo }),
+    riapre: c.riapre,
+    partitoIl: new Date(c.partitoIl),
+    scadeIl: new Date(c.scadeIl),
+  }));
 
   // Lo stato viene dall'account; il fatto più recente dice chi e perché. Un account fermo senza il suo fatto (solo se
   // cambiato a mano nel database) resta fermo, con «altro», e si può riaprire come riapriDentro.

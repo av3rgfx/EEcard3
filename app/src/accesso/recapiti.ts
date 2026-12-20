@@ -37,5 +37,18 @@ export function copriRecapito(scritto: string): string {
   return `${cifre.slice(0, 3)} •••• ${cifre.slice(-3)}`;
 }
 
+// Nel cambio al banco, mentre si scrive il recapito nuovo (suggerimento dei clienti simulati, 19/12/2026): quello di
+// prima coperto, «nessuno»/«nessuna» se non c'era, e quello nuovo nella forma con cui si salverà, o com'è scritto
+// finché non è un recapito.
+export function primaENuovo(canale: "email" | "cellulare", attuale: string | null, scritto: string): string {
+  const email = canale === "email";
+  const prima = `Prima: ${attuale ? copriRecapito(attuale) : email ? "nessuna" : "nessuno"}`;
+  const testo = scritto.trim();
+  if (!testo) return prima;
+  const letto = leggiRecapito(testo);
+  const nuovo = letto && (letto.tipo === "email") === email ? mostraRecapito(letto) : testo;
+  return `${prima} → ${email ? "nuova" : "nuovo"}: ${nuovo}`;
+}
+
 // Chi ha solo il cellulare ha un'email segnaposto: il dominio .invalid non riceve mai niente (RFC 2606).
 export const eSegnaposto = (email: string) => email.endsWith(".invalid");

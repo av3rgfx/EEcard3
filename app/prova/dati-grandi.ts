@@ -64,6 +64,8 @@ function casuale(seme: number) {
 }
 
 const GIORNO = 86_400_000;
+// Le case create in ufficio e non ancora attive (sessione 2c), oltre alle 2.000 seguite da Connetto.
+export const CASE_DA_ATTIVARE = 60;
 const giorno = (testo: string) => Date.parse(`${testo}T00:00:00Z`) / GIORNO;
 const data = (numero: number) => new Date(numero * GIORNO).toISOString().slice(0, 10);
 
@@ -239,6 +241,56 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
       });
     }
   });
+
+  // Sessione 2c, in fondo perché i dati di prima restino quelli del seme. Il quaderno della casa: ogni casa creata, ogni
+  // proprietario e inquilino aggiunto e ogni locazione salvata, dal banco, da uno dei dieci (dal primo giorno dei 5 anni).
+  const dalBanco = () => ({ fonte: "banco" as const, daLavoroId: c.uno(dati.operatori).id });
+  const nelGiorno = (numero: number) => new Date((numero + c.numero()) * GIORNO);
+  const dalGiorno = (dal: string | null) => nelGiorno(Math.max(dal ? giorno(dal) : inizio, inizio));
+  for (const r of dati.case) {
+    dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "casa-creata", casaId: r.id, ...dalBanco(), il: nelGiorno(inizio) });
+  }
+  for (const r of dati.proprieta) {
+    const casaId = r.casaId;
+    dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "proprietario-aggiunto", casaId, personaId: r.personaId, ...dalBanco(), il: dalGiorno(r.dal) });
+  }
+  for (const r of dati.locazioni) {
+    dati.fatti.push({ id: c.id(), voce: "contratto", tipo: "locazione-salvata", locazioneId: r.id, ...dalBanco(), il: dalGiorno(r.dal) });
+  }
+  for (const r of dati.inquilini) {
+    const locazioneId = r.locazioneId;
+    dati.fatti.push({ id: c.id(), voce: "contratto", tipo: "inquilino-aggiunto", locazioneId, personaId: r.personaId, ...dalBanco(), il: dalGiorno(r.dal) });
+  }
+  // Le case non ancora attive, create il giorno delle storie con il loro proprietario: le «Attivazioni da completare»
+  // della coda, più di quelle che la coda mostra (20).
+  for (let n = 0; n < CASE_DA_ATTIVARE; n += 1) {
+    const casaId = c.id();
+    let indirizzo: { via: string; civico: string; interno: string | null; comune: string };
+    do {
+      indirizzo = { via: c.uno(VIE), civico: String(c.intero(1, 120)), interno: null, comune: c.uno(COMUNI) };
+    } while (indirizzi.has(JSON.stringify(indirizzo)));
+    indirizzi.add(JSON.stringify(indirizzo));
+    dati.case.push({ id: casaId, agenziaId, ...indirizzo, attivaDal: null });
+    const personaId = nuovaPersona();
+    dati.proprieta.push({ id: c.id(), casaId, personaId, agenziaId, dal: OGGI, al: null });
+    dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "casa-creata", casaId, ...dalBanco(), il: nelGiorno(oggi) });
+    dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "proprietario-aggiunto", casaId, personaId, ...dalBanco(), il: nelGiorno(oggi) });
+  }
+  // I cambi di recapito rimasti a metà e scaduti, uno ogni 5 account: la pagina della persona li cerca sempre (sessione
+  // 2c), e con poche righe PostgreSQL leggerebbe la tabella intera invece di cercarli con il loro indice, come farà
+  // quando saranno tanti.
+  dati.account.forEach((a, n) => {
+    if (n % 5 !== 0) return;
+    dati.cambi.push({
+      id: c.id(),
+      accountId: a.id,
+      canale: "cellulare",
+      nuovo: `+393${String(c.intero(20, 99))}444${String(n % 10000).padStart(4, "0")}`,
+      impronta: c.id(),
+      scadeIl: new Date(momento().getTime() + 600_000),
+      daLavoroId: c.uno(dati.operatori).id,
+    });
+  });
   return dati;
 }
 
@@ -258,10 +310,11 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.passkey, (b) => tx.insert(passkey).values(b));
     await tx.insert(accountDiLavoro).values(dati.operatori);
     await aBlocchi(dati.limiti, (b) => tx.insert(limiteDiAccesso).values(b));
-    await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
     await aBlocchi(dati.cambi, (b) => tx.insert(cambioDiRecapito).values(b));
     await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));
     await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));
+    // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
+    await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
   });
 }

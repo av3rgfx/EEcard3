@@ -1,14 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { chiediIlCodice, database, saraEntra, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
 
 // Storia 1 del pezzo 2 in docs/storie-di-prova.md, «Sara inserisce in ufficio l'altra casa di Marta», nel browser,
 // sull'app costruita (build-prova). Via del Pratello 12 e Chiara Monti le crea la prova stessa, senza toccare Via dei
 // Tigli 14; prima toglie quelle di un giro precedente. L'orologio è quello vero: la decorrenza del 1° febbraio 2027 e
-// l'ingresso sbagliato del 1° gennaio restano nel futuro. «Le voci in coda passano a 1» (passo 7) aspetta i numeri
-// della coda, nella sessione 2c.
+// l'ingresso sbagliato del 1° gennaio restano nel futuro. I numeri in cima alla coda arrivano con la sessione 2c:
+// «voci in coda» da 0 a 1 (passo 7); «registrato oggi» cresce di 5 (la casa, Marta, Paolo, Chiara e la locazione salvata
+// una volta: il salvataggio con l'errore non scrive niente). Le altre prove possono aver registrato qualcosa oggi.
 const MARTA = "marta.ferri@esempio.it";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const PRATELLO = "Via del Pratello";
+// Il numero accanto a una parola dei numeri del giorno, in cima alla coda.
+const numero = async (pagina: Page, testo: string) =>
+  Number(await pagina.getByRole("term").filter({ hasText: new RegExp(`^${testo}$`) }).locator("xpath=following-sibling::dd").textContent());
 
 test.use({ baseURL: "http://localhost:3100" });
 
@@ -16,6 +20,15 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
   test.beforeAll(async () => {
     await database(async (db) => {
       const pratello = `select id from casa where via = '${PRATELLO}'`;
+      // Dalla 2c la casa di un giro precedente ha i suoi fatti nel quaderno, che non si cancellano: solo qui, nel
+      // database di prova e dentro una transazione, il blocco si sospende per togliere i fatti di quella casa.
+      await db.query("begin");
+      await db.query("alter table fatto disable trigger quaderno_fisso");
+      await db.query(
+        `delete from fatto where casa_id in (${pratello}) or locazione_id in (select id from locazione where casa_id in (${pratello}))`,
+      );
+      await db.query("alter table fatto enable trigger quaderno_fisso");
+      await db.query("commit");
       await db.query(`delete from inquilino where locazione_id in (select id from locazione where casa_id in (${pratello}))`);
       await db.query(`delete from locazione where casa_id in (${pratello})`);
       await db.query(`delete from proprieta where casa_id in (${pratello})`);
@@ -36,6 +49,9 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: "Coda" })).toBeVisible();
     await expect(sara.getByText("Niente in coda")).toBeVisible();
+    expect(await numero(sara, "voci in coda")).toBe(0);
+    const registratoPrima = await numero(sara, "registrato oggi");
+    await senzaErroriDiAccessibilita(sara);
 
     // 2. «Nuova casa»: per sbaglio Via dei Tigli 14, interno 3, che c'è già, con «Aprila»; poi Via del Pratello 12.
     // «Nuova casa» sta nella scheda «Case» e in fondo alla ricerca senza risultati (DESIGN.md, «come nasce una casa»).
@@ -138,10 +154,13 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(persone.getByText("Ingresso: 1 febbraio 2027")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
 
-    // 7. La casa entra in coda fra le «Attivazioni da completare».
+    // 7. La casa entra in coda fra le «Attivazioni da completare». Le voci in coda passano a 1.
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
     const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
     await expect(attivazioni.getByRole("link")).toHaveText([/^Via del Pratello 12, int\. 2.*Marta Ferri · mancano incarico e adesione$/]);
+    expect(await numero(sara, "voci in coda")).toBe(1);
+    expect(await numero(sara, "registrato oggi")).toBe(registratoPrima + 5);
+    await expect(sara.getByText("Niente in coda")).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
     await attivazioni.getByRole("link").click();
     await expect(sara.getByRole("heading", { level: 1, name: "Via del Pratello 12, int. 2" })).toBeVisible();

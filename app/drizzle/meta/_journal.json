@@ -85,6 +85,13 @@
       "when": 1797729495552,
       "tag": "0011_casa_e_locazione",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797788392061,
+      "tag": "0012_quaderno_della_casa",
+      "breakpoints": true
     }
   ]
 }

@@ -14,9 +14,9 @@ import {
 import type { Canale, EsitoCodiceDelCambio, EsitoConfermaDelCambio } from "../accesso/banco.server.ts";
 import { confermaCambio, fermaLAccesso, mandaCodiceDelCambio, riapriLAccesso, schedaDiAccesso } from "../accesso/banco.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI, type Motivo } from "../accesso/motivi.ts";
-import { copriRecapito, mostraRecapito } from "../accesso/recapiti.ts";
+import { copriRecapito, mostraRecapito, primaENuovo } from "../accesso/recapiti.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { avvisoDelFermoDaEE, giornoEMese, quandoDaOggi } from "../accesso/testi.server.ts";
+import { avvisoDelFermoDaEE, giornoEMese, oraDi, quandoDaOggi } from "../accesso/testi.server.ts";
 import {
   AnnullaNelFoglio,
   campoDiTesto,
@@ -101,7 +101,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso } = await lavoro(request);
   const q = new URL(request.url).searchParams;
   const oggi = oggiARoma();
-  const scheda = await schedaDiAccesso(accesso.db, chi, params.persona, { conICambi: q.get("foglio") === "cambia", oggi });
+  const scheda = await schedaDiAccesso(accesso.db, chi, params.persona, { oggi });
   if (!scheda) nonTrovata();
   await segnaAperta(accesso.db, chi, scheda.personaId);
   const { stato } = scheda;
@@ -167,6 +167,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     email: scheda.email,
     cellulare: scheda.cellulare ? mostraRecapito({ tipo: "cellulare", cellulare: scheda.cellulare }) : null,
     passkey: scheda.passkey,
+    // I codici del cambio in attesa, con l'ora in cui sono partiti e fino a quando valgono (suggerimento dei clienti
+    // simulati, 19/12/2026): chi torna sulla pagina sa che un codice è già partito e riprende da lì.
+    cambi: scheda.cambi.map((c) => ({
+      canale: c.canale,
+      partito: oraDi(c.partitoIl),
+      scade: oraDi(c.scadeIl),
+      riapre: c.riapre,
+    })),
     stato:
       stato.tipo === "fermato"
         ? {
@@ -464,6 +472,21 @@ export default function Persona() {
                 );
               })}
             </dl>
+            {pagina.cambi.map((c) => (
+              <div key={c.canale} className="flex flex-col items-start rounded-interno bg-tenue px-4 pt-3 pb-1">
+                <p className="text-base">
+                  Un codice per {c.canale === "email" ? "l'email nuova" : "il numero nuovo"} è partito alle {c.partito} e
+                  vale fino alle {c.scade}.
+                </p>
+                <Link
+                  to={`${qui}?foglio=cambia&canale=${c.canale}${c.riapre ? "&riapre=1" : ""}`}
+                  preventScrollReset
+                  className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4"
+                >
+                  Continua il cambio
+                </Link>
+              </div>
+            ))}
             <p className="text-secondario text-testo-secondario">
               Email e cellulare si cambiano solo al banco, con un documento d'identità.
             </p>
@@ -807,6 +830,7 @@ function FoglioCambia({
   canale: Canale;
 }) {
   const [documento, setDocumento] = useState(false);
+  const [scritto, setScritto] = useState("");
   const numero = canale === "cellulare";
   const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
   const passo = pagina.passoDelCambio;
@@ -845,11 +869,18 @@ function FoglioCambia({
               autoCapitalize="none"
               spellCheck={false}
               required
+              onChange={(evento) => {
+                setScritto(evento.target.value);
+              }}
               aria-invalid={testoErrore ? true : undefined}
-              aria-describedby={testoErrore ? "errore-cambia" : undefined}
+              aria-describedby={testoErrore ? "prima-e-nuovo errore-cambia" : "prima-e-nuovo"}
               className="min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base text-testo aria-invalid:border-ambra"
             />
           </label>
+          {/* Il recapito di prima, coperto, accanto a quello che si scrive (suggerimento dei clienti simulati, 19/12/2026). */}
+          <p id="prima-e-nuovo" className="text-base tabular-nums [overflow-wrap:anywhere]">
+            {primaENuovo(canale, numero ? pagina.cellulare : pagina.email, scritto)}
+          </p>
           {testoErrore && <Riquadro id="errore-cambia" testo={testoErrore} />}
           <div className={filaDelFoglio}>
             <PulsanteConPerche

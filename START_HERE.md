@@ -158,28 +158,35 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 2, sessione 2c «La coda e «Oggi»»
+## Costruzione: pezzo 2, sessione 2d «Fine del pezzo»
 
-**Prossima sessione.** Il 20/12/2026 è fatta la **sessione 2b**: casa nuova senza doppioni, persone, più proprietari e locazione in corso, con la storia 1 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2b»). La 2c costruisce la coda con i suoi numeri, «Oggi» e i suggerimenti dei clienti simulati (proposta 7 e scelta H della revisione); poi **2d** fine del pezzo. **A cura dell'utente:**
+**Prossima sessione.** Il 20/12/2026 è fatta la **sessione 2c**: numeri della coda, «Oggi» e i cinque suggerimenti dei clienti simulati, con la storia 1 intera nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2c»). La 2d fa i **controlli di fine pezzo** e il **resoconto** del pezzo 2 ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5); poi, finito il pezzo 2, la revisione del pezzo «La casa di una società». **A cura dell'utente:**
+- prima della 2d, guardare la proposta della 2c (STATUS.md, «Proposta», cosa guardare) e unirla, o dire che cosa correggere: non entra da sola perché cambia i controlli e tocca l'accesso;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio», sessione 2c: la coda con i numeri, «Oggi» e i suggerimenti dei clienti simulati ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2).
+Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio», sessione 2d: controlli di fine pezzo e resoconto ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2, il ticket `.scratch/attivazione-in-ufficio/01-revisione-attivazione.md` (scheda 4, proposta 7, scelta dell'agente H) e in docs/storie-di-prova.md la **storia 1** del pezzo 2 (passo 7, «Le voci in coda passano a 1») e le *prove automatiche normali* sotto le storie. In DESIGN.md: in «Spazio dell'operatore (percorso 1)» «Lavoro in coda» e «Oggi»; in «Clienti», «Accesso», l'aggiunta del 19/12 (i suggerimenti); in «Richieste del collaboratore di ƎE», «Schermate», «Cambio di email e cellulare al banco» e i testi dell'agente della 2a e della 2b. In ARCHITECTURE.md «Velocità con molti utenti» ed «Esiti della sessione 2b». Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2, il ticket `.scratch/costruzione-percorso-1/issues/04-quando-un-pezzo-e-finito.md` (lista di fine pezzo e resoconto) e `.scratch/costruzione-percorso-1/issues/09-prova-con-sub-agenti.md` (prova piccola con i clienti simulati), in docs/storie-di-prova.md le **storie 1 e 2** del pezzo 2. In ARCHITECTURE.md gli «Esiti» delle sessioni 2a, 2b e 2c; in DESIGN.md i testi dell'agente della 2a, della 2b e della 2c. Per come si è fatta l'ultima volta, il punto di ripresa di STATUS.md «fine del pezzo delle fondamenta» (13/12/2026). Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2b (STATUS.md) sia nel ramo principale. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
-- Costruisci, nel design approvato e con le decisioni del 19/12:
-  - in cima alla coda i numeri della scelta H: «voci in coda» e «registrato oggi»; «incassi di oggi» solo dal pezzo 5. La coda nell'ordine fisso del design, con le «Attivazioni da completare» al loro posto; con la coda vuota «Niente in coda» e solo ciò che c'è già;
-  - «Oggi» con la fascia della seconda passkey e «Fermi da soli»; chiamate e messaggi arrivano con i pezzi che li creano;
-  - i cinque suggerimenti dei clienti simulati (proposta 7): dopo «Esci» del cliente «Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.»; dopo «Chiedi il codice» il fuoco nel campo del codice; nel cambio al banco «Prima: 347 •••• 101 → nuovo: 347 555 0182»; nella pagina della persona, con un codice del cambio in attesa, la riga con l'ora e «Continua il cambio»; per un cliente un indirizzo `/lavoro/…` che non c'è come le altre pagine che non può aprire.
-- Prove scritte prima e viste fallire, una per una: i numeri della coda (anche con una casa non attiva di un'altra agenzia, che non conta); i cinque suggerimenti; il passo 7 della storia 1 nel browser, con le voci in coda che passano a 1. Velocità della coda e di «Oggi» sui dati grandi: se un tetto cambia, dimmelo, alzarlo aspetta me.
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2c sia nel ramo principale; se è ancora aperta, unisci il suo ramo nel ramo della sessione e dimmelo. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
+- Controlli di fine pezzo, sulle pagine del pezzo 2 (coda, case, scheda della casa, «Nuova casa», aggiunta delle persone, locazione, ricerca, pagina della persona, «Oggi») e sui cinque suggerimenti:
+  - le storie 1 e 2 in automatico nel browser, con le schermate per il resoconto;
+  - `sentry-security-review` dove il pezzo tocca accesso e permessi (guardiano con la casa non attiva, pagina d'errore e `/lavoro/…`, cambio di recapito, scheda della casa), compreso il punto aperto dalla 2a: con un errore del database il server scrive nel registro i parametri della richiesta;
+  - browser a 360, 390, 768 e 1440 px, con testo al 200%, solo tastiera, scuro e movimento ridotto;
+  - dati limite con `break-ui` (nomi e indirizzi lunghi, molti omonimi, molte case da attivare, molti fatti di oggi), in una copia del database;
+  - memoria con tetto 256 e 512 MB;
+  - tetti di richieste e tempi delle pagine nuove sui dati grandi (la coda sta sopra il suo riferimento di 10 ms, dentro il limite: dimmi se cambia qualcosa, alzare un tetto aspetta me);
+  - righe nuove della tabella di §10.7 (la casa non ancora attiva) nella prova delle sette persone;
+  - **prova piccola con i clienti simulati**, sub-agenti che vedono solo lo schermo (per esempio Sara al computer con la tastiera che fa la storia 1, Marta al telefono, un cliente curioso che prova indirizzi `/lavoro/…`), senza dire loro dove sono le cose che devono trovare da sole;
+  - i difetti trovati si correggono con una prova vista rossa; i due bassi della 2c (fuoco dopo «Continua il cambio», «+» dei numeri esteri) e il numero accanto a «Coda» nella barra laterale si correggono o vanno in «ciò che resta fuori».
+- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano.
+- **Resoconto di fine pezzo** in chat e in STATUS.md: le storie con le schermate, la lista di fine pezzo con gli esiti, ciò che resta fuori (con chi lo decide o in quale pezzo arriva), i testi dell'agente ancora in attesa. È l'ultima proposta del pezzo: **non attivare l'unione automatica**, la unisco io dopo il resoconto.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 2d), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la revisione del pezzo «La casa di una società», come dice «Registrazione 25 del collaboratore di ƎE: cosa riprendere»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

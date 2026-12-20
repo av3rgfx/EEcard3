@@ -3,6 +3,8 @@
 const giorno = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long" });
 const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" });
 
+// «09:12», l'ora a Roma.
+export const oraDi = (il: Date) => ora.format(il);
 export const quando = (il: Date) => `${giorno.format(il)} alle ${ora.format(il)}`;
 const breve = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "short", year: "numeric" });
 export const giornoBreve = (il: Date) => breve.format(il);

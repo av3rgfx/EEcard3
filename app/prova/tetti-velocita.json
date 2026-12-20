@@ -15,5 +15,6 @@
   "/lavoro/case/:casa": { "richieste": 6, "riferimentoMs": 13, "lavoro": true },
   "/cosa-vedi": { "richieste": 4, "riferimentoMs": 13, "cliente": true },
   "/cosa-vedi/:casa": { "richieste": 4, "riferimentoMs": 9, "cliente": true },
-  "/lavoro/cosa-vedi": { "richieste": 4, "riferimentoMs": 9, "lavoro": true }
+  "/lavoro/cosa-vedi": { "richieste": 4, "riferimentoMs": 9, "lavoro": true },
+  "/lavoro/*": { "richieste": 4, "riferimentoMs": 5, "lavoro": true, "nonTrovata": true }
 }

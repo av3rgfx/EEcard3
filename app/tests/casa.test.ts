@@ -5,11 +5,11 @@ import { applicaMigrazioni } from "../src/db.server";
 import {
   aggiungiAllaCasa,
   aggiungiPersonaNuova,
-  attivazioniDaCompletare,
   creaCasa,
   salvaLocazione,
   schedaDellaCasa,
 } from "../src/lavoro/case.server";
+import { laCoda } from "../src/lavoro/coda.server";
 import { apertiDiRecente, segnaAperta } from "../src/lavoro/persone.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -402,11 +402,11 @@ describe("una casa attiva non si cambia ancora dalla scheda", () => {
 
 describe("coda e «Aperti di recente»", () => {
   test("le case non ancora attive sono «Attivazioni da completare», con il primo proprietario e cosa manca", async () => {
-    const voci = await attivazioniDaCompletare(prova.db, sara);
+    const voci = (await laCoda(prova.db, sara)).attivazioni;
     const pratello = voci.find((v) => v.indirizzo === "Via del Pratello 12, int. 2, Bologna");
     expect(pratello).toMatchObject({ chi: "Marta Ferri", manca: "mancano incarico e adesione" });
     expect(voci.some((v) => v.indirizzo.startsWith("Via dei Tigli 14, int. 3"))).toBe(false);
-    expect((await attivazioniDaCompletare(prova.db, paola)).some((v) => v.indirizzo.startsWith("Via del Pratello"))).toBe(false);
+    expect((await laCoda(prova.db, paola)).attivazioni.some((v) => v.indirizzo.startsWith("Via del Pratello"))).toBe(false);
   });
 
   test("una casa aperta entra fra gli «Aperti di recente», con chi la possiede e chi ci abita", async () => {

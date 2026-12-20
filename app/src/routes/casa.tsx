@@ -20,9 +20,10 @@ export async function action({ request }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
   const { accesso } = await cliente(request);
   const intestazioni = await esci(accesso, request);
-  // Chi esce da sé non deve leggere, la volta dopo, che sono passati 30 giorni.
+  // Chi esce da sé non deve leggere, la volta dopo, che sono passati 30 giorni. Legge invece che Connetto si è chiuso
+  // su questo dispositivo (suggerimento dei clienti simulati, 19/12/2026).
   intestazioni.append("set-cookie", cancellaCookie(request, ERA_DENTRO));
-  return redirect("/entra", { headers: intestazioni });
+  return redirect("/entra?uscita=1", { headers: intestazioni });
 }
 
 export default function Casa() {

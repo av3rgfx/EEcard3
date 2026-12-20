@@ -188,7 +188,7 @@ test.describe("Storia 2. Sara entra la prima volta e poi ogni giorno", () => {
     await expect(page).toHaveURL(/\/lavoro\/entra\?torna=%2Flavoro$/);
     await page.getByRole("button", { name: "Entra con la passkey" }).click();
     await expect(page).toHaveURL(/\/lavoro$/);
-    await expect(page.getByText(/^Ciao Sara\./)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Oggi" })).toBeVisible();
 
     // 7. Scrive per prova la sua email nella pagina dei clienti: la risposta è quella di sempre, il codice non parte.
     await page.goto("/entra");

@@ -83,6 +83,12 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/persone/${ID_SENZA_ACCOUNT}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
   ],
+  // Un indirizzo dello spazio di lavoro che non c'è: per tutti «non trovata» (sessione 2c). Quale delle due pagine si
+  // vede, dei clienti o dello spazio di lavoro, lo prova «un indirizzo /lavoro/… che non c'è» qui sotto.
+  "/lavoro/*": [
+    ["/lavoro/non-esiste", [NT, NT, NT, NT, NT, NT, NT, NT, NT]],
+    [`/lavoro/case/${ID_TIGLI}/altro`, [NT, NT, NT, NT, NT, NT, NT, NT, NT]],
+  ],
   "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P]]],
 };
 
@@ -234,6 +240,24 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
     }
+  });
+
+  // Suggerimento dei clienti simulati (proposta 7, 19/12/2026; DESIGN.md, «Accesso»): un cliente che scrive un indirizzo
+  // /lavoro/… che non c'è vede la «Pagina non trovata» dei clienti, senza l'intestazione dello spazio di lavoro.
+  test("un indirizzo /lavoro/… che non c'è: la pagina dei clienti per chi non lavora in agenzia", async () => {
+    const modulo = moduli.get(pagine.find((p) => p.percorso === "/lavoro/*")?.file ?? "");
+    const visti: Record<string, unknown> = {};
+    for (const chi of CHI) {
+      try {
+        await modulo?.loader?.({ request: richiesta("/lavoro/non-esiste", chi), params: {}, context: {} });
+        visti[chi] = "nessun errore";
+      } catch (lanciato) {
+        visti[chi] = lanciato instanceof Response ? { stato: lanciato.status, ...((await lanciato.json()) as object) } : lanciato;
+      }
+    }
+    const clienti = { stato: 404, spazio: "clienti" };
+    const lavoro = { stato: 404, spazio: "lavoro" };
+    expect(visti).toEqual(Object.fromEntries(CHI.map((chi, n) => [chi, n < 7 ? clienti : lavoro])));
   });
 
   test("ognuno vede nell'elenco «Cosa vedi» solo le case con cui ha un rapporto", async () => {
