@@ -1,7 +1,7 @@
 # Amministratori: cosa aggiungere all'idea e allo studio
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Registrazione 25 del collaboratore di ƎE](../map.md)
 
@@ -32,6 +32,15 @@ Riguarda i punti 5, 6, 7 e 9 della [restituzione](../restituzione.md). Il 19/12/
 
 ## Risposta (Answer)
 
-In attesa della scelta dell'utente.
+20/12/2026, **scelta B dell'utente** (la raccomandazione era D), in chat. Registrata in PRODUCT.md §10.10 e §12.
+
+- Fra i fatti da chiedere al collaboratore (§10.10): quale programma usano oggi, e come lavorano, gli amministratori delle case gestite, a partire da quello del suo condominio. Per scelta dell'utente la domanda vale anche per i tecnici di ƎE.
+- La decisione del 19/12/2026 non cambia. Abbonamento dell'amministratore, «aiuto e non concorrente» e conti del riscaldamento in Connetto non entrano in §5.9: restano nella restituzione.
+- *Motivo dell'utente:* senza sapere quali programmi usano e come lavorano oggi non si sa cosa mettere nel loro pannello; le risposte sono la base di partenza dello studio.
+- **Da decidere quando arrivano le risposte:** l'utente vuole valutare allora se iniziare lo studio e se fare subito un pannello per i tecnici. Oggi lo studio sugli amministratori è dopo il pilota (19/12/2026) e i tecnici entrano con il percorso 2 (D5); nel percorso 1 c'è solo l'elenco dei tecnici con «Chiama». Anticipare l'uno o l'altro sarebbe una nuova decisione, da prendere allora, che cambia quelle date.
+
+*Scartate:* A, niente; C, abbonamento e pannello subito; D, anche le tre idee in §5.9.
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (lo Studio Bassi amministra via dei Tigli 14, dove ƎE gestisce la casa di Marta affittata a Luca, che paga gli acconti del riscaldamento con le spese condominiali): A, niente; B, solo la domanda sul programma; C, abbonamento e pannello subito; D, B più tre righe in §5.9. Risposta dell'utente: B, allargata ai tecnici, per avere una base prima dello studio.
