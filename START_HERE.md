@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 2-bis, sessione 2-bis c «Il rappresentante e il guardiano»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis b**: la società nella ricerca, anche con la partita IVA, e in «Aggiungi un proprietario» e «Aggiungi un inquilino» (STATUS.md, primo punto di ripresa). La sua proposta (STATUS.md, «Proposta e unione») ha l'unione automatica: non cambia i controlli e non tocca regole d'accesso finite. La 2-bis c parte dal ramo principale con la 2-bis b dentro. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis b**: la società nella ricerca, anche con la partita IVA, e in «Aggiungi un proprietario» e «Aggiungi un inquilino» (STATUS.md, primo punto di ripresa). La sua proposta, [#133](https://github.com/av3rgfx/EEcard3/pull/133), è **entrata da sola il 21/12/2026** con i controlli verdi: non cambia i controlli e non tocca regole d'accesso finite. La 2-bis c parte dal ramo principale con la 2-bis b dentro. Poi:
 - **2-bis d:** la fine del pezzo e il resoconto.
 
 **A cura dell'utente:**
@@ -181,7 +181,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 2-bis b (STATUS.md) sia entrata da sola nel ramo principale; se non c'è, fermati e dimmelo. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 2-bis b (STATUS.md) sia nel ramo principale; se non c'è, fermati e dimmelo. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
 - Costruisci, nel design approvato e con le decisioni del 20/12:
   - nella pagina della società il riquadro **«Rappresentante»** («Giulia Neri · dal 1° marzo 2026 · controllata su visura camerale»), con «Cambia rappresentante» (il precedente si chiude il giorno prima, in un passo solo, dalla data del documento, mai dopo oggi, con il documento controllato obbligatorio) e «Non la rappresenta più»; nelle modifiche «Giulia Neri, dal 1° marzo 2026 al 14 gennaio 2027», con chi e quando. Il rappresentante si sceglie con la stessa ricerca di «Aggiungi un proprietario» o si aggiunge con nome e cognome; nessun messaggio per il cambio;
   - il **guardiano** con la fonte nuova «rappresenta una società che ha un rapporto con la casa», con le date della rappresentanza e quelle del rapporto della società insieme; dal giorno dopo la fine, niente, anche con una data già passata; chi ha più ruoli vede l'unione. La **riga nuova di §10.7** (chi vede i dati della società: il rappresentante di oggi e l'operatore) nella tabella di PRODUCT.md e nel codice insieme;
