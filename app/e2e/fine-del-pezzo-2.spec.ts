@@ -48,14 +48,14 @@ test("al telefono con il testo al 200% il riquadro di una casa da attivare non f
 test("con più persone di quelle mostrate i conteggi dicono «più di»", async ({ page, context }) => {
   await saraEntra(page, context);
   await page.getByRole("searchbox", { name: "Trova cliente o casa" }).fill("zanichelli");
-  await expect(page.getByRole("region", { name: "Risultati della ricerca" }).getByRole("status")).toHaveText("Più di 10 persone e 0 case");
+  await expect(page.getByRole("region", { name: "Risultati della ricerca" }).getByRole("status")).toHaveText("Più di 10 persone");
 
   await page.goto(`/lavoro/case/${CASA}?foglio=proprietario`);
   const foglio = page.getByRole("dialog", { name: "Aggiungi un proprietario" });
-  await foglio.getByLabel("Cerca fra le persone dell'agenzia").fill("zanichelli");
+  await foglio.getByLabel("Cerca fra le persone e le società dell'agenzia").fill("zanichelli");
   await expect(foglio.getByRole("status")).toHaveText("Più di 10 persone trovate");
 
-  await foglio.getByLabel("Cerca fra le persone dell'agenzia").fill("");
+  await foglio.getByLabel("Cerca fra le persone e le società dell'agenzia").fill("");
   await foglio.getByText("Non c'è? Aggiungi una persona nuova").click();
   await foglio.getByLabel("Nome", { exact: true }).fill("Ottavio");
   await foglio.getByLabel("Cognome", { exact: true }).fill("Zanichelli");

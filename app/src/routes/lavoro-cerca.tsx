@@ -2,7 +2,7 @@ import { data, Link, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { lavoro } from "../guardiano/guardiano.server.ts";
 import { apertiDiRecente, cerca, svuotaRecenti } from "../lavoro/persone.server.ts";
-import { nuovaCasaDallaRicerca, type ApertoDiRecente } from "../lavoro/ricerca.ts";
+import { ALTRE_SOCIETA, nuovaCasaDallaRicerca, type ApertoDiRecente } from "../lavoro/ricerca.ts";
 import { NuovaCasa, Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-cerca";
 
@@ -58,7 +58,7 @@ export default function Cerca() {
       <h1 className="text-titolo">{trovati ? `Risultati per «${trovati.scritto}»` : "Aperti di recente"}</h1>
       {trovati ? (
         <>
-          {trovati.persone.length + trovati.case.length === 0 &&
+          {trovati.persone.length + trovati.societa.length + trovati.case.length === 0 &&
             (nuovaCasaDallaRicerca(trovati) ? (
               <p className="flex flex-wrap items-center gap-x-2 text-base text-testo-secondario">
                 <span>Nessuna casa per «{trovati.scritto}».</span>
@@ -89,6 +89,24 @@ export default function Cerca() {
                   Ce ne sono altre: scrivi anche il nome o l&apos;indirizzo per trovare meno persone.
                 </p>
               )}
+            </section>
+          )}
+          {trovati.societa.length > 0 && (
+            <section aria-labelledby="societa" className="flex flex-col gap-2">
+              <h2 id="societa" className="text-sezione">
+                Società
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {trovati.societa.map((x) => (
+                  <li key={x.id}>
+                    <Link to={`/lavoro/societa/${x.id}`} className={riga}>
+                      <span className="font-forte text-rame underline underline-offset-4">{x.ragioneSociale}</span>{" "}
+                      <span className="text-secondario text-testo-secondario">{x.riga}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {trovati.altreSocieta && <p className="text-secondario text-testo-secondario">{ALTRE_SOCIETA}</p>}
             </section>
           )}
           {trovati.case.length > 0 && (

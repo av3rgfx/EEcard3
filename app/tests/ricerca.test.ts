@@ -259,7 +259,7 @@ describe("ricerca per nome, indirizzo, email e cellulare (scelta A)", () => {
 // «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email o un cellulare
 // (DESIGN.md, «Attivazione», «come nasce una casa»; revisione della 2b).
 describe("«Nuova casa» in fondo alla ricerca", () => {
-  const nessuno = { persone: [], altrePersone: false, case: [], altreCase: false };
+  const nessuno = { persone: [], altrePersone: false, societa: [], altreSocieta: false, case: [], altreCase: false };
   const marta = { id: "x", nome: "Marta", cognome: "Ferri", riga: "possiede Via dei Tigli 14, int. 3" };
   test("senza risultati per un indirizzo o un nome sì", () => {
     expect(nuovaCasaDallaRicerca({ scritto: "pratello 12", ...nessuno })).toBe(true);
@@ -268,6 +268,11 @@ describe("«Nuova casa» in fondo alla ricerca", () => {
     expect(nuovaCasaDallaRicerca({ scritto: "ferri", ...nessuno, persone: [marta] })).toBe(false);
     expect(nuovaCasaDallaRicerca({ scritto: "nessuno@esempio.it", ...nessuno })).toBe(false);
     expect(nuovaCasaDallaRicerca({ scritto: "347 123 4567", ...nessuno })).toBe(false);
+  });
+  test("con una società trovata, o per una partita IVA, no (sessione 2-bis b)", () => {
+    const glicini = { id: "y", ragioneSociale: "Glicini Immobiliare S.r.l.", riga: "P. IVA 01234565008 · nessuna casa ancora" };
+    expect(nuovaCasaDallaRicerca({ scritto: "immobiliare", ...nessuno, societa: [glicini] })).toBe(false);
+    expect(nuovaCasaDallaRicerca({ scritto: "IT 01234565008", ...nessuno })).toBe(false);
   });
 });
 

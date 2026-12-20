@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { partitaIvaInventata } from "../prova/dati-grandi";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { aggiungiAllaCasa, creaCasa, salvaLocazione, schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { leggiPartitaIva } from "../src/lavoro/partita-iva";
-import { apertiDiRecente, segnaAperta } from "../src/lavoro/persone.server";
+import { apertiDiRecente, cerca, segnaAperta } from "../src/lavoro/persone.server";
+import { nuovaCasaDallaRicerca } from "../src/lavoro/ricerca";
 import { aggiungiSocietaNuova, modificaLaSocieta, paginaDellaSocieta } from "../src/lavoro/societa.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -457,5 +459,139 @@ describe("quaderno, coda e «Aperti di recente» (scelte G, H, I)", () => {
       { tipo: "casa", id: glicini8, indirizzo: "Via dei Glicini 8, Bologna", chi: "di Glicini Immobiliare S.r.l. · nessuno in affitto" },
     ]);
     expect(await apertiDiRecente(prova.db, paola, OGGI)).toEqual([]);
+  });
+});
+
+// La società nella ricerca (pezzo 2-bis, sessione 2-bis b; proposta 4 del ticket, DESIGN.md, «La casa di una società»,
+// «Ricerca»): un gruppo «Società» fra «Persone» e «Case». Si trova con una parola della ragione sociale, scritta con o
+// senza la forma («srl», «S.r.l.»), o con la partita IVA intera, con o senza «IT» e gli spazi; la riga dice la partita IVA
+// e le case. Una società di un'altra agenzia non si trova, nemmeno con la sua partita IVA. Nel foglio «Aggiungi un
+// proprietario» e «Aggiungi un inquilino» la stessa ricerca, e «Scegli» con le regole di «Aggiungi una società nuova».
+// In fondo al file: la scelta aggiunge la Glicini a una casa, e la sua riga cambia.
+describe("la società nella ricerca (proposta 4, sessione 2-bis b)", () => {
+  const RIGA_DELLA_GLICINI = /^P\. IVA 01234565008 · possiede Via dei Glicini (8|10), Bologna e un'altra$/;
+  const trovate = async (chi: Operatore, scritto: string) => (await cerca(prova.db, chi, scritto, OGGI)).societa;
+  const nomi = async (chi: Operatore, scritto: string) => (await trovate(chi, scritto)).map((s) => s.ragioneSociale);
+  const idDi = async (partitaIva: string) =>
+    (await prova.pool.query<{ id: string }>(`select id from societa where agenzia_id = $1 and partita_iva = $2`, [ID_AGENZIA, partitaIva])).rows[0]?.id ?? "";
+
+  test.each([
+    "immobiliare",
+    "IMMOBILIARE",
+    "immob",
+    "glicini immobiliare",
+    "GLICINI IMMOBILIARE SRL",
+    "Glicini Immobiliare S.r.l.",
+    "Glicini Immobiliare S.R.L",
+    "glicini immobiliare s. r. l.",
+    "srl immob glic",
+  ])("«%s» trova la Glicini nel gruppo «Società», con la partita IVA e le sue case", async (scritto) => {
+    expect(await trovate(sara, scritto)).toEqual([
+      { id: glicini, ragioneSociale: "Glicini Immobiliare S.r.l.", riga: expect.stringMatching(RIGA_DELLA_GLICINI) as string },
+    ]);
+  });
+
+  test("un'altra forma, «S.n.c.», si scrive o no; la forma da sola non trova le società che la hanno", async () => {
+    for (const scritto of ["uffici russo", "uffici snc", "Russo S.n.c.", "UFFICI RUSSO SNC"]) {
+      expect(await nomi(sara, scritto), scritto).toEqual(["Uffici Russo S.n.c."]);
+    }
+    // «spa» è anche l'inizio di «Spazio»: da sola resta una parola da cercare, accanto a un'altra è la forma.
+    await prova.pool.query(
+      `insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+       values ('${ID_AGENZIA}', 'Spazio Abitare S.r.l.', '${partitaIvaInventata(950)}', 'Via Serie', '2', 'Bologna')`,
+    );
+    for (const scritto of ["spa", "spazio srl", "SPAZIO ABITARE S.R.L."]) expect(await nomi(sara, scritto), scritto).toEqual(["Spazio Abitare S.r.l."]);
+    for (const scritto of ["srl", "snc", "glicini spa abitare"]) expect(await trovate(sara, scritto), scritto).toEqual([]);
+  });
+
+  test.each(["01234565008", "IT01234565008", "it01234565008", "IT 01234565008", "IT 0123 4565 008", "  01234 565 008 "])(
+    "la partita IVA «%s» trova la Glicini, e solo lei",
+    async (scritto) => {
+      const esito = await cerca(prova.db, sara, scritto, OGGI);
+      expect(esito.societa).toEqual([
+        { id: glicini, ragioneSociale: "Glicini Immobiliare S.r.l.", riga: expect.stringMatching(RIGA_DELLA_GLICINI) as string },
+      ]);
+      expect({ persone: esito.persone, case: esito.case }).toEqual({ persone: [], case: [] });
+    },
+  );
+
+  test("solo la partita IVA intera: un pezzo o una cifra sbagliata non trovano niente, e non propongono «Nuova casa»", async () => {
+    for (const scritto of ["0123456500", "IT 0123456", "01234565003", "IT 01234565003"]) {
+      const esito = await cerca(prova.db, sara, scritto, OGGI);
+      expect(esito.societa, scritto).toEqual([]);
+      expect(nuovaCasaDallaRicerca({ ...esito, scritto }), scritto).toBe(scritto.replace(/\D/g, "").length < 11);
+    }
+  });
+
+  test("con l'indirizzo di una casa, anche le società di quella casa, come le persone", async () => {
+    expect(await nomi(sara, "via dei glicini 8")).toEqual(["Glicini Immobiliare S.r.l."]);
+    expect(await nomi(sara, "glicini 14")).toEqual(["Uffici Russo S.n.c."]);
+    // «glicini» è una parola della Glicini e della via: le tre società delle case di Via dei Glicini, in ordine.
+    expect(await nomi(sara, "glicini")).toEqual(["Glicini Immobiliare S.r.l.", "Tigli Gestioni S.r.l.", "Uffici Russo S.n.c."]);
+  });
+
+  test("sotto la casa trovata la società resta con la sua ragione sociale: «di …» e, entrata, «ci abita …»", async () => {
+    const case_ = async (scritto: string) => (await cerca(prova.db, sara, scritto, OGGI)).case.map((c) => c.chi);
+    expect(await case_("via dei glicini 8")).toEqual(["di Glicini Immobiliare S.r.l. · nessuno in affitto"]);
+    expect(await case_("glicini 14")).toEqual(["nessun proprietario ancora · nessuno in affitto"]);
+    const ingresso = `inquilino set dal = '2027-01-10' where societa_id = (select id from societa where ragione_sociale = 'Uffici Russo S.n.c.')`;
+    await prova.pool.query(`update ${ingresso}`);
+    try {
+      expect(await case_("glicini 14")).toEqual(["nessun proprietario ancora · ci abita Uffici Russo S.n.c."]);
+    } finally {
+      await prova.pool.query(`update ${ingresso.replace("'2027-01-10'", "null")}`);
+    }
+  });
+
+  test("una società di un'altra agenzia non si trova, nemmeno con la sua partita IVA; ognuna trova la sua", async () => {
+    // La Lontana S.p.A. ha la stessa partita IVA della Tigli Gestioni di Sara; la «Glicini di Modena» di Paola la stessa
+    // della Glicini di Sara.
+    expect(await nomi(sara, "lontana")).toEqual([]);
+    expect(await nomi(sara, "modena")).toEqual([]);
+    expect(await nomi(sara, "IT 07431105019")).toEqual(["Tigli Gestioni S.r.l."]);
+    expect(await nomi(paola, "07431105019")).toEqual(["Lontana S.p.A."]);
+    expect(await nomi(paola, "01234565008")).toEqual(["Glicini di Modena"]);
+    expect(await nomi(paola, "glicini")).toEqual(["Glicini di Modena"]);
+    expect(await nomi(paola, "tigli gestioni")).toEqual([]);
+    expect(await nomi(paola, "uffici")).toEqual([]);
+  });
+
+  test("le parole seguono la ragione sociale: dopo «Modifica» si trova con quella nuova", async () => {
+    const uffici = await idDi("02345675025");
+    const sede = { partitaIva: "02345675025", via: "Via Saragozza", civico: "3", comune: "Bologna" };
+    expect(await modificaLaSocieta(prova.db, sara, uffici, { ...sede, ragioneSociale: "Uffici Bruni S.n.c." })).toEqual({ esito: "modificata" });
+    expect(await nomi(sara, "bruni")).toEqual(["Uffici Bruni S.n.c."]);
+    expect(await nomi(sara, "russo")).toEqual([]);
+  });
+
+  test("oltre 10 società, le prime 10 e «ce ne sono altre»", async () => {
+    const valori = Array.from(
+      { length: 11 },
+      (_, n) => `('${ID_AGENZIA}', 'Serie ${String(n + 10)} S.r.l.', '${partitaIvaInventata(900 + n)}', 'Via Serie', '1', 'Bologna')`,
+    );
+    await prova.pool.query(`insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ${valori.join(", ")}`);
+    const esito = await cerca(prova.db, sara, "serie", OGGI);
+    expect(esito.societa.map((s) => s.ragioneSociale)).toEqual(Array.from({ length: 10 }, (_, n) => `Serie ${String(n + 10)} S.r.l.`));
+    expect(esito.altreSocieta).toBe(true);
+    expect((await cerca(prova.db, sara, "serie 20", OGGI)).altreSocieta).toBe(false);
+  });
+
+  test("nel foglio si sceglie una società trovata: fra i proprietari con il regime fisso, fra gli inquilini senza; la casa attiva rifiuta", async () => {
+    const casa = await nuovaCasa("Via dei Glicini", "16");
+    const [tigli] = await trovate(sara, "IT 07431105019");
+    const [lei] = await trovate(sara, "glicini immobiliare srl");
+    if (!tigli || !lei) throw new Error("le società non si trovano");
+    expect(await aggiungiAllaCasa(prova.db, sara, casa, { ruolo: "proprietario", societaId: tigli.id }, OGGI)).toEqual({ esito: "aggiunta" });
+    expect(await aggiungiAllaCasa(prova.db, sara, casa, { ruolo: "inquilino", societaId: lei.id }, OGGI)).toEqual({ esito: "aggiunta" });
+    const scheda = await schedaDellaCasa(prova.db, sara, casa, OGGI);
+    expect(scheda?.proprietari).toEqual([{ tipo: "societa", societaId: tigli.id, ragioneSociale: "Tigli Gestioni S.r.l.", regime: "societa", dal: OGGI }]);
+    expect(scheda?.inquilini).toEqual([{ tipo: "societa", societaId: lei.id, ragioneSociale: "Glicini Immobiliare S.r.l.", dal: null, al: null }]);
+    const prima = { proprieta: await conta("proprieta"), inquilini: await conta("inquilino") };
+    for (const ruolo of ["proprietario", "inquilino"] as const) {
+      expect(await aggiungiAllaCasa(prova.db, sara, ID_TIGLI, { ruolo, societaId: lei.id }, OGGI)).toEqual({ esito: "casa-attiva" });
+    }
+    expect({ proprieta: await conta("proprieta"), inquilini: await conta("inquilino") }).toEqual(prima);
+    // La riga della Glicini ora dice anche l'affitto che comincerà: «e altre 2».
+    expect((await trovate(sara, "01234565008"))[0]?.riga).toMatch(/^P\. IVA 01234565008 · possiede Via dei Glicini (8|10), Bologna e altre 2$/);
   });
 });

@@ -8,8 +8,11 @@
 
 export type ErroreDellaPartitaIva = "manca" | "cifre" | "controllo";
 
+// Senza spazi e senza «IT» davanti, come si salva.
+const senzaSpaziNeIT = (scritta: string) => scritta.replace(/\s+/g, "").replace(/^it/i, "");
+
 export function leggiPartitaIva(scritta: string): { partitaIva: string } | { errore: ErroreDellaPartitaIva } {
-  const pulita = scritta.replace(/\s+/g, "").replace(/^it/i, "");
+  const pulita = senzaSpaziNeIT(scritta);
   if (scritta.trim() === "") return { errore: "manca" };
   if (!/^\d{11}$/.test(pulita)) return { errore: "cifre" };
   let somma = 0;
@@ -19,4 +22,12 @@ export function leggiPartitaIva(scritta: string): { partitaIva: string } | { err
     somma += i % 2 === 0 ? cifra : doppia;
   }
   return somma % 10 === 0 ? { partitaIva: pulita } : { errore: "controllo" };
+}
+
+// Nella ricerca dell'operatore (sessione 2-bis b): una partita IVA si cerca solo intera, 11 cifre con o senza «IT» e gli
+// spazi. Anche con la cifra di controllo sbagliata è una partita IVA, non un indirizzo: non trova niente e non propone
+// «Nuova casa».
+export function partitaIvaCercata(scritto: string): string | null {
+  const pulita = senzaSpaziNeIT(scritto);
+  return /^\d{11}$/.test(pulita) ? pulita : null;
 }
