@@ -3,7 +3,6 @@ import { creaAutenticatore } from "../prova/autenticatore";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import {
-  cercaPersone,
   confermaCambio,
   fermaLAccesso,
   mandaCodiceDelCambio,
@@ -641,36 +640,5 @@ describe("i fatti dell'accesso non si cambiano", () => {
       expect.objectContaining({ tipo: "riaperto", da: "Sara Bianchi", il: expect.any(Date) as Date }),
       expect.objectContaining({ tipo: "fermato", motivo: "chiesto", da: "Sara Bianchi" }),
     ]);
-  });
-});
-
-describe("«Trova una persona»", () => {
-  test("per nome, cognome, email o cellulare, solo fra i clienti dell'agenzia di chi cerca", async () => {
-    const nomi = async (scritto: string, chi = sara) => (await cercaPersone(prova.db, chi, scritto)).map((p) => `${p.nome} ${p.cognome}`);
-    expect(await nomi("ferri")).toEqual(["Marta Ferri"]);
-    expect(await nomi("Marta Ferri")).toEqual(["Marta Ferri"]);
-    expect(await nomi("ferri marta")).toEqual(["Marta Ferri"]);
-    expect(await nomi("marta.ferri@")).toEqual(["Marta Ferri"]);
-    expect(await nomi("347 555 0101")).toEqual(["Marta Ferri"]);
-    expect(await nomi("+39 349 555 0103")).toEqual(["Luca Benassi"]);
-    // Le operatrici non sono clienti; l'altra agenzia non vede i clienti di questa.
-    expect(await nomi("bianchi")).toEqual([]);
-    expect(await nomi("ferri", paola)).toEqual([]);
-    // Troppo poco da cercare, o caratteri speciali della ricerca: niente.
-    expect(await nomi("a")).toEqual([]);
-    expect(await nomi("%%")).toEqual([]);
-    expect(await nomi("__")).toEqual([]);
-  });
-
-  test("al massimo 10 risultati", async () => {
-    await prova.pool.query(
-      `with nuove as (
-         insert into persona (agenzia_id, nome, cognome)
-         select agenzia_id, 'Omonimo', 'Rossi ' || n from persona, generate_series(1, 12) n where id = '${ID_MARTA}'
-         returning id, cognome)
-       insert into account (tipo, persona_id, email, email_verificata)
-       select 'cliente', id, lower('omonimo.' || replace(cognome, ' ', '') || '@esempio.it'), true from nuove`,
-    );
-    expect(await cercaPersone(prova.db, sara, "rossi")).toHaveLength(10);
   });
 });

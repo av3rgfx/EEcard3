@@ -84,7 +84,7 @@ test.describe("Storia 3. Il telefono rubato di Marta", () => {
     await expect(avviso).toContainText(/Oggi alle \d{2}:\d{2}, da Sara Bianchi\. Motivo: telefono o email persi o rubati\./);
     await expect(sara.getByRole("region", { name: "Accesso" }).getByText("Fermato", { exact: true })).toBeVisible();
     await expect(sara.getByRole("link", { name: "Riapri l'accesso" })).toBeVisible();
-    await expect(sara.getByRole("listitem").first()).toHaveText(
+    await expect(sara.getByRole("region", { name: "Modifiche" }).getByRole("listitem").first()).toHaveText(
       /^Accesso fermato da Sara Bianchi, oggi alle \d{2}:\d{2}\. Motivo: telefono o email persi o rubati\.$/,
     );
     await senzaErroriDiAccessibilita(sara);
@@ -146,8 +146,9 @@ test.describe("Storia 3. Il telefono rubato di Marta", () => {
     const carta = sara.getByRole("region", { name: "Accesso" });
     await expect(carta.getByText("Attivo")).toBeVisible();
     await expect(carta.getByText("347 555 0182")).toBeVisible();
-    await expect(sara.getByRole("listitem").nth(0)).toHaveText(/^Accesso riaperto da Sara Bianchi, oggi alle \d{2}:\d{2}\.$/);
-    await expect(sara.getByRole("listitem").nth(1)).toHaveText(/^Cellulare: prima 347 •••• 101, cambiato da Sara Bianchi il \d{1,2} \w+\.$/);
+    const modifiche = sara.getByRole("region", { name: "Modifiche" }).getByRole("listitem");
+    await expect(modifiche.nth(0)).toHaveText(/^Accesso riaperto da Sara Bianchi, oggi alle \d{2}:\d{2}\.$/);
+    await expect(modifiche.nth(1)).toHaveText(/^Cellulare: prima 347 •••• 101, cambiato da Sara Bianchi il \d{1,2} \w+\.$/);
     await senzaErroriDiAccessibilita(sara);
     const avvisoAlVecchio = await ultimoMessaggio(posta, VECCHIO, "recapito-cambiato");
     expect(avvisoAlVecchio).toContain("il numero del tuo account Connetto è stato cambiato: ora è 347 •••• 182");
@@ -187,7 +188,7 @@ test.describe("Storia 3. Il telefono rubato di Marta", () => {
     const idDiMarta = await database(
       async (db) => (await db.query<{ id: string }>("select persona_id as id from account where email = $1", [MARTA])).rows[0]?.id,
     );
-    for (const pagina of [`/lavoro/persone/${String(idDiMarta)}`, "/lavoro/persone?cerca=Ferri"]) {
+    for (const pagina of [`/lavoro/persone/${String(idDiMarta)}`, "/lavoro/cerca"]) {
       await giorgio.goto(pagina);
       await expect(giorgio).toHaveURL(/\/lavoro\/entra\?torna=/);
       await expect(giorgio.getByText("Marta")).toHaveCount(0);

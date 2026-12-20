@@ -179,7 +179,10 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     const sara = await banco.newPage();
     await saraEntra(sara, banco);
     const fermi = sara.getByRole("region", { name: "Fermi da soli" });
-    const luca = fermi.getByRole("link", { name: /^Luca Benassi 10 codici sbagliati di fila · oggi alle \d{2}:\d{2}$/ });
+    // Con la riga «chi è e dove» (decisione dell'utente del 19/12/2026): quale Luca Benassi è.
+    const luca = fermi.getByRole("link", {
+      name: /^Luca Benassi in affitto · Via dei Tigli 14, int\. 3, Bologna 10 codici sbagliati di fila · oggi alle \d{2}:\d{2}$/,
+    });
     await expect(luca).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await luca.click();
@@ -202,7 +205,7 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     await riapri.getByRole("button", { name: "Riapri l'accesso" }).click();
     await expect(sara.getByRole("status")).toHaveText("Accesso riaperto. Luca può entrare di nuovo con il codice.");
     await expect(carta.getByText("Attivo")).toBeVisible();
-    await expect(sara.getByRole("listitem").first()).toHaveText(
+    await expect(sara.getByRole("region", { name: "Modifiche" }).getByRole("listitem").first()).toHaveText(
       /^Entrata con il codice riaperta da Sara Bianchi, oggi alle \d{2}:\d{2}\.$/,
     );
     await senzaErroriDiAccessibilita(sara);
