@@ -1,7 +1,7 @@
 # Le utenze del condominio: gas del riscaldamento centrale, acqua con un solo contatore
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026](../map.md)
 
@@ -31,6 +31,17 @@ Riguarda il punto 4 della [restituzione](../restituzione.md). Il collaboratore r
 
 ## Risposta (Answer)
 
-<!-- da scrivere dopo la scelta dell'utente -->
+20/12/2026, **scelta B dell'utente** (raccomandazione dell'agente), in chat. Registrata in PRODUCT.md §10.13 e §12, DESIGN.md («Utenza del condominio», fra le utenze del percorso 3) e GLOSSARY.md («Utenza del condominio»).
+
+- Per ogni utenza l'operatore può segnare **«Del condominio»**: niente intestatario, voltura o subentro, domanda sul recapito né bolletta attesa.
+- L'inquilino legge che la paga con le spese condominiali e che il conto lo fa l'amministratore; il proprietario legge «del condominio».
+- Un contatore o ripartitore nella casa ha il nome usato dall'amministratore («contatore 2») e le letture, come gli altri.
+- La domanda sul recapito vale solo per le utenze dell'inquilino («Sì, per tutte e due»).
+- Connetto non divide i costi del condominio; i soldi restano negli oneri accessori in acconto (§10.4).
+- Cambia la specifica del percorso 3 prima del suo controllo B; nessun pezzo del percorso 1, nemmeno il 2.
+
+*Scartata:* A, lasciare l'utenza vuota. C non portata: richiede gli amministratori dentro (ticket 01).
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (Via dei Tigli 14, riscaldamento centrale a gas del condominio, nella casa di Luca il ripartitore «contatore 2», luce intestata a Luca): A, niente; B, segno «Del condominio» con le frasi per Luca e Marta e «Sì, per tutte e due». Risposta dell'utente: «B».
