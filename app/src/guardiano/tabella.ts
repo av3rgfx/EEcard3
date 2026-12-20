@@ -21,6 +21,8 @@ export const VOCI = [
   "contratto",
   "ape",
   "verbale-e-luogo-del-pagamento",
+  "regolamento-di-condominio",
+  "recapito-dell-amministratore",
   "planimetria-e-visura",
   "incarico-di-gestione",
   "adesione-e-documento",
@@ -67,6 +69,20 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
     contenitore: "locazione",
     vede: { proprietario: "sì", inquilino: "il verbale suo", ...OPERATORE },
   },
+  // Righe aggiunte a §10.7 dall'utente il 20/12/2026 (nota del collaboratore di ƎE del 16/12/2026); si costruiscono nel
+  // pezzo 12. «Durante la sua locazione»: l'inquilino di oggi, come per l'APE; l'ex inquilino no.
+  "regolamento-di-condominio": {
+    titolo: "Regolamento di condominio",
+    riga: "Regolamento di condominio (dal 20/12/2026)",
+    contenitore: "casa",
+    vede: { proprietario: "sì", inquilino: "sì, durante la sua locazione", ...OPERATORE },
+  },
+  "recapito-dell-amministratore": {
+    titolo: "Recapito dell'amministratore di condominio",
+    riga: "Recapito dell'amministratore di condominio (dal 20/12/2026)",
+    contenitore: "casa",
+    vede: { proprietario: "sì", inquilino: "sì, durante la sua locazione", ...OPERATORE },
+  },
   "planimetria-e-visura": {
     titolo: "Planimetria, visura catastale",
     riga: "Planimetria, visura catastale, incarico di gestione",
@@ -111,7 +127,7 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
   },
   "dati-per-le-utenze": {
     titolo: "Dati per le utenze (dati catastali, POD, PDR, letture)",
-    riga: "Dati per le utenze (dati catastali, POD, PDR, letture; percorso 3)",
+    riga: "Dati per le utenze (dati catastali, POD, PDR, letture con la foto e posto dei contatori dal 20/12/2026; percorso 3)",
     contenitore: "casa",
     vede: { proprietario: "sì", inquilino: "sì, nelle sue utenze", ...OPERATORE },
   },

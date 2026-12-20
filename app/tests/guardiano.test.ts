@@ -98,6 +98,9 @@ const TABELLA_DELLE_SETTE: [Voce, string, string, Atteso[]][] = [
   // La locazione finita: i proprietari tengono la storia in sola lettura, Marco il suo contratto per 5 anni.
   ["contratto", "locazione finita", ID_LOCAZIONE_FINITA, [L, L, N, N, L, N, S, N]],
   ["ape", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
+  // Righe aggiunte a §10.7 dall'utente il 20/12/2026: l'inquilino durante la sua locazione, Marco non più.
+  ["regolamento-di-condominio", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
+  ["recapito-dell-amministratore", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
   ["verbale-e-luogo-del-pagamento", "locazione in corso", ID_LOCAZIONE_IN_CORSO, [S, S, S, S, N, N, S, N]],
   ["verbale-e-luogo-del-pagamento", "locazione finita", ID_LOCAZIONE_FINITA, [L, L, N, N, N, N, S, N]],
   ["planimetria-e-visura", "Via dei Tigli 14", ID_TIGLI, [S, S, N, N, N, N, S, N]],

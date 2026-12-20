@@ -91,6 +91,10 @@ function inParole(v: { voce: Voce; come?: string }, nome: string): string {
       return "l'APE";
     case "verbale-e-luogo-del-pagamento":
       return come === "sì" ? "il verbale di consegna e il luogo del pagamento" : "il suo verbale di consegna e il luogo del pagamento";
+    case "regolamento-di-condominio":
+      return "il regolamento di condominio";
+    case "recapito-dell-amministratore":
+      return "il recapito dell'amministratore di condominio";
     case "planimetria-e-visura":
       return "la planimetria e la visura catastale";
     case "incarico-di-gestione":
