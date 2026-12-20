@@ -41,7 +41,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const { pathname, search } = useLocation();
   // Una richiesta che Connetto rifiuta (4xx) non è un guasto: si dice «non trovata» anche lì.
   const nonTrovata = isRouteErrorResponse(error) && error.status < 500;
-  const lavoro = pathname.startsWith("/lavoro");
+  // Un indirizzo /lavoro/… che non c'è, chiesto da un cliente o da chi non è entrato: la pagina dei clienti, come le
+  // altre che non può aprire (routes/lavoro-non-trovata.tsx, suggerimento dei clienti simulati del 19/12/2026).
+  const deiClienti =
+    isRouteErrorResponse(error) &&
+    typeof error.data === "object" &&
+    error.data !== null &&
+    (error.data as { spazio?: unknown }).spazio === "clienti";
+  const lavoro = pathname.startsWith("/lavoro") && !deiClienti;
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
       {/* Il titolo della scheda: anche qui, come in ogni pagina (WCAG 2.4.2). */}

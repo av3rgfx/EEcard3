@@ -20,5 +20,7 @@ export default [
   route("lavoro/cerca", "routes/lavoro-cerca.tsx"),
   route("lavoro/persone", "routes/lavoro-persone.tsx"),
   route("lavoro/persone/:persona", "routes/lavoro-persona.tsx"),
+  // Ogni altro indirizzo /lavoro/…: «Pagina non trovata», dei clienti o dello spazio di lavoro secondo chi chiede.
+  route("lavoro/*", "routes/lavoro-non-trovata.tsx"),
   ...pagineDellaProva,
 ] satisfies RouteConfig;

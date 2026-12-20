@@ -12,6 +12,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «rimanda»: l'indirizzo non è una pagina ma porta altrove (l'indirizzo base, DESIGN.md): risponde 302, non 200.
 // «invio»: si misura l'invio della pagina come lo fa la pagina stessa (ai dati, con i campi dopo «?» nel corpo, come la
 // ricerca dell'operatore, che non mette mai il testo nell'indirizzo), non la sua lettura.
+// «nonTrovata»: l'indirizzo è quello di una pagina che non c'è («/lavoro/*», sessione 2c): risponde 404, non 200, e si
+// misura con «/lavoro/non-esiste».
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -19,6 +21,7 @@ export type Tetto = {
   lavoro?: boolean;
   rimanda?: boolean;
   invio?: boolean;
+  nonTrovata?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 

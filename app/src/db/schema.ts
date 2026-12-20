@@ -429,10 +429,26 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // non si cambia: lo rifiuta il database (migrazione 0007). Ogni fatto sta in un contenitore e appartiene a una voce del
 // guardiano (src/guardiano/tabella.ts), che decide chi lo legge: un fatto dello spazio delle bollette, quando ci sarà,
 // non arriverà mai all'operatore (voce 3 di «Cosa chiede il percorso 3 alle fondamenta»).
-// Oggi ci sono i fatti dell'accesso fatti al banco (1.4d): fermato, riaperto, recapito cambiato; dal pezzo 2 anche nome e
-// forma per ruolo e saluti cambiati con «Modifica», nella stessa voce: li legge chi legge l'accesso della persona. Il cambio di recapito
-// conserva quello di prima, così un avviso al vecchio recapito resta possibile (voce 2). Le voci, i tipi, i contenitori
-// (casa, locazione) e chi li fa (persona cliente, Connetto da sé) si aggiungono con i pezzi che li creano.
+// I fatti dell'accesso fatti al banco (1.4d): fermato, riaperto, recapito cambiato; dal pezzo 2 anche nome e forma per
+// ruolo e saluti cambiati con «Modifica», nella stessa voce: li legge chi legge l'accesso della persona. Il cambio di
+// recapito conserva quello di prima, così un avviso al vecchio recapito resta possibile (voce 2).
+// Dalla sessione 2c anche i fatti della casa in preparazione (ARCHITECTURE.md, «Esiti della sessione 2c»): scheda creata e
+// proprietario aggiunto nella voce «incarico-di-gestione» (il contenitore è la casa fino al pezzo 3), inquilino aggiunto e
+// locazione salvata nella voce «contratto» (il contenitore è la locazione); «persona_id» lì è la persona aggiunta.
+// «Registrato oggi» della coda li conta. Altre voci, tipi e chi li fa (persona cliente, Connetto da sé) si aggiungono
+// con i pezzi che li creano.
+export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto"] as const;
+export const TIPI_DEI_FATTI = [
+  "fermato",
+  "riaperto",
+  "recapito-cambiato",
+  "nome-cambiato",
+  "forma-cambiata",
+  "casa-creata",
+  "proprietario-aggiunto",
+  "inquilino-aggiunto",
+  "locazione-salvata",
+] as const;
 export const fatto = pgTable(
   "fatto",
   {
@@ -440,17 +456,18 @@ export const fatto = pgTable(
     // L'ora vera di ogni riga, non quella d'inizio della transazione: due fatti scritti insieme (un cambio di recapito
     // che riapre) restano nell'ordine in cui sono avvenuti.
     il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
-    voce: text("voce", { enum: ["accesso"] }).notNull(),
-    tipo: text("tipo", { enum: ["fermato", "riaperto", "recapito-cambiato", "nome-cambiato", "forma-cambiata"] }).notNull(),
+    voce: text("voce", { enum: VOCI_DEI_FATTI }).notNull(),
+    tipo: text("tipo", { enum: TIPI_DEI_FATTI }).notNull(),
     // Da dove arriva: piattaforma, banco, telefono, email, piano carta.
     fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta"] }).notNull(),
     daLavoroId: uuid("da_lavoro_id")
       .notNull()
       .references(() => accountDiLavoro.id),
-    // Il contenitore: la persona.
-    personaId: uuid("persona_id")
-      .notNull()
-      .references(() => persona.id),
+    // Il contenitore, secondo la voce: la persona (accesso), la casa (incarico di gestione) o la locazione (contratto).
+    // Nei fatti della casa e della locazione «persona_id» è la persona aggiunta.
+    personaId: uuid("persona_id").references(() => persona.id),
+    casaId: uuid("casa_id").references(() => casa.id),
+    locazioneId: uuid("locazione_id").references(() => locazione.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -462,10 +479,18 @@ export const fatto = pgTable(
   },
   (t) => [
     index("fatto_persona_id_il_indice").on(t.personaId, t.il),
-    indice("fatto", t.daLavoroId),
+    index("fatto_casa_id_il_indice").on(t.casaId, t.il),
+    index("fatto_locazione_id_il_indice").on(t.locazioneId, t.il),
+    // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
+    index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
-      sql`${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')`,
+      sql`(${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
+            and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null)
+        or (${t.voce} = 'incarico-di-gestione' and ${t.tipo} in ('casa-creata', 'proprietario-aggiunto')
+            and ${t.casaId} is not null and ${t.locazioneId} is null and (${t.tipo} = 'casa-creata') = (${t.personaId} is null))
+        or (${t.voce} = 'contratto' and ${t.tipo} in ('inquilino-aggiunto', 'locazione-salvata')
+            and ${t.locazioneId} is not null and ${t.casaId} is null and (${t.tipo} = 'locazione-salvata') = (${t.personaId} is null))`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
     check(
@@ -477,6 +502,11 @@ export const fatto = pgTable(
         or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)
         or (${t.tipo} = 'nome-cambiato' and ${t.prima} is not null and ${t.dopo} is not null and ${t.motivo} is null and ${t.canale} is null)
         or (${t.tipo} = 'forma-cambiata' and ${t.prima} is distinct from ${t.dopo} and ${t.motivo} is null and ${t.canale} is null)`,
+    ),
+    check(
+      "fatto_della_casa_senza_dettagli",
+      sql`${t.voce} = 'accesso' or (${t.motivo} is null and ${t.nota} is null and ${t.canale} is null
+        and ${t.prima} is null and ${t.dopo} is null and ${t.passkeyCancellate} is null)`,
     ),
   ],
 );

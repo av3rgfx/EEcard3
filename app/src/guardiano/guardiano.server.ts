@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Accesso } from "../accesso/auth.server.ts";
-import { richiediLavoro } from "../accesso/lavoro.server.ts";
+import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente } from "../accesso/sessione.server.ts";
 import type { Database } from "../db.server.ts";
 import { persona } from "../db/schema.ts";
@@ -53,6 +53,14 @@ export async function lavoro(richiesta: Request, { uso = true } = {}): Promise<{
   const dentro = await richiediLavoro(accesso(), richiesta, { uso });
   const { accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey } = dentro;
   return { chi: { tipo: "lavoro", accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey }, accesso: accesso() };
+}
+
+// Per un indirizzo /lavoro/… che non c'è: lo spazio di chi chiede, per la sua «Pagina non trovata». Chi ha una sessione
+// dello spazio di lavoro, anche scaduta, vede quella dello spazio di lavoro; un cliente, o chi non è entrato, quella dei
+// clienti (suggerimento dei clienti simulati, 19/12/2026). Non apre niente e non fa ripartire l'ora senza uso.
+export async function spazioDi(richiesta: Request): Promise<"lavoro" | "clienti"> {
+  const chi = await lavoroEntrato(accesso(), richiesta, { uso: false });
+  return chi.esito === "fuori" ? "clienti" : "lavoro";
 }
 
 // --- Le fonti di chi chiede su un contenitore, lette con una richiesta sola, e la decisione.
@@ -119,6 +127,12 @@ export function filtroDellePersone(chi: Pick<ChiLavoro, "tipo" | "agenziaId"> | 
 export function vociDelQuaderno(chi: { tipo: Chi["tipo"] }): Voce[] {
   const rapporto: Rapporto = chi.tipo === "lavoro" ? "operatore" : "la-persona";
   return VOCI.filter((v) => TABELLA[v].contenitore === "persona" && TABELLA[v].vede[rapporto] && !TABELLA[v].mai?.includes(rapporto));
+}
+
+// Le voci del quaderno che un operatore legge per tutta la sua agenzia («registrato oggi» della coda): tutte quelle che
+// la tabella gli dà, mai quelle dello spazio delle bollette.
+export function vociDelLavoro(): Voce[] {
+  return VOCI.filter((v) => TABELLA[v].vede.operatore && !TABELLA[v].mai?.includes("operatore"));
 }
 
 // --- «Cosa vedi»: la pagina provvisoria che mostra, per chi è entrato, le risposte del guardiano.

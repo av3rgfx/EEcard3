@@ -438,9 +438,17 @@ describe("cambio di email e cellulare al banco", () => {
     // Finché il codice non è confermato non cambia niente.
     expect((await schedaDiAccesso(prova.db, sara, ID_MARTA))?.cellulare).toBe(CELLULARE_MARTA);
     expect(await sessioniDi(ID_MARTA)).toBe(1);
-    expect((await schedaDiAccesso(prova.db, sara, ID_MARTA, { conICambi: true }))?.cambi).toEqual([
-      { canale: "cellulare", verso: "347 555 0182", riapre: false },
-    ]);
+    // Il cambio in corso si legge sempre, senza il foglio aperto: la pagina della persona dice quando il codice è
+    // partito e fino a quando vale (suggerimento dei clienti simulati, 19/12/2026).
+    const [inCorso, ...altri] = (await schedaDiAccesso(prova.db, sara, ID_MARTA))?.cambi ?? [];
+    expect(altri).toEqual([]);
+    expect(inCorso && { canale: inCorso.canale, verso: inCorso.verso, riapre: inCorso.riapre }).toEqual({
+      canale: "cellulare",
+      verso: "347 555 0182",
+      riapre: false,
+    });
+    expect(inCorso?.partitoIl).toBeInstanceOf(Date);
+    expect((inCorso?.scadeIl.getTime() ?? 0) - (inCorso?.partitoIl.getTime() ?? 0)).toBe(10 * 60_000);
 
     expect(await confermaCambio(accesso, sara, ID_MARTA, { canale: "cellulare", codice: codiceIn(sms.testo) })).toEqual({
       esito: "cambiato",
@@ -448,7 +456,7 @@ describe("cambio di email e cellulare al banco", () => {
       riaperto: false,
     });
 
-    const scheda = await schedaDiAccesso(prova.db, sara, ID_MARTA, { conICambi: true });
+    const scheda = await schedaDiAccesso(prova.db, sara, ID_MARTA);
     expect(scheda?.cellulare).toBe(NUOVO_CELLULARE);
     expect(scheda?.cambi).toEqual([]);
     expect(await sessioniDi(ID_MARTA)).toBe(0);
@@ -518,6 +526,8 @@ describe("cambio di email e cellulare al banco", () => {
     expect(await conferma(sbagliato(giusto))).toEqual({ esito: "sbagliato", restano: 1 });
     expect(await conferma(sbagliato(giusto))).toEqual({ esito: "esaurito" });
     expect(await conferma(giusto)).toEqual({ esito: "esaurito" });
+    // Un codice esaurito o scaduto non è più «in attesa»: la pagina della persona non lo dice.
+    expect((await schedaDiAccesso(prova.db, sara, ID_MARTA))?.cambi).toEqual([]);
 
     await manda();
     const primo = codiceIn(ultimo(NUOVO_CELLULARE, "codice-cambio").testo);
@@ -526,6 +536,7 @@ describe("cambio di email e cellulare al banco", () => {
     if (primo !== secondo) expect(await conferma(primo)).toEqual({ esito: "sbagliato", restano: 2 });
     await prova.pool.query("update cambio_di_recapito set scade_il = now() - interval '1 second'");
     expect(await conferma(secondo)).toEqual({ esito: "scaduto" });
+    expect((await schedaDiAccesso(prova.db, sara, ID_MARTA))?.cambi).toEqual([]);
     expect((await schedaDiAccesso(prova.db, sara, ID_MARTA))?.cellulare).toBe(CELLULARE_MARTA);
   });
 

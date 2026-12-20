@@ -7,10 +7,11 @@ import { lavoro } from "../guardiano/guardiano.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro";
 
-// «Oggi», la pagina dello spazio di lavoro dopo l'entrata, nel telaio (src/lavoro/telaio.tsx). Provvisoria: il lavoro
-// del giorno arriva con i pezzi dopo (docs/PIANO.md). Qui la fascia della seconda passkey finché manca (DESIGN.md, primo
-// accesso), le entrate ferme da sole con la riga «chi è e dove» (DESIGN.md, «Riapri l'accesso» con un foglio: «la voce
-// in Oggi»; «Chi è e dove»), «Cosa vedi» (provvisoria, 1.5). La sua azione è «Esci», dal telaio di ogni pagina.
+// «Oggi», la pagina dello spazio di lavoro dopo l'entrata, nel telaio (src/lavoro/telaio.tsx). Cresce con i pezzi
+// (scelta H dell'agente, ticket «Revisione dell'attivazione in ufficio»): nel pezzo 2 la fascia della seconda passkey
+// finché manca (DESIGN.md, primo accesso) e le entrate ferme da sole con la riga «chi è e dove» (DESIGN.md, «Riapri
+// l'accesso» con un foglio: «la voce in Oggi»; «Chi è e dove»); chiamate e messaggi arrivano con i pezzi che li creano.
+// Senza niente da seguire, «Niente da seguire». Poi «Cosa vedi» (provvisoria, 1.5). La sua azione è «Esci», dal telaio.
 export function meta() {
   return [{ title: "Oggi · Connetto" }];
 }
@@ -83,7 +84,14 @@ export default function Oggi() {
           )}
         </section>
       )}
-      <p className="text-base text-testo-secondario">Ciao {operatore.nome}. Il lavoro di oggi arriverà qui presto.</p>
+      {fermi.length === 0 && (
+        <>
+          <p className="text-sezione">Niente da seguire</p>
+          <p className="max-w-2xl text-base text-testo-secondario">
+            Qui arriveranno le chiamate avviate da Connetto, i messaggi non arrivati e le entrate ferme da sole.
+          </p>
+        </>
+      )}
       <Link to="/lavoro/cosa-vedi" className={collegamento}>
         Cosa vedi in Connetto
       </Link>

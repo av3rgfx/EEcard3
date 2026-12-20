@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { caricaDatiGrandi, generaDatiGrandi, SEME } from "../prova/dati-grandi";
+import { CASE_DA_ATTIVARE, caricaDatiGrandi, generaDatiGrandi, SEME } from "../prova/dati-grandi";
 import { OGGI } from "../prova/via-dei-tigli";
 import { applicaMigrazioni } from "../src/db.server";
 import { databaseVuoto } from "./aiuto";
@@ -18,7 +18,9 @@ describe("dati grandi inventati", () => {
   });
 
   test("circa 2.000 case, 3.000 proprietari e 4.000 inquilini fra attuali ed ex", () => {
-    expect(dati.case).toHaveLength(2000);
+    // 2.000 seguite da Connetto e, dalla sessione 2c, 60 create in ufficio e non ancora attive.
+    expect(dati.case.filter((c) => c.attivaDal !== null)).toHaveLength(2000);
+    expect(dati.case.filter((c) => c.attivaDal === null)).toHaveLength(CASE_DA_ATTIVARE);
     const proprietari = new Set(dati.proprieta.map((r) => r.personaId));
     const inquilini = new Set(dati.inquilini.map((r) => r.personaId));
     expect(proprietari.size).toBeGreaterThan(2700);
@@ -57,6 +59,15 @@ describe("dati grandi inventati", () => {
       expect(i.dal >= l.dal).toBe(true);
       expect(l.al === null ? i.al === null || i.al >= i.dal : i.al !== null && i.al <= l.al).toBe(true);
     }
+  });
+
+  // Il quaderno della casa (sessione 2c): ogni passo del banco è un fatto, una volta sola.
+  test("ogni casa creata, proprietario e inquilino aggiunto e locazione salvata ha il suo fatto", () => {
+    const quanti = (tipo: string) => dati.fatti.filter((f) => f.tipo === tipo).length;
+    expect(quanti("casa-creata")).toBe(dati.case.length);
+    expect(quanti("proprietario-aggiunto")).toBe(dati.proprieta.length);
+    expect(quanti("inquilino-aggiunto")).toBe(dati.inquilini.length);
+    expect(quanti("locazione-salvata")).toBe(dati.locazioni.length);
   });
 
   test("solo recapiti inventati", () => {

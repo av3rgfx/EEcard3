@@ -251,7 +251,7 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
 
     // Chi esce da sé, la volta dopo non legge dei 30 giorni.
     await page.getByRole("button", { name: "Esci" }).click();
-    await expect(page).toHaveURL(/\/entra$/);
+    await expect(page).toHaveURL(/\/entra\?uscita=1$/);
     await expect(page.getByText("Per sicurezza ogni 30 giorni serve un codice nuovo.")).toHaveCount(0);
     await page.goto("/casa");
     await expect(page).toHaveURL(/\/entra\?torna=%2Fcasa$/);

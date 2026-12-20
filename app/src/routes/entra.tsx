@@ -52,9 +52,12 @@ const scriviPasso = (richiesta: Request, passo: Passo | null) =>
   );
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const torna = percorsoSicuro(new URL(request.url).searchParams.get("torna"));
+  const q = new URL(request.url).searchParams;
+  const torna = percorsoSicuro(q.get("torna"));
   if (await clienteEntrato(request)) throw redirect(torna);
-  return { torna, passo: leggiPasso(request), scaduta: leggiCookie(request, ERA_DENTRO) === "1" };
+  const scaduta = leggiCookie(request, ERA_DENTRO) === "1";
+  // Appena dopo «Esci» (routes/casa.tsx): la frase in cima, al posto di quella dei 30 giorni.
+  return { torna, passo: leggiPasso(request), scaduta, uscita: !scaduta && q.get("uscita") === "1" };
 }
 
 // Quello che la pagina mostra sotto il pulsante: le ore già scritte come le legge la persona («10:57»).
@@ -163,7 +166,7 @@ export default function Entra() {
   const risposta = useActionData<typeof action>();
   const errore: Errore | undefined = risposta?.errore;
   const passo: Passo | null = (risposta && "passo" in risposta ? (risposta.passo as Passo | null) : null) ?? caricato.passo;
-  const { scaduta } = caricato;
+  const { scaduta, uscita } = caricato;
   const navigazione = useNavigation();
   const inViaggio = navigazione.state !== "idle";
   // Codice scaduto o esaurito: al posto di «Entra» c'è «Chiedi un codice nuovo».
@@ -193,6 +196,12 @@ export default function Entra() {
           {scaduta && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-secondario text-testo-secondario">
               Per sicurezza ogni 30 giorni serve un codice nuovo. Poi torni dove eri.
+            </p>
+          )}
+          {/* Dopo «Esci», senza «Sei uscito», che ha un genere (DESIGN.md, «Accesso», 19/12/2026). */}
+          {uscita && (
+            <p className="rounded-interno bg-tenue px-4 py-3 text-secondario text-testo-secondario">
+              Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.
             </p>
           )}
           <Form method="post" className="flex flex-col gap-4">
@@ -255,6 +264,7 @@ export default function Entra() {
                 <input type="hidden" name="intento" value="entra" />
                 <label className="flex flex-col gap-2">
                   <span className="text-base font-forte">Codice di 6 cifre</span>
+                  {/* Dopo «Chiedi il codice» il fuoco va qui: il prossimo gesto è scriverlo (DESIGN.md, «Accesso»). */}
                   <input
                     name="codice"
                     type="text"
@@ -262,6 +272,7 @@ export default function Entra() {
                     autoComplete="one-time-code"
                     maxLength={12}
                     required
+                    autoFocus
                     aria-invalid={errore ? true : undefined}
                     aria-describedby={errore ? "errore-codice" : undefined}
                     className={`${campoDiTesto} tracking-[0.3em] tabular-nums`}
