@@ -30,10 +30,10 @@ Esito dell'analisi del 19/12/2026 (dettagli nella [restituzione](restituzione.md
 - [Gli amministratori di condominio dentro Connetto](issues/01-amministratori-in-connetto.md): scelta D dell'utente (19/12/2026); nel pilota nessun amministratore come utente, idea in PRODUCT.md §5.9; dopo il pilota, con le altre agenzie, uno studio (colloqui con 2–3 amministratori, ricerca su assemblea, dati, privacy e loro programmi) prima di decidere; fatti chiesti al collaboratore in §10.10.
 - [Il regolamento di condominio fra i documenti della casa](issues/02-regolamento-di-condominio.md): scelta B dell'utente (20/12/2026); tipo di documento della casa facoltativo, con la riga «se c'è» fuori dal conteggio dei mancanti; lo carica l'operatore o il proprietario; lo vedono proprietario, inquilino durante la locazione e operatore; verbali fuori; pezzo 12.
 - [Le utenze del condominio](issues/03-utenze-del-condominio.md): scelta B dell'utente (20/12/2026); segno «Del condominio» per utenza, senza intestatario, voltura, recapito né bolletta attesa; frase sulle spese condominiali per l'inquilino, «del condominio» per il proprietario; nome e letture del contatore della casa; specifica del percorso 3, parola nuova in GLOSSARY.md.
+- [La foto del contatore alla consegna delle chiavi e dove si trova](issues/04-foto-e-posto-dei-contatori.md): scelta B dell'utente (20/12/2026); foto facoltativa stretta sul contatore, a casa vuota, accanto alle letture d'ingresso e d'uscita, ed eccezione stretta alle foto interne del 26/10/2026; «Dove si trova» per ogni contatore; percorso 3, pezzi 12 e 17.
 
 ## Ticket aperti
 
-- [La foto del contatore alla consegna delle chiavi e dove si trova](issues/04-foto-e-posto-dei-contatori.md)
 - [Comunicare la registrazione all'amministratore, e il suo recapito nella casa](issues/05-comunicazione-all-amministratore.md)
 
 ## Non ancora specificato (Not yet specified)

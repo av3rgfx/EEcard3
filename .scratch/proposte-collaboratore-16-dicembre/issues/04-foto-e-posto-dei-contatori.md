@@ -1,7 +1,7 @@
 # La foto del contatore alla consegna delle chiavi e dove si trova
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026](../map.md)
 
@@ -31,6 +31,16 @@ Riguarda i punti 5 e 6 della [restituzione](../restituzione.md). Il collaborator
 
 ## Risposta (Answer)
 
-<!-- da scrivere dopo la scelta dell'utente -->
+20/12/2026, **scelta B dell'utente** (raccomandazione dell'agente), in chat. Registrata in PRODUCT.md §10.13, §10.7 e §12 (con la nota sulla riga «Foto della casa» del 26/10/2026) e DESIGN.md (pagina di un'utenza, «Contatore»).
+
+- Accanto a ogni lettura d'ingresso e d'uscita, una **foto facoltativa** scattata dall'operatore, **stretta sul contatore**, alla consegna o alla riconsegna delle chiavi, **a casa vuota**.
+- Per ogni contatore la riga **«Dove si trova»**, scritta una volta e tenuta per le locazioni successive.
+- Foto e posto li vede chi vede la lettura: proprietario, inquilino nelle sue utenze, operatore.
+- **Eccezione stretta e scritta** alla regola delle foto interne del 26/10/2026; la conservazione delle foto va al parere privacy, come le altre.
+- Specifica del percorso 3; pezzo 12 per il tipo di file e pezzo 17 per le letture d'uscita, non costruiti. Nessun pezzo costruito cambia, il pezzo 2 nemmeno.
+
+*Scartate:* A, solo la lettura scritta; D, solo «Dove si trova». C non portata: richiede gli amministratori dentro (ticket 01).
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (il 1° ottobre Sara consegna le chiavi a Luca; gas a 04.512, nel vano contatori al piano terra, chiave in portineria), con il contrasto con la regola delle foto interne del 26/10/2026: A, niente; B, foto facoltativa stretta sul contatore a casa vuota e «Dove si trova»; D, solo «Dove si trova». Risposta dell'utente: «b».
