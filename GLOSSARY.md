@@ -41,8 +41,12 @@ Una casa in affitto che il proprietario ha affidato in gestione all'agenzia, che
 _Da evitare_: casa mediata (la sola mediazione non è gestione), immobile in gestione
 
 **Rapporto con la casa**:
-Il legame di una persona con una casa, come proprietario o come inquilino, con un inizio e una fine. Da qui nasce ciò che la persona vede di quella casa e per quanto tempo.
+Il legame di una persona, o di una società, con una casa, come proprietario o come inquilino, con un inizio e una fine. Da qui nasce ciò che la persona vede di quella casa e per quanto tempo; per una società lo vede il suo rappresentante.
 _Da evitare_: ruolo (è il tipo del rapporto e da solo non dà accesso), permesso
+
+**Rappresentante della società**:
+La persona che agisce per una società proprietaria o inquilina di una casa: firma per lei, entra con il proprio accesso e vede ciò che vedrebbe la società, finché la rappresenta. L'operatore lo controlla su un documento, come la visura camerale. Non è il proprietario né l'inquilino.
+_Da evitare_: delegato (la delega ha oggetto e durata scelti da chi la dà), titolare, intestatario
 
 **Locazione**:
 Il contratto con cui il proprietario affitta una casa a uno o più inquilini, con durata, canone e oneri accessori. Ogni inquilino ha il suo rapporto con la casa per quella locazione; quelle finite restano nello storico.
