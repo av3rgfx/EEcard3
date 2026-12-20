@@ -1,7 +1,7 @@
 # Comunicare la registrazione all'amministratore, e il suo recapito nella casa
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026](../map.md)
 
@@ -33,6 +33,16 @@ Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/20
 
 ## Risposta (Answer)
 
-<!-- da scrivere dopo la scelta dell'utente -->
+20/12/2026, **scelta B dell'utente** (raccomandazione dell'agente), in chat; poi, alla domanda sul posto del recapito, **pezzo 12** (raccomandazione dell'agente). Registrata in PRODUCT.md §10.4, §10.7, §10.10 e §12.
+
+- Lo scadenzario ha una scadenza in più: **«Comunicazione della registrazione all'amministratore»**, entro 60 giorni dalla registrazione. L'operatore la segna fatta, con data e mezzo; il proprietario la vede con chi l'ha fatta e l'esito.
+- La casa ha un **recapito dell'amministratore** facoltativo (nome o studio, telefono, email): lo usa l'operatore per la comunicazione; proprietario e inquilino lo leggono come recapito per le parti comuni (riga nuova di §10.7).
+- **Dove:** pezzo 12, insieme alla scadenza; il pezzo 2 non cambia. Le righe di [docs/PIANO.md](../../../docs/PIANO.md) non si toccano da qui: si aggiornano nella revisione del pezzo 12.
+- **Fatto da chiedere al collaboratore** (§10.10): se ƎE fa già la comunicazione, e come.
+
+*Scartate:* A, niente; B', recapito solo per l'operatore; D, lettera scritta da Connetto; recapito nel pezzo 2. C non portata: richiede gli amministratori dentro (ticket 01).
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (ƎE registra il contratto di Luca il 5 ottobre; comunicazione allo Studio Bassi entro il 4 dicembre; «Per le parti comuni: Studio Bassi, 051 …»), con l'avviso che il recapito tocca il terreno del pezzo 2: A, niente; B, scadenza e recapito per tutti; B', recapito solo per l'operatore; D, come B con la lettera scritta da Connetto. Risposta dell'utente: «b».
+- 20/12/2026, domanda a parte prima di registrare: recapito nel pezzo 12, con la scadenza (consigliato: il pezzo 2 non cambia), oppure nel pezzo 2, già alla creazione della scheda (cambia un pezzo in costruzione). Risposta dell'utente: «pezzo 12».
