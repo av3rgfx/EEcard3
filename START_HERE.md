@@ -160,8 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo «La casa di una società»
 
-**Prossima sessione.** Il 20/12/2026 è fatta la **2d, fine del pezzo 2** «Attivazione in ufficio»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). Ora viene il pezzo nuovo «La casa di una società», fra il pezzo 2 e il pezzo 3 (decisione dell'utente del 20/12/2026; «Registrazione 25 del collaboratore di ƎE: cosa riprendere», qui sotto). **A cura dell'utente:**
-- prima di questa sessione, leggere il resoconto e unire la proposta della 2d, oppure dire che cosa correggere. Non entra da sola: è l'ultima del pezzo e cambia i controlli;
+**Prossima sessione.** Il 20/12/2026 è fatta la **2d, fine del pezzo 2** «Attivazione in ufficio»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa); la proposta [#130](https://github.com/av3rgfx/EEcard3/pull/130) è unita il 20/12/2026 su richiesta dell'utente. Ora viene il pezzo nuovo «La casa di una società», fra il pezzo 2 e il pezzo 3 (decisione dell'utente del 20/12/2026; «Registrazione 25 del collaboratore di ƎE: cosa riprendere», qui sotto). **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
 - quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
 - quando vuole: decidere le voci di «Ciò che resta fuori dal pezzo 2» che spettano all'utente (STATUS.md), per esempio il numero accanto a «Coda» o la pagina d'ingresso dello spazio di lavoro, che non dice che è per il personale.

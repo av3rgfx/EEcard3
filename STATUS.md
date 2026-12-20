@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (20 dicembre 2026, costruzione: fine del pezzo 2, sessione 2d)
-Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2d». **A che pezzo siamo:** pezzo 2 finito, se l'utente unisce la proposta dopo il resoconto. Il prossimo è la revisione del pezzo «La casa di una società», poi il pezzo 3.
+Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2d». **A che pezzo siamo:** **pezzo 2 finito**: l'utente ha letto il resoconto e ha chiesto di unire la proposta (20/12/2026). Il prossimo è la revisione del pezzo «La casa di una società», poi il pezzo 3.
 
 *Ambiente:* la 2c ([#129](https://github.com/av3rgfx/EEcard3/pull/129)) è nel ramo principale, che è il punto di partenza del ramo della sessione: nessuna unione da fare. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non può esserci ancora, perché oggi è domenica 20/12 e Dependabot parte il lunedì alle 06:00, ora di Roma. L'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12.
 
@@ -62,12 +62,12 @@ Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il 
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 2a, 2b, 2c e 2d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente.
 
-*Proposta:* [av3rgfx/EEcard3#130](https://github.com/av3rgfx/EEcard3/pull/130). **Non entra da sola:** è l'ultima del pezzo, cambia i controlli e tocca il registro e l'ingresso del server (`app/src/entry.server.tsx`). Prima di unirla, guardare:
+*Proposta:* [av3rgfx/EEcard3#130](https://github.com/av3rgfx/EEcard3/pull/130), **unita il 20/12/2026 su richiesta dell'utente**, dopo il resoconto e con i controlli di GitHub verdi. Non entrava da sola: è l'ultima del pezzo, cambia i controlli e tocca il registro e l'ingresso del server (`app/src/entry.server.tsx`). Prima di unirla, guardare:
 - le schermate delle storie;
 - che `/lavoro/case/<una casa>` a 360 px con il testo grande non scorra di lato;
 - che il primo Tab in «Oggi» mostri «Vai al contenuto».
 
-*Prossimo passo:* revisione del pezzo **«La casa di una società»** (messaggio in START_HERE.md). Prima, a cura dell'utente: leggere il resoconto e unire la proposta, oppure dire che cosa correggere.
+*Prossimo passo:* revisione del pezzo **«La casa di una società»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2, sessione 2c)
 Fatta la **sessione 2c del pezzo 2, «Attivazione in ufficio»**: la coda con i numeri, «Oggi» e i suggerimenti dei clienti simulati ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con la scelta dell'agente H e la proposta 7 del [ticket](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). La **storia 1** «Sara inserisce in ufficio l'altra casa di Marta» ora passa per intero nel browser, con il passo 7 «Le voci in coda passano a 1». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2c»; testi e forme dell'agente in DESIGN.md, «Schermate», «Testi e forme dell'agente nella sessione 2c». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2d, fine del pezzo**.
