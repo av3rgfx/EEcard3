@@ -6,8 +6,9 @@ import { decidi, TABELLA, VOCI, type Fonti, type Periodo, type Voce } from "./ta
 // che decide i permessi. Qui la decisione è quella del guardiano (decidi, con le stesse fonti con le date che il
 // guardiano legge dal database); lo controlla tests/cosa-vede.test.ts. Niente database: i rapporti arrivano già letti.
 
-// Un rapporto della persona con una casa; per l'affitto anche la sua locazione e quando finisce.
-export type RapportoDellaPersona = RapportoConLaCasa & { locazioneId: string | null; locazioneAl: string | null };
+// Un rapporto della persona con una casa; per l'affitto anche la sua locazione e quando finisce. «attivaDal»: da quando
+// la casa è attiva, vuoto se non lo è ancora (PRODUCT.md §10.7, «Casa non ancora attiva»).
+export type RapportoDellaPersona = RapportoConLaCasa & { locazioneId: string | null; locazioneAl: string | null; attivaDal: string | null };
 
 export type VoceVista = { voce: Voce; come: string; solaLettura: boolean; finoAl: string | null };
 export type RigaDellaCarta = {
@@ -21,8 +22,8 @@ export type RigaDellaCarta = {
 };
 export type Carta = { oggi: string; case: RigaDellaCarta[]; suoi: VoceVista[] };
 
-const nessuna: Fonti = { stessaAgenzia: false, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false };
-const periodo = (r: { dal: string; al: string | null }): Periodo => ({ dal: r.dal, al: r.al });
+const nessuna: Fonti = { stessaAgenzia: false, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: false };
+const periodo = (r: { dal: string | null; al: string | null }): Periodo => ({ dal: r.dal, al: r.al });
 
 function riga(rapporto: RapportoDellaPersona, fontiCasa: Fonti, fontiLocazione: Fonti, oggi: string): RigaDellaCarta {
   const vede: VoceVista[] = [];
@@ -45,11 +46,13 @@ export function cosaVedeLaPersona(rapporti: readonly RapportoDellaPersona[], ogg
     const proprieta = diQuesta.filter((r) => r.tipo === "proprieta");
     const affitti = diQuesta.filter((r) => r.tipo === "inquilino");
     // Nella casa l'inquilino conta in qualsiasi sua locazione; nella locazione solo in quella.
-    const fontiCasa: Fonti = { ...nessuna, proprieta: proprieta.map(periodo), inquilino: affitti.map(periodo) };
+    const prima = diQuesta[0];
+    const casaAttiva = prima?.attivaDal != null && prima.attivaDal <= oggi;
+    const fontiCasa: Fonti = { ...nessuna, casaAttiva, proprieta: proprieta.map(periodo), inquilino: affitti.map(periodo) };
     const primaProprieta = [...proprieta].sort((a, b) => (b.al ?? "9999").localeCompare(a.al ?? "9999"))[0];
     if (primaProprieta) {
       // Il proprietario vede le voci di una locazione per la sua proprietà: quelle della locazione in corso.
-      righe.push(riga(primaProprieta, fontiCasa, { ...nessuna, proprieta: proprieta.map(periodo) }, oggi));
+      righe.push(riga(primaProprieta, fontiCasa, { ...nessuna, casaAttiva, proprieta: proprieta.map(periodo) }, oggi));
     }
     const locazioni = new Map<string, RapportoDellaPersona[]>();
     for (const a of affitti) locazioni.set(a.locazioneId ?? "", [...(locazioni.get(a.locazioneId ?? "") ?? []), a]);
@@ -59,6 +62,7 @@ export function cosaVedeLaPersona(rapporti: readonly RapportoDellaPersona[], ogg
       const finita = principale.locazioneAl !== null && principale.locazioneAl < oggi;
       const fontiLocazione: Fonti = {
         ...nessuna,
+        casaAttiva,
         proprieta: proprieta.map(periodo),
         inquilino: nellaLocazione.map(periodo),
         locazioneFinita: finita,
@@ -70,7 +74,11 @@ export function cosaVedeLaPersona(rapporti: readonly RapportoDellaPersona[], ogg
     const permesso = decidi(voce, { ...nessuna, laPersona: true }, oggi);
     return permesso ? [{ voce, come: permesso.come, solaLettura: permesso.solaLettura, finoAl: permesso.finoAl }] : [];
   });
-  return { oggi, case: righe.sort((a, b) => a.indirizzo.localeCompare(b.indirizzo) || a.rapporto.dal.localeCompare(b.rapporto.dal)), suoi };
+  return {
+    oggi,
+    case: righe.sort((a, b) => a.indirizzo.localeCompare(b.indirizzo) || (a.rapporto.dal ?? "").localeCompare(b.rapporto.dal ?? "")),
+    suoi,
+  };
 }
 
 // --- Le parole della carta. Le frasi della tabella (§10.7) dette della persona, senza il suo genere.
@@ -83,6 +91,10 @@ function inParole(v: { voce: Voce; come?: string }, nome: string): string {
       return "l'APE";
     case "verbale-e-luogo-del-pagamento":
       return come === "sì" ? "il verbale di consegna e il luogo del pagamento" : "il suo verbale di consegna e il luogo del pagamento";
+    case "regolamento-di-condominio":
+      return "il regolamento di condominio";
+    case "recapito-dell-amministratore":
+      return "il recapito dell'amministratore di condominio";
     case "planimetria-e-visura":
       return "la planimetria e la visura catastale";
     case "incarico-di-gestione":
@@ -128,11 +140,19 @@ export function frasiDiCosaVede(carta: Carta, nome: string) {
   };
   const case_: FrasiDellaRiga[] = carta.case.map((r) => {
     const quando = carta.oggi;
-    const ancoraNo = r.vede.length === 0 && r.rapporto.dal > quando;
+    const nonAttiva = r.rapporto.attivaDal === null || r.rapporto.attivaDal > quando;
+    const dal = r.rapporto.dal;
+    const ancoraNo = r.vede.length === 0 && dal !== null && dal > quando;
     return {
       casaId: r.casaId,
       titolo: `${r.indirizzo} · ${rapportoSenzaIndirizzo(r.rapporto, quando)}`,
-      vede: ancoraNo ? `La vedrà dal ${data(r.rapporto.dal)}.` : r.vede.length === 0 ? "Non vede più niente di questa casa." : vede(r.vede),
+      vede: nonAttiva
+        ? "La vedrà dall'attivazione."
+        : ancoraNo
+          ? `La vedrà dal ${data(dal)}.`
+          : r.vede.length === 0
+            ? "Non vede più niente di questa casa."
+            : vede(r.vede),
       nonVede: r.vede.length === 0 || r.nonVede.length === 0 ? null : `Non vede: ${elenco(r.nonVede.map((v) => inParole(v, nome)))}.`,
     };
   });

@@ -78,6 +78,13 @@
       "when": 1797720290228,
       "tag": "0010_parole_di_ricerca",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797729495552,
+      "tag": "0011_casa_e_locazione",
+      "breakpoints": true
     }
   ]
 }

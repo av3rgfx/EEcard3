@@ -2,7 +2,8 @@ import { data, Link, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { lavoro } from "../guardiano/guardiano.server.ts";
 import { apertiDiRecente, cerca, svuotaRecenti } from "../lavoro/persone.server.ts";
-import { Telaio } from "../lavoro/telaio.tsx";
+import { nuovaCasaDallaRicerca } from "../lavoro/ricerca.ts";
+import { NuovaCasa, Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-cerca";
 
 // La ricerca dell'operatore (DESIGN.md, «Richieste del collaboratore di ƎE», «Ricerca dell'operatore» e «Schermate»).
@@ -50,9 +51,15 @@ export default function Cerca() {
       <h1 className="text-titolo">{trovati ? `Risultati per «${trovati.scritto}»` : "Aperti di recente"}</h1>
       {trovati ? (
         <>
-          {trovati.persone.length + trovati.case.length === 0 && (
-            <p className="text-base text-testo-secondario">Nessun risultato per «{trovati.scritto}».</p>
-          )}
+          {trovati.persone.length + trovati.case.length === 0 &&
+            (nuovaCasaDallaRicerca(trovati) ? (
+              <p className="flex flex-wrap items-center gap-x-2 text-base text-testo-secondario">
+                <span>Nessuna casa per «{trovati.scritto}».</span>
+                <NuovaCasa />
+              </p>
+            ) : (
+              <p className="text-base text-testo-secondario">Nessun risultato per «{trovati.scritto}».</p>
+            ))}
           {trovati.persone.length > 0 && (
             <section aria-labelledby="persone" className="flex flex-col gap-2">
               <h2 id="persone" className="text-sezione">
@@ -84,8 +91,11 @@ export default function Cerca() {
               </h2>
               <ul className="flex flex-col gap-2">
                 {trovati.case.map((c) => (
-                  <li key={c.id} className={riga}>
-                    <span className="font-forte">{c.indirizzo}</span> <span className="text-secondario text-testo-secondario">{c.chi}</span>
+                  <li key={c.id}>
+                    <Link to={`/lavoro/case/${c.id}`} className={riga}>
+                      <span className="font-forte text-rame underline underline-offset-4">{c.indirizzo}</span>{" "}
+                      <span className="text-secondario text-testo-secondario">{c.chi}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -94,18 +104,25 @@ export default function Cerca() {
           )}
         </>
       ) : recenti.length === 0 ? (
-        <p className="text-base text-testo-secondario">Le persone che apri compaiono qui.</p>
+        <p className="text-base text-testo-secondario">Le persone e le case che apri compaiono qui.</p>
       ) : (
         <>
           <ul className="flex flex-col gap-2">
-            {recenti.map((p) => (
-              <li key={p.id}>
-                <Link to={`/lavoro/persone/${p.id}`} className={riga}>
-                  <span className="font-forte text-rame underline underline-offset-4">
-                    {p.nome} {p.cognome}
-                  </span>{" "}
-                  <span className="text-secondario text-testo-secondario">{p.riga}</span>
-                </Link>
+            {recenti.map((r) => (
+              <li key={r.id}>
+                {r.tipo === "persona" ? (
+                  <Link to={`/lavoro/persone/${r.id}`} className={riga}>
+                    <span className="font-forte text-rame underline underline-offset-4">
+                      {r.nome} {r.cognome}
+                    </span>{" "}
+                    <span className="text-secondario text-testo-secondario">{r.riga}</span>
+                  </Link>
+                ) : (
+                  <Link to={`/lavoro/case/${r.id}`} className={riga}>
+                    <span className="font-forte text-rame underline underline-offset-4">{r.indirizzo}</span>{" "}
+                    <span className="text-secondario text-testo-secondario">{r.chi}</span>
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

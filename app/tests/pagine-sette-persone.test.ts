@@ -18,6 +18,8 @@ const ORIGINE = "http://localhost:5173";
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
 const ID_CHE_NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
+// Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
+const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 
 type Esito = "pagina" | "entra" | "entra al lavoro" | "non trovata" | "altrove";
 const P = "pagina" as const;
@@ -66,12 +68,19 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // Le pagine dello spazio di lavoro del pezzo 2: nessun cliente ne apre una (sessione 2a).
   "/lavoro/coda": [["/lavoro/coda", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
   "/lavoro/case": [["/lavoro/case", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/case/:casa": [
+    [`/lavoro/case/${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/case/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+    ["/lavoro/case/1%20or%201=1", [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+  ],
   "/lavoro/cerca": [
     ["/lavoro/cerca", [EL, EL, EL, EL, EL, EL, EL, P, P]],
   ],
   "/lavoro/persone": [["/lavoro/persone", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
   "/lavoro/persone/:persona": [
     [`/lavoro/persone/${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/persone/${ID_SENZA_ACCOUNT}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
   ],
   "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P]]],
@@ -80,6 +89,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
 type Modulo = {
   loader?: (argomenti: { request: Request; params: Record<string, string>; context: unknown }) => unknown;
   action?: (argomenti: { request: Request; params: Record<string, string>; context: unknown }) => unknown;
+  headers?: unknown;
 };
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
@@ -169,6 +179,10 @@ beforeAll(async () => {
     [ID_PAOLA],
   );
   // Le pagine usano il collegamento unico del server (src/servizi.server.ts): qui, verso il database di questa prova.
+  await prova.pool.query("insert into persona (id, agenzia_id, nome, cognome) select $1, agenzia_id, 'Chiara', 'Monti' from casa where id = $2", [
+    ID_SENZA_ACCOUNT,
+    ID_TIGLI,
+  ]);
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -210,6 +224,16 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       ).esito;
     }
     expect(visti).toEqual(voluti);
+  });
+
+  // Revisione della 2b: React Router manda le intestazioni del loader solo se la pagina ha la funzione «headers». Senza,
+  // la scheda della casa con nomi e canone restava nella cache del browser del banco, anche dopo «Esci».
+  test("le pagine di lavoro con nomi e dati delle persone non restano nella cache del browser", () => {
+    for (const percorso of ["/lavoro/cerca", "/lavoro/case", "/lavoro/case/:casa", "/lavoro/persone/:persona"]) {
+      const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
+      const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
+      expect(date.get("cache-control"), percorso).toBe("no-store");
+    }
   });
 
   test("ognuno vede nell'elenco «Cosa vedi» solo le case con cui ha un rapporto", async () => {
@@ -283,6 +307,39 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     expect(esito).toBe(atteso);
     const nome = await prova.pool.query<{ nome: string }>("select nome || ' ' || cognome as nome from persona where id = $1", [MARTA]);
     expect([nome.rows[0]?.nome, await fatti()]).toEqual(["Marta Ferri", prima]);
+  });
+
+  // La scheda della casa (sessione 2b): chi non la apre non aggiunge persone e non cambia la locazione.
+  const rapporti = async () =>
+    Number(
+      (
+        await prova.pool.query<{ n: string }>(
+          "select (select count(*) from proprieta) + (select count(*) from inquilino) + (select count(*) from persona) as n",
+        )
+      ).rows[0]?.n,
+    );
+  const canoni = async () => (await prova.pool.query<{ c: string }>("select string_agg(coalesce(canone::text, '-'), ',' order by id) as c from locazione")).rows[0]?.c;
+  test.each([
+    ["Giorgio, cliente di un'altra casa", "proprietario di un'altra casa" as const, "entra al lavoro" as const],
+    ["Marta, proprietaria della casa", "proprietario" as const, "entra al lavoro" as const],
+    ["nessuno", "nessuno" as const, "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, "non trovata" as const],
+  ])("%s non aggiunge persone a Via dei Tigli 14 e non ne cambia la locazione", async (_chi, chi, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della scheda della casa");
+    const prima = { rapporti: await rapporti(), canoni: await canoni() };
+    const moduliInviati: Record<string, string>[] = [
+      { intento: "scegli", ruolo: "proprietario", persona: ID_SENZA_ACCOUNT },
+      { intento: "nuova", ruolo: "inquilino", id: crypto.randomUUID(), nome: "Altra", cognome: "Persona", altra: "1" },
+      { intento: "locazione", canone: "1", decorrenza: "2020-01-01" },
+    ];
+    for (const modulo of moduliInviati) {
+      const { esito } = await esitoDi(() =>
+        action({ request: richiesta(`/lavoro/case/${ID_TIGLI}`, chi, modulo), params: { casa: ID_TIGLI }, context: {} }),
+      );
+      expect(esito, modulo.intento).toBe(atteso);
+    }
+    expect({ rapporti: await rapporti(), canoni: await canoni() }).toEqual(prima);
   });
 
   test("un cliente non cerca fra le persone e non svuota gli «Aperti di recente» di chi lavora", async () => {

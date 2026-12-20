@@ -121,6 +121,9 @@ export type Scheda = {
   personaId: string;
   nome: string;
   cognome: string;
+  // Una persona creata in ufficio non ha ancora l'account: nasce al banco, con email o cellulare verificati (scelta
+  // dell'agente D del pezzo 2). La sua pagina si apre lo stesso, senza le azioni dell'accesso.
+  conAccount: boolean;
   forma: Forma | null;
   // La riga «chi è e dove» sotto il nome e i rapporti con le case, per le case della persona e per «Cosa vede».
   riga: string;
@@ -135,7 +138,7 @@ export type Scheda = {
   modifiche: Fatto[];
 };
 
-// Una richiesta sola per la persona, il suo account, le sue case e «Modifiche»: la pagina della persona ha anche da
+// Una richiesta sola per la persona, il suo account se c'è, le sue case e «Modifiche»: la pagina della persona ha anche da
 // segnarla fra gli aperti di recente, e resta nel suo tetto (prova/tetti-velocita.json). I cambi in corso servono solo
 // al foglio del cambio: senza il foglio aperto non si leggono.
 const modificheInJson = (voci: string[]) => sql`(
@@ -169,13 +172,14 @@ export async function schedaDiAccesso(
       modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
     })
     .from(persona)
-    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
+    .leftJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
     .leftJoin(limiteDiAccesso, eq(limiteDiAccesso.accountId, account.id))
     .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")));
   if (!chi) return null;
+  const { accountId } = chi;
   const modifiche: Fatto[] = chi.modifiche.map((f) => ({ ...f, il: new Date(f.il) }));
 
-  const cambi = !conICambi
+  const cambi = !conICambi || !accountId
     ? []
     : (
         await db
@@ -183,7 +187,7 @@ export async function schedaDiAccesso(
           .from(cambioDiRecapito)
           .where(
             and(
-              eq(cambioDiRecapito.accountId, chi.accountId),
+              eq(cambioDiRecapito.accountId, accountId),
               gt(cambioDiRecapito.scadeIl, sql`now()`),
               lt(cambioDiRecapito.tentativi, TENTATIVI_DEL_CAMBIO),
             ),
@@ -212,10 +216,11 @@ export async function schedaDiAccesso(
     nome: chi.nome,
     cognome: chi.cognome,
     forma: chi.forma,
+    conAccount: accountId !== null,
     riga: chiEDove(chi.rapporti, oggi),
     rapporti: chi.rapporti,
     ultimoAccesso: chi.ultimoAccesso,
-    email: emailVera(chi.email),
+    email: chi.email === null ? null : emailVera(chi.email),
     cellulare: chi.cellulare,
     stato,
     passkey: chi.passkey,

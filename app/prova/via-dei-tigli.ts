@@ -168,8 +168,9 @@ export async function caricaViaDeiTigli(db: Database) {
   await db.transaction(async (tx) => {
     await tx.insert(agenzia).values({ id: ID_AGENZIA, nome: "ƎE" });
     await tx.insert(casa).values([
-      { id: ID_TIGLI, agenziaId: ID_AGENZIA, via: "Via dei Tigli", civico: "14", interno: "3", comune: "Bologna" },
-      { id: ID_SAN_VITALE, agenziaId: ID_AGENZIA, via: "Via San Vitale", civico: "31", comune: "Bologna" },
+      // Le case dell'ambiente sono già attive (ARCHITECTURE.md, «Esiti della sessione 2b»), dal primo giorno di Connetto.
+      { id: ID_TIGLI, agenziaId: ID_AGENZIA, via: "Via dei Tigli", civico: "14", interno: "3", comune: "Bologna", attivaDal: "2016-03-01" },
+      { id: ID_SAN_VITALE, agenziaId: ID_AGENZIA, via: "Via San Vitale", civico: "31", comune: "Bologna", attivaDal: "2020-06-15" },
     ]);
     await tx.insert(persona).values(
       PERSONE.filter((p) => p.tipo !== "operatore").map((p) => ({
@@ -185,18 +186,18 @@ export async function caricaViaDeiTigli(db: Database) {
     // Ogni persona ha il suo account per entrare, con email e cellulare verificati al banco.
     await tx.insert(account).values(PERSONE.map(accountDi));
     await tx.insert(proprieta).values([
-      { casaId: ID_TIGLI, personaId: idDi("proprietario"), dal: "2016-03-01" },
-      { casaId: ID_TIGLI, personaId: idDi("coproprietario"), dal: "2016-03-01" },
-      { casaId: ID_SAN_VITALE, personaId: idDi("proprietario di un'altra casa"), dal: "2020-06-15" },
+      { casaId: ID_TIGLI, personaId: idDi("proprietario"), agenziaId: ID_AGENZIA, dal: "2016-03-01" },
+      { casaId: ID_TIGLI, personaId: idDi("coproprietario"), agenziaId: ID_AGENZIA, dal: "2016-03-01" },
+      { casaId: ID_SAN_VITALE, personaId: idDi("proprietario di un'altra casa"), agenziaId: ID_AGENZIA, dal: "2020-06-15" },
     ]);
     await tx.insert(locazione).values([
-      { id: ID_LOCAZIONE_FINITA, casaId: ID_TIGLI, dal: "2019-02-01", al: "2023-12-31" },
-      { id: ID_LOCAZIONE_IN_CORSO, casaId: ID_TIGLI, dal: "2024-02-01" },
+      { id: ID_LOCAZIONE_FINITA, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
+      { id: ID_LOCAZIONE_IN_CORSO, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2024-02-01" },
     ]);
     await tx.insert(inquilino).values([
-      { locazioneId: ID_LOCAZIONE_FINITA, personaId: idDi("ex inquilino"), dal: "2019-02-01", al: "2023-12-31" },
-      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("inquilino"), dal: "2024-02-01" },
-      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("coinquilino"), dal: "2025-09-01" },
+      { locazioneId: ID_LOCAZIONE_FINITA, personaId: idDi("ex inquilino"), agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
+      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("inquilino"), agenziaId: ID_AGENZIA, dal: "2024-02-01" },
+      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("coinquilino"), agenziaId: ID_AGENZIA, dal: "2025-09-01" },
     ]);
   });
 }

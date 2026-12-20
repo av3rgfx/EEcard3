@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useLocation } from "react-router";
 import { Icona, type NomeIcona } from "./icone.tsx";
-import { daCercare, paroleScritte, pezziTrovati, type PersonaInElenco, type Ricerca } from "./ricerca.ts";
+import { daCercare, nuovaCasaDallaRicerca, paroleScritte, pezziTrovati, type ApertoDiRecente, type CasaTrovata, type PersonaInElenco, type Ricerca } from "./ricerca.ts";
 
 // Il telaio dello spazio di lavoro (DESIGN.md, «Direzione del percorso 1», «Organizzazione», e «Spazio dell'operatore»,
 // «Larghezze»): sotto gli 860 px un'intestazione con il nome e le iniziali, la ricerca che resta in cima mentre si scorre,
@@ -147,7 +147,7 @@ function Marchio() {
 // «Registri»); nessun indirizzo nuovo nella cronologia, nessun testo salvato, e la pagina sotto non si ricarica.
 // Senza JavaScript lo stesso modulo fa lo stesso invio. Toccandola, «Aperti di recente», presi dal server per l'account
 // di lavoro, con «Svuota».
-type DallaRicerca = ({ scritto: string } & Ricerca) | { recenti: PersonaInElenco[] };
+type DallaRicerca = ({ scritto: string } & Ricerca) | { recenti: ApertoDiRecente[] };
 const ATTESA = 150;
 // Un invio a /lavoro/cerca che non ricarica i dati della pagina sotto: la ricerca e «Svuota» non la cambiano.
 const INVIO = { method: "post", action: "/lavoro/cerca", defaultShouldRevalidate: false } as const;
@@ -336,23 +336,57 @@ function RigaDellaPersona({ persona, parole }: { persona: PersonaInElenco; parol
   );
 }
 
+// Una casa trovata o aperta di recente: porta alla sua scheda (sessione 2b).
+function RigaDellaCasa({ casa, parole }: { casa: CasaTrovata; parole: string[] }) {
+  return (
+    <li>
+      <Link to={`/lavoro/case/${casa.id}`} className="flex min-h-11 items-center gap-3 rounded-interno px-3 py-2 hover:bg-tenue">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-base font-forte break-words">
+            <Evidenziato testo={casa.indirizzo} parole={parole} />
+          </span>{" "}
+          <span className="text-secondario break-words text-testo-secondario">{casa.chi}</span>
+        </span>
+        <Icona nome="avanti" className="size-4 text-testo-secondario" />
+      </Link>
+    </li>
+  );
+}
+
+// In fondo alla ricerca senza risultati: «Nessuna casa per «pratello 12». Nuova casa» (DESIGN.md, «Attivazione», «come
+// nasce una casa»; nuovaCasaDallaRicerca dice quando). Il testo scritto non passa alla pagina: l'indirizzo si scrive nel
+// primo passo.
+export function NuovaCasa() {
+  return (
+    <Link to="/lavoro/case?foglio=nuova" className="inline-flex min-h-11 items-center font-forte text-rame underline underline-offset-4">
+      Nuova casa
+    </Link>
+  );
+}
+
 const quante = (n: number, una: string, tante: string) => `${String(n)} ${n === 1 ? una : tante}`;
 
 function Risultati({ dati, cercando }: { dati: DallaRicerca | undefined; cercando: boolean }) {
   const trovati = dati && "scritto" in dati ? dati : null;
   const parole = trovati ? paroleScritte(trovati.scritto) : [];
+  const nuova = trovati !== null && nuovaCasaDallaRicerca(trovati);
   let stato = cercando && !trovati ? "Cerco…" : "";
   if (trovati) {
     stato =
-      trovati.persone.length + trovati.case.length === 0
-        ? `Nessun risultato per «${trovati.scritto}».`
-        : `${quante(trovati.persone.length, "persona", "persone")} e ${quante(trovati.case.length, "casa", "case")}`;
+      trovati.persone.length + trovati.case.length > 0
+        ? `${quante(trovati.persone.length, "persona", "persone")} e ${quante(trovati.case.length, "casa", "case")}`
+        : nuova
+          ? `Nessuna casa per «${trovati.scritto}».`
+          : `Nessun risultato per «${trovati.scritto}».`;
   }
   return (
     <section aria-label="Risultati della ricerca" className="flex flex-col gap-4">
-      <p role="status" className="text-secondario text-testo-secondario">
-        {stato}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <p role="status" className="text-secondario text-testo-secondario">
+          {stato}
+        </p>
+        {nuova && <NuovaCasa />}
+      </div>
       {trovati && trovati.persone.length > 0 && (
         <div className="flex flex-col gap-1">
           <p id="risultati-persone" className="text-occhiello uppercase tracking-wide text-testo-secondario">
@@ -375,12 +409,7 @@ function Risultati({ dati, cercando }: { dati: DallaRicerca | undefined; cercand
           </p>
           <ul aria-labelledby="risultati-case" className="flex flex-col">
             {trovati.case.map((c) => (
-              <li key={c.id} className="flex flex-col px-3 py-2">
-                <span className="text-base font-forte break-words">
-                  <Evidenziato testo={c.indirizzo} parole={parole} />
-                </span>{" "}
-                <span className="text-secondario break-words text-testo-secondario">{c.chi}</span>
-              </li>
+              <RigaDellaCasa key={c.id} casa={c} parole={parole} />
             ))}
           </ul>
           {trovati.altreCase && <p className="px-3 text-secondario text-testo-secondario">Scrivi anche l&apos;interno per trovare meno case.</p>}
@@ -404,12 +433,12 @@ function Recenti({ dati, svuota }: { dati: DallaRicerca | undefined; svuota: () 
           </button>
         )}
       </div>
-      {recenti && recenti.length === 0 && <p className="text-base text-testo-secondario">Le persone che apri compaiono qui.</p>}
+      {recenti && recenti.length === 0 && <p className="text-base text-testo-secondario">Le persone e le case che apri compaiono qui.</p>}
       {recenti && recenti.length > 0 && (
         <ul className="flex flex-col">
-          {recenti.map((p) => (
-            <RigaDellaPersona key={p.id} persona={p} parole={[]} />
-          ))}
+          {recenti.map((r) =>
+            r.tipo === "persona" ? <RigaDellaPersona key={r.id} persona={r} parole={[]} /> : <RigaDellaCasa key={r.id} casa={r} parole={[]} />,
+          )}
         </ul>
       )}
       <p className="text-secondario text-testo-secondario">Scrivi un nome, un indirizzo, un&apos;email o un cellulare.</p>

@@ -8,6 +8,9 @@
 // - ex inquilino: un rapporto d'inquilino finito, per 5 anni dalla fine, solo nella sua locazione;
 // - la persona stessa: i suoi dati;
 // - operatore: un account di lavoro dell'agenzia della radice (casa o persona).
+// Una casa non ancora attiva la vede solo l'operatore (PRODUCT.md §10.7, «Casa non ancora attiva», 19/12/2026): i
+// rapporti dei clienti con quella casa contano dal giorno dell'attivazione, anche per chi ha già un'altra casa. È la riga
+// «proprietario o inquilino di una casa non ancora attiva: niente», che vale per tutte le voci della casa.
 // Una locazione finita, per i clienti, si legge e basta. Le sfumature della tabella che dipendono dalla singola cosa
 // («quelle che lo riguardano», «le sue» contestazioni) si applicano quando le cose esistono, nei pezzi che le creano.
 
@@ -18,6 +21,8 @@ export const VOCI = [
   "contratto",
   "ape",
   "verbale-e-luogo-del-pagamento",
+  "regolamento-di-condominio",
+  "recapito-dell-amministratore",
   "planimetria-e-visura",
   "incarico-di-gestione",
   "adesione-e-documento",
@@ -64,6 +69,20 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
     contenitore: "locazione",
     vede: { proprietario: "sì", inquilino: "il verbale suo", ...OPERATORE },
   },
+  // Righe aggiunte a §10.7 dall'utente il 20/12/2026 (nota del collaboratore di ƎE del 16/12/2026); si costruiscono nel
+  // pezzo 12. «Durante la sua locazione»: l'inquilino di oggi, come per l'APE; l'ex inquilino no.
+  "regolamento-di-condominio": {
+    titolo: "Regolamento di condominio",
+    riga: "Regolamento di condominio (dal 20/12/2026)",
+    contenitore: "casa",
+    vede: { proprietario: "sì", inquilino: "sì, durante la sua locazione", ...OPERATORE },
+  },
+  "recapito-dell-amministratore": {
+    titolo: "Recapito dell'amministratore di condominio",
+    riga: "Recapito dell'amministratore di condominio (dal 20/12/2026)",
+    contenitore: "casa",
+    vede: { proprietario: "sì", inquilino: "sì, durante la sua locazione", ...OPERATORE },
+  },
   "planimetria-e-visura": {
     titolo: "Planimetria, visura catastale",
     riga: "Planimetria, visura catastale, incarico di gestione",
@@ -108,7 +127,7 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
   },
   "dati-per-le-utenze": {
     titolo: "Dati per le utenze (dati catastali, POD, PDR, letture)",
-    riga: "Dati per le utenze (dati catastali, POD, PDR, letture; percorso 3)",
+    riga: "Dati per le utenze (dati catastali, POD, PDR, letture con la foto e posto dei contatori dal 20/12/2026; percorso 3)",
     contenitore: "casa",
     vede: { proprietario: "sì", inquilino: "sì, nelle sue utenze", ...OPERATORE },
   },
@@ -136,7 +155,8 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
 };
 
 // Un periodo di un rapporto, dal giorno al giorno compresi; «al» vuoto vuol dire che dura ancora. Date «AAAA-MM-GG».
-export type Periodo = { dal: string; al: string | null };
+// «dal» vuoto: la data è ancora «da inserire» (la casa in preparazione) e il rapporto non dà niente.
+export type Periodo = { dal: string | null; al: string | null };
 
 // Le fonti di accesso di chi chiede, sul contenitore chiesto, lette dal database con le loro date.
 export type Fonti = {
@@ -149,6 +169,8 @@ export type Fonti = {
   inquilino: Periodo[];
   // Il contenitore è una locazione finita prima di oggi.
   locazioneFinita: boolean;
+  // La casa del contenitore (o della locazione) è attiva oggi. Per la persona non conta.
+  casaAttiva: boolean;
 };
 
 export type Permesso = {
@@ -163,7 +185,7 @@ export type Permesso = {
 
 export const ANNI_DELL_EX_INQUILINO = 5;
 
-const vale = (p: Periodo, oggi: string) => p.dal <= oggi && (p.al === null || oggi <= p.al);
+const vale = (p: Periodo, oggi: string) => p.dal !== null && p.dal <= oggi && (p.al === null || oggi <= p.al);
 
 // Lo stesso giorno, anni dopo; dal 29 febbraio, se l'anno non ce l'ha, il 28.
 export function anniDopo(giorno: string, anni: number) {
@@ -181,12 +203,13 @@ export function rapportiDi(fonti: Fonti, contenitore: Contenitore, oggi: string)
     if (fonti.laPersona) rapporti.push({ rapporto: "la-persona", finoAl: null });
     return rapporti;
   }
+  if (!fonti.casaAttiva) return rapporti;
   if (fonti.proprieta.some((p) => vale(p, oggi))) rapporti.push({ rapporto: "proprietario", finoAl: null });
   if (fonti.inquilino.some((p) => vale(p, oggi))) rapporti.push({ rapporto: "inquilino", finoAl: null });
   // L'ex inquilino solo nella sua locazione: della casa non vede più niente.
   if (contenitore === "locazione") {
     const fini = fonti.inquilino
-      .flatMap((p) => (p.al !== null && p.al < oggi ? [anniDopo(p.al, ANNI_DELL_EX_INQUILINO)] : []))
+      .flatMap((p) => (p.dal !== null && p.al !== null && p.al < oggi ? [anniDopo(p.al, ANNI_DELL_EX_INQUILINO)] : []))
       .filter((fino) => oggi <= fino)
       .sort();
     const ultimo = fini.at(-1);

@@ -24,7 +24,10 @@ beforeAll(async () => {
   prova = await databaseVuoto();
   await applicaMigrazioni(prova.db);
   await caricaViaDeiTigli(prova.db);
-  await prova.pool.query("insert into locazione (id, casa_id, dal) values ($1, $2, '2027-03-01')", [ID_LOCAZIONE_SAN_VITALE, ID_SAN_VITALE]);
+  await prova.pool.query("insert into locazione (id, casa_id, agenzia_id, dal) select $1, id, agenzia_id, '2027-03-01' from casa where id = $2", [
+    ID_LOCAZIONE_SAN_VITALE,
+    ID_SAN_VITALE,
+  ]);
   const { rows } = await prova.pool.query<{ accountId: string; agenziaId: string }>(
     `select a.id as "accountId", l.agenzia_id as "agenziaId" from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
     [ID_SARA],
@@ -83,5 +86,30 @@ describe("«Cosa vede» uguale alla tabella del guardiano", () => {
     expect(casa?.titolo).toBe("Via dei Tigli 14, int. 3, Bologna · in affitto");
     expect(casa?.vede).toMatch(/^Vede: .*il suo contratto.*i suoi canoni/);
     expect(casa?.nonVede).toBe("Non vede: la planimetria e la visura catastale, l'incarico di gestione, le consegne e i riepiloghi.");
+  });
+});
+
+// PRODUCT.md §10.7, «Casa non ancora attiva» (19/12/2026) e DESIGN.md, «Al banco»: per una casa non ancora attiva la carta
+// dice «la vedrà dall'attivazione», senza «Vede» né «Non vede», anche per chi ha già un'altra casa (Marta).
+describe("una casa non ancora attiva in «Cosa vede»", () => {
+  test("Marta: Via dei Tigli 14 come prima, Via del Pratello 12 «la vedrà dall'attivazione»", async () => {
+    const marta = PERSONE.find((p) => p.tipo === "proprietario");
+    if (!marta) throw new Error("manca Marta");
+    await prova.pool.query(
+      `insert into casa (id, agenzia_id, via, civico, interno, comune)
+         select '00000000-0000-4000-8000-0000000001a1', agenzia_id, 'Via del Pratello', '12', '2', 'Bologna' from persona where id = $1;
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal)
+         select '00000000-0000-4000-8000-0000000001a1', id, agenzia_id, '2026-12-15' from persona where id = $1`.replaceAll("$1", `'${marta.id}'`),
+    );
+    const scheda = await schedaDiAccesso(prova.db, sara, marta.id, { oggi: OGGI });
+    if (!scheda) throw new Error("nessuna scheda per Marta");
+    const carta = cosaVedeLaPersona(scheda.rapporti, OGGI);
+    // Nessuna voce, non solo la frase: è la stessa tabella che decide cosa può aprire.
+    expect(carta.case.filter((r) => r.casaId === "00000000-0000-4000-8000-0000000001a1").map((r) => r.vede)).toEqual([[]]);
+    const frasi = frasiDiCosaVede(carta, "Marta");
+    const pratello = frasi.case.find((c) => c.titolo.startsWith("Via del Pratello 12, int. 2, Bologna"));
+    expect(pratello).toMatchObject({ vede: "La vedrà dall'attivazione.", nonVede: null });
+    const tigli = frasi.case.find((c) => c.titolo.startsWith("Via dei Tigli 14"));
+    expect(tigli?.vede).toMatch(/^Vede: /);
   });
 });

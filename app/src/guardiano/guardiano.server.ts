@@ -56,7 +56,9 @@ export async function lavoro(richiesta: Request, { uso = true } = {}): Promise<{
 }
 
 // --- Le fonti di chi chiede su un contenitore, lette con una richiesta sola, e la decisione.
-type Righe = { agenzia_id: string; proprieta: Periodo[] | null; inquilino: Periodo[] | null; finita: boolean | null };
+type Righe = { agenzia_id: string; proprieta: Periodo[] | null; inquilino: Periodo[] | null; finita: boolean | null; attiva: boolean | null };
+// La casa è attiva oggi (PRODUCT.md §10.7, «Casa non ancora attiva»).
+const attivaOggi = (oggi: string) => sql`(c.attiva_dal is not null and c.attiva_dal <= ${oggi}::date)`;
 
 async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: string): Promise<Fonti | null> {
   const personaId = chi.tipo === "cliente" ? chi.personaId : null;
@@ -64,7 +66,7 @@ async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: st
   let richiesta: SQL;
   switch (TABELLA[voce].contenitore) {
     case "persona":
-      richiesta = sql`select agenzia_id, null as proprieta, null as inquilino, null as finita from persona where id = ${id}`;
+      richiesta = sql`select agenzia_id, null as proprieta, null as inquilino, null as finita, null as attiva from persona where id = ${id}`;
       break;
     // L'incarico di gestione arriva con il pezzo 3: fino ad allora è quello della casa, e si chiede con la casa.
     case "casa":
@@ -72,14 +74,14 @@ async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: st
       richiesta = sql`select c.agenzia_id,
           ${periodi(sql`proprieta r where r.casa_id = c.id and r.persona_id = ${personaId}`)} as proprieta,
           ${periodi(sql`inquilino r join locazione l on l.id = r.locazione_id where l.casa_id = c.id and r.persona_id = ${personaId}`)} as inquilino,
-          null as finita
+          null as finita, ${attivaOggi(oggi)} as attiva
         from casa c where c.id = ${id}`;
       break;
     case "locazione":
       richiesta = sql`select c.agenzia_id,
           ${periodi(sql`proprieta r where r.casa_id = c.id and r.persona_id = ${personaId}`)} as proprieta,
           ${periodi(sql`inquilino r where r.locazione_id = l.id and r.persona_id = ${personaId}`)} as inquilino,
-          (l.al is not null and l.al < ${oggi}::date) as finita
+          (l.al is not null and l.al < ${oggi}::date) as finita, ${attivaOggi(oggi)} as attiva
         from locazione l join casa c on c.id = l.casa_id where l.id = ${id}`;
       break;
   }
@@ -91,6 +93,7 @@ async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: st
     proprieta: riga.proprieta ?? [],
     inquilino: riga.inquilino ?? [],
     locazioneFinita: riga.finita === true,
+    casaAttiva: riga.attiva === true,
   };
 }
 
@@ -127,13 +130,14 @@ const vociDi = (...contenitori: string[]) => VOCI.filter((v) => contenitori.incl
 type Indirizzo = { via: string; civico: string; interno: string | null; comune: string };
 export const indirizzo = (c: Indirizzo) => `${c.via} ${c.civico}${c.interno ? `, interno ${c.interno}` : ""}, ${c.comune}`;
 
-export type Rapportino = { rapporto: Rapporto; dal: string; al: string | null; finoAl: string | null };
+export type Rapportino = { rapporto: Rapporto; dal: string | null; al: string | null; finoAl: string | null };
 export type CasaVista = { id: string; indirizzo: string; rapporti: Rapportino[] };
 
 // I rapporti di oggi di un cliente con una casa, uno per periodo: proprietario dalla proprietà; inquilino o ex inquilino
 // dalla sua locazione.
 function rapportiDelCliente(proprieta: Periodo[], inquilino: Periodo[], oggi: string): Rapportino[] {
-  const nessuna: Fonti = { stessaAgenzia: false, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false };
+  // Chiamata solo per le case attive oggi (cosaVedeIlCliente e casaDaVicino le scelgono così).
+  const nessuna: Fonti = { stessaAgenzia: false, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: true };
   return [
     ...proprieta.flatMap((p) => rapportiDi({ ...nessuna, proprieta: [p] }, "casa", oggi).map((r) => ({ ...r, dal: p.dal, al: p.al }))),
     ...inquilino.flatMap((p) => rapportiDi({ ...nessuna, inquilino: [p] }, "locazione", oggi).map((r) => ({ ...r, dal: p.dal, al: p.al }))),
@@ -143,13 +147,13 @@ function rapportiDelCliente(proprieta: Periodo[], inquilino: Periodo[], oggi: st
 // Le case con cui il cliente ha un rapporto che oggi gli dà qualcosa, e i suoi dati.
 export async function cosaVedeIlCliente(db: Database, chi: ChiCliente, oggi = oggiARoma()) {
   const righe = (
-    await db.execute<Indirizzo & { id: string; fonte: "proprieta" | "inquilino"; dal: string; al: string | null }>(sql`
+    await db.execute<Indirizzo & { id: string; fonte: "proprieta" | "inquilino"; dal: string | null; al: string | null }>(sql`
       select c.id, c.via, c.civico, c.interno, c.comune, 'proprieta' as fonte, r.dal::text, r.al::text
-      from proprieta r join casa c on c.id = r.casa_id where r.persona_id = ${chi.personaId}
+      from proprieta r join casa c on c.id = r.casa_id where r.persona_id = ${chi.personaId} and ${attivaOggi(oggi)}
       union all
       select c.id, c.via, c.civico, c.interno, c.comune, 'inquilino' as fonte, r.dal::text, r.al::text
       from inquilino r join locazione l on l.id = r.locazione_id join casa c on c.id = l.casa_id
-      where r.persona_id = ${chi.personaId}
+      where r.persona_id = ${chi.personaId} and ${attivaOggi(oggi)}
       order by via, civico, id, dal`)
   ).rows;
   const case_ = new Map<string, CasaVista>();
@@ -161,17 +165,18 @@ export async function cosaVedeIlCliente(db: Database, chi: ChiCliente, oggi = og
     casa.rapporti.push(...trovati);
     case_.set(riga.id, casa);
   }
-  const suoi: Fonti = { stessaAgenzia: false, laPersona: true, proprieta: [], inquilino: [], locazioneFinita: false };
+  const suoi: Fonti = { stessaAgenzia: false, laPersona: true, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: false };
   return { case: [...case_.values()], suoi: risposte(vociDi("persona"), suoi, oggi) };
 }
 
-export type LocazioneVista = { id: string; dal: string; al: string | null; risposte: Risposta[] };
+export type LocazioneVista = { id: string; dal: string | null; al: string | null; risposte: Risposta[] };
 export type CasaDaVicino = CasaVista & { dellaCasa: Risposta[]; locazioni: LocazioneVista[] };
 
 type RigaDellaCasa = Indirizzo & {
   id: string;
+  attiva: boolean;
   proprieta: Periodo[] | null;
-  locazioni: { id: string; dal: string; al: string | null; inquilino: Periodo[] | null }[] | null;
+  locazioni: { id: string; dal: string | null; al: string | null; inquilino: Periodo[] | null }[] | null;
 };
 
 // Una casa da vicino: per ogni voce della casa, dell'incarico e di ogni locazione, la risposta del guardiano. Null se il
@@ -186,7 +191,8 @@ export async function casaDaVicino(db: Database, chi: ChiCliente, casaId: string
         (select json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al,
             'inquilino', (select json_agg(json_build_object('dal', r.dal, 'al', r.al)) from inquilino r
               where r.locazione_id = l.id and r.persona_id = ${chi.personaId})) order by l.dal desc)
-          from locazione l where l.casa_id = c.id) as locazioni
+          from locazione l where l.casa_id = c.id) as locazioni,
+        ${attivaOggi(oggi)} as attiva
       from casa c where c.id = ${casaId}`)
   ).rows;
   if (!riga) return null;
@@ -198,6 +204,7 @@ export async function casaDaVicino(db: Database, chi: ChiCliente, casaId: string
     proprieta,
     inquilino: locazioni.flatMap((l) => l.inquilino ?? []),
     locazioneFinita: false,
+    casaAttiva: riga.attiva,
   };
   const dellaCasa = risposte(vociDi("casa", "incarico"), fontiDellaCasa, oggi);
   const viste = locazioni.flatMap((l) => {
@@ -207,6 +214,7 @@ export async function casaDaVicino(db: Database, chi: ChiCliente, casaId: string
       proprieta,
       inquilino: l.inquilino ?? [],
       locazioneFinita: l.al !== null && l.al < oggi,
+      casaAttiva: riga.attiva,
     };
     const qui = risposte(vociDi("locazione"), fonti, oggi);
     // Delle locazioni che non vede, nemmeno le date.
@@ -219,7 +227,7 @@ export async function casaDaVicino(db: Database, chi: ChiCliente, casaId: string
 
 // Quello che vede l'operatore, in tutte le case e per tutte le persone della sua agenzia.
 export function cosaVedeLOperatore(oggi = oggiARoma()) {
-  const fonti: Fonti = { stessaAgenzia: true, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false };
+  const fonti: Fonti = { stessaAgenzia: true, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: false };
   return VOCI.map((voce) => ({
     voce,
     titolo: TABELLA[voce].titolo,

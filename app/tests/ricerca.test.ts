@@ -3,6 +3,7 @@ import { caricaViaDeiTigli, ID_LOCAZIONE_FINITA, ID_TIGLI, PERSONE, type Tipo } 
 import { entrateFermeDaSole, schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { apertiDiRecente, cerca, modificaLaPersona, segnaAperta, svuotaRecenti } from "../src/lavoro/persone.server";
+import { nuovaCasaDallaRicerca } from "../src/lavoro/ricerca";
 import { databaseVuoto } from "./aiuto";
 
 // La ricerca dell'operatore (DESIGN.md, «Richieste del collaboratore di ƎE», «Ricerca dell'operatore» e «Schermate»;
@@ -59,7 +60,7 @@ beforeAll(async () => {
      insert into account (tipo, persona_id, email, email_verificata) values
        ('cliente', '${ID_MARCO_SAN_FELICE}', 'm.rinaldi@esempio.it', true),
        ('cliente', '${ID_MARCO_SENZA_CASA}', 'marco.r@esempio.it', true);
-     insert into proprieta (casa_id, persona_id, dal) values ('${ID_SAN_FELICE}', '${ID_MARCO_SAN_FELICE}', '2021-04-01');
+     insert into proprieta (casa_id, persona_id, agenzia_id, dal) select '${ID_SAN_FELICE}', '${ID_MARCO_SAN_FELICE}', agenzia_id, '2021-04-01' from casa where id = '${ID_SAN_FELICE}';
      -- Una persona con l'accento, per la ricerca senza accenti.
      insert into persona (agenzia_id, nome, cognome) select agenzia_id, 'Niccolò', 'Pàstori' from persona where id = '${MARCO}';`,
   );
@@ -199,14 +200,17 @@ describe("ricerca per nome, indirizzo, email e cellulare (scelta A)", () => {
   });
 
   test("un rapporto con la casa di un'altra agenzia non porta qui né il suo indirizzo né i suoi nomi", async () => {
-    // Il database non lo vieta ancora (sessione 2b): Marta legata a una casa dell'altra agenzia, e una persona
-    // dell'altra agenzia proprietaria in Via dei Tigli 14.
+    // Dalla sessione 2b il database lo vieta (tests/casa.test.ts); qui lo si forza con i controlli delle chiavi spenti,
+    // per provare la seconda difesa: Marta legata a una casa dell'altra agenzia, e una persona dell'altra agenzia
+    // proprietaria in Via dei Tigli 14.
     await prova.pool.query(
       `insert into casa (id, agenzia_id, via, civico, comune) values ('00000000-0000-4000-8000-0000000001f1', '${ID_ALTRA_AGENZIA}', 'Via Lontana', '3', 'Modena');
        insert into persona (id, agenzia_id, nome, cognome) values ('00000000-0000-4000-8000-0000000003f1', '${ID_ALTRA_AGENZIA}', 'Bruno', 'Esterni');
-       insert into proprieta (casa_id, persona_id, dal) values
-         ('00000000-0000-4000-8000-0000000001f1', '${MARTA}', '2020-01-01'),
-         ('${ID_TIGLI}', '00000000-0000-4000-8000-0000000003f1', '2020-01-01');`,
+       set session_replication_role = replica;
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal) values
+         ('00000000-0000-4000-8000-0000000001f1', '${MARTA}', '${ID_ALTRA_AGENZIA}', '2020-01-01'),
+         ('${ID_TIGLI}', '00000000-0000-4000-8000-0000000003f1', '${ID_ALTRA_AGENZIA}', '2020-01-01');
+       set session_replication_role = origin;`,
     );
     try {
       expect(await persone("ferri")).toEqual(["Marta Ferri · possiede Via dei Tigli 14, int. 3, Bologna"]);
@@ -252,8 +256,24 @@ describe("ricerca per nome, indirizzo, email e cellulare (scelta A)", () => {
   });
 });
 
+// «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email o un cellulare
+// (DESIGN.md, «Attivazione», «come nasce una casa»; revisione della 2b).
+describe("«Nuova casa» in fondo alla ricerca", () => {
+  const nessuno = { persone: [], altrePersone: false, case: [], altreCase: false };
+  const marta = { id: "x", nome: "Marta", cognome: "Ferri", riga: "possiede Via dei Tigli 14, int. 3" };
+  test("senza risultati per un indirizzo o un nome sì", () => {
+    expect(nuovaCasaDallaRicerca({ scritto: "pratello 12", ...nessuno })).toBe(true);
+  });
+  test("con una persona trovata, o per un'email o un cellulare, no", () => {
+    expect(nuovaCasaDallaRicerca({ scritto: "ferri", ...nessuno, persone: [marta] })).toBe(false);
+    expect(nuovaCasaDallaRicerca({ scritto: "nessuno@esempio.it", ...nessuno })).toBe(false);
+    expect(nuovaCasaDallaRicerca({ scritto: "347 123 4567", ...nessuno })).toBe(false);
+  });
+});
+
 describe("«Aperti di recente»", () => {
-  const nomi = async (chi: Operatore) => (await apertiDiRecente(prova.db, chi, OGGI)).map((p) => `${p.nome} ${p.cognome} · ${p.riga}`);
+  const nomi = async (chi: Operatore) =>
+    (await apertiDiRecente(prova.db, chi, OGGI)).map((p) => (p.tipo === "persona" ? `${p.nome} ${p.cognome} · ${p.riga}` : p.indirizzo));
 
   test("le persone aperte con il proprio account, dalla più recente, con la riga «chi è e dove»", async () => {
     await segnaAperta(prova.db, sara, MARTA);

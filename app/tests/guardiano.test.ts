@@ -12,7 +12,7 @@ import {
   type Tipo,
 } from "../prova/via-dei-tigli";
 import { applicaMigrazioni } from "../src/db.server";
-import { permesso, type Chi } from "../src/guardiano/guardiano.server";
+import { casaDaVicino, cosaVedeIlCliente, permesso, type Chi } from "../src/guardiano/guardiano.server";
 import { TABELLA, VOCI, type Voce } from "../src/guardiano/tabella";
 import { databaseVuoto } from "./aiuto";
 
@@ -98,6 +98,9 @@ const TABELLA_DELLE_SETTE: [Voce, string, string, Atteso[]][] = [
   // La locazione finita: i proprietari tengono la storia in sola lettura, Marco il suo contratto per 5 anni.
   ["contratto", "locazione finita", ID_LOCAZIONE_FINITA, [L, L, N, N, L, N, S, N]],
   ["ape", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
+  // Righe aggiunte a §10.7 dall'utente il 20/12/2026: l'inquilino durante la sua locazione, Marco non più.
+  ["regolamento-di-condominio", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
+  ["recapito-dell-amministratore", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
   ["verbale-e-luogo-del-pagamento", "locazione in corso", ID_LOCAZIONE_IN_CORSO, [S, S, S, S, N, N, S, N]],
   ["verbale-e-luogo-del-pagamento", "locazione finita", ID_LOCAZIONE_FINITA, [L, L, N, N, N, N, S, N]],
   ["planimetria-e-visura", "Via dei Tigli 14", ID_TIGLI, [S, S, N, N, N, N, S, N]],
@@ -203,5 +206,74 @@ describe("identificativi che non portano a niente", () => {
       expect(await permesso(prova.db, await chiDi(colonna), { voce: "ape", id }, OGGI)).toBeNull();
       expect(await permesso(prova.db, await chiDi(colonna), { voce: "canone", id }, OGGI)).toBeNull();
     }
+  });
+});
+
+// PRODUCT.md §10.7, «Casa non ancora attiva» (19/12/2026): finché la casa non è attiva la vede solo l'operatore;
+// proprietari e inquilini la vedono dal giorno dell'attivazione, anche chi è già cliente per un'altra casa. Riga nuova
+// della tabella del guardiano: «proprietario (o inquilino) di una casa non ancora attiva: niente».
+describe("una casa non ancora attiva la vede solo ƎE", () => {
+  const ID_PRATELLO = "00000000-0000-4000-8000-0000000001a1";
+  const ID_LOCAZIONE_PRATELLO = "00000000-0000-4000-8000-0000000002a1";
+  const MESE_DOPO = "2027-03-01";
+  const DOVE: [Voce, string][] = VOCI.flatMap((voce): [Voce, string][] => {
+    const contenitore = TABELLA[voce].contenitore;
+    if (contenitore === "persona") return [];
+    return [[voce, contenitore === "locazione" ? ID_LOCAZIONE_PRATELLO : ID_PRATELLO]];
+  });
+  const vedeQualcosa = async (tipo: Tipo, giorno: string) => {
+    const chi = await chiDi(tipo);
+    const viste = await Promise.all(DOVE.map(([voce, id]) => permesso(prova.db, chi, { voce, id }, giorno)));
+    return viste.some((p) => p !== null);
+  };
+
+  beforeAll(async () => {
+    // Via del Pratello 12, l'altra casa di Marta, con Luca (già inquilino in Via dei Tigli 14) come inquilino da febbraio.
+    await prova.pool.query(
+      `insert into casa (id, agenzia_id, via, civico, interno, comune) values ($1, $2, 'Via del Pratello', '12', '2', 'Bologna');
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $3, $2, '2027-01-11');
+       insert into locazione (id, casa_id, agenzia_id, dal) values ($4, $1, $2, '2027-02-01');
+       insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($4, $5, $2, '2027-02-01');`.replace(/\$(\d)/g, (_, n: string) =>
+        ["", `'${ID_PRATELLO}'`, `'${ID_AGENZIA}'`, `'${MARTA}'`, `'${ID_LOCAZIONE_PRATELLO}'`, `'${LUCA}'`][Number(n)] ?? ""),
+    );
+  });
+
+  test("Marta, già proprietaria di Via dei Tigli 14, e Luca, già inquilino lì, non vedono niente: né prima né dopo l'inizio dei rapporti", async () => {
+    for (const giorno of ["2027-01-11", MESE_DOPO]) {
+      expect(await vedeQualcosa("proprietario", giorno), giorno).toBe(false);
+      expect(await vedeQualcosa("inquilino", giorno), giorno).toBe(false);
+    }
+    // Via dei Tigli 14 la vedono come prima.
+    expect(comeVede(await permesso(prova.db, await chiDi("proprietario"), { voce: "ape", id: ID_TIGLI }, MESE_DOPO))).toBe("sì");
+  });
+
+  test("ƎE la vede tutta; l'operatrice di un'altra agenzia no", async () => {
+    for (const [voce, id] of DOVE) {
+      const atteso = TABELLA[voce].mai?.includes("operatore") ? N : S;
+      expect(comeVede(await permesso(prova.db, await chiDi("operatore"), { voce, id }, OGGI)), voce).toBe(atteso);
+      expect(await permesso(prova.db, await chiDi("operatrice di un'altra agenzia"), { voce, id }, OGGI)).toBeNull();
+    }
+  });
+
+  test("dal giorno dell'attivazione la vedono secondo la tabella, non il giorno prima", async () => {
+    await prova.pool.query("update casa set attiva_dal = '2027-02-15' where id = $1", [ID_PRATELLO]);
+    try {
+      expect(await vedeQualcosa("proprietario", "2027-02-14")).toBe(false);
+      expect(comeVede(await permesso(prova.db, await chiDi("proprietario"), { voce: "planimetria-e-visura", id: ID_PRATELLO }, "2027-02-15"))).toBe(S);
+      expect(comeVede(await permesso(prova.db, await chiDi("inquilino"), { voce: "canone", id: ID_LOCAZIONE_PRATELLO }, "2027-02-15"))).toBe(S);
+      expect(comeVede(await permesso(prova.db, await chiDi("inquilino"), { voce: "planimetria-e-visura", id: ID_PRATELLO }, "2027-02-15"))).toBe(N);
+    } finally {
+      await prova.pool.query("update casa set attiva_dal = null where id = $1", [ID_PRATELLO]);
+    }
+  });
+
+  test("nelle pagine dei clienti: Marta trova solo Via dei Tigli 14, e la casa nuova non si apre", async () => {
+    const marta = await chiDi("proprietario");
+    if (marta.tipo !== "cliente") throw new Error("Marta è una cliente");
+    expect((await cosaVedeIlCliente(prova.db, marta, MESE_DOPO)).case.map((c) => c.indirizzo)).toEqual(["Via dei Tigli 14, interno 3, Bologna"]);
+    expect(await casaDaVicino(prova.db, marta, ID_PRATELLO, MESE_DOPO)).toBeNull();
+    const luca = await chiDi("inquilino");
+    if (luca.tipo !== "cliente") throw new Error("Luca è un cliente");
+    expect((await cosaVedeIlCliente(prova.db, luca, MESE_DOPO)).case.map((c) => c.indirizzo)).toEqual(["Via dei Tigli 14, interno 3, Bologna"]);
   });
 });

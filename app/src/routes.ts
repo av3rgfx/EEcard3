@@ -16,6 +16,7 @@ export default [
   route("lavoro/cosa-vedi", "routes/lavoro-cosa-vedi.tsx"),
   route("lavoro/coda", "routes/lavoro-coda.tsx"),
   route("lavoro/case", "routes/lavoro-case.tsx"),
+  route("lavoro/case/:casa", "routes/lavoro-casa.tsx"),
   route("lavoro/cerca", "routes/lavoro-cerca.tsx"),
   route("lavoro/persone", "routes/lavoro-persone.tsx"),
   route("lavoro/persone/:persona", "routes/lavoro-persona.tsx"),

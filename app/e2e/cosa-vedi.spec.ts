@@ -33,7 +33,8 @@ test("Marco, ex inquilino: il suo contratto e le ricevute in sola lettura, della
   await senzaErroriDiAccessibilita(page);
   await page.getByRole("link", { name: /Via dei Tigli 14/ }).click();
   const casa = page.getByRole("region", { name: "La casa" });
-  await expect(casa.getByRole("definition")).toHaveText(Array(5).fill("No"));
+  // Le voci della casa e dell'incarico di §10.7: 7 dal 20/12/2026, con regolamento e recapito dell'amministratore.
+  await expect(casa.getByRole("definition")).toHaveText(Array(7).fill("No"));
   const affitto = page.getByRole("region", { name: /^Affitto dal 1 febbraio 2019 al 31 dicembre 2023$/ });
   await expect(affitto.getByText("Il tuo contratto, in sola lettura fino al 31 dicembre 2028")).toBeVisible();
   await expect(affitto.getByText("Le tue ricevute, in sola lettura fino al 31 dicembre 2028")).toBeVisible();

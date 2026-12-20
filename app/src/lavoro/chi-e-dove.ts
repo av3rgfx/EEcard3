@@ -8,7 +8,9 @@
 // «e altre 2» conta le altre case dello stesso tempo (oggi e più avanti, oppure solo quelle di prima).
 
 export type Indirizzo = { via: string; civico: string; interno: string | null; comune: string };
-export type RapportoConLaCasa = Indirizzo & { casaId: string; tipo: "proprieta" | "inquilino"; dal: string; al: string | null };
+// «dal» vuoto: l'ingresso è ancora «da inserire» (la casa in preparazione, sessione 2b); conta come un rapporto che
+// comincerà.
+export type RapportoConLaCasa = Indirizzo & { casaId: string; tipo: "proprieta" | "inquilino"; dal: string | null; al: string | null };
 
 export const indirizzoBreve = (c: Indirizzo) => `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}, ${c.comune}`;
 
@@ -16,8 +18,9 @@ export const indirizzoBreve = (c: Indirizzo) => `${c.via} ${c.civico}${c.interno
 export const data = (giorno: string) => giorno.split("-").reverse().join("/");
 
 type Tempo = "oggi" | "dopo" | "prima";
-const tempo = (r: { dal: string; al: string | null }, oggi: string): Tempo =>
-  r.dal > oggi ? "dopo" : r.al !== null && r.al < oggi ? "prima" : "oggi";
+const tempo = (r: { dal: string | null; al: string | null }, oggi: string): Tempo =>
+  r.dal === null || r.dal > oggi ? "dopo" : r.al !== null && r.al < oggi ? "prima" : "oggi";
+const dalGiorno = (dal: string | null) => (dal === null ? ", ingresso da inserire" : ` dal ${data(dal)}`);
 
 // La frase di un rapporto, senza le altre case.
 export function rapportoInParole(r: RapportoConLaCasa, oggi: string): string {
@@ -25,18 +28,18 @@ export function rapportoInParole(r: RapportoConLaCasa, oggi: string): string {
   const quando = tempo(r, oggi);
   if (r.tipo === "proprieta") {
     if (quando === "oggi") return `possiede ${dove}`;
-    return quando === "dopo" ? `proprietà dal ${data(r.dal)} · ${dove}` : `proprietà fino al ${data(r.al ?? r.dal)} · ${dove}`;
+    return quando === "dopo" ? `proprietà${dalGiorno(r.dal)} · ${dove}` : `proprietà fino al ${data(r.al ?? r.dal ?? "")} · ${dove}`;
   }
   if (quando === "oggi") return `in affitto · ${dove}`;
-  return quando === "dopo" ? `in affitto dal ${data(r.dal)} · ${dove}` : `in affitto fino al ${data(r.al ?? r.dal)} · ${dove}`;
+  return quando === "dopo" ? `in affitto${dalGiorno(r.dal)} · ${dove}` : `in affitto fino al ${data(r.al ?? r.dal ?? "")} · ${dove}`;
 }
 
 // Lo stesso rapporto visto dalla casa, senza l'indirizzo: «in affitto fino al 31/12/2023», «proprietà».
-export function rapportoSenzaIndirizzo(r: { tipo: RapportoConLaCasa["tipo"]; dal: string; al: string | null }, oggi: string): string {
+export function rapportoSenzaIndirizzo(r: { tipo: RapportoConLaCasa["tipo"]; dal: string | null; al: string | null }, oggi: string): string {
   const quando = tempo(r, oggi);
   const parola = r.tipo === "proprieta" ? "proprietà" : "in affitto";
   if (quando === "oggi") return parola;
-  return quando === "dopo" ? `${parola} dal ${data(r.dal)}` : `${parola} fino al ${data(r.al ?? r.dal)}`;
+  return quando === "dopo" ? `${parola}${dalGiorno(r.dal)}` : `${parola} fino al ${data(r.al ?? r.dal ?? "")}`;
 }
 
 const ORDINE: Record<Tempo, number> = { oggi: 0, dopo: 1, prima: 2 };
@@ -49,7 +52,7 @@ export function inOrdine<R extends RapportoConLaCasa>(rapporti: readonly R[], og
       ORDINE[tempo(a, oggi)] - ORDINE[tempo(b, oggi)] ||
       // Oggi la proprietà prima dell'affitto; più avanti il più vicino; di prima il più recente.
       (tempo(a, oggi) === "oggi" ? (a.tipo === b.tipo ? 0 : a.tipo === "proprieta" ? -1 : 1) : 0) ||
-      (tempo(a, oggi) === "dopo" ? a.dal.localeCompare(b.dal) : 0) ||
+      (tempo(a, oggi) === "dopo" ? (a.dal ?? "9999").localeCompare(b.dal ?? "9999") : 0) ||
       (b.al ?? "").localeCompare(a.al ?? "") ||
       a.casaId.localeCompare(b.casaId),
   );

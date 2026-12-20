@@ -1,6 +1,7 @@
 # Controlli a ogni modifica proposta (ARCHITECTURE.md, «Verifica operativa»).
 # Sulle proposte di soli documenti i controlli non girano: «Esito dei controlli» passa da solo,
-# così la protezione del ramo non resta in attesa. Il controllo obbligatorio è solo «Esito dei controlli».
+# così la protezione del ramo non resta in attesa. PRODUCT.md conta come codice (decisione dell'utente del 20/12/2026):
+# la tabella di §10.7 deve restare uguale a quella del guardiano (app/tests/guardiano.test.ts). Il controllo obbligatorio è solo «Esito dei controlli».
 name: Controlli
 
 on:
@@ -45,7 +46,7 @@ jobs:
           fi
           # --no-renames: un file spostato fuori da app/ conta anche con il nome vecchio.
           printf '%s\n' "$elenco"
-          if printf '%s\n' "$elenco" | grep -qE '^(app/|\.github/)'; then
+          if printf '%s\n' "$elenco" | grep -qE '^(app/|\.github/|PRODUCT\.md$)'; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
           else
             echo "codice=false" >> "$GITHUB_OUTPUT"

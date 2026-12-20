@@ -35,8 +35,10 @@ export type DatiGrandi = {
   fatti: Riga<typeof fatto>[];
   cambi: Riga<typeof cambioDiRecapito>[];
   proprieta: (Riga<typeof proprieta> & { al: string | null })[];
-  locazioni: (Riga<typeof locazione> & { al: string | null })[];
-  inquilini: (Riga<typeof inquilino> & { al: string | null })[];
+  // Nei dati grandi ogni locazione e ogni inquilino ha la sua data: le date «da inserire» sono solo della casa in
+  // preparazione (sessione 2b).
+  locazioni: (Riga<typeof locazione> & { dal: string; al: string | null })[];
+  inquilini: (Riga<typeof inquilino> & { dal: string; al: string | null })[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -126,16 +128,18 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   };
 
   const proprietariDaRiusare: string[] = [];
+  // Nessuna casa doppia, come vuole il database dalla sessione 2b (casa_indirizzo_unico): un indirizzo già uscito si
+  // ritira, con lo stesso generatore, così il seme dà sempre le stesse case.
+  const indirizzi = new Set<string>();
   for (let n = 0; n < quanteCase; n += 1) {
     const casaId = c.id();
-    dati.case.push({
-      id: casaId,
-      agenziaId,
-      via: c.uno(VIE),
-      civico: String(c.intero(1, 120)),
-      interno: c.numero() < 0.8 ? String(c.intero(1, 12)) : null,
-      comune: c.uno(COMUNI),
-    });
+    let indirizzo: { via: string; civico: string; interno: string | null; comune: string };
+    do {
+      indirizzo = { via: c.uno(VIE), civico: String(c.intero(1, 120)), interno: c.numero() < 0.8 ? String(c.intero(1, 12)) : null, comune: c.uno(COMUNI) };
+    } while (indirizzi.has(JSON.stringify(indirizzo)));
+    indirizzi.add(JSON.stringify(indirizzo));
+    // Tutte seguite da Connetto dal primo giorno dei 5 anni: attive (ARCHITECTURE.md, «Esiti della sessione 2b»).
+    dati.case.push({ id: casaId, agenziaId, ...indirizzo, attivaDal: data(inizio) });
 
     // Proprietari: uno o due; qualcuno possiede già un'altra casa; qualche casa è venduta nei 5 anni.
     const riusa = proprietariDaRiusare.length > 0 && c.numero() < 0.03;
@@ -143,10 +147,10 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     const acquisto = data(c.intero(giorno("2000-01-01"), inizio));
     const vendita = c.numero() < 0.07 ? c.intero(inizio + 30, oggi - 30) : null;
     for (const personaId of primi) {
-      dati.proprieta.push({ id: c.id(), casaId, personaId, dal: acquisto, al: vendita ? data(vendita - 1) : null });
+      dati.proprieta.push({ id: c.id(), casaId, personaId, agenziaId, dal: acquisto, al: vendita ? data(vendita - 1) : null });
     }
     if (vendita) {
-      dati.proprieta.push({ id: c.id(), casaId, personaId: nuovaPersona(), dal: data(vendita), al: null });
+      dati.proprieta.push({ id: c.id(), casaId, personaId: nuovaPersona(), agenziaId, dal: data(vendita), al: null });
     } else if (!riusa) proprietariDaRiusare.push(...primi);
 
     // Locazioni una dopo l'altra, con qualche settimana vuota fra due; l'ultima di solito è in corso.
@@ -155,13 +159,13 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
       const fine = dal + c.intero(720, 2920); // da 2 a 8 anni (contratti 4+4 e 3+2)
       const locazioneId = c.id();
       const al = fine >= oggi ? null : fine;
-      dati.locazioni.push({ id: locazioneId, casaId, dal: data(dal), al: al === null ? null : data(al) });
+      dati.locazioni.push({ id: locazioneId, casaId, agenziaId, dal: data(dal), al: al === null ? null : data(al) });
       const secondo = c.numero() < 0.25;
-      dati.inquilini.push({ id: c.id(), locazioneId, personaId: nuovaPersona(), dal: data(dal), al: al === null ? null : data(al) });
+      dati.inquilini.push({ id: c.id(), locazioneId, personaId: nuovaPersona(), agenziaId, dal: data(dal), al: al === null ? null : data(al) });
       if (secondo) {
         const ultimo = Math.min(al ?? oggi, oggi);
         const entra = c.numero() < 0.7 ? dal : c.intero(dal, ultimo);
-        dati.inquilini.push({ id: c.id(), locazioneId, personaId: nuovaPersona(), dal: data(entra), al: al === null ? null : data(al) });
+        dati.inquilini.push({ id: c.id(), locazioneId, personaId: nuovaPersona(), agenziaId, dal: data(entra), al: al === null ? null : data(al) });
       }
       if (al === null) break;
       dal = al + c.intero(15, 90);

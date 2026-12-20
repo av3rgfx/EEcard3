@@ -1,0 +1,848 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  type ShouldRevalidateFunctionArgs,
+  useActionData,
+  useFetcher,
+  useLoaderData,
+  useNavigate,
+  useNavigation,
+} from "react-router";
+import { stessaOrigine } from "../accesso/sessione.server.ts";
+import {
+  AnnullaNelFoglio,
+  campoDiTesto,
+  Conferma,
+  filaDelFoglio,
+  Foglio,
+  principaleNelFoglio,
+  Riquadro,
+  secondarioNelFoglio,
+} from "../componenti.tsx";
+import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { giorno } from "../guardiano/parole.ts";
+import {
+  aggiungiAllaCasa,
+  aggiungiPersonaNuova,
+  salvaLocazione,
+  schedaDellaCasa,
+  type ErroreDelCampo,
+  type Omonimo,
+  type Ruolo,
+  type SchedaDellaCasa,
+} from "../lavoro/case.server.ts";
+import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
+import { Icona } from "../lavoro/icone.tsx";
+import { euro } from "../lavoro/importi.ts";
+import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco } from "../lavoro/persone.server.ts";
+import { daCercare } from "../lavoro/ricerca.ts";
+import { Telaio } from "../lavoro/telaio.tsx";
+import type { Route } from "./+types/lavoro-casa";
+
+// La scheda della casa per l'operatore (DESIGN.md, «Spazio dell'operatore», «Attivazione», con «come nasce una casa»
+// del 19/12/2026): in cima il riquadro con il disegno generico (scelta I) e, finché non è attiva, «I clienti la vedono
+// dall'attivazione.» (PRODUCT.md §10.7); «Per attivarla mancano 2 cose» con il pulsante per «Al banco», che fino al
+// pezzo 3 è la pagina della prima proprietaria (scelta J); persone e rapporti; la locazione in corso in quattro gruppi,
+// con i mancanti in arancio «da inserire». I fogli «Aggiungi un proprietario», «Aggiungi un inquilino» e la locazione
+// si aprono con l'indirizzo (?foglio=…). La ricerca delle persone nel foglio è un invio, mai nell'indirizzo, come la
+// barra in cima (ARCHITECTURE.md, «Registri»). Aprire la scheda la mette fra gli «Aperti di recente». Le regole sono in
+// src/lavoro/case.server.ts: qui solo la forma.
+
+const FOGLI = ["proprietario", "inquilino", "locazione"] as const;
+type NomeDelFoglio = (typeof FOGLI)[number];
+const eRuolo = (valore: string): valore is Ruolo => valore === "proprietario" || valore === "inquilino";
+const NIENTE_CACHE = { "Cache-Control": "no-store" };
+// Senza questa funzione React Router non manda le intestazioni del loader e dell'azione (revisione della 2b).
+export const headers = () => NIENTE_CACHE;
+// Un modulo della scheda ha meno di 20 campi più due per persona: più di così non è un modulo di questa pagina.
+const CAMPI_MASSIMI = 100;
+
+export function meta({ loaderData: caricato }: Route.MetaArgs) {
+  // Senza i dati (la pagina «non trovata») il titolo resta generico.
+  const indirizzo = (caricato as typeof caricato | undefined)?.scheda.indirizzo;
+  return [{ title: indirizzo ? `${indirizzo} · Connetto` : "Casa · Connetto" }];
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const { chi, accesso } = await lavoro(request);
+  const oggi = oggiARoma();
+  const scheda = await schedaDellaCasa(accesso.db, chi, params.casa, oggi);
+  if (!scheda) nonTrovata();
+  await segnaAperta(accesso.db, chi, scheda.id, "casa");
+  const q = new URL(request.url).searchParams;
+  const chiesto = q.get("foglio") ?? "";
+  // Persone e locazione di una casa attiva non si cambiano ancora da qui (ARCHITECTURE.md, «Esiti della sessione 2b»).
+  const foglio = !scheda.attiva && (FOGLI as readonly string[]).includes(chiesto) ? (chiesto as NomeDelFoglio) : null;
+
+  let conferma: string | null = null;
+  const fatto = q.get("fatto");
+  const persona = [...scheda.proprietari, ...scheda.inquilini].find((p) => p.personaId === q.get("persona"));
+  if (fatto === "creata") conferma = "Scheda della casa creata. Ora aggiungi proprietari, inquilini e locazione.";
+  if (fatto === "proprietario" && persona) conferma = `${persona.nome} ${persona.cognome} è fra i proprietari.`;
+  if (fatto === "inquilino" && persona) conferma = `${persona.nome} ${persona.cognome} è fra gli inquilini.`;
+  if (fatto === "locazione") conferma = "Locazione salvata.";
+
+  return data(
+    {
+      operatore: { nome: chi.nome, cognome: chi.cognome },
+      scheda,
+      foglio,
+      conferma,
+      // L'identificativo della persona nuova nasce con il foglio: il secondo invio dello stesso modulo non la raddoppia.
+      nuovoId: foglio === "proprietario" || foglio === "inquilino" ? crypto.randomUUID() : null,
+      limiteDelNome: LUNGHEZZA_DEL_NOME,
+    },
+    { headers: NIENTE_CACHE },
+  );
+}
+
+type Risposta =
+  | { tipo: "ricerca"; scritto: string; persone: PersonaInElenco[]; altre: boolean }
+  | { tipo: "gia-c-e"; ruolo: Ruolo }
+  | { tipo: "nome"; ruolo: Ruolo; manca: "nome" | "cognome"; modulo: { id: string; nome: string; cognome: string } }
+  | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; modulo: { id: string; nome: string; cognome: string } }
+  | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> };
+
+export async function action({ request, params }: Route.ActionArgs) {
+  if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
+  const { chi, accesso } = await lavoro(request);
+  const modulo = await request.formData();
+  if ([...modulo.keys()].length > CAMPI_MASSIMI) throw new Response(null, { status: 413 });
+  const campo = (nome: string) => {
+    const valore = modulo.get(nome);
+    return typeof valore === "string" ? valore : "";
+  };
+  const qui = `/lavoro/case/${encodeURIComponent(params.casa)}`;
+  const risposta = (r: Risposta, status = 200) => data(r, { status, headers: NIENTE_CACHE });
+  const ruolo = campo("ruolo");
+
+  switch (campo("intento")) {
+    case "cerca": {
+      const scritto = campo("q").slice(0, 100);
+      const trovati = await cerca(accesso.db, chi, scritto);
+      return risposta({ tipo: "ricerca", scritto, persone: trovati.persone, altre: trovati.altrePersone });
+    }
+    case "scegli": {
+      if (!eRuolo(ruolo)) throw new Response(null, { status: 400 });
+      const personaId = campo("persona");
+      const esito = await aggiungiAllaCasa(accesso.db, chi, params.casa, { ruolo, personaId });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "casa-attiva") return redirect(qui);
+      if (esito.esito === "gia-c-e") return risposta({ tipo: "gia-c-e", ruolo }, 409);
+      return redirect(`${qui}?fatto=${ruolo}&persona=${personaId}`);
+    }
+    case "nuova": {
+      if (!eRuolo(ruolo)) throw new Response(null, { status: 400 });
+      const scritto = { id: campo("id"), nome: campo("nome"), cognome: campo("cognome") };
+      const esito = await aggiungiPersonaNuova(accesso.db, chi, params.casa, { ruolo, ...scritto, altra: campo("altra") === "1" });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "casa-attiva") return redirect(qui);
+      if (esito.esito === "nome-mancante" || esito.esito === "cognome-mancante")
+        return risposta({ tipo: "nome", ruolo, manca: esito.esito === "nome-mancante" ? "nome" : "cognome", modulo: scritto }, 400);
+      if (esito.esito === "stessa-persona") return risposta({ tipo: "stessa-persona", ruolo, uguali: esito.uguali, modulo: scritto });
+      return redirect(`${qui}?fatto=${ruolo}&persona=${esito.personaId}`);
+    }
+    case "locazione": {
+      const campi: Record<string, string> = {};
+      for (const [nome, valore] of modulo) if (typeof valore === "string" && nome !== "intento") campi[nome] = valore.slice(0, 200);
+      const esito = await salvaLocazione(accesso.db, chi, params.casa, campi);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "casa-attiva") return redirect(qui);
+      if (esito.esito === "errori") return risposta({ tipo: "locazione", errori: esito.errori, campi }, 400);
+      return redirect(`${qui}?fatto=locazione`);
+    }
+    default:
+      throw new Response(null, { status: 400 });
+  }
+}
+
+// La ricerca nel foglio e la barra in cima non cambiano la pagina: ricaricarla la segnerebbe di nuovo fra i recenti e
+// cambierebbe l'identificativo della persona nuova.
+export function shouldRevalidate({ formAction, formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  if (formAction === "/lavoro/cerca" || formData?.get("intento") === "cerca") return false;
+  return defaultShouldRevalidate;
+}
+
+// --- Le parole della scheda.
+const TIPI = { "4+4": "4+4 (canone libero)", "3+2": "3+2 (canone concordato)", transitorio: "Transitorio", studenti: "Per studenti" } as const;
+const REGIMI = { cedolare: "Cedolare secca", ordinario: "Ordinario" } as const;
+const REGISTRI = { annuale: "Annuale", "intera-durata": "Per l'intera durata" } as const;
+const PRESSO = { proprietario: "Il proprietario", agenzia: "L'agenzia" } as const;
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const durata = (mesi: number) =>
+  mesi % 12 === 0 ? `${String(mesi / 12)} ${mesi === 12 ? "anno" : "anni"}` : `${String(mesi)} ${mesi === 1 ? "mese" : "mesi"}`;
+const importoScritto = (centesimi: number | null) => (centesimi === null ? "" : euro(centesimi).replace(" €", ""));
+
+function DaInserire() {
+  return <span className="font-forte text-ambra">da inserire</span>;
+}
+
+function Dato({ etichetta, children }: { etichetta: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
+      <dt className="text-secondario text-testo-secondario">{etichetta}</dt>
+      <dd className="min-w-0 text-right text-base break-words">{children}</dd>
+    </div>
+  );
+}
+
+function Gruppo({ titolo, children }: { titolo: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="text-occhiello uppercase tracking-wide text-testo-secondario">{titolo}</h3>
+      <dl className="flex flex-col">{children}</dl>
+    </div>
+  );
+}
+
+export default function Casa() {
+  const pagina = useLoaderData<typeof loader>();
+  const risposta = useActionData<typeof action>();
+  const navigate = useNavigate();
+  const occupato = useNavigation().state === "submitting";
+  const { scheda } = pagina;
+  const qui = `/lavoro/case/${scheda.id}`;
+  const l = scheda.locazione;
+  const prima = scheda.proprietari[0];
+
+  // Il foglio si chiude con «Annulla» o con Esc; il fuoco torna sul pulsante che l'ha aperto.
+  const daRiprendere = useRef<string | null>(null);
+  const chiudi = () => {
+    daRiprendere.current = pagina.foglio;
+    void navigate(qui, { replace: true, preventScrollReset: true });
+  };
+  useEffect(() => {
+    if (pagina.foglio || !daRiprendere.current) return;
+    document.querySelector<HTMLElement>(`[data-apre="${daRiprendere.current}"]`)?.focus();
+    daRiprendere.current = null;
+  }, [pagina.foglio]);
+
+  const apri = (foglio: NomeDelFoglio, testo: string, principale = false) => (
+    <Link
+      to={`${qui}?foglio=${foglio}`}
+      preventScrollReset
+      data-apre={foglio}
+      className={`flex min-h-11 items-center justify-center rounded-interno px-5 text-base font-forte ${
+        principale ? "bg-principale text-su-principale" : "bg-pulsante-secondario text-testo"
+      }`}
+    >
+      {testo}
+    </Link>
+  );
+
+  return (
+    <Telaio operatore={pagina.operatore} scheda="case">
+      <section aria-labelledby="indirizzo" className="flex items-center gap-5 rounded-carta bg-carta p-5 shadow-carta laterale:p-6">
+        <DisegnoDellaCasa className="size-20 due-colonne:size-24" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 id="indirizzo" className="text-titolo break-words">
+            {scheda.via} {scheda.civico}
+            {scheda.interno ? `, int. ${scheda.interno}` : ""}
+          </h1>
+          <p className="text-base text-testo-secondario">{scheda.comune}</p>
+          {scheda.attiva ? (
+            <p className="text-base font-forte text-verde">Attiva</p>
+          ) : (
+            <p className="text-base">
+              <span className="font-forte">Non ancora attiva.</span> I clienti la vedono dall&apos;attivazione.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {pagina.conferma && <Conferma testo={pagina.conferma} />}
+
+      {!scheda.attiva && (
+        <section aria-labelledby="per-attivarla" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
+          <h2 id="per-attivarla" className="text-sezione">
+            Per attivarla mancano 2 cose
+          </h2>
+          <ul className="flex flex-col">
+            <li className="flex flex-col border-b border-linea-leggera py-3">
+              <span className="text-base font-forte">Incarico di gestione</span>
+              <span className="text-secondario text-testo-secondario">Si firma al banco con la proprietà.</span>
+            </li>
+            <li className="flex flex-col py-3">
+              <span className="text-base font-forte">Adesione della proprietà</span>
+              <span className="text-secondario text-testo-secondario">Si firma al banco, su un foglio separato dall&apos;incarico.</span>
+            </li>
+          </ul>
+          <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
+          {prima ? (
+            <Link
+              to={`/lavoro/persone/${prima.personaId}`}
+              className="flex min-h-12 items-center justify-center rounded-interno bg-principale px-5 text-base font-forte text-su-principale"
+            >
+              Apri «Al banco» di {prima.nome} {prima.cognome}
+            </Link>
+          ) : (
+            <p className="text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
+          )}
+        </section>
+      )}
+
+      <div className="grid items-start gap-6 due-colonne:grid-cols-2">
+        <section aria-labelledby="persone-della-casa" className="flex min-w-0 flex-col gap-5 rounded-carta bg-carta p-6 shadow-carta">
+          <h2 id="persone-della-casa" className="text-sezione">
+            Persone
+          </h2>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-occhiello uppercase tracking-wide text-testo-secondario">Proprietari</h3>
+            {scheda.proprietari.length === 0 ? (
+              <p className="text-base text-testo-secondario">Nessun proprietario ancora.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {scheda.proprietari.map((p) => (
+                  <li key={p.personaId} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+                    <Link to={`/lavoro/persone/${p.personaId}`} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
+                      {p.nome} {p.cognome}
+                    </Link>
+                    <span className="text-secondario">
+                      <span className="text-testo-secondario">Regime: </span>
+                      {p.regime ? REGIMI[p.regime] : <DaInserire />}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!scheda.attiva && apri("proprietario", "Aggiungi un proprietario")}
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-occhiello uppercase tracking-wide text-testo-secondario">Inquilini</h3>
+            {scheda.inquilini.length === 0 ? (
+              <p className="text-base text-testo-secondario">Nessun inquilino ancora.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {scheda.inquilini.map((p) => (
+                  <li key={p.personaId} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+                    <Link to={`/lavoro/persone/${p.personaId}`} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
+                      {p.nome} {p.cognome}
+                    </Link>
+                    <span className="text-secondario">
+                      <span className="text-testo-secondario">Ingresso: </span>
+                      {p.dal ? giorno(p.dal) : <DaInserire />}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!scheda.attiva && apri("inquilino", "Aggiungi un inquilino")}
+          </div>
+          {scheda.attiva && (
+            <p className="text-secondario text-testo-secondario">Casa attiva: per ora persone e locazione non si cambiano da qui.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="locazione" className="flex min-w-0 flex-col gap-5 rounded-carta bg-carta p-6 shadow-carta">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="locazione" className="text-sezione">
+              Locazione
+            </h2>
+            {!scheda.attiva && apri("locazione", "Modifica")}
+          </div>
+          <Gruppo titolo="Contratto">
+            <Dato etichetta="Tipo">{l?.tipo ? TIPI[l.tipo] : <DaInserire />}</Dato>
+            <Dato etichetta="Stipula">{l?.stipula ? giorno(l.stipula) : <DaInserire />}</Dato>
+            <Dato etichetta="Decorrenza">{l?.dal ? giorno(l.dal) : <DaInserire />}</Dato>
+            <Dato etichetta="Durata">{l?.durataMesi ? durata(l.durataMesi) : <DaInserire />}</Dato>
+          </Gruppo>
+          <Gruppo titolo="Canone del mese">
+            <Dato etichetta="Canone">{l?.canone != null ? euro(l.canone) : <DaInserire />}</Dato>
+            <Dato etichetta="Oneri accessori in acconto">{l?.oneri != null ? euro(l.oneri) : <DaInserire />}</Dato>
+            <Dato etichetta="Rimborso dell'assicurazione">
+              {l?.assicurazione != null
+                ? `${euro(l.assicurazione)}${l.assicurazioneMese ? `, a ${MESI[l.assicurazioneMese - 1] ?? ""}` : ""}`
+                : "nessuno"}
+            </Dato>
+          </Gruppo>
+          <Gruppo titolo="Fisco e registro">
+            {scheda.proprietari.map((p) => (
+              <Dato key={p.personaId} etichetta={`Regime di ${p.nome} ${p.cognome}`}>
+                {p.regime ? REGIMI[p.regime] : <DaInserire />}
+              </Dato>
+            ))}
+            <Dato etichetta="Registro">{l?.registro ? REGISTRI[l.registro] : <DaInserire />}</Dato>
+            <Dato etichetta="Estremi della registrazione">{l?.registrazione ?? <DaInserire />}</Dato>
+            <Dato etichetta="Clausola ISTAT">{l?.istat == null ? <DaInserire /> : l.istat === 0 ? "Nessuna" : `${String(l.istat)}%`}</Dato>
+          </Gruppo>
+          <Gruppo titolo="Deposito">
+            <Dato etichetta="Importo">{l?.deposito == null ? <DaInserire /> : l.deposito === 0 ? "Nessun deposito" : euro(l.deposito)}</Dato>
+            {(l?.deposito ?? 0) > 0 && <Dato etichetta="Presso">{l?.depositoPresso ? PRESSO[l.depositoPresso] : <DaInserire />}</Dato>}
+          </Gruppo>
+          <div className="flex flex-col gap-1 rounded-interno bg-tenue px-4 py-3">
+            <p className="text-base font-forte">Dall&apos;incarico</p>
+            <p className="text-secondario text-testo-secondario">
+              Data, termine di consegna del canone, pagamenti parziali, compenso, dove paga l&apos;inquilino e a chi si consegna il canone si
+              scrivono alla firma dell&apos;incarico, al banco.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {(pagina.foglio === "proprietario" || pagina.foglio === "inquilino") && (
+        <FoglioPersona
+          key={pagina.foglio}
+          ruolo={pagina.foglio}
+          qui={qui}
+          nuovoId={pagina.nuovoId ?? ""}
+          limiteDelNome={pagina.limiteDelNome}
+          risposta={risposta && "ruolo" in risposta && risposta.ruolo === pagina.foglio ? risposta : risposta?.tipo === "ricerca" ? risposta : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.foglio === "locazione" && (
+        <FoglioLocazione
+          scheda={scheda}
+          qui={qui}
+          risposta={risposta?.tipo === "locazione" ? risposta : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+    </Telaio>
+  );
+}
+
+// --- «Aggiungi un proprietario» / «Aggiungi un inquilino»: prima la ricerca fra le persone dell'agenzia, con la riga
+// «chi è e dove» e «Scegli»; sotto «Non c'è? Aggiungi una persona nuova», con nome e cognome (scelta D). Con nome e
+// cognome di una persona che c'è già, la domanda «È la stessa persona?».
+function FoglioPersona({
+  ruolo,
+  qui,
+  nuovoId,
+  limiteDelNome,
+  risposta,
+  chiudi,
+  occupato,
+}: {
+  ruolo: Ruolo;
+  qui: string;
+  nuovoId: string;
+  limiteDelNome: number;
+  risposta: Risposta | null;
+  chiudi: () => void;
+  occupato: boolean;
+}) {
+  const ricerca = useFetcher<Risposta>();
+  const [scritto, setScritto] = useState(risposta?.tipo === "ricerca" ? risposta.scritto : "");
+  const azione = `${qui}?foglio=${ruolo}`;
+  const titolo = ruolo === "proprietario" ? "Aggiungi un proprietario" : "Aggiungi un inquilino";
+  const { submit } = ricerca;
+  const testo = scritto.trim();
+  useEffect(() => {
+    if (!daCercare(testo)) return;
+    const attesa = setTimeout(() => void submit({ intento: "cerca", q: testo }, { method: "post", action: azione }), 150);
+    return () => {
+      clearTimeout(attesa);
+    };
+  }, [testo, submit, azione]);
+  // Senza JavaScript la ricerca è un invio della pagina, e la risposta arriva con la pagina.
+  // Con il campo svuotato i risultati di prima spariscono, come nella barra in cima.
+  const ultima = ricerca.data?.tipo === "ricerca" ? ricerca.data : risposta?.tipo === "ricerca" ? risposta : null;
+  const trovati = daCercare(testo) ? ultima : null;
+  const stessa = risposta?.tipo === "stessa-persona" ? risposta : null;
+  const nome = risposta?.tipo === "nome" ? risposta : null;
+  const modulo = stessa?.modulo ?? nome?.modulo ?? { id: nuovoId, nome: "", cognome: "" };
+  const domanda = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (stessa) domanda.current?.focus();
+  }, [stessa]);
+
+  return (
+    <Foglio id="foglio-persona" titolo={titolo} chiudi={chiudi}>
+      {stessa ? (
+        <div className="flex flex-col gap-4">
+          <p ref={domanda} tabIndex={-1} role="alert" className="text-base outline-offset-2">
+            {stessa.uguali.length === 1 && stessa.uguali[0] ? (
+              <>
+                In Connetto c&apos;è già{" "}
+                <span className="font-forte">
+                  {stessa.uguali[0].nome} {stessa.uguali[0].cognome}
+                </span>{" "}
+                · {stessa.uguali[0].riga}. È la stessa persona?
+              </>
+            ) : (
+              <>
+                In Connetto ci sono già {String(stessa.uguali.length)} persone con questo nome. È una di loro?
+              </>
+            )}
+          </p>
+          <ul className="flex flex-col gap-3">
+            {stessa.uguali.map((u) => (
+              <li key={u.id}>
+                <Form method="post" action={azione} className="flex flex-col gap-2">
+                  <input type="hidden" name="intento" value="scegli" />
+                  <input type="hidden" name="ruolo" value={ruolo} />
+                  <input type="hidden" name="persona" value={u.id} />
+                  {stessa.uguali.length > 1 && (
+                    <p id={`uguale-${u.id}`} className="text-base">
+                      <span className="font-forte">
+                        {u.nome} {u.cognome}
+                      </span>{" "}
+                      <span className="text-testo-secondario">· {u.riga}</span>
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={occupato}
+                    aria-describedby={stessa.uguali.length > 1 ? `uguale-${u.id}` : undefined}
+                    className={principaleNelFoglio}
+                  >
+                    {stessa.uguali.length > 1 ? `Sì, usa ${u.nome} ${u.cognome}` : "Sì, usa questa"}
+                  </button>
+                </Form>
+              </li>
+            ))}
+          </ul>
+          <Form method="post" action={azione} className={filaDelFoglio}>
+            <input type="hidden" name="intento" value="nuova" />
+            <input type="hidden" name="ruolo" value={ruolo} />
+            <input type="hidden" name="id" value={stessa.modulo.id} />
+            <input type="hidden" name="nome" value={stessa.modulo.nome} />
+            <input type="hidden" name="cognome" value={stessa.modulo.cognome} />
+            <input type="hidden" name="altra" value="1" />
+            <button type="submit" disabled={occupato} className={secondarioNelFoglio}>
+              No, è un&apos;altra persona
+            </button>
+          </Form>
+          <div className={filaDelFoglio}>
+            <AnnullaNelFoglio />
+          </div>
+        </div>
+      ) : (
+        <>
+          <Form
+            method="post"
+            action={azione}
+            role="search"
+            className="flex flex-col gap-2"
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              if (daCercare(testo)) void submit({ intento: "cerca", q: testo }, { method: "post", action: azione });
+            }}
+          >
+            <input type="hidden" name="intento" value="cerca" />
+            <label htmlFor="cerca-persona" className="text-base font-forte">
+              Cerca fra le persone dell&apos;agenzia
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="cerca-persona"
+                name="q"
+                type="search"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={100}
+                placeholder="Nome, cognome o indirizzo"
+                defaultValue={risposta?.tipo === "ricerca" ? risposta.scritto : ""}
+                onChange={(evento) => {
+                  setScritto(evento.target.value);
+                }}
+                className={campoDiTesto}
+              />
+              <button type="submit" className="min-h-12 shrink-0 rounded-interno bg-pulsante-secondario px-4 text-base font-forte">
+                Cerca
+              </button>
+            </div>
+          </Form>
+          <div role="status" className="sr-only">
+            {trovati && trovati.persone.length === 0 && `Nessuna persona per «${trovati.scritto}».`}
+            {trovati && trovati.persone.length === 1 && "1 persona trovata"}
+            {trovati && trovati.persone.length > 1 && `${String(trovati.persone.length)} persone trovate`}
+          </div>
+          {trovati && trovati.persone.length === 0 && (
+            <p className="text-base text-testo-secondario">Nessuna persona per «{trovati.scritto}».</p>
+          )}
+          {trovati && trovati.persone.length > 0 && (
+            <ul aria-label="Persone trovate" className="flex flex-col">
+              {trovati.persone.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
+                  <span className="min-w-0 flex-1 text-base break-words">
+                    <span className="font-forte">
+                      {p.nome} {p.cognome}
+                    </span>{" "}
+                    <span id={`riga-${p.id}`} className="text-secondario text-testo-secondario">
+                      · {p.riga}
+                    </span>
+                  </span>
+                  <Form method="post" action={azione}>
+                    <input type="hidden" name="intento" value="scegli" />
+                    <input type="hidden" name="ruolo" value={ruolo} />
+                    <input type="hidden" name="persona" value={p.id} />
+                    {/* Con due persone dallo stesso nome il pulsante dice anche «chi è e dove» (revisione della 2b). */}
+                    <button
+                      type="submit"
+                      disabled={occupato}
+                      aria-label={`Scegli ${p.nome} ${p.cognome}`}
+                      aria-describedby={`riga-${p.id}`}
+                      className="min-h-11 rounded-interno bg-pulsante-secondario px-4 text-base font-forte"
+                    >
+                      Scegli
+                    </button>
+                  </Form>
+                </li>
+              ))}
+            </ul>
+          )}
+          {trovati?.altre && (
+            <p className="text-secondario text-testo-secondario">Ce ne sono altre: scrivi anche il nome o l&apos;indirizzo per trovare meno persone.</p>
+          )}
+          {risposta?.tipo === "gia-c-e" && (
+            <Riquadro id="gia-c-e" testo={ruolo === "proprietario" ? "È già fra i proprietari di questa casa." : "È già fra gli inquilini di questa casa."} />
+          )}
+
+          <details open={nome !== null} className="group flex flex-col gap-3 border-t border-linea pt-4">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-forte text-rame">
+              <Icona nome="avanti" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+              Non c&apos;è? Aggiungi una persona nuova
+            </summary>
+            <Form method="post" action={azione} className="mt-3 flex flex-col gap-4">
+              <input type="hidden" name="intento" value="nuova" />
+              <input type="hidden" name="ruolo" value={ruolo} />
+              <input type="hidden" name="id" value={modulo.id} />
+              <div className="flex flex-col gap-2">
+                <label htmlFor="nuova-nome" className="text-base font-forte">
+                  Nome
+                </label>
+                <input
+                  id="nuova-nome"
+                  name="nome"
+                  defaultValue={modulo.nome}
+                  autoComplete="off"
+                  maxLength={limiteDelNome}
+                  aria-invalid={nome?.manca === "nome" || undefined}
+                  aria-describedby={nome?.manca === "nome" ? "nuova-errore" : undefined}
+                  className={campoDiTesto}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="nuova-cognome" className="text-base font-forte">
+                  Cognome
+                </label>
+                <input
+                  id="nuova-cognome"
+                  name="cognome"
+                  defaultValue={modulo.cognome}
+                  autoComplete="off"
+                  maxLength={limiteDelNome}
+                  aria-invalid={nome?.manca === "cognome" || undefined}
+                  aria-describedby={nome?.manca === "cognome" ? "nuova-errore" : undefined}
+                  className={campoDiTesto}
+                />
+              </div>
+              <p className="text-secondario text-testo-secondario">Email e cellulare si scrivono al banco, con l&apos;account.</p>
+              {nome && <Riquadro id="nuova-errore" testo={nome.manca === "nome" ? "Scrivi il nome per aggiungere." : "Scrivi il cognome per aggiungere."} />}
+              <div className={filaDelFoglio}>
+                <button type="submit" disabled={occupato} className={principaleNelFoglio}>
+                  Aggiungi
+                </button>
+                <AnnullaNelFoglio />
+              </div>
+            </Form>
+          </details>
+        </>
+      )}
+    </Foglio>
+  );
+}
+
+// --- La locazione in corso (scelta L), con importi e date scritti come capita (scelta F) e le date controllate (scelta
+// G): ogni campo vuoto resta «da inserire»; un errore dice quale campo correggere e non salva niente.
+const PAROLE_DELL_ERRORE: Record<ErroreDelCampo, string> = {
+  "non-valido": "Scrivi l'importo in euro, per esempio 850 o 850,00.",
+  "non-valida": "Scrivi la data come 01/02/2027, oppure sceglila dal calendario.",
+  "prima-della-decorrenza": "L'ingresso è prima della decorrenza: controlla le due date.",
+  "senza-importo": "Scrivi prima l'importo.",
+  "si-sovrappone": "Questa decorrenza si sovrappone a un'altra locazione della casa: controlla le date.",
+  "inquilini-fuori": "Un inquilino entra prima di questa decorrenza: controlla le date d'ingresso.",
+};
+const ERRORI_DEI_CAMPI: Partial<Record<string, Partial<Record<ErroreDelCampo, string>>>> = {
+  durata: { "non-valida": "Scrivi la durata in anni o in mesi, per esempio 4 anni o 18 mesi." },
+  tipo: { "non-valido": "Scegli uno dei tipi di contratto." },
+  registro: { "non-valido": "Scegli annuale o per l'intera durata." },
+  istat: { "non-valido": "Scegli una delle misure della clausola." },
+  depositoPresso: { "non-valido": "Scegli presso chi si trova.", "senza-importo": "Scrivi prima l'importo del deposito." },
+  assicurazioneMese: { "non-valido": "Scegli il mese.", "senza-importo": "Scrivi prima l'importo dell'assicurazione." },
+};
+const paroleDellErrore = (campo: string, errore: ErroreDelCampo) => {
+  if (campo.startsWith("regime-")) return "Scegli cedolare secca o ordinario.";
+  return ERRORI_DEI_CAMPI[campo]?.[errore] ?? PAROLE_DELL_ERRORE[errore];
+};
+
+function FoglioLocazione({
+  scheda,
+  qui,
+  risposta,
+  chiudi,
+  occupato,
+}: {
+  scheda: SchedaDellaCasa;
+  qui: string;
+  risposta: Extract<Risposta, { tipo: "locazione" }> | null;
+  chiudi: () => void;
+  occupato: boolean;
+}) {
+  const l = scheda.locazione;
+  const errori = risposta?.errori ?? {};
+  const quanti = Object.keys(errori).length;
+  // Dopo un errore il modulo tiene quello che si era scritto.
+  const prima: Record<string, string> = risposta?.campi ?? {
+    tipo: l?.tipo ?? "",
+    stipula: l?.stipula ?? "",
+    decorrenza: l?.dal ?? "",
+    durata: l?.durataMesi ? durata(l.durataMesi) : "",
+    canone: importoScritto(l?.canone ?? null),
+    oneri: importoScritto(l?.oneri ?? null),
+    registro: l?.registro ?? "",
+    registrazione: l?.registrazione ?? "",
+    istat: l?.istat == null ? "" : String(l.istat),
+    deposito: importoScritto(l?.deposito ?? null),
+    depositoPresso: l?.depositoPresso ?? "",
+    assicurazione: importoScritto(l?.assicurazione ?? null),
+    assicurazioneMese: l?.assicurazioneMese == null ? "" : String(l.assicurazioneMese),
+    ...Object.fromEntries(scheda.proprietari.map((p) => [`regime-${p.personaId}`, p.regime ?? ""])),
+    ...Object.fromEntries(scheda.inquilini.map((p) => [`ingresso-${p.personaId}`, p.dal ?? ""])),
+  };
+  const riepilogo = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (quanti > 0) riepilogo.current?.focus();
+  }, [risposta, quanti]);
+
+  const campo = (nome: string, etichetta: string, tipo: "data" | "importo" | "testo", aiuto?: string) => {
+    const errore = errori[nome];
+    const descritto = [aiuto ? `${nome}-aiuto` : "", errore ? `${nome}-errore` : ""].filter(Boolean).join(" ") || undefined;
+    return (
+      <div className="flex flex-col gap-2">
+        <label htmlFor={nome} className="text-base font-forte">
+          {etichetta}
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            id={nome}
+            name={nome}
+            type={tipo === "data" ? "date" : "text"}
+            inputMode={tipo === "importo" ? "decimal" : undefined}
+            defaultValue={prima[nome] ?? ""}
+            autoComplete="off"
+            maxLength={tipo === "testo" ? 120 : 30}
+            aria-invalid={errore ? true : undefined}
+            aria-describedby={descritto}
+            className={campoDiTesto}
+          />
+          {tipo === "importo" && <span className="text-base text-testo-secondario">€</span>}
+        </div>
+        {aiuto && (
+          <p id={`${nome}-aiuto`} className="text-secondario text-testo-secondario">
+            {aiuto}
+          </p>
+        )}
+        {errore && (
+          <p id={`${nome}-errore`} className="text-secondario font-forte text-ambra">
+            {paroleDellErrore(nome, errore)}
+          </p>
+        )}
+      </div>
+    );
+  };
+  const scelta = (nome: string, etichetta: string, voci: [string, string][]) => {
+    const errore = errori[nome];
+    return (
+      <div className="flex flex-col gap-2">
+        <label htmlFor={nome} className="text-base font-forte">
+          {etichetta}
+        </label>
+        <select
+          id={nome}
+          name={nome}
+          defaultValue={prima[nome] ?? ""}
+          aria-invalid={errore ? true : undefined}
+          aria-describedby={errore ? `${nome}-errore` : undefined}
+          className={campoDiTesto}
+        >
+          <option value="">Da inserire</option>
+          {voci.map(([valore, testo]) => (
+            <option key={valore} value={valore}>
+              {testo}
+            </option>
+          ))}
+        </select>
+        {errore && (
+          <p id={`${nome}-errore`} className="text-secondario font-forte text-ambra">
+            {paroleDellErrore(nome, errore)}
+          </p>
+        )}
+      </div>
+    );
+  };
+  const gruppo = "flex flex-col gap-4 border-t border-linea pt-4 first-of-type:border-t-0 first-of-type:pt-0";
+  const legenda = "mb-1 text-occhiello uppercase tracking-wide text-testo-secondario";
+
+  return (
+    <Foglio id="foglio-locazione" titolo="Locazione in corso" chiudi={chiudi}>
+      <p className="text-base text-testo-secondario">Quello che non sai ancora lascialo vuoto: resta «da inserire».</p>
+      {quanti > 0 && (
+        <p ref={riepilogo} tabIndex={-1} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra outline-offset-2">
+          {quanti === 1 ? "C'è un campo da correggere: è segnato qui sotto." : `Ci sono ${String(quanti)} campi da correggere: sono segnati qui sotto.`}
+        </p>
+      )}
+      {/* Senza noValidate: una data scritta a metà nel calendario arriva vuota, e cancellerebbe quella salvata. */}
+      <Form method="post" action={`${qui}?foglio=locazione`} className="flex flex-col gap-6">
+        <input type="hidden" name="intento" value="locazione" />
+        <fieldset className={gruppo}>
+          <legend className={legenda}>Contratto</legend>
+          {scelta("tipo", "Tipo di contratto", Object.entries(TIPI))}
+          {campo("stipula", "Stipula", "data")}
+          {campo("decorrenza", "Decorrenza", "data")}
+          {campo("durata", "Durata", "testo", "In anni o in mesi: «4 anni», «18 mesi».")}
+        </fieldset>
+        <fieldset className={gruppo}>
+          <legend className={legenda}>Canone del mese</legend>
+          {campo("canone", "Canone", "importo")}
+          {campo("oneri", "Oneri accessori in acconto", "importo")}
+          {campo("assicurazione", "Rimborso dell'assicurazione (se c'è)", "importo")}
+          {scelta(
+            "assicurazioneMese",
+            "Mese in cui si paga",
+            MESI.map((m, n): [string, string] => [String(n + 1), m.charAt(0).toUpperCase() + m.slice(1)]),
+          )}
+        </fieldset>
+        {scheda.inquilini.length > 0 && (
+          <fieldset className={gruppo}>
+            <legend className={legenda}>Ingresso degli inquilini</legend>
+            {scheda.inquilini.map((p) => (
+              <div key={p.personaId}>{campo(`ingresso-${p.personaId}`, `Ingresso di ${p.nome} ${p.cognome}`, "data")}</div>
+            ))}
+          </fieldset>
+        )}
+        <fieldset className={gruppo}>
+          <legend className={legenda}>Fisco e registro</legend>
+          {scheda.proprietari.map((p) => (
+            <div key={p.personaId}>{scelta(`regime-${p.personaId}`, `Regime fiscale di ${p.nome} ${p.cognome}`, Object.entries(REGIMI))}</div>
+          ))}
+          {scelta("registro", "Registro", Object.entries(REGISTRI))}
+          {campo("registrazione", "Estremi della registrazione", "testo")}
+          {scelta("istat", "Clausola ISTAT", [
+            ["0", "Nessuna"],
+            ["75", "75%"],
+            ["100", "100%"],
+          ])}
+        </fieldset>
+        <fieldset className={gruppo}>
+          <legend className={legenda}>Deposito</legend>
+          {campo("deposito", "Importo del deposito", "importo", "0 se non c'è.")}
+          {scelta("depositoPresso", "Presso", Object.entries(PRESSO))}
+        </fieldset>
+        <div className={filaDelFoglio}>
+          <button type="submit" disabled={occupato} className={principaleNelFoglio}>
+            Salva
+          </button>
+          <AnnullaNelFoglio />
+        </div>
+      </Form>
+    </Foglio>
+  );
+}
