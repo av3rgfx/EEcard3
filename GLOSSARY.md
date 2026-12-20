@@ -44,6 +44,10 @@ _Da evitare_: casa mediata (la sola mediazione non è gestione), immobile in ges
 Il legame di una persona, o di una società, con una casa, come proprietario o come inquilino, con un inizio e una fine. Da qui nasce ciò che la persona vede di quella casa e per quanto tempo; per una società lo vede il suo rappresentante.
 _Da evitare_: ruolo (è il tipo del rapporto e da solo non dà accesso), permesso
 
+**Società**:
+Una ditta, una società o un'immobiliare che possiede una casa o la prende in affitto, con ragione sociale, partita IVA e sede. Ha una sua pagina nello spazio di lavoro, ma non entra in Connetto: agisce il suo rappresentante, uno alla volta.
+_Da evitare_: azienda, impresa, persona giuridica (termine legale), cliente (da solo indica la persona)
+
 **Rappresentante della società**:
 La persona che agisce per una società proprietaria o inquilina di una casa: firma per lei, entra con il proprio accesso e vede ciò che vedrebbe la società, finché la rappresenta. L'operatore lo controlla su un documento, come la visura camerale. Non è il proprietario né l'inquilino.
 _Da evitare_: delegato (la delega ha oggetto e durata scelti da chi la dà), titolare, intestatario
