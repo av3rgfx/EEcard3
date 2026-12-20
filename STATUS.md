@@ -16,7 +16,7 @@ Analizzate, in parallelo al pezzo 2, la **nota vocale del collaboratore di ƎE d
 
 *Verifiche eseguite:* solo documenti, nessun codice dell'app né prova; collegamenti relativi dei file toccati controllati (nessuno rotto); nessuna frase della trascrizione né dato personale nel repository (controllato con una ricerca). Il ramo principale con la sessione 2a ([#125](https://github.com/av3rgfx/EEcard3/pull/125)) è unito nel ramo della sessione senza conflitti; il punto di ripresa della 2a resta qui sotto.
 
-*Proposta:* da creare; aspetta l'utente.
+*Proposta:* [av3rgfx/EEcard3#126](https://github.com/av3rgfx/EEcard3/pull/126), solo documenti; aspetta l'utente, perché aggiunge due righe a §10.7 e cambia in parte la decisione del 26/10/2026 sulle foto interne.
 
 *Prossimo passo:* resta quello del punto qui sotto, **pezzo 2, sessione 2b** (messaggio in START_HERE.md). Quando si apriranno i pezzi 12 e 17 e l'architettura del percorso 3, la sezione «Nota del collaboratore di ƎE del 16/12/2026: cosa riprendere» di START_HERE.md dice cosa portare.
 
