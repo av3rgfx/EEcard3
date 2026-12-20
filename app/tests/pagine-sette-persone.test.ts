@@ -24,6 +24,11 @@ const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Luca inquilino dal 1° dicembre. Se fosse attiva la vedrebbero; non lo è, quindi la vede solo ƎE (fine del pezzo 2).
 const ID_DA_ATTIVARE = "00000000-0000-4000-8000-0000000001d7";
 const ID_LOCAZIONE_DA_ATTIVARE = "00000000-0000-4000-8000-0000000002d7";
+// Una società proprietaria della casa da attivare, insieme a Marta e Giorgio, e una dell'altra agenzia (pezzo 2-bis,
+// sessione 2-bis a): la pagina della società la vede solo l'operatore della sua agenzia, finché con la 2-bis c non
+// arriva il rappresentante. Partite IVA inventate (codici d'ufficio che non esistono).
+const ID_SOCIETA = "00000000-0000-4000-8000-0000000004a1";
+const ID_SOCIETA_LONTANA = "00000000-0000-4000-8000-0000000004f1";
 
 type Esito = "pagina" | "entra" | "entra al lavoro" | "non trovata" | "altrove";
 const P = "pagina" as const;
@@ -89,6 +94,12 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/persone/${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/persone/${ID_SENZA_ACCOUNT}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+  ],
+  "/lavoro/societa/:societa": [
+    [`/lavoro/societa/${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/societa/${ID_SOCIETA}?foglio=modifica`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/societa/${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, P]],
+    [`/lavoro/societa/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
   ],
   // Un indirizzo dello spazio di lavoro che non c'è: per tutti «non trovata» (sessione 2c). Quale delle due pagine si
   // vede, dei clienti o dello spazio di lavoro, lo prova «un indirizzo /lavoro/… che non c'è» qui sotto.
@@ -204,6 +215,15 @@ beforeAll(async () => {
       ["", ID_DA_ATTIVARE, ID_AGENZIA, MARTA, persona("proprietario di un'altra casa").id, ID_LOCAZIONE_DA_ATTIVARE, persona("inquilino").id]
         .map((id) => `'${id}'`)[Number(n)] ?? ""),
   );
+  await prova.pool.query(
+    `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+       values ($1, $2, 'Glicini Immobiliare S.r.l.', '01234565008', 'Via Riva di Reno', '40', 'Bologna'),
+              ($3, $4, 'Lontana S.p.A.', '07431105019', 'Via Lontana', '1', 'Modena');
+     insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ($5, $1, $2, '2026-12-01', 'societa');`.replace(
+      /\$(\d)/g,
+      (_, n: string) => ["", ID_SOCIETA, ID_AGENZIA, ID_SOCIETA_LONTANA, ID_ALTRA_AGENZIA, ID_DA_ATTIVARE].map((id) => `'${id}'`)[Number(n)] ?? "",
+    ),
+  );
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -250,7 +270,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   // Revisione della 2b: React Router manda le intestazioni del loader solo se la pagina ha la funzione «headers». Senza,
   // la scheda della casa con nomi e canone restava nella cache del browser del banco, anche dopo «Esci».
   test("le pagine di lavoro con nomi e dati delle persone non restano nella cache del browser", () => {
-    for (const percorso of ["/lavoro/cerca", "/lavoro/case", "/lavoro/case/:casa", "/lavoro/persone/:persona"]) {
+    for (const percorso of ["/lavoro/cerca", "/lavoro/case", "/lavoro/case/:casa", "/lavoro/persone/:persona", "/lavoro/societa/:societa"]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");

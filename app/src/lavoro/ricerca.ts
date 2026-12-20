@@ -11,8 +11,10 @@ export const FACOLTATIVE = ["via", "viale", "piazza", "piazzale", "corso", "vico
 export type PersonaInElenco = { id: string; nome: string; cognome: string; riga: string };
 export type CasaTrovata = { id: string; indirizzo: string; chi: string };
 export type Ricerca = { persone: PersonaInElenco[]; altrePersone: boolean; case: CasaTrovata[]; altreCase: boolean };
-// «Aperti di recente»: persone e case, dalla più recente (sessione 2b).
-export type ApertoDiRecente = ({ tipo: "persona" } & PersonaInElenco) | ({ tipo: "casa" } & CasaTrovata);
+// «Aperti di recente»: persone e case, dalla più recente (sessione 2b), e dalla 2-bis a le società, con la partita IVA e
+// le case sotto la ragione sociale (scelta I del pezzo 2-bis).
+export type SocietaInElenco = { id: string; ragioneSociale: string; riga: string };
+export type ApertoDiRecente = ({ tipo: "persona" } & PersonaInElenco) | ({ tipo: "societa" } & SocietaInElenco) | ({ tipo: "casa" } & CasaTrovata);
 
 // «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email o un cellulare: lì
 // una casa nuova non c'entra (DESIGN.md, «Attivazione», «come nasce una casa»).

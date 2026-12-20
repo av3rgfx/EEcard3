@@ -1,5 +1,59 @@
 # Stato del progetto
 
+## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis a)
+Fatta la sessione **2-bis a** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): la società nella scheda della casa, la sua pagina, il regime «società» e nessun doppione, con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis a»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis a». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis b**, la ricerca.
+
+*Ambiente:* il ramo principale contiene la revisione del 2-bis ([#131](https://github.com/av3rgfx/EEcard3/pull/131)), punto di partenza del ramo della sessione. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte (Docker acceso). Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, perché oggi è domenica 20/12 e Dependabot parte il lunedì alle 06:00, ora di Roma; l'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12.
+
+*Cosa c'è di nuovo:*
+- **la forma nel database:** la società è una radice nuova con l'agenzia; i rapporti di proprietà e d'inquilino sono con una persona o con una società, mai con tutte e due (migrazione `0013_societa`; motivo in ARCHITECTURE.md);
+- **«Aggiungi una società nuova»** in «Aggiungi un proprietario» e in «Aggiungi un inquilino»: ragione sociale, partita IVA con la cifra di controllo, sede. Con una partita IVA che c'è già, «Glicini Immobiliare S.r.l. è già in Connetto» e «Usa questa», anche se la sede è vuota;
+- **la pagina della società** `/lavoro/societa/…`: dati con «Modifica», le case, le modifiche con chi e quando. Passa dal guardiano: per ora la vede solo l'operatore della sua agenzia;
+- **nella scheda della casa** la società fra i proprietari o gli inquilini, con «Regime: Società (senza cedolare)» fisso per la proprietaria; il foglio della locazione non chiede il regime alla società;
+- **nella coda** la casa nomina la società, e «Apri «Al banco»» apre la sua pagina;
+- **quaderno:** i fatti della società (creata, dati cambiati, aggiunta a una casa) contano in «registrato oggi»; le società entrano in «Aperti di recente».
+
+*Prove scritte prima e viste rosse, poi verdi* (`app/tests/societa.test.ts`, 26 prove, più le righe nuove nelle prove che c'erano):
+- nessuna società doppia, anche con due richieste insieme; un'altra agenzia può avere la stessa partita IVA, senza saperlo;
+- la partita IVA: cifra di controllo, «IT» e spazi, la cifra sbagliata;
+- il regime fisso, anche con «cedolare» inviato a mano; la prova del regime vuoto ha trovato un vincolo che lasciava passare il valore vuoto (corretto, lezione in ARCHITECTURE.md);
+- rapporti solo nella stessa agenzia, anche scrivendo nel database;
+- la casa attiva che rifiuta la società;
+- la pagina nuova nella prova delle sette persone e nel controllo delle pagine senza guardiano;
+- i passi 1–6 della storia 1 nel browser (`app/e2e/pezzo-2-bis-storia-1-glicini.spec.ts`). Ha trovato due cose, corrette: al passo 5 chi ha fretta scrive solo nome e partita IVA, e Connetto chiedeva prima la sede invece di dire «è già in Connetto»; il foglio della società non portava il fuoco sugli errori.
+
+*Verifiche eseguite* (sessione cloud, ambiente «EECard3», solo dati inventati), rifatte per intero dopo l'ultima correzione:
+- tipi e regole di scrittura verdi; **518 prove** su PostgreSQL 17; costruzione;
+- **21 controlli di velocità su 21** sui dati grandi;
+- **46 prove nel browser** con axe, compresa la storia nuova.
+
+*Velocità* (dati grandi, con 400 società in più): la pagina della società fa **6 richieste in 13–15 ms**: tetto nuovo di **6 richieste, riferimento 14 ms**, come la pagina della persona. **Nessun tetto esistente cambiato.** La ricerca senza parole, che legge «Aperti di recente», costa circa **2 ms in più** (mediana 18 ms contro 16 del ramo principale; riferimento 10, limite 30).
+
+*Revisione OCR* (delegata, 20 file, 19 rivisti; saltata la fotografia dei dati generata da drizzle-kit, confrontata da un controllo): **nessun difetto critico o alto**. Corretti quattro ternari annidati. Basso, aperto: se si sposta una parola fra via e civico della sede lasciando uguale il testo intero, il cambio non entra nelle modifiche.
+
+*Cambi di comportamento da sapere:*
+- «… è già in Connetto» compare anche con la sede vuota;
+- in «Attivazioni da completare» il nome sotto la casa si legge solo fra le persone e le società della stessa agenzia, come nel resto della coda. Nessun cambio visibile: le chiavi del database lo garantivano già.
+
+*Unione della proposta:* **non entra da sola.** Cambia i controlli e aggiunge un filtro al guardiano finito nella 1.5. Prima di unirla, da guardare:
+1. il filtro nuovo `filtroDelleSocieta` in `app/src/guardiano/guardiano.server.ts`: la società la vede solo l'operatore della sua agenzia, mai un cliente; la voce del quaderno `dati-della-societa` resta fuori dalla tabella di §10.7 fino alla 2-bis c;
+2. i vincoli nuovi della migrazione `0013_societa` su proprietà, inquilini e quaderno (`fatto_voce_e_tipo` riscritto con le voci nuove);
+3. i dati grandi con 400 società in più, e i conti di `tests/dati-grandi.test.ts` che le comprendono;
+4. la riga nuova in `app/prova/tetti-velocita.json` (6 richieste, 14 ms);
+5. le righe nuove della prova delle sette persone e due prove adattate solo nei tipi (`casa.test.ts`, `ricerca.test.ts`);
+6. la pulizia della storia nel browser, che a inizio e fine toglie le case della Glicini dal database di prova, come già fa la storia di Via del Pratello.
+
+*Da riprendere:*
+- **2-bis b:** la società nella ricerca (gruppo «Società», anche con la partita IVA) e nella ricerca di «Aggiungi un proprietario» e «Aggiungi un inquilino»; il passo 7 della storia 1;
+- **2-bis c:** il rappresentante, il suo riquadro nella pagina della società, la riga di §10.7 e quello che vedono i clienti;
+- il difetto basso della sede, se serve.
+
+Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
+
+*Proposta:* PROPOSTA_2BISA.
+
+*Prossimo passo:* l'utente unisce la proposta; poi **pezzo 2-bis, sessione 2-bis b** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova» del pezzo 2-bis, «La casa di una società»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione della casa di una società](.scratch/casa-di-una-societa/01-revisione-societa.md). **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la prima sessione di costruzione, **2-bis a**.
 

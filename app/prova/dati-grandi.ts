@@ -14,6 +14,7 @@ import {
   persona,
   proprieta,
   sessione,
+  societa,
 } from "../src/db/schema.ts";
 import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
 
@@ -39,6 +40,10 @@ export type DatiGrandi = {
   // preparazione (sessione 2b).
   locazioni: (Riga<typeof locazione> & { dal: string; al: string | null })[];
   inquilini: (Riga<typeof inquilino> & { dal: string; al: string | null })[];
+  // Dalla sessione 2-bis a: le società, con le loro proprietà e i loro affitti (a parte da quelli delle persone).
+  societa: Riga<typeof societa>[];
+  proprietaDelleSocieta: (Riga<typeof proprieta> & { al: string | null })[];
+  inquiliniDelleSocieta: (Riga<typeof inquilino> & { dal: string; al: string | null })[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -108,6 +113,9 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     proprieta: [],
     locazioni: [],
     inquilini: [],
+    societa: [],
+    proprietaDelleSocieta: [],
+    inquiliniDelleSocieta: [],
   };
   const agenziaId = dati.agenzia.id;
   const nuovaPersona = () => {
@@ -291,7 +299,72 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
       daLavoroId: c.uno(dati.operatori).id,
     });
   });
+  aggiungiLeSocieta(dati, c, { inizio, oggi, dalBanco, nelGiorno, dalGiorno });
   return dati;
+}
+
+// Sessione 2-bis a (scelta M del pezzo 2-bis): qualche società, in fondo perché i dati di prima restino quelli del seme.
+// Proprietarie di una o più case, da sole o con altri; qualcuna inquilina di una locazione in corso. Sono poche rispetto
+// alle persone, come in un'agenzia vera: le richieste le leggono comunque per chiave (parteDellAgenzia in
+// src/lavoro/persone.server.ts), e il controllo della velocità lo verifica. Partite IVA inventate e valide, con il codice
+// d'ufficio «500», che non esiste.
+export const SOCIETA = 400;
+const FORME_DELLA_SOCIETA = ["S.r.l.", "S.r.l.s.", "S.p.A.", "S.n.c.", "S.a.s."] as const;
+const ATTIVITA = ["Immobiliare", "Gestioni", "Case", "Patrimoni", "Investimenti", "Servizi"] as const;
+export function partitaIvaInventata(numero: number) {
+  const prime = `${String(numero).padStart(7, "0")}500`;
+  let somma = 0;
+  for (let i = 0; i < 10; i += 1) {
+    const cifra = Number(prime[i]);
+    const doppia = cifra * 2 > 9 ? cifra * 2 - 9 : cifra * 2;
+    somma += i % 2 === 0 ? cifra : doppia;
+  }
+  return `${prime}${String((10 - (somma % 10)) % 10)}`;
+}
+function aggiungiLeSocieta(
+  dati: DatiGrandi,
+  c: ReturnType<typeof casuale>,
+  t: {
+    inizio: number;
+    oggi: number;
+    dalBanco: () => { fonte: "banco"; daLavoroId: string };
+    nelGiorno: (numero: number) => Date;
+    dalGiorno: (dal: string | null) => Date;
+  },
+) {
+  const agenziaId = dati.agenzia.id;
+  const attive = dati.case.filter((k) => k.attivaDal !== null);
+  const inCorso = dati.locazioni.filter((l) => l.al === null);
+  for (let n = 0; n < SOCIETA; n += 1) {
+    const societaId = c.id();
+    const sede = { via: c.uno(VIE), civico: String(c.intero(1, 120)), comune: c.uno(COMUNI) };
+    const ragioneSociale = `${c.uno(COGNOMI)} ${c.uno(ATTIVITA)} ${c.uno(FORME_DELLA_SOCIETA)}`;
+    dati.societa.push({ id: societaId, agenziaId, ragioneSociale, partitaIva: partitaIvaInventata(n + 1), ...sede });
+    dati.fatti.push({ id: c.id(), voce: "dati-della-societa", tipo: "societa-creata", societaId, ...t.dalBanco(), il: t.nelGiorno(t.inizio) });
+    if (n % 5 === 0) {
+      const prima = `${c.uno(VIE)} ${String(c.intero(1, 120))}, ${c.uno(COMUNI)}`;
+      const dopo = `${sede.via} ${sede.civico}, ${sede.comune}`;
+      if (prima !== dopo) {
+        const il = t.nelGiorno(c.intero(t.inizio, t.oggi - 1));
+        dati.fatti.push({ id: c.id(), voce: "dati-della-societa", tipo: "sede-cambiata", societaId, prima, dopo, ...t.dalBanco(), il });
+      }
+    }
+    // Quattro su cinque proprietarie, da una a sei case; le altre inquiline di una locazione in corso.
+    if (n % 5 !== 4) {
+      const scelte = new Set<string>();
+      const quante = c.intero(1, 6);
+      while (scelte.size < quante) scelte.add(c.uno(attive).id);
+      for (const casaId of scelte) {
+        const dal = data(c.intero(giorno("2000-01-01"), t.oggi - 1));
+        dati.proprietaDelleSocieta.push({ id: c.id(), casaId, societaId, agenziaId, dal, al: null, regimeFiscale: "societa" });
+        dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "proprietario-aggiunto", casaId, societaId, ...t.dalBanco(), il: t.dalGiorno(dal) });
+      }
+    } else {
+      const l = c.uno(inCorso);
+      dati.inquiliniDelleSocieta.push({ id: c.id(), locazioneId: l.id, societaId, agenziaId, dal: l.dal, al: null });
+      dati.fatti.push({ id: c.id(), voce: "contratto", tipo: "inquilino-aggiunto", locazioneId: l.id, societaId, ...t.dalBanco(), il: t.dalGiorno(l.dal) });
+    }
+  }
 }
 
 async function aBlocchi<T>(righe: T[], inserisci: (blocco: T[]) => Promise<unknown>) {
@@ -305,6 +378,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.insert(agenzia).values(dati.agenzia);
     await aBlocchi(dati.case, (b) => tx.insert(casa).values(b));
     await aBlocchi(dati.persone, (b) => tx.insert(persona).values(b));
+    await aBlocchi(dati.societa, (b) => tx.insert(societa).values(b));
     await aBlocchi(dati.account, (b) => tx.insert(account).values(b));
     await aBlocchi(dati.sessioni, (b) => tx.insert(sessione).values(b));
     await aBlocchi(dati.passkey, (b) => tx.insert(passkey).values(b));
@@ -314,6 +388,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.proprieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.locazioni, (b) => tx.insert(locazione).values(b));
     await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));
+    await aBlocchi(dati.proprietaDelleSocieta, (b) => tx.insert(proprieta).values(b));
+    await aBlocchi(dati.inquiliniDelleSocieta, (b) => tx.insert(inquilino).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
   });

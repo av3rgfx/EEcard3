@@ -116,9 +116,21 @@ describe("velocità delle pagine sui dati grandi", () => {
           )
         ).rows[0]?.id
       : undefined;
+    // «:societa» nel percorso (sessione 2-bis a): la società dell'agenzia dell'operatore con più case e più modifiche.
+    const societa = percorso.includes(":societa")
+      ? (
+          await pool.query<{ id: string }>(
+            `select s.id from societa s
+             where s.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+             order by (select count(*) from proprieta r where r.societa_id = s.id) + (select count(*) from fatto f where f.societa_id = s.id) desc, s.id
+             limit 1`,
+          )
+        ).rows[0]?.id
+      : undefined;
     const indirizzo = percorso
       .replace(":persona", persona ?? ":persona")
       .replace(":casa", casa ?? ":casa")
+      .replace(":societa", societa ?? ":societa")
       .replace("*", "non-esiste");
     // Un invio va ai dati della pagina, come lo manda la pagina, con i campi nel corpo.
     const [percorsoDellInvio = "", campi = ""] = indirizzo.split("?");

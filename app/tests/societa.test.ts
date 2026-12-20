@@ -1,0 +1,461 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
+import type { Operatore } from "../src/accesso/banco.server";
+import { applicaMigrazioni } from "../src/db.server";
+import { aggiungiAllaCasa, creaCasa, salvaLocazione, schedaDellaCasa } from "../src/lavoro/case.server";
+import { laCoda } from "../src/lavoro/coda.server";
+import { leggiPartitaIva } from "../src/lavoro/partita-iva";
+import { apertiDiRecente, segnaAperta } from "../src/lavoro/persone.server";
+import { aggiungiSocietaNuova, modificaLaSocieta, paginaDellaSocieta } from "../src/lavoro/societa.server";
+import { databaseVuoto } from "./aiuto";
+
+// La casa di una società (pezzo 2-bis, sessione 2-bis a; PRODUCT.md §10.2 e DESIGN.md, «La casa di una società»,
+// decisioni dell'utente del 20/12/2026; scelte dell'agente A, B, G, H, I, K e N del ticket
+// .scratch/casa-di-una-societa/01-revisione-societa.md): la società fra i proprietari o gli inquilini, senza doppioni per
+// partita IVA, con la cifra di controllo; il regime «società» fisso; rapporti solo nella stessa agenzia; una casa attiva
+// che la rifiuta; la sua pagina, il quaderno, la coda e gli «Aperti di recente». Solo dati inventati: la partita IVA
+// 01234565008 ha il codice d'ufficio «500», che non esiste; le altre i codici da 501 a 503, che non esistono nemmeno.
+
+const OGGI = "2027-01-18";
+const ID_SARA = "00000000-0000-4000-8000-000000000307";
+const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
+const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
+const ID_CASA_LONTANA = "00000000-0000-4000-8000-0000000001f1";
+const ID_SOCIETA_LONTANA = "00000000-0000-4000-8000-0000000004f1";
+const PIVA = "01234565008";
+const id = (tipo: Tipo) => PERSONE.find((p) => p.tipo === tipo)?.id ?? "";
+const MARTA = id("proprietario");
+const GLICINI = { ragioneSociale: "Glicini Immobiliare S.r.l.", partitaIva: PIVA, via: "Via Riva di Reno", civico: "40", comune: "Bologna" };
+
+let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+let sara: Operatore;
+let paola: Operatore;
+let glicini8: string;
+let glicini10: string;
+let glicini: string;
+
+async function operatore(idDiLavoro: string): Promise<Operatore> {
+  const { rows } = await prova.pool.query<{ accountId: string; agenziaId: string; nome: string; cognome: string }>(
+    `select a.id as "accountId", l.agenzia_id as "agenziaId", l.nome, l.cognome
+     from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
+    [idDiLavoro],
+  );
+  const [chi] = rows;
+  if (!chi) throw new Error(`nessun operatore ${idDiLavoro}`);
+  return { ...chi, accountDiLavoroId: idDiLavoro };
+}
+
+const conta = async (tabella: string, dove = "true") =>
+  Number((await prova.pool.query<{ n: string }>(`select count(*) as n from ${tabella} where ${dove}`)).rows[0]?.n);
+
+// Il nome del vincolo che rifiuta un'istruzione, o «accettata».
+const rifiutata = async (istruzione: string) => {
+  try {
+    await prova.pool.query(istruzione);
+  } catch (e) {
+    return (e as { constraint?: string; message: string }).constraint ?? (e as Error).message;
+  }
+  return "accettata";
+};
+
+const nuovaCasa = async (via: string, civico: string) => {
+  const creata = await creaCasa(prova.db, sara, { via, civico, interno: "", comune: "Bologna" });
+  if (creata.esito !== "creata") throw new Error(creata.esito);
+  return creata.id;
+};
+
+beforeAll(async () => {
+  prova = await databaseVuoto();
+  await applicaMigrazioni(prova.db);
+  await caricaViaDeiTigli(prova.db);
+  await prova.pool.query(
+    `insert into agenzia (id, nome) values ('${ID_ALTRA_AGENZIA}', 'Altra agenzia');
+     insert into account_di_lavoro (id, agenzia_id, nome, cognome) values ('${ID_PAOLA}', '${ID_ALTRA_AGENZIA}', 'Paola', 'Neri');
+     insert into account (tipo, account_di_lavoro_id, email, email_verificata) values ('lavoro', '${ID_PAOLA}', 'paola.neri@altra-esempio.it', true);
+     insert into casa (id, agenzia_id, via, civico, comune) values ('${ID_CASA_LONTANA}', '${ID_ALTRA_AGENZIA}', 'Via Lontana', '3', 'Modena');
+     insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+       values ('${ID_SOCIETA_LONTANA}', '${ID_ALTRA_AGENZIA}', 'Lontana S.p.A.', '07431105019', 'Via Lontana', '1', 'Modena');`,
+  );
+  sara = await operatore(ID_SARA);
+  paola = await operatore(ID_PAOLA);
+  glicini8 = await nuovaCasa("Via dei Glicini", "8");
+  glicini10 = await nuovaCasa("Via dei Glicini", "10");
+});
+
+afterAll(async () => {
+  await prova.chiudi();
+});
+
+describe("la partita IVA (scelta A)", () => {
+  test("11 cifre con la cifra di controllo, scritta con o senza «IT» e spazi", () => {
+    expect(leggiPartitaIva("01234565008")).toEqual({ partitaIva: PIVA });
+    expect(leggiPartitaIva("IT 01234565008")).toEqual({ partitaIva: PIVA });
+    expect(leggiPartitaIva(" it01234565008 ")).toEqual({ partitaIva: PIVA });
+    expect(leggiPartitaIva("012 345 650 08")).toEqual({ partitaIva: PIVA });
+    expect(leggiPartitaIva("07431105019")).toEqual({ partitaIva: "07431105019" });
+  });
+
+  test("una cifra sbagliata, troppe o poche cifre, lettere o niente: non si legge, e dice perché", () => {
+    expect(leggiPartitaIva("01234565003")).toEqual({ errore: "controllo" });
+    expect(leggiPartitaIva("01234565080")).toEqual({ errore: "controllo" });
+    expect(leggiPartitaIva("0123456500")).toEqual({ errore: "cifre" });
+    expect(leggiPartitaIva("012345650088")).toEqual({ errore: "cifre" });
+    expect(leggiPartitaIva("0123456500A")).toEqual({ errore: "cifre" });
+    expect(leggiPartitaIva("DE 123456789")).toEqual({ errore: "cifre" });
+    expect(leggiPartitaIva("   ")).toEqual({ errore: "manca" });
+  });
+
+  test("il database rifiuta una partita IVA senza la cifra di controllo giusta, anche senza il modulo", async () => {
+    expect(
+      await rifiutata(
+        `insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+         values ('${ID_AGENZIA}', 'Sbagliata S.r.l.', '01234565003', 'Via Uno', '1', 'Bologna')`,
+      ),
+    ).toBe("societa_partita_iva_valida");
+    expect(
+      await rifiutata(
+        `insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+         values ('${ID_AGENZIA}', 'Con IT S.r.l.', 'IT01234565008', 'Via Uno', '1', 'Bologna')`,
+      ),
+    ).toBe("societa_partita_iva_valida");
+  });
+
+  test("dal foglio: con una cifra sbagliata non si crea niente, e il foglio dice quale campo correggere", async () => {
+    const prima = await conta("societa");
+    expect(
+      await aggiungiSocietaNuova(prova.db, sara, glicini8, { ruolo: "proprietario", id: crypto.randomUUID(), ...GLICINI, partitaIva: "01234565003" }, OGGI),
+    ).toEqual({ esito: "errori", errori: { partitaIva: "controllo" } });
+    expect(
+      await aggiungiSocietaNuova(
+        prova.db,
+        sara,
+        glicini8,
+        { ruolo: "proprietario", id: crypto.randomUUID(), ragioneSociale: " ", partitaIva: "", via: "", civico: "", comune: "" },
+        OGGI,
+      ),
+    ).toEqual({ esito: "errori", errori: { ragioneSociale: "manca", partitaIva: "manca", via: "manca", civico: "manca", comune: "manca" } });
+    expect(await conta("societa")).toBe(prima);
+    expect(await conta("proprieta", `casa_id = '${glicini8}'`)).toBe(0);
+  });
+});
+
+describe("nessuna società doppia", () => {
+  test("Glicini Immobiliare, società nuova, è fra i proprietari di Via dei Glicini 8 con «Regime: Società (senza cedolare)»", async () => {
+    const id = crypto.randomUUID();
+    const esito = await aggiungiSocietaNuova(prova.db, sara, glicini8, { ruolo: "proprietario", id, ...GLICINI }, OGGI);
+    expect(esito).toEqual({ esito: "aggiunta", societaId: id });
+    glicini = id;
+    const scheda = await schedaDellaCasa(prova.db, sara, glicini8, OGGI);
+    expect(scheda?.proprietari).toEqual([
+      { tipo: "societa", societaId: glicini, ragioneSociale: "Glicini Immobiliare S.r.l.", regime: "societa", dal: OGGI },
+    ]);
+    expect(scheda?.mancanti).not.toContain("regime");
+  });
+
+  test("lo stesso modulo inviato di nuovo non raddoppia né la società né la proprietà", async () => {
+    expect(await aggiungiSocietaNuova(prova.db, sara, glicini8, { ruolo: "proprietario", id: glicini, ...GLICINI }, OGGI)).toEqual({
+      esito: "aggiunta",
+      societaId: glicini,
+    });
+    expect(await conta("societa", `partita_iva = '${PIVA}'`)).toBe(1);
+    expect(await conta("proprieta", `casa_id = '${glicini8}'`)).toBe(1);
+  });
+
+  test("«GLICINI IMMOBILIARE SRL» con «IT 01234565008» per Via dei Glicini 10: è già in Connetto, e si usa quella", async () => {
+    const esito = await aggiungiSocietaNuova(
+      prova.db,
+      sara,
+      glicini10,
+      { ruolo: "proprietario", id: crypto.randomUUID(), ...GLICINI, ragioneSociale: "GLICINI IMMOBILIARE SRL", partitaIva: "IT 01234565008" },
+      OGGI,
+    );
+    expect(esito).toEqual({ esito: "gia-in-connetto", societa: { id: glicini, ragioneSociale: "Glicini Immobiliare S.r.l.", partitaIva: PIVA } });
+    expect(await conta("societa", `partita_iva = '${PIVA}'`)).toBe(1);
+    expect(await conta("proprieta", `casa_id = '${glicini10}'`)).toBe(0);
+    expect(await aggiungiAllaCasa(prova.db, sara, glicini10, { ruolo: "proprietario", societaId: glicini }, OGGI)).toEqual({ esito: "aggiunta" });
+    expect(await aggiungiAllaCasa(prova.db, sara, glicini10, { ruolo: "proprietario", societaId: glicini }, OGGI)).toEqual({ esito: "gia-c-e" });
+    expect(await conta("proprieta", `casa_id = '${glicini10}' and societa_id = '${glicini}' and regime_fiscale = 'societa'`)).toBe(1);
+  });
+
+  test("di fretta, solo ragione sociale e una partita IVA che c'è già: è già in Connetto, senza chiedere la sede", async () => {
+    const diFretta = { via: "", civico: "", comune: "" };
+    const esito = await aggiungiSocietaNuova(
+      prova.db,
+      sara,
+      glicini10,
+      { ruolo: "inquilino", id: crypto.randomUUID(), ...diFretta, ragioneSociale: "GLICINI IMMOBILIARE SRL", partitaIva: "IT 01234565008" },
+      OGGI,
+    );
+    expect(esito).toEqual({ esito: "gia-in-connetto", societa: { id: glicini, ragioneSociale: "Glicini Immobiliare S.r.l.", partitaIva: PIVA } });
+    // La partita IVA di una società di un'altra agenzia non si rivela: restano i campi da scrivere.
+    const lontana = await aggiungiSocietaNuova(
+      prova.db,
+      sara,
+      glicini10,
+      { ruolo: "inquilino", id: crypto.randomUUID(), ...diFretta, ragioneSociale: "Lontana", partitaIva: "07431105019" },
+      OGGI,
+    );
+    expect(lontana).toEqual({ esito: "errori", errori: { via: "manca", civico: "manca", comune: "manca" } });
+    expect(await conta("societa")).toBe(2);
+  });
+
+  test("due richieste insieme con la stessa partita IVA: una società sola, e l'altra «è già in Connetto»", async () => {
+    const casa = await nuovaCasa("Via dei Glicini", "12");
+    const altra = { ...GLICINI, ragioneSociale: "Tigli Gestioni S.r.l.", partitaIva: "07431105019" };
+    const esiti = await Promise.all(
+      [0, 1, 2].map(() => aggiungiSocietaNuova(prova.db, sara, casa, { ruolo: "proprietario", id: crypto.randomUUID(), ...altra }, OGGI)),
+    );
+    expect(esiti.filter((e) => e.esito === "aggiunta")).toHaveLength(1);
+    expect(esiti.filter((e) => e.esito === "gia-in-connetto")).toHaveLength(2);
+    expect(await conta("societa", `agenzia_id = '${ID_AGENZIA}' and partita_iva = '07431105019'`)).toBe(1);
+    expect(await conta("proprieta", `casa_id = '${casa}'`)).toBe(1);
+  });
+
+  test("il database rifiuta la stessa partita IVA due volte nella stessa agenzia; un'altra agenzia può averla", async () => {
+    expect(
+      await rifiutata(
+        `insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+         values ('${ID_AGENZIA}', 'Glicini bis', '${PIVA}', 'Via Due', '2', 'Bologna')`,
+      ),
+    ).toBe("societa_partita_iva_unica");
+    expect(
+      await rifiutata(
+        `insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+         values ('${ID_ALTRA_AGENZIA}', 'Glicini di Modena', '${PIVA}', 'Via Due', '2', 'Modena')`,
+      ),
+    ).toBe("accettata");
+  });
+
+  test("una società inquilina: fra gli inquilini della locazione in corso, senza regime", async () => {
+    const casa = await nuovaCasa("Via dei Glicini", "14");
+    const id = crypto.randomUUID();
+    const esito = await aggiungiSocietaNuova(
+      prova.db,
+      sara,
+      casa,
+      { ruolo: "inquilino", id, ragioneSociale: "Uffici Russo S.n.c.", partitaIva: "02345675025", via: "Via Saragozza", civico: "3", comune: "Bologna" },
+      OGGI,
+    );
+    expect(esito).toEqual({ esito: "aggiunta", societaId: id });
+    const scheda = await schedaDellaCasa(prova.db, sara, casa, OGGI);
+    expect(scheda?.inquilini).toEqual([{ tipo: "societa", societaId: id, ragioneSociale: "Uffici Russo S.n.c.", dal: null, al: null }]);
+    expect(scheda?.proprietari).toEqual([]);
+  });
+});
+
+describe("il regime «società» è fisso (proposta 5)", () => {
+  test("«cedolare» inviato a mano per la società nel foglio della locazione non cambia niente", async () => {
+    expect(await salvaLocazione(prova.db, sara, glicini8, { [`regime-${glicini}`]: "cedolare", canone: "800" }, OGGI)).toEqual({ esito: "salvata" });
+    expect(await conta("proprieta", `casa_id = '${glicini8}' and regime_fiscale = 'societa'`)).toBe(1);
+    expect(await conta("proprieta", `casa_id = '${glicini8}' and regime_fiscale is distinct from 'societa'`)).toBe(0);
+  });
+
+  test("il database rifiuta la cedolare, l'ordinario o il vuoto per una società, e «società» per una persona", async () => {
+    expect(await rifiutata(`update proprieta set regime_fiscale = 'cedolare' where societa_id = '${glicini}'`)).toBe("proprieta_regime_fiscale");
+    expect(await rifiutata(`update proprieta set regime_fiscale = 'ordinario' where societa_id = '${glicini}'`)).toBe("proprieta_regime_fiscale");
+    expect(await rifiutata(`update proprieta set regime_fiscale = null where societa_id = '${glicini}'`)).toBe("proprieta_regime_fiscale");
+    expect(await rifiutata(`update proprieta set regime_fiscale = 'societa' where persona_id = '${MARTA}'`)).toBe("proprieta_regime_fiscale");
+  });
+});
+
+describe("rapporti solo nella stessa agenzia (scelta K)", () => {
+  test("il database rifiuta una società di un'altra agenzia fra i proprietari o gli inquilini", async () => {
+    expect(
+      await rifiutata(
+        `insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale)
+         values ('${glicini8}', '${ID_SOCIETA_LONTANA}', '${ID_AGENZIA}', '2027-01-18', 'societa')`,
+      ),
+    ).toBe("proprieta_societa_della_stessa_agenzia");
+    expect(
+      await rifiutata(
+        `insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale)
+         values ('${glicini8}', '${ID_SOCIETA_LONTANA}', '${ID_ALTRA_AGENZIA}', '2027-01-18', 'societa')`,
+      ),
+    ).toBe("proprieta_casa_della_stessa_agenzia");
+    expect(
+      await rifiutata(
+        `insert into inquilino (locazione_id, societa_id, agenzia_id)
+         select id, '${ID_SOCIETA_LONTANA}', agenzia_id from locazione where casa_id = '${glicini8}' limit 1`,
+      ),
+    ).toBe("inquilino_societa_della_stessa_agenzia");
+  });
+
+  test("un rapporto è di una persona o di una società: mai di tutte e due, mai di nessuno", async () => {
+    expect(
+      await rifiutata(
+        `insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale)
+         values ('${glicini8}', '${MARTA}', '${glicini}', '${ID_AGENZIA}', '2027-01-18', 'societa')`,
+      ),
+    ).toBe("proprieta_di_una_persona_o_di_una_societa");
+    expect(
+      await rifiutata(`insert into proprieta (casa_id, agenzia_id, dal) values ('${glicini8}', '${ID_AGENZIA}', '2027-01-18')`),
+    ).toBe("proprieta_di_una_persona_o_di_una_societa");
+    expect(
+      await rifiutata(
+        `insert into inquilino (locazione_id, agenzia_id) select id, agenzia_id from locazione where casa_id = '${glicini8}' limit 1`,
+      ),
+    ).toBe("inquilino_di_una_persona_o_di_una_societa");
+  });
+
+  test("una società non cambia agenzia sotto ai suoi rapporti", async () => {
+    // Con una partita IVA che l'altra agenzia non ha: altrimenti si ferma prima, sulla partita IVA doppia.
+    expect(await rifiutata(`update societa set agenzia_id = '${ID_ALTRA_AGENZIA}', partita_iva = '03456785033' where id = '${glicini}'`)).toBe(
+      "proprieta_societa_della_stessa_agenzia",
+    );
+  });
+
+  test("dalla scheda: Sara non aggiunge una società di un'altra agenzia, Paola non aggiunge la Glicini", async () => {
+    expect(await aggiungiAllaCasa(prova.db, sara, glicini8, { ruolo: "inquilino", societaId: ID_SOCIETA_LONTANA }, OGGI)).toEqual({
+      esito: "non-trovata",
+    });
+    expect(await aggiungiAllaCasa(prova.db, paola, ID_CASA_LONTANA, { ruolo: "proprietario", societaId: glicini }, OGGI)).toEqual({
+      esito: "non-trovata",
+    });
+    // Un modulo con l'identificativo di una società di un'altra agenzia non la tocca e non la lega.
+    expect(
+      await aggiungiSocietaNuova(
+        prova.db,
+        sara,
+        glicini8,
+        { ruolo: "inquilino", id: ID_SOCIETA_LONTANA, ...GLICINI, ragioneSociale: "Lontana S.p.A.", partitaIva: "07431105019" },
+        OGGI,
+      ),
+    ).toEqual({ esito: "non-trovata" });
+    expect(await conta("inquilino", `societa_id = '${ID_SOCIETA_LONTANA}'`)).toBe(0);
+    expect(await conta("proprieta", `casa_id = '${ID_CASA_LONTANA}'`)).toBe(0);
+  });
+});
+
+describe("una casa attiva rifiuta la società (scelta N)", () => {
+  test("Via dei Tigli 14: né una società nuova né la Glicini fra i proprietari o gli inquilini", async () => {
+    const prima = { societa: await conta("societa"), proprieta: await conta("proprieta"), inquilini: await conta("inquilino") };
+    for (const ruolo of ["proprietario", "inquilino"] as const) {
+      expect(await aggiungiAllaCasa(prova.db, sara, ID_TIGLI, { ruolo, societaId: glicini }, OGGI)).toEqual({ esito: "casa-attiva" });
+      expect(
+        await aggiungiSocietaNuova(
+          prova.db,
+          sara,
+          ID_TIGLI,
+          { ruolo, id: crypto.randomUUID(), ...GLICINI, ragioneSociale: "Nuova S.r.l.", partitaIva: "03456785033" },
+          OGGI,
+        ),
+      ).toEqual({ esito: "casa-attiva" });
+    }
+    expect({ societa: await conta("societa"), proprieta: await conta("proprieta"), inquilini: await conta("inquilino") }).toEqual(prima);
+  });
+});
+
+describe("la pagina della società (proposta 1, scelta B)", () => {
+  test("i dati, le case e le modifiche, per l'operatore della sua agenzia", async () => {
+    const pagina = await paginaDellaSocieta(prova.db, sara, glicini, OGGI);
+    expect(pagina).toMatchObject({
+      id: glicini,
+      ragioneSociale: "Glicini Immobiliare S.r.l.",
+      partitaIva: PIVA,
+      via: "Via Riva di Reno",
+      civico: "40",
+      comune: "Bologna",
+    });
+    // Due proprietà dello stesso giorno: l'ordine fra loro non conta.
+    expect(pagina?.case.map((c) => ({ casaId: c.casaId, indirizzo: c.indirizzo, rapporto: c.rapporto }))).toEqual(
+      expect.arrayContaining([
+        { casaId: glicini8, indirizzo: "Via dei Glicini 8, Bologna", rapporto: "proprietà" },
+        { casaId: glicini10, indirizzo: "Via dei Glicini 10, Bologna", rapporto: "proprietà" },
+      ]),
+    );
+    expect(pagina?.case).toHaveLength(2);
+    expect(pagina?.modifiche.map((m) => [m.tipo, m.da])).toEqual([["societa-creata", "Sara Bianchi"]]);
+  });
+
+  test("per l'operatrice di un'altra agenzia la società non c'è, come una che non esiste", async () => {
+    expect(await paginaDellaSocieta(prova.db, paola, glicini, OGGI)).toBeNull();
+    expect(await paginaDellaSocieta(prova.db, sara, ID_SOCIETA_LONTANA, OGGI)).toBeNull();
+    expect(await paginaDellaSocieta(prova.db, sara, "1 or 1=1", OGGI)).toBeNull();
+  });
+
+  test("«Modifica»: ogni dato cambiato entra nelle modifiche con com'era prima; un salvataggio senza cambi non scrive niente", async () => {
+    const fatti = () => conta("fatto", `societa_id = '${glicini}'`);
+    const prima = await fatti();
+    expect(await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI })).toEqual({ esito: "modificata" });
+    expect(await fatti()).toBe(prima);
+    expect(
+      await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI, ragioneSociale: "Glicini Immobiliare S.r.l. ", civico: "40/A" }),
+    ).toEqual({ esito: "modificata" });
+    const pagina = await paginaDellaSocieta(prova.db, sara, glicini, OGGI);
+    expect(pagina?.civico).toBe("40/A");
+    expect(pagina?.modifiche.map((m) => [m.tipo, m.prima])).toEqual([
+      ["sede-cambiata", "Via Riva di Reno 40, Bologna"],
+      ["societa-creata", null],
+    ]);
+  });
+
+  test("«Modifica» con una partita IVA sbagliata o già di un'altra società non salva", async () => {
+    expect(await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI, partitaIva: "01234565003" })).toEqual({
+      esito: "errori",
+      errori: { partitaIva: "controllo" },
+    });
+    expect(await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI, partitaIva: "07431105019" })).toEqual({
+      esito: "gia-in-connetto",
+      societa: { id: expect.any(String) as string, ragioneSociale: "Tigli Gestioni S.r.l.", partitaIva: "07431105019" },
+    });
+    expect(await modificaLaSocieta(prova.db, paola, glicini, { ...GLICINI, ragioneSociale: "Presa S.r.l." })).toEqual({ esito: "non-trovata" });
+    expect((await paginaDellaSocieta(prova.db, sara, glicini, OGGI))?.partitaIva).toBe(PIVA);
+  });
+});
+
+describe("quaderno, coda e «Aperti di recente» (scelte G, H, I)", () => {
+  test("nella coda la casa nomina la società", async () => {
+    const voci = (await laCoda(prova.db, sara)).attivazioni;
+    expect(voci.find((v) => v.id === glicini8)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", manca: "mancano incarico e adesione" });
+  });
+
+  test("società creata e aggiunta fra i proprietari sono fatti del quaderno, e contano in «registrato oggi»", async () => {
+    const { registrati } = await laCoda(prova.db, sara);
+    expect(registrati).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ cosa: "Società creata", dove: "Glicini Immobiliare S.r.l.", a: `/lavoro/societa/${glicini}` }),
+        expect.objectContaining({ cosa: "Glicini Immobiliare S.r.l. fra i proprietari", dove: "Via dei Glicini 8, Bologna", a: `/lavoro/case/${glicini8}` }),
+        expect.objectContaining({ cosa: "Sede cambiata", dove: "Glicini Immobiliare S.r.l.", a: `/lavoro/societa/${glicini}` }),
+      ]),
+    );
+    expect((await laCoda(prova.db, paola)).registrati.some((r) => r.dove.includes("Glicini"))).toBe(false);
+  });
+
+  test("il database rifiuta un fatto con una persona e una società insieme, o una società senza la sua voce", async () => {
+    expect(
+      await rifiutata(
+        `insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, persona_id, societa_id)
+         values ('incarico-di-gestione', 'proprietario-aggiunto', 'banco', '${ID_SARA}', '${glicini8}', '${MARTA}', '${glicini}')`,
+      ),
+    ).toBe("fatto_voce_e_tipo");
+    expect(
+      await rifiutata(
+        `insert into fatto (voce, tipo, fonte, da_lavoro_id, persona_id, societa_id, prima, dopo)
+         values ('accesso', 'nome-cambiato', 'banco', '${ID_SARA}', '${MARTA}', '${glicini}', 'Marta Ferri', 'Marta Ferri Rossi')`,
+      ),
+    ).toBe("fatto_voce_e_tipo");
+    expect(
+      await rifiutata(
+        `insert into fatto (voce, tipo, fonte, da_lavoro_id, societa_id)
+         values ('dati-della-societa', 'sede-cambiata', 'banco', '${ID_SARA}', '${glicini}')`,
+      ),
+    ).toBe("fatto_della_societa_completo");
+  });
+
+  test("una società aperta entra fra gli «Aperti di recente», con la partita IVA e le case; non per un'altra agenzia", async () => {
+    await prova.pool.query("update account_di_lavoro set aperti_di_recente = null");
+    await segnaAperta(prova.db, sara, glicini8, "casa");
+    await segnaAperta(prova.db, sara, glicini, "societa");
+    await segnaAperta(prova.db, paola, glicini, "societa");
+    expect(await apertiDiRecente(prova.db, sara, OGGI)).toEqual([
+      {
+        tipo: "societa",
+        id: glicini,
+        ragioneSociale: "Glicini Immobiliare S.r.l.",
+        riga: expect.stringMatching(/^P\. IVA 01234565008 · possiede Via dei Glicini (8|10), Bologna e un'altra$/) as string,
+      },
+      { tipo: "casa", id: glicini8, indirizzo: "Via dei Glicini 8, Bologna", chi: "di Glicini Immobiliare S.r.l. · nessuno in affitto" },
+    ]);
+    expect(await apertiDiRecente(prova.db, paola, OGGI)).toEqual([]);
+  });
+});

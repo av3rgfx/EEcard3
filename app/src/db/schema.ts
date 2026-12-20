@@ -98,6 +98,33 @@ export const persona = pgTable(
   ],
 );
 
+// La società proprietaria o inquilina di una casa (PRODUCT.md §10.2, 20/12/2026; GLOSSARY.md, «Società»): una radice
+// come la casa e la persona, con l'agenzia (ARCHITECTURE.md, «Esiti della sessione 2-bis a»). Non entra in Connetto: per
+// lei agisce il suo rappresentante (sessione 2-bis c). La partita IVA si scrive con le sole 11 cifre, con la cifra di
+// controllo (funzione partita_iva_valida, migrazione 0013), ed è una sola per agenzia: nessuna società doppia, anche
+// con due richieste insieme (scelta dell'agente A del pezzo 2-bis). La sede è via, civico e comune (scelta B).
+export const societa = pgTable(
+  "societa",
+  {
+    id: id(),
+    agenziaId: uuid("agenzia_id")
+      .notNull()
+      .references(() => agenzia.id),
+    ragioneSociale: text("ragione_sociale").notNull(),
+    partitaIva: text("partita_iva").notNull(),
+    via: text("via").notNull(),
+    civico: text("civico").notNull(),
+    comune: text("comune").notNull(),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    indice("societa", t.agenziaId),
+    unique("societa_id_agenzia_unica").on(t.id, t.agenziaId),
+    uniqueIndex("societa_partita_iva_unica").on(t.agenziaId, t.partitaIva),
+    check("societa_partita_iva_valida", sql`partita_iva_valida(${t.partitaIva})`),
+  ],
+);
+
 // Chi lavora per l'agenzia, a parte dalle persone cliente. Entra con il suo account di lavoro (tabella «account»,
 // tipo «lavoro»), solo con la passkey (sessione 1.4c).
 export const accountDiLavoro = pgTable(
@@ -123,33 +150,54 @@ export const accountDiLavoro = pgTable(
   ],
 );
 
+// Un rapporto con la casa è di una persona o di una società, mai di tutte e due e mai di nessuno (pezzo 2-bis;
+// ARCHITECTURE.md, «Esiti della sessione 2-bis a»): ciascuna con la sua chiave esterna composta con l'agenzia.
+const diUnaPersonaODiUnaSocieta = (nome: string, t: { personaId: AnyPgColumn; societaId: AnyPgColumn }) =>
+  check(nome, sql`(${t.personaId} is null) <> (${t.societaId} is null)`);
+
 // Rapporto di proprietà: chi possiede la casa, dal giorno al giorno, con il suo regime fiscale (PRODUCT.md §10.2,
-// «regime fiscale di ciascun locatore»; vuoto finché è «da inserire»).
+// «regime fiscale di ciascun locatore»; per una persona vuoto finché è «da inserire»). Per una società il regime è
+// «società», senza cedolare, scritto da Connetto e fisso (decisione dell'utente del 20/12/2026, proposta 5 del pezzo
+// 2-bis): lo garantisce il database, anche contro il vuoto (un confronto con il vuoto non è «falso», e un controllo
+// lo lascerebbe passare: per questo coalesce).
 export const proprieta = pgTable(
   "proprieta",
   {
     id: id(),
     casaId: uuid("casa_id").notNull(),
-    personaId: uuid("persona_id").notNull(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
     agenziaId: agenziaDelRapporto(),
     ...dalAl(),
-    regimeFiscale: text("regime_fiscale", { enum: ["cedolare", "ordinario"] }),
+    regimeFiscale: text("regime_fiscale", { enum: ["cedolare", "ordinario", "societa"] }),
     // L'ordine in cui le persone sono state aggiunte alla casa: la prima è quella che la coda nomina.
     creatoIl: creatoIl("creato_il"),
   },
   (t) => [
     alDopoDal("proprieta_al_dopo_dal", t),
+    diUnaPersonaODiUnaSocieta("proprieta_di_una_persona_o_di_una_societa", t),
     foreignKey({ name: "proprieta_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
     foreignKey({
       name: "proprieta_persona_della_stessa_agenzia",
       columns: [t.personaId, t.agenziaId],
       foreignColumns: [persona.id, persona.agenziaId],
     }),
+    foreignKey({
+      name: "proprieta_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
     index("proprieta_casa_id_indice").on(t.casaId, t.agenziaId),
     index("proprieta_persona_id_indice").on(t.personaId, t.agenziaId),
-    // Una persona possiede una casa una volta alla volta.
+    index("proprieta_societa_id_indice").on(t.societaId, t.agenziaId),
+    // Una persona, o una società, possiede una casa una volta alla volta.
     uniqueIndex("proprieta_una_in_corso").on(t.casaId, t.personaId).where(sql`${t.al} is null`),
-    check("proprieta_regime_fiscale", sql`${t.regimeFiscale} in ('cedolare', 'ordinario')`),
+    uniqueIndex("proprieta_una_in_corso_della_societa").on(t.casaId, t.societaId).where(sql`${t.al} is null`),
+    check(
+      "proprieta_regime_fiscale",
+      sql`(${t.personaId} is not null and (${t.regimeFiscale} is null or ${t.regimeFiscale} in ('cedolare', 'ordinario')))
+        or (${t.societaId} is not null and coalesce(${t.regimeFiscale} = 'societa', false))`,
+    ),
   ],
 );
 
@@ -206,19 +254,29 @@ export const locazione = pgTable(
   ],
 );
 
-// Ogni inquilino della locazione ha le sue date, dentro quelle della locazione (le controlla il database).
+// Ogni inquilino della locazione ha le sue date, dentro quelle della locazione (le controlla il database). Anche
+// l'inquilino è una persona o una società (pezzo 2-bis); una società inquilina non ha regime fiscale.
 export const inquilino = pgTable(
   "inquilino",
   {
     id: id(),
     locazioneId: uuid("locazione_id").notNull(),
-    personaId: uuid("persona_id").notNull(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
     agenziaId: agenziaDelRapporto(),
     ...dalForseAl(),
     creatoIl: creatoIl("creato_il"),
   },
   (t) => [
     alDopoDalForse("inquilino_al_dopo_dal", t),
+    diUnaPersonaODiUnaSocieta("inquilino_di_una_persona_o_di_una_societa", t),
+    foreignKey({
+      name: "inquilino_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    index("inquilino_societa_id_indice").on(t.societaId, t.agenziaId),
+    uniqueIndex("inquilino_una_societa_per_locazione").on(t.locazioneId, t.societaId),
     foreignKey({
       name: "inquilino_locazione_della_stessa_agenzia",
       columns: [t.locazioneId, t.agenziaId],
@@ -437,7 +495,11 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // locazione salvata nella voce «contratto» (il contenitore è la locazione); «persona_id» lì è la persona aggiunta.
 // «Registrato oggi» della coda li conta. Altre voci, tipi e chi li fa (persona cliente, Connetto da sé) si aggiungono
 // con i pezzi che li creano.
-export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto"] as const;
+// Dalla sessione 2-bis a i fatti della società (ARCHITECTURE.md, «Esiti della sessione 2-bis a»): società creata e
+// ragione sociale, partita IVA o sede cambiate, nella voce «dati-della-societa» (il contenitore è la società); la riga
+// del guardiano arriva con la 2-bis c, con il rappresentante. Nei fatti della casa e della locazione la parte aggiunta
+// è una persona («persona_id») o una società («societa_id»), mai tutte e due.
+export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
   "riaperto",
@@ -448,6 +510,10 @@ export const TIPI_DEI_FATTI = [
   "proprietario-aggiunto",
   "inquilino-aggiunto",
   "locazione-salvata",
+  "societa-creata",
+  "ragione-sociale-cambiata",
+  "partita-iva-cambiata",
+  "sede-cambiata",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -468,6 +534,8 @@ export const fatto = pgTable(
     personaId: uuid("persona_id").references(() => persona.id),
     casaId: uuid("casa_id").references(() => casa.id),
     locazioneId: uuid("locazione_id").references(() => locazione.id),
+    // La società: il contenitore dei suoi dati, o la società aggiunta a una casa o a una locazione.
+    societaId: uuid("societa_id").references(() => societa.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -481,16 +549,22 @@ export const fatto = pgTable(
     index("fatto_persona_id_il_indice").on(t.personaId, t.il),
     index("fatto_casa_id_il_indice").on(t.casaId, t.il),
     index("fatto_locazione_id_il_indice").on(t.locazioneId, t.il),
+    index("fatto_societa_id_il_indice").on(t.societaId, t.il),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
       sql`(${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
-            and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null)
-        or (${t.voce} = 'incarico-di-gestione' and ${t.tipo} in ('casa-creata', 'proprietario-aggiunto')
-            and ${t.casaId} is not null and ${t.locazioneId} is null and (${t.tipo} = 'casa-creata') = (${t.personaId} is null))
-        or (${t.voce} = 'contratto' and ${t.tipo} in ('inquilino-aggiunto', 'locazione-salvata')
-            and ${t.locazioneId} is not null and ${t.casaId} is null and (${t.tipo} = 'locazione-salvata') = (${t.personaId} is null))`,
+            and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
+        or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
+            and ((${t.tipo} = 'casa-creata' and ${t.personaId} is null and ${t.societaId} is null)
+              or (${t.tipo} = 'proprietario-aggiunto' and (${t.personaId} is null) <> (${t.societaId} is null))))
+        or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
+            and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
+              or (${t.tipo} = 'inquilino-aggiunto' and (${t.personaId} is null) <> (${t.societaId} is null))))
+        or (${t.voce} = 'dati-della-societa'
+            and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
+            and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null)`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
     check(
@@ -506,7 +580,14 @@ export const fatto = pgTable(
     check(
       "fatto_della_casa_senza_dettagli",
       sql`${t.voce} = 'accesso' or (${t.motivo} is null and ${t.nota} is null and ${t.canale} is null
-        and ${t.prima} is null and ${t.dopo} is null and ${t.passkeyCancellate} is null)`,
+        and ${t.passkeyCancellate} is null and (${t.voce} = 'dati-della-societa' or (${t.prima} is null and ${t.dopo} is null)))`,
+    ),
+    // Un dato della società cambiato conserva com'era prima e com'è dopo, e cambia davvero; la società creata no.
+    check(
+      "fatto_della_societa_completo",
+      sql`${t.voce} <> 'dati-della-societa'
+        or (${t.tipo} = 'societa-creata' and ${t.prima} is null and ${t.dopo} is null)
+        or (${t.tipo} <> 'societa-creata' and ${t.prima} is not null and ${t.dopo} is not null and ${t.prima} <> ${t.dopo})`,
     ),
   ],
 );

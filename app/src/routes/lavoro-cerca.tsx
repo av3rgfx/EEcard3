@@ -2,7 +2,7 @@ import { data, Link, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { lavoro } from "../guardiano/guardiano.server.ts";
 import { apertiDiRecente, cerca, svuotaRecenti } from "../lavoro/persone.server.ts";
-import { nuovaCasaDallaRicerca } from "../lavoro/ricerca.ts";
+import { nuovaCasaDallaRicerca, type ApertoDiRecente } from "../lavoro/ricerca.ts";
 import { NuovaCasa, Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-cerca";
 
@@ -39,6 +39,13 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 const riga = "flex min-h-11 flex-col rounded-interno border border-linea bg-carta px-4 py-3";
+
+// Dove porta un aperto di recente, il suo nome e la riga sotto.
+function dove(r: ApertoDiRecente) {
+  if (r.tipo === "persona") return { a: `/lavoro/persone/${r.id}`, nome: `${r.nome} ${r.cognome}`, sotto: r.riga };
+  if (r.tipo === "societa") return { a: `/lavoro/societa/${r.id}`, nome: r.ragioneSociale, sotto: r.riga };
+  return { a: `/lavoro/case/${r.id}`, nome: r.indirizzo, sotto: r.chi };
+}
 
 // La pagina che si vede solo senza JavaScript.
 export default function Cerca() {
@@ -110,19 +117,10 @@ export default function Cerca() {
           <ul className="flex flex-col gap-2">
             {recenti.map((r) => (
               <li key={r.id}>
-                {r.tipo === "persona" ? (
-                  <Link to={`/lavoro/persone/${r.id}`} className={riga}>
-                    <span className="font-forte text-rame underline underline-offset-4">
-                      {r.nome} {r.cognome}
-                    </span>{" "}
-                    <span className="text-secondario text-testo-secondario">{r.riga}</span>
-                  </Link>
-                ) : (
-                  <Link to={`/lavoro/case/${r.id}`} className={riga}>
-                    <span className="font-forte text-rame underline underline-offset-4">{r.indirizzo}</span>{" "}
-                    <span className="text-secondario text-testo-secondario">{r.chi}</span>
-                  </Link>
-                )}
+                <Link to={dove(r).a} className={riga}>
+                  <span className="font-forte text-rame underline underline-offset-4">{dove(r).nome}</span>{" "}
+                  <span className="text-secondario text-testo-secondario">{dove(r).sotto}</span>
+                </Link>
               </li>
             ))}
           </ul>

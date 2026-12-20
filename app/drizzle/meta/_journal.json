@@ -92,6 +92,13 @@
       "when": 1797788392061,
       "tag": "0012_quaderno_della_casa",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797803707005,
+      "tag": "0013_societa",
+      "breakpoints": true
     }
   ]
 }
