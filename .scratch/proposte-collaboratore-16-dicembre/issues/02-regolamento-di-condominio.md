@@ -1,7 +1,7 @@
 # Il regolamento di condominio fra i documenti della casa
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Amministratori di condominio: nota del collaboratore di ƎE del 16/12/2026](../map.md)
 
@@ -32,6 +32,17 @@ Riguarda il punto 8 della [restituzione](../restituzione.md). Il collaboratore v
 
 ## Risposta (Answer)
 
-<!-- da scrivere dopo la scelta dell'utente -->
+20/12/2026, **scelta B dell'utente** (raccomandazione dell'agente), in chat. Registrata in PRODUCT.md §10.2, §10.7 e §12.
+
+- «Regolamento di condominio» è un **tipo di documento della casa**, facoltativo.
+- Nell'elenco «Documenti della casa» c'è la riga «Regolamento di condominio (se c'è)»: non conta fra i mancanti e non blocca nulla, ma ricorda all'operatore di chiederlo alla firma.
+- Lo carica l'operatore, quando ƎE ce l'ha, oppure il proprietario. Un regolamento nuovo è una nuova versione e il vecchio resta (§7.3).
+- Lo vedono proprietario, inquilino durante la sua locazione e operatore (riga nuova di §10.7).
+- I **verbali dell'assemblea non entrano**: portano dati di altri condòmini.
+- Si costruisce nel **pezzo 12**; i testi si rifiniscono nella sua revisione. [docs/PIANO.md](../../../docs/PIANO.md) non si tocca da qui.
+
+*Scartate:* A, solo come «documento in più» del proprietario; D, un regolamento per palazzo (serve un'entità «palazzo» che oggi non c'è, per poche case).
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (Luca affitta la casa di Marta in Via dei Tigli 14; il regolamento vieta i panni sulla facciata e chiede silenzio dalle 14 alle 16; ƎE ne ha una copia): A, niente; B, documento della casa con la riga «se c'è», verbali fuori; D, un regolamento per palazzo. C non portata: richiede gli amministratori dentro, rimandati con il ticket 01. Risposta dell'utente: «B».
