@@ -162,7 +162,6 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 **Prossima sessione.** Il 19/12/2026 è fatta la **sessione 2a**: telaio dello spazio di lavoro, ricerca con «Aperti di recente» e pagina della persona, con la storia 2 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2a»). La 2b costruisce la casa nuova, le persone, più proprietari e la locazione (proposte 3 e 4 della revisione); poi **2c** coda, «Oggi» e suggerimenti dei clienti simulati, **2d** fine del pezzo. **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
-- unire la proposta della 2a, se non l'ha già fatto, dopo aver guardato ciò che STATUS.md elenca sotto «Proposta»: non entra da sola perché cambia i controlli e tocca l'accesso;
 - quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
@@ -171,7 +170,7 @@ Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio», sessione 2b: cas
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2, il ticket `.scratch/attivazione-in-ufficio/01-revisione-attivazione.md` (proposte 3 e 4, scelte dell'agente D, F, G, I, J, L) e in docs/storie-di-prova.md la **storia 1** del pezzo 2. In DESIGN.md: in «Spazio dell'operatore (percorso 1)» «Attivazione» (con «come nasce una casa» del 19/12) e «Al banco»; in «Richieste del collaboratore di ƎE», «Schermate», la parte su «Chi è e dove» e i testi dell'agente della 2a; in «Componenti e token» i valori che servono. In PRODUCT.md §10.2 (dati della casa e della locazione), §10.6 («Più proprietari») e §10.7. In ARCHITECTURE.md «Dati e permessi» (guardiano), «Velocità con molti utenti» ed «Esiti della sessione 2a». Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2a sia nel ramo principale: se è ancora aperta, chiedimi se unirla prima di partire. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2a ([#125](https://github.com/av3rgfx/EEcard3/pull/125), unita il 20/12) sia nel ramo principale. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
 - Costruisci, nel design approvato e con le decisioni del 19/12:
   - **prima il vincolo nel database**: un rapporto solo fra una persona e una casa della stessa agenzia (ARCHITECTURE.md, «Esiti della sessione 2a»);
   - «Nuova casa» nella scheda «Case» e in fondo alla ricerca senza risultati: primo passo solo l'indirizzo, con «… è già in Connetto. Aprila» se c'è; poi la scheda della casa con «Per attivarla mancano 2 cose» e «I clienti la vedono dall'attivazione.»; disegno generico della casa (scelta I);

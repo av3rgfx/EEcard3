@@ -28,7 +28,7 @@ Fatta la **sessione 2a del pezzo 2, «Attivazione in ufficio»**: telaio dello s
 - i tre numeri della coda e i suggerimenti dei clienti simulati (2c);
 - restano i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
 
-*Proposta:* [av3rgfx/EEcard3#125](https://github.com/av3rgfx/EEcard3/pull/125), da guardare prima di unirla, non entra da sola: cambia i controlli (il controllo di velocità misura gli invii; le prove di «Trova una persona» tolte da `banco.test.ts` e riscritte per la ricerca in `ricerca.test.ts`; cambiate le attese di due storie delle fondamenta) e tocca l'accesso (l'ultimo accesso scritto alla nascita della sessione, fatti nuovi nel quaderno, due migrazioni).
+*Proposta:* [av3rgfx/EEcard3#125](https://github.com/av3rgfx/EEcard3/pull/125), unita nel ramo principale il 20/12 su richiesta dell'utente, con i controlli di GitHub verdi. Non entrava da sola perché cambia i controlli (il controllo di velocità misura gli invii; le prove di «Trova una persona» tolte da `banco.test.ts` e riscritte per la ricerca in `ricerca.test.ts`; cambiate le attese di due storie delle fondamenta) e tocca l'accesso (l'ultimo accesso scritto alla nascita della sessione, fatti nuovi nel quaderno, due migrazioni).
 
 *Prossimo passo:* **pezzo 2, sessione 2b** (messaggio in START_HERE.md).
 
