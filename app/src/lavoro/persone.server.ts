@@ -3,7 +3,7 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import { leggiRecapito } from "../accesso/recapiti.ts";
 import type { Database } from "../db.server.ts";
 import { accountDiLavoro, fatto as quaderno, persona } from "../db/schema.ts";
-import { filtroDellePersone, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
 import { daCercare, FACOLTATIVE, type ApertoDiRecente, type PersonaInElenco, type Ricerca } from "./ricerca.ts";
 
@@ -36,6 +36,18 @@ export const rapportiInJson = sql`(
     where x.persona_id = persona.id and c.agenzia_id = persona.agenzia_id
   ) r)`;
 
+// I rapporti di una società con le case della sua agenzia, come per la persona: per la pagina della società e per
+// «Aperti di recente» (pezzo 2-bis). Senza alias: il filtro del guardiano la chiama «societa».
+export const rapportiDellaSocieta = sql`(
+  select coalesce(json_agg(r order by r.dal), '[]') from (
+    select 'proprieta' as tipo, c.id as "casaId", c.via, c.civico, c.interno, c.comune, x.dal::text as dal, x.al::text as al
+    from proprieta x join casa c on c.id = x.casa_id where x.societa_id = societa.id and c.agenzia_id = societa.agenzia_id
+    union all
+    select 'inquilino', c.id, c.via, c.civico, c.interno, c.comune, x.dal::text, x.al::text
+    from inquilino x join locazione l on l.id = x.locazione_id join casa c on c.id = l.casa_id
+    where x.societa_id = societa.id and c.agenzia_id = societa.agenzia_id
+  ) r)`;
+
 type RigaDellaPersona = { id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[] };
 const inElenco = (r: RigaDellaPersona, oggi: string): PersonaInElenco => ({ id: r.id, nome: r.nome, cognome: r.cognome, riga: chiEDove(r.rapporti, oggi) });
 
@@ -53,16 +65,28 @@ const comincia = sql`r.parola ~>=~ s.w and r.parola ~<~ (s.w || '{')`;
 // cellulare non cercano case.
 type RigaCasa = Indirizzo & { id: string; proprietari: string[] | null; inquilini: string[] | null };
 
-// Chi possiede la casa e chi ci abita oggi, per la riga sotto l'indirizzo (ricerca e «Aperti di recente»). Un ingresso
-// ancora «da inserire» non abita la casa.
+// La persona o la società di un rapporto (una proprietà, un inquilino o un fatto, con le colonne persona_id e
+// societa_id), solo se è dell'agenzia: una riga o nessuna (seconda difesa: il database non lega due agenzie). Va dopo
+// «cross join lateral» o «left join lateral … on true». Le due letture unite vanno per chiave anche quando le società
+// sono poche: con due «left join» il database leggerebbe tutta la tabella delle società (prova/velocita.ts).
+export const parteDellAgenzia = (rapporto: "x" | "f", agenziaId: string) => sql`(
+  select p.id as persona_id, null::uuid as societa_id, p.nome, p.cognome, null::text as ragione_sociale,
+    p.nome || ' ' || p.cognome as chi
+  from persona p where p.id = ${sql.raw(rapporto)}.persona_id and p.agenzia_id = ${agenziaId}
+  union all
+  select null, s.id, null, null, s.ragione_sociale, s.ragione_sociale
+  from societa s where s.id = ${sql.raw(rapporto)}.societa_id and s.agenzia_id = ${agenziaId})`;
+
+// Chi possiede la casa e chi ci abita oggi, per la riga sotto l'indirizzo (ricerca e «Aperti di recente»): persone e,
+// dal pezzo 2-bis, società, con la ragione sociale. Un ingresso ancora «da inserire» non abita la casa.
+const inOrdineDiNome = sql`coalesce(parte.cognome, parte.ragione_sociale), parte.nome`;
 const proprietariDiOggi = (casaId: SQL, operatore: Operatore, oggi: string) => sql`(
-  select array_agg(p.nome || ' ' || p.cognome order by p.cognome, p.nome, p.id)
-  from proprieta x join persona p on p.id = x.persona_id and p.agenzia_id = ${operatore.agenziaId}
+  select array_agg(parte.chi order by ${inOrdineDiNome}, x.id)
+  from proprieta x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where x.casa_id = ${casaId} and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date))`;
 const inquiliniDiOggi = (casaId: SQL, operatore: Operatore, oggi: string) => sql`(
-  select array_agg(p.nome || ' ' || p.cognome order by x.dal, p.cognome, p.nome, p.id)
-  from inquilino x join locazione l on l.id = x.locazione_id
-    join persona p on p.id = x.persona_id and p.agenzia_id = ${operatore.agenziaId}
+  select array_agg(parte.chi order by x.dal, ${inOrdineDiNome}, x.id)
+  from inquilino x join locazione l on l.id = x.locazione_id cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where l.casa_id = ${casaId} and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date))`;
 
 export async function cerca(db: Database, operatore: Operatore, scritto: string, oggi = oggiARoma()): Promise<Ricerca> {
@@ -128,16 +152,22 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
   };
 }
 
-// --- «Aperti di recente»: le persone e le case aperte con il proprio account di lavoro, dalla più recente (la colonna
-// aperti_di_recente dell'account di lavoro, al massimo 8; persone e case hanno identificativi diversi). Una persona o una
-// casa che il guardiano non lascia più vedere non c'è.
-type RigaRecente = Partial<RigaDellaPersona> & Partial<RigaCasa> & { personaId: string | null; casaId: string | null };
+// --- «Aperti di recente»: le persone, le società e le case aperte con il proprio account di lavoro, dalla più recente
+// (la colonna aperti_di_recente dell'account di lavoro, al massimo 8; persone, società e case hanno identificativi
+// diversi). Una persona, una società o una casa che il guardiano non lascia più vedere non c'è. La società si legge per
+// chiave, una alla volta: con una «left join» e poche società il database leggerebbe tutta la tabella (prova/velocita.ts).
+type SocietaRecente = { id: string; ragioneSociale: string; partitaIva: string; rapporti: RapportoConLaCasa[] };
+type RigaRecente = Partial<RigaDellaPersona> &
+  Partial<RigaCasa> & { personaId: string | null; casaId: string | null; societa: SocietaRecente | null };
 
 export async function apertiDiRecente(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<ApertoDiRecente[]> {
   const righe = (
     await db.execute<RigaRecente>(sql`
       select persona.id as "personaId", persona.nome, persona.cognome,
         case when persona.id is not null then ${rapportiInJson} end as rapporti,
+        (select json_build_object('id', societa.id, 'ragioneSociale', societa.ragione_sociale,
+            'partitaIva', societa.partita_iva, 'rapporti', ${rapportiDellaSocieta})
+          from societa where societa.id = a.id and ${filtroDelleSocieta(comeChi(operatore))}) as societa,
         c.id as "casaId", c.via, c.civico, c.interno, c.comune,
         case when c.id is not null then ${proprietariDiOggi(sql`c.id`, operatore, oggi)} end as proprietari,
         case when c.id is not null then ${inquiliniDiOggi(sql`c.id`, operatore, oggi)} end as inquilini
@@ -145,14 +175,17 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
       cross join lateral unnest(l.aperti_di_recente) with ordinality as a(id, n)
       left join persona on persona.id = a.id and ${filtroDellePersone(comeChi(operatore), "accesso")}
       left join casa c on c.id = a.id and c.agenzia_id = ${operatore.agenziaId}
-      where l.id = ${operatore.accountDiLavoroId} and (persona.id is not null or c.id is not null)
-      order by a.n
-      limit ${RECENTI}`)
+      where l.id = ${operatore.accountDiLavoroId}
+      order by a.n`)
   ).rows;
-  return righe.flatMap((r): ApertoDiRecente[] => {
+  const aperti = righe.flatMap((r): ApertoDiRecente[] => {
     if (r.personaId) {
       const persona = { id: r.personaId, nome: r.nome ?? "", cognome: r.cognome ?? "", rapporti: r.rapporti ?? [] };
       return [{ tipo: "persona", ...inElenco(persona, oggi) }];
+    }
+    if (r.societa) {
+      const riga = `P. IVA ${r.societa.partitaIva} · ${chiEDove(r.societa.rapporti, oggi)}`;
+      return [{ tipo: "societa", id: r.societa.id, ragioneSociale: r.societa.ragioneSociale, riga }];
     }
     if (r.casaId && r.via !== undefined && r.civico !== undefined && r.comune !== undefined) {
       const indirizzo = { via: r.via, civico: r.civico, interno: r.interno ?? null, comune: r.comune };
@@ -160,16 +193,19 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
     }
     return [];
   });
+  return aperti.slice(0, RECENTI);
 }
 
-// Mette la persona o la casa in cima agli aperti di recente di chi la apre, solo se il guardiano gliela lascia vedere; le
-// più vecchie oltre le 8 escono. Una richiesta sola.
-export async function segnaAperta(db: Database, operatore: Operatore, id: string, tipo: "persona" | "casa" = "persona") {
+// Mette la persona, la società o la casa in cima agli aperti di recente di chi la apre, solo se il guardiano gliela
+// lascia vedere; le più vecchie oltre le 8 escono. Una richiesta sola.
+export async function segnaAperta(db: Database, operatore: Operatore, id: string, tipo: "persona" | "societa" | "casa" = "persona") {
   if (!UUID.test(id)) return;
   const aperta =
     tipo === "persona"
       ? sql`select persona.id from persona where persona.id = ${id} and ${filtroDellePersone(comeChi(operatore), "accesso")}`
-      : sql`select c.id from casa c where c.id = ${id} and c.agenzia_id = ${operatore.agenziaId}`;
+      : tipo === "societa"
+        ? sql`select societa.id from societa where societa.id = ${id} and ${filtroDelleSocieta(comeChi(operatore))}`
+        : sql`select c.id from casa c where c.id = ${id} and c.agenzia_id = ${operatore.agenziaId}`;
   await db.execute(sql`
     update account_di_lavoro
     set aperti_di_recente = (array_prepend(t.id, array_remove(aperti_di_recente, t.id)))[1:${RECENTI}]

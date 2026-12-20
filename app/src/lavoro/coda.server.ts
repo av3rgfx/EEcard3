@@ -2,8 +2,9 @@ import { sql } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import { oraDi } from "../accesso/testi.server.ts";
 import type { Database } from "../db.server.ts";
-import { oggiARoma, vociDelLavoro } from "../guardiano/guardiano.server.ts";
+import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { parteDellAgenzia } from "./persone.server.ts";
 
 // La coda dello spazio di lavoro (DESIGN.md, «Spazio dell'operatore», «Lavoro in coda»; scelta dell'agente H del pezzo 2):
 // i numeri in cima, le voci nell'ordine fisso e, con la coda vuota, il registrato di oggi. Una richiesta sola, che tocca
@@ -13,7 +14,8 @@ import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 //   incarico e adesione, le firme al banco.
 // - «registrato oggi»: i fatti di oggi (ora di Roma) che gli operatori dell'agenzia hanno scritto nel quaderno, solo
 //   nelle voci che la tabella dà all'operatore (decisione dell'utente del 20/12/2026). Dal pezzo 5 ci entrano da sé
-//   incassi e consegne.
+//   incassi e consegne. Dalla sessione 2-bis a anche i fatti dei dati delle società, nella voce che fino alla 2-bis c
+//   legge solo l'operatore (VOCE_DELLA_SOCIETA), e la società come proprietaria o inquilina aggiunta (scelte G e H).
 export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
 export type Registrato = { id: string; ora: string; cosa: string; dove: string; chi: string; a: string };
 export type Coda = {
@@ -37,6 +39,8 @@ type RigaDelFatto = {
   persona_id: string | null;
   nome: string | null;
   cognome: string | null;
+  societa_id: string | null;
+  ragione_sociale: string | null;
   casa_id: string | null;
   via: string | null;
   civico: string | null;
@@ -47,18 +51,29 @@ type RigaDelFatto = {
 // Le parole di una riga del registrato di oggi (testi dell'agente, DESIGN.md, «Testi e forme dell'agente nella sessione 2c»).
 function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
   const persona = `${r.nome ?? ""} ${r.cognome ?? ""}`.trim();
+  // La persona o la società aggiunta a una casa (testi senza genere, scelta J del pezzo 2-bis).
+  const parte = r.ragione_sociale ?? persona;
   const casa = r.casa_id && r.via !== null && r.civico !== null && r.comune !== null
     ? { dove: indirizzoBreve({ via: r.via, civico: r.civico, interno: r.interno, comune: r.comune } satisfies Indirizzo), a: `/lavoro/case/${r.casa_id}` }
     : null;
   const diPersona = (cosa: string) => ({ cosa, dove: persona, a: `/lavoro/persone/${r.persona_id ?? ""}` });
   const diCasa = (cosa: string) => ({ cosa, dove: casa?.dove ?? "", a: casa?.a ?? "/lavoro/case" });
+  const diSocieta = (cosa: string) => ({ cosa, dove: r.ragione_sociale ?? "", a: `/lavoro/societa/${r.societa_id ?? ""}` });
   switch (r.tipo) {
     case "casa-creata":
       return diCasa("Scheda della casa creata");
     case "proprietario-aggiunto":
-      return diCasa(`${persona} fra i proprietari`);
+      return diCasa(`${parte} fra i proprietari`);
     case "inquilino-aggiunto":
-      return diCasa(`${persona} fra gli inquilini`);
+      return diCasa(`${parte} fra gli inquilini`);
+    case "societa-creata":
+      return diSocieta("Società creata");
+    case "ragione-sociale-cambiata":
+      return diSocieta("Ragione sociale cambiata");
+    case "partita-iva-cambiata":
+      return diSocieta("Partita IVA cambiata");
+    case "sede-cambiata":
+      return diSocieta("Sede cambiata");
     case "locazione-salvata":
       return diCasa("Locazione salvata");
     case "fermato":
@@ -77,7 +92,7 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
 
 export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<Coda> {
   const agenzia = operatore.agenziaId;
-  const voci = `{${vociDelLavoro().join(",")}}`;
+  const voci = `{${[...vociDelLavoro(), VOCE_DELLA_SOCIETA].join(",")}}`;
   const [riga] = (
     await db.execute<{
       voci: number;
@@ -87,23 +102,24 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
     }>(sql`
       with di_oggi as (
         select f.id, f.il, f.tipo, f.canale, f.prima, d.nome || ' ' || d.cognome as chi,
-          p.id as persona_id, p.nome, p.cognome, c.id as casa_id, c.via, c.civico, c.interno, c.comune
+          parte.persona_id, parte.nome, parte.cognome, parte.societa_id, parte.ragione_sociale,
+          c.id as casa_id, c.via, c.civico, c.interno, c.comune
         from account_di_lavoro d
         join fatto f on f.da_lavoro_id = d.id
           and f.il >= (${oggi}::date::timestamp at time zone 'Europe/Rome')
           and f.il < ((${oggi}::date + 1)::timestamp at time zone 'Europe/Rome')
         left join locazione l on l.id = f.locazione_id
-        left join persona p on p.id = f.persona_id and p.agenzia_id = ${agenzia}
+        left join lateral ${parteDellAgenzia("f", agenzia)} parte on true
         left join casa c on c.id = coalesce(f.casa_id, l.casa_id) and c.agenzia_id = ${agenzia}
         where d.agenzia_id = ${agenzia} and f.voce = any(${voci}::text[])
-          and (f.persona_id is null or p.id is not null)
+          and ((f.persona_id is null and f.societa_id is null) or parte.chi is not null)
           and (coalesce(f.casa_id, l.casa_id) is null or c.id is not null)
       )
       select
         (select count(*)::int from casa where agenzia_id = ${agenzia} and attiva_dal is null) as voci,
         (select coalesce(json_agg(a order by a.creata_il, a.id), '[]') from (
           select c.id, c.via, c.civico, c.interno, c.comune, c.creata_il,
-            (select p.nome || ' ' || p.cognome from proprieta x join persona p on p.id = x.persona_id
+            (select parte.chi from proprieta x cross join lateral ${parteDellAgenzia("x", agenzia)} parte
              where x.casa_id = c.id and x.al is null order by x.creato_il, x.id limit 1) as chi
           from casa c
           where c.agenzia_id = ${agenzia} and c.attiva_dal is null

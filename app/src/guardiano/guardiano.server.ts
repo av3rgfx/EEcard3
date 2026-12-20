@@ -3,7 +3,7 @@ import type { Accesso } from "../accesso/auth.server.ts";
 import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente } from "../accesso/sessione.server.ts";
 import type { Database } from "../db.server.ts";
-import { persona } from "../db/schema.ts";
+import { persona, societa } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
 import { decidi, rapportiDi, TABELLA, VOCI, type Fonti, type Periodo, type Permesso, type Rapporto, type Voce } from "./tabella.ts";
 
@@ -120,6 +120,15 @@ export function filtroDellePersone(chi: Pick<ChiLavoro, "tipo" | "agenziaId"> | 
   const puo = (rapporto: Rapporto) => Boolean(riga.vede[rapporto]) && !riga.mai?.includes(rapporto);
   if (chi.tipo === "lavoro") return puo("operatore") ? sql`${persona.agenziaId} = ${chi.agenziaId}` : sql`false`;
   return puo("la-persona") ? sql`${persona.id} = ${chi.personaId}` : sql`false`;
+}
+
+// --- Le società (pezzo 2-bis; ARCHITECTURE.md, «Esiti della sessione 2-bis a»). Fino alla sessione 2-bis c, quando
+// §10.7 avrà la riga «dati della società» e il guardiano il rappresentante, la società la vede solo l'operatore della
+// sua agenzia (la regola «stessaAgenzia», come le persone per la voce «accesso»); un cliente mai. I fatti dei suoi dati
+// stanno in una voce del quaderno che per ora non è nella tabella e che legge solo l'operatore.
+export const VOCE_DELLA_SOCIETA = "dati-della-societa";
+export function filtroDelleSocieta(chi: Pick<ChiLavoro, "tipo" | "agenziaId"> | Pick<ChiCliente, "tipo">): SQL {
+  return chi.tipo === "lavoro" ? sql`${societa.agenziaId} = ${chi.agenziaId}` : sql`false`;
 }
 
 // Le voci della persona che chi chiede può leggere nel quaderno dei fatti di una persona che già vede: per l'operatore

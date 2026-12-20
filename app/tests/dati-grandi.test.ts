@@ -65,8 +65,10 @@ describe("dati grandi inventati", () => {
   test("ogni casa creata, proprietario e inquilino aggiunto e locazione salvata ha il suo fatto", () => {
     const quanti = (tipo: string) => dati.fatti.filter((f) => f.tipo === tipo).length;
     expect(quanti("casa-creata")).toBe(dati.case.length);
-    expect(quanti("proprietario-aggiunto")).toBe(dati.proprieta.length);
-    expect(quanti("inquilino-aggiunto")).toBe(dati.inquilini.length);
+    // Dal pezzo 2-bis anche le società sono proprietarie e inquiline, con il loro fatto.
+    expect(quanti("proprietario-aggiunto")).toBe(dati.proprieta.length + dati.proprietaDelleSocieta.length);
+    expect(quanti("inquilino-aggiunto")).toBe(dati.inquilini.length + dati.inquiliniDelleSocieta.length);
+    expect(quanti("societa-creata")).toBe(dati.societa.length);
     expect(quanti("locazione-salvata")).toBe(dati.locazioni.length);
   });
 
@@ -92,15 +94,24 @@ describe("dati grandi nel database", () => {
     await caricaDatiGrandi(prova.db, dati);
     const secondi = (performance.now() - inizio) / 1000;
     console.info(`Dati grandi caricati in ${secondi.toFixed(1)} s`);
-    const conta = await prova.pool.query<{ case: string; persone: string; inquilini: string; account: string; sessioni: string; passkey: string }>(
-      `select (select count(*) from casa) as case, (select count(*) from persona) as persone,
+    const conta = await prova.pool.query<{
+      case: string;
+      persone: string;
+      societa: string;
+      inquilini: string;
+      account: string;
+      sessioni: string;
+      passkey: string;
+    }>(
+      `select (select count(*) from casa) as case, (select count(*) from persona) as persone, (select count(*) from societa) as societa,
               (select count(*) from inquilino) as inquilini, (select count(*) from account) as account,
               (select count(*) from sessione) as sessioni, (select count(*) from passkey) as passkey`,
     );
     expect(conta.rows[0]).toEqual({
       case: String(dati.case.length),
       persone: String(dati.persone.length),
-      inquilini: String(dati.inquilini.length),
+      societa: String(dati.societa.length),
+      inquilini: String(dati.inquilini.length + dati.inquiliniDelleSocieta.length),
       account: String(dati.account.length),
       sessioni: String(dati.sessioni.length),
       passkey: String(dati.passkey.length),

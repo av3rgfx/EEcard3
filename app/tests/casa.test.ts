@@ -6,6 +6,7 @@ import {
   aggiungiAllaCasa,
   aggiungiPersonaNuova,
   creaCasa,
+  nomeDellaParte,
   salvaLocazione,
   schedaDellaCasa,
 } from "../src/lavoro/case.server";
@@ -280,8 +281,8 @@ describe("persone della casa senza doppioni", () => {
     const scheda = await schedaDellaCasa(prova.db, sara, pratello, OGGI);
     expect(scheda?.indirizzo).toBe("Via del Pratello 12, int. 2, Bologna");
     expect(scheda?.attiva).toBe(false);
-    expect(scheda?.proprietari.map((p) => `${p.nome} ${p.cognome}`)).toEqual(["Marta Ferri", "Paolo Gentile"]);
-    expect(scheda?.inquilini.map((p) => `${p.nome} ${p.cognome}`)).toEqual(["Chiara Monti", "Chiara Monti"]);
+    expect(scheda?.proprietari.map(nomeDellaParte)).toEqual(["Marta Ferri", "Paolo Gentile"]);
+    expect(scheda?.inquilini.map(nomeDellaParte)).toEqual(["Chiara Monti", "Chiara Monti"]);
     expect(scheda?.mancanti).toContain("decorrenza");
     expect(scheda?.mancanti).toContain("canone");
   });

@@ -20,6 +20,21 @@ export function Riquadro({ id, testo, annuncio = "alert" }: { id: string; testo:
   );
 }
 
+// In cima a un modulo con più campi, dopo un invio con errori: quanti campi correggere. Il fuoco ci va a ogni invio
+// («risposta» cambia), così chi usa un lettore di schermo sente l'errore e poi trova i campi segnati.
+export function CampiDaCorreggere({ quanti, risposta }: { quanti: number; risposta: unknown }) {
+  const riepilogo = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (quanti > 0) riepilogo.current?.focus();
+  }, [risposta, quanti]);
+  if (quanti === 0) return null;
+  return (
+    <p ref={riepilogo} tabIndex={-1} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra outline-offset-2">
+      {quanti === 1 ? "C'è un campo da correggere: è segnato qui sotto." : `Ci sono ${String(quanti)} campi da correggere: sono segnati qui sotto.`}
+    </p>
+  );
+}
+
 // I pulsanti dei fogli (DESIGN.md, «Componenti e token», «Pulsanti nei fogli»): sul telefono uno sotto l'altro, a tutta
 // larghezza e alti 52 px, il principale sopra; sul computer affiancati, larghi e alti uguali (48 px), il principale a
 // sinistra (decisione dell'utente del 13/12/2026): l'ordine della pagina è quello degli occhi, di Tab e dello screen reader.

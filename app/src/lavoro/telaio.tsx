@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useLocation } from "react-router";
 import { Icona, type NomeIcona } from "./icone.tsx";
-import { daCercare, nuovaCasaDallaRicerca, paroleScritte, pezziTrovati, type ApertoDiRecente, type CasaTrovata, type PersonaInElenco, type Ricerca } from "./ricerca.ts";
+import { daCercare, nuovaCasaDallaRicerca, paroleScritte, pezziTrovati, type ApertoDiRecente, type CasaTrovata, type PersonaInElenco, type Ricerca, type SocietaInElenco } from "./ricerca.ts";
 
 // Il telaio dello spazio di lavoro (DESIGN.md, «Direzione del percorso 1», «Organizzazione», e «Spazio dell'operatore»,
 // «Larghezze»): sotto gli 860 px un'intestazione con il nome e le iniziali, la ricerca che resta in cima mentre si scorre,
@@ -352,6 +352,28 @@ function RigaDellaPersona({ persona, parole }: { persona: PersonaInElenco; parol
   );
 }
 
+// Una società aperta di recente: porta alla sua pagina (sessione 2-bis a; nella ricerca con la 2-bis b).
+function RigaDellaSocieta({ societa }: { societa: SocietaInElenco }) {
+  return (
+    <li>
+      <Link to={`/lavoro/societa/${societa.id}`} className="flex min-h-11 items-center gap-3 rounded-interno px-3 py-2 hover:bg-tenue">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-base font-forte break-words">{societa.ragioneSociale}</span>{" "}
+          <span className="text-secondario break-words text-testo-secondario">{societa.riga}</span>
+        </span>
+        <Icona nome="avanti" className="size-4 text-testo-secondario" />
+      </Link>
+    </li>
+  );
+}
+
+// Una persona, una società o una casa aperta di recente.
+function RigaRecente({ aperto }: { aperto: ApertoDiRecente }) {
+  if (aperto.tipo === "persona") return <RigaDellaPersona persona={aperto} parole={[]} />;
+  if (aperto.tipo === "societa") return <RigaDellaSocieta societa={aperto} />;
+  return <RigaDellaCasa casa={aperto} parole={[]} />;
+}
+
 // Una casa trovata o aperta di recente: porta alla sua scheda (sessione 2b).
 function RigaDellaCasa({ casa, parole }: { casa: CasaTrovata; parole: string[] }) {
   return (
@@ -455,9 +477,9 @@ function Recenti({ dati, svuota }: { dati: DallaRicerca | undefined; svuota: () 
       {recenti && recenti.length === 0 && <p className="text-base text-testo-secondario">Le persone e le case che apri compaiono qui.</p>}
       {recenti && recenti.length > 0 && (
         <ul className="flex flex-col">
-          {recenti.map((r) =>
-            r.tipo === "persona" ? <RigaDellaPersona key={r.id} persona={r} parole={[]} /> : <RigaDellaCasa key={r.id} casa={r} parole={[]} />,
-          )}
+          {recenti.map((r) => (
+            <RigaRecente key={r.id} aperto={r} />
+          ))}
         </ul>
       )}
       <p className="text-secondario text-testo-secondario">Scrivi un nome, un indirizzo, un&apos;email o un cellulare.</p>

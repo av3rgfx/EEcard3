@@ -14,6 +14,7 @@ import {
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import {
   AnnullaNelFoglio,
+  CampiDaCorreggere,
   campoDiTesto,
   Conferma,
   filaDelFoglio,
@@ -39,6 +40,8 @@ import { Icona } from "../lavoro/icone.tsx";
 import { euro } from "../lavoro/importi.ts";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco } from "../lavoro/persone.server.ts";
 import { daCercare } from "../lavoro/ricerca.ts";
+import { idDellaParte, LUNGHEZZA_DELLA_RAGIONE_SOCIALE, nomeDellaParte, type ParteDellaCasa } from "../lavoro/parti.ts";
+import { aggiungiSocietaNuova, type CampoDellaSocieta, type ErroriDellaSocieta, type SocietaGiaInConnetto } from "../lavoro/societa.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-casa";
 
@@ -50,6 +53,10 @@ import type { Route } from "./+types/lavoro-casa";
 // si aprono con l'indirizzo (?foglio=…). La ricerca delle persone nel foglio è un invio, mai nell'indirizzo, come la
 // barra in cima (ARCHITECTURE.md, «Registri»). Aprire la scheda la mette fra gli «Aperti di recente». Le regole sono in
 // src/lavoro/case.server.ts: qui solo la forma.
+// Dal pezzo 2-bis (DESIGN.md, «La casa di una società»; sessione 2-bis a) fra i proprietari e gli inquilini ci sono anche
+// le società, con il collegamento alla loro pagina; una società proprietaria ha «Regime: Società (senza cedolare)», fisso.
+// Nei fogli delle persone, sotto «Aggiungi una persona nuova», «Aggiungi una società nuova»: con una partita IVA che c'è
+// già, «… è già in Connetto» e si usa quella. Le regole della società sono in src/lavoro/societa.server.ts.
 
 const FOGLI = ["proprietario", "inquilino", "locazione"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
@@ -79,10 +86,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   let conferma: string | null = null;
   const fatto = q.get("fatto");
-  const persona = [...scheda.proprietari, ...scheda.inquilini].find((p) => p.personaId === q.get("persona"));
+  const aggiunta = q.get("persona") ?? q.get("societa");
+  const parte = [...scheda.proprietari, ...scheda.inquilini].find((p) => idDellaParte(p) === aggiunta);
   if (fatto === "creata") conferma = "Scheda della casa creata. Ora aggiungi proprietari, inquilini e locazione.";
-  if (fatto === "proprietario" && persona) conferma = `${persona.nome} ${persona.cognome} è fra i proprietari.`;
-  if (fatto === "inquilino" && persona) conferma = `${persona.nome} ${persona.cognome} è fra gli inquilini.`;
+  if (fatto === "proprietario" && parte) conferma = `${nomeDellaParte(parte)} è fra i proprietari.`;
+  if (fatto === "inquilino" && parte) conferma = `${nomeDellaParte(parte)} è fra gli inquilini.`;
   if (fatto === "locazione") conferma = "Locazione salvata.";
 
   return data(
@@ -93,17 +101,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       conferma,
       // L'identificativo della persona nuova nasce con il foglio: il secondo invio dello stesso modulo non la raddoppia.
       nuovoId: foglio === "proprietario" || foglio === "inquilino" ? crypto.randomUUID() : null,
+      // Lo stesso per la società nuova, con un identificativo suo: persone, società e case non ne condividono mai uno.
+      nuovaSocietaId: foglio === "proprietario" || foglio === "inquilino" ? crypto.randomUUID() : null,
       limiteDelNome: LUNGHEZZA_DEL_NOME,
     },
     { headers: NIENTE_CACHE },
   );
 }
 
+type ModuloDellaSocieta = { id: string } & Record<CampoDellaSocieta, string>;
+const CAMPI_DELLA_SOCIETA: readonly CampoDellaSocieta[] = ["ragioneSociale", "partitaIva", "via", "civico", "comune"];
+
 type Risposta =
   | { tipo: "ricerca"; scritto: string; persone: PersonaInElenco[]; altre: boolean }
   | { tipo: "gia-c-e"; ruolo: Ruolo }
   | { tipo: "nome"; ruolo: Ruolo; manca: "nome" | "cognome"; modulo: { id: string; nome: string; cognome: string } }
   | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; altre: boolean; modulo: { id: string; nome: string; cognome: string } }
+  | { tipo: "societa"; ruolo: Ruolo; errori: ErroriDellaSocieta; gia: SocietaGiaInConnetto | null; modulo: ModuloDellaSocieta }
   | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> };
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -127,12 +141,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     case "scegli": {
       if (!eRuolo(ruolo)) throw new Response(null, { status: 400 });
+      // Una persona trovata o una società già in Connetto («Usa questa»).
       const personaId = campo("persona");
-      const esito = await aggiungiAllaCasa(accesso.db, chi, params.casa, { ruolo, personaId });
+      const societaId = campo("societa");
+      const scelta = personaId ? { ruolo, personaId } : { ruolo, societaId };
+      const esito = await aggiungiAllaCasa(accesso.db, chi, params.casa, scelta);
       if (esito.esito === "non-trovata") nonTrovata();
       if (esito.esito === "casa-attiva") return redirect(qui);
       if (esito.esito === "gia-c-e") return risposta({ tipo: "gia-c-e", ruolo }, 409);
-      return redirect(`${qui}?fatto=${ruolo}&persona=${personaId}`);
+      return redirect(personaId ? `${qui}?fatto=${ruolo}&persona=${personaId}` : `${qui}?fatto=${ruolo}&societa=${societaId}`);
     }
     case "nuova": {
       if (!eRuolo(ruolo)) throw new Response(null, { status: 400 });
@@ -144,6 +161,19 @@ export async function action({ request, params }: Route.ActionArgs) {
         return risposta({ tipo: "nome", ruolo, manca: esito.esito === "nome-mancante" ? "nome" : "cognome", modulo: scritto }, 400);
       if (esito.esito === "stessa-persona") return risposta({ tipo: "stessa-persona", ruolo, uguali: esito.uguali, altre: esito.altre, modulo: scritto });
       return redirect(`${qui}?fatto=${ruolo}&persona=${esito.personaId}`);
+    }
+    case "societa": {
+      if (!eRuolo(ruolo)) throw new Response(null, { status: 400 });
+      const scritto: ModuloDellaSocieta = {
+        id: campo("id"),
+        ...(Object.fromEntries(CAMPI_DELLA_SOCIETA.map((c) => [c, campo(c).slice(0, 200)])) as Record<CampoDellaSocieta, string>),
+      };
+      const esito = await aggiungiSocietaNuova(accesso.db, chi, params.casa, { ruolo, ...scritto });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "casa-attiva") return redirect(qui);
+      if (esito.esito === "errori") return risposta({ tipo: "societa", ruolo, errori: esito.errori, gia: null, modulo: scritto }, 400);
+      if (esito.esito === "gia-in-connetto") return risposta({ tipo: "societa", ruolo, errori: {}, gia: esito.societa, modulo: scritto }, 409);
+      return redirect(`${qui}?fatto=${ruolo}&societa=${esito.societaId}`);
     }
     case "locazione": {
       const campi: Record<string, string> = {};
@@ -169,6 +199,10 @@ export function shouldRevalidate({ formAction, formData, defaultShouldRevalidate
 // --- Le parole della scheda.
 const TIPI = { "4+4": "4+4 (canone libero)", "3+2": "3+2 (canone concordato)", transitorio: "Transitorio", studenti: "Per studenti" } as const;
 const REGIMI = { cedolare: "Cedolare secca", ordinario: "Ordinario" } as const;
+// Per una società proprietaria, scritto da Connetto e senza scelta (proposta 5 del pezzo 2-bis).
+const REGIME_DELLA_SOCIETA = "Società (senza cedolare)";
+const regimeDi = (p: SchedaDellaCasa["proprietari"][number]) => (p.tipo === "societa" ? REGIME_DELLA_SOCIETA : p.regime ? REGIMI[p.regime] : null);
+const paginaDi = (p: ParteDellaCasa) => (p.tipo === "persona" ? `/lavoro/persone/${p.personaId}` : `/lavoro/societa/${p.societaId}`);
 const REGISTRI = { annuale: "Annuale", "intera-durata": "Per l'intera durata" } as const;
 const PRESSO = { proprietario: "Il proprietario", agenzia: "L'agenzia" } as const;
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -274,10 +308,10 @@ export default function Casa() {
           <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
           {prima ? (
             <Link
-              to={`/lavoro/persone/${prima.personaId}`}
+              to={paginaDi(prima)}
               className="flex min-h-12 items-center justify-center rounded-interno bg-principale px-5 text-base font-forte text-su-principale"
             >
-              Apri «Al banco» di {prima.nome} {prima.cognome}
+              Apri «Al banco» di {nomeDellaParte(prima)}
             </Link>
           ) : (
             <p className="text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
@@ -297,13 +331,13 @@ export default function Casa() {
             ) : (
               <ul className="flex flex-col">
                 {scheda.proprietari.map((p) => (
-                  <li key={p.personaId} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
-                    <Link to={`/lavoro/persone/${p.personaId}`} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
-                      {p.nome} {p.cognome}
+                  <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+                    <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
+                      {nomeDellaParte(p)}
                     </Link>
                     <span className="text-secondario">
                       <span className="text-testo-secondario">Regime: </span>
-                      {p.regime ? REGIMI[p.regime] : <DaInserire />}
+                      {regimeDi(p) ?? <DaInserire />}
                     </span>
                   </li>
                 ))}
@@ -318,9 +352,9 @@ export default function Casa() {
             ) : (
               <ul className="flex flex-col">
                 {scheda.inquilini.map((p) => (
-                  <li key={p.personaId} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
-                    <Link to={`/lavoro/persone/${p.personaId}`} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
-                      {p.nome} {p.cognome}
+                  <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+                    <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
+                      {nomeDellaParte(p)}
                     </Link>
                     <span className="text-secondario">
                       <span className="text-testo-secondario">Ingresso: </span>
@@ -361,8 +395,8 @@ export default function Casa() {
           </Gruppo>
           <Gruppo titolo="Fisco e registro">
             {scheda.proprietari.map((p) => (
-              <Dato key={p.personaId} etichetta={`Regime di ${p.nome} ${p.cognome}`}>
-                {p.regime ? REGIMI[p.regime] : <DaInserire />}
+              <Dato key={idDellaParte(p)} etichetta={`Regime di ${nomeDellaParte(p)}`}>
+                {regimeDi(p) ?? <DaInserire />}
               </Dato>
             ))}
             <Dato etichetta="Registro">{l?.registro ? REGISTRI[l.registro] : <DaInserire />}</Dato>
@@ -389,6 +423,7 @@ export default function Casa() {
           ruolo={pagina.foglio}
           qui={qui}
           nuovoId={pagina.nuovoId ?? ""}
+          nuovaSocietaId={pagina.nuovaSocietaId ?? ""}
           limiteDelNome={pagina.limiteDelNome}
           risposta={risposta && "ruolo" in risposta && risposta.ruolo === pagina.foglio ? risposta : risposta?.tipo === "ricerca" ? risposta : null}
           chiudi={chiudi}
@@ -415,6 +450,7 @@ function FoglioPersona({
   ruolo,
   qui,
   nuovoId,
+  nuovaSocietaId,
   limiteDelNome,
   risposta,
   chiudi,
@@ -423,6 +459,7 @@ function FoglioPersona({
   ruolo: Ruolo;
   qui: string;
   nuovoId: string;
+  nuovaSocietaId: string;
   limiteDelNome: number;
   risposta: Risposta | null;
   chiudi: () => void;
@@ -648,9 +685,130 @@ function FoglioPersona({
               </div>
             </Form>
           </details>
+
+          <NuovaSocieta
+            ruolo={ruolo}
+            azione={azione}
+            nuovaSocietaId={nuovaSocietaId}
+            risposta={risposta?.tipo === "societa" ? risposta : null}
+            occupato={occupato}
+          />
         </>
       )}
     </Foglio>
+  );
+}
+
+// --- «Aggiungi una società nuova» (proposta 1 e scelte A e B del pezzo 2-bis): ragione sociale, partita IVA e sede.
+// Con una partita IVA che c'è già nell'agenzia, «… è già in Connetto» e «Usa questa».
+const PAROLE_DELLA_SOCIETA: Record<CampoDellaSocieta, Partial<Record<"manca" | "cifre" | "controllo", string>>> = {
+  ragioneSociale: { manca: "Scrivi la ragione sociale." },
+  partitaIva: {
+    manca: "Scrivi la partita IVA.",
+    cifre: "La partita IVA ha 11 cifre: controlla di averle scritte tutte.",
+    controllo: "Controlla la partita IVA: una cifra non torna.",
+  },
+  via: { manca: "Scrivi la via della sede." },
+  civico: { manca: "Scrivi il civico della sede." },
+  comune: { manca: "Scrivi il comune della sede." },
+};
+
+function NuovaSocieta({
+  ruolo,
+  azione,
+  nuovaSocietaId,
+  risposta,
+  occupato,
+}: {
+  ruolo: Ruolo;
+  azione: string;
+  nuovaSocietaId: string;
+  risposta: Extract<Risposta, { tipo: "societa" }> | null;
+  occupato: boolean;
+}) {
+  const modulo = risposta?.modulo ?? { id: nuovaSocietaId, ragioneSociale: "", partitaIva: "", via: "", civico: "", comune: "" };
+  const errori = risposta?.errori ?? {};
+  const gia = risposta?.gia ?? null;
+  const giaDetto = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (gia) giaDetto.current?.focus();
+  }, [gia]);
+  const campo = (nome: CampoDellaSocieta, etichetta: string, opzioni: { lunghezza: number; aiuto?: string }) => {
+    const errore = errori[nome];
+    const descritto = [opzioni.aiuto ? `societa-${nome}-aiuto` : "", errore ? `societa-${nome}-errore` : ""].filter(Boolean).join(" ") || undefined;
+    return (
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`societa-${nome}`} className="text-base font-forte">
+          {etichetta}
+        </label>
+        <input
+          id={`societa-${nome}`}
+          name={nome}
+          defaultValue={modulo[nome]}
+          autoComplete="off"
+          spellCheck={nome === "partitaIva" ? false : undefined}
+          maxLength={opzioni.lunghezza}
+          aria-invalid={errore ? true : undefined}
+          aria-describedby={descritto}
+          className={campoDiTesto}
+        />
+        {opzioni.aiuto && (
+          <p id={`societa-${nome}-aiuto`} className="text-secondario text-testo-secondario">
+            {opzioni.aiuto}
+          </p>
+        )}
+        {errore && (
+          <p id={`societa-${nome}-errore`} className="text-secondario font-forte text-ambra">
+            {PAROLE_DELLA_SOCIETA[nome][errore]}
+          </p>
+        )}
+      </div>
+    );
+  };
+  return (
+    <details open={risposta !== null} className="group flex flex-col gap-3 border-t border-linea pt-4">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-forte text-rame">
+        <Icona nome="avanti" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        Aggiungi una società nuova
+      </summary>
+      {gia ? (
+        <div className="mt-3 flex flex-col gap-4">
+          <p ref={giaDetto} id="societa-gia" tabIndex={-1} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2">
+            <span className="font-forte">{gia.ragioneSociale}</span> è già in Connetto, con la partita IVA {gia.partitaIva}.
+          </p>
+          <Form method="post" action={azione} className={filaDelFoglio}>
+            <input type="hidden" name="intento" value="scegli" />
+            <input type="hidden" name="ruolo" value={ruolo} />
+            <input type="hidden" name="societa" value={gia.id} />
+            <button type="submit" disabled={occupato} aria-describedby="societa-gia" className={principaleNelFoglio}>
+              Usa questa
+            </button>
+            <AnnullaNelFoglio />
+          </Form>
+        </div>
+      ) : (
+        <Form method="post" action={azione} className="mt-3 flex flex-col gap-4">
+          <input type="hidden" name="intento" value="societa" />
+          <input type="hidden" name="ruolo" value={ruolo} />
+          <input type="hidden" name="id" value={modulo.id} />
+          <CampiDaCorreggere quanti={Object.keys(errori).length} risposta={risposta} />
+          {campo("ragioneSociale", "Ragione sociale", { lunghezza: LUNGHEZZA_DELLA_RAGIONE_SOCIALE })}
+          {campo("partitaIva", "Partita IVA", { lunghezza: 20, aiuto: "11 cifre, con o senza «IT»." })}
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-1 text-occhiello uppercase tracking-wide text-testo-secondario">Sede</legend>
+            {campo("via", "Via", { lunghezza: 100 })}
+            {campo("civico", "Civico", { lunghezza: 12 })}
+            {campo("comune", "Comune", { lunghezza: 60 })}
+          </fieldset>
+          <div className={filaDelFoglio}>
+            <button type="submit" disabled={occupato} className={principaleNelFoglio}>
+              Aggiungi la società
+            </button>
+            <AnnullaNelFoglio />
+          </div>
+        </Form>
+      )}
+    </details>
   );
 }
 
@@ -708,14 +866,9 @@ function FoglioLocazione({
     depositoPresso: l?.depositoPresso ?? "",
     assicurazione: importoScritto(l?.assicurazione ?? null),
     assicurazioneMese: l?.assicurazioneMese == null ? "" : String(l.assicurazioneMese),
-    ...Object.fromEntries(scheda.proprietari.map((p) => [`regime-${p.personaId}`, p.regime ?? ""])),
-    ...Object.fromEntries(scheda.inquilini.map((p) => [`ingresso-${p.personaId}`, p.dal ?? ""])),
+    ...Object.fromEntries(scheda.proprietari.flatMap((p) => (p.tipo === "persona" ? [[`regime-${p.personaId}`, p.regime ?? ""]] : []))),
+    ...Object.fromEntries(scheda.inquilini.map((p) => [`ingresso-${idDellaParte(p)}`, p.dal ?? ""])),
   };
-  const riepilogo = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (quanti > 0) riepilogo.current?.focus();
-  }, [risposta, quanti]);
-
   const campo = (nome: string, etichetta: string, tipo: "data" | "importo" | "testo", aiuto?: string) => {
     const errore = errori[nome];
     const descritto = [aiuto ? `${nome}-aiuto` : "", errore ? `${nome}-errore` : ""].filter(Boolean).join(" ") || undefined;
@@ -788,11 +941,7 @@ function FoglioLocazione({
   return (
     <Foglio id="foglio-locazione" titolo="Locazione in corso" chiudi={chiudi}>
       <p className="text-base text-testo-secondario">Quello che non sai ancora lascialo vuoto: resta «da inserire».</p>
-      {quanti > 0 && (
-        <p ref={riepilogo} tabIndex={-1} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra outline-offset-2">
-          {quanti === 1 ? "C'è un campo da correggere: è segnato qui sotto." : `Ci sono ${String(quanti)} campi da correggere: sono segnati qui sotto.`}
-        </p>
-      )}
+      <CampiDaCorreggere quanti={quanti} risposta={risposta} />
       {/* Senza noValidate: una data scritta a metà nel calendario arriva vuota, e cancellerebbe quella salvata. */}
       <Form method="post" action={`${qui}?foglio=locazione`} className="flex flex-col gap-6">
         <input type="hidden" name="intento" value="locazione" />
@@ -818,15 +967,24 @@ function FoglioLocazione({
           <fieldset className={gruppo}>
             <legend className={legenda}>Ingresso degli inquilini</legend>
             {scheda.inquilini.map((p) => (
-              <div key={p.personaId}>{campo(`ingresso-${p.personaId}`, `Ingresso di ${p.nome} ${p.cognome}`, "data")}</div>
+              <div key={idDellaParte(p)}>{campo(`ingresso-${idDellaParte(p)}`, `Ingresso di ${nomeDellaParte(p)}`, "data")}</div>
             ))}
           </fieldset>
         )}
         <fieldset className={gruppo}>
           <legend className={legenda}>Fisco e registro</legend>
-          {scheda.proprietari.map((p) => (
-            <div key={p.personaId}>{scelta(`regime-${p.personaId}`, `Regime fiscale di ${p.nome} ${p.cognome}`, Object.entries(REGIMI))}</div>
-          ))}
+          {scheda.proprietari.map((p) =>
+            p.tipo === "persona" ? (
+              <div key={p.personaId}>{scelta(`regime-${p.personaId}`, `Regime fiscale di ${p.nome} ${p.cognome}`, Object.entries(REGIMI))}</div>
+            ) : (
+              // Per una società il regime non si sceglie: nessun campo da inviare.
+              <div key={p.societaId} className="flex flex-col gap-1">
+                <p className="text-base font-forte">Regime fiscale di {p.ragioneSociale}</p>
+                <p className="text-base">{REGIME_DELLA_SOCIETA}</p>
+                <p className="text-secondario text-testo-secondario">Per una società non si sceglie: la cedolare secca è solo delle persone.</p>
+              </div>
+            ),
+          )}
           {scelta("registro", "Registro", Object.entries(REGISTRI))}
           {campo("registrazione", "Estremi della registrazione", "testo")}
           {scelta("istat", "Clausola ISTAT", [

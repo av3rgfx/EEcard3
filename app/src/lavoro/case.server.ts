@@ -1,10 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
-import { filtroDellePersone, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
-import { nomePulito, rapportiInJson, senzaControlli } from "./persone.server.ts";
+import type { PersonaDellaCasa, SocietaDellaCasa } from "./parti.ts";
+import { nomePulito, parteDellAgenzia, rapportiInJson, senzaControlli } from "./persone.server.ts";
 
 // La casa nuova e le sue persone (DESIGN.md, «Spazio dell'operatore», «Attivazione», «come nasce una casa», decisione
 // dell'utente del 19/12/2026; scelte dell'agente D, F, G, L nel ticket
@@ -13,8 +14,8 @@ import { nomePulito, rapportiInJson, senzaControlli } from "./persone.server.ts"
 // scritta dentro le richieste; il database rifiuta comunque un rapporto fra due agenzie (chiavi esterne con l'agenzia,
 // migrazione 0011). Una cosa che non c'è e una che non è tua danno la stessa risposta: «non-trovata».
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const riga = (testo: string, quanto: number) => senzaControlli(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, quanto);
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const riga = (testo: string, quanto: number) => senzaControlli(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, quanto);
 
 // --- Nuova casa: il primo passo chiede solo l'indirizzo. La stessa casa, scritta in un altro modo, è «già in Connetto»:
 // lo decide il database con la chiave dell'indirizzo (indice casa_indirizzo_unico), anche con due richieste insieme.
@@ -60,10 +61,12 @@ export async function creaCasa(db: Database, operatore: Operatore, scritto: Indi
 // --- Persone della casa. Si sceglie prima fra le persone dell'agenzia («Scegli»); una persona nuova ha solo nome e
 // cognome (scelta D: email e cellulare al banco, con l'account). La proprietà comincia il giorno in cui si aggiunge;
 // l'inquilino entra nella locazione in corso (scelta L) con l'ingresso «da inserire», che si scrive con la locazione.
+// Dal pezzo 2-bis la parte aggiunta è una persona o una società (ARCHITECTURE.md, «Esiti della sessione 2-bis a»).
 export type Ruolo = "proprietario" | "inquilino";
+export type Parte = { personaId: string } | { societaId: string };
 export type EsitoAggiunta = { esito: "aggiunta" } | { esito: "gia-c-e" } | { esito: "non-trovata" } | { esito: "casa-attiva" };
 type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
-type Esecutore = Pick<Database, "execute"> | Pick<Transazione, "execute">;
+export type Esecutore = Pick<Database, "execute"> | Pick<Transazione, "execute">;
 
 // La locazione in corso della casa (scelta L): quella ancora senza decorrenza, se c'è, altrimenti la prima non ancora
 // finita, anche con la decorrenza nei prossimi giorni. La stessa per la scheda e per il foglio che la salva.
@@ -87,29 +90,34 @@ async function locazioneInCorso(db: Esecutore, operatore: Operatore, casaId: str
 
 // Il rapporto nuovo e il suo fatto nel quaderno (sessione 2c), nella stessa istruzione: un rapporto che c'è già non
 // scrive niente. Il proprietario nella voce «incarico-di-gestione» (la casa), l'inquilino nella voce «contratto» (la
-// locazione).
-async function collega(db: Esecutore, operatore: Operatore, casaId: string, ruolo: Ruolo, personaId: string, oggi: string) {
+// locazione). Una società proprietaria ha il regime «società», fisso (proposta 5 del pezzo 2-bis).
+export async function collega(db: Esecutore, operatore: Operatore, casaId: string, ruolo: Ruolo, parte: Parte, oggi: string) {
+  const personaId = "personaId" in parte ? parte.personaId : null;
+  const societaId = "societaId" in parte ? parte.societaId : null;
+  const colonna = personaId ? sql.raw("persona_id") : sql.raw("societa_id");
   if (ruolo === "proprietario") {
     const fatta = await db.execute(sql`
       with nuova as (
-        insert into proprieta (casa_id, persona_id, agenzia_id, dal)
-        values (${casaId}, ${personaId}, ${operatore.agenziaId}, ${oggi}::date)
-        on conflict (casa_id, persona_id) where al is null do nothing
-        returning casa_id, persona_id)
-      insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, persona_id)
-      select 'incarico-di-gestione', 'proprietario-aggiunto', 'banco', ${operatore.accountDiLavoroId}, casa_id, persona_id from nuova`);
+        insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale)
+        values (${casaId}, ${personaId}::uuid, ${societaId}::uuid, ${operatore.agenziaId}, ${oggi}::date,
+          ${societaId ? "societa" : null}::text)
+        on conflict (casa_id, ${colonna}) where al is null do nothing
+        returning casa_id, persona_id, societa_id)
+      insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, persona_id, societa_id)
+      select 'incarico-di-gestione', 'proprietario-aggiunto', 'banco', ${operatore.accountDiLavoroId}, casa_id, persona_id, societa_id
+      from nuova`);
     return (fatta.rowCount ?? 0) > 0;
   }
   const locazione = await locazioneInCorso(db, operatore, casaId, oggi);
   if (!locazione) throw new Error("La locazione in corso non si trova");
   const fatta = await db.execute(sql`
     with nuovo as (
-      insert into inquilino (locazione_id, persona_id, agenzia_id)
-      values (${locazione.id}, ${personaId}, ${operatore.agenziaId})
-      on conflict (locazione_id, persona_id) do nothing
-      returning locazione_id, persona_id)
-    insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, persona_id)
-    select 'contratto', 'inquilino-aggiunto', 'banco', ${operatore.accountDiLavoroId}, locazione_id, persona_id from nuovo`);
+      insert into inquilino (locazione_id, persona_id, societa_id, agenzia_id)
+      values (${locazione.id}, ${personaId}::uuid, ${societaId}::uuid, ${operatore.agenziaId})
+      on conflict (locazione_id, ${colonna}) do nothing
+      returning locazione_id, persona_id, societa_id)
+    insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, persona_id, societa_id)
+    select 'contratto', 'inquilino-aggiunto', 'banco', ${operatore.accountDiLavoroId}, locazione_id, persona_id, societa_id from nuovo`);
   return (fatta.rowCount ?? 0) > 0;
 }
 
@@ -118,7 +126,7 @@ const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId:
 // La casa dell'agenzia, e se è già attiva. Persone e locazione di una casa attiva non si cambiano ancora dalla scheda:
 // senza versioni né fatti nel quaderno un cambio cancellerebbe il dato di prima (PRODUCT.md §7), e un proprietario
 // aggiunto per sbaglio vedrebbe subito la casa (revisione OCR della 2b; ARCHITECTURE.md, «Esiti della sessione 2b»).
-async function casaDellAgenzia(db: Esecutore, operatore: Operatore, casaId: string, oggi: string) {
+export async function casaDellAgenzia(db: Esecutore, operatore: Operatore, casaId: string, oggi: string) {
   if (!UUID.test(casaId)) return null;
   const { rows } = await db.execute<{ attiva: boolean }>(sql`
     select coalesce(attiva_dal <= ${oggi}::date, false) as attiva from casa where id = ${casaId} and agenzia_id = ${operatore.agenziaId}`);
@@ -131,17 +139,23 @@ export async function aggiungiAllaCasa(
   db: Database,
   operatore: Operatore,
   casaId: string,
-  scelta: { ruolo: Ruolo; personaId: string },
+  scelta: { ruolo: Ruolo } & Parte,
   oggi = oggiARoma(),
 ): Promise<EsitoAggiunta> {
   const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
-  if (!UUID.test(scelta.personaId) || !casa) return { esito: "non-trovata" };
+  const parte: Parte = "personaId" in scelta ? { personaId: scelta.personaId } : { societaId: scelta.societaId };
+  const id = "personaId" in parte ? parte.personaId : parte.societaId;
+  if (!UUID.test(id) || !casa) return { esito: "non-trovata" };
   if (casa === "attiva") return { esito: "casa-attiva" };
   return db.transaction(async (tx) => {
-    const { rows } = await tx.execute(sql`
-      select 1 from persona where persona.id = ${scelta.personaId} and ${filtroDellePersone(comeChi(operatore), "accesso")}`);
+    const chi = comeChi(operatore);
+    const { rows } = await tx.execute(
+      "personaId" in parte
+        ? sql`select 1 from persona where persona.id = ${id} and ${filtroDellePersone(chi, "accesso")}`
+        : sql`select 1 from societa where societa.id = ${id} and ${filtroDelleSocieta(chi)}`,
+    );
     if (rows.length === 0) return { esito: "non-trovata" } as const;
-    return (await collega(tx, operatore, casaId, scelta.ruolo, scelta.personaId, oggi)) ? ({ esito: "aggiunta" } as const) : ({ esito: "gia-c-e" } as const);
+    return (await collega(tx, operatore, casaId, scelta.ruolo, parte, oggi)) ? ({ esito: "aggiunta" } as const) : ({ esito: "gia-c-e" } as const);
   });
 }
 
@@ -215,17 +229,21 @@ export async function aggiungiPersonaNuova(
       ce = await giaCreata();
       if (ce !== "sua") return { esito: "non-trovata" } as const;
     }
-    await collega(tx, operatore, casaId, modulo.ruolo, modulo.id, oggi);
+    await collega(tx, operatore, casaId, modulo.ruolo, { personaId: modulo.id }, oggi);
     return { esito: "aggiunta", personaId: modulo.id } as const;
   });
 }
 
 // --- La scheda della casa: indirizzo, se è attiva, proprietari con il regime, la locazione in corso con i suoi
 // inquilini e i dati «da inserire». Una richiesta sola.
+// Una persona o una società, con i suoi dati: la società ha il regime «società», fisso, e nessuna scelta (proposta 5).
 export type Regime = "cedolare" | "ordinario";
 export type TipoDiContratto = "4+4" | "3+2" | "transitorio" | "studenti";
-export type ProprietarioDellaCasa = { personaId: string; nome: string; cognome: string; regime: Regime | null; dal: string };
-export type InquilinoDellaCasa = { personaId: string; nome: string; cognome: string; dal: string | null; al: string | null };
+export type ProprietarioDellaCasa =
+  | (PersonaDellaCasa & { regime: Regime | null; dal: string })
+  | (SocietaDellaCasa & { regime: "societa"; dal: string });
+export type InquilinoDellaCasa = (PersonaDellaCasa | SocietaDellaCasa) & { dal: string | null; al: string | null };
+export { idDellaParte, nomeDellaParte, type ParteDellaCasa } from "./parti.ts";
 export type LocazioneDellaCasa = {
   id: string;
   dal: string | null;
@@ -288,6 +306,11 @@ export function mancanti(scheda: Pick<SchedaDellaCasa, "proprietari" | "locazion
   return vuoti.filter(([, manca]) => manca).map(([campo]) => campo);
 }
 
+// La persona o la società di un rapporto «x», solo dell'agenzia (parteDellAgenzia), come la legge la scheda.
+const parte = sql`(case when parte.persona_id is not null
+  then jsonb_build_object('tipo', 'persona', 'personaId', parte.persona_id, 'nome', parte.nome, 'cognome', parte.cognome)
+  else jsonb_build_object('tipo', 'societa', 'societaId', parte.societa_id, 'ragioneSociale', parte.ragione_sociale) end)`;
+
 export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId: string, oggi = oggiARoma()): Promise<SchedaDellaCasa | null> {
   if (!UUID.test(casaId)) return null;
   const [casa] = (
@@ -297,17 +320,16 @@ export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId
       with l as (${IN_CORSO(casaId, operatore, oggi)})
       select c.id, c.via, c.civico, c.interno, c.comune,
         coalesce(c.attiva_dal <= ${oggi}::date, false) as attiva,
-        (select coalesce(json_agg(json_build_object('personaId', p.id, 'nome', p.nome, 'cognome', p.cognome,
-            'regime', x.regime_fiscale, 'dal', x.dal) order by x.creato_il, x.id), '[]')
-          from proprieta x join persona p on p.id = x.persona_id
+        (select coalesce(json_agg(${parte} || json_build_object('regime', x.regime_fiscale, 'dal', x.dal)::jsonb
+            order by x.creato_il, x.id), '[]')
+          from proprieta x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
           where x.casa_id = c.id and (x.al is null or x.al >= ${oggi}::date)) as proprietari,
         (select json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'tipo', l.tipo_di_contratto, 'stipula', l.stipula,
             'durataMesi', l.durata_mesi, 'canone', l.canone, 'oneri', l.oneri, 'registro', l.registro,
             'registrazione', l.registrazione, 'istat', l.istat, 'deposito', l.deposito, 'depositoPresso', l.deposito_presso,
             'assicurazione', l.assicurazione, 'assicurazioneMese', l.assicurazione_mese) from l) as locazione,
-        (select coalesce(json_agg(json_build_object('personaId', p.id, 'nome', p.nome, 'cognome', p.cognome,
-            'dal', x.dal, 'al', x.al) order by x.creato_il, x.id), '[]')
-          from inquilino x join persona p on p.id = x.persona_id
+        (select coalesce(json_agg(${parte} || json_build_object('dal', x.dal, 'al', x.al)::jsonb order by x.creato_il, x.id), '[]')
+          from inquilino x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
           where x.locazione_id = (select id from l)) as inquilini
       from casa c
       where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`)
@@ -428,6 +450,8 @@ export async function salvaLocazione(
                  ${oneri}::integer, ${registro}::text, ${registrazione}::text, ${istat}::integer, ${deposito}::integer,
                  ${depositoPresso}::text, ${assicurazione}::integer, ${assicurazioneMese}::integer)`),
       );
+      // Solo le persone: per una società il regime è «società» e non si sceglie (un «cedolare» inviato a mano non
+      // trova la riga, e il database lo rifiuterebbe comunque: proprieta_regime_fiscale).
       for (const [personaId, regime] of regimi) {
         conta(
           await tx.execute(sql`
@@ -436,11 +460,13 @@ export async function salvaLocazione(
               and (al is null or al >= ${oggi}::date) and regime_fiscale is distinct from ${regime}::text`),
         );
       }
-      for (const [personaId, dal] of ingressi) {
+      // L'ingresso di una persona o di una società inquilina.
+      for (const [parteId, dal] of ingressi) {
         conta(
           await tx.execute(sql`
             update inquilino set dal = ${dal}::date
-            where locazione_id = ${locazione.id} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}
+            where locazione_id = ${locazione.id} and (persona_id = ${parteId} or societa_id = ${parteId})
+              and agenzia_id = ${operatore.agenziaId}
               and dal is distinct from ${dal}::date`),
         );
       }

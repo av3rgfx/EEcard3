@@ -273,7 +273,9 @@ describe("«Nuova casa» in fondo alla ricerca", () => {
 
 describe("«Aperti di recente»", () => {
   const nomi = async (chi: Operatore) =>
-    (await apertiDiRecente(prova.db, chi, OGGI)).map((p) => (p.tipo === "persona" ? `${p.nome} ${p.cognome} · ${p.riga}` : p.indirizzo));
+    (await apertiDiRecente(prova.db, chi, OGGI)).map((p) =>
+      p.tipo === "persona" ? `${p.nome} ${p.cognome} · ${p.riga}` : p.tipo === "casa" ? p.indirizzo : p.ragioneSociale,
+    );
 
   test("le persone aperte con il proprio account, dalla più recente, con la riga «chi è e dove»", async () => {
     await segnaAperta(prova.db, sara, MARTA);
