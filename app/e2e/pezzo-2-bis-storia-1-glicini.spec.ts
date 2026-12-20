@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { database, saraEntra, schermata, senzaErroriDiAccessibilita } from "./aiuto.ts";
 
 // Storia 1 del pezzo 2-bis in docs/storie-di-prova.md, «Sara inserisce in ufficio le case della Glicini Immobiliare»,
-// passi 1–6, nel browser, sull'app costruita (build-prova). Il passo 7 (la società nella ricerca) arriva con la 2-bis b.
+// passi 1–7, nel browser, sull'app costruita (build-prova): i passi 1–6 dalla 2-bis a, il 7 (la società nella ricerca)
+// dalla 2-bis b. In fondo una prova normale, non della storia: nel foglio la Glicini si sceglie dalla ricerca.
 // Via dei Glicini 8 e 10, la Glicini e Davide Russo li crea la prova stessa, senza toccare Via dei Tigli 14, e li toglie
 // prima e dopo. La partita IVA 01234565008 ha il codice d'ufficio «500», che non esiste. L'orologio è quello vero: la
 // decorrenza del 1° febbraio 2027 resta nel futuro. «Registrato oggi» cresce di 7: la casa 8, la società
@@ -43,8 +44,10 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     });
   test.beforeAll(togliLeCaseDellaGlicini);
   test.afterAll(togliLeCaseDellaGlicini);
+  // La prova in fondo usa la Glicini creata dalla storia.
+  test.describe.configure({ mode: "serial" });
 
-  test("passi 1–6: la Glicini nasce una volta sola, con il suo regime, e la casa entra in coda con il suo nome", async ({ browser }) => {
+  test("passi 1–7: la Glicini nasce una volta sola, con il suo regime, entra in coda con il suo nome e si trova nella ricerca", async ({ browser }) => {
     const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
     const sara = await banco.newPage();
     const navigazione = () => sara.getByRole("navigation", { name: "Spazio di lavoro" }).first();
@@ -72,8 +75,8 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     // nella partita IVA: Connetto dice di controllarla, e lei la corregge.
     await persone.getByRole("link", { name: "Aggiungi un proprietario" }).click();
     const proprietario = sara.getByRole("dialog", { name: "Aggiungi un proprietario" });
-    await proprietario.getByLabel("Cerca fra le persone dell'agenzia").fill("glicini");
-    await expect(proprietario.getByRole("status")).toHaveText("Nessuna persona per «glicini».");
+    await proprietario.getByLabel("Cerca fra le persone e le società dell'agenzia").fill("glicini");
+    await expect(proprietario.getByRole("status")).toHaveText("Nessuna persona o società per «glicini».");
     await proprietario.getByText("Aggiungi una società nuova").click();
     await proprietario.getByLabel("Ragione sociale").fill(SOCIETA);
     await proprietario.getByLabel("Partita IVA").fill("01234565003");
@@ -166,5 +169,95 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     await expect(sara.getByRole("region", { name: "Modifiche" }).getByRole("listitem")).toHaveText([/^Società creata da Sara Bianchi il /]);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "2bis-s1-6-pagina-della-societa");
+
+    // 7. Nella ricerca scrive «glicini»: nel gruppo «Società», fra «Persone» e «Case», la Glicini con la partita IVA e le
+    // sue due case; in «Case» le due case «di Glicini Immobiliare S.r.l.». Davide entra il 1° febbraio: oggi non ci abita
+    // ancora nessuno, ma è fra le persone della casa trovata. Il testo scritto non va mai nell'indirizzo di una richiesta
+    // (ARCHITECTURE.md, «Registri»).
+    const indirizzi: string[] = [];
+    sara.on("request", (richiesta) => indirizzi.push(decodeURIComponent(richiesta.url())));
+    const ricerca = sara.getByRole("searchbox", { name: "Trova cliente o casa" });
+    await ricerca.fill("glicini");
+    const risultati = sara.getByRole("region", { name: "Risultati della ricerca" });
+    await expect(risultati.getByRole("status")).toHaveText("1 persona, 1 società e 2 case");
+    const societaTrovate = risultati.getByRole("list", { name: "Società" }).getByRole("link");
+    const rigaDellaGlicini = new RegExp(`^${SOCIETA.replaceAll(".", "\\.")} P\\. IVA ${PIVA} · possiede Via dei Glicini (8|10), Bologna e un'altra$`);
+    await expect(societaTrovate).toHaveCount(1);
+    await expect(societaTrovate).toHaveAccessibleName(rigaDellaGlicini);
+    const caseTrovate = risultati.getByRole("list", { name: "Case" }).getByRole("link");
+    await expect(caseTrovate).toHaveText([
+      `${GLICINI} 8, Bologna di ${SOCIETA} · nessuno in affitto`,
+      `${GLICINI} 10, Bologna di ${SOCIETA} · nessuno in affitto`,
+    ]);
+    // I gruppi nell'ordine deciso: «Società» fra «Persone» e «Case».
+    const gruppi = risultati.getByRole("list");
+    await expect(gruppi).toHaveCount(3);
+    for (const [n, nome] of ["Persone", "Società", "Case"].entries()) await expect(gruppi.nth(n)).toHaveAccessibleName(nome);
+    await expect(risultati.getByRole("list", { name: "Persone" }).getByRole("link")).toHaveAccessibleName(/^Davide Russo /);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "2bis-s1-7-ricerca-glicini");
+
+    // Scrivendo la partita IVA, con «IT» e gli spazi come capita, trova la stessa società, e solo lei.
+    await ricerca.fill(`IT ${PIVA.slice(0, 5)} ${PIVA.slice(5)}`);
+    await expect(risultati.getByRole("status")).toHaveText("1 società");
+    await expect(societaTrovate).toHaveCount(1);
+    await expect(societaTrovate).toHaveAccessibleName(rigaDellaGlicini);
+    await expect(gruppi).toHaveCount(1);
+    expect(indirizzi.filter((indirizzo) => /glicini|01234/i.test(indirizzo.split("/").slice(3).join("/")))).toEqual([]);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "2bis-s1-7-ricerca-partita-iva");
+
+    // Apre la pagina della società: le due case e, nelle modifiche, la società creata da lei.
+    await societaTrovate.click();
+    await expect(sara.getByRole("heading", { level: 1, name: SOCIETA })).toBeVisible();
+    await expect(sara.getByRole("region", { name: "Case" }).getByRole("link")).toHaveText([/^Via dei Glicini (8|10), Bologna/, /^Via dei Glicini (8|10), Bologna/]);
+    await expect(sara.getByRole("region", { name: "Modifiche" }).getByRole("listitem")).toHaveText([/^Società creata da Sara Bianchi il /]);
+    await schermata(sara, "2bis-s1-7-pagina-dalla-ricerca");
+  });
+
+  test("prova normale: nel foglio la Glicini si sceglie dalla ricerca, fra i proprietari con il suo regime e fra gli inquilini senza", async ({
+    browser,
+  }) => {
+    const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const sara = await banco.newPage();
+    await saraEntra(sara, banco);
+    const creaLaCasa = async (civico: string) => {
+      await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Case" }).click();
+      await sara.getByRole("main").getByRole("link", { name: "Nuova casa" }).click();
+      const nuova = sara.getByRole("dialog", { name: "Nuova casa" });
+      await nuova.getByLabel("Via").fill(GLICINI);
+      await nuova.getByLabel("Civico").fill(civico);
+      await nuova.getByLabel("Comune").fill("Bologna");
+      await nuova.getByRole("button", { name: "Crea la scheda" }).click();
+      await expect(sara.getByRole("heading", { level: 1, name: `${GLICINI} ${civico}` })).toBeVisible();
+    };
+    const persone = sara.getByRole("region", { name: "Persone" });
+
+    // Fra i proprietari di Via dei Glicini 12, trovata con la partita IVA.
+    await creaLaCasa("12");
+    await persone.getByRole("link", { name: "Aggiungi un proprietario" }).click();
+    const proprietario = sara.getByRole("dialog", { name: "Aggiungi un proprietario" });
+    await proprietario.getByLabel("Cerca fra le persone e le società dell'agenzia").fill(`IT${PIVA}`);
+    await expect(proprietario.getByRole("status")).toHaveText("1 società trovata");
+    const trovata = proprietario.getByRole("list", { name: "Società trovate" }).getByRole("listitem");
+    await expect(trovata).toHaveText(new RegExp(`^${SOCIETA.replaceAll(".", "\\.")} · P\\. IVA ${PIVA} · possiede .+Scegli$`));
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "2bis-foglio-scegli-la-societa");
+    await trovata.getByRole("button", { name: `Scegli ${SOCIETA}` }).click();
+    await expect(sara.getByText(`${SOCIETA} è fra i proprietari.`)).toBeVisible();
+    await expect(persone.getByRole("listitem").filter({ has: sara.getByRole("link", { name: SOCIETA }) })).toHaveText(
+      `${SOCIETA}Regime: Società (senza cedolare)`,
+    );
+
+    // Fra gli inquilini di Via dei Glicini 14, trovata con una parola e la forma: senza regime.
+    await creaLaCasa("14");
+    await persone.getByRole("link", { name: "Aggiungi un inquilino" }).click();
+    const inquilino = sara.getByRole("dialog", { name: "Aggiungi un inquilino" });
+    await inquilino.getByLabel("Cerca fra le persone e le società dell'agenzia").fill("immobiliare srl");
+    await inquilino.getByRole("list", { name: "Società trovate" }).getByRole("button", { name: `Scegli ${SOCIETA}` }).click();
+    await expect(sara.getByText(`${SOCIETA} è fra gli inquilini.`)).toBeVisible();
+    await expect(persone.getByRole("listitem").filter({ has: sara.getByRole("link", { name: SOCIETA }) })).toHaveText(
+      `${SOCIETA}Ingresso: da inserire`,
+    );
   });
 });

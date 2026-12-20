@@ -1,5 +1,51 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis b)
+Fatta la sessione **2-bis b** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): la società nella ricerca e in «chi è e dove», con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis b»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis b». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis c**, il rappresentante e il guardiano.
+
+*Ambiente:* la proposta della 2-bis a ([#132](https://github.com/av3rgfx/EEcard3/pull/132)) è nel ramo principale, punto di partenza del ramo della sessione. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte (Docker acceso), anche dopo la migrazione nuova. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, e non poteva esserci: la sessione è cominciata domenica sera ed è finita poco dopo la mezzanotte, prima delle 06:00 di lunedì, ora di Roma, quando parte Dependabot. Aperta resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, che non c'entra. Da guardare nella 2-bis c.
+
+*Cosa c'è di nuovo:*
+- **nella ricerca** il gruppo **«Società»** fra «Persone» e «Case»: si trova con una parola della ragione sociale, con o senza la forma («glicini immobiliare», «GLICINI IMMOBILIARE SRL», «Glicini Immobiliare S.r.l.»), o con la partita IVA intera, anche con «IT» e gli spazi. La riga dice la ragione sociale, «P. IVA 01234565008 · possiede Via dei Glicini 8, Bologna e un'altra» e apre la pagina della società. Con l'indirizzo di una casa compaiono anche le sue società, come le sue persone. Una società di un'altra agenzia non si trova, nemmeno con la sua partita IVA;
+- **in «Aggiungi un proprietario» e «Aggiungi un inquilino»** la stessa ricerca trova anche le società, con «Scegli»: regime «società» fisso per la proprietaria, niente regime per l'inquilina, la casa attiva che rifiuta, come per «Aggiungi una società nuova»;
+- **il conteggio** dice solo i gruppi con qualcosa: «1 persona, 1 società e 2 case», «1 società»;
+- **sotto la casa trovata** resta «di Glicini Immobiliare S.r.l. · …», e una società inquilina entrata «ci abita»;
+- **nel database** le parole della ragione sociale, senza la forma, nella tabella delle parole della ricerca (migrazione `0014_parole_della_societa`).
+
+*Prove scritte prima e viste rosse, poi verdi:*
+- `app/tests/societa.test.ts`: la Glicini trovata con nove scritture, con e senza la forma; un'altra forma («S.n.c.»), e «spa» che trova «Spazio Abitare S.r.l.»; la partita IVA in sei scritture; un pezzo di partita IVA o una cifra sbagliata non trovano niente e non propongono «Nuova casa»; le società delle case trovate per indirizzo; due agenzie con le stesse partite IVA, ognuna trova la sua; dopo «Modifica» la ragione sociale nuova; oltre 10 società; la scelta nel foglio fra i proprietari e fra gli inquilini, e Via dei Tigli 14, attiva, che rifiuta;
+- `app/tests/ricerca.test.ts`: niente «Nuova casa» con una società trovata o con una partita IVA;
+- nel browser il **passo 7 della storia 1** (`app/e2e/pezzo-2-bis-storia-1-glicini.spec.ts`), visto rosso prima dell'interfaccia («1 persona e 2 case» al posto di «1 persona, 1 società e 2 case»), e una prova normale del foglio con «Scegli», con axe e le schermate;
+- in più, senza vederla rossa perché controlla una cosa che c'era già: sotto la casa «ci abita Uffici Russo S.n.c.» quando l'ingresso è scritto.
+
+*Cosa hanno trovato i controlli:* alla prima misura il **controllo della velocità era rosso**: con 400 società il database leggeva tutta la tabella delle società nelle ricerche «Colombo» e «castagni», e con una partita IVA leggeva tutte le persone. Corretto leggendole per chiave, come le case; nessuna lettura intera nemmeno su partita IVA, email, una parola sola e una ragione sociale con la forma.
+
+*Verifiche eseguite* (sessione cloud, ambiente «EECard3», solo dati inventati), rifatte dopo l'ultima correzione:
+- tipi e regole di scrittura verdi; **542 prove** su PostgreSQL 17; costruzione;
+- **21 controlli di velocità su 21** sui dati grandi;
+- **47 prove nel browser** con axe, comprese la storia 1 (passi 1–7) e le storie del pezzo 2 con i testi nuovi.
+
+*Velocità* (dati grandi): **nessun tetto cambiato**, nessuna richiesta in più (5 per la ricerca, 6 per la scheda della casa). Sulla stessa macchina, contro il ramo principale: la ricerca «Colombo» passa da 12–13 a **19–20 ms** (riferimento 12, limite 36), perché ora porta anche dieci società «Colombo …»; «castagni» da 11–14 a 16–20 (riferimento 13); una parola che trova 73 società 14–15 ms; una partita IVA 12 ms; la scheda della casa uguale (18–21 ms quella di un cliente, 14–17 quella di una casa della società; riferimento 13). Numeri in ARCHITECTURE.md.
+
+*Revisione OCR* (delegata, 10 file del codice, tutti rivisti): **nessun difetto critico o alto**. Corretto un identificativo che nessuno usava. Basso, aperto: con una partita IVA scritta a pezzi l'evidenziato segna anche pezzi della riga («it», l'inizio della partita IVA).
+
+*Cambi di comportamento da sapere:*
+- il conteggio non dice più i gruppi vuoti: «Più di 10 persone» invece di «Più di 10 persone e 0 case»;
+- un numero di 11 cifre nella barra è una partita IVA: non cerca persone e case per nome e, se non trova niente, non propone «Nuova casa»;
+- l'etichetta del foglio è «Cerca fra le persone e le società dell'agenzia», e il vuoto «Nessuna persona o società per «…».».
+
+*Da decidere quando vuoi* (non blocca): una riga di tetto in più per la ricerca di una società e per quella con la partita IVA, oggi misurate a mano. È un cambio ai controlli, quindi aspetta te; si può fare nella 2-bis c.
+
+*Da riprendere:*
+- **2-bis c:** il rappresentante, il suo riquadro e il cambio nella pagina della società, il guardiano, la riga di §10.7, quello che vedono i clienti, «rappresentata da …» nella ricerca e «rappresenta …» sotto il nome di una persona; la storia 2;
+- i difetti bassi della sede (2-bis a) e dell'evidenziato (2-bis b), se serve.
+
+Restano le voci di «Ciò che resta fuori dal pezzo 2» più sotto.
+
+*Proposta e unione:* PROPOSTA_DA_SCRIVERE
+
+*Prossimo passo:* **pezzo 2-bis, sessione 2-bis c** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis a)
 Fatta la sessione **2-bis a** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): la società nella scheda della casa, la sua pagina, il regime «società» e nessun doppione, con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis a»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis a». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis b**, la ricerca.
 

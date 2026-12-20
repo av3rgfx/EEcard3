@@ -4,22 +4,33 @@
 // Il database spezza le parole con la funzione parole_di_ricerca (migrazione 0010); qui solo per evidenziare la parte
 // trovata.
 import { leggiRecapito } from "../accesso/recapiti.ts";
+import { partitaIvaCercata } from "./partita-iva.ts";
 
 export const FACOLTATIVE = ["via", "viale", "piazza", "piazzale", "corso", "vicolo", "largo", "int", "interno"];
 
-// Quello che arriva dalla ricerca e da «Aperti di recente» (src/routes/lavoro-cerca.tsx).
+// Quello che arriva dalla ricerca e da «Aperti di recente» (src/routes/lavoro-cerca.tsx). Le società, con la partita IVA
+// e le case sotto la ragione sociale, dalla 2-bis a negli «Aperti di recente» (scelta I del pezzo 2-bis) e dalla 2-bis b
+// nel gruppo «Società» della ricerca, fra «Persone» e «Case» (proposta 4).
 export type PersonaInElenco = { id: string; nome: string; cognome: string; riga: string };
-export type CasaTrovata = { id: string; indirizzo: string; chi: string };
-export type Ricerca = { persone: PersonaInElenco[]; altrePersone: boolean; case: CasaTrovata[]; altreCase: boolean };
-// «Aperti di recente»: persone e case, dalla più recente (sessione 2b), e dalla 2-bis a le società, con la partita IVA e
-// le case sotto la ragione sociale (scelta I del pezzo 2-bis).
 export type SocietaInElenco = { id: string; ragioneSociale: string; riga: string };
+export type CasaTrovata = { id: string; indirizzo: string; chi: string };
+export type Ricerca = {
+  persone: PersonaInElenco[];
+  altrePersone: boolean;
+  societa: SocietaInElenco[];
+  altreSocieta: boolean;
+  case: CasaTrovata[];
+  altreCase: boolean;
+};
+// «Aperti di recente»: persone e case, dalla più recente (sessione 2b), e le società (2-bis a).
 export type ApertoDiRecente = ({ tipo: "persona" } & PersonaInElenco) | ({ tipo: "societa" } & SocietaInElenco) | ({ tipo: "casa" } & CasaTrovata);
 
-// «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email o un cellulare: lì
-// una casa nuova non c'entra (DESIGN.md, «Attivazione», «come nasce una casa»).
+// «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email, un cellulare o una
+// partita IVA: lì una casa nuova non c'entra (DESIGN.md, «Attivazione», «come nasce una casa»).
 export const nuovaCasaDallaRicerca = (trovati: Ricerca & { scritto: string }) =>
-  trovati.persone.length + trovati.case.length === 0 && leggiRecapito(trovati.scritto) === null;
+  trovati.persone.length + trovati.societa.length + trovati.case.length === 0 &&
+  leggiRecapito(trovati.scritto) === null &&
+  partitaIvaCercata(trovati.scritto) === null;
 
 // Abbastanza da cercare: almeno due lettere o cifre.
 export const daCercare = (scritto: string) => scritto.replace(/[^\p{L}\p{N}]/gu, "").length >= 2;
@@ -53,3 +64,18 @@ export function pezziTrovati(scritto: string, parole: string[]) {
   if (fine < testo.length) pezzi.push({ testo: testo.slice(fine), trovato: false });
   return pezzi;
 }
+
+// I conteggi della ricerca: «1 persona», «1 persona e 2 case», «1 persona, 1 società e 2 case», solo i gruppi con
+// qualcosa (sessione 2-bis b). Oltre i risultati mostrati dicono «più di 10»: «10 persone» sarebbe falso (dati limite,
+// fine del pezzo 2).
+const quante = (n: number, una: string, tante: string) => `${String(n)} ${n === 1 ? una : tante}`;
+const almeno = (n: number, altre: boolean, una: string, tante: string) => (altre ? `più di ${String(n)} ${tante}` : quante(n, una, tante));
+const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
+export function conteggioDeiGruppi(gruppi: { n: number; altre: boolean; una: string; tante: string }[]): string {
+  const parti = gruppi.filter((g) => g.n > 0).map((g) => almeno(g.n, g.altre, g.una, g.tante));
+  const ultima = parti.pop() ?? "";
+  return maiuscola(parti.length > 0 ? `${parti.join(", ")} e ${ultima}` : ultima);
+}
+
+// Oltre 10 società trovate (sessione 2-bis b), nella barra, nella pagina senza JavaScript e nel foglio della casa.
+export const ALTRE_SOCIETA = "Ce ne sono altre: scrivi anche un'altra parola o la partita IVA per trovare meno società.";

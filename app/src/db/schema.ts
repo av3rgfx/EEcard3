@@ -623,7 +623,8 @@ export const cambioDiRecapito = pgTable(
 // Le parole di nomi e indirizzi per la ricerca dell'operatore (scelta dell'agente A del pezzo 2): ogni parola del nome e
 // cognome di una persona o dell'indirizzo di una casa, in minuscolo e senza accenti, con l'inizio che si cerca da un
 // indice. Le scrive il database da sé quando una persona o una casa nasce o cambia (migrazione 0010), con la stessa
-// funzione che spezza il testo cercato: non si scrivono mai a mano.
+// funzione che spezza il testo cercato: non si scrivono mai a mano. Dalla sessione 2-bis b anche le parole della ragione
+// sociale di una società, senza la forma («S.r.l.», «srl»), che si scrive o no (migrazione 0014).
 export const parolaDiRicerca = pgTable(
   "parola_di_ricerca",
   {
@@ -631,12 +632,15 @@ export const parolaDiRicerca = pgTable(
     parola: text("parola").notNull(),
     personaId: uuid("persona_id").references(() => persona.id, { onDelete: "cascade" }),
     casaId: uuid("casa_id").references(() => casa.id, { onDelete: "cascade" }),
+    societaId: uuid("societa_id").references(() => societa.id, { onDelete: "cascade" }),
   },
   (t) => [
     index("parola_di_ricerca_persona_indice").on(t.parola.op("text_pattern_ops"), t.personaId).where(sql`${t.personaId} is not null`),
     index("parola_di_ricerca_casa_indice").on(t.parola.op("text_pattern_ops"), t.casaId).where(sql`${t.casaId} is not null`),
+    index("parola_di_ricerca_societa_indice").on(t.parola.op("text_pattern_ops"), t.societaId).where(sql`${t.societaId} is not null`),
     indice("parola_di_ricerca", t.personaId),
     indice("parola_di_ricerca", t.casaId),
-    check("parola_di_ricerca_di_chi", sql`(${t.personaId} is null) <> (${t.casaId} is null)`),
+    indice("parola_di_ricerca", t.societaId),
+    check("parola_di_ricerca_di_chi", sql`num_nonnulls(${t.personaId}, ${t.casaId}, ${t.societaId}) = 1`),
   ],
 );

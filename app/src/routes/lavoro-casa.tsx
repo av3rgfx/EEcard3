@@ -38,8 +38,8 @@ import {
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../lavoro/icone.tsx";
 import { euro } from "../lavoro/importi.ts";
-import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco } from "../lavoro/persone.server.ts";
-import { daCercare } from "../lavoro/ricerca.ts";
+import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco, type SocietaInElenco } from "../lavoro/persone.server.ts";
+import { ALTRE_SOCIETA, conteggioDeiGruppi, daCercare } from "../lavoro/ricerca.ts";
 import { idDellaParte, LUNGHEZZA_DELLA_RAGIONE_SOCIALE, nomeDellaParte, type ParteDellaCasa } from "../lavoro/parti.ts";
 import { aggiungiSocietaNuova, type CampoDellaSocieta, type ErroriDellaSocieta, type SocietaGiaInConnetto } from "../lavoro/societa.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
@@ -113,7 +113,7 @@ type ModuloDellaSocieta = { id: string } & Record<CampoDellaSocieta, string>;
 const CAMPI_DELLA_SOCIETA: readonly CampoDellaSocieta[] = ["ragioneSociale", "partitaIva", "via", "civico", "comune"];
 
 type Risposta =
-  | { tipo: "ricerca"; scritto: string; persone: PersonaInElenco[]; altre: boolean }
+  | { tipo: "ricerca"; scritto: string; persone: PersonaInElenco[]; altre: boolean; societa: SocietaInElenco[]; altreSocieta: boolean }
   | { tipo: "gia-c-e"; ruolo: Ruolo }
   | { tipo: "nome"; ruolo: Ruolo; manca: "nome" | "cognome"; modulo: { id: string; nome: string; cognome: string } }
   | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; altre: boolean; modulo: { id: string; nome: string; cognome: string } }
@@ -137,11 +137,19 @@ export async function action({ request, params }: Route.ActionArgs) {
     case "cerca": {
       const scritto = campo("q").slice(0, 100);
       const trovati = await cerca(accesso.db, chi, scritto);
-      return risposta({ tipo: "ricerca", scritto, persone: trovati.persone, altre: trovati.altrePersone });
+      return risposta({
+        tipo: "ricerca",
+        scritto,
+        persone: trovati.persone,
+        altre: trovati.altrePersone,
+        societa: trovati.societa,
+        altreSocieta: trovati.altreSocieta,
+      });
     }
     case "scegli": {
       if (!eRuolo(ruolo)) throw new Response(null, { status: 400 });
-      // Una persona trovata o una società già in Connetto («Usa questa»).
+      // Una persona o una società trovata («Scegli»), o una società già in Connetto («Usa questa»): le regole di
+      // aggiungiAllaCasa (stessa agenzia, casa attiva, regime «società» fisso) valgono per tutte.
       const personaId = campo("persona");
       const societaId = campo("societa");
       const scelta = personaId ? { ruolo, personaId } : { ruolo, societaId };
@@ -443,9 +451,10 @@ export default function Casa() {
   );
 }
 
-// --- «Aggiungi un proprietario» / «Aggiungi un inquilino»: prima la ricerca fra le persone dell'agenzia, con la riga
-// «chi è e dove» e «Scegli»; sotto «Non c'è? Aggiungi una persona nuova», con nome e cognome (scelta D). Con nome e
-// cognome di una persona che c'è già, la domanda «È la stessa persona?».
+// --- «Aggiungi un proprietario» / «Aggiungi un inquilino»: prima la ricerca fra le persone e, dalla 2-bis b, le società
+// dell'agenzia, con la riga «chi è e dove» (per la società la partita IVA e le case) e «Scegli»; sotto «Non c'è? Aggiungi
+// una persona nuova», con nome e cognome (scelta D), e «Aggiungi una società nuova». Con nome e cognome di una persona
+// che c'è già, la domanda «È la stessa persona?».
 function FoglioPersona({
   ruolo,
   qui,
@@ -482,6 +491,15 @@ function FoglioPersona({
   // Con il campo svuotato i risultati di prima spariscono, come nella barra in cima.
   const ultima = ricerca.data?.tipo === "ricerca" ? ricerca.data : risposta?.tipo === "ricerca" ? risposta : null;
   const trovati = daCercare(testo) ? ultima : null;
+  const nessunaTrovata = trovati !== null && trovati.persone.length + trovati.societa.length === 0;
+  // «1 persona trovata», «Più di 10 persone trovate», «1 persona e 1 società trovate» (dati limite, fine del pezzo 2).
+  const unaSola = trovati !== null && trovati.persone.length + trovati.societa.length === 1 && !trovati.altre && !trovati.altreSocieta;
+  const quanteTrovate = trovati
+    ? `${conteggioDeiGruppi([
+        { n: trovati.persone.length, altre: trovati.altre, una: "persona", tante: "persone" },
+        { n: trovati.societa.length, altre: trovati.altreSocieta, una: "società", tante: "società" },
+      ])} ${unaSola ? "trovata" : "trovate"}`
+    : "";
   const stessa = risposta?.tipo === "stessa-persona" ? risposta : null;
   const nome = risposta?.tipo === "nome" ? risposta : null;
   const modulo = stessa?.modulo ?? nome?.modulo ?? { id: nuovoId, nome: "", cognome: "" };
@@ -568,7 +586,7 @@ function FoglioPersona({
           >
             <input type="hidden" name="intento" value="cerca" />
             <label htmlFor="cerca-persona" className="text-base font-forte">
-              Cerca fra le persone dell&apos;agenzia
+              Cerca fra le persone e le società dell&apos;agenzia
             </label>
             <div className="flex gap-2">
               <input
@@ -578,7 +596,7 @@ function FoglioPersona({
                 autoComplete="off"
                 spellCheck={false}
                 maxLength={100}
-                placeholder="Nome, cognome o indirizzo"
+                placeholder="Nome, ragione sociale, indirizzo o partita IVA"
                 defaultValue={risposta?.tipo === "ricerca" ? risposta.scritto : ""}
                 onChange={(evento) => {
                   setScritto(evento.target.value);
@@ -591,13 +609,9 @@ function FoglioPersona({
             </div>
           </Form>
           <div role="status" className="sr-only">
-            {trovati && trovati.persone.length === 0 && `Nessuna persona per «${trovati.scritto}».`}
-            {trovati && trovati.persone.length === 1 && "1 persona trovata"}
-            {trovati && trovati.persone.length > 1 && `${trovati.altre ? "Più di " : ""}${String(trovati.persone.length)} persone trovate`}
+            {trovati && (nessunaTrovata ? `Nessuna persona o società per «${trovati.scritto}».` : quanteTrovate)}
           </div>
-          {trovati && trovati.persone.length === 0 && (
-            <p className="text-base text-testo-secondario">Nessuna persona per «{trovati.scritto}».</p>
-          )}
+          {trovati && nessunaTrovata && <p className="text-base text-testo-secondario">Nessuna persona o società per «{trovati.scritto}».</p>}
           {trovati && trovati.persone.length > 0 && (
             <ul aria-label="Persone trovate" className="flex flex-col">
               {trovati.persone.map((p) => (
@@ -631,6 +645,40 @@ function FoglioPersona({
           )}
           {trovati?.altre && (
             <p className="text-secondario text-testo-secondario">Ce ne sono altre: scrivi anche il nome o l&apos;indirizzo per trovare meno persone.</p>
+          )}
+          {trovati && trovati.societa.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="text-occhiello uppercase tracking-wide text-testo-secondario">
+                Società
+              </p>
+              <ul aria-label="Società trovate" className="flex flex-col">
+                {trovati.societa.map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
+                    <span className="min-w-0 flex-1 text-base break-words">
+                      <span className="font-forte">{x.ragioneSociale}</span>{" "}
+                      <span id={`riga-${x.id}`} className="text-secondario text-testo-secondario">
+                        · {x.riga}
+                      </span>
+                    </span>
+                    <Form method="post" action={azione}>
+                      <input type="hidden" name="intento" value="scegli" />
+                      <input type="hidden" name="ruolo" value={ruolo} />
+                      <input type="hidden" name="societa" value={x.id} />
+                      <button
+                        type="submit"
+                        disabled={occupato}
+                        aria-label={`Scegli ${x.ragioneSociale}`}
+                        aria-describedby={`riga-${x.id}`}
+                        className="min-h-11 rounded-interno bg-pulsante-secondario px-4 text-base font-forte"
+                      >
+                        Scegli
+                      </button>
+                    </Form>
+                  </li>
+                ))}
+              </ul>
+              {trovati.altreSocieta && <p className="text-secondario text-testo-secondario">{ALTRE_SOCIETA}</p>}
+            </div>
           )}
           {risposta?.tipo === "gia-c-e" && (
             <Riquadro id="gia-c-e" testo={ruolo === "proprietario" ? "È già fra i proprietari di questa casa." : "È già fra gli inquilini di questa casa."} />

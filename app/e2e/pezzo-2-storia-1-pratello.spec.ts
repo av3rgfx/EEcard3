@@ -89,7 +89,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     // 3. «Aggiungi un proprietario»: scrive «ferri» e sceglie Marta, con la sua riga «chi è e dove».
     await persone.getByRole("link", { name: "Aggiungi un proprietario" }).click();
     const proprietario = sara.getByRole("dialog", { name: "Aggiungi un proprietario" });
-    await proprietario.getByLabel("Cerca fra le persone dell'agenzia").fill("ferri");
+    await proprietario.getByLabel("Cerca fra le persone e le società dell'agenzia").fill("ferri");
     const trovate = proprietario.getByRole("list", { name: "Persone trovate" });
     await expect(trovate.getByText(/^Marta Ferri · possiede Via dei Tigli 14, int\. 3/)).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
@@ -116,9 +116,9 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     // 5. «Aggiungi un inquilino»: «monti» non trova nessuno; Chiara Monti nasce con nome e cognome.
     await persone.getByRole("link", { name: "Aggiungi un inquilino" }).click();
     const inquilino = sara.getByRole("dialog", { name: "Aggiungi un inquilino" });
-    await inquilino.getByLabel("Cerca fra le persone dell'agenzia").fill("monti");
-    await expect(inquilino.getByRole("status")).toHaveText("Nessuna persona per «monti».");
-    await expect(inquilino.getByRole("paragraph").filter({ hasText: /^Nessuna persona per «monti»\.$/ })).toBeVisible();
+    await inquilino.getByLabel("Cerca fra le persone e le società dell'agenzia").fill("monti");
+    await expect(inquilino.getByRole("status")).toHaveText("Nessuna persona o società per «monti».");
+    await expect(inquilino.getByRole("paragraph").filter({ hasText: /^Nessuna persona o società per «monti»\.$/ })).toBeVisible();
     await inquilino.getByText("Non c'è? Aggiungi una persona nuova").click();
     await expect(inquilino.getByText("Email e cellulare si scrivono al banco, con l'account.")).toBeVisible();
     await inquilino.getByLabel("Nome", { exact: true }).fill("Chiara");

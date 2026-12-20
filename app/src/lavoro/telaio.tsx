@@ -1,7 +1,19 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useLocation } from "react-router";
 import { Icona, type NomeIcona } from "./icone.tsx";
-import { daCercare, nuovaCasaDallaRicerca, paroleScritte, pezziTrovati, type ApertoDiRecente, type CasaTrovata, type PersonaInElenco, type Ricerca, type SocietaInElenco } from "./ricerca.ts";
+import {
+  ALTRE_SOCIETA,
+  conteggioDeiGruppi,
+  daCercare,
+  nuovaCasaDallaRicerca,
+  paroleScritte,
+  pezziTrovati,
+  type ApertoDiRecente,
+  type CasaTrovata,
+  type PersonaInElenco,
+  type Ricerca,
+  type SocietaInElenco,
+} from "./ricerca.ts";
 
 // Il telaio dello spazio di lavoro (DESIGN.md, «Direzione del percorso 1», «Organizzazione», e «Spazio dell'operatore»,
 // «Larghezze»): sotto gli 860 px un'intestazione con il nome e le iniziali, la ricerca che resta in cima mentre si scorre,
@@ -352,14 +364,18 @@ function RigaDellaPersona({ persona, parole }: { persona: PersonaInElenco; parol
   );
 }
 
-// Una società aperta di recente: porta alla sua pagina (sessione 2-bis a; nella ricerca con la 2-bis b).
-function RigaDellaSocieta({ societa }: { societa: SocietaInElenco }) {
+// Una società trovata o aperta di recente: porta alla sua pagina (sessione 2-bis a; nella ricerca dalla 2-bis b).
+function RigaDellaSocieta({ societa, parole }: { societa: SocietaInElenco; parole: string[] }) {
   return (
     <li>
       <Link to={`/lavoro/societa/${societa.id}`} className="flex min-h-11 items-center gap-3 rounded-interno px-3 py-2 hover:bg-tenue">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-forte break-words">{societa.ragioneSociale}</span>{" "}
-          <span className="text-secondario break-words text-testo-secondario">{societa.riga}</span>
+          <span className="text-base font-forte break-words">
+            <Evidenziato testo={societa.ragioneSociale} parole={parole} />
+          </span>{" "}
+          <span className="text-secondario break-words text-testo-secondario">
+            <Evidenziato testo={societa.riga} parole={parole} />
+          </span>
         </span>
         <Icona nome="avanti" className="size-4 text-testo-secondario" />
       </Link>
@@ -370,7 +386,7 @@ function RigaDellaSocieta({ societa }: { societa: SocietaInElenco }) {
 // Una persona, una società o una casa aperta di recente.
 function RigaRecente({ aperto }: { aperto: ApertoDiRecente }) {
   if (aperto.tipo === "persona") return <RigaDellaPersona persona={aperto} parole={[]} />;
-  if (aperto.tipo === "societa") return <RigaDellaSocieta societa={aperto} />;
+  if (aperto.tipo === "societa") return <RigaDellaSocieta societa={aperto} parole={[]} />;
   return <RigaDellaCasa casa={aperto} parole={[]} />;
 }
 
@@ -402,23 +418,19 @@ export function NuovaCasa() {
   );
 }
 
-const quante = (n: number, una: string, tante: string) => `${String(n)} ${n === 1 ? una : tante}`;
-// Oltre i risultati mostrati il conteggio dice «più di 10»: «10 persone» sarebbe falso (dati limite, fine del pezzo 2).
-const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
-const almeno = (n: number, altre: boolean, una: string, tante: string) => (altre ? `più di ${String(n)} ${tante}` : quante(n, una, tante));
-
 function Risultati({ dati, cercando }: { dati: DallaRicerca | undefined; cercando: boolean }) {
   const trovati = dati && "scritto" in dati ? dati : null;
   const parole = trovati ? paroleScritte(trovati.scritto) : [];
   const nuova = trovati !== null && nuovaCasaDallaRicerca(trovati);
   let stato = cercando && !trovati ? "Cerco…" : "";
   if (trovati) {
-    stato =
-      trovati.persone.length + trovati.case.length > 0
-        ? maiuscola(`${almeno(trovati.persone.length, trovati.altrePersone, "persona", "persone")} e ${almeno(trovati.case.length, trovati.altreCase, "casa", "case")}`)
-        : nuova
-          ? `Nessuna casa per «${trovati.scritto}».`
-          : `Nessun risultato per «${trovati.scritto}».`;
+    const gruppi = [
+      { n: trovati.persone.length, altre: trovati.altrePersone, una: "persona", tante: "persone" },
+      { n: trovati.societa.length, altre: trovati.altreSocieta, una: "società", tante: "società" },
+      { n: trovati.case.length, altre: trovati.altreCase, una: "casa", tante: "case" },
+    ];
+    const tutti = conteggioDeiGruppi(gruppi);
+    stato = tutti ? tutti : nuova ? `Nessuna casa per «${trovati.scritto}».` : `Nessun risultato per «${trovati.scritto}».`;
   }
   return (
     <section aria-label="Risultati della ricerca" className="flex flex-col gap-4">
@@ -441,6 +453,19 @@ function Risultati({ dati, cercando }: { dati: DallaRicerca | undefined; cercand
           {trovati.altrePersone && (
             <p className="px-3 text-secondario text-testo-secondario">Ce ne sono altre: scrivi anche il nome o l&apos;indirizzo per trovare meno persone.</p>
           )}
+        </div>
+      )}
+      {trovati && trovati.societa.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p id="risultati-societa" className="text-occhiello uppercase tracking-wide text-testo-secondario">
+            Società
+          </p>
+          <ul aria-labelledby="risultati-societa" className="flex flex-col">
+            {trovati.societa.map((x) => (
+              <RigaDellaSocieta key={x.id} societa={x} parole={parole} />
+            ))}
+          </ul>
+          {trovati.altreSocieta && <p className="px-3 text-secondario text-testo-secondario">{ALTRE_SOCIETA}</p>}
         </div>
       )}
       {trovati && trovati.case.length > 0 && (
@@ -482,7 +507,7 @@ function Recenti({ dati, svuota }: { dati: DallaRicerca | undefined; svuota: () 
           ))}
         </ul>
       )}
-      <p className="text-secondario text-testo-secondario">Scrivi un nome, un indirizzo, un&apos;email o un cellulare.</p>
+      <p className="text-secondario text-testo-secondario">Scrivi un nome, un indirizzo, un&apos;email, un cellulare o una partita IVA.</p>
     </section>
   );
 }

@@ -5,9 +5,10 @@ import type { Database } from "../db.server.ts";
 import { accountDiLavoro, fatto as quaderno, persona } from "../db/schema.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
-import { daCercare, FACOLTATIVE, type ApertoDiRecente, type PersonaInElenco, type Ricerca } from "./ricerca.ts";
+import { partitaIvaCercata } from "./partita-iva.ts";
+import { daCercare, FACOLTATIVE, type ApertoDiRecente, type PersonaInElenco, type Ricerca, type SocietaInElenco } from "./ricerca.ts";
 
-export type { ApertoDiRecente, PersonaInElenco, Ricerca };
+export type { ApertoDiRecente, PersonaInElenco, Ricerca, SocietaInElenco };
 
 // La ricerca dell'operatore, «Aperti di recente» e «Modifica» della persona (DESIGN.md, «Richieste del collaboratore di
 // ƎE», «Ricerca dell'operatore» e «Schermate»; scelte dell'agente A, B ed E nel ticket
@@ -50,19 +51,36 @@ export const rapportiDellaSocieta = sql`(
 
 type RigaDellaPersona = { id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[] };
 const inElenco = (r: RigaDellaPersona, oggi: string): PersonaInElenco => ({ id: r.id, nome: r.nome, cognome: r.cognome, riga: chiEDove(r.rapporti, oggi) });
+// Sotto la ragione sociale, nella ricerca e negli «Aperti di recente»: «P. IVA 01234565008 · possiede Via dei Glicini 8,
+// Bologna». «rappresentata da …» arriva con il rappresentante (2-bis c).
+type RigaDellaSocieta = { id: string; ragioneSociale: string; partitaIva: string; rapporti: RapportoConLaCasa[] };
+const societaInElenco = (r: RigaDellaSocieta, oggi: string): SocietaInElenco => ({
+  id: r.id,
+  ragioneSociale: r.ragioneSociale,
+  riga: `P. IVA ${r.partitaIva} · ${chiEDove(r.rapporti, oggi)}`,
+});
 
-const VUOTA: Ricerca = { persone: [], altrePersone: false, case: [], altreCase: false };
+const VUOTA: Ricerca = { persone: [], altrePersone: false, societa: [], altreSocieta: false, case: [], altreCase: false };
 
 // Le parole da cercare, come le spezza il database, senza quelle facoltative.
 const scritte = (testo: string) =>
   sql`select w from parole_di_ricerca(${testo}) w where w <> all(${`{${FACOLTATIVE.join(",")}}`}::text[])`;
+// Per le società le parole senza la forma («srl», «S.r.l.»), tolta dalla stessa funzione che la toglie dalle parole
+// salvate (migrazione 0014). Se scritta da sola, la forma resta una parola: «spa» è anche l'inizio di «Spazio». Le parole
+// degli indirizzi («via», «corso», «largo») qui contano: sono nomi di società come gli altri.
+const scritteDellaSocieta = (testo: string) => sql`
+  select w from parole_di_ricerca(senza_la_forma(${testo})) w
+  union
+  select w from parole_di_ricerca(${testo}) w where not exists (select from parole_di_ricerca(senza_la_forma(${testo})))`;
 // L'inizio di una parola salvata: un intervallo che l'indice legge senza scorrere la tabella («{» viene dopo «z» e «9»).
 const comincia = sql`r.parola ~>=~ s.w and r.parola ~<~ (s.w || '{')`;
 
 // Una richiesta sola (il tetto della pagina, prova/tetti-velocita.json): prima le case, per indirizzo, con chi le
 // possiede e chi ci abita oggi; poi le persone, per nome e cognome, per email o cellulare scritti per intero, e quelle
 // delle prime 10 case trovate. Prima quelle che si cercavano e quelle di oggi, in fondo quelle di prima. Un'email o un
-// cellulare non cercano case.
+// cellulare non cercano case. Dalla sessione 2-bis b le società allo stesso modo: per le parole della ragione sociale o
+// per la partita IVA intera, e quelle delle prime 10 case trovate (come le persone: scelta dell'agente). Una partita IVA
+// non cerca né case né persone per nome.
 type RigaCasa = Indirizzo & { id: string; proprietari: string[] | null; inquilini: string[] | null };
 
 // La persona o la società di un rapporto (una proprietà, un inquilino o un fatto, con le colonne persona_id e
@@ -93,21 +111,34 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
   const testo = senzaControlli(scritto).trim().replace(/\s+/g, " ").slice(0, 100);
   if (!daCercare(testo)) return VUOTA;
   const recapito = leggiRecapito(testo);
+  const partitaIva = partitaIvaCercata(testo);
+  const perParole = recapito === null && partitaIva === null;
+  const nessuna = sql`select null::uuid as id where false`;
   const tutteLeParole = sql`count(distinct s.w) = (select count(*) from s) and (select count(*) from s) > 0`;
   const personeScritte: SQL = recapito
     ? recapito.tipo === "email"
       ? sql`select persona_id as id, true as oggi from account where tipo = 'cliente' and email = ${recapito.email}`
       : sql`select persona_id as id, true as oggi from account where tipo = 'cliente' and cellulare = ${recapito.cellulare}`
-    : sql`select r.persona_id as id, true as oggi from s join parola_di_ricerca r on ${comincia} and r.persona_id is not null
-        group by r.persona_id having ${tutteLeParole}`;
-  const caseScritte: SQL = recapito
-    ? sql`select null::uuid as casa_id where false`
-    : sql`select r.casa_id from s join parola_di_ricerca r on ${comincia} and r.casa_id is not null
-        group by r.casa_id having ${tutteLeParole}`;
+    : perParole
+      ? sql`select r.persona_id as id, true as oggi from s join parola_di_ricerca r on ${comincia} and r.persona_id is not null
+          group by r.persona_id having ${tutteLeParole}`
+      : sql`select null::uuid as id, true as oggi where false`;
+  const caseScritte: SQL = perParole
+    ? sql`select r.casa_id from s join parola_di_ricerca r on ${comincia} and r.casa_id is not null
+        group by r.casa_id having ${tutteLeParole}`
+    : nessuna;
+  const tutteQuelleDellaSocieta = sql`count(distinct s.w) = (select count(*) from s_societa) and (select count(*) from s_societa) > 0`;
+  const societaScritte: SQL = partitaIva
+    ? sql`select id from societa where agenzia_id = ${operatore.agenziaId} and partita_iva = ${partitaIva}`
+    : perParole
+      ? sql`select r.societa_id as id from s_societa s join parola_di_ricerca r on ${comincia} and r.societa_id is not null
+          group by r.societa_id having ${tutteQuelleDellaSocieta}`
+      : nessuna;
 
   const [trovato] = (
-    await db.execute<{ case: RigaCasa[]; persone: (RigaDellaPersona & { oggi: boolean })[] }>(sql`
+    await db.execute<{ case: RigaCasa[]; persone: (RigaDellaPersona & { oggi: boolean })[]; societa: RigaDellaSocieta[] }>(sql`
       with s as (${scritte(testo)}),
+      s_societa as (${scritteDellaSocieta(testo)}),
       case_trovate as (
         select c.id, c.via, c.civico, c.interno, c.comune,
           row_number() over (order by c.via, c.comune, length(c.civico), c.civico, length(coalesce(c.interno, '')),
@@ -131,7 +162,25 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
         select persona.id, persona.nome, persona.cognome, t.oggi, ${rapportiInJson} as rapporti,
           row_number() over (order by t.oggi desc, persona.cognome, persona.nome, persona.id) as n
         from persone_trovate t join persona on persona.id = t.id
-        where ${filtroDellePersone(comeChi(operatore), "accesso")}
+        where persona.id = any(array(select id from persone_trovate)) and ${filtroDellePersone(comeChi(operatore), "accesso")}
+        order by n
+        limit ${RISULTATI + 1}),
+      societa_trovate as (
+        select id, bool_or(oggi) as oggi from (
+          select id, true as oggi from (${societaScritte}) scritte
+          union all
+          select x.societa_id, x.al is null or x.al >= ${oggi}::date from proprieta x
+          where x.casa_id = any(array(select id from prime_case))
+          union all
+          select x.societa_id, x.al is null or x.al >= ${oggi}::date from inquilino x
+          where x.locazione_id = any(array(select l.id from locazione l where l.casa_id = any(array(select id from prime_case))))
+        ) t where id is not null group by id),
+      societa_in_elenco as (
+        select societa.id, societa.ragione_sociale as "ragioneSociale", societa.partita_iva as "partitaIva",
+          ${rapportiDellaSocieta} as rapporti,
+          row_number() over (order by t.oggi desc, societa.ragione_sociale, societa.id) as n
+        from societa_trovate t join societa on societa.id = t.id
+        where societa.id = any(array(select id from societa_trovate)) and ${filtroDelleSocieta(comeChi(operatore))}
         order by n
         limit ${RISULTATI + 1})
       select
@@ -140,13 +189,17 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
             'proprietari', ${proprietariDiOggi(sql`c.id`, operatore, oggi)},
             'inquilini', ${inquiliniDiOggi(sql`c.id`, operatore, oggi)}
           ) order by c.n), '[]') from case_trovate c) as "case",
-        (select coalesce(json_agg(p order by p.n), '[]') from persone p) as "persone"`)
+        (select coalesce(json_agg(p order by p.n), '[]') from persone p) as "persone",
+        (select coalesce(json_agg(x order by x.n), '[]') from societa_in_elenco x) as "societa"`)
   ).rows;
   const case_ = trovato?.case ?? [];
   const persone = trovato?.persone ?? [];
+  const societa = trovato?.societa ?? [];
   return {
     persone: persone.slice(0, RISULTATI).map((r) => inElenco(r, oggi)),
     altrePersone: persone.length > RISULTATI,
+    societa: societa.slice(0, RISULTATI).map((r) => societaInElenco(r, oggi)),
+    altreSocieta: societa.length > RISULTATI,
     case: case_.slice(0, RISULTATI).map((c) => ({ id: c.id, indirizzo: indirizzoBreve(c), chi: chiAbita(c.proprietari ?? [], c.inquilini ?? []) })),
     altreCase: case_.length > RISULTATI,
   };
@@ -156,9 +209,8 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
 // (la colonna aperti_di_recente dell'account di lavoro, al massimo 8; persone, società e case hanno identificativi
 // diversi). Una persona, una società o una casa che il guardiano non lascia più vedere non c'è. La società si legge per
 // chiave, una alla volta: con una «left join» e poche società il database leggerebbe tutta la tabella (prova/velocita.ts).
-type SocietaRecente = { id: string; ragioneSociale: string; partitaIva: string; rapporti: RapportoConLaCasa[] };
 type RigaRecente = Partial<RigaDellaPersona> &
-  Partial<RigaCasa> & { personaId: string | null; casaId: string | null; societa: SocietaRecente | null };
+  Partial<RigaCasa> & { personaId: string | null; casaId: string | null; societa: RigaDellaSocieta | null };
 
 export async function apertiDiRecente(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<ApertoDiRecente[]> {
   const righe = (
@@ -183,10 +235,7 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
       const persona = { id: r.personaId, nome: r.nome ?? "", cognome: r.cognome ?? "", rapporti: r.rapporti ?? [] };
       return [{ tipo: "persona", ...inElenco(persona, oggi) }];
     }
-    if (r.societa) {
-      const riga = `P. IVA ${r.societa.partitaIva} · ${chiEDove(r.societa.rapporti, oggi)}`;
-      return [{ tipo: "societa", id: r.societa.id, ragioneSociale: r.societa.ragioneSociale, riga }];
-    }
+    if (r.societa) return [{ tipo: "societa", ...societaInElenco(r.societa, oggi) }];
     if (r.casaId && r.via !== undefined && r.civico !== undefined && r.comune !== undefined) {
       const indirizzo = { via: r.via, civico: r.civico, interno: r.interno ?? null, comune: r.comune };
       return [{ tipo: "casa", id: r.casaId, indirizzo: indirizzoBreve(indirizzo), chi: chiAbita(r.proprietari ?? [], r.inquilini ?? []) }];

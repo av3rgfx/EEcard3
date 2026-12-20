@@ -99,6 +99,13 @@
       "when": 1797803707005,
       "tag": "0013_societa",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797807215340,
+      "tag": "0014_parole_della_societa",
+      "breakpoints": true
     }
   ]
 }
