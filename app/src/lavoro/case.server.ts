@@ -1,0 +1,435 @@
+import { sql, type SQL } from "drizzle-orm";
+import type { Operatore } from "../accesso/banco.server.ts";
+import type { Database } from "../db.server.ts";
+import { filtroDellePersone, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
+import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
+import { nomePulito, rapportiInJson, senzaControlli } from "./persone.server.ts";
+
+// La casa nuova e le sue persone (DESIGN.md, «Spazio dell'operatore», «Attivazione», «come nasce una casa», decisione
+// dell'utente del 19/12/2026; scelte dell'agente D, F, G, L nel ticket
+// .scratch/attivazione-in-ufficio/01-revisione-attivazione.md). Ogni funzione riceve l'operatore già entrato dal
+// guardiano e tocca solo case e persone della sua agenzia: per l'operatore è la regola del guardiano («stessaAgenzia»),
+// scritta dentro le richieste; il database rifiuta comunque un rapporto fra due agenzie (chiavi esterne con l'agenzia,
+// migrazione 0011). Una cosa che non c'è e una che non è tua danno la stessa risposta: «non-trovata».
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const riga = (testo: string, quanto: number) => senzaControlli(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, quanto);
+
+// --- Nuova casa: il primo passo chiede solo l'indirizzo. La stessa casa, scritta in un altro modo, è «già in Connetto»:
+// lo decide il database con la chiave dell'indirizzo (indice casa_indirizzo_unico), anche con due richieste insieme.
+export type IndirizzoScritto = { via: string; civico: string; interno: string; comune: string };
+export type EsitoNuovaCasa =
+  | { esito: "creata"; id: string }
+  | { esito: "gia-in-connetto"; id: string; indirizzo: string }
+  | { esito: "manca"; campo: "via" | "civico" | "comune" };
+
+export async function creaCasa(db: Database, operatore: Operatore, scritto: IndirizzoScritto): Promise<EsitoNuovaCasa> {
+  const via = riga(scritto.via, 100);
+  const civico = riga(scritto.civico, 12);
+  // «int. 3», «interno 3» e «3» sono lo stesso interno: si salva «3», e la scheda scrive «int. 3».
+  const interno = riga(scritto.interno, 20).replace(/^(interno|int)\b\.?\s*/i, "") || null;
+  const comune = riga(scritto.comune, 60);
+  if (!via) return { esito: "manca", campo: "via" };
+  if (!civico) return { esito: "manca", campo: "civico" };
+  if (!comune) return { esito: "manca", campo: "comune" };
+  const [creata] = (
+    await db.execute<{ id: string }>(sql`
+      insert into casa (agenzia_id, via, civico, interno, comune)
+      values (${operatore.agenziaId}, ${via}, ${civico}, ${interno}::text, ${comune})
+      on conflict (agenzia_id, chiave_dell_indirizzo) do nothing
+      returning id`)
+  ).rows;
+  if (creata) return { esito: "creata", id: creata.id };
+  const [ce] = (
+    await db.execute<Indirizzo & { id: string }>(sql`
+      select id, via, civico, interno, comune from casa
+      where agenzia_id = ${operatore.agenziaId}
+        and chiave_dell_indirizzo = chiave_dell_indirizzo(${via}::text, ${civico}::text, ${interno}::text, ${comune}::text)`)
+  ).rows;
+  if (!ce) throw new Error("La casa doppia non si trova più");
+  return { esito: "gia-in-connetto", id: ce.id, indirizzo: indirizzoBreve(ce) };
+}
+
+// --- Persone della casa. Si sceglie prima fra le persone dell'agenzia («Scegli»); una persona nuova ha solo nome e
+// cognome (scelta D: email e cellulare al banco, con l'account). La proprietà comincia il giorno in cui si aggiunge;
+// l'inquilino entra nella locazione in corso (scelta L) con l'ingresso «da inserire», che si scrive con la locazione.
+export type Ruolo = "proprietario" | "inquilino";
+export type EsitoAggiunta = { esito: "aggiunta" } | { esito: "gia-c-e" } | { esito: "non-trovata" } | { esito: "casa-attiva" };
+type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Esecutore = Pick<Database, "execute"> | Pick<Transazione, "execute">;
+
+// La locazione in corso della casa (scelta L): quella ancora senza decorrenza, se c'è, altrimenti la prima non ancora
+// finita, anche con la decorrenza nei prossimi giorni. La stessa per la scheda e per il foglio che la salva.
+const IN_CORSO = (casaId: string, operatore: Operatore, oggi: string) => sql`
+  select * from locazione
+  where casa_id = ${casaId} and agenzia_id = ${operatore.agenziaId} and (al is null or al >= ${oggi}::date)
+  order by dal nulls first
+  limit 1`;
+
+// La locazione in corso, che nasce senza decorrenza se non ce n'è nessuna (una sola per casa: indice
+// locazione_una_senza_decorrenza).
+async function locazioneInCorso(db: Esecutore, operatore: Operatore, casaId: string, oggi: string) {
+  const trova = async () => (await db.execute<{ id: string }>(sql`select l.id from (${IN_CORSO(casaId, operatore, oggi)}) l`)).rows[0];
+  const trovata = await trova();
+  if (trovata) return trovata;
+  await db.execute(sql`
+    insert into locazione (casa_id, agenzia_id) values (${casaId}, ${operatore.agenziaId})
+    on conflict (casa_id) where dal is null do nothing`);
+  return (await trova()) ?? null;
+}
+
+async function collega(db: Esecutore, operatore: Operatore, casaId: string, ruolo: Ruolo, personaId: string, oggi: string) {
+  if (ruolo === "proprietario") {
+    const fatta = await db.execute(sql`
+      insert into proprieta (casa_id, persona_id, agenzia_id, dal)
+      values (${casaId}, ${personaId}, ${operatore.agenziaId}, ${oggi}::date)
+      on conflict (casa_id, persona_id) where al is null do nothing`);
+    return (fatta.rowCount ?? 0) > 0;
+  }
+  const locazione = await locazioneInCorso(db, operatore, casaId, oggi);
+  if (!locazione) throw new Error("La locazione in corso non si trova");
+  const fatta = await db.execute(sql`
+    insert into inquilino (locazione_id, persona_id, agenzia_id)
+    values (${locazione.id}, ${personaId}, ${operatore.agenziaId})
+    on conflict (locazione_id, persona_id) do nothing`);
+  return (fatta.rowCount ?? 0) > 0;
+}
+
+const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId: operatore.agenziaId });
+
+// La casa dell'agenzia, e se è già attiva. Persone e locazione di una casa attiva non si cambiano ancora dalla scheda:
+// senza versioni né fatti nel quaderno un cambio cancellerebbe il dato di prima (PRODUCT.md §7), e un proprietario
+// aggiunto per sbaglio vedrebbe subito la casa (revisione OCR della 2b; ARCHITECTURE.md, «Esiti della sessione 2b»).
+async function casaDellAgenzia(db: Esecutore, operatore: Operatore, casaId: string, oggi: string) {
+  if (!UUID.test(casaId)) return null;
+  const { rows } = await db.execute<{ attiva: boolean }>(sql`
+    select coalesce(attiva_dal <= ${oggi}::date, false) as attiva from casa where id = ${casaId} and agenzia_id = ${operatore.agenziaId}`);
+  const [casa] = rows;
+  if (!casa) return null;
+  return casa.attiva ? "attiva" : "da-attivare";
+}
+
+export async function aggiungiAllaCasa(
+  db: Database,
+  operatore: Operatore,
+  casaId: string,
+  scelta: { ruolo: Ruolo; personaId: string },
+  oggi = oggiARoma(),
+): Promise<EsitoAggiunta> {
+  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
+  if (!UUID.test(scelta.personaId) || !casa) return { esito: "non-trovata" };
+  if (casa === "attiva") return { esito: "casa-attiva" };
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.execute(sql`
+      select 1 from persona where persona.id = ${scelta.personaId} and ${filtroDellePersone(comeChi(operatore), "accesso")}`);
+    if (rows.length === 0) return { esito: "non-trovata" } as const;
+    return (await collega(tx, operatore, casaId, scelta.ruolo, scelta.personaId, oggi)) ? ({ esito: "aggiunta" } as const) : ({ esito: "gia-c-e" } as const);
+  });
+}
+
+export type Omonimo = { id: string; nome: string; cognome: string; riga: string };
+export type EsitoPersonaNuova =
+  | { esito: "aggiunta"; personaId: string }
+  | { esito: "stessa-persona"; uguali: Omonimo[] }
+  | { esito: "nome-mancante" }
+  | { esito: "cognome-mancante" }
+  | { esito: "non-trovata" }
+  | { esito: "casa-attiva" };
+
+// Nome e cognome come li confronta «È la stessa persona?»: senza maiuscole, accenti, segni e spazi in più.
+const confrontabile = (campo: SQL) => sql`btrim(regexp_replace(testo_di_ricerca(${campo}), '[^a-z0-9]+', ' ', 'g'))`;
+
+// «id» lo sceglie il modulo quando si apre: il secondo invio dello stesso modulo trova la persona già creata e non la
+// raddoppia. «altra»: l'operatore ha risposto «No, è un'altra persona».
+export async function aggiungiPersonaNuova(
+  db: Database,
+  operatore: Operatore,
+  casaId: string,
+  modulo: { ruolo: Ruolo; id: string; nome: string; cognome: string; altra: boolean },
+  oggi = oggiARoma(),
+): Promise<EsitoPersonaNuova> {
+  const nome = nomePulito(modulo.nome);
+  const cognome = nomePulito(modulo.cognome);
+  if (!nome) return { esito: "nome-mancante" };
+  if (!cognome) return { esito: "cognome-mancante" };
+  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
+  if (!UUID.test(modulo.id) || !casa) return { esito: "non-trovata" };
+  if (casa === "attiva") return { esito: "casa-attiva" };
+  return db.transaction(async (tx) => {
+    // Lo stesso modulo inviato di nuovo: la persona c'è già, dell'agenzia e con lo stesso nome. Un identificativo di
+    // un'altra persona, o di un'altra agenzia, non si tocca.
+    const giaCreata = async () => {
+      const { rows } = await tx.execute<{ stessa: boolean }>(sql`
+        select persona.agenzia_id = ${operatore.agenziaId} and persona.nome = ${nome} and persona.cognome = ${cognome} as stessa
+        from persona where persona.id = ${modulo.id}`);
+      return rows[0] ? (rows[0].stessa ? "sua" : "altra") : "nessuna";
+    };
+    let ce = await giaCreata();
+    if (ce === "altra") return { esito: "non-trovata" } as const;
+    if (ce === "nessuna") {
+      if (!modulo.altra) {
+        const uguali = (
+          await tx.execute<{ id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[] }>(sql`
+            select persona.id, persona.nome, persona.cognome, ${rapportiInJson} as rapporti
+            from persona
+            where ${filtroDellePersone(comeChi(operatore), "accesso")}
+              and persona.id in (
+                select r.persona_id from parola_di_ricerca r
+                where r.persona_id is not null and r.parola = any(array(select parole_di_ricerca(${cognome}))))
+              and ${confrontabile(sql`persona.nome`)} = ${confrontabile(sql`${nome}::text`)}
+              and ${confrontabile(sql`persona.cognome`)} = ${confrontabile(sql`${cognome}::text`)}
+            order by persona.creata_il, persona.id
+            limit 5`)
+        ).rows;
+        if (uguali.length > 0) {
+          return {
+            esito: "stessa-persona",
+            uguali: uguali.map((u) => ({ id: u.id, nome: u.nome, cognome: u.cognome, riga: chiEDove(u.rapporti, oggi) })),
+          } as const;
+        }
+      }
+      await tx.execute(sql`
+        insert into persona (id, agenzia_id, nome, cognome) values (${modulo.id}, ${operatore.agenziaId}, ${nome}, ${cognome})
+        on conflict (id) do nothing`);
+      ce = await giaCreata();
+      if (ce !== "sua") return { esito: "non-trovata" } as const;
+    }
+    await collega(tx, operatore, casaId, modulo.ruolo, modulo.id, oggi);
+    return { esito: "aggiunta", personaId: modulo.id } as const;
+  });
+}
+
+// --- La scheda della casa: indirizzo, se è attiva, proprietari con il regime, la locazione in corso con i suoi
+// inquilini e i dati «da inserire». Una richiesta sola.
+export type Regime = "cedolare" | "ordinario";
+export type TipoDiContratto = "4+4" | "3+2" | "transitorio" | "studenti";
+export type ProprietarioDellaCasa = { personaId: string; nome: string; cognome: string; regime: Regime | null; dal: string };
+export type InquilinoDellaCasa = { personaId: string; nome: string; cognome: string; dal: string | null; al: string | null };
+export type LocazioneDellaCasa = {
+  id: string;
+  dal: string | null;
+  al: string | null;
+  tipo: TipoDiContratto | null;
+  stipula: string | null;
+  durataMesi: number | null;
+  canone: number | null;
+  oneri: number | null;
+  registro: "annuale" | "intera-durata" | null;
+  registrazione: string | null;
+  istat: number | null;
+  deposito: number | null;
+  depositoPresso: "proprietario" | "agenzia" | null;
+  assicurazione: number | null;
+  assicurazioneMese: number | null;
+};
+export type Mancante =
+  | "tipo"
+  | "stipula"
+  | "decorrenza"
+  | "durata"
+  | "canone"
+  | "oneri"
+  | "regime"
+  | "ingresso"
+  | "registro"
+  | "registrazione"
+  | "istat"
+  | "deposito"
+  | "depositoPresso";
+export type SchedaDellaCasa = Indirizzo & {
+  id: string;
+  indirizzo: string;
+  attiva: boolean;
+  proprietari: ProprietarioDellaCasa[];
+  locazione: LocazioneDellaCasa | null;
+  inquilini: InquilinoDellaCasa[];
+  mancanti: Mancante[];
+};
+
+// I dati di §10.2 che mancano, nell'ordine della scheda. L'assicurazione è «eventuale»: non manca mai.
+export function mancanti(scheda: Pick<SchedaDellaCasa, "proprietari" | "locazione" | "inquilini">): Mancante[] {
+  const l = scheda.locazione;
+  const vuoti: [Mancante, boolean][] = [
+    ["tipo", !l?.tipo],
+    ["stipula", !l?.stipula],
+    ["decorrenza", !l?.dal],
+    ["durata", l?.durataMesi == null],
+    ["canone", l?.canone == null],
+    ["oneri", l?.oneri == null],
+    ["regime", scheda.proprietari.some((p) => p.regime === null)],
+    ["ingresso", scheda.inquilini.some((i) => i.dal === null)],
+    ["registro", !l?.registro],
+    ["registrazione", !l?.registrazione],
+    ["istat", l?.istat == null],
+    ["deposito", l?.deposito == null],
+    ["depositoPresso", (l?.deposito ?? 0) > 0 && !l?.depositoPresso],
+  ];
+  return vuoti.filter(([, manca]) => manca).map(([campo]) => campo);
+}
+
+export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId: string, oggi = oggiARoma()): Promise<SchedaDellaCasa | null> {
+  if (!UUID.test(casaId)) return null;
+  const [casa] = (
+    await db.execute<
+      Indirizzo & { id: string; attiva: boolean; proprietari: ProprietarioDellaCasa[]; locazione: LocazioneDellaCasa | null; inquilini: InquilinoDellaCasa[] }
+    >(sql`
+      with l as (${IN_CORSO(casaId, operatore, oggi)})
+      select c.id, c.via, c.civico, c.interno, c.comune,
+        coalesce(c.attiva_dal <= ${oggi}::date, false) as attiva,
+        (select coalesce(json_agg(json_build_object('personaId', p.id, 'nome', p.nome, 'cognome', p.cognome,
+            'regime', x.regime_fiscale, 'dal', x.dal) order by x.creato_il, x.id), '[]')
+          from proprieta x join persona p on p.id = x.persona_id
+          where x.casa_id = c.id and (x.al is null or x.al >= ${oggi}::date)) as proprietari,
+        (select json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'tipo', l.tipo_di_contratto, 'stipula', l.stipula,
+            'durataMesi', l.durata_mesi, 'canone', l.canone, 'oneri', l.oneri, 'registro', l.registro,
+            'registrazione', l.registrazione, 'istat', l.istat, 'deposito', l.deposito, 'depositoPresso', l.deposito_presso,
+            'assicurazione', l.assicurazione, 'assicurazioneMese', l.assicurazione_mese) from l) as locazione,
+        (select coalesce(json_agg(json_build_object('personaId', p.id, 'nome', p.nome, 'cognome', p.cognome,
+            'dal', x.dal, 'al', x.al) order by x.creato_il, x.id), '[]')
+          from inquilino x join persona p on p.id = x.persona_id
+          where x.locazione_id = (select id from l)) as inquilini
+      from casa c
+      where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`)
+  ).rows;
+  if (!casa) return null;
+  return { ...casa, indirizzo: indirizzoBreve(casa), mancanti: mancanti(casa) };
+}
+
+// --- La locazione in corso (scelta L), scritta come capita (scelta F) e con le date controllate dal database (scelta
+// G). Un errore in un campo non salva niente: il modulo dice quali campi correggere.
+export type ErroreDelCampo =
+  | "non-valido"
+  | "non-valida"
+  | "prima-della-decorrenza"
+  | "senza-importo"
+  | "si-sovrappone"
+  | "inquilini-fuori";
+export type EsitoLocazione =
+  | { esito: "salvata" }
+  | { esito: "errori"; errori: Record<string, ErroreDelCampo> }
+  | { esito: "non-trovata" }
+  | { esito: "casa-attiva" };
+
+const TIPI: readonly string[] = ["4+4", "3+2", "transitorio", "studenti"];
+const vincoloDi = (e: unknown): string | undefined => {
+  const errore = e as { constraint?: string; cause?: { constraint?: string } };
+  return errore.constraint ?? errore.cause?.constraint;
+};
+
+export async function salvaLocazione(
+  db: Database,
+  operatore: Operatore,
+  casaId: string,
+  campi: Record<string, string>,
+  oggi = oggiARoma(),
+): Promise<EsitoLocazione> {
+  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
+  if (!casa) return { esito: "non-trovata" };
+  if (casa === "attiva") return { esito: "casa-attiva" };
+  const errori: Record<string, ErroreDelCampo> = {};
+  const campo = (nome: string) => (campi[nome] ?? "").slice(0, 200);
+  const importo = (nome: string) => {
+    const letto = leggiImporto(campo(nome));
+    if ("errore" in letto) errori[nome] = "non-valido";
+    return "centesimi" in letto ? letto.centesimi : null;
+  };
+  const giorno = (nome: string) => {
+    const letto = leggiData(campo(nome));
+    if ("errore" in letto) errori[nome] = "non-valida";
+    return "giorno" in letto ? letto.giorno : null;
+  };
+  const fra = <T extends string>(nome: string, valori: readonly T[]): T | null => {
+    const scritto = campo(nome);
+    if (scritto === "") return null;
+    if (!valori.includes(scritto as T)) errori[nome] = "non-valido";
+    return valori.includes(scritto as T) ? (scritto as T) : null;
+  };
+
+  const tipo = fra("tipo", TIPI);
+  const stipula = giorno("stipula");
+  const decorrenza = giorno("decorrenza");
+  const durataLetta = leggiDurata(campo("durata"));
+  if ("errore" in durataLetta) errori.durata = "non-valida";
+  const canone = importo("canone");
+  if (canone === 0) errori.canone = "non-valido";
+  const oneri = importo("oneri");
+  const registro = fra("registro", ["annuale", "intera-durata"] as const);
+  const registrazione = riga(campo("registrazione"), 120) || null;
+  const istatScritta = campo("istat").replace(/[%\s]/g, "");
+  const istat = istatScritta === "" ? null : /^\d{1,3}$/.test(istatScritta) && Number(istatScritta) <= 100 ? Number(istatScritta) : null;
+  if (istatScritta !== "" && istat === null) errori.istat = "non-valido";
+  const deposito = importo("deposito");
+  const depositoPresso = fra("depositoPresso", ["proprietario", "agenzia"] as const);
+  if (depositoPresso && !deposito) errori.depositoPresso = "senza-importo";
+  const assicurazione = importo("assicurazione");
+  if (assicurazione === 0) errori.assicurazione = "non-valido";
+  const meseScritto = campo("assicurazioneMese").trim();
+  const assicurazioneMese = meseScritto === "" ? null : /^\d{1,2}$/.test(meseScritto) && Number(meseScritto) >= 1 && Number(meseScritto) <= 12 ? Number(meseScritto) : null;
+  if (meseScritto !== "" && assicurazioneMese === null) errori.assicurazioneMese = "non-valido";
+  if (assicurazioneMese !== null && !assicurazione) errori.assicurazioneMese = "senza-importo";
+
+  const regimi: [string, Regime | null][] = [];
+  const ingressi: [string, string | null][] = [];
+  for (const nome of Object.keys(campi)) {
+    const regime = /^regime-(.+)$/.exec(nome)?.[1];
+    if (regime && UUID.test(regime)) regimi.push([regime, fra(nome, ["cedolare", "ordinario"] as const)]);
+    const ingresso = /^ingresso-(.+)$/.exec(nome)?.[1];
+    if (ingresso && UUID.test(ingresso)) {
+      const dal = giorno(nome);
+      // L'ingresso prima della decorrenza: la frase chiara nel modulo (scelta G); il database lo rifiuta comunque.
+      if (dal && decorrenza && dal < decorrenza) errori[nome] = "prima-della-decorrenza";
+      ingressi.push([ingresso, dal]);
+    }
+  }
+  if (Object.keys(errori).length > 0) return { esito: "errori", errori };
+
+  try {
+    await db.transaction(async (tx) => {
+      const locazione = await locazioneInCorso(tx, operatore, casaId, oggi);
+      if (!locazione) throw new Error("La locazione in corso non si trova");
+      await tx.execute(sql`
+        update locazione set dal = ${decorrenza}::date, tipo_di_contratto = ${tipo}, stipula = ${stipula}::date,
+          durata_mesi = ${"mesi" in durataLetta ? durataLetta.mesi : null}, canone = ${canone}, oneri = ${oneri},
+          registro = ${registro}, registrazione = ${registrazione}, istat = ${istat}, deposito = ${deposito},
+          deposito_presso = ${depositoPresso}, assicurazione = ${assicurazione}, assicurazione_mese = ${assicurazioneMese}
+        where id = ${locazione.id} and agenzia_id = ${operatore.agenziaId}`);
+      for (const [personaId, regime] of regimi) {
+        await tx.execute(sql`
+          update proprieta set regime_fiscale = ${regime}
+          where casa_id = ${casaId} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}
+            and (al is null or al >= ${oggi}::date)`);
+      }
+      for (const [personaId, dal] of ingressi) {
+        await tx.execute(sql`
+          update inquilino set dal = ${dal}::date
+          where locazione_id = ${locazione.id} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}`);
+      }
+    });
+  } catch (e) {
+    const vincolo = vincoloDi(e);
+    if (vincolo === "locazioni_della_casa_separate") return { esito: "errori", errori: { decorrenza: "si-sovrappone" } };
+    if (vincolo === "inquilino_dentro_la_locazione") return { esito: "errori", errori: { decorrenza: "inquilini-fuori" } };
+    throw e;
+  }
+  return { esito: "salvata" };
+}
+
+// --- «Attivazioni da completare» nella coda: le case non ancora attive, dalla più vecchia, con il primo proprietario
+// aggiunto. Fino al pezzo 3 mancano sempre incarico e adesione: le firme al banco.
+export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
+const ATTIVAZIONI = 50;
+
+export async function attivazioniDaCompletare(db: Database, operatore: Operatore): Promise<AttivazioneDaCompletare[]> {
+  const righe = (
+    await db.execute<Indirizzo & { id: string; chi: string | null }>(sql`
+      select c.id, c.via, c.civico, c.interno, c.comune,
+        (select p.nome || ' ' || p.cognome from proprieta x join persona p on p.id = x.persona_id
+         where x.casa_id = c.id and x.al is null order by x.creato_il, x.id limit 1) as chi
+      from casa c
+      where c.agenzia_id = ${operatore.agenziaId} and c.attiva_dal is null
+      order by c.creata_il, c.id
+      limit ${ATTIVAZIONI}`)
+  ).rows;
+  return righe.map((r) => ({ id: r.id, indirizzo: indirizzoBreve(r), chi: r.chi, manca: "mancano incarico e adesione" }));
+}

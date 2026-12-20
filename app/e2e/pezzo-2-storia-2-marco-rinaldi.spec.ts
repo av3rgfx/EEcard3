@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { chiediIlCodice, database, saraEntra, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
 
 // Storia 2 del pezzo 2 in docs/storie-di-prova.md, «Chi chiama è il Marco Rinaldi giusto?», nel browser, sull'app
-// costruita (build-prova) e su Via dei Tigli 14. Il secondo Marco Rinaldi, con Via San Felice 8, lo crea la prova
+// costruita (build-prova) e su Via dei Tigli 14. Il secondo Marco Rinaldi, con Via San Felice 8 già attiva, lo crea la prova
 // stessa; i fermi da soli li scrive la prova, come dopo 10 codici sbagliati di fila. Più il tasto «/» (prova normale).
 const MARCO = "marco.rinaldi@esempio.it";
 const ID_MARCO = "00000000-0000-4000-8000-000000000305";
@@ -17,7 +17,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
   test.beforeAll(async () => {
     await database(async (db) => {
       await db.query(
-        "insert into casa (id, agenzia_id, via, civico, comune) select $1, agenzia_id, 'Via San Felice', '8', 'Bologna' from persona where id = $2 on conflict do nothing",
+        "insert into casa (id, agenzia_id, via, civico, comune, attiva_dal) select $1, agenzia_id, 'Via San Felice', '8', 'Bologna', '2021-04-01' from persona where id = $2 on conflict do nothing",
         [ID_SAN_FELICE, ID_MARCO],
       );
       await db.query(
@@ -29,7 +29,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
         [ID_ALTRO_MARCO],
       );
       await db.query(
-        "insert into proprieta (casa_id, persona_id, dal) select $1, $2, '2021-04-01' where not exists (select 1 from proprieta where persona_id = $2)",
+        "insert into proprieta (casa_id, persona_id, agenzia_id, dal) select $1, $2, agenzia_id, '2021-04-01' from casa where id = $1 and not exists (select 1 from proprieta where persona_id = $2)",
         [ID_SAN_FELICE, ID_ALTRO_MARCO],
       );
       // Tutti e due fermi da soli, dopo 10 codici sbagliati di fila; nessun recente di Sara.
@@ -124,11 +124,11 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
     await senzaErroriDiAccessibilita(sara);
     await recenti.getByRole("button", { name: "Svuota" }).click();
     await expect(recenti.getByRole("link")).toHaveCount(0);
-    await expect(recenti.getByText("Le persone che apri compaiono qui.")).toBeVisible();
+    await expect(recenti.getByText("Le persone e le case che apri compaiono qui.")).toBeVisible();
     // Svuotati davvero, non solo nascosti: anche ricaricando la pagina.
     await sara.reload();
     await sara.getByRole("searchbox", { name: "Trova cliente o casa" }).click();
-    await expect(sara.getByRole("region", { name: "Aperti di recente" }).getByText("Le persone che apri compaiono qui.")).toBeVisible();
+    await expect(sara.getByRole("region", { name: "Aperti di recente" }).getByText("Le persone e le case che apri compaiono qui.")).toBeVisible();
   });
 
   test("il tasto «/» apre la ricerca solo quando il fuoco non è in un campo", async ({ page, context }) => {

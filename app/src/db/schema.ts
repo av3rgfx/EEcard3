@@ -6,11 +6,13 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -26,6 +28,16 @@ const creatoIl = (nome: string) => timestamp(nome, { withTimezone: true }).notNu
 const dalAl = () => ({ dal: date("dal", { mode: "string" }).notNull(), al: date("al", { mode: "string" }) });
 const alDopoDal = (nome: string, t: { dal: AnyPgColumn; al: AnyPgColumn }) =>
   check(nome, sql`${t.al} is null or ${t.al} >= ${t.dal}`);
+// Nella casa in preparazione (pezzo 2, sessione 2b) la decorrenza della locazione e l'ingresso di un inquilino possono
+// essere «da inserire»: vuoti, e allora anche la fine è vuota. Un rapporto senza «dal» non dà niente a nessuno
+// (src/guardiano/tabella.ts), e la casa non ancora attiva la vede solo ƎE.
+const dalForseAl = () => ({ dal: date("dal", { mode: "string" }), al: date("al", { mode: "string" }) });
+const alDopoDalForse = (nome: string, t: { dal: AnyPgColumn; al: AnyPgColumn }) =>
+  check(nome, sql`${t.al} is null or (${t.dal} is not null and ${t.al} >= ${t.dal})`);
+// Un rapporto lega una persona e una casa della stessa agenzia (ARCHITECTURE.md, «Esiti della sessione 2b»): ogni
+// rapporto porta l'agenzia, e le chiavi esterne la confrontano con quella della casa e della persona. Né un'istruzione
+// scritta male né una casa che cambia agenzia possono legare due agenzie.
+const agenziaDelRapporto = () => uuid("agenzia_id").notNull();
 
 export const agenzia = pgTable("agenzia", {
   id: id(),
@@ -44,9 +56,24 @@ export const casa = pgTable(
   civico: text("civico").notNull(),
   interno: text("interno"),
   comune: text("comune").notNull(),
+  // L'indirizzo come lo confronta Connetto per non avere due volte la stessa casa (proposta 3 del pezzo 2): senza
+  // maiuscole, accenti, segni, «int.» e spazi in più; la via resta intera (funzione chiave_dell_indirizzo, migrazione 0011).
+  chiaveDellIndirizzo: text("chiave_dell_indirizzo")
+    .notNull()
+    .generatedAlwaysAs(sql`chiave_dell_indirizzo(via, civico, interno, comune)`),
+  // Il giorno da cui la casa è attiva (PRODUCT.md §10.2, punto 3: incarico e adesione della proprietaria); vuoto finché
+  // non lo è. Finché è vuoto la casa la vede solo ƎE (§10.7, «Casa non ancora attiva»). La scrive il pezzo 3, quando
+  // registra la seconda firma al banco (ARCHITECTURE.md, «Esiti della sessione 2b»).
+  attivaDal: date("attiva_dal", { mode: "string" }),
   creataIl: creatoIl("creata_il"),
   },
-  (t) => [indice("casa", t.agenziaId)],
+  (t) => [
+    indice("casa", t.agenziaId),
+    unique("casa_id_agenzia_unica").on(t.id, t.agenziaId),
+    uniqueIndex("casa_indirizzo_unico").on(t.agenziaId, t.chiaveDellIndirizzo),
+    // Le «Attivazioni da completare» della coda: poche, lette per agenzia.
+    index("casa_da_attivare_indice").on(t.agenziaId, t.creataIl).where(sql`${t.attivaDal} is null`),
+  ],
 );
 
 // La persona cliente. Email e cellulare con cui entra stanno nel suo account da cliente (tabella «account»).
@@ -64,7 +91,11 @@ export const persona = pgTable(
   forma: text("forma", { enum: ["femminile", "maschile"] }),
   creataIl: creatoIl("creata_il"),
   },
-  (t) => [indice("persona", t.agenziaId), check("persona_forma", sql`${t.forma} in ('femminile', 'maschile')`)],
+  (t) => [
+    indice("persona", t.agenziaId),
+    unique("persona_id_agenzia_unica").on(t.id, t.agenziaId),
+    check("persona_forma", sql`${t.forma} in ('femminile', 'maschile')`),
+  ],
 );
 
 // Chi lavora per l'agenzia, a parte dalle persone cliente. Entra con il suo account di lavoro (tabella «account»,
@@ -92,51 +123,115 @@ export const accountDiLavoro = pgTable(
   ],
 );
 
-// Rapporto di proprietà: chi possiede la casa, dal giorno al giorno.
+// Rapporto di proprietà: chi possiede la casa, dal giorno al giorno, con il suo regime fiscale (PRODUCT.md §10.2,
+// «regime fiscale di ciascun locatore»; vuoto finché è «da inserire»).
 export const proprieta = pgTable(
   "proprieta",
   {
     id: id(),
-    casaId: uuid("casa_id")
-      .notNull()
-      .references(() => casa.id),
-    personaId: uuid("persona_id")
-      .notNull()
-      .references(() => persona.id),
+    casaId: uuid("casa_id").notNull(),
+    personaId: uuid("persona_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
     ...dalAl(),
+    regimeFiscale: text("regime_fiscale", { enum: ["cedolare", "ordinario"] }),
+    // L'ordine in cui le persone sono state aggiunte alla casa: la prima è quella che la coda nomina.
+    creatoIl: creatoIl("creato_il"),
   },
-  (t) => [alDopoDal("proprieta_al_dopo_dal", t), indice("proprieta", t.casaId), indice("proprieta", t.personaId)],
+  (t) => [
+    alDopoDal("proprieta_al_dopo_dal", t),
+    foreignKey({ name: "proprieta_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    foreignKey({
+      name: "proprieta_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    index("proprieta_casa_id_indice").on(t.casaId, t.agenziaId),
+    index("proprieta_persona_id_indice").on(t.personaId, t.agenziaId),
+    // Una persona possiede una casa una volta alla volta.
+    uniqueIndex("proprieta_una_in_corso").on(t.casaId, t.personaId).where(sql`${t.al} is null`),
+    check("proprieta_regime_fiscale", sql`${t.regimeFiscale} in ('cedolare', 'ordinario')`),
+  ],
 );
 
+// La locazione con i dati del contratto (PRODUCT.md §10.2). All'attivazione si inserisce solo quella in corso (scelta
+// dell'agente L del pezzo 2). Importi in centesimi esatti; un dato vuoto è «da inserire». Il canone di partenza sta qui:
+// le versioni con decorrenza nascono con il primo cambio dopo l'attivazione (ARCHITECTURE.md, «Esiti della sessione 2b»).
+// Le date le controlla il database (scelta G, migrazione 0011): locazioni della stessa casa separate, inquilini dentro.
 export const locazione = pgTable(
   "locazione",
   {
     id: id(),
-    casaId: uuid("casa_id")
-      .notNull()
-      .references(() => casa.id),
-    ...dalAl(),
+    casaId: uuid("casa_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    // «dal» è la decorrenza; «al» la fine della locazione, vuota finché dura.
+    ...dalForseAl(),
+    tipoDiContratto: text("tipo_di_contratto", { enum: ["4+4", "3+2", "transitorio", "studenti"] }),
+    stipula: date("stipula", { mode: "string" }),
+    durataMesi: integer("durata_mesi"),
+    canone: integer("canone"),
+    oneri: integer("oneri"),
+    registro: text("registro", { enum: ["annuale", "intera-durata"] }),
+    registrazione: text("registrazione"),
+    // La clausola ISTAT: 0 senza clausola, altrimenti la misura in percento (75, 100).
+    istat: integer("istat"),
+    // Il deposito: 0 senza deposito; presso chi si trova, solo se c'è.
+    deposito: integer("deposito"),
+    depositoPresso: text("deposito_presso", { enum: ["proprietario", "agenzia"] }),
+    // L'eventuale rimborso dell'assicurazione a carico dell'inquilino (§10.4): importo e mese in cui si paga.
+    assicurazione: integer("assicurazione"),
+    assicurazioneMese: integer("assicurazione_mese"),
+    creataIl: creatoIl("creata_il"),
   },
-  (t) => [alDopoDal("locazione_al_dopo_dal", t), indice("locazione", t.casaId)],
+  (t) => [
+    alDopoDalForse("locazione_al_dopo_dal", t),
+    foreignKey({ name: "locazione_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    unique("locazione_id_agenzia_unica").on(t.id, t.agenziaId),
+    index("locazione_casa_id_indice").on(t.casaId, t.agenziaId),
+    // Una sola locazione in preparazione, senza decorrenza, per casa.
+    uniqueIndex("locazione_una_senza_decorrenza").on(t.casaId).where(sql`${t.dal} is null`),
+    check("locazione_tipo_di_contratto", sql`${t.tipoDiContratto} in ('4+4', '3+2', 'transitorio', 'studenti')`),
+    check("locazione_importi", sql`${t.canone} > 0 and ${t.oneri} >= 0 and ${t.deposito} >= 0 and ${t.assicurazione} > 0`),
+    check("locazione_durata", sql`${t.durataMesi} between 1 and 600`),
+    check("locazione_registro", sql`${t.registro} in ('annuale', 'intera-durata')`),
+    check("locazione_istat", sql`${t.istat} between 0 and 100`),
+    // Presso chi sta il deposito e il mese dell'assicurazione si scrivono solo con il loro importo (il deposito, se c'è).
+    check(
+      "locazione_deposito_presso",
+      sql`${t.depositoPresso} is null or (${t.depositoPresso} in ('proprietario', 'agenzia') and ${t.deposito} is not null and ${t.deposito} > 0)`,
+    ),
+    check(
+      "locazione_assicurazione_mese",
+      sql`${t.assicurazioneMese} is null or (${t.assicurazioneMese} between 1 and 12 and ${t.assicurazione} is not null)`,
+    ),
+  ],
 );
 
-// Ogni inquilino della locazione ha le sue date, dentro quelle della locazione.
+// Ogni inquilino della locazione ha le sue date, dentro quelle della locazione (le controlla il database).
 export const inquilino = pgTable(
   "inquilino",
   {
     id: id(),
-    locazioneId: uuid("locazione_id")
-      .notNull()
-      .references(() => locazione.id),
-    personaId: uuid("persona_id")
-      .notNull()
-      .references(() => persona.id),
-    ...dalAl(),
+    locazioneId: uuid("locazione_id").notNull(),
+    personaId: uuid("persona_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    ...dalForseAl(),
+    creatoIl: creatoIl("creato_il"),
   },
   (t) => [
-    alDopoDal("inquilino_al_dopo_dal", t),
-    indice("inquilino", t.locazioneId),
-    indice("inquilino", t.personaId),
+    alDopoDalForse("inquilino_al_dopo_dal", t),
+    foreignKey({
+      name: "inquilino_locazione_della_stessa_agenzia",
+      columns: [t.locazioneId, t.agenziaId],
+      foreignColumns: [locazione.id, locazione.agenziaId],
+    }),
+    foreignKey({
+      name: "inquilino_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    index("inquilino_locazione_id_indice").on(t.locazioneId, t.agenziaId),
+    index("inquilino_persona_id_indice").on(t.personaId, t.agenziaId),
+    uniqueIndex("inquilino_uno_per_locazione").on(t.locazioneId, t.personaId),
   ],
 );
 

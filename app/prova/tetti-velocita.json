@@ -12,6 +12,7 @@
   "/lavoro/cerca?q=Colombo": { "richieste": 5, "riferimentoMs": 12, "lavoro": true, "invio": true },
   "/lavoro/cerca?q=castagni": { "richieste": 5, "riferimentoMs": 13, "lavoro": true, "invio": true },
   "/lavoro/persone/:persona": { "richieste": 6, "riferimentoMs": 11, "lavoro": true },
+  "/lavoro/case/:casa": { "richieste": 6, "riferimentoMs": 13, "lavoro": true },
   "/cosa-vedi": { "richieste": 4, "riferimentoMs": 13, "cliente": true },
   "/cosa-vedi/:casa": { "richieste": 4, "riferimentoMs": 9, "cliente": true },
   "/lavoro/cosa-vedi": { "richieste": 4, "riferimentoMs": 9, "lavoro": true }

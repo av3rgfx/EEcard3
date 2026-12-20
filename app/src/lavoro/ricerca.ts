@@ -3,12 +3,21 @@
 // di una parola del nome o dell'indirizzo, in qualsiasi ordine; «via», «viale», «piazza», «int.» si scrivono o no.
 // Il database spezza le parole con la funzione parole_di_ricerca (migrazione 0010); qui solo per evidenziare la parte
 // trovata.
+import { leggiRecapito } from "../accesso/recapiti.ts";
+
 export const FACOLTATIVE = ["via", "viale", "piazza", "piazzale", "corso", "vicolo", "largo", "int", "interno"];
 
 // Quello che arriva dalla ricerca e da «Aperti di recente» (src/routes/lavoro-cerca.tsx).
 export type PersonaInElenco = { id: string; nome: string; cognome: string; riga: string };
 export type CasaTrovata = { id: string; indirizzo: string; chi: string };
 export type Ricerca = { persone: PersonaInElenco[]; altrePersone: boolean; case: CasaTrovata[]; altreCase: boolean };
+// «Aperti di recente»: persone e case, dalla più recente (sessione 2b).
+export type ApertoDiRecente = ({ tipo: "persona" } & PersonaInElenco) | ({ tipo: "casa" } & CasaTrovata);
+
+// «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email o un cellulare: lì
+// una casa nuova non c'entra (DESIGN.md, «Attivazione», «come nasce una casa»).
+export const nuovaCasaDallaRicerca = (trovati: Ricerca & { scritto: string }) =>
+  trovati.persone.length + trovati.case.length === 0 && leggiRecapito(trovati.scritto) === null;
 
 // Abbastanza da cercare: almeno due lettere o cifre.
 export const daCercare = (scritto: string) => scritto.replace(/[^\p{L}\p{N}]/gu, "").length >= 2;

@@ -1,5 +1,39 @@
 # Stato del progetto
 
+## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2, sessione 2b)
+Fatta la **sessione 2b del pezzo 2, «Attivazione in ufficio»**: casa nuova, persone, più proprietari e locazione in corso ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 3 e 4; scelte dell'agente D, F, G, I, J, L) e la **storia 1** «Sara inserisce in ufficio l'altra casa di Marta», passi 1–8 («Le voci in coda passano a 1», nel passo 7, aspetta i numeri della 2c). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2b»; testi e forme dell'agente in DESIGN.md, «Schermate», «Testi e forme dell'agente nella sessione 2b». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2c**.
+
+*Cosa c'è di nuovo nell'app (solo dati inventati):*
+- **nel database:** un rapporto solo fra persona e casa della stessa agenzia; nessuna casa doppia nella stessa agenzia; le date della locazione e degli ingressi controllate alla fine di ogni salvataggio; `casa.attiva_dal`, vuota finché la casa non è attiva (la scriverà il pezzo 3, al banco);
+- **«Nuova casa»** nella scheda «Case» e in fondo alla ricerca senza risultati: prima l'indirizzo, con «… è già in Connetto. Aprila» se c'è; poi la **scheda della casa**, con il disegno generico, «Per attivarla mancano 2 cose» e «I clienti la vedono dall'attivazione.»;
+- **«Aggiungi un proprietario» e «Aggiungi un inquilino»**, che cercano prima fra le persone dell'agenzia con la riga «chi è e dove»; «Aggiungi una persona nuova» con nome e cognome, e «È la stessa persona?» se c'è già; più proprietari, ciascuno con il suo regime;
+- **«Locazione in corso»**, con importi e date scritti come capita e i dati mancanti «da inserire» in arancio;
+- **una casa non ancora attiva la vede solo ƎE:** riga nuova della tabella del guardiano; in «Cosa vede … in Connetto» «La vedrà dall'attivazione.»;
+- **ricerca:** le case si aprono e entrano negli «Aperti di recente»; la **pagina della persona senza account** si apre; nella coda le **«Attivazioni da completare»**.
+
+*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
+- **Ambiente:** il ramo principale contiene la 2a ([#125](https://github.com/av3rgfx/EEcard3/pull/125)) e la nota del collaboratore ([#126](https://github.com/av3rgfx/EEcard3/pull/126)), unite nel ramo della sessione; librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte e ricrea i database. Node della sessione 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
+- **Dependabot:** oggi è domenica 20/12, la proposta di lunedì 21/12 non c'è ancora. L'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12 (unione automatica). Da guardare nella 2c.
+- **Controlli, tutti verdi tranne la velocità della coda:** tipi, regole di scrittura, **453 prove** su PostgreSQL 17, costruzione, **35 prove nel browser** con axe (nuova la storia 1), **18 controlli di velocità su 19**.
+- **Prove scritte prima:** nessuna persona o casa doppia, il rapporto con una casa di un'altra agenzia rifiutato dal database, la casa non attiva che nessun cliente vede (neanche Marta, che ha già Via dei Tigli), importi e date delle scelte F e G. **Viste fallire:** all'inizio tutte, perché moduli e colonne non c'erano; poi, sui valori, la casa non attiva nel guardiano, canone e oneri, l'ingresso prima della decorrenza, le chiavi composte nel confronto delle migrazioni e la persona senza account nella pagina. «Cosa vede» di Marta e la storia 1 nel browser le ho viste rosse rompendo apposta il codice (la storia 1 cade al passo 8 se il guardiano conta le case non attive). Il rifiuto fra agenzie e i doppioni della prima ora li ho visti rossi solo perché mancavano colonne e moduli; sui valori, i doppioni del civico della revisione.
+- **Velocità** sui dati grandi: la scheda della casa nasce con **6 richieste** (riferimento 13 ms), come la pagina della persona; ricerca e pagina della persona restano nei loro tetti. **La coda supera il suo tetto:** con le «Attivazioni da completare» fa **5 richieste invece di 4** (10–11 ms). Il tetto non è stato alzato: decide l'utente.
+- **Revisione OCR** (modo delegato, 26 file dell'app tutti rivisti; le prove, escluse da OCR, le ho rilette io) e **`sentry-security-review`** sulla scheda della casa e sull'aggiunta delle persone. **Difetti corretti, con prova vista rossa:** la chiave dell'indirizzo non si calcolava in un ripristino da copia (alto); «18/2» e «182» erano la stessa casa (medio); le pagine di lavoro con i dati delle persone potevano restare nella cache del browser (medio); dalla scheda si poteva sovrascrivere la locazione di una casa attiva, e un proprietario aggiunto la vedeva subito (medio); il deposito «presso» senza importo era accettato (basso); «Nuova casa» compariva anche con persone trovate o per un'email (basso). Corretti senza prova propria: i pulsanti «Scegli» degli omonimi, «1 persona trovata», i risultati vecchi dopo aver svuotato il campo, una data cancellata dal controllo del browser, i campi del modulo senza limite (ora 100), i caratteri di controllo nei nomi.
+
+*Scelta dell'agente da confermare:* **una casa già attiva, per ora, non si cambia dalla scheda** (né persone né locazione): senza versioni e fatti nel quaderno un cambio sovrascriverebbe il contratto che i clienti vedono. Oggi tocca solo Via dei Tigli 14, nei dati inventati (ARCHITECTURE.md, «Esiti della sessione 2b»).
+
+*Cambi di comportamento:* la pagina della persona si apre anche senza account; le righe delle case nella ricerca sono collegamenti; «Aperti di recente» tiene anche le case; la coda non è più sempre vuota; il controllo di velocità misura la scheda della casa e confronta le chiavi esterne composte (**cambio nei controlli**).
+
+*Aperto, per la 2c e dopo:*
+- **tetto di velocità della coda** (5 richieste contro 4): decide l'utente;
+- nessun fatto nel quaderno per casa creata, persone aggiunte e locazione cambiata;
+- con un errore del database il server scrive nel registro i parametri della richiesta (manca un `handleError`, dalla 2a);
+- i numeri della coda, «Oggi» e i suggerimenti dei clienti simulati (2c); la pagina della persona non ha ancora «Indietro»;
+- restano i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
+
+*Proposta:* in preparazione (sotto il link). Non può entrare da sola: cambia i controlli (confronto delle migrazioni, tetti di velocità, prove nel browser) e le regole d'accesso (la casa non attiva nel guardiano, la scheda della casa).
+
+*Prossimo passo:* **pezzo 2, sessione 2c** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, sessione 2a)
 Fatta la **sessione 2a del pezzo 2, «Attivazione in ufficio»**: telaio dello spazio di lavoro, ricerca e pagina della persona ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 1, 2 e 6) e la **storia 2** «Chi chiama è il Marco Rinaldi giusto?». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2a»; testi e forme dell'agente in DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2b**.
 

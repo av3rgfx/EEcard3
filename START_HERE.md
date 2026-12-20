@@ -158,32 +158,29 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 2, sessione 2b «La casa nuova»
+## Costruzione: pezzo 2, sessione 2c «La coda e «Oggi»»
 
-**Prossima sessione.** Il 19/12/2026 è fatta la **sessione 2a**: telaio dello spazio di lavoro, ricerca con «Aperti di recente» e pagina della persona, con la storia 2 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2a»). La 2b costruisce la casa nuova, le persone, più proprietari e la locazione (proposte 3 e 4 della revisione); poi **2c** coda, «Oggi» e suggerimenti dei clienti simulati, **2d** fine del pezzo. **A cura dell'utente:**
+**Prossima sessione.** Il 20/12/2026 è fatta la **sessione 2b**: casa nuova senza doppioni, persone, più proprietari e locazione in corso, con la storia 1 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2b»). La 2c costruisce la coda con i suoi numeri, «Oggi» e i suggerimenti dei clienti simulati (proposta 7 e scelta H della revisione); poi **2d** fine del pezzo. **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
+- se non l'ha già fatto alla fine della 2b: decidere il tetto di velocità della coda, che con le «Attivazioni da completare» fa 5 richieste invece di 4 (STATUS.md);
 - quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio», sessione 2b: casa nuova, persone, più proprietari e locazione ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2).
+Costruzione del percorso 1, pezzo 2 «Attivazione in ufficio», sessione 2c: la coda con i numeri, «Oggi» e i suggerimenti dei clienti simulati ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2, il ticket `.scratch/attivazione-in-ufficio/01-revisione-attivazione.md` (proposte 3 e 4, scelte dell'agente D, F, G, I, J, L) e in docs/storie-di-prova.md la **storia 1** del pezzo 2. In DESIGN.md: in «Spazio dell'operatore (percorso 1)» «Attivazione» (con «come nasce una casa» del 19/12) e «Al banco»; in «Richieste del collaboratore di ƎE», «Schermate», la parte su «Chi è e dove» e i testi dell'agente della 2a; in «Componenti e token» i valori che servono. In PRODUCT.md §10.2 (dati della casa e della locazione), §10.6 («Più proprietari») e §10.7. In ARCHITECTURE.md «Dati e permessi» (guardiano), «Velocità con molti utenti» ed «Esiti della sessione 2a». Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2, il ticket `.scratch/attivazione-in-ufficio/01-revisione-attivazione.md` (scheda 4, proposta 7, scelta dell'agente H) e in docs/storie-di-prova.md la **storia 1** del pezzo 2 (passo 7, «Le voci in coda passano a 1») e le *prove automatiche normali* sotto le storie. In DESIGN.md: in «Spazio dell'operatore (percorso 1)» «Lavoro in coda» e «Oggi»; in «Clienti», «Accesso», l'aggiunta del 19/12 (i suggerimenti); in «Richieste del collaboratore di ƎE», «Schermate», «Cambio di email e cellulare al banco» e i testi dell'agente della 2a e della 2b. In ARCHITECTURE.md «Velocità con molti utenti» ed «Esiti della sessione 2b». Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2a ([#125](https://github.com/av3rgfx/EEcard3/pull/125), unita il 20/12) sia nel ramo principale. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2b (STATUS.md) sia nel ramo principale. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
 - Costruisci, nel design approvato e con le decisioni del 19/12:
-  - **prima il vincolo nel database**: un rapporto solo fra una persona e una casa della stessa agenzia (ARCHITECTURE.md, «Esiti della sessione 2a»);
-  - «Nuova casa» nella scheda «Case» e in fondo alla ricerca senza risultati: primo passo solo l'indirizzo, con «… è già in Connetto. Aprila» se c'è; poi la scheda della casa con «Per attivarla mancano 2 cose» e «I clienti la vedono dall'attivazione.»; disegno generico della casa (scelta I);
-  - «Aggiungi un proprietario» e «Aggiungi un inquilino» che cercano prima fra le persone dell'agenzia, con la riga «chi è e dove»; «Aggiungi una persona nuova» con nome e cognome, e la domanda «È la stessa persona?» quando c'è già (scelta D: email e cellulare solo al banco);
-  - più proprietari nella stessa casa, ciascuno con il suo regime fiscale; la locazione in corso (scelta L) con importi scritti come capita (scelta F) e date controllate dal database (scelta G), con i mancanti in arancio «da inserire»;
-  - **una casa non ancora attiva la vede solo ƎE** (PRODUCT.md §10.7): riga nuova della tabella del guardiano, e in «Cosa vede … in Connetto» «la vedrà dall'attivazione»; come si segna «attiva» prima del pezzo 3 è una scelta tecnica da scrivere in ARCHITECTURE.md;
-  - nella ricerca le righe delle case diventano collegamenti alla scheda, e le case entrano negli «Aperti di recente»; una pagina anche per la persona senza account, che oggi non si apre;
-  - la voce «Attivazioni da completare» nella coda, che serve alla storia 1; numeri, «Oggi» e suggerimenti restano alla 2c.
-- Prove scritte prima e viste fallire, una per una: nessuna persona o casa doppia; un rapporto con una casa di un'altra agenzia rifiutato dal database; una casa non ancora attiva non la vede nessun cliente, nemmeno chi ha già un'altra casa (Marta); importi e date della scelta F e G; la **storia 1** del pezzo nel browser. Velocità della scheda della casa e della ricerca sui dati grandi: se un tetto cambia, dimmelo, alzarlo aspetta me.
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. `sentry-security-review` sulla scheda della casa e sull'aggiunta delle persone. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
+  - in cima alla coda i numeri della scelta H: «voci in coda» e «registrato oggi»; «incassi di oggi» solo dal pezzo 5. La coda nell'ordine fisso del design, con le «Attivazioni da completare» al loro posto; con la coda vuota «Niente in coda» e solo ciò che c'è già;
+  - «Oggi» con la fascia della seconda passkey e «Fermi da soli»; chiamate e messaggi arrivano con i pezzi che li creano;
+  - i cinque suggerimenti dei clienti simulati (proposta 7): dopo «Esci» del cliente «Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.»; dopo «Chiedi il codice» il fuoco nel campo del codice; nel cambio al banco «Prima: 347 •••• 101 → nuovo: 347 555 0182»; nella pagina della persona, con un codice del cambio in attesa, la riga con l'ora e «Continua il cambio»; per un cliente un indirizzo `/lavoro/…` che non c'è come le altre pagine che non può aprire.
+- Prove scritte prima e viste fallire, una per una: i numeri della coda (anche con una casa non attiva di un'altra agenzia, che non conta); i cinque suggerimenti; il passo 7 della storia 1 nel browser, con le voci in coda che passano a 1. Velocità della coda e di «Oggi» sui dati grandi: se un tetto cambia, dimmelo, alzarlo aspetta me.
+- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 2c), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 2d), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

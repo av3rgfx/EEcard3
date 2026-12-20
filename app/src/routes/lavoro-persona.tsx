@@ -38,7 +38,7 @@ import type { Route } from "./+types/lavoro-persona";
 
 // La pagina della persona per l'operatore (DESIGN.md, «Spazio dell'operatore», «Al banco», e «Richieste del
 // collaboratore di ƎE», «Schermate»), nel telaio dello spazio di lavoro: sotto il nome la riga «chi è e dove», le case
-// della persona (la scheda della casa arriva con la sessione 2b), la carta «Accesso» con l'ultimo accesso, «Cosa vede …
+// della persona, ciascuna con la sua scheda, la carta «Accesso» con l'ultimo accesso (o «Nessun account ancora»), «Cosa vede …
 // in Connetto» e «Modifiche». I fogli «Modifica», «Ferma l'accesso», «Riapri l'accesso» e il cambio di email e
 // cellulare si aprono con l'indirizzo (?foglio=…), così «Indietro» e il ricaricamento li ritrovano. Aprire la pagina la
 // mette fra gli «Aperti di recente» di chi la apre. Le regole sono in src/accesso/banco.server.ts e in
@@ -93,6 +93,10 @@ function cosaDice(fatto: {
   }
 }
 
+// Le risposte non restano nella cache del browser del banco (revisione della 2b: senza questa funzione React Router
+// non manda le intestazioni del loader).
+export const headers = () => ({ "Cache-Control": "no-store" });
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso } = await lavoro(request);
   const q = new URL(request.url).searchParams;
@@ -117,6 +121,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (foglio === "riapri" && stato.tipo === "attivo") foglio = null;
   const canale = q.get("canale");
   if (foglio === "cambia" && !eCanale(canale)) foglio = null;
+  // Senza account non c'è un accesso da fermare o da cambiare: l'account nasce al banco.
+  if (!scheda.conAccount && foglio !== "modifica") foglio = null;
   const inCorso = eCanale(canale) ? scheda.cambi.find((c) => c.canale === canale) : undefined;
 
   // La conferma al suo posto, dopo un'azione.
@@ -147,10 +153,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     cognome: scheda.cognome,
     forma: scheda.forma,
     riga: scheda.riga,
+    conAccount: scheda.conAccount,
     controlla,
     limiteDelNome: LUNGHEZZA_DEL_NOME,
     case: inOrdine(scheda.rapporti, oggi).map((r) => ({
-      chiave: `${r.tipo}-${r.casaId}-${r.dal}`,
+      chiave: `${r.tipo}-${r.casaId}-${r.dal ?? ""}`,
+      casaId: r.casaId,
       indirizzo: indirizzoBreve(r),
       rapporto: rapportoSenzaIndirizzo(r, oggi),
     })),
@@ -400,6 +408,7 @@ export default function Persona() {
 
       <div className="grid items-start gap-6 due-colonne:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
+          {pagina.conAccount ? (
           <section aria-labelledby="carta-accesso" className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
             <h2 id="carta-accesso" className="text-sezione">
               Accesso
@@ -478,6 +487,17 @@ export default function Persona() {
               </Link>
             )}
           </section>
+          ) : (
+            <section aria-labelledby="carta-accesso" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
+              <h2 id="carta-accesso" className="text-sezione">
+                Accesso
+              </h2>
+              <p className="text-base">Nessun account ancora.</p>
+              <p className="text-secondario text-testo-secondario">
+                L&apos;account nasce al banco, con l&apos;email o il cellulare verificati e un documento d&apos;identità.
+              </p>
+            </section>
+          )}
 
           <section aria-labelledby="modifiche" className="flex flex-col gap-3">
             <h2 id="modifiche" className="text-sezione">
@@ -507,9 +527,14 @@ export default function Persona() {
             ) : (
               <ul className="flex flex-col">
                 {pagina.case.map((c) => (
-                  <li key={c.chiave} className="flex flex-col border-b border-linea-leggera py-3 last:border-b-0">
-                    <span className="text-base font-forte break-words">{c.indirizzo}</span>
-                    <span className="text-secondario text-testo-secondario">{c.rapporto}</span>
+                  <li key={c.chiave} className="border-b border-linea-leggera last:border-b-0">
+                    <Link to={`/lavoro/case/${c.casaId}`} className="flex min-h-11 items-center gap-3 py-3">
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-base font-forte break-words text-rame underline underline-offset-4">{c.indirizzo}</span>
+                        <span className="text-secondario text-testo-secondario">{c.rapporto}</span>
+                      </span>
+                      <Icona nome="avanti" className="size-4 text-testo-secondario" />
+                    </Link>
                   </li>
                 ))}
               </ul>

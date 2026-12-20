@@ -4,8 +4,8 @@ import type { Permesso, Rapporto } from "./tabella.ts";
 // della persona, che Connetto non sa ancora (forma per ruolo e saluti, pezzo 2). Niente database: va anche nel browser.
 
 const lungo = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-// «2016-03-01» → «1 marzo 2016».
-export const giorno = (data: string) => lungo.format(new Date(`${data}T00:00:00Z`));
+// «2016-03-01» → «1 marzo 2016». Una data ancora «da inserire» (la casa in preparazione) lo dice.
+export const giorno = (data: string | null) => (data === null ? "una data da inserire" : lungo.format(new Date(`${data}T00:00:00Z`)));
 
 // Le parole della tabella (§10.7) sono in terza persona; a chi legge si parla con il tu.
 const ALLA_SECONDA: [RegExp, string][] = [
@@ -25,7 +25,7 @@ export function risposta(permesso: Permesso | null, { tu = true } = {}) {
   return permesso.finoAl ? `${lettura} fino al ${giorno(permesso.finoAl)}` : lettura;
 }
 
-export function rapporto(r: { rapporto: Rapporto; dal: string; al: string | null; finoAl: string | null }) {
+export function rapporto(r: { rapporto: Rapporto; dal: string | null; al: string | null; finoAl: string | null }) {
   const fino = r.al ? ` al ${giorno(r.al)}` : "";
   switch (r.rapporto) {
     case "proprietario":

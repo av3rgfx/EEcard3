@@ -35,6 +35,27 @@ describe("migrazioni su un database vuoto", () => {
   });
 });
 
+// drizzle-kit 0.31 legge male l'ordine delle colonne delle chiavi esterne composte: il confronto le controlla da sé
+// (prova/controlli-database.ts). Una chiave composta diversa da quella descritta deve restare una differenza.
+describe("una chiave esterna composta diversa dalla descrizione", () => {
+  let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+  beforeAll(async () => {
+    prova = await databaseVuoto();
+    await applicaMigrazioni(prova.db);
+    await prova.pool.query(`
+      alter table proprieta drop constraint proprieta_casa_della_stessa_agenzia;
+      alter table casa add constraint casa_agenzia_id_unica unique (agenzia_id, id);
+      alter table proprieta add constraint proprieta_casa_della_stessa_agenzia
+        foreign key (agenzia_id, casa_id) references casa (agenzia_id, id);`);
+  });
+  afterAll(() => prova.chiudi());
+
+  test("si vede", async () => {
+    const differenze = await differenzeDallaDescrizione(prova.db, descrizione);
+    expect(differenze.join("\n")).toContain('ADD CONSTRAINT "proprieta_casa_della_stessa_agenzia"');
+  });
+});
+
 describe("controllo delle chiavi esterne senza indice", () => {
   let prova: Awaited<ReturnType<typeof databaseVuoto>>;
   beforeAll(async () => {
