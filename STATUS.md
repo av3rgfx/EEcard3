@@ -62,7 +62,7 @@ Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il 
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 2a, 2b, 2c e 2d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente.
 
-*Proposta:* la PR di questa sessione (sotto). **Non entra da sola:** è l'ultima del pezzo, cambia i controlli e tocca il registro e l'ingresso del server (`app/src/entry.server.tsx`). Prima di unirla, guardare:
+*Proposta:* [av3rgfx/EEcard3#130](https://github.com/av3rgfx/EEcard3/pull/130). **Non entra da sola:** è l'ultima del pezzo, cambia i controlli e tocca il registro e l'ingresso del server (`app/src/entry.server.tsx`). Prima di unirla, guardare:
 - le schermate delle storie;
 - che `/lavoro/case/<una casa>` a 360 px con il testo grande non scorra di lato;
 - che il primo Tab in «Oggi» mostri «Vai al contenuto».
