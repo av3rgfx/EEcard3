@@ -160,12 +160,11 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 2-bis, sessione 2-bis b «La società nella ricerca»
 
-**Prossima sessione.** Il 20/12/2026 è fatta la **2-bis a**: la società nella scheda della casa, la sua pagina, il regime «società» e nessun doppione (STATUS.md, primo punto di ripresa). La sua proposta, [#132](https://github.com/av3rgfx/EEcard3/pull/132), **non entra da sola**, perché cambia i controlli (dati grandi, un tetto nuovo, la prova delle sette persone) e aggiunge un filtro al guardiano: l'unisce l'utente, dopo aver guardato i punti scritti in STATUS.md. La 2-bis b parte dal ramo principale con la 2-bis a dentro. Poi:
+**Prossima sessione.** Il 20/12/2026 è fatta la **2-bis a**: la società nella scheda della casa, la sua pagina, il regime «società» e nessun doppione (STATUS.md, primo punto di ripresa). La sua proposta, [#132](https://github.com/av3rgfx/EEcard3/pull/132), non entrava da sola, perché cambia i controlli (dati grandi, un tetto nuovo, la prova delle sette persone) e aggiunge un filtro al guardiano: è **unita il 20/12/2026 su richiesta dell'utente**. La 2-bis b parte dal ramo principale con la 2-bis a dentro. Poi:
 - **2-bis c:** il rappresentante e il guardiano; la sua proposta la unisci tu;
 - **2-bis d:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della 2-bis a, prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
 - quando vuole: decidere le voci di «Ciò che resta fuori dal pezzo 2» che spettano all'utente (STATUS.md).

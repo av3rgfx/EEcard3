@@ -50,9 +50,9 @@ Fatta la sessione **2-bis a** del pezzo 2-bis «La casa di una società» ([docs
 
 Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
 
-*Proposta:* [av3rgfx/EEcard3#132](https://github.com/av3rgfx/EEcard3/pull/132), **senza unione automatica**: la unisce l'utente dopo i punti qui sopra.
+*Proposta:* [av3rgfx/EEcard3#132](https://github.com/av3rgfx/EEcard3/pull/132), **unita il 20/12/2026 su richiesta dell'utente** con i controlli di GitHub verdi. Non entrava da sola: cambia i controlli e aggiunge un filtro al guardiano.
 
-*Prossimo passo:* l'utente unisce la proposta; poi **pezzo 2-bis, sessione 2-bis b** (messaggio in START_HERE.md).
+*Prossimo passo:* **pezzo 2-bis, sessione 2-bis b** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova» del pezzo 2-bis, «La casa di una società»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione della casa di una società](.scratch/casa-di-una-societa/01-revisione-societa.md). **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la prima sessione di costruzione, **2-bis a**.
