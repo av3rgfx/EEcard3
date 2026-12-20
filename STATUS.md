@@ -14,7 +14,7 @@ Analizzata, in parallelo al pezzo 2, la **registrazione 25**: circa 30 minuti fr
 
 *Verifiche eseguite:* solo documenti, nessun codice dell'app né prova; collegamenti relativi dei file toccati controllati (nessuno rotto); nessun nome, indirizzo, dato fiscale o frase della trascrizione nel repository (controllato con una ricerca). Il ramo principale è unito nel ramo della sessione; i punti di ripresa delle altre sessioni restano qui sotto.
 
-*Proposta:* in attesa dell'utente, solo documenti: cambia la specifica del percorso 1 (società in §10.2 e §10.7) e aggiunge un pezzo che tocca parti già costruite.
+*Proposta:* [av3rgfx/EEcard3#128](https://github.com/av3rgfx/EEcard3/pull/128), solo documenti; aspetta l'utente, perché cambia la specifica del percorso 1 (società in §10.2 e §10.7) e aggiunge un pezzo che tocca parti già costruite.
 
 *Prossimo passo:* resta il **pezzo 2, sessione 2b** (messaggio in START_HERE.md). Poi, finito il pezzo 2, la revisione del pezzo «La casa di una società».
 
