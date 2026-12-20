@@ -42,7 +42,7 @@ Fatta la sessione **2-bis b** del pezzo 2-bis «La casa di una società» ([docs
 
 Restano le voci di «Ciò che resta fuori dal pezzo 2» più sotto.
 
-*Proposta e unione:* [av3rgfx/EEcard3#133](https://github.com/av3rgfx/EEcard3/pull/133), con l'**unione automatica** attivata: non cambia i flussi dei controlli, i tetti o i dati grandi, non toglie né allenta prove (tre prove nel browser dicono solo i testi nuovi, come nella 1.4b) e non tocca regole d'accesso già finite. Entra da sola quando i controlli di GitHub sono verdi; se non entra, la 2-bis c lo vede all'inizio e riparte da qui.
+*Proposta e unione:* [av3rgfx/EEcard3#133](https://github.com/av3rgfx/EEcard3/pull/133), con l'**unione automatica** attivata: non cambia i flussi dei controlli, i tetti o i dati grandi, non toglie né allenta prove (tre prove nel browser dicono solo i testi nuovi, come nella 1.4b) e non tocca regole d'accesso già finite. **Entrata da sola il 21/12/2026 alle 00:22**, con tutti i controlli di GitHub verdi. Il primo giro dei controlli, interrotto dal secondo invio, era segnato rosso: non era un difetto.
 
 *Prossimo passo:* **pezzo 2-bis, sessione 2-bis c** (messaggio in START_HERE.md).
 
