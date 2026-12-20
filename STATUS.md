@@ -50,7 +50,7 @@ Fatta la sessione **2-bis a** del pezzo 2-bis «La casa di una società» ([docs
 
 Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
 
-*Proposta:* PROPOSTA_2BISA.
+*Proposta:* [av3rgfx/EEcard3#132](https://github.com/av3rgfx/EEcard3/pull/132), **senza unione automatica**: la unisce l'utente dopo i punti qui sopra.
 
 *Prossimo passo:* l'utente unisce la proposta; poi **pezzo 2-bis, sessione 2-bis b** (messaggio in START_HERE.md).
 
