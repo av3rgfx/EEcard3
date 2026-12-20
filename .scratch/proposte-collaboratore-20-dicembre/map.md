@@ -18,7 +18,7 @@ Esito dell'analisi del 20/12/2026 (dettagli nella [restituzione](restituzione.md
 ## Note (Notes)
 
 - **Ordine delle decisioni:** prima il ticket 01, l'unico che tocca il pilota; poi 02 e 03.
-- **Pezzo 2:** il ticket 01 lo riguarda, perché la persona ha nome, cognome e forma. Con l'opzione consigliata il pezzo 2 non cambia; con C e D cambia mentre è in costruzione. Va detto all'utente prima di registrare. [docs/PIANO.md](../../docs/PIANO.md) e la sezione del pezzo 2 in START_HERE.md non si toccano da qui.
+- **Pezzo 2:** il ticket 01 lo riguarda, perché la persona ha nome, cognome e forma, e tocca il guardiano (1.5) e la pagina della persona (2a), già costruiti; l'utente l'ha saputo prima della registrazione. Con la scelta del dove il pezzo 2 non cambia: le società hanno un pezzo a sé fra il 2 e il 3. [docs/PIANO.md](../../docs/PIANO.md) e la sezione del pezzo 2 in START_HERE.md non si toccano da qui.
 - **Fatti da chiedere al collaboratore di ƎE** (nessun messaggio parte da qui): quante case gestite hanno un proprietario o un inquilino società; chi fattura la quota, ƎE o lui; quali programmi usano gli amministratori delle case gestite.
 - **Da vedere con un professionista, quando serve:** le regole fiscali di una società che affitta una casa (commercialista); la forma dell'impresa che offrirà Connetto dopo il pilota (commercialista e avvocato).
 - **Regole del progetto:** [AGENTS.md](../../AGENTS.md). Domande in chat, una alla volta, in parole semplici, con esempio inventato e raccomandazione. Dati solo inventati. Parole di [GLOSSARY.md](../../GLOSSARY.md).
@@ -28,11 +28,10 @@ Esito dell'analisi del 20/12/2026 (dettagli nella [restituzione](restituzione.md
 
 <!-- una riga per ticket chiuso: nome con link, poi il succo della risposta -->
 
-Nessuna.
+- [La casa intestata a una società](issues/01-casa-di-una-societa.md): scelta C dell'utente (20/12/2026), contro la raccomandazione B; società come proprietario o inquilino, con il suo rappresentante che firma, entra e vede finché la rappresenta; regime «società» senza cedolare; documento del canone e registrazione con ricerca e commercialista prima del pezzo della ricevuta; **pezzo a sé fra il pezzo 2 e il pezzo 3** (scelta B dell'utente); tocca il guardiano (1.5) e la pagina della persona (2a).
 
 ## Ticket aperti
 
-- [La casa intestata a una società](issues/01-casa-di-una-societa.md) (punto 1; tocca il pezzo 2)
 - [Amministratori: cosa aggiungere all'idea e allo studio](issues/02-amministratori-idea-e-studio.md) (punti 5, 6, 7, 9)
 - [Le schermate dei professionisti: uguali per mestiere o personalizzabili](issues/03-schermate-dei-professionisti.md) (punti 11, 12)
 

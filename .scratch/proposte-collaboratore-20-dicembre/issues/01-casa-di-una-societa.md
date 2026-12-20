@@ -1,7 +1,7 @@
 # La casa intestata a una società
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: —
 Mappa: [Registrazione 25 del collaboratore di ƎE](../map.md)
 
@@ -34,11 +34,19 @@ Riguarda il punto 1 della [restituzione](../restituzione.md). Il collaboratore d
 
 ## Risposta (Answer)
 
-20/12/2026, **scelta C dell'utente** (la raccomandazione era B), in chat. Le società entrano nel pilota come proprietari e inquilini.
+20/12/2026, **scelta C dell'utente** (la raccomandazione era B), in chat; poi, per il dove, **scelta B** (raccomandazione dell'agente). Registrata in PRODUCT.md §4, §10.2, §10.7, §10.10 e §12 e in GLOSSARY.md («Rapporto con la casa», «Rappresentante della società»).
 
-**Non ancora registrata** in PRODUCT.md: C tocca anche due parti già costruite, il guardiano con la tabella «cosa vedi» (sessione 1.5) e la pagina della persona (sessione 2a). Prima di registrarla l'agente lo dice all'utente e chiede dove si costruisce (vedi i commenti).
+- Nel pilota proprietario o inquilino può essere una **società** (ditta, società, immobiliare), con ragione sociale, partita IVA e sede.
+- Agisce il suo **rappresentante**, che l'operatore controlla su un documento (per esempio la visura camerale): firma per la società, entra con il suo accesso e vede ciò che vedrebbe la società, finché la rappresenta. Il cambio di rappresentante resta nello storico.
+- Regime fiscale «società», senza cedolare. ƎE fattura la quota alla società, come già deciso il 20/10/2026.
+- Documento del canone (ricevuta di ƎE o fattura della società) e registrazione: ricerca sulle fonti ufficiali e parere di un commercialista prima del pezzo della ricevuta.
+- **Dove:** un pezzo a sé subito dopo il pezzo 2 e prima del pezzo 3, con revisione, storie di prova e `sentry-security-review` sul guardiano esteso. Il pezzo 2 finisce com'è. La riga del piano la scrive la sessione di revisione del nuovo pezzo; docs/PIANO.md non si tocca da qui.
+- **Tocca parti già costruite:** il guardiano con la tabella di §10.7 (sessione 1.5) e la pagina della persona (sessione 2a), che si estendono nel nuovo pezzo. L'utente lo ha saputo prima della registrazione.
+- **Da riprendere** nelle revisioni dei pezzi che lo toccano: incarico e adesione firmati dal rappresentante (pezzo 3); tessera e forma con cui Connetto scrive a una società (pezzo 4); documento del canone (pezzo 5); fine della locazione (pezzo 17); per il percorso 3, utenze e spazio delle bollette di un inquilino società.
+
+*Scartate:* A, niente; B, solo case di persone nel pilota; D, il rappresentante come persona con «per conto di». Per il dove: dentro il pezzo 2; un po' per volta nei pezzi 3, 5 e 17.
 
 ## Commenti (Comments)
 
 - 20/12/2026, opzioni portate in chat con un esempio inventato (casa di via dei Glicini 8 intestata a «Glicini Immobiliare S.r.l.», firma per la società l'amministratrice Giulia Neri, inquilino Paolo a 800 € al mese): A, niente; B, solo case di persone nel pilota; C, società subito; D, il rappresentante come persona con «per conto di». Risposta dell'utente: «C».
-- 20/12/2026, domanda successiva in chat: dove si costruisce C. A, dentro il pezzo 2; B, un pezzo a sé subito dopo il pezzo 2 e prima del pezzo 3 (raccomandazione); C, un po' per volta nei pezzi che lo toccano.
+- 20/12/2026, domanda successiva in chat: dove si costruisce C. A, dentro il pezzo 2; B, un pezzo a sé subito dopo il pezzo 2 e prima del pezzo 3 (raccomandazione); C, un po' per volta nei pezzi che lo toccano. Prima della domanda l'agente ha detto che C tocca anche il guardiano (1.5) e la pagina della persona (2a), già costruiti. Risposta dell'utente: «b».
