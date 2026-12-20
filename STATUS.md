@@ -32,7 +32,7 @@ Fatta la **sessione 2b del pezzo 2, «Attivazione in ufficio»**: casa nuova, pe
 - i numeri della coda, «Oggi» e i suggerimenti dei clienti simulati (2c); la pagina della persona non ha ancora «Indietro»;
 - restano i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
 
-*Proposta:* in preparazione (sotto il link). Non può entrare da sola: cambia i controlli (confronto delle migrazioni, tetti di velocità, prove nel browser) e le regole d'accesso (la casa non attiva nel guardiano, la scheda della casa).
+*Proposta:* [av3rgfx/EEcard3#127](https://github.com/av3rgfx/EEcard3/pull/127). Non può entrare da sola: cambia i controlli (confronto delle migrazioni, tetti di velocità, prove nel browser) e le regole d'accesso (la casa non attiva nel guardiano, la scheda della casa).
 
 *Prossimo passo:* **pezzo 2, sessione 2c** (messaggio in START_HERE.md).
 
