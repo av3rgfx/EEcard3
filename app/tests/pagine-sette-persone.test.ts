@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { creaAutenticatore } from "../prova/autenticatore";
 import { pagineDa, type Pagina } from "../prova/guardiano-pagine";
-import { caricaViaDeiTigli, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
@@ -20,6 +20,10 @@ const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
 const ID_CHE_NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
+// Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
+// Luca inquilino dal 1° dicembre. Se fosse attiva la vedrebbero; non lo è, quindi la vede solo ƎE (fine del pezzo 2).
+const ID_DA_ATTIVARE = "00000000-0000-4000-8000-0000000001d7";
+const ID_LOCAZIONE_DA_ATTIVARE = "00000000-0000-4000-8000-0000000002d7";
 
 type Esito = "pagina" | "entra" | "entra al lavoro" | "non trovata" | "altrove";
 const P = "pagina" as const;
@@ -60,6 +64,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/cosa-vedi/${ID_SAN_VITALE}`, [E, NT, NT, NT, NT, NT, P, E, E]],
     [`/cosa-vedi/${ID_CHE_NON_ESISTE}`, [E, NT, NT, NT, NT, NT, NT, E, E]],
     ["/cosa-vedi/1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E]],
+    [`/cosa-vedi/${ID_DA_ATTIVARE}`, [E, NT, NT, NT, NT, NT, NT, E, E]],
   ],
   "/lavoro": [["/lavoro", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
   "/lavoro/entra": [["/lavoro/entra", [P, P, P, P, P, P, P, A, A]]],
@@ -71,6 +76,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/lavoro/case/:casa": [
     [`/lavoro/case/${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
+    [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
     [`/lavoro/case/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
     ["/lavoro/case/1%20or%201=1", [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
   ],
@@ -189,6 +196,14 @@ beforeAll(async () => {
     ID_SENZA_ACCOUNT,
     ID_TIGLI,
   ]);
+  await prova.pool.query(
+    `insert into casa (id, agenzia_id, via, civico, comune) values ($1, $2, 'Via del Pratello', '12', 'Bologna');
+     insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $3, $2, '2026-12-01'), ($1, $4, $2, '2026-12-01');
+     insert into locazione (id, casa_id, agenzia_id, dal) values ($5, $1, $2, '2026-12-01');
+     insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($5, $6, $2, '2026-12-01');`.replace(/\$(\d)/g, (_, n: string) =>
+      ["", ID_DA_ATTIVARE, ID_AGENZIA, MARTA, persona("proprietario di un'altra casa").id, ID_LOCAZIONE_DA_ATTIVARE, persona("inquilino").id]
+        .map((id) => `'${id}'`)[Number(n)] ?? ""),
+  );
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -272,7 +287,8 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     ];
     for (const [chi, vie] of attese) {
       const testo = JSON.stringify(await modulo?.loader?.({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
-      for (const via of ["Via dei Tigli", "Via San Vitale"]) {
+      // Via del Pratello 12 non è ancora attiva: nessuno dei clienti la trova, anche se ha già un rapporto con lei.
+      for (const via of ["Via dei Tigli", "Via San Vitale", "Via del Pratello"]) {
         if (vie.includes(via)) expect(testo, chi).toContain(via);
         else expect(testo, chi).not.toContain(via);
       }

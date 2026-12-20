@@ -115,7 +115,28 @@ test.describe("I suggerimenti dei clienti simulati", () => {
     expect((daMezzanotte(oraFine, minutiFine) - daMezzanotte(ora, minuti) + 1440) % 1440).toBe(10);
     await senzaErroriDiAccessibilita(page);
 
-    await carta.getByRole("link", { name: "Continua il cambio" }).click();
+    // Difetto basso della revisione della 2c, corretto nella 2d: chiuso il foglio, il fuoco torna su «Continua il
+    // cambio», da dove era partito, e non su «Cambia».
+    const continua = carta.getByRole("link", { name: "Continua il cambio" });
+    await continua.click();
+    await expect(cambia).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(cambia).toHaveCount(0);
+    await expect(continua).toBeFocused();
+    // Revisione OCR della 2d: chiuso con «Indietro», il foglio aperto da «Continua il cambio» non resta in memoria,
+    // e il foglio aperto dopo da «Cambia il cellulare» riporta lì il fuoco.
+    await continua.click();
+    await expect(cambia).toBeVisible();
+    await page.goBack();
+    await expect(cambia).toHaveCount(0);
+    const cambiaCellulare = carta.getByRole("link", { name: "Cambia il cellulare" });
+    await cambiaCellulare.click();
+    await expect(cambia).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(cambia).toHaveCount(0);
+    await expect(cambiaCellulare).toBeFocused();
+
+    await continua.click();
     await expect(cambia.getByText("Il codice è partito verso 347 555 0182.", { exact: false })).toBeVisible();
     const posta = await context.newPage();
     await cambia.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, NUOVO, "codice-cambio"));

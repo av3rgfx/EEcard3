@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { leggiRecapito, mostraRecapito, primaENuovo } from "../src/accesso/recapiti";
+import { copriRecapito, leggiRecapito, mostraRecapito, primaENuovo } from "../src/accesso/recapiti";
 
 // Scelta dell'agente C (revisione delle pagine d'accesso): email senza differenze di maiuscole; numeri con o senza
 // +39, spazi o trattini. Si salva e si cerca sempre la forma normalizzata.
@@ -55,5 +55,22 @@ describe("«Prima → nuovo» nel cambio al banco", () => {
     ["email", null, "marta@esempio.it", "Prima: nessuna → nuova: marta@esempio.it"],
   ] as const)("%s, prima %j, scritto %j: %j", (canale, prima, scritto, riga) => {
     expect(primaENuovo(canale, prima, scritto)).toBe(riga);
+  });
+});
+
+// Difetto basso della revisione OCR della 2c, corretto nella 2d: un numero estero coperto perdeva il «+», e «+44 7700
+// 900123» diventava «447 •••• 123», che sembra un numero italiano.
+describe("il recapito coperto", () => {
+  test.each([
+    ["+393475550101", "347 •••• 101"],
+    ["+447700900123", "+447 •••• 123"],
+    ["+41791234567", "+417 •••• 567"],
+    ["marta.ferri@esempio.it", "m•••@esempio.it"],
+  ])("%j: %j", (scritto, coperto) => {
+    expect(copriRecapito(scritto)).toBe(coperto);
+  });
+
+  test("un numero estero nel «Prima → nuovo» resta con il «+»", () => {
+    expect(primaENuovo("cellulare", "+447700900123", "")).toBe("Prima: +447 •••• 123");
   });
 });

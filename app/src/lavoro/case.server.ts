@@ -146,9 +146,10 @@ export async function aggiungiAllaCasa(
 }
 
 export type Omonimo = { id: string; nome: string; cognome: string; riga: string };
+const OMONIMI_MOSTRATI = 5;
 export type EsitoPersonaNuova =
   | { esito: "aggiunta"; personaId: string }
-  | { esito: "stessa-persona"; uguali: Omonimo[] }
+  | { esito: "stessa-persona"; uguali: Omonimo[]; altre: boolean }
   | { esito: "nome-mancante" }
   | { esito: "cognome-mancante" }
   | { esito: "non-trovata" }
@@ -197,12 +198,14 @@ export async function aggiungiPersonaNuova(
               and ${confrontabile(sql`persona.nome`)} = ${confrontabile(sql`${nome}::text`)}
               and ${confrontabile(sql`persona.cognome`)} = ${confrontabile(sql`${cognome}::text`)}
             order by persona.creata_il, persona.id
-            limit 5`)
+            limit ${OMONIMI_MOSTRATI + 1}`)
         ).rows;
         if (uguali.length > 0) {
           return {
             esito: "stessa-persona",
-            uguali: uguali.map((u) => ({ id: u.id, nome: u.nome, cognome: u.cognome, riga: chiEDove(u.rapporti, oggi) })),
+            uguali: uguali.slice(0, OMONIMI_MOSTRATI).map((u) => ({ id: u.id, nome: u.nome, cognome: u.cognome, riga: chiEDove(u.rapporti, oggi) })),
+            // Uno in più per sapere se ce ne sono altri: il foglio lo dice, e la persona giusta si cerca (dati limite).
+            altre: uguali.length > OMONIMI_MOSTRATI,
           } as const;
         }
       }

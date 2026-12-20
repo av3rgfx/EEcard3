@@ -33,8 +33,10 @@ export function copriRecapito(scritto: string): string {
     const [nome = "", dominio = ""] = scritto.split("@");
     return `${nome.slice(0, 1)}•••@${dominio}`;
   }
-  const cifre = mostraRecapito({ tipo: "cellulare", cellulare: scritto }).replace(/\D/g, "");
-  return `${cifre.slice(0, 3)} •••• ${cifre.slice(-3)}`;
+  const mostrato = mostraRecapito({ tipo: "cellulare", cellulare: scritto });
+  const cifre = mostrato.replace(/\D/g, "");
+  // Un numero estero resta con il «+» davanti: senza, «+44 7700 900123» sembrerebbe italiano (revisione della 2c).
+  return `${mostrato.startsWith("+") ? "+" : ""}${cifre.slice(0, 3)} •••• ${cifre.slice(-3)}`;
 }
 
 // Nel cambio al banco, mentre si scrive il recapito nuovo (suggerimento dei clienti simulati, 19/12/2026): quello di

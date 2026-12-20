@@ -19,6 +19,14 @@ export async function database<T>(fai: (client: pg.Client) => Promise<T>) {
   }
 }
 
+// Le schermate dei passi di una storia per il resoconto di fine pezzo (docs/PIANO.md, «Regole di ogni pezzo», punto 5):
+// solo con CONNETTO_SCHERMATE, la cartella dove salvarle. Senza, non fa niente: i controlli non cambiano.
+export async function schermata(pagina: Page, nome: string) {
+  const cartella = process.env.CONNETTO_SCHERMATE;
+  if (!cartella) return;
+  await pagina.screenshot({ path: `${cartella}/${nome}.png`, fullPage: true });
+}
+
 export async function senzaErroriDiAccessibilita(pagina: Page) {
   const esito = await new AxeBuilder({ page: pagina })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

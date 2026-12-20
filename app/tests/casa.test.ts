@@ -223,6 +223,7 @@ describe("persone della casa senza doppioni", () => {
     expect(esito).toEqual({
       esito: "stessa-persona",
       uguali: [{ id: PAOLO, nome: "Paolo", cognome: "Gentile", riga: "possiede Via dei Tigli 14, int. 3, Bologna" }],
+      altre: false,
     });
     expect(await conta("persona")).toBe(prima);
     // «Sì, usa questa».

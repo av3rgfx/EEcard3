@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { chiediIlCodice, database, saraEntra, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
+import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
 
 // Storia 2 del pezzo 2 in docs/storie-di-prova.md, «Chi chiama è il Marco Rinaldi giusto?», nel browser, sull'app
 // costruita (build-prova) e su Via dei Tigli 14. Il secondo Marco Rinaldi, con Via San Felice 8 già attiva, lo crea la prova
@@ -65,6 +65,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
     await expect(fermi.getByRole("link", { name: new RegExp(`Marco Rinaldi.*${RIGA_DI_MARCO}`) })).toBeVisible();
     await expect(fermi.getByRole("link", { name: new RegExp(`Marco Rinaldi.*${RIGA_DELL_ALTRO}`) })).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s2-1-oggi-due-marco");
 
     // 2. Marco non ricorda l'email e dice «abitavo in via dei Tigli»: Sara scrive «tigli 14». Il testo scritto non va
     // mai nell'indirizzo di una richiesta, che i registri del server e del router scrivono (ARCHITECTURE.md, «Registri»).
@@ -81,6 +82,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
     const personeTrovate = risultati.getByRole("list", { name: "Persone" }).getByRole("link");
     await expect(personeTrovate.last()).toHaveAccessibleName(`Marco Rinaldi ${RIGA_DI_MARCO}`);
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s2-2-ricerca-tigli");
 
     // 3. Apre la sua pagina: sotto il titolo la stessa riga; in «Cosa vede Marco in Connetto» il suo contratto e le
     // sue ricevute, senza poter cambiare niente, fino al 31/12/2028.
@@ -95,6 +97,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
     const cosaVede = sara.getByRole("region", { name: "Cosa vede Marco in Connetto" });
     await expect(cosaVede.getByText("Vede, senza poter cambiare niente, fino al 31/12/2028: il suo contratto e le sue ricevute.")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s2-3-pagina-di-marco");
 
     // 4. Sara lo richiama al numero che ha in Connetto e preme «Riapri l'accesso»: il foglio dice quale Marco Rinaldi.
     await sara.getByRole("link", { name: "Riapri l'accesso" }).click();
@@ -102,6 +105,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
     await expect(foglio.getByText(RIGA_DI_MARCO)).toBeVisible();
     await expect(foglio.getByText("Prima di riaprire, controlla che sia davvero Marco")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s2-4-riapri-marco");
     await foglio.getByRole("button", { name: "Riapri l'accesso" }).click();
     await expect(sara.getByText("Accesso riaperto. Marco può entrare di nuovo con il codice.")).toBeVisible();
     // L'altro Marco Rinaldi resta fra i «Fermi da soli».
@@ -122,6 +126,7 @@ test.describe("Pezzo 2, storia 2. Chi chiama è il Marco Rinaldi giusto?", () =>
     const recenti = sara.getByRole("region", { name: "Aperti di recente" });
     await expect(recenti.getByRole("link", { name: `Marco Rinaldi ${RIGA_DI_MARCO}` })).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s2-6-aperti-di-recente");
     await recenti.getByRole("button", { name: "Svuota" }).click();
     await expect(recenti.getByRole("link")).toHaveCount(0);
     await expect(recenti.getByText("Le persone e le case che apri compaiono qui.")).toBeVisible();
