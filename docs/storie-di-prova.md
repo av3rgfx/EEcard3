@@ -61,3 +61,29 @@ Approvate dall'utente il 19/12/2026, dopo la [revisione dell'attivazione in uffi
 6. Mercoledì Sara tocca la ricerca: fra «Aperti di recente» c'è Marco Rinaldi con la sua casa. Preme «Svuota» e l'elenco si vuota.
 
 *Prove automatiche normali, non storie:* i cinque suggerimenti dei clienti simulati (DESIGN.md, «Accesso» e «Cambio di email e cellulare al banco», 19/12/2026) e il tasto «/» che apre la ricerca solo fuori dai campi.
+
+## Pezzo 2-bis, «La casa di una società»
+
+Approvate dall'utente il 20/12/2026, dopo la [revisione della casa di una società](../.scratch/casa-di-una-societa/01-revisione-societa.md). Regole in [PRODUCT.md](../PRODUCT.md) §10.2 e §10.7 (20/12/2026), pagine e testi in [DESIGN.md](../DESIGN.md), «Spazio dell'operatore», «La casa di una società». Dati inventati: la partita IVA 01234565008 ha il codice d'ufficio «500», che non esiste, quindi non è di nessuno. Società, case e persone le crea la prova stessa, senza toccare Via dei Tigli 14 dell'ambiente.
+
+### Storia 1. Sara inserisce in ufficio le case della Glicini Immobiliare
+1. Lunedì 18 gennaio 2027, ore 9:10, in ufficio. Sara Bianchi preme «Nuova casa» e crea la scheda di Via dei Glicini 8, Bologna.
+2. «Aggiungi un proprietario»: scrive «glicini» e non trova nessuno. Preme «Aggiungi una società nuova» e scrive Glicini Immobiliare S.r.l., sede in Via Riva di Reno 40, Bologna, e la partita IVA con una cifra sbagliata, 01234565003: Connetto le dice di controllarla, e lei la corregge in 01234565008.
+3. Nella scheda la Glicini è fra i proprietari con «Regime: Società (senza cedolare)»; nel foglio della locazione il suo regime non si sceglie.
+4. «Aggiungi un inquilino»: aggiunge Davide Russo come persona nuova. Nella locazione scrive la decorrenza 1 febbraio 2027 e il canone «800».
+5. Crea anche Via dei Glicini 10, della stessa società. Di fretta preme subito «Aggiungi una società nuova» e scrive «GLICINI IMMOBILIARE SRL» con la partita IVA «IT 01234565008»: Connetto le dice che Glicini Immobiliare S.r.l. è già in Connetto, e lei usa quella. Nessuna società doppia.
+6. Nella coda, fra le «Attivazioni da completare»: «Via dei Glicini 8 · Glicini Immobiliare S.r.l. · mancano incarico e adesione».
+7. Nella ricerca scrive «glicini»: nel gruppo «Società» la Glicini con le sue due case, in «Case» le due case «di Glicini Immobiliare S.r.l.». Scrivendo la partita IVA trova la stessa società. Apre la pagina della società: le due case e, nelle modifiche, la società creata da lei.
+
+### Storia 2. Giulia Neri non rappresenta più la Glicini e non vede più la casa
+*All'inizio* (lo crea la prova): Via dei Glicini 8 attiva, della Glicini Immobiliare S.r.l., rappresentata da Giulia Neri dal 1° marzo 2026, controllata su una visura camerale; inquilino Davide Russo. Giulia, Davide e Andrea Conti hanno un account, creato dalla prova: l'account al banco arriva con il pezzo 3.
+1. Martedì 19 gennaio 2027, ore 10:00. Giulia entra con il codice: in «Cosa vedi» trova Via dei Glicini 8, «per Glicini Immobiliare S.r.l.».
+2. Alle 11:30 Andrea Conti passa in agenzia con una visura camerale del 18 gennaio: dal 15 gennaio l'amministratore è lui. Sara scrive «glicini» e apre la pagina della società dal gruppo «Società».
+3. Preme «Cambia rappresentante», sceglie Andrea Conti e scrive la data 15/01/2027. Prova a salvare senza il documento: Connetto le chiede su quale documento l'ha controllato. Sceglie «Visura camerale» del 18/01/2027 e salva.
+4. La pagina dice «Andrea Conti · dal 15 gennaio 2027»; nelle modifiche resta «Giulia Neri, dal 1° marzo 2026 al 14 gennaio 2027», con chi e quando.
+5. Giulia, che ha ancora Connetto aperto, ricarica: Via dei Glicini 8 non c'è più, e l'indirizzo della casa dà «Casa non trovata».
+6. Sara apre la pagina di Giulia: sotto il nome «rappresentava Glicini Immobiliare S.r.l. fino al 14/01/2027»; in «Cosa vede Giulia in Connetto», che non vede più niente di questa casa.
+7. Andrea entra con il codice: vede Via dei Glicini 8 come la vedeva Giulia, anche la locazione cominciata nel 2026, e i dati della Glicini, con Giulia fra chi l'ha rappresentata prima.
+8. Davide entra: per lui non cambia niente; la proprietaria resta «Glicini Immobiliare S.r.l.», e non vede chi la rappresenta.
+
+*Prove automatiche normali, non storie:* la società inquilina con la locazione finita (il rappresentante di oggi legge per 5 anni, chi l'ha rappresentata prima niente); «Non la rappresenta più»; una data del cambio dopo oggi; una società di un'altra agenzia.

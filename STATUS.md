@@ -1,5 +1,49 @@
 # Stato del progetto
 
+## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, revisione e storie di prova)
+Fatta la sessione **«revisione e storie di prova» del pezzo 2-bis, «La casa di una società»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione della casa di una società](.scratch/casa-di-una-societa/01-revisione-societa.md). **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la prima sessione di costruzione, **2-bis a**.
+
+*Decisioni dell'utente* (cinque proposte, una alla volta in chat, tutte sull'opzione consigliata):
+1. **la società ha una pagina sua**, come una persona; «Aggiungi una società nuova» accanto a «Aggiungi una persona nuova», senza doppioni per partita IVA;
+2. **un rappresentante alla volta:** «Cambia rappresentante» chiude il precedente nello stesso passo, dalla data del documento, con il documento controllato obbligatorio; «Non la rappresenta più»; nessun messaggio;
+3. **i dati della società** (ragione sociale, partita IVA, sede, rappresentanti, documento) li vedono il rappresentante di oggi ed ƎE. È una regola nuova di §10.7, scritta per ora nel testo sotto la tabella: la riga entra nella tabella con la 2-bis c, insieme al guardiano, perché una prova confronta la tabella con il codice;
+4. **un gruppo «Società» nella ricerca**, fra «Persone» e «Case», anche con la partita IVA; sotto il nome «rappresenta …» o «rappresentava … fino al …»;
+5. **regime «società» automatico e fisso** per una società proprietaria.
+
+Registrate in PRODUCT.md (§10.2, §10.7, §12), DESIGN.md («Spazio dell'operatore», «La casa di una società»), GLOSSARY.md (voce nuova «Società») e docs/PIANO.md (riga del pezzo 2-bis). **Storie di prova approvate:** «Sara inserisce in ufficio le case della Glicini Immobiliare» e «Giulia Neri non rappresenta più la Glicini e non vede più la casa» ([docs/storie-di-prova.md](docs/storie-di-prova.md)).
+
+*Scelte dell'agente* (reversibili, nel ticket, A–N). Fra le altre:
+- partita IVA con la cifra di controllo;
+- documento controllato obbligatorio;
+- date della rappresentanza dal documento, mai dopo oggi;
+- nessun messaggio per il cambio;
+- «Apri «Al banco»» che apre la pagina della società fino al pezzo 3;
+- cambio di rappresentante anche con la casa attiva, mentre aggiungere una società a una casa attiva resta rifiutato.
+
+*Divisione del pezzo* (proposta dell'agente, nella riga del piano):
+- **2-bis a:** la società nella scheda della casa, la sua pagina, il regime e nessun doppione (storia 1, passi 1–6);
+- **2-bis b:** ricerca e «chi è e dove» (storia 1, passo 7);
+- **2-bis c:** rappresentante, cambio e guardiano, con `sentry-security-review` e la riga nuova di §10.7 (storia 2). **La sua proposta aspetta l'utente**;
+- **2-bis d:** fine del pezzo e resoconto.
+
+*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
+- Nessun codice dell'app: solo documenti e ticket.
+- **Tabella di §10.7:** la prova `app/tests/guardiano.test.ts` confronta le righe della tabella in PRODUCT.md con quelle del codice. In questa sessione non è girata: Docker era spento, quindi niente database per la prova. Ho rifatto a mano lo stesso confronto sulle righe: 14 prima e 14 dopo la modifica, uguali. La prova vera gira nei controlli di GitHub della proposta.
+- **Partita IVA delle storie** (01234565008): inventata, con la cifra di controllo calcolata. Il suo codice d'ufficio, «500», non esiste, quindi non può essere di nessuno.
+- **Ambiente:** il ramo principale contiene la fine del pezzo 2 ([#130](https://github.com/av3rgfx/EEcard3/pull/130)), punto di partenza del ramo della sessione. **Dependabot:** oggi è domenica 20/12, la proposta di lunedì 21/12 non c'è ancora.
+
+*Da verificare o aperto* (nel ticket, «Fatti da verificare»):
+- la ditta individuale (commercialista, con il pezzo 5);
+- una società estera;
+- chi abita una casa presa in affitto da una società senza essere nel contratto (percorso 3);
+- più rappresentanti con la firma insieme, se ƎE dice che capita.
+
+*Da riprendere* nelle revisioni dei pezzi 3, 4, 5, 11, 12 e 17 e nel percorso 3: elenco nel ticket. Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
+
+*Proposta:* PROPOSTA_DA_SCRIVERE, solo documenti. **Aspetta l'utente**, perché porta una regola nuova sui permessi (§10.7), come la revisione del pezzo 2.
+
+*Prossimo passo:* **pezzo 2-bis, sessione 2-bis a** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (20 dicembre 2026, costruzione: fine del pezzo 2, sessione 2d)
 Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2d». **A che pezzo siamo:** **pezzo 2 finito**: l'utente ha letto il resoconto e ha chiesto di unire la proposta (20/12/2026). Il prossimo è la revisione del pezzo «La casa di una società», poi il pezzo 3.
 
