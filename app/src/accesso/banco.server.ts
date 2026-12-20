@@ -3,7 +3,6 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
 import {
   account,
-  accountDiLavoro,
   cambioDiRecapito,
   fatto as quaderno,
   limiteDiAccesso,
@@ -12,7 +11,10 @@ import {
   sessione,
   verifica,
 } from "../db/schema.ts";
-import { filtroDellePersone, vociDelQuaderno, type ChiLavoro } from "../guardiano/guardiano.server.ts";
+import type { RapportoDellaPersona } from "../guardiano/cosa-vede.ts";
+import { filtroDellePersone, oggiARoma, vociDelQuaderno, type ChiLavoro } from "../guardiano/guardiano.server.ts";
+import { chiEDove, type RapportoConLaCasa } from "../lavoro/chi-e-dove.ts";
+import { rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI_DEL_FERMO, type Motivo } from "./motivi.ts";
@@ -24,7 +26,7 @@ import { avvisoDelCambio, avvisoDelFermoDaEE, testoDelCodiceDelCambio } from "./
 
 // L'accesso di una persona cliente, al banco (ARCHITECTURE.md, «Accesso», «Cambi», e «Richieste del collaboratore di
 // ƎE», «Ferma l'accesso»; DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate»; storia 3 in
-// docs/storie-di-prova.md): «Trova una persona», «Ferma l'accesso», «Riapri l'accesso» e il cambio di email e
+// docs/storie-di-prova.md): la scheda della persona, «Ferma l'accesso», «Riapri l'accesso» e il cambio di email e
 // cellulare. Ogni funzione riceve l'operatore già entrato dal guardiano e trova la persona solo dove il guardiano lo
 // lascia vedere: la voce «accesso» della persona (src/guardiano/tabella.ts), scritta come condizione dentro la stessa
 // richiesta che la legge (filtroDellePersone). I fatti vanno nel quaderno (tabella «fatto»), dal banco.
@@ -60,47 +62,22 @@ type ClienteAlBanco = NonNullable<Awaited<ReturnType<typeof clienteDellAgenzia>>
 
 const emailVera = (email: string) => (eSegnaposto(email) ? null : email);
 
-// --- «Trova una persona»: provvisoria, fino alla ricerca del pezzo 2 (DESIGN.md, decisione del 10/12/2026).
-export type Trovata = { id: string; nome: string; cognome: string; email: string | null; cellulare: string | null };
-
-export async function cercaPersone(db: Database, operatore: Operatore, scritto: string): Promise<Trovata[]> {
-  const testo = scritto.trim().replace(/\s+/g, " ").slice(0, 100);
-  if (testo.length < 2) return [];
-  // Un'email o un cellulare scritti per intero si cercano così come si salvano; il resto è l'inizio di «nome cognome»,
-  // di «cognome nome» o dell'email: un «comincia con» trova le righe dagli indici senza leggere le tabelle intere
-  // (velocita/pagine.test.ts). I caratteri speciali della ricerca valgono come lettere.
-  const recapito = leggiRecapito(testo);
-  let scelte;
-  if (recapito?.tipo === "email") scelte = sql`select persona_id from account where email = ${recapito.email}`;
-  else if (recapito?.tipo === "cellulare") scelte = sql`select persona_id from account where cellulare = ${recapito.cellulare}`;
-  else {
-    const inizio = `${testo.toLowerCase().replace(/[\\%_]/g, (carattere) => `\\${carattere}`)}%`;
-    scelte = sql`select id from persona where lower(nome || ' ' || cognome) like ${inizio}
-      union select id from persona where lower(cognome || ' ' || nome) like ${inizio}
-      union select persona_id from account where email like ${inizio} and email not like '%.invalid'`;
-  }
-  const trovate = await db
-    .select({ id: persona.id, nome: persona.nome, cognome: persona.cognome, email: account.email, cellulare: account.cellulare })
-    .from(persona)
-    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
-    // «= any(array(…))» legge le persone trovate dalla chiave, una per una: con «in (…)» PostgreSQL preferisce leggere
-    // tutte le persone dell'agenzia e confrontarle con l'elenco.
-    .where(and(filtroDellePersone(comeChi(operatore), "accesso"), sql`${persona.id} = any(array(${scelte}))`))
-    .orderBy(asc(persona.cognome), asc(persona.nome), asc(persona.id))
-    .limit(RISULTATI);
-  return trovate.map((t) => ({ ...t, email: emailVera(t.email) }));
-}
-
 // --- «Oggi»: le entrate ferme da sole (10 codici sbagliati di fila) delle persone che l'operatore vede, dalla più
 // recente; non quelle di un accesso fermato da ƎE, che ha già il suo stato. Al massimo 10, con quante sono in tutto.
-export type FermoDaSolo = { personaId: string; nome: string; cognome: string; il: Date; errori: number };
+// Con la riga «chi è e dove», che distingue due persone con lo stesso nome (DESIGN.md, «Ricerca dell'operatore»).
+export type FermoDaSolo = { personaId: string; nome: string; cognome: string; riga: string; il: Date; errori: number };
 
-export async function entrateFermeDaSole(db: Database, operatore: Operatore): Promise<{ fermi: FermoDaSolo[]; quanti: number }> {
+export async function entrateFermeDaSole(
+  db: Database,
+  operatore: Operatore,
+  oggi = oggiARoma(),
+): Promise<{ fermi: FermoDaSolo[]; quanti: number }> {
   const righe = await db
     .select({
       personaId: persona.id,
       nome: persona.nome,
       cognome: persona.cognome,
+      rapporti: sql<RapportoConLaCasa[]>`${rapportiInJson}`,
       il: sql<Date>`${limiteDiAccesso.fermoIl}`.mapWith(limiteDiAccesso.fermoIl),
       errori: limiteDiAccesso.erroriDiFila,
       quanti: sql<number>`count(*) over ()`.mapWith(Number),
@@ -111,7 +88,14 @@ export async function entrateFermeDaSole(db: Database, operatore: Operatore): Pr
     .where(and(sql`${limiteDiAccesso.fermoIl} is not null`, filtroDellePersone(comeChi(operatore), "accesso")))
     .orderBy(desc(limiteDiAccesso.fermoIl), asc(persona.id))
     .limit(RISULTATI);
-  const fermi = righe.map((r) => ({ personaId: r.personaId, nome: r.nome, cognome: r.cognome, il: r.il, errori: r.errori }));
+  const fermi = righe.map((r) => ({
+    personaId: r.personaId,
+    nome: r.nome,
+    cognome: r.cognome,
+    riga: chiEDove(r.rapporti, oggi),
+    il: r.il,
+    errori: r.errori,
+  }));
   return { fermi, quanti: righe[0]?.quanti ?? 0 };
 }
 
@@ -122,13 +106,14 @@ export type Stato =
   | { tipo: "fermo-da-solo"; il: Date };
 
 export type Fatto = {
-  tipo: "fermato" | "riaperto" | "recapito-cambiato";
+  tipo: "fermato" | "riaperto" | "recapito-cambiato" | "nome-cambiato" | "forma-cambiata";
   il: Date;
   da: string;
   motivo: Motivo | "fermo-da-solo" | null;
   nota: string | null;
   canale: Canale | null;
   prima: string | null;
+  dopo: string | null;
   passkeyCancellate: number | null;
 };
 
@@ -136,6 +121,11 @@ export type Scheda = {
   personaId: string;
   nome: string;
   cognome: string;
+  forma: Forma | null;
+  // La riga «chi è e dove» sotto il nome e i rapporti con le case, per le case della persona e per «Cosa vede».
+  riga: string;
+  rapporti: RapportoDellaPersona[];
+  ultimoAccesso: Date | null;
   email: string | null;
   cellulare: string | null;
   stato: Stato;
@@ -145,12 +135,22 @@ export type Scheda = {
   modifiche: Fatto[];
 };
 
-// I cambi in corso servono solo al foglio del cambio: senza il foglio aperto non si leggono.
+// Una richiesta sola per la persona, il suo account, le sue case e «Modifiche»: la pagina della persona ha anche da
+// segnarla fra gli aperti di recente, e resta nel suo tetto (prova/tetti-velocita.json). I cambi in corso servono solo
+// al foglio del cambio: senza il foglio aperto non si leggono.
+const modificheInJson = (voci: string[]) => sql`(
+  select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il, 'da', l.nome || ' ' || l.cognome,
+    'motivo', f.motivo, 'nota', f.nota, 'canale', f.canale, 'prima', f.prima, 'dopo', f.dopo,
+    'passkeyCancellate', f.passkey_cancellate) order by f.il desc, f.id desc), '[]')
+  from fatto f join account_di_lavoro l on l.id = f.da_lavoro_id
+  -- Il quaderno della persona, solo per le voci che il guardiano lascia leggere a chi chiede.
+  where f.persona_id = persona.id and f.voce = any(${`{${voci.join(",")}}`}::text[]))`;
+
 export async function schedaDiAccesso(
   db: Database,
   operatore: Operatore,
   personaId: string,
-  { conICambi = false } = {},
+  { conICambi = false, oggi = oggiARoma() } = {},
 ): Promise<Scheda | null> {
   if (!UUID.test(personaId)) return null;
   const [chi] = await db
@@ -158,37 +158,22 @@ export async function schedaDiAccesso(
       accountId: account.id,
       nome: persona.nome,
       cognome: persona.cognome,
+      forma: persona.forma,
       email: account.email,
       cellulare: account.cellulare,
+      ultimoAccesso: account.ultimoAccesso,
       fermatoIl: account.fermatoIl,
       fermoDaSolo: limiteDiAccesso.fermoIl,
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${account.id})`,
+      rapporti: sql<RapportoDellaPersona[]>`${rapportiInJson}`,
+      modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
     })
     .from(persona)
     .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
     .leftJoin(limiteDiAccesso, eq(limiteDiAccesso.accountId, account.id))
     .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")));
   if (!chi) return null;
-
-  const modifiche: Fatto[] = (
-    await db
-      .select({
-        tipo: quaderno.tipo,
-        il: quaderno.il,
-        nome: accountDiLavoro.nome,
-        cognome: accountDiLavoro.cognome,
-        motivo: quaderno.motivo,
-        nota: quaderno.nota,
-        canale: quaderno.canale,
-        prima: quaderno.prima,
-        passkeyCancellate: quaderno.passkeyCancellate,
-      })
-      .from(quaderno)
-      .innerJoin(accountDiLavoro, eq(accountDiLavoro.id, quaderno.daLavoroId))
-      // Il quaderno della persona, solo per le voci che il guardiano lascia leggere a chi chiede.
-      .where(and(eq(quaderno.personaId, personaId), inArray(sql`${quaderno.voce}`, vociDelQuaderno(comeChi(operatore)))))
-      .orderBy(desc(quaderno.il), desc(quaderno.id))
-  ).map(({ nome, cognome, ...fatto }) => ({ ...fatto, da: `${nome} ${cognome}` }));
+  const modifiche: Fatto[] = chi.modifiche.map((f) => ({ ...f, il: new Date(f.il) }));
 
   const cambi = !conICambi
     ? []
@@ -226,6 +211,10 @@ export async function schedaDiAccesso(
     personaId,
     nome: chi.nome,
     cognome: chi.cognome,
+    forma: chi.forma,
+    riga: chiEDove(chi.rapporti, oggi),
+    rapporti: chi.rapporti,
+    ultimoAccesso: chi.ultimoAccesso,
     email: emailVera(chi.email),
     cellulare: chi.cellulare,
     stato,

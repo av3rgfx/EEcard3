@@ -5,6 +5,7 @@ import {
   isRouteErrorResponse,
   Link,
   redirect,
+  type ShouldRevalidateFunctionArgs,
   useActionData,
   useLoaderData,
   useNavigate,
@@ -18,6 +19,7 @@ import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { avvisoDelFermoDaEE, giornoEMese, quandoDaOggi } from "../accesso/testi.server.ts";
 import {
   AnnullaNelFoglio,
+  campoDiTesto,
   Conferma,
   filaDelFoglio,
   Foglio,
@@ -26,14 +28,21 @@ import {
   Riquadro,
   secondarioNelFoglio,
 } from "../componenti.tsx";
-import { lavoro, nonTrovata } from "../guardiano/guardiano.server.ts";
+import { cosaVedeLaPersona, frasiDiCosaVede } from "../guardiano/cosa-vede.ts";
+import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from "../lavoro/chi-e-dove.ts";
+import { Icona } from "../lavoro/icone.tsx";
+import { LUNGHEZZA_DEL_NOME, modificaLaPersona, segnaAperta, type EsitoModifica } from "../lavoro/persone.server.ts";
+import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-persona";
 
-// La pagina della persona per l'operatore, nella forma più piccola (DESIGN.md, decisione del 10/12/2026): solo la carta
-// «Accesso» e «Modifiche». Nome, case e ultimo accesso arrivano con il pezzo 2. I fogli «Ferma l'accesso», «Riapri
-// l'accesso» e il cambio di email e cellulare (DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate») si aprono
-// con l'indirizzo (?foglio=…), così «Indietro» e il ricaricamento li ritrovano. Le regole sono in
-// src/accesso/banco.server.ts: qui solo la forma.
+// La pagina della persona per l'operatore (DESIGN.md, «Spazio dell'operatore», «Al banco», e «Richieste del
+// collaboratore di ƎE», «Schermate»), nel telaio dello spazio di lavoro: sotto il nome la riga «chi è e dove», le case
+// della persona (la scheda della casa arriva con la sessione 2b), la carta «Accesso» con l'ultimo accesso, «Cosa vede …
+// in Connetto» e «Modifiche». I fogli «Modifica», «Ferma l'accesso», «Riapri l'accesso» e il cambio di email e
+// cellulare si aprono con l'indirizzo (?foglio=…), così «Indietro» e il ricaricamento li ritrovano. Aprire la pagina la
+// mette fra gli «Aperti di recente» di chi la apre. Le regole sono in src/accesso/banco.server.ts e in
+// src/lavoro/persone.server.ts: qui solo la forma.
 export function meta({ loaderData: caricato }: Route.MetaArgs) {
   return [
     {
@@ -42,7 +51,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
   ];
 }
 
-const FOGLI = ["ferma", "riapri", "cambia"] as const;
+const FOGLI = ["modifica", "ferma", "riapri", "cambia"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 const eCanale = (valore: string | null): valore is Canale => valore === "email" || valore === "cellulare";
 
@@ -54,6 +63,7 @@ function cosaDice(fatto: {
   nota: string | null;
   canale: Canale | null;
   prima: string | null;
+  dopo: string | null;
   passkeyCancellate: number | null;
 }) {
   const quando = quandoDaOggi(fatto.il);
@@ -67,6 +77,12 @@ function cosaDice(fatto: {
         : "";
       return `${cosa} da ${fatto.da}, ${quando}.${passkey}`;
     }
+    case "nome-cambiato":
+      return `Nome: prima ${fatto.prima ?? ""}, cambiato da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
+    case "forma-cambiata":
+      return fatto.dopo
+        ? `Forma per ruolo e saluti: ${fatto.dopo}, scelta da ${fatto.da} il ${giornoEMese(fatto.il)}.`
+        : `Forma per ruolo e saluti tolta da ${fatto.da} il ${giornoEMese(fatto.il)}: i testi restano senza genere.`;
     default: {
       const nome = fatto.canale === "email" ? "Email" : "Cellulare";
       const cambiato = fatto.canale === "email" ? "cambiata" : "cambiato";
@@ -80,9 +96,19 @@ function cosaDice(fatto: {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso } = await lavoro(request);
   const q = new URL(request.url).searchParams;
-  const scheda = await schedaDiAccesso(accesso.db, chi, params.persona, { conICambi: q.get("foglio") === "cambia" });
+  const oggi = oggiARoma();
+  const scheda = await schedaDiAccesso(accesso.db, chi, params.persona, { conICambi: q.get("foglio") === "cambia", oggi });
   if (!scheda) nonTrovata();
+  await segnaAperta(accesso.db, chi, scheda.personaId);
   const { stato } = scheda;
+  // Con la forma per ruolo e saluti scelta, i testi la usano; senza, restano senza genere (scelta dell'agente E).
+  const uscita =
+    scheda.forma === "femminile"
+      ? `${scheda.nome} è uscita da tutti i dispositivi`
+      : scheda.forma === "maschile"
+        ? `${scheda.nome} è uscito da tutti i dispositivi`
+        : `Connetto si è chiuso su tutti i dispositivi di ${scheda.nome}`;
+  const controlla = scheda.forma === "femminile" ? "lei" : scheda.forma === "maschile" ? "lui" : `davvero ${scheda.nome}`;
 
   // Quale foglio è aperto, solo se ha senso nello stato di adesso.
   const chiesto = q.get("foglio");
@@ -98,6 +124,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const fatto = q.get("fatto");
   if (fatto === "riaperto" && stato.tipo === "attivo")
     conferma = `Accesso riaperto. ${scheda.nome} può entrare di nuovo con il codice.`;
+  if (fatto === "modificata") conferma = "Modifiche salvate.";
   if (fatto === "cambiato" && eCanale(canale)) {
     const ultimo = scheda.modifiche.find((m) => m.tipo === "recapito-cambiato" && m.canale === canale);
     const riaperto = q.get("riaperto") === "1" && stato.tipo === "attivo";
@@ -108,15 +135,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       : q.get("avviso") === "1"
         ? ` ${vecchio} è partito un avviso.`
         : ` ${vecchio} l'avviso non è partito: diglielo tu.`;
-    // Senza dire «è uscita» o «è uscito»: il genere della persona Connetto non lo sa ancora (forma per ruolo e saluti, pezzo 2).
-    conferma = `${parola}${riaperto ? " e accesso riaperto" : ""}. Connetto si è chiuso su tutti i dispositivi di ${scheda.nome}.${avviso}`;
+    conferma = `${parola}${riaperto ? " e accesso riaperto" : ""}. ${uscita}.${avviso}`;
   }
 
   const avviso = avvisoDelFermoDaEE(new Date());
+  const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi), scheda.nome);
   return {
+    operatore: { nome: chi.nome, cognome: chi.cognome },
     id: scheda.personaId,
     nome: scheda.nome,
     cognome: scheda.cognome,
+    forma: scheda.forma,
+    riga: scheda.riga,
+    controlla,
+    limiteDelNome: LUNGHEZZA_DEL_NOME,
+    case: inOrdine(scheda.rapporti, oggi).map((r) => ({
+      chiave: `${r.tipo}-${r.casaId}-${r.dal}`,
+      indirizzo: indirizzoBreve(r),
+      rapporto: rapportoSenzaIndirizzo(r, oggi),
+    })),
+    cosaVede,
+    ultimoAccesso: scheda.ultimoAccesso ? quandoDaOggi(scheda.ultimoAccesso) : null,
     email: scheda.email,
     cellulare: scheda.cellulare ? mostraRecapito({ tipo: "cellulare", cellulare: scheda.cellulare }) : null,
     passkey: scheda.passkey,
@@ -152,6 +191,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 type Errore =
+  | { foglio: "modifica"; esito: Exclude<EsitoModifica["esito"], "modificata" | "non-trovata"> }
   | { foglio: "ferma"; esito: "motivo-mancante" | "nota-mancante" }
   | { foglio: "riapri"; esito: "serve-la-scelta" }
   | {
@@ -172,6 +212,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   const errore = (e: Errore) => data({ errore: e }, { status: 400 });
 
   switch (campo("intento")) {
+    case "modifica": {
+      const esito = await modificaLaPersona(accesso.db, chi, params.persona, {
+        nome: campo("nome"),
+        cognome: campo("cognome"),
+        forma: campo("forma"),
+      });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito !== "modificata") return errore({ foglio: "modifica", esito: esito.esito });
+      return redirect(`${qui}?fatto=modificata`);
+    }
     case "ferma": {
       const esito = await fermaLAccesso(accesso, chi, params.persona, {
         motivo: campo("motivo"),
@@ -231,6 +281,12 @@ export async function action({ request, params }: Route.ActionArgs) {
 function testoDellErrore(errore: Errore, canale: Canale | null, nome: string): string {
   const numero = canale !== "email";
   switch (errore.esito) {
+    case "nome-mancante":
+      return "Scrivi il nome per salvare.";
+    case "cognome-mancante":
+      return "Scrivi il cognome per salvare.";
+    case "forma-non-valida":
+      return "Scegli una delle tre forme per salvare.";
     case "motivo-mancante":
       return "Scegli un motivo per continuare.";
     case "nota-mancante":
@@ -267,12 +323,12 @@ function testoDellErrore(errore: Errore, canale: Canale | null, nome: string): s
 }
 
 function Lucchetto() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-testo-secondario stroke-[1.6]">
-      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
+  return <Icona nome="lucchetto" className="size-4 text-testo-secondario" />;
+}
+
+// «Svuota» degli aperti di recente non cambia questa pagina: ricaricarla la segnerebbe di nuovo fra i recenti.
+export function shouldRevalidate({ formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return formAction === "/lavoro/cerca" ? false : defaultShouldRevalidate;
 }
 
 export default function Persona() {
@@ -308,12 +364,23 @@ export default function Persona() {
   }, [pagina.fermatoOra]);
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-6 px-6 py-10">
-      <p className="text-occhiello uppercase tracking-wide text-rame">ƎE · spazio di lavoro</p>
-      <Link to="/lavoro" className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
-        Oggi
-      </Link>
-      <h1 className="text-titolo">{nomeIntero}</h1>
+    <Telaio operatore={pagina.operatore} scheda="persone">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-titolo break-words">{nomeIntero}</h1>
+          <p data-testid="chi-e-dove" className="text-base text-testo-secondario">
+            {pagina.riga}
+          </p>
+        </div>
+        <Link
+          to={`${qui}?foglio=modifica`}
+          preventScrollReset
+          data-apre="modifica"
+          className="flex min-h-11 items-center rounded-interno bg-pulsante-secondario px-5 text-base font-forte text-testo"
+        >
+          Modifica
+        </Link>
+      </div>
 
       {stato.tipo === "fermato" && (
         <div
@@ -331,98 +398,151 @@ export default function Persona() {
       )}
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
 
-      <section aria-labelledby="carta-accesso" className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
-        <h2 id="carta-accesso" className="text-sezione">
-          Accesso
-        </h2>
-        <dl className="flex flex-col">
-          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2">
-            <dt className="text-secondario text-testo-secondario">Stato</dt>
-            <dd className="text-right">
-              {stato.tipo === "attivo" && <span className="text-base font-forte">Attivo</span>}
-              {stato.tipo === "fermato" && <span className="text-base font-forte text-ambra">Fermato</span>}
-              {stato.tipo === "fermo-da-solo" && (
-                <>
-                  <span className="block text-base font-forte text-ambra">Fermo da solo</span>
-                  <span className="block text-secondario text-testo-secondario">
-                    10 codici sbagliati di fila · {stato.quando}
-                  </span>
-                </>
-              )}
-            </dd>
-          </div>
-          {(["email", "cellulare"] as const).map((canale) => {
-            const valore = canale === "email" ? pagina.email : pagina.cellulare;
-            return (
-              <div
-                key={canale}
-                className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0"
-              >
-                <dt className="text-secondario text-testo-secondario">{canale === "email" ? "Email" : "Cellulare"}</dt>
-                {/* Con il testo grande la riga va a capo: il recapito sotto il nome della voce e «Cambia» sotto il
-                    recapito, invece di stringere il numero in una colonna (controlli di fine pezzo, 13/12/2026). */}
-                <dd className="flex min-w-0 grow basis-[20ch] flex-wrap items-center justify-end gap-x-3">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Lucchetto />
-                    <span className="min-w-0 text-base [overflow-wrap:anywhere]">
-                      {valore ?? (canale === "email" ? "nessuna" : "nessuno")}
-                    </span>
-                  </span>
-                  <Link
-                    to={`${qui}?foglio=cambia&canale=${canale}`}
-                    preventScrollReset
-                    aria-label={canale === "email" ? "Cambia l'email" : "Cambia il cellulare"}
-                    data-apre={`cambia-${canale}`}
-                    className="flex min-h-11 shrink-0 items-center px-1 text-base font-forte text-rame underline underline-offset-4"
-                  >
-                    Cambia
-                  </Link>
+      <div className="grid items-start gap-6 due-colonne:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby="carta-accesso" className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
+            <h2 id="carta-accesso" className="text-sezione">
+              Accesso
+            </h2>
+            <dl className="flex flex-col">
+              <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2">
+                <dt className="text-secondario text-testo-secondario">Stato</dt>
+                <dd className="text-right">
+                  {stato.tipo === "attivo" && <span className="text-base font-forte">Attivo</span>}
+                  {stato.tipo === "fermato" && <span className="text-base font-forte text-ambra">Fermato</span>}
+                  {stato.tipo === "fermo-da-solo" && (
+                    <>
+                      <span className="block text-base font-forte text-ambra">Fermo da solo</span>
+                      <span className="block text-secondario text-testo-secondario">
+                        10 codici sbagliati di fila · {stato.quando}
+                      </span>
+                    </>
+                  )}
                 </dd>
               </div>
-            );
-          })}
-        </dl>
-        <p className="text-secondario text-testo-secondario">
-          Email e cellulare si cambiano solo al banco, con un documento d'identità.
-        </p>
-        {stato.tipo === "attivo" ? (
-          <Link
-            to={`${qui}?foglio=ferma`}
-            preventScrollReset
-            data-apre="ferma"
-            className="min-h-12 rounded-interno bg-pulsante-secondario px-5 py-3 text-center text-base font-forte text-testo"
-          >
-            Ferma l'accesso
-          </Link>
-        ) : (
-          <Link
-            to={`${qui}?foglio=riapri`}
-            preventScrollReset
-            data-apre="riapri"
-            className="min-h-12 rounded-interno bg-principale px-5 py-3 text-center text-base font-forte text-su-principale"
-          >
-            Riapri l'accesso
-          </Link>
-        )}
-      </section>
+              <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2">
+                <dt className="text-secondario text-testo-secondario">Ultimo accesso</dt>
+                <dd className="text-right text-base">{pagina.ultimoAccesso ?? "nessuno ancora"}</dd>
+              </div>
+              {(["email", "cellulare"] as const).map((canale) => {
+                const valore = canale === "email" ? pagina.email : pagina.cellulare;
+                return (
+                  <div
+                    key={canale}
+                    className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0"
+                  >
+                    <dt className="text-secondario text-testo-secondario">{canale === "email" ? "Email" : "Cellulare"}</dt>
+                    {/* Con il testo grande la riga va a capo: il recapito sotto il nome della voce e «Cambia» sotto il
+                        recapito, invece di stringere il numero in una colonna (controlli di fine pezzo, 13/12/2026). */}
+                    <dd className="flex min-w-0 grow basis-[20ch] flex-wrap items-center justify-end gap-x-3">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Lucchetto />
+                        <span className="min-w-0 text-base [overflow-wrap:anywhere]">
+                          {valore ?? (canale === "email" ? "nessuna" : "nessuno")}
+                        </span>
+                      </span>
+                      <Link
+                        to={`${qui}?foglio=cambia&canale=${canale}`}
+                        preventScrollReset
+                        aria-label={canale === "email" ? "Cambia l'email" : "Cambia il cellulare"}
+                        data-apre={`cambia-${canale}`}
+                        className="flex min-h-11 shrink-0 items-center px-1 text-base font-forte text-rame underline underline-offset-4"
+                      >
+                        Cambia
+                      </Link>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <p className="text-secondario text-testo-secondario">
+              Email e cellulare si cambiano solo al banco, con un documento d'identità.
+            </p>
+            {stato.tipo === "attivo" ? (
+              <Link
+                to={`${qui}?foglio=ferma`}
+                preventScrollReset
+                data-apre="ferma"
+                className="min-h-12 rounded-interno bg-pulsante-secondario px-5 py-3 text-center text-base font-forte text-testo"
+              >
+                Ferma l'accesso
+              </Link>
+            ) : (
+              <Link
+                to={`${qui}?foglio=riapri`}
+                preventScrollReset
+                data-apre="riapri"
+                className="min-h-12 rounded-interno bg-principale px-5 py-3 text-center text-base font-forte text-su-principale"
+              >
+                Riapri l'accesso
+              </Link>
+            )}
+          </section>
 
-      <section aria-labelledby="modifiche" className="flex flex-col gap-3">
-        <h2 id="modifiche" className="text-sezione">
-          Modifiche
-        </h2>
-        {pagina.modifiche.length === 0 ? (
-          <p className="text-base text-testo-secondario">Nessuna modifica all'accesso.</p>
-        ) : (
-          <ul className="flex flex-col rounded-carta bg-carta px-4 shadow-carta">
-            {pagina.modifiche.map((riga, n) => (
-              <li key={n} className="border-b border-linea-leggera py-3 text-base last:border-b-0">
-                {riga}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <section aria-labelledby="modifiche" className="flex flex-col gap-3">
+            <h2 id="modifiche" className="text-sezione">
+              Modifiche
+            </h2>
+            {pagina.modifiche.length === 0 ? (
+              <p className="text-base text-testo-secondario">Nessuna modifica all'accesso.</p>
+            ) : (
+              <ul className="flex flex-col rounded-carta bg-carta px-4 shadow-carta">
+                {pagina.modifiche.map((riga, n) => (
+                  <li key={n} className="border-b border-linea-leggera py-3 text-base last:border-b-0">
+                    {riga}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
 
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby="case-della-persona" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
+            <h2 id="case-della-persona" className="text-sezione">
+              Case
+            </h2>
+            {pagina.case.length === 0 ? (
+              <p className="text-base text-testo-secondario">Nessuna casa ancora.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {pagina.case.map((c) => (
+                  <li key={c.chiave} className="flex flex-col border-b border-linea-leggera py-3 last:border-b-0">
+                    <span className="text-base font-forte break-words">{c.indirizzo}</span>
+                    <span className="text-secondario text-testo-secondario">{c.rapporto}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="cosa-vede" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
+            <h2 id="cosa-vede" className="text-sezione">
+              Cosa vede {pagina.nome} in Connetto
+            </h2>
+            <ul className="flex flex-col">
+              {pagina.cosaVede.case.map((c) => (
+                <li key={`${c.casaId}-${c.titolo}`} className="flex flex-col gap-1 border-b border-linea-leggera py-3">
+                  <span className="text-base font-forte break-words">{c.titolo}</span>
+                  {c.vede && <span className="text-base">{c.vede}</span>}
+                  {c.nonVede && <span className="text-secondario text-testo-secondario">{c.nonVede}</span>}
+                </li>
+              ))}
+              {pagina.cosaVede.suoi && (
+                <li className="flex flex-col gap-1 py-3">
+                  <span className="text-base font-forte">Di sé</span>
+                  <span className="text-base">{pagina.cosaVede.suoi}</span>
+                </li>
+              )}
+            </ul>
+            <p className="text-secondario text-testo-secondario">Viene dalla stessa tabella che decide cosa può aprire.</p>
+          </section>
+        </div>
+      </div>
+
+      {pagina.foglio === "modifica" && (
+        <FoglioModifica pagina={pagina} errore={errore?.foglio === "modifica" ? errore : null} chiudi={chiudi} occupato={occupato} />
+      )}
       {pagina.foglio === "ferma" && (
         <FoglioFerma pagina={pagina} errore={errore?.foglio === "ferma" ? errore : null} chiudi={chiudi} occupato={occupato} />
       )}
@@ -439,7 +559,7 @@ export default function Persona() {
           occupato={occupato}
         />
       )}
-    </main>
+    </Telaio>
   );
 }
 
@@ -450,6 +570,84 @@ type ProprietaDelFoglio<E> = {
   chiudi: () => void;
   occupato: boolean;
 };
+
+const FORME = [
+  { valore: "femminile", testo: "Femminile", esempio: "«è entrata», «Benvenuta»" },
+  { valore: "maschile", testo: "Maschile", esempio: "«è entrato», «Benvenuto»" },
+  { valore: "", testo: "Non l'ha ancora detta", esempio: "testi senza genere" },
+] as const;
+
+function FoglioModifica({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<Extract<Errore, { foglio: "modifica" }>>) {
+  const testoErrore = errore ? testoDellErrore(errore, null, pagina.nome) : null;
+  const campo = (manca: boolean) => ({
+    "aria-invalid": manca ? true : undefined,
+    "aria-describedby": manca ? "errore-modifica" : undefined,
+  });
+  return (
+    <Foglio id="modifica" titolo={`Modifica ${pagina.nome} ${pagina.cognome}`} chiudi={chiudi}>
+      <Form method="post" className="flex flex-col gap-4">
+        <input type="hidden" name="intento" value="modifica" />
+        <label className="flex flex-col gap-2">
+          <span className="text-base font-forte">Nome</span>
+          <input
+            name="nome"
+            type="text"
+            defaultValue={pagina.nome}
+            maxLength={pagina.limiteDelNome}
+            autoComplete="off"
+            required
+            {...campo(errore?.esito === "nome-mancante")}
+            className={campoDiTesto}
+          />
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className="text-base font-forte">Cognome</span>
+          <input
+            name="cognome"
+            type="text"
+            defaultValue={pagina.cognome}
+            maxLength={pagina.limiteDelNome}
+            autoComplete="off"
+            required
+            {...campo(errore?.esito === "cognome-mancante")}
+            className={campoDiTesto}
+          />
+        </label>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 text-base font-forte">Forma per ruolo e saluti</legend>
+          <p className="mb-2 text-secondario text-testo-secondario">
+            La sceglie {pagina.nome}: Connetto la usa per scrivere il ruolo e i saluti.
+          </p>
+          {FORME.map((f) => (
+            <label key={f.valore} className="flex min-h-11 items-center gap-3">
+              <input
+                type="radio"
+                name="forma"
+                value={f.valore}
+                defaultChecked={(pagina.forma ?? "") === f.valore}
+                className="size-5 accent-principale"
+              />
+              <span className="text-base">
+                {f.testo} <span className="text-testo-secondario">· {f.esempio}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="flex items-center gap-3 text-secondario text-testo-secondario">
+          <Lucchetto />
+          Email e cellulare si cambiano nella carta «Accesso», con un documento d'identità.
+        </p>
+        {testoErrore && <Riquadro id="errore-modifica" testo={testoErrore} />}
+        <div className={filaDelFoglio}>
+          <button type="submit" disabled={occupato} className={principaleNelFoglio}>
+            Salva
+          </button>
+          <AnnullaNelFoglio />
+        </div>
+      </Form>
+    </Foglio>
+  );
+}
 
 function FoglioFerma({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<Extract<Errore, { foglio: "ferma" }>>) {
   const [motivo, setMotivo] = useState<Motivo | null>(null);
@@ -463,6 +661,7 @@ function FoglioFerma({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<Ex
     <Foglio id="ferma" titolo={`Fermare l'accesso di ${pagina.nome} ${pagina.cognome}?`} chiudi={chiudi}>
       <Form method="post" className="flex flex-col gap-4">
         <input type="hidden" name="intento" value="ferma" />
+        <p className="text-secondario text-testo-secondario">{pagina.riga}</p>
         <p className="text-base">
           {pagina.nome} non potrà più entrare, nemmeno con un codice, ed esce subito da tutti i dispositivi.
           {pagina.passkey > 0 && " Le sue passkey smettono di funzionare e alla riapertura si cancellano."}
@@ -526,14 +725,15 @@ function FoglioRiapri({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<E
     <Foglio id="riapri" titolo={`Riaprire l'accesso di ${pagina.nome} ${pagina.cognome}?`} chiudi={chiudi}>
       <Form method="post" className="flex flex-col gap-4">
         <input type="hidden" name="intento" value="riapri" />
+        <p className="text-secondario text-testo-secondario">{pagina.riga}</p>
         <p className="text-base">
           {pagina.nome} può entrare di nuovo con il codice.
           {stato.tipo === "fermato" && pagina.passkey > 0 && " Le sue passkey si cancellano: se la vuole, la rifà dal profilo."}
         </p>
         {stato.tipo === "fermo-da-solo" && (
           <p className="text-base">
-            Prima di riaprire, controlla che sia davvero {pagina.nome}: in agenzia con un documento, o richiamando il numero che
-            ha in Connetto.
+            Prima di riaprire, controlla che sia {pagina.controlla}: in agenzia con un documento, o richiamando il numero che ha
+            in Connetto.
           </p>
         )}
         {rubato && (

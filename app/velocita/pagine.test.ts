@@ -117,8 +117,18 @@ describe("velocità delle pagine sui dati grandi", () => {
         ).rows[0]?.id
       : undefined;
     const indirizzo = percorso.replace(":persona", persona ?? ":persona").replace(":casa", casa ?? ":casa");
+    // Un invio va ai dati della pagina, come lo manda la pagina, con i campi nel corpo.
+    const [percorsoDellInvio = "", campi = ""] = indirizzo.split("?");
+    const richiesta = () =>
+      tetto.invio
+        ? new Request(`${QUI}${percorsoDellInvio}.data`, {
+            method: "POST",
+            headers: { cookie, origin: QUI, "content-type": "application/x-www-form-urlencoded" },
+            body: campi,
+          })
+        : new Request(`${QUI}${indirizzo}`, { headers: { cookie } });
     const esito = await misura(pool, async () => {
-      const risposta = await rispondi(new Request(`${QUI}${indirizzo}`, { headers: { cookie } }));
+      const risposta = await rispondi(richiesta());
       expect(risposta.status).toBe(tetto.rimanda ? 302 : 200);
       await risposta.text();
     });

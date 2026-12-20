@@ -59,15 +59,12 @@ export const persona = pgTable(
     .references(() => agenzia.id),
   nome: text("nome").notNull(),
   cognome: text("cognome").notNull(),
+  // La forma con cui Connetto scrive il ruolo e i saluti, scelta dalla persona (DESIGN.md, «Testi dell'interfaccia»,
+  // «Maschile e femminile»); vuota finché non l'ha detta: i testi restano senza genere (scelta dell'agente E, pezzo 2).
+  forma: text("forma", { enum: ["femminile", "maschile"] }),
   creataIl: creatoIl("creata_il"),
   },
-  (t) => [
-    indice("persona", t.agenziaId),
-    // «Trova una persona» (1.4d): nome e cognome che cominciano con quello scritto, nei due ordini, senza leggere
-    // tutta la tabella. Provvisoria fino alla ricerca del pezzo 2.
-    index("persona_nome_cognome_indice").on(sql`lower(${t.nome} || ' ' || ${t.cognome}) text_pattern_ops`),
-    index("persona_cognome_nome_indice").on(sql`lower(${t.cognome} || ' ' || ${t.nome}) text_pattern_ops`),
-  ],
+  (t) => [indice("persona", t.agenziaId), check("persona_forma", sql`${t.forma} in ('femminile', 'maschile')`)],
 );
 
 // Chi lavora per l'agenzia, a parte dalle persone cliente. Entra con il suo account di lavoro (tabella «account»,
@@ -82,8 +79,17 @@ export const accountDiLavoro = pgTable(
   nome: text("nome").notNull(),
   cognome: text("cognome").notNull(),
   creatoIl: creatoIl("creato_il"),
+  // «Aperti di recente» della ricerca (DESIGN.md, «Ricerca dell'operatore»; scelta dell'agente B del pezzo 2): le ultime
+  // 8 persone aperte con questo account, dalla più recente, sul server, così non restano sul computer del banco. Solo
+  // gli identificativi: mai il testo scritto, che qui non ha un posto. «Svuota» la lascia vuota. Le case arrivano con
+  // la loro scheda (2b). Sta nella riga dell'account: una richiesta sola per leggerla o cambiarla, e non cresce con le
+  // case. Vuota finché non si apre nessuno, e dopo «Svuota».
+  apertiDiRecente: uuid("aperti_di_recente").array(),
   },
-  (t) => [indice("account_di_lavoro", t.agenziaId)],
+  (t) => [
+    indice("account_di_lavoro", t.agenziaId),
+    check("account_di_lavoro_aperti_di_recente", sql`cardinality(${t.apertiDiRecente}) <= 8`),
+  ],
 );
 
 // Rapporto di proprietà: chi possiede la casa, dal giorno al giorno.
@@ -157,14 +163,14 @@ export const account = pgTable(
     immagine: text("immagine"),
     creatoIl: creatoIl("creato_il"),
     aggiornatoIl: creatoIl("aggiornato_il"),
+    // L'ultima entrata di un cliente, per la carta «Accesso» dell'operatore (pezzo 2): la scrive la nascita della sessione.
+    ultimoAccesso: timestamp("ultimo_accesso", { withTimezone: true }),
     // «Ferma l'accesso» (1.4d): da quando ƎE ha fermato ogni modo di entrare. Chi, perché e quando stanno nei fatti
     // dell'accesso; vuoto vuol dire che l'accesso è aperto. Il database rifiuta una sessione nuova se è pieno.
     fermatoIl: timestamp("fermato_il", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("account_email_unica").on(t.email),
-    // «Trova una persona»: l'email che comincia con quello scritto.
-    index("account_email_inizio_indice").on(t.email.op("text_pattern_ops")),
     uniqueIndex("account_cellulare_unico").on(t.cellulare),
     uniqueIndex("account_persona_id_unico").on(t.personaId),
     uniqueIndex("account_account_di_lavoro_id_unico").on(t.accountDiLavoroId),
@@ -328,7 +334,8 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // non si cambia: lo rifiuta il database (migrazione 0007). Ogni fatto sta in un contenitore e appartiene a una voce del
 // guardiano (src/guardiano/tabella.ts), che decide chi lo legge: un fatto dello spazio delle bollette, quando ci sarà,
 // non arriverà mai all'operatore (voce 3 di «Cosa chiede il percorso 3 alle fondamenta»).
-// Oggi ci sono i fatti dell'accesso fatti al banco (1.4d): fermato, riaperto, recapito cambiato. Il cambio di recapito
+// Oggi ci sono i fatti dell'accesso fatti al banco (1.4d): fermato, riaperto, recapito cambiato; dal pezzo 2 anche nome e
+// forma per ruolo e saluti cambiati con «Modifica», nella stessa voce: li legge chi legge l'accesso della persona. Il cambio di recapito
 // conserva quello di prima, così un avviso al vecchio recapito resta possibile (voce 2). Le voci, i tipi, i contenitori
 // (casa, locazione) e chi li fa (persona cliente, Connetto da sé) si aggiungono con i pezzi che li creano.
 export const fatto = pgTable(
@@ -339,7 +346,7 @@ export const fatto = pgTable(
     // che riapre) restano nell'ordine in cui sono avvenuti.
     il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
     voce: text("voce", { enum: ["accesso"] }).notNull(),
-    tipo: text("tipo", { enum: ["fermato", "riaperto", "recapito-cambiato"] }).notNull(),
+    tipo: text("tipo", { enum: ["fermato", "riaperto", "recapito-cambiato", "nome-cambiato", "forma-cambiata"] }).notNull(),
     // Da dove arriva: piattaforma, banco, telefono, email, piano carta.
     fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta"] }).notNull(),
     daLavoroId: uuid("da_lavoro_id")
@@ -361,7 +368,10 @@ export const fatto = pgTable(
   (t) => [
     index("fatto_persona_id_il_indice").on(t.personaId, t.il),
     indice("fatto", t.daLavoroId),
-    check("fatto_voce_e_tipo", sql`${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato')`),
+    check(
+      "fatto_voce_e_tipo",
+      sql`${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')`,
+    ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
     check(
       "fatto_accesso_completo",
@@ -369,7 +379,9 @@ export const fatto = pgTable(
         or (${t.tipo} = 'fermato' and ${t.motivo} is not null and ${t.motivo} <> 'fermo-da-solo'
             and (${t.motivo} <> 'altro' or ${t.nota} is not null) and ${t.canale} is null)
         or (${t.tipo} = 'riaperto' and ${t.motivo} is not null and ${t.canale} is null)
-        or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)`,
+        or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)
+        or (${t.tipo} = 'nome-cambiato' and ${t.prima} is not null and ${t.dopo} is not null and ${t.motivo} is null and ${t.canale} is null)
+        or (${t.tipo} = 'forma-cambiata' and ${t.prima} is distinct from ${t.dopo} and ${t.motivo} is null and ${t.canale} is null)`,
     ),
   ],
 );
@@ -399,5 +411,26 @@ export const cambioDiRecapito = pgTable(
   (t) => [
     uniqueIndex("cambio_di_recapito_account_canale_unico").on(t.accountId, t.canale),
     indice("cambio_di_recapito", t.daLavoroId),
+  ],
+);
+
+// Le parole di nomi e indirizzi per la ricerca dell'operatore (scelta dell'agente A del pezzo 2): ogni parola del nome e
+// cognome di una persona o dell'indirizzo di una casa, in minuscolo e senza accenti, con l'inizio che si cerca da un
+// indice. Le scrive il database da sé quando una persona o una casa nasce o cambia (migrazione 0010), con la stessa
+// funzione che spezza il testo cercato: non si scrivono mai a mano.
+export const parolaDiRicerca = pgTable(
+  "parola_di_ricerca",
+  {
+    id: id(),
+    parola: text("parola").notNull(),
+    personaId: uuid("persona_id").references(() => persona.id, { onDelete: "cascade" }),
+    casaId: uuid("casa_id").references(() => casa.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    index("parola_di_ricerca_persona_indice").on(t.parola.op("text_pattern_ops"), t.personaId).where(sql`${t.personaId} is not null`),
+    index("parola_di_ricerca_casa_indice").on(t.parola.op("text_pattern_ops"), t.casaId).where(sql`${t.casaId} is not null`),
+    indice("parola_di_ricerca", t.personaId),
+    indice("parola_di_ricerca", t.casaId),
+    check("parola_di_ricerca_di_chi", sql`(${t.personaId} is null) <> (${t.casaId} is null)`),
   ],
 );

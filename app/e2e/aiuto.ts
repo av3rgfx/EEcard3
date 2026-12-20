@@ -84,11 +84,11 @@ export async function saraEntra(pagina: Page, contesto: BrowserContext) {
   await expect(pagina.getByRole("heading", { level: 1, name: "Oggi" })).toBeVisible();
 }
 
-// Da «Oggi», «Trova una persona» fino alla sua pagina.
+// Da «Oggi», con «Trova cliente o casa» in cima, fino alla sua pagina.
 export async function apriLaPersona(pagina: Page, cerca: string, nome: string) {
   await pagina.goto("/lavoro");
-  await pagina.getByRole("searchbox", { name: "Trova una persona" }).fill(cerca);
-  await pagina.getByRole("button", { name: "Cerca" }).click();
-  await pagina.getByRole("link", { name: new RegExp(`^${nome}`) }).click();
+  await pagina.getByRole("searchbox", { name: "Trova cliente o casa" }).fill(cerca);
+  const risultati = pagina.getByRole("region", { name: "Risultati della ricerca" });
+  await risultati.getByRole("link", { name: new RegExp(`^${nome}`) }).click();
   await expect(pagina.getByRole("heading", { level: 1, name: nome })).toBeVisible();
 }

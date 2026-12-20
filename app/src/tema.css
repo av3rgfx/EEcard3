@@ -45,6 +45,8 @@
   --color-inciso: #2a0f03;
   --color-banco-da: #8f3009;
   --color-banco-a: #b8410e;
+  /* Il velo dietro i fogli, uguale in chiaro e in scuro (scelta dell'agente K del pezzo 2). */
+  --color-velo: rgb(0 0 0 / 0.45);
 
   /* Sei grandezze del testo, in rem perché crescono con le impostazioni del telefono. */
   --text-importo: 2.625rem;
