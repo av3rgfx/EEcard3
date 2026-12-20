@@ -162,7 +162,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 **Prossima sessione.** Il 20/12/2026 è fatta la **sessione 2b**: casa nuova senza doppioni, persone, più proprietari e locazione in corso, con la storia 1 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2b»). La 2c costruisce la coda con i suoi numeri, «Oggi» e i suggerimenti dei clienti simulati (proposta 7 e scelta H della revisione); poi **2d** fine del pezzo. **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
-- se non l'ha già fatto alla fine della 2b: decidere il tetto di velocità della coda, che con le «Attivazioni da completare» fa 5 richieste invece di 4, e se una proposta che cambia solo PRODUCT.md fa girare le prove (STATUS.md, «Aperto»);
+- se non l'ha già fatto alla fine della 2b: decidere se una proposta che cambia solo PRODUCT.md fa girare le prove (STATUS.md, «Aperto»);
 - quando può (non blocca la sessione): cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:

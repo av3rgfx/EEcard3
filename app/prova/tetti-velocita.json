@@ -5,7 +5,7 @@
   "/lavoro": { "richieste": 5, "riferimentoMs": 12, "lavoro": true },
   "/lavoro/entra": { "richieste": 0, "riferimentoMs": 4 },
   "/lavoro/passkey": { "richieste": 4, "riferimentoMs": 7, "lavoro": true },
-  "/lavoro/coda": { "richieste": 4, "riferimentoMs": 10, "lavoro": true },
+  "/lavoro/coda": { "richieste": 5, "riferimentoMs": 10, "lavoro": true },
   "/lavoro/case": { "richieste": 4, "riferimentoMs": 10, "lavoro": true },
   "/lavoro/persone": { "richieste": 4, "riferimentoMs": 10, "lavoro": true },
   "/lavoro/cerca": { "richieste": 5, "riferimentoMs": 10, "lavoro": true },
