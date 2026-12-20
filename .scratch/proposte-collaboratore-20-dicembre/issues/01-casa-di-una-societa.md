@@ -34,6 +34,11 @@ Riguarda il punto 1 della [restituzione](../restituzione.md). Il collaboratore d
 
 ## Risposta (Answer)
 
-In attesa della scelta dell'utente.
+20/12/2026, **scelta C dell'utente** (la raccomandazione era B), in chat. Le società entrano nel pilota come proprietari e inquilini.
+
+**Non ancora registrata** in PRODUCT.md: C tocca anche due parti già costruite, il guardiano con la tabella «cosa vedi» (sessione 1.5) e la pagina della persona (sessione 2a). Prima di registrarla l'agente lo dice all'utente e chiede dove si costruisce (vedi i commenti).
 
 ## Commenti (Comments)
+
+- 20/12/2026, opzioni portate in chat con un esempio inventato (casa di via dei Glicini 8 intestata a «Glicini Immobiliare S.r.l.», firma per la società l'amministratrice Giulia Neri, inquilino Paolo a 800 € al mese): A, niente; B, solo case di persone nel pilota; C, società subito; D, il rappresentante come persona con «per conto di». Risposta dell'utente: «C».
+- 20/12/2026, domanda successiva in chat: dove si costruisce C. A, dentro il pezzo 2; B, un pezzo a sé subito dopo il pezzo 2 e prima del pezzo 3 (raccomandazione); C, un po' per volta nei pezzi che lo toccano.
