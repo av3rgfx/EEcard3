@@ -1,5 +1,25 @@
 # Stato del progetto
 
+## Punto di ripresa (20 dicembre 2026, nota del collaboratore di ƎE del 16/12/2026: amministratori di condominio)
+Analizzate, in parallelo al pezzo 2, la **nota vocale del collaboratore di ƎE del 16/12/2026** e le due pagine dei suoi appunti, sugli amministratori di condominio. Trascrizione e foto sono private e **non sono nel repository**. Nel repository ci sono solo la [restituzione per punti](.scratch/proposte-collaboratore-16-dicembre/restituzione.md), senza frasi letterali né dati personali, e la mappa [Amministratori di condominio](.scratch/proposte-collaboratore-16-dicembre/map.md), **chiusa**. Lasciati fuori un nome vero usato come esempio e le espressioni volgari; le foto si leggono, con alcune parole tagliate ai bordi ricostruite dalla nota.
+
+*Confronto:* coerente il punto sugli adempimenti del contratto, che restano all'agenzia (D19). Già coperti i contatori della persona, i dati per i contratti, le spese condominiali in acconto e le letture alla consegna. Nuovi gli altri, in contrasto con decisioni prese se entrassero ora: amministratori come utenti, voti in assemblea, letture mandate all'amministratore. La foto del contatore contrastava con le foto interne (26/10/2026).
+
+*Decisioni dell'utente* (cinque, una alla volta in chat, tutte sull'opzione consigliata; PRODUCT.md §5.9, §10.2, §10.4, §10.7, §10.10, §10.13 e §12, DESIGN.md, GLOSSARY.md):
+1. **amministratori di condominio:** fuori dal pilota, idea in §5.9; dopo il pilota, con le altre agenzie, uno studio (colloqui con 2–3 amministratori, ricerca su assemblea, dati, privacy e loro programmi) prima di decidere (19/12);
+2. **regolamento di condominio:** tipo di documento della casa facoltativo, con la riga «se c'è» fuori dal conteggio dei mancanti; lo vedono proprietario, inquilino durante la locazione e operatore; verbali fuori; **pezzo 12** (20/12);
+3. **utenza del condominio:** segno «Del condominio» per utenza, senza intestatario, voltura, recapito né bolletta attesa; parola nuova in GLOSSARY.md; **specifica del percorso 3** (20/12);
+4. **foto del contatore e «Dove si trova»:** foto facoltativa, stretta sul contatore e a casa vuota, accanto alle letture d'ingresso e d'uscita; è un'eccezione stretta alle foto interne del 26/10/2026, la cui riga in §12 dice ora «in parte cambiata»; **percorso 3, pezzi 12 e 17** (20/12);
+5. **comunicazione della registrazione all'amministratore** entro 60 giorni nello scadenzario, con un recapito dell'amministratore facoltativo letto anche da proprietario e inquilino; **pezzo 12** per scelta dell'utente, così il pezzo 2 non cambia (20/12).
+
+*Effetto sul piano:* nessun pezzo costruito cambia; il pezzo 2 non cambia. [docs/PIANO.md](docs/PIANO.md) non è toccato da questa sessione: le righe dei pezzi 12 e 17 si aggiornano nelle loro sessioni «revisione e storie di prova»; utenza del condominio e foto del contatore vanno nell'architettura e nel controllo B del percorso 3. Fatti da chiedere al collaboratore in PRODUCT.md §10.10 (condomìni e amministratori delle case gestite, richieste di amministratori, comunicazione della registrazione oggi, case con gas o acqua del condominio); nessun messaggio partito da qui.
+
+*Verifiche eseguite:* solo documenti, nessun codice dell'app né prova; collegamenti relativi dei file toccati controllati (nessuno rotto); nessuna frase della trascrizione né dato personale nel repository (controllato con una ricerca). Il ramo principale con la sessione 2a ([#125](https://github.com/av3rgfx/EEcard3/pull/125)) è unito nel ramo della sessione senza conflitti; il punto di ripresa della 2a resta qui sotto.
+
+*Proposta:* [av3rgfx/EEcard3#126](https://github.com/av3rgfx/EEcard3/pull/126), solo documenti; aspetta l'utente, perché aggiunge due righe a §10.7 e cambia in parte la decisione del 26/10/2026 sulle foto interne.
+
+*Prossimo passo:* resta quello del punto qui sotto, **pezzo 2, sessione 2b** (messaggio in START_HERE.md). Quando si apriranno i pezzi 12 e 17 e l'architettura del percorso 3, la sezione «Nota del collaboratore di ƎE del 16/12/2026: cosa riprendere» di START_HERE.md dice cosa portare.
+
 ## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, sessione 2a)
 Fatta la **sessione 2a del pezzo 2, «Attivazione in ufficio»**: telaio dello spazio di lavoro, ricerca e pagina della persona ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 1, 2 e 6) e la **storia 2** «Chi chiama è il Marco Rinaldi giusto?». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2a»; testi e forme dell'agente in DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2b**.
 

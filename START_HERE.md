@@ -205,6 +205,18 @@ Chiudi aggiornando la mappa, STATUS.md e START_HERE.md, poi fai commit e push su
 
 ---
 
+## Nota del collaboratore di ƎE del 16/12/2026: cosa riprendere
+
+Mappa [Amministratori di condominio](.scratch/proposte-collaboratore-16-dicembre/map.md), chiusa il 20/12/2026 con cinque decisioni dell'utente (PRODUCT.md §12, 19 e 20/12/2026). Non c'è una sessione da aprire apposta: le decisioni si portano nelle sessioni che le toccano.
+
+- **Revisione del pezzo 12** («Documenti, scadenze e foto»): il regolamento di condominio come documento facoltativo con la riga «se c'è» (§10.2, §10.7); la scadenza «Comunicazione della registrazione all'amministratore» e il recapito dell'amministratore (§10.4, §10.7); il tipo di file della foto del contatore (§10.13). Lì si aggiorna anche la riga del pezzo in docs/PIANO.md.
+- **Revisione del pezzo 17** («La fine della locazione»): la foto facoltativa accanto alle letture d'uscita (§10.13).
+- **Architettura e controllo B del percorso 3:** l'[utenza del condominio](GLOSSARY.md) e la foto del contatore con «Dove si trova» (§10.13; DESIGN.md, «Utenza del condominio» e «La pagina di un'utenza»). La pagina del pacchetto del percorso 3 non le mostra ancora: aggiungerle prima del controllo B.
+- **Al collaboratore di ƎE**, quando l'utente lo sente (nessun messaggio parte da qui): i fatti di PRODUCT.md §10.10 del 19 e 20/12/2026.
+- **Dopo il pilota:** lo studio sugli amministratori (§5.9, §12 del 19/12/2026), insieme alle altre agenzie.
+
+---
+
 ## Proposte del collaboratore di ƎE: le decisioni
 
 Il 29/11/2026 sono fatte e chiuse le **quattro ricerche** della mappa [Proposte del collaboratore di ƎE del 28/11/2026](.scratch/proposte-collaboratore-28-novembre/map.md) (utenze e cambio fornitore, bollette al tabaccaio, visita e avvisi, deposito e investimenti): fatti, deduzioni e domande per i professionisti sono nei ticket e in docs/ricerca/. Ora sono sul fronte tutti i ticket di decisione; «Velocità con molti utenti» è chiuso il 30/11/2026; il prossimo passo del piano è il «Riepilogo del piano e conferma» (messaggio «Passo 8» qui sopra). Quando si vuole riprendere la mappa, messaggio per il primo ticket del fronte:

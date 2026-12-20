@@ -188,6 +188,10 @@ _Da evitare_: documenti pronti (oggi è la pagina «I dati per le tue utenze»),
 Il passaggio di un contratto di luce, gas o acqua a una nuova persona che lo intesta a sé, senza staccare il contatore; chiude il contratto di chi c'era prima. Il **subentro** è la riapertura di un contatore chiuso a nome di chi entra.
 _Da evitare_: allaccio, attivazione (è l'attivazione della casa in Connetto)
 
+**Utenza del condominio**:
+Un'utenza della casa intestata al condominio, come il gas della caldaia centrale o l'acqua con un solo contatore del palazzo: l'inquilino non la intesta e la paga con le spese condominiali; il conto lo fa l'amministratore. Può avere un contatore o un ripartitore nella casa, con il nome che gli dà l'amministratore.
+_Da evitare_: utenza centralizzata, utenza comune
+
 **Da guardare**:
 La parte dello spazio delle bollette con le email arrivate che non sono bollette, come pubblicità o mittenti sconosciuti: senza avviso, si cancellano da sole dopo un periodo se l'inquilino non le tiene.
 _Da evitare_: posta indesiderata, spam, cestino
