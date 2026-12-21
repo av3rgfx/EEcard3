@@ -134,6 +134,13 @@
       "when": 1797866645643,
       "tag": "0018_account_al_banco",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797886375801,
+      "tag": "0019_il_mese_e_la_notte",
+      "breakpoints": true
     }
   ]
 }

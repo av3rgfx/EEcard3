@@ -158,56 +158,62 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 4, sessione 4a «Il mese e la notte»
+## Costruzione: pezzo 4, sessione 4b «La tessera e il benvenuto»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese». L'utente ha deciso quattro proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md). La proposta della revisione, [#146](https://github.com/av3rgfx/EEcard3/pull/146), è **unita il 21/12/2026** su richiesta dell'utente. La 4a costruisce il canone del mese e il lavoro notturno. Poi:
-- **4b:** tessera e benvenuto; la sua proposta la unisci tu;
+**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: il giorno entro cui si paga, il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, NUMERO, **aspetta te**: va unita prima di aprire la 4b. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
 - **4c:** la casa a inizio mese; la sua proposta la unisci tu;
 - **4d:** il profilo;
 - **4e:** la fine del pezzo.
 
 **A cura dell'utente:**
-- aprire la sessione sull'ambiente «EECard3»;
+- guardare e unire la proposta della 4a (che cosa guardare è in STATUS.md, «Proposta»);
+- rispondere alla domanda della 4a: per attivare la casa devono servire anche canone, oneri e inizio dell'affitto? (STATUS.md, «Domanda per l'utente»);
+- aprire la sessione sull'ambiente «EECard3»; la proposta della 4b la unisci tu, perché tocca l'accesso già finito;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese», sessione 4a: il mese e la notte ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4).
+Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese», sessione 4b: la tessera e il benvenuto ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4).
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 4. Poi:
-- il ticket `.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md`: scheda 5, il commento con la risposta alla proposta 1, scelte dell'agente A, B, K, L e M;
-- in docs/storie-di-prova.md, «Pezzo 4»: la **storia 1, passo 5**, e le prove automatiche normali sul lavoro notturno e sulle misure;
-- in PRODUCT.md §10.2 (punto 1), §10.3, §13 e, in §12, la riga del 21/12/2026 «Benvenuto, tessera e casa a inizio mese»;
-- in ARCHITECTURE.md, «Dati e permessi» («Misure del pilota»), «Verifica operativa» («Lavori a orario», «Avvisi di guasto», «Unione delle proposte»), i [vincoli del percorso 3](ARCHITECTURE.md#cosa-chiede-il-percorso-3-alle-fondamenta-2122026-decisione-dellutente), voce 5, e gli «Esiti» delle sessioni 3a e 3b.
+- il ticket `.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md`: scheda 1, i commenti con le risposte alle proposte 2 e 3, scelte dell'agente E, H, I, J, M, N e O;
+- in docs/storie-di-prova.md, «Pezzo 4»: la **storia 1, passi 1–4 e 7**, la **storia 2, passo 5**, la **storia 3, passi 1 e 6**, e le prove automatiche normali sulla tessera e sul collegamento «manca un passo»;
+- in PRODUCT.md §10.2 (la voce «Tessera»), §10.5 («Adesione attiva»), §10.7 e, in §12, la riga del 21/12/2026 «Benvenuto, tessera e casa a inizio mese»;
+- in DESIGN.md, «Accesso, tessera e situazioni comuni», il telaio dei clienti in «Direzione del percorso 1» (cinque schede e barra laterale), «Dati limite e accessibilità» per la tessera;
+- in ARCHITECTURE.md, «Accesso», «Dati e permessi», «Verifica operativa» («Unione delle proposte»), e gli «Esiti» delle sessioni 1.4a, 3b, 3c e 4a.
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della revisione del pezzo 4 sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
-- Scegli la forma nel database del canone del mese, degli esiti del lavoro notturno e delle misure, con i vincoli unici che impediscono i doppioni, e che cosa succede alle locazioni già inserite senza il giorno della scadenza. Scrivi la scelta in ARCHITECTURE.md con il motivo.
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 4a sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
+- Se ho risposto sì alla domanda della 4a (canone, oneri e inizio dell'affitto servono per attivare la casa), comincia da lì, con una prova vista rossa. Se non ho risposto, rifammela.
+- Scegli la forma nel database della tessera, del benvenuto già visto e del collegamento «manca un passo», con i vincoli unici, e che cosa succede alle adesioni già firmate. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci, con le decisioni del 21/12:
-  - nella scheda della locazione «Si paga entro il giorno … del mese», dal contratto (proposta 1); una locazione senza quel giorno impedisce di attivare la casa, e «Da chiudere» e la scheda della casa dicono che cosa manca;
-  - il canone del mese (scelta A), con canone e oneri in righe separate e la scadenza dal giorno della locazione; il primo mese è il primo che scade dopo l'attivazione e dopo l'inizio dell'affitto;
-  - il lavoro notturno (scelta L): `npm run notte` con l'elenco dei compiti, ciascuno nella sua transazione e con il suo esito; un compito che fallisce non ferma gli altri; un blocco contro due giri insieme; il recupero di una notte saltata; `--oggi` per le prove; `cron.json` scritto ma acceso solo con la seconda accensione;
-  - le misure (scelta K): la tabella delle righe e il conteggio del mese dal giorno 10, con la cancellazione delle righe nella stessa transazione e un numero solo per mese; il comando per leggere i numeri. La riga alla prima apertura la scrivono le pagine, nella 4c;
-  - la pagina «salute», che dice solo sì o no;
-  - il giorno della scadenza in Via dei Tigli 14 nei dati dell'ambiente, e i canoni del mese nei dati grandi (scelta M).
+  - il **telaio dei clienti** (scelta E): le cinque schede in basso sul telefono (Casa, Ricevute, Tessera, Documenti, Profilo) e la barra laterale sul computer; Ricevute e Documenti dicono perché sono vuote e da quando si riempiono;
+  - la **tessera digitale** (scelta H): una per adesione, nata con l'adesione, anche per le adesioni già firmate; codice «EE-1234-56» con cifre casuali, unico, mai in fila né riusato; quella di una società è della società, la vede chi la rappresenta oggi e il codice non cambia con il rappresentante;
+  - la **scheda «Tessera»**: la tessera di rame disegnata dalla pagina, senza le immagini generate; fronte e retro, i dati ripetuti in testo sotto; chi ha due ruoli ne ha due;
+  - il **benvenuto** (scelta I): una volta per account, non per dispositivo; con il movimento ridotto solo una dissolvenza; poi, una volta, la riga «Metti Connetto sulla schermata Home»;
+  - **«Adesione attiva» con «manca un passo»** (scelta J): un collegamento con un codice casuale, senza nome né recapito nell'indirizzo, valido 30 giorni e fino al primo accesso riuscito; il codice d'accesso serve comunque e valgono tutti i limiti dell'accesso;
+  - il codice della tessera in **«Trova cliente o casa»**, con e senza trattini;
+  - le tessere in Via dei Tigli 14 nei dati dell'ambiente e nei dati grandi (scelta M).
 
-  Le pagine dei clienti non cambiano ancora: arrivano con la 4b e la 4c.
+  La casa a inizio mese, le righe per chi non vede la casa e la fine delle pagine provvisorie arrivano con la 4c; il profilo completo con la 4d.
 - Prove scritte prima e viste fallire, una per una:
-  - il lavoro notturno avviato due volte insieme, che apre un mese solo;
-  - una notte saltata, recuperata la notte dopo;
-  - un compito che fallisce e non ferma gli altri;
-  - il conteggio di febbraio il 10 marzo, con le righe cancellate nella stessa transazione, e l'11 marzo se il 10 il lavoro non gira; mai due numeri per lo stesso mese;
-  - il primo mese di una casa attivata a metà mese con l'affitto già in corso;
-  - una locazione senza il giorno della scadenza, con cui la casa non si attiva;
-  - la pagina «salute» dopo 36 ore senza lavoro notturno;
-  - le pagine nuove nella prova delle sette persone e nel controllo delle pagine senza guardiano, se ce ne sono.
-- Misura il tempo di un giro del lavoro notturno sui dati grandi, e la velocità delle pagine toccate. Se un tetto esistente cambia, dimmelo: alzarlo aspetta me.
-- Fai la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), e correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
+  - due tessere per la stessa adesione, e due adesioni con lo stesso codice: il database le rifiuta;
+  - la tessera della Glicini con lo stesso codice dopo il cambio di rappresentante, vista da Andrea e non più da Giulia;
+  - il benvenuto una volta sola, anche da un secondo dispositivo e con due aperture insieme;
+  - il collegamento «manca un passo» scaduto, già usato o inventato: apre l'accesso normale e non dice niente della persona;
+  - nell'indirizzo e nella pagina del collegamento nessun nome completo né recapito in chiaro, e nei registri niente codice;
+  - il codice di una tessera di un'altra agenzia, che l'operatore non trova;
+  - il codice scritto senza trattini, trovato;
+  - le pagine nuove nella prova delle sette persone e nel controllo delle pagine senza guardiano.
+- Storie nel browser per i passi di questa sessione, con axe, sul telefono e sul computer, in chiaro e in scuro, con la tastiera e con il movimento ridotto; prova i dati limite della tessera (nomi lunghi, società).
+- Misura la velocità delle pagine nuove e di quelle toccate. Se a una pagina che c'è serve una richiesta in più o un tetto più alto (la ricerca dell'operatore, scelta N), dimmelo: decide l'utente.
+- Fai `sentry-security-review`, perché si tocca l'accesso già finito, e la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`); correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano.
+- La proposta la unisco io: **niente unione automatica**; dimmi che cosa guardare prima di unirla.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 4b), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 4c), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

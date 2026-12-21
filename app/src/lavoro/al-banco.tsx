@@ -32,6 +32,8 @@ export type CasaAlBanco = {
   casa: string;
   // Attivata oggi: la carta resta fino a sera, con «attiva da oggi».
   attiva: boolean;
+  // Se la locazione ha il giorno entro cui si paga: senza, la casa non si attiva (sessione 4a).
+  conIlGiorno: boolean;
   perLaSocieta: { societaId: string; ragioneSociale: string; controllo: string } | null;
   stato: StatoDellIncarico;
 };
@@ -220,7 +222,17 @@ export function DaChiudere({
         <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">
           {casa.attiva
             ? `Qui è tutto fatto. ${casa.casa} è attiva da oggi.`
-            : `Qui è tutto fatto. Per attivare la casa ${cosaMancaPerAttivare(stato.firmatari)}.`}
+            : `Qui è tutto fatto. Per attivare la casa ${cosaMancaPerAttivare(stato.firmatari, casa.conIlGiorno)}.`}
+        </p>
+      )}
+      {/* Il giorno entro cui si paga non è una cosa da firmare: sta nella locazione, ma senza la casa non si attiva (4a). */}
+      {!casa.attiva && !casa.conIlGiorno && (
+        <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
+          Per attivare la casa serve anche il giorno entro cui si paga, dal contratto.{" "}
+          <Link to={`/lavoro/case/${casa.casaId}?foglio=locazione&campo=giorno`} className="font-forte underline underline-offset-4">
+            Scrivilo nella locazione
+          </Link>
+          .
         </p>
       )}
       {perLaSocieta ? (

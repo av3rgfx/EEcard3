@@ -1,6 +1,7 @@
 {
   "/": { "richieste": 0, "riferimentoMs": 3, "rimanda": true },
   "/entra": { "richieste": 0, "riferimentoMs": 4 },
+  "/salute": { "richieste": 1, "riferimentoMs": 4 },
   "/casa": { "richieste": 3, "riferimentoMs": 6, "cliente": true },
   "/lavoro": { "richieste": 5, "riferimentoMs": 12, "lavoro": true },
   "/lavoro/entra": { "richieste": 0, "riferimentoMs": 4 },

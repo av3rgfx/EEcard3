@@ -308,6 +308,7 @@ describe("la locazione in corso: importi e date", () => {
     durata: "4 anni",
     canone: "850",
     oneri: "60,00",
+    giornoDiScadenza: "5",
     [`regime-${MARTA}`]: "cedolare",
     [`regime-${PAOLO}`]: "ordinario",
     [`ingresso-${chiara}`]: "2027-02-01",
@@ -322,9 +323,9 @@ describe("la locazione in corso: importi e date", () => {
   });
 
   test("canone «850» e oneri «60,00» diventano i centesimi esatti; i vuoti restano da inserire", async () => {
-    expect(await salvaLocazione(prova.db, sara, casaId, campi())).toEqual({ esito: "salvata" });
+    expect(await salvaLocazione(prova.db, sara, casaId, campi())).toEqual({ esito: "salvata", attivata: false });
     const scheda = await schedaDellaCasa(prova.db, sara, casaId, OGGI);
-    expect(scheda?.locazione).toMatchObject({ dal: "2027-02-01", canone: 85000, oneri: 6000, durataMesi: 48, deposito: 170000 });
+    expect(scheda?.locazione).toMatchObject({ dal: "2027-02-01", canone: 85000, oneri: 6000, giornoDiScadenza: 5, durataMesi: 48, deposito: 170000 });
     expect(scheda?.proprietari.map((p) => p.regime)).toEqual(["cedolare", "ordinario"]);
     expect(scheda?.inquilini.map((p) => p.dal)).toEqual(["2027-02-01"]);
     expect(scheda?.mancanti).toEqual(["stipula", "registro", "registrazione", "istat"]);
@@ -406,7 +407,7 @@ describe("coda e «Aperti di recente»", () => {
   test("le case non ancora attive sono «Attivazioni da completare», con il primo proprietario e cosa manca", async () => {
     const voci = (await laCoda(prova.db, sara)).attivazioni;
     const pratello = voci.find((v) => v.indirizzo === "Via del Pratello 12, int. 2, Bologna");
-    expect(pratello).toMatchObject({ chi: "Marta Ferri", manca: "manca l'incarico di gestione" });
+    expect(pratello).toMatchObject({ chi: "Marta Ferri", manca: "mancano l'incarico di gestione e il giorno entro cui si paga" });
     expect(voci.some((v) => v.indirizzo.startsWith("Via dei Tigli 14, int. 3"))).toBe(false);
     expect((await laCoda(prova.db, paola)).attivazioni.some((v) => v.indirizzo.startsWith("Via del Pratello"))).toBe(false);
   });

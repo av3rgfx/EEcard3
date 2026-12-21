@@ -76,6 +76,9 @@ export const firmatariInJson = (casa: SQL, oggi: string) => sql`(
       limit 1) ad on true
   where x.casa_id = ${casa} and (x.al is null or x.al >= ${oggi}::date))`;
 
+// Se la casa ha il giorno entro cui si paga (funzione giorno_di_scadenza, migrazione 0019: la stessa dell'attivazione).
+export const conIlGiorno = (casa: SQL, oggi: string) => sql`(giorno_di_scadenza(${casa}, ${oggi}::date) is not null)`;
+
 export type RigaDellIncarico = {
   id: string;
   versione: number;
@@ -460,12 +463,15 @@ export type CasaDaChiudere = Indirizzo & {
   casaId: string;
   indirizzo: string;
   attiva: boolean;
+  // Se la locazione in corso ha il giorno entro cui si paga: senza, la casa non si attiva (sessione 4a).
+  conIlGiorno: boolean;
   perLaSocieta: PerLaSocieta | null;
   stato: StatoDellIncarico;
 };
 type RigaDaChiudere = Indirizzo & {
   casaId: string;
   attiva: boolean;
+  conIlGiorno: boolean;
   preferenza: Preferenza | null;
   perLaSocieta: PerLaSocieta | null;
   incarico: RigaDellIncarico | null;
@@ -474,7 +480,8 @@ type RigaDaChiudere = Indirizzo & {
 
 export const daChiudereInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno,
-      'comune', c.comune, 'attiva', c.attiva_dal is not distinct from ${oggi}::date, 'preferenza', c.consegna_preferita, 'perLaSocieta', d.societa,
+      'comune', c.comune, 'attiva', c.attiva_dal is not distinct from ${oggi}::date,
+      'conIlGiorno', ${conIlGiorno(sql`c.id`, oggi)}, 'preferenza', c.consegna_preferita, 'perLaSocieta', d.societa,
       'incarico', ${incaricoInJson(sql`c.id`)}, 'firmatari', ${firmatariInJson(sql`c.id`, oggi)})
     order by c.creata_il, c.id, d.societa_id nulls first), '[]')
   from (
@@ -501,6 +508,7 @@ export function caseDaChiudere(righe: RigaDaChiudere[]): CasaDaChiudere[] {
     comune: r.comune,
     indirizzo: indirizzoBreve(r),
     attiva: r.attiva,
+    conIlGiorno: r.conIlGiorno,
     perLaSocieta: r.perLaSocieta,
     stato: statoDellIncarico(r.incarico, r.firmatari, r.preferenza),
   }));

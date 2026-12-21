@@ -150,6 +150,18 @@ describe("dati grandi inventati", () => {
     expect(dati.fatti.filter((f) => f.tipo === "dove-si-paga-consegnato")).toHaveLength(dati.doveSiPaga.length);
   });
 
+  // Sessione 4a (scelta M del pezzo 4): ogni locazione ha canone, oneri e giorno entro cui si paga.
+  test("ogni locazione ha canone, oneri e giorno entro cui si paga, con chi non ha oneri e chi paga a fine mese", () => {
+    for (const l of dati.locazioni) {
+      expect(l.canone).toBeGreaterThan(0);
+      expect(l.oneri).toBeGreaterThanOrEqual(0);
+      expect(l.giornoDiScadenza).toBeGreaterThanOrEqual(1);
+      expect(l.giornoDiScadenza).toBeLessThanOrEqual(31);
+    }
+    expect(dati.locazioni.some((l) => l.oneri === 0)).toBe(true);
+    expect(dati.locazioni.some((l) => l.giornoDiScadenza === 31)).toBe(true);
+  });
+
   test("solo recapiti inventati", () => {
     expect(dati.account).toHaveLength(dati.persone.length - dati.creazioni.length);
     for (const a of dati.account) {
@@ -219,6 +231,30 @@ describe("dati grandi nel database", () => {
     // Nessuna casa da attivare è già pronta per il database (sessione 3b).
     const pronte = await prova.pool.query<{ n: string }>("select count(*) as n from casa where attiva_dal is null and casa_pronta(id, current_date)");
     expect(pronte.rows[0]?.n).toBe("0");
+    // Sessione 4a: circa 60 mesi per ognuna delle 2.000 case, meno i mesi vuoti fra due affitti; tutti e soli i mesi
+    // dovuti, con i numeri dei mesi fino a novembre (il 15 dicembre) e le righe di dicembre ancora da contare.
+    const mesi = await prova.pool.query<{ canoni: number; dicembre: number; righe: number; oneri: number; viste: number; numeri: number; visti: number; giri: number; ultimo: string }>(
+      `select (select count(*)::int from canone_del_mese) as canoni,
+              (select count(*)::int from canone_del_mese where mese = '2026-12-01') as dicembre,
+              (select count(*)::int from riga_del_canone where voce = 'canone') as righe,
+              (select count(*)::int from riga_del_canone where voce = 'oneri') as oneri,
+              (select count(*)::int from stato_visto where mese = '2026-12-01') as viste,
+              (select count(*)::int from stato_visto) as visti,
+              (select count(*)::int from numero_del_mese) as numeri,
+              (select max(mese)::text from numero_del_mese) as ultimo,
+              (select count(*)::int from giro_della_notte) as giri`,
+    );
+    const m = mesi.rows[0];
+    expect(m?.canoni).toBeGreaterThan(105_000);
+    expect(m?.canoni).toBeLessThan(120_000);
+    expect(m?.dicembre).toBeGreaterThan(1_800);
+    expect(m?.righe).toBe(m?.canoni);
+    expect(m?.oneri).toBeLessThan(m?.righe ?? 0);
+    expect(m?.viste).toBeGreaterThan(1_500);
+    expect(m?.visti).toBe(m?.viste);
+    expect(m?.ultimo).toBe("2026-11-01");
+    expect(m?.numeri).toBeGreaterThanOrEqual(59);
+    expect(m?.giri).toBeGreaterThan(1_800);
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
   }, 60_000);

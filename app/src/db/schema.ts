@@ -272,6 +272,10 @@ export const locazione = pgTable(
     durataMesi: integer("durata_mesi"),
     canone: integer("canone"),
     oneri: integer("oneri"),
+    // «Si paga entro il giorno … del mese», copiato dal contratto (decisione dell'utente del 21/12/2026; sessione 4a).
+    // Vuoto è «da inserire»: senza, la casa non si attiva (funzione casa_pronta, migrazione 0019) e nessun mese si apre.
+    // Nei mesi più corti vale l'ultimo giorno: 31 vuol dire «entro la fine del mese».
+    giornoDiScadenza: integer("giorno_di_scadenza"),
     registro: text("registro", { enum: ["annuale", "intera-durata"] }),
     registrazione: text("registrazione"),
     // La clausola ISTAT: 0 senza clausola, altrimenti la misura in percento (75, 100).
@@ -293,6 +297,7 @@ export const locazione = pgTable(
     uniqueIndex("locazione_una_senza_decorrenza").on(t.casaId).where(sql`${t.dal} is null`),
     check("locazione_tipo_di_contratto", sql`${t.tipoDiContratto} in ('4+4', '3+2', 'transitorio', 'studenti')`),
     check("locazione_importi", sql`${t.canone} > 0 and ${t.oneri} >= 0 and ${t.deposito} >= 0 and ${t.assicurazione} > 0`),
+    check("locazione_giorno_di_scadenza", sql`${t.giornoDiScadenza} between 1 and 31`),
     check("locazione_durata", sql`${t.durataMesi} between 1 and 600`),
     check("locazione_registro", sql`${t.registro} in ('annuale', 'intera-durata')`),
     check("locazione_istat", sql`${t.istat} between 0 and 100`),
@@ -590,6 +595,139 @@ export const doveSiPaga = pgTable(
     uniqueIndex("dove_si_paga_uno_per_inquilino_e_versione").on(t.inquilinoId, t.incaricoId),
     index("dove_si_paga_incarico_id_indice").on(t.incaricoId, t.agenziaId),
     indice("dove_si_paga", t.daLavoroId),
+  ],
+);
+
+// --- Il mese e la notte (pezzo 4, sessione 4a; ARCHITECTURE.md, «Esiti della sessione 4a»; scelte dell'agente A, K e L del
+// ticket .scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md).
+
+// Il canone del mese (GLOSSARY.md): uno per locazione e per mese, con la scadenza presa dal giorno della locazione. Lo apre
+// il lavoro notturno il primo giorno del mese; l'indice unico impedisce il doppione anche se due giri scrivessero insieme.
+// «mese» è il primo giorno del mese. Non cambia e non si cancella (trigger canone_del_mese_conservata, migrazione 0019).
+export const canoneDelMese = pgTable(
+  "canone_del_mese",
+  {
+    id: id(),
+    locazioneId: uuid("locazione_id")
+      .notNull()
+      .references(() => locazione.id),
+    mese: date("mese", { mode: "string" }).notNull(),
+    scadenza: date("scadenza", { mode: "string" }).notNull(),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [
+    uniqueIndex("canone_del_mese_uno_per_locazione_e_mese").on(t.locazioneId, t.mese),
+    // Tutti i canoni di un mese, per il conteggio delle misure.
+    index("canone_del_mese_mese_indice").on(t.mese),
+    check("canone_del_mese_primo_giorno", sql`extract(day from ${t.mese}) = 1`),
+    check("canone_del_mese_scadenza_nel_mese", sql`${t.scadenza} >= ${t.mese} and ${t.scadenza} < ${t.mese} + interval '1 month'`),
+  ],
+);
+
+// Le righe del canone del mese: canone e oneri separati, in centesimi. Ciascuna voce una volta sola; una voce a zero non ha
+// riga. Le somme una tantum (registro, assicurazione) saranno voci in più, con il pezzo che le costruisce.
+export const rigaDelCanone = pgTable(
+  "riga_del_canone",
+  {
+    id: id(),
+    canoneDelMeseId: uuid("canone_del_mese_id")
+      .notNull()
+      .references(() => canoneDelMese.id),
+    voce: text("voce", { enum: ["canone", "oneri"] }).notNull(),
+    importo: integer("importo").notNull(),
+  },
+  (t) => [
+    uniqueIndex("riga_del_canone_una_per_voce").on(t.canoneDelMeseId, t.voce),
+    check("riga_del_canone_voce", sql`${t.voce} in ('canone', 'oneri')`),
+    check("riga_del_canone_importo", sql`${t.importo} > 0`),
+  ],
+);
+
+// Un giro del lavoro notturno, con l'esito di ogni compito. «finito_il» vuoto: il giro si è fermato a metà, e per la pagina
+// «salute» non ha girato. Il nome del compito è testo libero: un compito nuovo non chiede una migrazione (vincolo 5 del
+// percorso 3). Solo conteggi, mai nomi né messaggi d'errore (ARCHITECTURE.md, «Registri»).
+export const giroDellaNotte = pgTable(
+  "giro_della_notte",
+  {
+    id: id(),
+    // Il giorno per cui il giro ha guardato cosa è dovuto; nelle prove lo dice «--oggi».
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    iniziatoIl: creatoIl("iniziato_il"),
+    finitoIl: timestamp("finito_il", { withTimezone: true }),
+  },
+  (t) => [index("giro_della_notte_finito_il_indice").on(t.finitoIl)],
+);
+export const ESITI_DEL_COMPITO = ["fatto", "niente-da-fare", "errore"] as const;
+export const esitoDelCompito = pgTable(
+  "esito_del_compito",
+  {
+    id: id(),
+    giroId: uuid("giro_id")
+      .notNull()
+      .references(() => giroDellaNotte.id),
+    compito: text("compito").notNull(),
+    esito: text("esito", { enum: ESITI_DEL_COMPITO }).notNull(),
+    // Quante cose ha fatto (canoni aperti, mesi contati) e quante ne ha dovute lasciare perché manca un dato.
+    quante: integer("quante").notNull().default(0),
+    lasciate: integer("lasciate").notNull().default(0),
+    il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    uniqueIndex("esito_del_compito_uno_per_giro").on(t.giroId, t.compito),
+    check("esito_del_compito_esito", sql`${t.esito} in ('fatto', 'niente-da-fare', 'errore')`),
+  ],
+);
+
+// Le misure del pilota (PRODUCT.md §13; scelta K). Una riga dice che chi possiede la casa, persona o società, ha visto lo
+// stato del canone quel mese: una sola per casa, mese e proprietario, scritta alla prima apertura (dalla sessione 4c).
+// Dura al massimo fino al giorno 10 del mese dopo: il lavoro notturno scrive il numero e cancella le righe insieme.
+export const statoVisto = pgTable(
+  "stato_visto",
+  {
+    id: id(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    casaId: uuid("casa_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    mese: date("mese", { mode: "string" }).notNull(),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+  },
+  (t) => [
+    diUnaPersonaODiUnaSocieta("stato_visto_da_una_persona_o_da_una_societa", t),
+    foreignKey({ name: "stato_visto_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    foreignKey({
+      name: "stato_visto_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "stato_visto_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    uniqueIndex("stato_visto_una_volta_dalla_persona").on(t.mese, t.casaId, t.personaId).where(sql`${t.personaId} is not null`),
+    uniqueIndex("stato_visto_una_volta_dalla_societa").on(t.mese, t.casaId, t.societaId).where(sql`${t.societaId} is not null`),
+    index("stato_visto_casa_id_indice").on(t.casaId, t.agenziaId),
+    index("stato_visto_persona_id_indice").on(t.personaId, t.agenziaId),
+    index("stato_visto_societa_id_indice").on(t.societaId, t.agenziaId),
+    check("stato_visto_giorno_del_mese", sql`extract(day from ${t.mese}) = 1 and ${t.giorno} >= ${t.mese} and ${t.giorno} < ${t.mese} + interval '1 month'`),
+  ],
+);
+
+// Quello che resta del mese: quanti proprietari hanno visto lo stato del canone, su quanti avevano una casa attiva con un
+// canone del mese. Il mese è la chiave: due numeri per lo stesso mese non possono esistere, e il numero scritto non cambia
+// più (trigger numero_del_mese_conservata), perché le righe da cui veniva non ci sono più. Mai per operatore.
+export const numeroDelMese = pgTable(
+  "numero_del_mese",
+  {
+    mese: date("mese", { mode: "string" }).primaryKey(),
+    hannoVisto: integer("hanno_visto").notNull(),
+    proprietari: integer("proprietari").notNull(),
+    contatoIl: creatoIl("contato_il"),
+  },
+  (t) => [
+    check("numero_del_mese_primo_giorno", sql`extract(day from ${t.mese}) = 1`),
+    check("numero_del_mese_conteggi", sql`${t.hannoVisto} between 0 and ${t.proprietari}`),
   ],
 );
 

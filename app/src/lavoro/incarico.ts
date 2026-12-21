@@ -132,15 +132,21 @@ export function inElenco(nomi: readonly string[]): string {
 // nell'ordine dei proprietari.
 export const adesioneDellaProprieta = (firmatari: readonly Firmatario[]) => firmatari.find((f) => f.adesione) ?? null;
 
-// Cosa manca per attivare la casa (coda e «Da chiudere»; scelta K, sessione 3b): l'incarico intero finché nessuno ha
-// firmato, poi le firme che mancano; e l'adesione della proprietà, se nessuno l'ha ancora. Una casa senza proprietari
-// aspetta prima di tutto incarico e adesione.
-export function cosaMancaPerAttivare(firmatari: readonly Firmatario[]): string {
+// Cosa manca per attivare la casa (coda, «Da chiudere» e scheda; scelta K, sessione 3b): l'incarico intero finché nessuno
+// ha firmato, poi le firme che mancano; l'adesione della proprietà, se nessuno l'ha ancora; e, dalla sessione 4a, il giorno
+// entro cui si paga, dalla locazione in corso. Una casa senza proprietari aspetta prima di tutto incarico e adesione.
+export function cosaMancaPerAttivare(firmatari: readonly Firmatario[], conIlGiorno: boolean): string {
   const mancano = chiNonHaFirmato({ firmatari: [...firmatari] });
-  const adesione = adesioneDellaProprieta(firmatari) !== null;
-  if (firmatari.length === 0 || mancano.length === firmatari.length) return adesione ? "manca l'incarico di gestione" : "mancano incarico e adesione";
-  if (mancano.length > 0) return adesione ? `manca la firma di ${inElenco(mancano)}` : `mancano la firma di ${inElenco(mancano)} e l'adesione della proprietà`;
-  return "manca l'adesione della proprietà";
+  const nessunaFirma = mancano.length === firmatari.length;
+  const cose = [
+    ...(nessunaFirma ? ["l'incarico di gestione"] : mancano.length > 0 ? [`la firma di ${inElenco(mancano)}`] : []),
+    ...(adesioneDellaProprieta(firmatari) ? [] : ["l'adesione della proprietà"]),
+    ...(conIlGiorno ? [] : ["il giorno entro cui si paga"]),
+  ];
+  // La casa appena creata, la riga più frequente della coda: breve.
+  if (nessunaFirma && !adesioneDellaProprieta(firmatari)) return conIlGiorno ? "mancano incarico e adesione" : "mancano incarico, adesione e giorno entro cui si paga";
+  if (cose.length === 0) return "non manca niente";
+  return `${cose.length === 1 ? "manca" : "mancano"} ${inElenco(cose)}`;
 }
 
 // Cosa manca all'incarico perché «Dove si paga» si stampi (sessione 3c; proposta 3 del pezzo 3): la versione in vigore

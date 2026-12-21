@@ -89,6 +89,8 @@ describe("velocità delle pagine sui dati grandi", () => {
   });
 
   test.each(Object.entries(TETTI))("%s resta nei suoi tetti", async (percorso, tetto) => {
+    // I dati grandi si fermano al giorno delle storie: la pagina «salute» dice sì solo con un giro finito da poco (4a).
+    if (percorso === "/salute") await pool.query("insert into giro_della_notte (giorno, finito_il) values (current_date, now())");
     let cookie = "";
     if (tetto.cliente) cookie = await cookieDiUnCliente();
     if (tetto.lavoro) cookie = await cookieDiLavoro();

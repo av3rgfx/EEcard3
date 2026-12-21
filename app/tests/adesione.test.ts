@@ -4,7 +4,7 @@ import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI } from "../prova/via-dei-tigli"
 import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { consegnaInformativa, firmaAdesione, foglioDellAdesione } from "../src/lavoro/adesione.server";
-import { aggiungiAllaCasa } from "../src/lavoro/case.server";
+import { aggiungiAllaCasa, salvaLocazione, schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { firmaIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
@@ -47,6 +47,10 @@ const ID_RAPPR_GIULIA = "00000000-0000-4000-8000-000000000731";
 const ID_RAPPR_ANDREA = "00000000-0000-4000-8000-000000000732";
 const ID_RAPPR_GIULIA_MIMOSE = "00000000-0000-4000-8000-000000000733";
 const CASE_DELLA_PROVA = [ID_PRATELLO, ID_PRATELLO_16, ID_PRATELLO_18, ID_PRATELLO_20, ID_GLICINI_8, ID_MIMOSE_2, ID_SAVENA_5, ID_BELLE_ARTI_3, ID_CASTIGLIONE_7];
+// Le case delle prove sul giorno entro cui si paga (sessione 4a), che nascono senza.
+const ID_SAN_FELICE_9 = "00000000-0000-4000-8000-000000000761";
+const ID_SAN_FELICE_11 = "00000000-0000-4000-8000-000000000762";
+const ID_SAN_FELICE_13 = "00000000-0000-4000-8000-000000000763";
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
 let sara: Operatore;
@@ -186,7 +190,10 @@ beforeAll(async () => {
        ('${ID_LONTANA_1}', '${ID_ESTERNA}', null, '${ID_ALTRA_AGENZIA}', '2027-01-18', 'cedolare', now());
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values
        ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
-       ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '2027-01-18', 'societa');`,
+       ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+     -- La locazione con il giorno entro cui si paga: dalla sessione 4a serve per attivare la casa.
+     insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
+       select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where id in (${CASE_DELLA_PROVA.map((id) => `'${id}'`).join(", ")});`,
   );
   sara = await operatore(ID_SARA);
   paola = await operatore(ID_PAOLA);
@@ -472,6 +479,79 @@ describe("«Adesione attiva» al finto servizio (scelta I; PRODUCT.md §10.5)", 
     const prima = messaggiFinti().length;
     expect(await aderisce(ID_CASTIGLIONE_9, ID_RITA)).toEqual({ esito: "firmata", attivata: false, avviso: "accesso-fermo" });
     expect(messaggiFinti()).toHaveLength(prima);
+  });
+});
+
+describe("senza il giorno entro cui si paga la casa non si attiva (pezzo 4, sessione 4a; decisione dell'utente del 21/12/2026)", () => {
+  const MANCA_IL_GIORNO = "manca il giorno entro cui si paga";
+  const nellaCoda = async (casaId: string) => (await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === casaId)?.manca;
+  const alBancoDiMarta = async (casaId: string) => (await schedaDiAccesso(prova.db, sara, ID_MARTA, { oggi: OGGI }))?.alBanco.find((c) => c.casaId === casaId);
+  const LOCAZIONE = { decorrenza: "01/02/2027", canone: "850", oneri: "60" };
+  beforeAll(async () => {
+    await prova.pool.query(
+      `insert into casa (id, agenzia_id, via, civico, comune) values
+         ('${ID_SAN_FELICE_9}', '${ID_AGENZIA}', 'Via San Felice', '9', 'Bologna'),
+         ('${ID_SAN_FELICE_11}', '${ID_AGENZIA}', 'Via San Felice', '11', 'Bologna'),
+         ('${ID_SAN_FELICE_13}', '${ID_AGENZIA}', 'Via San Felice', '13', 'Bologna');
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale)
+         select id, '${ID_MARTA}', agenzia_id, '2027-01-18', 'cedolare' from casa where via = 'Via San Felice';
+       insert into locazione (casa_id, agenzia_id, dal, canone, oneri) values ('${ID_SAN_FELICE_9}', '${ID_AGENZIA}', '2027-02-01', 85000, 6000)`,
+    );
+  });
+
+  test("Marta firma tutto, ma la locazione non ha il giorno: la casa resta ferma, e coda, «Da chiudere» e scheda dicono che cosa manca", async () => {
+    expect(await nellaCoda(ID_SAN_FELICE_9)).toBe("mancano l'incarico di gestione e il giorno entro cui si paga");
+    expect(await salvaIncarico(prova.db, sara, ID_SAN_FELICE_9, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
+    expect(await firmaIncarico(prova.db, sara, ID_SAN_FELICE_9, await firma(ID_SAN_FELICE_9, { personaId: ID_MARTA }), OGGI)).toEqual({
+      esito: "firmato",
+      nuove: 1,
+      attivata: false,
+    });
+    expect(await attivaDal(ID_SAN_FELICE_9)).toBeNull();
+    expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_SAN_FELICE_9}'`)).toBe("casa_attivata_con_firme_e_adesione");
+    expect(await nellaCoda(ID_SAN_FELICE_9)).toBe(MANCA_IL_GIORNO);
+    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: false, conIlGiorno: false });
+    expect((await schedaDellaCasa(prova.db, sara, ID_SAN_FELICE_9, OGGI))?.locazione?.giornoDiScadenza).toBeNull();
+  });
+
+  test("un giorno che non è del mese non si salva, e il modulo lo dice", async () => {
+    for (const giorno of ["0", "32", "cinque", "5/2"]) {
+      expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: giorno }, OGGI), giorno).toEqual({
+        esito: "errori",
+        errori: { giornoDiScadenza: "non-valido" },
+      });
+    }
+    expect(await rifiutata(`update locazione set giorno_di_scadenza = 32 where casa_id = '${ID_SAN_FELICE_9}'`)).toBe("locazione_giorno_di_scadenza");
+  });
+
+  test("scritto il giorno, che era l'ultima cosa, la casa si attiva nella stessa transazione, una volta sola", async () => {
+    // Salvata senza il giorno, resta ferma.
+    expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, canone: "900" }, OGGI)).toEqual({ esito: "salvata", attivata: false });
+    expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: " 5 " }, OGGI)).toEqual({ esito: "salvata", attivata: true });
+    expect(await attivaDal(ID_SAN_FELICE_9)).toBe(OGGI);
+    expect((await schedaDellaCasa(prova.db, sara, ID_SAN_FELICE_9, OGGI))?.locazione?.giornoDiScadenza).toBe(5);
+    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: true, conIlGiorno: true });
+    expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_SAN_FELICE_9}'`)).toBe(1);
+    expect(await conta("fatto", `tipo = 'locazione-salvata' and locazione_id = (select id from locazione where casa_id = '${ID_SAN_FELICE_9}')`)).toBe(2);
+    expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: "7" }, OGGI)).toEqual({ esito: "casa-attiva" });
+  });
+
+  test("una casa senza nessuna locazione non si attiva: il giorno non c'è", async () => {
+    expect(await salvaIncarico(prova.db, sara, ID_SAN_FELICE_11, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
+    expect(await firmaIncarico(prova.db, sara, ID_SAN_FELICE_11, await firma(ID_SAN_FELICE_11, { personaId: ID_MARTA }), OGGI)).toMatchObject({ attivata: false });
+    expect(await nellaCoda(ID_SAN_FELICE_11)).toBe(MANCA_IL_GIORNO);
+  });
+
+  test("l'ultima firma e il giorno salvati nello stesso istante attivano la casa una volta", async () => {
+    expect(await salvaIncarico(prova.db, sara, ID_SAN_FELICE_13, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
+    const diMarta = await firma(ID_SAN_FELICE_13, { personaId: ID_MARTA });
+    const [firmata, salvata] = await Promise.all([
+      firmaIncarico(prova.db, sara, ID_SAN_FELICE_13, diMarta, OGGI),
+      salvaLocazione(prova.db, sara, ID_SAN_FELICE_13, { ...LOCAZIONE, giornoDiScadenza: "5" }, OGGI),
+    ]);
+    expect([firmata, salvata].filter((e) => "attivata" in e && e.attivata)).toHaveLength(1);
+    expect(await attivaDal(ID_SAN_FELICE_13)).toBe(OGGI);
+    expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_SAN_FELICE_13}'`)).toBe(1);
   });
 });
 

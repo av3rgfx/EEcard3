@@ -177,6 +177,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       casaId: c.casaId,
       casa: `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}`,
       attiva: c.attiva,
+      conIlGiorno: c.conIlGiorno,
       perLaSocieta: c.perLaSocieta
         ? {
             societaId: c.perLaSocieta.societaId,
@@ -199,7 +200,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       attiva ||
       (mancano.length > 0
         ? ` Per l'incarico manca la firma di ${inElenco(mancano)}.`
-        : ` L'incarico è firmato da tutti. Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari)}.`)
+        : ` L'incarico è firmato da tutti. Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari, casaDelFatto.conIlGiorno)}.`)
     }`;
   }
   // «Adesione attiva» (scelta I): partita al recapito verificato, oppure con l'account (sessione 3c).
@@ -215,7 +216,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if ((fatto === "adesione-firmata" || fatto === "adesione-gia-firmata") && casaDelFatto) {
     const di = casaDelFatto.perLaSocieta?.ragioneSociale ?? `${scheda.nome} ${scheda.cognome}`;
     const segnata = fatto === "adesione-gia-firmata" ? `Era già segnata: adesione di ${di} firmata.` : `Adesione di ${di} firmata.`;
-    const resto = attiva || ` Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari)}.`;
+    const resto = attiva || ` Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari, casaDelFatto.conIlGiorno)}.`;
     conferma = `${segnata}${resto}${avvisoDellAdesione(q.get("avviso"))}`;
   }
   // L'inquilino al banco (sessione 3c): «Dove si paga» e l'adesione gratuita.

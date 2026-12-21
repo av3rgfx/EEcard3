@@ -26,8 +26,8 @@ describe("ogni pagina passa dal guardiano", () => {
     }
   });
 
-  test("solo l'accesso, la pagina iniziale e quella dei codici della prova sono aperte", () => {
-    expect(Object.keys(PAGINE_APERTE).sort()).toEqual(["/", "/entra", "/lavoro/entra", "/prova/codici"]);
+  test("solo l'accesso, la pagina iniziale, «salute» e quella dei codici della prova sono aperte", () => {
+    expect(Object.keys(PAGINE_APERTE).sort()).toEqual(["/", "/entra", "/lavoro/entra", "/prova/codici", "/salute"]);
   });
 });
 

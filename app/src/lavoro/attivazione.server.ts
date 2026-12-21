@@ -37,9 +37,11 @@ export async function bloccaLaCasa(tx: Transazione, operatore: Operatore, casaId
   return casa.attiva ? "attiva" : "da-attivare";
 }
 
-// Attiva la casa da oggi se è pronta (funzione casa_pronta, migrazione 0017: l'incarico in vigore firmato da tutti i
-// proprietari di oggi, anche per delega o dal rappresentante, e l'adesione di almeno uno), con il fatto «Casa attivata»
-// nel quaderno, in un'istruzione sola. Va chiamata dopo bloccaLaCasa, nella stessa transazione. Dice se l'ha attivata.
+// Attiva la casa da oggi se è pronta (funzione casa_pronta, migrazioni 0017 e 0019: l'incarico in vigore firmato da tutti
+// i proprietari di oggi, anche per delega o dal rappresentante, l'adesione di almeno uno e, dalla sessione 4a, il giorno
+// entro cui si paga nella locazione in corso), con il fatto «Casa attivata» nel quaderno, in un'istruzione sola. La
+// chiamano l'ultima firma, l'adesione e il salvataggio della locazione: chi porta l'ultima cosa che manca. Va chiamata
+// dopo bloccaLaCasa, nella stessa transazione. Dice se l'ha attivata.
 export async function attivaSeCompleta(tx: Transazione, operatore: Operatore, casaId: string, oggi: string): Promise<boolean> {
   const fatta = await tx.execute(sql`
     with attivata as (

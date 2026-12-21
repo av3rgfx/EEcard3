@@ -16,7 +16,7 @@ import {
 // (build-prova). L'orologio è quello vero: giovedì 21 gennaio, lunedì 25 e venerdì 29 gennaio 2027 diventano oggi.
 // All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, non ancora attiva, di
 // Marta Ferri e Paolo Gentile, con Chiara Monti inquilina (senza account) e la locazione dal 1° febbraio 2027, 850 €
-// più 60 € di oneri, come alla fine della storia 1 del pezzo 2.
+// più 60 € di oneri, entro il giorno 5, come alla fine della storia 1 del pezzo 2.
 // Marta e Paolo hanno l'account, l'adesione da proprietari e l'informativa di Via dei Tigli 14 (dati dell'ambiente,
 // 1° marzo 2016); per questa storia Marta ha la forma femminile e Paolo la maschile, tolte alla fine.
 const MARTA = "marta.ferri@esempio.it";
@@ -87,7 +87,7 @@ async function preparaIlPratello() {
     );
     await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti')", [ID_CHIARA, agenzia]);
     await db.query(
-      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri) values ($1, $2, $3, '2027-02-01', '4+4', 85000, 6000)",
+      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, '2027-02-01', '4+4', 85000, 6000, 5)",
       [ID_LOCAZIONE, ID_CASA, agenzia],
     );
     await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [

@@ -5,7 +5,7 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { cosaMancaPerAttivare, type Firmatario } from "./incarico.ts";
-import { firmatariInJson } from "./incarico.server.ts";
+import { conIlGiorno, firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 
 // La coda dello spazio di lavoro (DESIGN.md, «Spazio dell'operatore», «Lavoro in coda»; scelta dell'agente H del pezzo 2):
@@ -13,7 +13,7 @@ import { parteDellAgenzia } from "./persone.server.ts";
 // solo case, persone e fatti dell'agenzia dell'operatore (la regola del guardiano «stessaAgenzia», scritta dentro).
 // - «voci in coda»: tutte le voci, anche oltre quelle mostrate. Dal pezzo 2 ci sono solo le «Attivazioni da completare»:
 //   le case non ancora attive, dalla più vecchia, con il primo proprietario aggiunto e cosa manca (incarico, firme,
-//   adesione della proprietà: cosaMancaPerAttivare, sessione 3b). Una casa esce dalla coda quando si attiva.
+//   adesione della proprietà, giorno entro cui si paga: cosaMancaPerAttivare). Una casa esce dalla coda quando si attiva.
 // - «registrato oggi»: i fatti di oggi (ora di Roma) che gli operatori dell'agenzia hanno scritto nel quaderno, solo
 //   nelle voci che la tabella dà all'operatore (decisione dell'utente del 20/12/2026). Dal pezzo 5 ci entrano da sé
 //   incassi e consegne. Dalla sessione 2-bis a anche i fatti dei dati delle società, nella voce che fino alla 2-bis c
@@ -118,7 +118,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
   const [riga] = (
     await db.execute<{
       voci: number;
-      attivazioni: (Indirizzo & { id: string; chi: string | null; firmatari: Firmatario[] })[];
+      attivazioni: (Indirizzo & { id: string; chi: string | null; firmatari: Firmatario[]; con_il_giorno: boolean })[];
       registrato: number;
       registrati: RigaDelFatto[];
     }>(sql`
@@ -143,7 +143,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           select c.id, c.via, c.civico, c.interno, c.comune, c.creata_il,
             (select parte.chi from proprieta x cross join lateral ${parteDellAgenzia("x", agenzia)} parte
              where x.casa_id = c.id and x.al is null order by x.creato_il, x.id limit 1) as chi,
-            ${firmatariInJson(sql`c.id`, oggi)} as firmatari
+            ${firmatariInJson(sql`c.id`, oggi)} as firmatari, ${conIlGiorno(sql`c.id`, oggi)} as con_il_giorno
           from casa c
           where c.agenzia_id = ${agenzia} and c.attiva_dal is null
           order by c.creata_il, c.id
@@ -157,7 +157,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
   return {
     vociInCoda: riga.voci,
     registratoOggi: riga.registrato,
-    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari) })),
+    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari, a.con_il_giorno) })),
     registrati,
     altriRegistrati: riga.registrato - registrati.length,
   };

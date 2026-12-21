@@ -15,6 +15,7 @@ import {
   persona,
   proprieta,
 } from "../src/db/schema.ts";
+import { canoniDelMese } from "../src/notte/canoni.server.ts";
 
 // Dati inventati dell'ambiente di prova (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova»):
 // Via dei Tigli 14 e una persona per ogni tipo, sempre uguali. Accanto ai dati di ciascuna persona il suo carattere
@@ -233,7 +234,16 @@ export async function caricaViaDeiTigli(db: Database) {
     );
     await tx.insert(locazione).values([
       { id: ID_LOCAZIONE_FINITA, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
-      { id: ID_LOCAZIONE_IN_CORSO, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2024-02-01" },
+      {
+        id: ID_LOCAZIONE_IN_CORSO,
+        casaId: ID_TIGLI,
+        agenziaId: ID_AGENZIA,
+        dal: "2024-02-01",
+        canone: 118_000,
+        oneri: 9_500,
+        // Dal contratto (sessione 4a, scelta dell'agente M): il canone di Via dei Tigli 14 scade il 5 del mese.
+        giornoDiScadenza: 5,
+      },
     ]);
     const inquilini = await tx
       .insert(inquilino)
@@ -271,5 +281,8 @@ export async function caricaViaDeiTigli(db: Database) {
     await tx.insert(informativa).values(
       aderenti.map(([tipo, , giorno]) => ({ personaId: idDi(tipo), agenziaId: ID_AGENZIA, giorno, daLavoroId: idDi("operatore") })),
     );
+    // I canoni dal primo mese della locazione a dicembre 2026, aperti dal compito vero del lavoro notturno (sessione 4a,
+    // scelta dell'agente M): il primo giro nell'ambiente trova solo ciò che è dovuto dopo.
+    await canoniDelMese.fai(tx, OGGI);
   });
 }

@@ -193,6 +193,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     ["/lavoro/non-esiste", [NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT]],
     [`/lavoro/case/${ID_TIGLI}/altro`, [NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT]],
   ],
+  // Sì o no a chiunque, senza chiedere chi è (sessione 4a): cosa dice lo prova «la pagina «salute»» qui sotto.
+  "/salute": [["/salute", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
   "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
 };
 
@@ -630,6 +632,27 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       expect(esito, modulo.intento).toBe(atteso);
     }
     expect(await adesioni()).toEqual(prima);
+  });
+
+  // La pagina «salute» (sessione 4a): per tutti la stessa risposta, solo sì o no, senza dire che cosa non va.
+  test("la pagina «salute» dice solo sì o no: no (503) dopo 36 ore senza lavoro notturno, sì (200) dopo un giro", async () => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/salute")?.file ?? "")?.loader;
+    if (!loader) throw new Error("manca la pagina «salute»");
+    const risposte = async () => {
+      const viste = [];
+      for (const chi of CHI) {
+        const { dati } = await esitoDi(() => loader({ request: richiesta("/salute", chi), params: {}, context: {} }));
+        const { data, init } = dati as { data: unknown; init: { status: number; headers: Record<string, string> } };
+        viste.push(JSON.stringify([data, init.status, init.headers]));
+      }
+      return [...new Set(viste)];
+    };
+    const no = JSON.stringify([{ si: false }, 503, { "Cache-Control": "no-store" }]);
+    const si = JSON.stringify([{ si: true }, 200, { "Cache-Control": "no-store" }]);
+    await prova.pool.query("insert into giro_della_notte (giorno, finito_il) values ('2026-12-13', now() - interval '36 hours 1 minute')");
+    expect(await risposte()).toEqual([no]);
+    await prova.pool.query("insert into giro_della_notte (giorno, finito_il) values ('2026-12-15', now() - interval '7 hours')");
+    expect(await risposte()).toEqual([si]);
   });
 
   // Revisione di sicurezza della 3b: «avviso» arriva dall'indirizzo. Un nome che non è un esito del messaggio, anche

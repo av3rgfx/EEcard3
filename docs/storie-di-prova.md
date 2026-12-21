@@ -44,11 +44,11 @@ Approvate dall'utente il 19/12/2026, dopo la [revisione dell'attivazione in uffi
 
 ### Storia 1. Sara inserisce in ufficio l'altra casa di Marta
 1. Lunedì 11 gennaio 2027, ore 9:10, in ufficio. Sara Bianchi apre la coda e legge «Niente in coda».
-2. Preme «Nuova casa» e per sbaglio scrive Via dei Tigli 14, interno 3, Bologna: legge che la casa è già in Connetto, con «Aprila». Corregge in Via del Pratello 12, interno 2, Bologna; si apre la scheda con «Per attivarla mancano 2 cose» e «I clienti la vedono dall'attivazione.»
+2. Preme «Nuova casa» e per sbaglio scrive Via dei Tigli 14, interno 3, Bologna: legge che la casa è già in Connetto, con «Aprila». Corregge in Via del Pratello 12, interno 2, Bologna; si apre la scheda con «Per attivarla mancano 3 cose» (dalla sessione 4a anche il giorno entro cui si paga; prima 2) e «I clienti la vedono dall'attivazione.»
 3. «Aggiungi un proprietario»: scrive «ferri» e sceglie «Marta Ferri · possiede Via dei Tigli 14, int. 3».
 4. Per Paolo, di fretta, preme «Aggiungi una persona nuova» e scrive Paolo Gentile: Connetto chiede «In Connetto c'è già Paolo Gentile · possiede Via dei Tigli 14, int. 3. È la stessa persona?». Sceglie «Sì, usa questa»: nessuna persona doppia.
 5. «Aggiungi un inquilino»: scrive «monti», non trova nessuno e aggiunge Chiara Monti come persona nuova, con nome e cognome.
-6. Nella locazione scrive la decorrenza 1 febbraio 2027, il canone «850», gli oneri «60,00» e il regime fiscale di Marta e di Paolo; lascia vuoti gli estremi della registrazione, che restano «da inserire» in arancio. Scrive per sbaglio l'ingresso di Chiara il 1° gennaio: il modulo dice che è prima della decorrenza, e lei corregge.
+6. Nella locazione scrive la decorrenza 1 febbraio 2027, il canone «850», gli oneri «60,00», «Si paga entro il giorno» 5 (dalla sessione 4a) e il regime fiscale di Marta e di Paolo; lascia vuoti gli estremi della registrazione, che restano «da inserire» in arancio. Scrive per sbaglio l'ingresso di Chiara il 1° gennaio: il modulo dice che è prima della decorrenza, e lei corregge.
 7. La casa entra in coda fra le «Attivazioni da completare»: «Via del Pratello 12, int. 2 · Marta Ferri · manca l'incarico di gestione» (dalla sessione 3b: Marta ha già l'adesione da proprietaria, che vale anche per questa casa). Le voci in coda passano a 1.
 8. Marta entra in Connetto con il codice: vede solo Via dei Tigli 14. Nella pagina di Marta, in «Cosa vede Marta in Connetto», Sara legge «Via del Pratello 12 · la vedrà dall'attivazione».
 
@@ -72,7 +72,7 @@ Approvate dall'utente il 20/12/2026, dopo la [revisione della casa di una societ
 3. Nella scheda la Glicini è fra i proprietari con «Regime: Società (senza cedolare)»; nel foglio della locazione il suo regime non si sceglie.
 4. «Aggiungi un inquilino»: aggiunge Davide Russo come persona nuova. Nella locazione scrive la decorrenza 1 febbraio 2027 e il canone «800».
 5. Crea anche Via dei Glicini 10, della stessa società. Di fretta preme subito «Aggiungi una società nuova» e scrive «GLICINI IMMOBILIARE SRL» con la partita IVA «IT 01234565008»: Connetto le dice che Glicini Immobiliare S.r.l. è già in Connetto, e lei usa quella. Nessuna società doppia.
-6. Nella coda, fra le «Attivazioni da completare»: «Via dei Glicini 8 · Glicini Immobiliare S.r.l. · mancano incarico e adesione».
+6. Nella coda, fra le «Attivazioni da completare»: «Via dei Glicini 8 · Glicini Immobiliare S.r.l. · mancano incarico, adesione e giorno entro cui si paga» (il giorno dalla sessione 4a).
 7. Nella ricerca scrive «glicini»: nel gruppo «Società» la Glicini con le sue due case, in «Case» le due case «di Glicini Immobiliare S.r.l.». Scrivendo la partita IVA trova la stessa società. Apre la pagina della società: le due case e, nelle modifiche, la società creata da lei.
 
 ### Storia 2. Giulia Neri non rappresenta più la Glicini e non vede più la casa

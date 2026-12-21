@@ -17,7 +17,7 @@ import {
 // (build-prova). L'orologio è quello vero: venerdì 22 gennaio 2027 diventa oggi, la
 // rappresentanza di Andrea dal 15 gennaio diventa sei giorni fa e la visura del 18 tre giorni fa; Giulia Neri la
 // rappresentava fino al giorno prima. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via dei Glicini 8,
-// non ancora attiva, della Glicini Immobiliare S.r.l.; inquilino Davide Russo, locazione dal 1° febbraio 2027 a 800 €.
+// non ancora attiva, della Glicini Immobiliare S.r.l.; inquilino Davide Russo, locazione dal 1° febbraio 2027 a 800 €, entro il giorno 5.
 // Andrea non ha un account.
 const SOCIETA = "Glicini Immobiliare S.r.l.";
 const ID_GLICINI = "00000000-0000-4000-8000-0000000009a1";
@@ -65,7 +65,7 @@ async function preparaLaGlicini() {
     await db.query("insert into casa (id, agenzia_id, via, civico, comune) values ($1, $2, $3, '8', 'Bologna')", [ID_CASA, agenzia, VIA_DEI_GLICINI]);
     for (const p of PERSONE) await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, $3, $4)", [p.id, agenzia, p.nome, p.cognome]);
     await db.query("insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, '2026-03-01', 'societa')", [ID_CASA, ID_GLICINI, agenzia]);
-    await db.query("insert into locazione (id, casa_id, agenzia_id, dal, canone) values ($1, $2, $3, '2027-02-01', 80000)", [ID_LOCAZIONE, ID_CASA, agenzia]);
+    await db.query("insert into locazione (id, casa_id, agenzia_id, dal, canone, giorno_di_scadenza) values ($1, $2, $3, '2027-02-01', 80000, 5)", [ID_LOCAZIONE, ID_CASA, agenzia]);
     await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [ID_LOCAZIONE, DAVIDE.id, agenzia]);
     await db.query(
       `insert into rappresentante (societa_id, persona_id, agenzia_id, dal, al, documento, documento_del)

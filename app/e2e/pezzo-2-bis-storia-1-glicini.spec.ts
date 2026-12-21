@@ -132,7 +132,7 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     await navigazione().getByRole("link", { name: "Coda" }).click();
     const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
     await expect(attivazioni.getByRole("link").filter({ hasText: `${GLICINI} 8,` })).toHaveText(
-      /^Via dei Glicini 8, Bologna.*Glicini Immobiliare S\.r\.l\. · mancano incarico e adesione$/,
+      /^Via dei Glicini 8, Bologna.*Glicini Immobiliare S\.r\.l\. · mancano incarico, adesione e giorno entro cui si paga$/,
     );
     // Le righe di «Registrato oggi» si vedono solo con la coda vuota (sessione 2c): qui il numero; i testi delle righe
     // della società li controlla tests/societa.test.ts.
@@ -142,7 +142,7 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     await attivazioni.getByRole("link").filter({ hasText: `${GLICINI} 8,` }).click();
     await expect(sara.getByRole("heading", { level: 1, name: `${GLICINI} 8` })).toBeVisible();
     expect(new URL(sara.url()).pathname).toBe(casa8);
-    const perAttivarla = sara.getByRole("region", { name: "Per attivarla mancano 2 cose" });
+    const perAttivarla = sara.getByRole("region", { name: "Per attivarla mancano 3 cose" });
     await expect(perAttivarla.getByText(`${SOCIETA} non ha un rappresentante oggi: aggiungilo nella sua pagina.`)).toBeVisible();
     await perAttivarla.getByRole("link", { name: "aggiungilo nella sua pagina" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: SOCIETA })).toBeVisible();
