@@ -113,3 +113,4 @@ Da scrivere con le risposte; bozza: **4a** il mese e la notte (giorno della scad
 ## Commenti (Comments)
 
 - 21/12/2026, agente: schede scritte; proposte da portare all'utente una alla volta, in chat.
+- 21/12/2026, **proposta 1, il giorno entro cui si paga: A, un giorno per ogni casa, dal contratto** (scelta dell'utente, sulla raccomandazione). Nella scheda della locazione l'operatore scrive «Si paga entro il giorno … del mese», copiato dal contratto (per Via del Pratello 12 il 5); il dato serve per attivare la casa. Il lavoro notturno apre il mese con quella scadenza. Al collaboratore di ƎE si chiede comunque se il giorno è quasi sempre lo stesso: se sì, il campo resta e si scrive quello. *Scartate:* B, un giorno uguale per tutte le case di ƎE (con un contratto «entro il 10» Connetto segnerebbe un ritardo che non c'è); C, aspettare la risposta del collaboratore (il pezzo si fermerebbe).
