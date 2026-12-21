@@ -29,7 +29,7 @@ Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera
 
 *Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei due punti di ripresa qui sotto.
 
-*Proposta:* NUMERO, **senza unione automatica**, perché cambia una regola già finita (quando una casa si attiva, e quindi quando i clienti la vedono), alcuni controlli e l'elenco delle pagine aperte a tutti. **Da guardare prima di unirla:**
+*Proposta:* [#147](https://github.com/av3rgfx/EEcard3/pull/147), **senza unione automatica**, perché cambia una regola già finita (quando una casa si attiva, e quindi quando i clienti la vedono), alcuni controlli e l'elenco delle pagine aperte a tutti. **Da guardare prima di unirla:**
 - la regola nuova: una casa senza il giorno entro cui si paga non si attiva (migrazione `0019`, funzione `casa_pronta`);
 - le prove cambiate per quella regola: nelle storie dei pezzi 2 e 2-bis «mancano 2 cose» è diventato «mancano 3 cose», e nelle altre la locazione ha il giorno 5. Nessuna prova tolta;
 - `/salute` fra le pagine che si aprono senza accesso, con il suo tetto di velocità nuovo;

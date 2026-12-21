@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4b «La tessera e il benvenuto»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: il giorno entro cui si paga, il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, NUMERO, **aspetta te**: va unita prima di aprire la 4b. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: il giorno entro cui si paga, il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, [#147](https://github.com/av3rgfx/EEcard3/pull/147), **aspetta te**: va unita prima di aprire la 4b. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
 - **4c:** la casa a inizio mese; la sua proposta la unisci tu;
 - **4d:** il profilo;
 - **4e:** la fine del pezzo.
