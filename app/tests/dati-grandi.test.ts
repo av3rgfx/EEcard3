@@ -30,6 +30,20 @@ describe("dati grandi inventati", () => {
     expect(dati.persone).toHaveLength(proprietari.size + inquilini.size);
   });
 
+  // Sessione 2-bis c: un rappresentante alla volta per società, i precedenti chiusi prima del nuovo.
+  test("i rappresentanti delle società non si sovrappongono e nove società su dieci ne hanno uno oggi", () => {
+    for (const rr of Map.groupBy(dati.rappresentanti, (r) => r.societaId).values()) {
+      const ordinati = rr.toSorted((a, b) => a.dal.localeCompare(b.dal));
+      ordinati.forEach((r, i) => {
+        const dopo = ordinati[i + 1];
+        expect(r.al === null || r.al >= r.dal).toBe(true);
+        if (dopo) expect(r.al !== null && r.al < dopo.dal).toBe(true);
+      });
+    }
+    const conUnoOggi = new Set(dati.rappresentanti.filter((r) => r.al === null && r.dal <= OGGI).map((r) => r.societaId));
+    expect(conUnoOggi.size).toBe(dati.societa.length - dati.societa.length / 10);
+  });
+
   test("ogni casa ha oggi almeno un proprietario", () => {
     const conProprietario = new Set(
       dati.proprieta.filter((r) => r.dal <= OGGI && (r.al === null || r.al >= OGGI)).map((r) => r.casaId),

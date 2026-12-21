@@ -1,5 +1,63 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis c)
+Fatta la sessione **2-bis c** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): il rappresentante, il suo cambio e il guardiano, con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis c»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis c». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis d**, la fine del pezzo e il resoconto.
+
+*Ambiente:* le proposte della 2-bis b ([#133](https://github.com/av3rgfx/EEcard3/pull/133)) e del suo aggiornamento ([#134](https://github.com/av3rgfx/EEcard3/pull/134)) sono nel ramo principale, punto di partenza del ramo della sessione. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte (Docker acceso), anche dopo la migrazione nuova, con i dati grandi caricati. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, e non poteva esserci: alle 01:33 di lunedì, ora di Roma, l'orario di Dependabot (lunedì alle 06:00) non era arrivato. Aperta resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, che non c'entra. Da guardare nella 2-bis d.
+
+*Cosa c'è di nuovo:*
+- **nella pagina della società il riquadro «Rappresentante»**: «Giulia Neri · dal 1° marzo 2026 · controllata su visura camerale», con «Cambia rappresentante» e «Non la rappresenta più». Il cambio chiude il precedente il giorno prima, in un passo solo; la data non può essere dopo oggi; senza il documento controllato non si salva. Il rappresentante si sceglie con la stessa ricerca di «Aggiungi un proprietario» o si aggiunge con nome e cognome (con «È la stessa persona?» se il nome c'è già). Nelle modifiche, «Giulia Neri, dal 1° marzo 2026 al 14 gennaio 2027: non la rappresenta più.», con chi e quando. Nessun messaggio parte;
+- **il guardiano** con la fonte nuova «rappresenta una società che ha un rapporto con la casa»: le date della rappresentanza e quelle del rapporto della società valgono insieme; dal giorno dopo la fine niente, anche con una data già passata; chi ha più ruoli vede l'unione. La **riga nuova di §10.7**, «Dati della società» (il rappresentante di oggi e l'operatore), è nella tabella di PRODUCT.md e nel codice;
+- **per i clienti** (pagina provvisoria «Cosa vedi»): la casa «per Glicini Immobiliare S.r.l.» e i dati della società, con chi l'ha rappresentata prima, solo per il rappresentante di oggi. L'inquilino non vede chi rappresenta la proprietaria;
+- **per l'operatore:** «Cosa vede Giulia in Connetto» con le case della società e i dati della società; sotto il nome di una persona «rappresenta …» o «rappresentava … fino al …»; nella ricerca, sotto la società, «rappresentata da …»; nella coda «Rappresentante aggiunto» e «Rappresentante tolto»;
+- **nel database** la tabella dei rappresentanti, uno alla volta, con lo storico che non si riscrive (migrazione `0015_rappresentante`).
+
+*Prove scritte prima e viste rosse, poi verdi:*
+- `app/tests/guardiano.test.ts`: Giulia vede la casa fino all'ultimo giorno della rappresentanza e dal giorno dopo niente; Andrea niente il giorno prima e tutto dal primo giorno; le due date insieme; la casa non ancora attiva; le pagine dei clienti di Andrea, Giulia e Davide;
+- `app/tests/pagine-sette-persone.test.ts`: le righe nuove della prova delle sette persone, con il rappresentante di oggi, l'ex rappresentante, il rappresentante di una società ex inquilina (e il suo ex), una persona dell'agenzia senza rapporti e l'operatrice di un'altra agenzia, su casa, locazione, incarico, pagina della società e «Cosa vedi»;
+- `app/tests/rappresentante.test.ts`: il cambio senza documento rifiutato; una data dopo oggi rifiutata, per la rappresentanza e per il documento; il cambio in un passo solo; «Non la rappresenta più»; il nuovo non prima del precedente; una persona o una società di un'altra agenzia; uno alla volta e lo storico anche senza il modulo; due cambi insieme; i testi della coda;
+- `app/tests/cosa-vede.test.ts` e `app/tests/chi-e-dove.test.ts`: «Cosa vede» di Andrea, di Giulia e di Elena (società ex inquilina, il contratto e le ricevute in sola lettura); «rappresenta …» e «rappresentava … fino al …»;
+- nel browser la **storia 2, passi 1–8** (`app/e2e/pezzo-2-bis-storia-2-giulia-neri.spec.ts`), vista rossa sul ramo principale (al passo 1 Giulia non vedeva la casa), con axe e le schermate. Le date della storia sono spostate su oggi, perché il browser usa l'orologio vero: il cambio quattro giorni fa, la visura ieri;
+- in più, scritta dopo il codice e quindi non vista rossa: una prova normale nel browser con «Non la rappresenta più» e un rappresentante nuovo aggiunto con nome e cognome, che trova la persona che c'è già.
+
+*Cosa hanno trovato i controlli:*
+- **la velocità era rossa** su `/cosa-vedi` e `/cosa-vedi/:casa`: con le case delle società il database leggeva tutta la tabella delle società. Corretto leggendole per chiave, come nella 2-bis a e nella 2-bis b;
+- **la prova nel browser** ha trovato un difetto vero: salvando il cambio senza documento l'avviso non compariva, perché il foglio mostrava la risposta del passo prima. Corretto facendo passare i due passi dallo stesso canale;
+- **la revisione di sicurezza** ha trovato, fuori dalla sicurezza, i fatti nuovi scritti male nella coda («Forma per ruolo e saluti cambiata»): corretto con una prova vista rossa.
+
+*Verifiche eseguite* (sessione cloud, ambiente «EECard3», solo dati inventati), rifatte dopo l'ultima correzione:
+- tipi e regole di scrittura verdi; **605 prove** in 26 file su PostgreSQL 17; costruzione;
+- **21 controlli di velocità su 21** sui dati grandi;
+- **49 prove nel browser** con axe, comprese le storie 1 e 2 del pezzo 2-bis e quelle dei pezzi prima.
+
+*Velocità* (dati grandi, ora con i rappresentanti): **nessun tetto cambiato**, nessuna richiesta in più. Sulla stessa macchina e sugli stessi dati, contro il ramo principale (mediana di 3 giri; riferimento e limite del tetto fra parentesi): «Cosa vedi» del cliente da 9 a **14–15 ms** (13, limite 39), perché il cliente misurato ora rappresenta tre società e vede anche le loro case; la pagina della sua casa da 9 a 10 (9); la pagina della persona da 17–18 a **22** (11, limite 33: era già sopra il riferimento); la pagina della società da 16 a **19** (14, limite 42). Tutto dentro i limiti. Numeri in ARCHITECTURE.md.
+
+*Revisione di sicurezza* (`sentry-security-review` sul guardiano esteso, sul cambio, sulla pagina della società, su «Cosa vedi» e sulla migrazione): **nessuna vulnerabilità ad alta confidenza**. Controllati anche la persona entrata ma di un'altra casa, l'ex rappresentante, gli identificativi di un'altra agenzia nei moduli e due cambi insieme.
+
+*Revisione OCR* (delegata, 21 file; 20 rivisti, saltata la fotografia dei dati generata da drizzle-kit): **nessun difetto critico o alto**. Corretti i ternari annidati del codice nuovo e una virgola usata come operatore (regole dello stile). Le prove e i documenti, che OCR esclude, li ho riletti io.
+
+*Cambi di comportamento da sapere:*
+- nella pagina provvisoria «Cosa vedi» il documento si dice «controllata su …» (era «controllato»), come nel riquadro;
+- nella coda i fatti dei rappresentanti hanno i loro testi;
+- le due storie del pezzo 2-bis nel browser usano la stessa pulizia delle case della Glicini (`togliLaGlicini` in `app/e2e/aiuto.ts`): per cancellare fatti e rappresentanti spegne per un momento, solo nel database delle prove, i due trigger che li conservano;
+- la pagina provvisoria di Davide non dice i nomi dei proprietari, né prima né ora: «la proprietaria resta Glicini Immobiliare S.r.l.» del passo 8 si vedrà nelle pagine vere della casa (pezzo 4); la prova controlla che non nomini Giulia né Andrea;
+- nella pagina provvisoria «Cosa vedi» la sezione delle contestazioni dice ancora «Le tue case» anche per le case della società.
+
+*Proposta e unione:* [av3rgfx/EEcard3#135](https://github.com/av3rgfx/EEcard3/pull/135), **senza unione automatica**, perché tocca il guardiano già finito nella 1.5 e cambia i controlli (i dati grandi). **La unisci tu.** Prima di unirla, da guardare:
+- il guardiano in `app/src/guardiano/tabella.ts` (le righe del rappresentante: `rappresentaOggi`, `conLeSocieta` e il contenitore `societa`) e in `app/src/guardiano/guardiano.server.ts` (`fontiSul`, `cosaVedeIlCliente`, `casaDaVicino`), con la riga nuova di §10.7 in PRODUCT.md, che il controllo confronta con il codice;
+- la migrazione `app/drizzle/0015_rappresentante.sql`, con i due trigger: uno alla volta e lo storico che non si riscrive;
+- i dati grandi con i rappresentanti (`app/prova/dati-grandi.ts`): un cambio ai controlli, che fa salire «Cosa vedi» da 9 a 14–15 ms, sopra il riferimento di 13 ma dentro il limite;
+- la pulizia comune delle prove nel browser, che spegne i due trigger nel solo database delle prove;
+- che i controlli di GitHub siano verdi.
+
+*Da riprendere:*
+- **2-bis d:** la fine del pezzo e il resoconto;
+- i difetti bassi della sede (2-bis a) e dell'evidenziato (2-bis b), se serve; «Le tue case» per le case della società, con il pezzo 4.
+
+*Da decidere quando vuoi* (non blocca): una riga di tetto in più per la ricerca di una società e per quella con la partita IVA (dalla 2-bis b).
+
+*Prossimo passo:* unire la proposta della 2-bis c, poi **pezzo 2-bis, sessione 2-bis d** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis b)
 Fatta la sessione **2-bis b** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): la società nella ricerca e in «chi è e dove», con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis b»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis b». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis c**, il rappresentante e il guardiano.
 

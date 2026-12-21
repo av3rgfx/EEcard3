@@ -13,6 +13,7 @@ import {
   passkey,
   persona,
   proprieta,
+  rappresentante,
   sessione,
   societa,
 } from "../src/db/schema.ts";
@@ -44,6 +45,8 @@ export type DatiGrandi = {
   societa: Riga<typeof societa>[];
   proprietaDelleSocieta: (Riga<typeof proprieta> & { al: string | null })[];
   inquiliniDelleSocieta: (Riga<typeof inquilino> & { dal: string; al: string | null })[];
+  // Dalla sessione 2-bis c: i rappresentanti delle società, uno alla volta, con quelli di prima.
+  rappresentanti: (Riga<typeof rappresentante> & { dal: string; al: string | null })[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -116,6 +119,7 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     societa: [],
     proprietaDelleSocieta: [],
     inquiliniDelleSocieta: [],
+    rappresentanti: [],
   };
   const agenziaId = dati.agenzia.id;
   const nuovaPersona = () => {
@@ -300,6 +304,7 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     });
   });
   aggiungiLeSocieta(dati, c, { inizio, oggi, dalBanco, nelGiorno, dalGiorno });
+  aggiungiIRappresentanti(dati, c, { oggi, dalBanco, dalGiorno });
   return dati;
 }
 
@@ -367,6 +372,54 @@ function aggiungiLeSocieta(
   }
 }
 
+// Sessione 2-bis c: i rappresentanti, in fondo perché i dati di prima restino quelli del seme. Nove società su dieci ne
+// hanno uno oggi, una su tre anche uno di prima, chiuso il giorno prima del nuovo; una su dieci nessuno («Non la
+// rappresenta più»). Il primo cliente per email, quello con cui il controllo della velocità entra, rappresenta tre
+// società: «Cosa vedi» si misura anche con le case delle società.
+function aggiungiIRappresentanti(
+  dati: DatiGrandi,
+  c: ReturnType<typeof casuale>,
+  t: { oggi: number; dalBanco: () => { fonte: "banco"; daLavoroId: string }; dalGiorno: (dal: string | null) => Date },
+) {
+  const agenziaId = dati.agenzia.id;
+  const primo = dati.account
+    .filter((a) => a.tipo === "cliente")
+    .toSorted((a, b) => a.email.localeCompare(b.email))[0]?.personaId;
+  let suoi = 0;
+  dati.societa.forEach((s, n) => {
+    const rappresentante = (personaId: string, dal: number, al: number | null) => {
+      const id = c.id();
+      const documento = c.numero() < 0.8 ? ("visura-camerale" as const) : ("altro" as const);
+      dati.rappresentanti.push({
+        id,
+        societaId: s.id,
+        personaId,
+        agenziaId,
+        dal: data(dal),
+        al: al === null ? null : data(al),
+        documento,
+        documentoNota: documento === "altro" ? "Verbale dell'assemblea dei soci" : null,
+        documentoDel: data(Math.min(dal + c.intero(0, 5), t.oggi)),
+      });
+      dati.fatti.push({ id: c.id(), voce: "dati-della-societa", tipo: "rappresentante-dal", societaId: s.id, rappresentanteId: id, ...t.dalBanco(), il: t.dalGiorno(data(dal)) });
+      if (al !== null)
+        dati.fatti.push({ id: c.id(), voce: "dati-della-societa", tipo: "rappresentante-fino-al", societaId: s.id, rappresentanteId: id, ...t.dalBanco(), il: t.dalGiorno(data(al + 1)) });
+    };
+    const persona = () => {
+      if (!primo || suoi >= 3) return c.uno(dati.persone).id;
+      suoi += 1;
+      return primo;
+    };
+    const dal = c.intero(giorno("2015-01-01"), t.oggi - 1);
+    if (n % 3 === 0) rappresentante(c.uno(dati.persone).id, dal - c.intero(200, 2000), dal - 1);
+    if (n % 10 === 9) {
+      rappresentante(c.uno(dati.persone).id, dal, c.intero(dal, t.oggi - 1));
+      return;
+    }
+    rappresentante(persona(), dal, null);
+  });
+}
+
 async function aBlocchi<T>(righe: T[], inserisci: (blocco: T[]) => Promise<unknown>) {
   for (let i = 0; i < righe.length; i += 1000) await inserisci(righe.slice(i, i + 1000));
 }
@@ -390,6 +443,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.inquilini, (b) => tx.insert(inquilino).values(b));
     await aBlocchi(dati.proprietaDelleSocieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.inquiliniDelleSocieta, (b) => tx.insert(inquilino).values(b));
+    await aBlocchi(dati.rappresentanti, (b) => tx.insert(rappresentante).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
   });

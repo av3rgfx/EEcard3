@@ -51,6 +51,24 @@ describe("chi è e dove", () => {
     );
   });
 
+  // DESIGN.md, «La casa di una società», «Ricerca» (20/12/2026): sotto il nome della persona «rappresenta Glicini
+  // Immobiliare S.r.l.» o «rappresentava Glicini Immobiliare S.r.l. fino al 14/01/2027», dopo le sue case o da sola.
+  test("rappresenta una società, o la rappresentava fino a un giorno", () => {
+    const glicini = { ragioneSociale: "Glicini Immobiliare S.r.l.", dal: "2026-03-01", al: null };
+    const verdi = { ragioneSociale: "Studio Verdi S.a.s.", dal: "2020-01-01", al: "2025-05-31" };
+    expect(chiEDove([], OGGI, [glicini])).toBe("rappresenta Glicini Immobiliare S.r.l.");
+    expect(chiEDove([r(sanFelice, "proprieta", "2020-06-15")], OGGI, [glicini])).toBe(
+      "possiede Via San Felice 8, Bologna · rappresenta Glicini Immobiliare S.r.l.",
+    );
+    expect(chiEDove([], OGGI, [{ ...glicini, al: "2027-01-11" }])).toBe("rappresentava Glicini Immobiliare S.r.l. fino al 11/01/2027");
+    // L'ultimo giorno la rappresenta ancora.
+    expect(chiEDove([], OGGI, [{ ...glicini, al: OGGI }])).toBe("rappresenta Glicini Immobiliare S.r.l.");
+    // Quella di oggi prima di quella finita; di quelle finite la più recente.
+    expect(chiEDove([], OGGI, [verdi, glicini])).toBe("rappresenta Glicini Immobiliare S.r.l.");
+    expect(chiEDove([], OGGI, [verdi, { ...glicini, al: "2026-12-10" }])).toBe("rappresentava Glicini Immobiliare S.r.l. fino al 10/12/2026");
+    expect(chiEDove([], OGGI, [glicini, { ...verdi, al: null }])).toBe("rappresenta Glicini Immobiliare S.r.l. e un'altra società");
+  });
+
   test("senza case", () => {
     expect(chiEDove([], OGGI)).toBe("nessuna casa ancora");
   });

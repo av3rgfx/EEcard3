@@ -74,6 +74,11 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       return diSocieta("Partita IVA cambiata");
     case "sede-cambiata":
       return diSocieta("Sede cambiata");
+    // Il rappresentante (sessione 2-bis c): il cambio scrive tutti e due, chi entra e chi esce.
+    case "rappresentante-dal":
+      return diSocieta("Rappresentante aggiunto");
+    case "rappresentante-fino-al":
+      return diSocieta("Rappresentante tolto");
     case "locazione-salvata":
       return diCasa("Locazione salvata");
     case "fermato":

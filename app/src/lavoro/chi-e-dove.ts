@@ -58,10 +58,39 @@ export function inOrdine<R extends RapportoConLaCasa>(rapporti: readonly R[], og
   );
 }
 
-export function chiEDove(rapporti: readonly RapportoConLaCasa[], oggi: string): string {
+// Una società che la persona rappresenta o ha rappresentato, con le date della rappresentanza (pezzo 2-bis).
+export type Rappresentanza = { ragioneSociale: string; dal: string; al: string | null };
+
+// Dopo le case, «rappresenta Glicini Immobiliare S.r.l.» o «rappresentava Glicini Immobiliare S.r.l. fino al 14/01/2027»
+// (DESIGN.md, «La casa di una società», «Ricerca»). Prima le società di oggi, dalla rappresentanza più recente; se non
+// ce n'è, la più recente di prima.
+// Una rappresentanza che comincia più avanti (la data si scrive mai dopo oggi, ma il giorno può non essere ancora
+// arrivato in un altro fuso) conta come di oggi, con il giorno.
+export function rappresentanzaInParole(rappresentanze: readonly Rappresentanza[], oggi: string): string | null {
+  const diOggi = rappresentanze.filter((r) => r.al === null || r.al >= oggi).sort((a, b) => b.dal.localeCompare(a.dal));
+  const prima = diOggi[0];
+  if (prima) {
+    const altre = diOggi.length - 1;
+    let coda = "";
+    if (altre === 1) coda = " e un'altra società";
+    else if (altre > 1) coda = ` e altre ${String(altre)} società`;
+    return `rappresenta ${prima.ragioneSociale}${prima.dal > oggi ? ` dal ${data(prima.dal)}` : ""}${coda}`;
+  }
+  const finita = [...rappresentanze].sort((a, b) => (b.al ?? "").localeCompare(a.al ?? ""))[0];
+  return finita?.al ? `rappresentava ${finita.ragioneSociale} fino al ${data(finita.al)}` : null;
+}
+
+export function chiEDove(rapporti: readonly RapportoConLaCasa[], oggi: string, rappresentanze: readonly Rappresentanza[] = []): string {
+  const case_ = leCase(rapporti, oggi);
+  const societa = rappresentanzaInParole(rappresentanze, oggi);
+  if (!societa) return case_ ?? "nessuna casa ancora";
+  return case_ ? `${case_} · ${societa}` : societa;
+}
+
+function leCase(rapporti: readonly RapportoConLaCasa[], oggi: string): string | null {
   const ordinati = inOrdine(rapporti, oggi);
   const primo = ordinati[0];
-  if (!primo) return "nessuna casa ancora";
+  if (!primo) return null;
   const diPrima = tempo(primo, oggi) === "prima";
   const altre = new Set(
     ordinati.filter((r) => r.casaId !== primo.casaId && (tempo(r, oggi) === "prima") === diPrima).map((r) => r.casaId),

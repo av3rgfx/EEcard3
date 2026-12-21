@@ -13,7 +13,7 @@ import { rapportiDellaSocieta } from "./persone.server.ts";
 // Ogni funzione riceve l'operatore già entrato dal guardiano e tocca solo le società della sua agenzia
 // (filtroDelleSocieta, scritto dentro le richieste); il database rifiuta comunque un rapporto fra due agenzie e la stessa
 // partita IVA due volte nella stessa agenzia (migrazione 0013). Una società che non c'è e una che non è tua danno la
-// stessa risposta: «non-trovata». Il rappresentante arriva con la sessione 2-bis c, la ricerca con la 2-bis b.
+// stessa risposta: «non-trovata». Il rappresentante e il suo cambio sono in rappresentante.server.ts (2-bis c).
 
 const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId: operatore.agenziaId });
 
@@ -113,15 +113,34 @@ export async function aggiungiSocietaNuova(
   });
 }
 
-// --- La pagina della società (proposta 1): i dati, le sue case e le modifiche con chi e quando. Una richiesta sola (il
-// tetto della pagina, prova/tetti-velocita.json). Il riquadro «Rappresentante» arriva con la 2-bis c.
-export type TipoDiModifica = "societa-creata" | "ragione-sociale-cambiata" | "partita-iva-cambiata" | "sede-cambiata";
-export type ModificaDellaSocieta = { tipo: TipoDiModifica; il: Date; da: string; prima: string | null; dopo: string | null };
+// --- La pagina della società (proposta 1): i dati, il rappresentante di oggi, le sue case e le modifiche con chi e
+// quando. Una richiesta sola (il tetto della pagina, prova/tetti-velocita.json).
+export type TipoDiModifica =
+  | "societa-creata"
+  | "ragione-sociale-cambiata"
+  | "partita-iva-cambiata"
+  | "sede-cambiata"
+  | "rappresentante-dal"
+  | "rappresentante-fino-al";
+// Per i fatti del rappresentante, la sua riga com'è oggi: chi, da quando, fino a quando («Giulia Neri, dal 1° marzo 2026
+// al 14 gennaio 2027»). Una rappresentanza chiusa non cambia più (migrazione 0015).
+export type RappresentanzaNelleModifiche = { nome: string; dal: string; al: string | null };
+export type ModificaDellaSocieta = {
+  tipo: TipoDiModifica;
+  il: Date;
+  da: string;
+  prima: string | null;
+  dopo: string | null;
+  rappresentante: RappresentanzaNelleModifiche | null;
+};
 export type CasaDellaSocieta = { chiave: string; casaId: string; indirizzo: string; rapporto: string };
+// Il rappresentante di oggi, con il documento su cui ƎE l'ha controllato: «visura camerale» o la riga scritta.
+export type RappresentanteDiOggi = { personaId: string; nome: string; dal: string; documento: string; documentoDel: string };
 export type PaginaDellaSocieta = DatiDellaSocieta & {
   id: string;
   riga: string;
   rapporti: RapportoConLaCasa[];
+  rappresentante: RappresentanteDiOggi | null;
   case: CasaDellaSocieta[];
   modifiche: ModificaDellaSocieta[];
 };
@@ -132,19 +151,33 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
   if (!UUID.test(societaId)) return null;
   const [s] = (
     await db.execute<
-      DatiDellaSocieta & { id: string; rapporti: RapportoConLaCasa[]; modifiche: (Omit<ModificaDellaSocieta, "il"> & { il: string })[] }
+      DatiDellaSocieta & {
+        id: string;
+        rapporti: RapportoConLaCasa[];
+        rappresentante: (Omit<RappresentanteDiOggi, "documento"> & { documento: "visura-camerale" | "altro"; nota: string | null }) | null;
+        modifiche: (Omit<ModificaDellaSocieta, "il"> & { il: string })[];
+      }
     >(sql`
       select societa.id, societa.ragione_sociale as "ragioneSociale", societa.partita_iva as "partitaIva",
         societa.via, societa.civico, societa.comune,
         ${rapportiDellaSocieta} as rapporti,
+        (select json_build_object('personaId', p.id, 'nome', p.nome || ' ' || p.cognome, 'dal', r.dal, 'documento', r.documento,
+            'nota', r.documento_nota, 'documentoDel', r.documento_del)
+          from rappresentante r join persona p on p.id = r.persona_id
+          where r.societa_id = societa.id and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)
+          order by r.dal desc limit 1) as rappresentante,
         (select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il, 'da', l.nome || ' ' || l.cognome,
-            'prima', f.prima, 'dopo', f.dopo) order by f.il desc, f.id desc), '[]')
+            'prima', f.prima, 'dopo', f.dopo,
+            'rappresentante', case when r.id is not null then json_build_object('nome', p.nome || ' ' || p.cognome, 'dal', r.dal, 'al', r.al) end
+          ) order by f.il desc, f.id desc), '[]')
           from fatto f join account_di_lavoro l on l.id = f.da_lavoro_id
+            left join rappresentante r on r.id = f.rappresentante_id left join persona p on p.id = r.persona_id
           where f.societa_id = societa.id and f.voce = ${VOCE_DELLA_SOCIETA}) as modifiche
       from societa
       where societa.id = ${societaId} and ${filtroDelleSocieta(comeChi(operatore))}`)
   ).rows;
   if (!s) return null;
+  const r = s.rappresentante;
   return {
     id: s.id,
     ragioneSociale: s.ragioneSociale,
@@ -154,11 +187,20 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
     comune: s.comune,
     riga: chiEDove(s.rapporti, oggi),
     rapporti: s.rapporti,
-    case: inOrdine(s.rapporti, oggi).map((r) => ({
-      chiave: `${r.tipo}-${r.casaId}-${r.dal ?? ""}`,
-      casaId: r.casaId,
-      indirizzo: indirizzoBreve(r),
-      rapporto: rapportoSenzaIndirizzo(r, oggi),
+    rappresentante: r
+      ? {
+          personaId: r.personaId,
+          nome: r.nome,
+          dal: r.dal,
+          documento: r.documento === "visura-camerale" ? "visura camerale" : (r.nota ?? "altro documento"),
+          documentoDel: r.documentoDel,
+        }
+      : null,
+    case: inOrdine(s.rapporti, oggi).map((x) => ({
+      chiave: `${x.tipo}-${x.casaId}-${x.dal ?? ""}`,
+      casaId: x.casaId,
+      indirizzo: indirizzoBreve(x),
+      rapporto: rapportoSenzaIndirizzo(x, oggi),
     })),
     modifiche: s.modifiche.map((m) => ({ ...m, il: new Date(m.il) })),
   };
@@ -197,7 +239,7 @@ export async function modificaLaSocieta(
           for update`)
       ).rows;
       if (!prima) return { esito: "non-trovata" } as const;
-      const cambi: { tipo: Exclude<TipoDiModifica, "societa-creata">; prima: string; dopo: string }[] = [];
+      const cambi: { tipo: "ragione-sociale-cambiata" | "partita-iva-cambiata" | "sede-cambiata"; prima: string; dopo: string }[] = [];
       if (prima.ragioneSociale !== dati.ragioneSociale)
         cambi.push({ tipo: "ragione-sociale-cambiata", prima: prima.ragioneSociale, dopo: dati.ragioneSociale });
       if (prima.partitaIva !== dati.partitaIva) {

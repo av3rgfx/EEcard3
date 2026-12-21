@@ -145,7 +145,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   const avviso = avvisoDelFermoDaEE(new Date());
-  const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi), scheda.nome);
+  const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi, scheda.perLeSocieta), scheda.nome);
   return {
     operatore: { nome: chi.nome, cognome: chi.cognome },
     id: scheda.personaId,
@@ -584,6 +584,14 @@ export default function Persona() {
                   <span className="text-base font-forte break-words">{c.titolo}</span>
                   {c.vede && <span className="text-base">{c.vede}</span>}
                   {c.nonVede && <span className="text-secondario text-testo-secondario">{c.nonVede}</span>}
+                </li>
+              ))}
+              {pagina.cosaVede.societa.map((s) => (
+                <li key={s.societaId} className="flex flex-col gap-1 border-b border-linea-leggera py-3">
+                  <Link to={`/lavoro/societa/${s.societaId}`} className="self-start text-base font-forte break-words text-rame underline underline-offset-4">
+                    {s.titolo}
+                  </Link>
+                  <span className="text-base">{s.vede}</span>
                 </li>
               ))}
               {pagina.cosaVede.suoi && (

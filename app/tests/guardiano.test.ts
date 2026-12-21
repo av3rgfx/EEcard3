@@ -11,6 +11,18 @@ import {
   PERSONE,
   type Tipo,
 } from "../prova/via-dei-tigli";
+import {
+  caricaLeSocieta,
+  ID_GLICINI,
+  ID_GLICINI_8,
+  ID_GLICINI_10,
+  ID_LOCAZIONE_GLICINI,
+  ID_LOCAZIONE_GLICINI_FINITA,
+  ID_STUDIO_VERDI,
+  idDella,
+  PERSONE_DELLE_SOCIETA,
+  type ChiDellaSocieta,
+} from "../prova/societa-di-prova";
 import { applicaMigrazioni } from "../src/db.server";
 import { casaDaVicino, cosaVedeIlCliente, permesso, type Chi } from "../src/guardiano/guardiano.server";
 import { TABELLA, VOCI, type Voce } from "../src/guardiano/tabella";
@@ -34,8 +46,14 @@ const persona = (tipo: Tipo) => {
   return trovata;
 };
 
-async function chiDi(tipo: Tipo | "operatrice di un'altra agenzia"): Promise<Chi> {
-  const id = tipo === "operatrice di un'altra agenzia" ? ID_PAOLA : persona(tipo).id;
+async function chiDi(tipo: Tipo | ChiDellaSocieta | "operatrice di un'altra agenzia"): Promise<Chi> {
+  const dellaSocieta = PERSONE_DELLE_SOCIETA.find((p) => p.tipo === tipo);
+  if (dellaSocieta) {
+    const [conto] = (await prova.pool.query<{ id: string }>("select id from account where persona_id = $1", [dellaSocieta.id])).rows;
+    if (!conto) throw new Error(`nessun account per ${tipo}`);
+    return { tipo: "cliente", accountId: conto.id, personaId: dellaSocieta.id, nome: dellaSocieta.nome, cognome: dellaSocieta.cognome };
+  }
+  const id = tipo === "operatrice di un'altra agenzia" ? ID_PAOLA : persona(tipo as Tipo).id;
   const [riga] = (
     await prova.pool.query<{ id: string }>("select id from account where persona_id = $1 or account_di_lavoro_id = $1", [id])
   ).rows;
@@ -51,7 +69,7 @@ async function chiDi(tipo: Tipo | "operatrice di un'altra agenzia"): Promise<Chi
       passkey: 1,
     };
   }
-  return { tipo: "cliente", accountId: riga.id, personaId: id, nome: persona(tipo).nome, cognome: persona(tipo).cognome };
+  return { tipo: "cliente", accountId: riga.id, personaId: id, nome: persona(tipo as Tipo).nome, cognome: persona(tipo as Tipo).cognome };
 }
 
 const comeVede = (dato: Awaited<ReturnType<typeof permesso>>): Atteso =>
@@ -61,6 +79,7 @@ beforeAll(async () => {
   prova = await databaseVuoto();
   await applicaMigrazioni(prova.db);
   await caricaViaDeiTigli(prova.db);
+  await caricaLeSocieta(prova.db);
   // Un'altra agenzia con la sua operatrice.
   await prova.pool.query("insert into agenzia (id, nome) values ($1, 'Altra agenzia')", [ID_ALTRA_AGENZIA]);
   await prova.pool.query("insert into account_di_lavoro (id, agenzia_id, nome, cognome) values ($1, $2, 'Paola', 'Neri')", [
@@ -124,6 +143,8 @@ const TABELLA_DELLE_SETTE: [Voce, string, string, Atteso[]][] = [
   // Via San Vitale 31: solo Giorgio, che la possiede, e ƎE.
   ["ape", "Via San Vitale 31", ID_SAN_VITALE, [N, N, N, N, N, S, S, N]],
   ["planimetria-e-visura", "Via San Vitale 31", ID_SAN_VITALE, [N, N, N, N, N, S, S, N]],
+  // I dati di una società (riga di §10.7 della sessione 2-bis c): nessuna delle 7 la rappresenta; ƎE sì.
+  ["dati-della-societa", "Glicini Immobiliare S.r.l.", ID_GLICINI, [N, N, N, N, N, N, S, N]],
 ];
 
 describe("la tabella di §10.7 per le 7 persone di Via dei Tigli 14", () => {
@@ -218,7 +239,8 @@ describe("una casa non ancora attiva la vede solo ƎE", () => {
   const MESE_DOPO = "2027-03-01";
   const DOVE: [Voce, string][] = VOCI.flatMap((voce): [Voce, string][] => {
     const contenitore = TABELLA[voce].contenitore;
-    if (contenitore === "persona") return [];
+    // Le voci della persona e della società non sono della casa (la società ha la sua prova, più sotto).
+    if (contenitore === "persona" || contenitore === "societa") return [];
     return [[voce, contenitore === "locazione" ? ID_LOCAZIONE_PRATELLO : ID_PRATELLO]];
   });
   const vedeQualcosa = async (tipo: Tipo, giorno: string) => {
@@ -275,5 +297,146 @@ describe("una casa non ancora attiva la vede solo ƎE", () => {
     const luca = await chiDi("inquilino");
     if (luca.tipo !== "cliente") throw new Error("Luca è un cliente");
     expect((await cosaVedeIlCliente(prova.db, luca, MESE_DOPO)).case.map((c) => c.indirizzo)).toEqual(["Via dei Tigli 14, interno 3, Bologna"]);
+  });
+});
+
+// Il rappresentante di una società (pezzo 2-bis, sessione 2-bis c; PRODUCT.md §10.2 e §10.7, decisioni dell'utente del
+// 20/12/2026; storia 2 del pezzo 2-bis e prove automatiche normali). Le persone e le date sono in
+// prova/societa-di-prova.ts: Andrea rappresenta la Glicini dall'11/12/2026, Giulia l'ha rappresentata fino al 10/12/2026;
+// Elena rappresenta lo Studio Verdi, ex inquilino fino al 31/12/2025, Franco l'ha rappresentato fino al 31/5/2025; Davide
+// è l'inquilino di oggi; Teresa una persona dell'agenzia senza rapporti. Risposte scritte a mano.
+const COLONNE_DELLE_SOCIETA = [
+  "rappresentante di oggi",
+  "ex rappresentante",
+  "rappresentante della società ex inquilina",
+  "ex rappresentante della società ex inquilina",
+  "inquilino della società",
+  "senza rapporti",
+  "operatore",
+  "operatrice di un'altra agenzia",
+] as const;
+const TABELLA_DELLE_SOCIETA: [Voce, string, string, Atteso[]][] = [
+  // La casa della Glicini: Andrea come proprietario, per la società; Davide come inquilino; Giulia più niente.
+  ["ape", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, S, N, S, N]],
+  ["planimetria-e-visura", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, N, N, S, N]],
+  ["dati-per-le-utenze", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, S, N, S, N]],
+  ["incarico-di-gestione", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, N, N, S, N]],
+  ["consegna", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, N, N, S, N]],
+  // La locazione in corso: Andrea vede anche quella cominciata prima di lui (storia 2, passo 7).
+  ["contratto", "locazione in corso dei Glicini", ID_LOCAZIONE_GLICINI, [S, N, N, N, S, N, S, N]],
+  ["canone", "locazione in corso dei Glicini", ID_LOCAZIONE_GLICINI, [S, N, N, N, S, N, S, N]],
+  // La locazione finita dello Studio Verdi: il proprietario di oggi in sola lettura; il rappresentante di oggi dello
+  // Studio Verdi contratto e ricevute per 5 anni dalla fine, in sola lettura; chi l'ha rappresentato prima niente.
+  ["contratto", "locazione finita dello Studio Verdi", ID_LOCAZIONE_GLICINI_FINITA, [L, N, L, N, N, N, S, N]],
+  ["canone", "locazione finita dello Studio Verdi", ID_LOCAZIONE_GLICINI_FINITA, [L, N, L, N, N, N, S, N]],
+  ["verbale-e-luogo-del-pagamento", "locazione finita dello Studio Verdi", ID_LOCAZIONE_GLICINI_FINITA, [L, N, N, N, N, N, S, N]],
+  // I dati della società: il rappresentante di oggi e ƎE; chi l'ha rappresentata prima e gli altri della casa no.
+  ["dati-della-societa", "Glicini Immobiliare S.r.l.", ID_GLICINI, [S, N, N, N, N, N, S, N]],
+  ["dati-della-societa", "Studio Verdi S.a.s.", ID_STUDIO_VERDI, [N, N, S, N, N, N, S, N]],
+  // Più ruoli (scelta L): Andrea possiede per conto suo Via dei Glicini 10.
+  ["ape", "Via dei Glicini 10", ID_GLICINI_10, [S, N, N, N, N, N, S, N]],
+  // I suoi dati restano suoi: Andrea non vede il documento d'identità di Davide, né l'accesso di Giulia.
+  ["adesione-e-documento", "Davide", idDella("inquilino della società"), [N, N, N, N, S, N, S, N]],
+  ["accesso", "Giulia", idDella("ex rappresentante"), [N, S, N, N, N, N, S, N]],
+];
+
+describe("il rappresentante vede ciò che vedrebbe la società, finché la rappresenta", () => {
+  test.each(TABELLA_DELLE_SOCIETA)("%s in %s", async (voce, _dove, id, attese) => {
+    const viste: Record<string, Atteso> = {};
+    const volute: Record<string, Atteso> = {};
+    for (const [n, colonna] of COLONNE_DELLE_SOCIETA.entries()) {
+      viste[colonna] = comeVede(await permesso(prova.db, await chiDi(colonna), { voce, id }, OGGI));
+      volute[colonna] = attese[n] ?? N;
+    }
+    expect(viste).toEqual(volute);
+  });
+
+  const vede = async (tipo: ChiDellaSocieta, voce: Voce, id: string, giorno: string) =>
+    comeVede(await permesso(prova.db, await chiDi(tipo), { voce, id }, giorno));
+
+  test("Giulia vede la casa fino all'ultimo giorno della rappresentanza, dal giorno dopo niente", async () => {
+    expect(await vede("ex rappresentante", "ape", ID_GLICINI_8, "2026-12-10")).toBe("sì");
+    expect(await vede("ex rappresentante", "contratto", ID_LOCAZIONE_GLICINI, "2026-12-10")).toBe("sì");
+    expect(await vede("ex rappresentante", "dati-della-societa", ID_GLICINI, "2026-12-10")).toBe("sì");
+    for (const [voce, id] of [["ape", ID_GLICINI_8], ["contratto", ID_LOCAZIONE_GLICINI], ["dati-della-societa", ID_GLICINI]] as const) {
+      expect(await vede("ex rappresentante", voce, id, "2026-12-11"), voce).toBe("no");
+    }
+  });
+
+  test("Andrea non vede niente il giorno prima della rappresentanza, dal primo giorno sì", async () => {
+    expect(await vede("rappresentante di oggi", "ape", ID_GLICINI_8, "2026-12-10")).toBe("no");
+    expect(await vede("rappresentante di oggi", "dati-della-societa", ID_GLICINI, "2026-12-10")).toBe("no");
+    expect(await vede("rappresentante di oggi", "ape", ID_GLICINI_8, "2026-12-11")).toBe("sì");
+  });
+
+  test("valgono insieme le date della rappresentanza e quelle del rapporto della società", async () => {
+    // Prima che la Glicini possedesse la casa (dal 1/2/2026) e prima dell'attivazione (1/3/2026) Giulia non vedeva niente.
+    expect(await vede("ex rappresentante", "ape", ID_GLICINI_8, "2026-02-28")).toBe("no");
+    // Franco rappresentava lo Studio Verdi già dal 2020, ma la locazione è cominciata il 1/1/2021: prima niente.
+    expect(await vede("ex rappresentante della società ex inquilina", "contratto", ID_LOCAZIONE_GLICINI_FINITA, "2020-12-31")).toBe("no");
+    expect(await vede("ex rappresentante della società ex inquilina", "contratto", ID_LOCAZIONE_GLICINI_FINITA, "2021-01-01")).toBe("sì");
+    // Finché rappresentava lo Studio Verdi con la locazione in corso, vedeva il contratto; dal giorno dopo no.
+    expect(await vede("ex rappresentante della società ex inquilina", "contratto", ID_LOCAZIONE_GLICINI_FINITA, "2025-05-31")).toBe("sì");
+    expect(await vede("ex rappresentante della società ex inquilina", "contratto", ID_LOCAZIONE_GLICINI_FINITA, "2025-06-01")).toBe("no");
+    // Elena: contratto e ricevute per 5 anni dalla fine della locazione dello Studio Verdi, compreso l'ultimo giorno.
+    expect(await vede("rappresentante della società ex inquilina", "canone", ID_LOCAZIONE_GLICINI_FINITA, "2030-12-31")).toBe("sola lettura");
+    expect(await vede("rappresentante della società ex inquilina", "canone", ID_LOCAZIONE_GLICINI_FINITA, "2031-01-01")).toBe("no");
+    // Della casa l'ex inquilino non vede più niente, nemmeno per la società.
+    expect(await vede("rappresentante della società ex inquilina", "ape", ID_GLICINI_8, OGGI)).toBe("no");
+  });
+
+  test("con una casa non ancora attiva il rappresentante non vede niente, come le persone", async () => {
+    const casaNuova = "00000000-0000-4000-8000-0000000005d1";
+    await prova.pool.query(
+      `insert into casa (id, agenzia_id, via, civico, comune) values ($1, $2, 'Via dei Glicini', '12', 'Bologna');
+       insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $3, $2, '2026-12-01', 'societa')`.replace(
+        /\$(\d)/g,
+        (_, n: string) => ["", casaNuova, ID_AGENZIA, ID_GLICINI].map((id) => `'${id}'`)[Number(n)] ?? "",
+      ),
+    );
+    expect(await vede("rappresentante di oggi", "ape", casaNuova, OGGI)).toBe("no");
+    expect(await vede("operatore" as ChiDellaSocieta, "ape", casaNuova, OGGI)).toBe("sì");
+    expect(await vede("rappresentante di oggi", "dati-della-societa", ID_GLICINI, OGGI)).toBe("sì");
+  });
+
+  test("nelle pagine dei clienti: Andrea trova la casa «per Glicini Immobiliare S.r.l.», la sua e i dati della società", async () => {
+    const andrea = (await chiDi("rappresentante di oggi")) as Extract<Chi, { tipo: "cliente" }>;
+    const visto = await cosaVedeIlCliente(prova.db, andrea, OGGI);
+    expect(visto.case.map((c) => [c.indirizzo, c.rapporti.map((r) => [r.rapporto, r.perLa])])).toEqual([
+      ["Via dei Glicini 10, Bologna", [["proprietario", null]]],
+      ["Via dei Glicini 8, Bologna", [["proprietario", "Glicini Immobiliare S.r.l."]]],
+    ]);
+    expect(visto.societa).toEqual([
+      {
+        id: ID_GLICINI,
+        ragioneSociale: "Glicini Immobiliare S.r.l.",
+        partitaIva: "01234565008",
+        sede: "Via Riva di Reno 40, Bologna",
+        rappresentanti: [
+          { nome: "Andrea Conti", dal: "2026-12-11", al: null, documento: "visura camerale", documentoDel: "2026-12-14" },
+          { nome: "Giulia Neri", dal: "2026-03-01", al: "2026-12-10", documento: "visura camerale", documentoDel: "2026-03-01" },
+        ],
+      },
+    ]);
+    const daVicino = await casaDaVicino(prova.db, andrea, ID_GLICINI_8, OGGI);
+    expect(daVicino?.rapporti.map((r) => [r.rapporto, r.perLa])).toEqual([["proprietario", "Glicini Immobiliare S.r.l."]]);
+    expect(daVicino?.locazioni.map((l) => l.id)).toEqual([ID_LOCAZIONE_GLICINI, ID_LOCAZIONE_GLICINI_FINITA]);
+  });
+
+  test("nelle pagine dei clienti: Giulia non trova più né la casa né la società; Davide non vede chi la rappresenta", async () => {
+    const giulia = (await chiDi("ex rappresentante")) as Extract<Chi, { tipo: "cliente" }>;
+    const vistoDaGiulia = await cosaVedeIlCliente(prova.db, giulia, OGGI);
+    expect([vistoDaGiulia.case, vistoDaGiulia.societa]).toEqual([[], []]);
+    expect(await casaDaVicino(prova.db, giulia, ID_GLICINI_8, OGGI)).toBeNull();
+    const davide = (await chiDi("inquilino della società")) as Extract<Chi, { tipo: "cliente" }>;
+    const vistoDaDavide = await cosaVedeIlCliente(prova.db, davide, OGGI);
+    expect(vistoDaDavide.societa).toEqual([]);
+    expect(JSON.stringify(vistoDaDavide)).not.toMatch(/Andrea|Giulia|01234565008|Riva di Reno/);
+    const elena = (await chiDi("rappresentante della società ex inquilina")) as Extract<Chi, { tipo: "cliente" }>;
+    const vistoDaElena = await cosaVedeIlCliente(prova.db, elena, OGGI);
+    expect(vistoDaElena.case.map((c) => [c.indirizzo, c.rapporti.map((r) => [r.rapporto, r.perLa])])).toEqual([
+      ["Via dei Glicini 8, Bologna", [["ex-inquilino", "Studio Verdi S.a.s."]]],
+    ]);
+    expect(vistoDaElena.societa.map((x) => x.ragioneSociale)).toEqual(["Studio Verdi S.a.s."]);
   });
 });
