@@ -40,7 +40,7 @@ Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera
 - `/salute` fra le pagine che si aprono senza accesso, con il suo tetto di velocità nuovo;
 - `app/cron.json`, che si accende da solo alla prima pubblicazione dell'app.
 
-**Unita il 21/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità, prove nel browser).
+**Unita il 22/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità, prove nel browser). Prima dell'unione il controllo di velocità era diventato rosso una volta per «salute» (14,4 ms, limite 12): la pagina è stata alleggerita, il limite no (ARCHITECTURE.md, «Esiti della sessione 4a»).
 
 *Prossimo passo:* **sessione 4b, «La tessera e il benvenuto»** (messaggio in START_HERE.md).
 

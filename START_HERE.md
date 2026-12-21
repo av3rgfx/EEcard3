@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4b «La tessera e il benvenuto»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: i dati del canone che servono per attivare la casa (decorrenza, canone, oneri e giorno entro cui si paga), il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, [#147](https://github.com/av3rgfx/EEcard3/pull/147), è unita dal 21/12/2026. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: i dati del canone che servono per attivare la casa (decorrenza, canone, oneri e giorno entro cui si paga), il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, [#147](https://github.com/av3rgfx/EEcard3/pull/147), è unita dal 22/12/2026. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
 - **4c:** la casa a inizio mese; la sua proposta la unisci tu;
 - **4d:** il profilo, e i dati della locazione ancora vuoti che si completano anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12);
 - **4e:** la fine del pezzo.
