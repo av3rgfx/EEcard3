@@ -66,7 +66,7 @@ export default function FoglioDellIncarico() {
     return (
       <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-4 px-6 py-10">
         <p className="text-occhiello uppercase tracking-wide text-rame">ƎE · spazio di lavoro</p>
-        <h1 className="text-titolo">L&apos;incarico non si stampa ancora</h1>
+        <h1 className="text-titolo wrap-anywhere">L&apos;incarico non si stampa ancora</h1>
         <p className="text-base">{pagina.perche}</p>
         <Link to={`/lavoro/case/${pagina.casaId}`} className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
           Apri la scheda della casa
@@ -97,7 +97,7 @@ export default function FoglioDellIncarico() {
       </header>
 
       <section className="flex flex-col gap-1">
-        <h1 className="text-titolo">Incarico di gestione</h1>
+        <h1 className="text-titolo wrap-anywhere">Incarico di gestione</h1>
         <p className="text-base wrap-anywhere">{pagina.casa}</p>
       </section>
 
@@ -137,8 +137,10 @@ export default function FoglioDellIncarico() {
         <p className="text-base italic">Testo in attesa del parere legale.</p>
       </section>
 
-      <section aria-labelledby="firme" className="flex flex-col gap-4 break-inside-avoid">
-        <h2 id="firme" className="text-sezione">
+      {/* Ogni riga di firma resta intera e il titolo resta con la prima; non tutta la sezione, che con sette firmatari
+          lasciava una pagina quasi vuota (fine del pezzo 3). */}
+      <section aria-labelledby="firme" className="flex flex-col gap-4">
+        <h2 id="firme" className="text-sezione break-after-avoid">
           Le firme
         </h2>
         {pagina.righe.map((r) => (

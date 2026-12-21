@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
-import { campoDiTesto, filaDelFoglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio } from "../componenti.tsx";
+import { campoDiTesto, filaDelFoglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import { data as giorno } from "./chi-e-dove.ts";
 import {
@@ -106,7 +106,8 @@ function firmaInParole(f: Firma, perUnAltro: boolean): string {
 const scelta = "flex min-h-11 items-center gap-3 text-base";
 // I pulsanti dei fogli, che qui vanno a capo: «Firmato da Andrea Conti per Glicini Immobiliare S.r.l.» non sta in una riga
 // del telefono.
-const aCapo = (classi: string) => classi.replace("whitespace-nowrap", "");
+// Anche dentro un nome o una ragione sociale senza spazi (fine del pezzo 3, dati limite).
+const aCapo = (classi: string) => classi.replace("whitespace-nowrap", "wrap-anywhere");
 const pallino = "size-5 shrink-0 accent-rame";
 
 function Spunta() {
@@ -313,6 +314,8 @@ export function DaChiudereDaInquilino({
         : `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.`
       : null;
   const erroreDellAdesione = laMia?.tipo === "adesione-inquilino" ? `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.` : null;
+  const moduloDelDove = useFuocoSullErrore(erroreDelDove ? laMia : null);
+  const moduloDellAdesione = useFuocoSullErrore(erroreDellAdesione ? laMia : null);
   const adesione = persona.adesioneDaInquilino;
   return (
     <section aria-labelledby={`${id}-titolo`} className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
@@ -349,7 +352,7 @@ export function DaChiudereDaInquilino({
             </span>
           </div>
           {casa.consegnatoIl === null && casa.manca === null && (
-            <Form method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`«Dove si paga» per ${casa.casa}`}>
+            <Form ref={moduloDelDove} method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`«Dove si paga» per ${casa.casa}`}>
               <input type="hidden" name="intento" value="dove-si-paga-consegna" />
               <input type="hidden" name="casa" value={casa.casaId} />
               {erroreDelDove && <Riquadro id={`${id}-dove-esito`} testo={erroreDelDove} />}
@@ -388,7 +391,7 @@ export function DaChiudereDaInquilino({
             </span>
           </div>
           {adesione === null && (
-            <Form method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`Firma dell'adesione di ${nomeIntero}`}>
+            <Form ref={moduloDellAdesione} method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`Firma dell'adesione di ${nomeIntero}`}>
               <input type="hidden" name="intento" value="adesione-inquilino-firma" />
               <input type="hidden" name="casa" value={casa.casaId} />
               {erroreDellAdesione && <Riquadro id={`${id}-adesione-esito`} testo={erroreDellAdesione} />}
@@ -438,6 +441,7 @@ function ElementoDellAdesione({
   prefisso: string;
 }) {
   const societa = mio.tipo === "societa" ? mio : null;
+  const modulo = useFuocoSullErrore(risposta);
   const errori: Record<Extract<RispostaDellIncarico, { tipo: "adesione" }>["esito"], string> = {
     "non-proprietario": "L'adesione da proprietario la firma solo un proprietario di oggi.",
     "non-rappresenta": `${nomeIntero} non rappresenta ${societa?.ragioneSociale ?? "la società"} oggi: firma solo chi la rappresenta.`,
@@ -455,7 +459,7 @@ function ElementoDellAdesione({
         </span>
       </div>
       {!adesione.fatta && (
-        <Form method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`Firma dell'adesione di ${nomeDelFirmatario(mio)}`}>
+        <Form ref={modulo} method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`Firma dell'adesione di ${nomeDelFirmatario(mio)}`}>
           <input type="hidden" name="intento" value="adesione-firma" />
           <input type="hidden" name="casa" value={casa.casaId} />
           <input type="hidden" name="societa" value={societa?.societaId ?? ""} />
@@ -677,6 +681,7 @@ function DatiDellIncarico({
   prefisso: string;
 }) {
   const { stato } = casa;
+  const modulo = useFuocoSullErrore(risposta);
   const d = stato.dati;
   const prima: ModuloDellIncarico =
     risposta?.esito === "errori"
@@ -697,7 +702,7 @@ function DatiDellIncarico({
   const daEE = passaDaEE({ dovePaga: (dove || null) as DovePaga | null });
   const erroreDelTermine = erroreDi("termine");
   return (
-    <Form method="post" preventScrollReset className="flex flex-col gap-4" aria-label={`Dati dell'incarico per ${casa.casa}`}>
+    <Form ref={modulo} method="post" preventScrollReset className="flex flex-col gap-4" aria-label={`Dati dell'incarico per ${casa.casa}`}>
       <input type="hidden" name="intento" value="incarico-salva" />
       <input type="hidden" name="casa" value={casa.casaId} />
       {Object.keys(errori).length > 0 && (
@@ -837,6 +842,7 @@ function FirmaDellIncarico({
   prefisso: string;
 }) {
   const { stato } = casa;
+  const modulo = useFuocoSullErrore(risposta);
   const campi = risposta?.campi;
   const [riportato, setRiportato] = useState(campi?.fonte === "riportato");
   // Le deleghe sono solo fra persone: chi firma per una società non porta deleghe.
@@ -872,7 +878,7 @@ function FirmaDellIncarico({
   const erroreDellaDelega = errori.delega ? ERRORI_DELLA_DELEGA[errori.delega] : null;
 
   return (
-    <Form method="post" preventScrollReset className="flex flex-col gap-4 border-t border-linea-leggera pt-4" aria-label={`Firma dell'incarico per ${casa.casa}`}>
+    <Form ref={modulo} method="post" preventScrollReset className="flex flex-col gap-4 border-t border-linea-leggera pt-4" aria-label={`Firma dell'incarico per ${casa.casa}`}>
       <input type="hidden" name="intento" value="incarico-firma" />
       <input type="hidden" name="casa" value={casa.casaId} />
       <input type="hidden" name="societa" value={mio.tipo === "societa" ? mio.societaId : ""} />

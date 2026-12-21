@@ -147,7 +147,10 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await foglio.close();
 
     await daChiudere.getByRole("button", { name: `Firmato da Andrea Conti per ${SOCIETA}` }).click();
-    await expect(sara.getByText(`Firmato da Andrea Conti per ${SOCIETA} L'incarico è firmato da tutti.`)).toBeVisible();
+    // Fine del pezzo 3, Sara simulata: anche per la società la conferma dice che cosa manca per attivare la casa.
+    await expect(
+      sara.getByText(`Firmato da Andrea Conti per ${SOCIETA} L'incarico è firmato da tutti. Per attivare la casa manca l'adesione della proprietà.`),
+    ).toBeVisible();
     await expect(daChiudere.getByRole("button", { name: "Salva i dati" })).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s2-3-firmato-da-andrea");
@@ -200,6 +203,8 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await crea.getByLabel("Email o cellulare").fill(EMAIL_DI_ANDREA);
     await crea.getByRole("button", { name: "Manda il codice" }).click();
     await expect(crea.getByText(`Il codice è partito verso ${EMAIL_DI_ANDREA}.`, { exact: false })).toBeVisible();
+    // Fine del pezzo 3, Sara simulata: «ad Andrea», non «a Andrea».
+    await expect(crea.getByText("Chiedi ad Andrea di leggertelo", { exact: false })).toBeVisible();
     const posta = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
     // Prima un codice sbagliato: l'account non nasce e restano 2 tentativi.
     const codice = await ultimoCodice(posta, EMAIL_DI_ANDREA, "codice-account");

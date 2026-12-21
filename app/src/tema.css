@@ -128,6 +128,15 @@
   :root {
     color-scheme: light dark;
   }
+  /* Sotto gli 860 px la ricerca resta in cima e la barra di lavoro sta fissa in basso: il comando che prende il fuoco
+     con il Tab, avanti o indietro, non deve finirci sotto (WCAG 2.4.11, fine del pezzo 3). In rem, perché con il testo
+     grande crescono. */
+  :root {
+    @variant max-laterale {
+      scroll-padding-top: 5rem;
+      scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+  }
   @media print {
     :root {
       color-scheme: light;

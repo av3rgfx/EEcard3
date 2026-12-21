@@ -195,6 +195,10 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await expect(sara.getByText("Non ancora attiva.")).toBeVisible();
     await expect(perAttivarla.getByText("Manca la firma di Paolo Gentile.")).toBeVisible();
     await expect(perAttivarla.getByRole("link")).toHaveText(["Apri «Al banco» di Paolo Gentile"]);
+    // Fine del pezzo 3, Sara simulata: dalla prima firma la scheda mostra i dati firmati, non «si scrivono alla firma».
+    const dallIncarico = sara.getByRole("group", { name: "Dall'incarico" });
+    await expect(dallIncarico.getByRole("definition")).toContainText(["entro 10 giorni dall'incasso", "non accettati"]);
+    await expect(sara.getByText("si scrivono alla firma", { exact: false })).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s1-4-scheda-manca-paolo");
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
@@ -280,6 +284,8 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
       const risposta = (titolo: string) => telefono.getByRole("term").filter({ hasText: new RegExp(`^${titolo}$`) }).locator("xpath=following-sibling::dd");
       await expect(risposta("Incarico di gestione")).not.toHaveText("No");
       await expect(risposta("Contratto e ricevuta della registrazione")).not.toHaveText("No");
+      // Fine del pezzo 3, Marta simulata: l'affitto di Chiara comincia il 1° febbraio, non è «in corso».
+      await expect(telefono.getByRole("heading", { level: 2, name: /^Affitto dal / })).toHaveText("Affitto dal 1 febbraio 2027, non ancora cominciato");
       await senzaErroriDiAccessibilita(telefono);
       await schermata(telefono, `p3-s1-7-${chi}-la-vede`);
     }
@@ -331,6 +337,8 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     const [adesione] = await Promise.all([sara.waitForEvent("popup"), daChiudere.getByRole("link", { name: "Stampa l'adesione" }).click()]);
     await expect(adesione.getByRole("heading", { level: 1, name: "Condizioni dell'adesione" })).toBeVisible();
     await expect(adesione.getByRole("definition")).toHaveText(["Chiara Monti", "In affitto", `${LA_CASA}, Bologna`, "gratuita", "da definire"]);
+    // Fine del pezzo 3 (punto aperto della 3c): l'affitto di Chiara comincia il 1° febbraio, la casa non è «di oggi».
+    await expect(adesione.getByRole("term")).toHaveText(["Aderisce", "Ruolo", "La casa in affitto", "Prezzo", "Periodo"]);
     await senzaErroriDiAccessibilita(adesione);
     await schermata(adesione, "p3-s1-8-adesione-gratuita");
     await adesione.close();
