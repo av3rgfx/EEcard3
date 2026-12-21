@@ -7,6 +7,8 @@ import {
   cambioDiRecapito,
   casa,
   fatto,
+  firmaDellIncarico,
+  incarico,
   inquilino,
   limiteDiAccesso,
   locazione,
@@ -47,6 +49,9 @@ export type DatiGrandi = {
   inquiliniDelleSocieta: (Riga<typeof inquilino> & { dal: string; al: string | null })[];
   // Dalla sessione 2-bis c: i rappresentanti delle società, uno alla volta, con quelli di prima.
   rappresentanti: (Riga<typeof rappresentante> & { dal: string; al: string | null })[];
+  // Dalla sessione 3a: gli incarichi di gestione con le loro firme.
+  incarichi: Riga<typeof incarico>[];
+  firme: Riga<typeof firmaDellIncarico>[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -120,6 +125,8 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     proprietaDelleSocieta: [],
     inquiliniDelleSocieta: [],
     rappresentanti: [],
+    incarichi: [],
+    firme: [],
   };
   const agenziaId = dati.agenzia.id;
   const nuovaPersona = () => {
@@ -305,7 +312,67 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   });
   aggiungiLeSocieta(dati, c, { inizio, oggi, dalBanco, nelGiorno, dalGiorno });
   aggiungiIRappresentanti(dati, c, { oggi, dalBanco, dalGiorno });
+  aggiungiGliIncarichi(dati, c, { oggi, dalBanco });
   return dati;
+}
+
+// Sessione 3a (scelta dell'agente P del pezzo 3), in fondo perché i dati di prima restino quelli del seme. Ogni casa
+// attiva ha il suo incarico, salvato e firmato il giorno dell'attivazione dai proprietari di quel giorno (uno su dieci
+// per la delega scritta dell'altro), con il fatto nel quaderno. Delle case da attivare, una su tre ha i dati salvati
+// oggi e una su sei anche la firma: la coda e la scheda li leggono.
+function aggiungiGliIncarichi(
+  dati: DatiGrandi,
+  c: ReturnType<typeof casuale>,
+  t: { oggi: number; dalBanco: () => { fonte: "banco"; daLavoroId: string } },
+) {
+  const agenziaId = dati.agenzia.id;
+  const proprietari = Map.groupBy(dati.proprieta, (p) => p.casaId);
+  const alle10 = (numero: number) => new Date(numero * GIORNO + 9 * 3_600_000);
+  dati.case.forEach((k, n) => {
+    const attivaDal = k.attivaDal ?? null;
+    if (attivaDal === null && n % 3 !== 0) return;
+    const quel = attivaDal ?? OGGI;
+    const diQuelGiorno = (proprietari.get(k.id) ?? []).filter((p) => p.personaId && p.dal <= quel && (p.al === null || p.al >= quel));
+    const primo = diQuelGiorno[0]?.personaId;
+    if (!primo) return;
+    const dove = c.uno(["agenzia", "agenzia", "bonifico-ee", "bonifico-proprietario"] as const);
+    const alProprietario = dove === "bonifico-proprietario";
+    const incaricoId = c.id();
+    const { daLavoroId } = t.dalBanco();
+    dati.incarichi.push({
+      id: incaricoId,
+      casaId: k.id,
+      agenziaId,
+      versione: 1,
+      termineGiorni: alProprietario ? null : c.intero(5, 15),
+      parziali: c.numero() < 0.3,
+      compensoTrattenuto: alProprietario ? null : c.numero() < 0.8,
+      dovePaga: dove,
+      indicataPersonaId: primo,
+      numeroVisibile: alProprietario ? c.numero() < 0.5 : null,
+      salvatoIl: alle10(giorno(quel)),
+      salvatoDaLavoroId: daLavoroId,
+    });
+    if (attivaDal === null && n % 6 !== 0) return;
+    const perDelega = diQuelGiorno.length > 1 && c.numero() < 0.1;
+    for (const p of diQuelGiorno) {
+      const personaId = p.personaId ?? "";
+      const firmataDa = perDelega ? primo : personaId;
+      const id = c.id();
+      dati.firme.push({
+        id,
+        incaricoId,
+        agenziaId,
+        perPersonaId: personaId,
+        firmataDaPersonaId: firmataDa,
+        delegaDel: firmataDa === personaId ? null : data(giorno(quel) - c.intero(0, 10)),
+        giorno: quel,
+        fonte: "banco",
+        daLavoroId,
+      });
+      dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, personaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
+    }
+  });
 }
 
 // Sessione 2-bis a (scelta M del pezzo 2-bis): qualche società, in fondo perché i dati di prima restino quelli del seme.
@@ -444,6 +511,9 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.proprietaDelleSocieta, (b) => tx.insert(proprieta).values(b));
     await aBlocchi(dati.inquiliniDelleSocieta, (b) => tx.insert(inquilino).values(b));
     await aBlocchi(dati.rappresentanti, (b) => tx.insert(rappresentante).values(b));
+    // Dopo case, proprietari e rappresentanti: il database controlla chi firma (sessione 3a).
+    await aBlocchi(dati.incarichi, (b) => tx.insert(incarico).values(b));
+    await aBlocchi(dati.firme, (b) => tx.insert(firmaDellIncarico).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
   });

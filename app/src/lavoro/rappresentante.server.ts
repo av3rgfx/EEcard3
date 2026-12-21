@@ -28,7 +28,7 @@ export type ModuloDelRappresentante = {
   nota: string;
   documentoDel: string;
 };
-export type ErroreDellaData = "manca" | "non-valida" | "dopo-oggi" | "non-dopo-il-precedente";
+export type ErroreDellaData = "manca" | "non-valida" | "dopo-oggi" | "non-dopo-il-precedente" | "prima-di-una-firma";
 export type ErroriDelRappresentante = Partial<{
   chi: "manca" | "gia-lei";
   nome: "manca";
@@ -36,18 +36,21 @@ export type ErroriDelRappresentante = Partial<{
   dal: ErroreDellaData;
   documento: "manca";
   nota: "manca";
-  documentoDel: Exclude<ErroreDellaData, "non-dopo-il-precedente">;
+  documentoDel: Exclude<ErroreDellaData, "non-dopo-il-precedente" | "prima-di-una-firma">;
 }>;
 // Chi c'era prima, per dire da quando la nuova data deve venire dopo.
 export type Precedente = { nome: string; dal: string };
+// L'ultima firma dell'incarico fatta per la società da chi esce (sessione 3a, scelta M del pezzo 3): la sua
+// rappresentanza non si chiude prima di quel giorno (trigger rappresentanti_uno_alla_volta, migrazione 0016).
+export type FirmaPerLaSocieta = { nome: string; giorno: string };
 export type EsitoDelRappresentante =
   | { esito: "salvato" }
-  | { esito: "errori"; errori: ErroriDelRappresentante; precedente?: Precedente }
+  | { esito: "errori"; errori: ErroriDelRappresentante; precedente?: Precedente; firma?: FirmaPerLaSocieta }
   | Extract<EsitoPersonaNuova, { esito: "stessa-persona" }>
   | { esito: "non-trovata" };
 export type EsitoDellaChiusura =
   | { esito: "salvato" }
-  | { esito: "errori"; errori: Pick<ErroriDelRappresentante, "dal">; precedente?: Precedente }
+  | { esito: "errori"; errori: Pick<ErroriDelRappresentante, "dal">; precedente?: Precedente; firma?: FirmaPerLaSocieta }
   | { esito: "nessuno" }
   | { esito: "non-trovata" };
 
@@ -137,6 +140,10 @@ export async function cambiaRappresentante(
     if (ultima && (inCorso ? dal.giorno <= ultima.dal : ultima.al !== null && dal.giorno <= ultima.al)) {
       return { esito: "errori", errori: { dal: "non-dopo-il-precedente" }, precedente: { nome: ultima.nome, dal: ultima.dal } } as const;
     }
+    // Chi esce ha firmato per la società dopo il giorno prima del cambio: niente da salvare, e prima che nasca la persona
+    // nuova (revisione OCR della 3a).
+    const firma = inCorso ? await firmaDopo(tx, inCorso.id, giornoPrima(dal.giorno)) : null;
+    if (firma) return { esito: "errori", errori: { dal: "prima-di-una-firma" }, firma } as const;
     if (nuova) {
       const creata = await personaNuova(tx, operatore, nuova, oggi);
       if (creata.esito !== "pronta") return creata;
@@ -152,6 +159,17 @@ export async function cambiaRappresentante(
       values (${VOCE_DELLA_SOCIETA}, 'rappresentante-dal', 'banco', ${operatore.accountDiLavoroId}, ${societaId}, ${rows[0]?.id ?? null})`);
     return { esito: "salvato" } as const;
   });
+}
+
+// La firma più recente fatta con questa rappresentanza dopo il giorno in cui si vorrebbe chiuderla. La società è già
+// bloccata (laSocieta): una firma nello stesso istante o è già qui, o aspetta il cambio e poi trova il rappresentante nuovo.
+async function firmaDopo(tx: Esecutore, rappresentanteId: string, al: string): Promise<FirmaPerLaSocieta | null> {
+  const { rows } = await tx.execute<FirmaPerLaSocieta>(sql`
+    select p.nome || ' ' || p.cognome as nome, f.giorno::text as giorno
+    from firma_dell_incarico f join persona p on p.id = f.firmata_da_persona_id
+    where f.rappresentante_id = ${rappresentanteId} and f.giorno > ${al}::date
+    order by f.giorno desc limit 1`);
+  return rows[0] ?? null;
 }
 
 async function chiudi(tx: Esecutore, operatore: Operatore, societaId: string, id: string, al: string) {
@@ -180,6 +198,8 @@ export async function nonLaRappresentaPiu(
     if ("errore" in dal) return { esito: "errori", errori: { dal: dal.errore } } as const;
     if (dal.giorno <= inCorso.dal)
       return { esito: "errori", errori: { dal: "non-dopo-il-precedente" }, precedente: { nome: inCorso.nome, dal: inCorso.dal } } as const;
+    const firma = await firmaDopo(tx, inCorso.id, giornoPrima(dal.giorno));
+    if (firma) return { esito: "errori", errori: { dal: "prima-di-una-firma" }, firma } as const;
     await chiudi(tx, operatore, societaId, inCorso.id, giornoPrima(dal.giorno));
     return { esito: "salvato" } as const;
   });

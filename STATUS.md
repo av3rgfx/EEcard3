@@ -1,5 +1,69 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3a)
+Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma dell'incarico nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3a»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3a». Nessuna domanda all'utente: le scelte aperte erano tutte nel ticket (A–Q). **A che pezzo siamo:** pezzo 3, **3a fatta**. La proposta è [#141](https://github.com/av3rgfx/EEcard3/pull/141), **senza unione automatica** (sotto, «Proposta»). La prossima è la **sessione 3b** (messaggio in START_HERE.md).
+
+*Ambiente:*
+- la revisione del pezzo 3, [#139](https://github.com/av3rgfx/EEcard3/pull/139), è nel ramo principale, seguita da [#140](https://github.com/av3rgfx/EEcard3/pull/140); il ramo della sessione parte da lì;
+- librerie di `app/` presenti, nessun `npm ci`; Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso;
+- `npm run ambiente -- --senza-app` parte: PostgreSQL 17.12, migrazioni, dati grandi caricati in 7,2 s (prima 5,0, per gli incarichi);
+- **Dependabot:** la sessione è di lunedì 21/12, non dopo il 28/12, quindi il controllo chiesto non era ancora dovuto. Va fatto nella 3b.
+
+*Costruito* (regole nel database e sul server, testi in DESIGN.md):
+- nella pagina della persona la carta **«Da chiudere con … per …»**, solo finché c'è una casa da attivare: numerata, con «Adesso:», l'accesso spuntato se l'account c'è; per una società il gruppo del rappresentante di oggi;
+- i **dati dell'incarico**, che si salvano anche incompleti; «Stampa l'incarico» e «Firmato da …» restano spenti con il perché finché manca un dato;
+- il **foglio A4** in un'altra scheda: ƎE, parti, dati, versione, una riga di firma per proprietario, per una società partita IVA e «rappresentata da …», con la delega «per delega a … del …»;
+- **«Firmato da …»** con il giorno e la fonte (al banco, o foglio riportato con chi l'ha portato), la delega con data e «Delega controllata», per una società solo il rappresentante di quel giorno;
+- i **dati bloccati** dalla prima firma; l'impronta dei dati rifiuta una firma su un foglio stampato prima di un cambio;
+- nella **scheda della casa** un «Apri «Al banco» di …» per chi deve firmare, quello del rappresentante per una società, «… non ha un rappresentante oggi: aggiungilo nella sua pagina» e «Manca la firma di …»;
+- nella **coda** «manca la firma di …» e «manca l'adesione della proprietà», e «Incarico firmato» in «Registrato oggi»;
+- nel **cambio di rappresentante**, una rappresentanza non si chiude prima di una firma fatta con essa;
+- l'incarico di **Via dei Tigli 14** firmato da Marta e Paolo nei dati dell'ambiente, e gli **incarichi nei dati grandi**.
+
+**La casa non si attiva ancora con l'ultima firma:** arriva con la 3b.
+
+*Prove scritte prima e viste rosse:*
+- `tests/incarico.test.ts`, 22 prove in 6 gruppi:
+  - dati e «Stampa l'incarico» con un dato mancante (anche il perché, al singolare e al plurale);
+  - «Firmato», i dati bloccati dalla prima firma anche mandati a mano, due «Firmato» di Paolo insieme che danno una firma sola;
+  - Marta che firma anche per Paolo con la delega controllata;
+  - per una società solo il rappresentante di oggi: Giulia Neri non firma, nemmeno scritta a mano nel database, anche con il cambio di rappresentante nello stesso istante;
+  - mai un'altra agenzia, mai una casa attiva;
+  - «Da chiudere».
+
+  Con il server vuoto fallivano tutte; senza i trigger del database ne fallivano 8.
+- La **prova delle sette persone** (71 prove) con la pagina nuova e con salvataggio e firma rifiutati a chi non è dell'agenzia. Senza la pagina fallivano 10 prove; togliendo il filtro dell'agenzia dal server, la prova dell'operatrice di un'altra agenzia diventava rossa.
+- Il **controllo delle pagine senza guardiano**, i **dati grandi** («ogni casa attiva ha il suo incarico, firmato dai proprietari di quel giorno»).
+- **Nel browser:** la storia 1, passi 1–5, e la storia 2, passi 1–3 (`app/e2e/pezzo-3-storia-*.spec.ts`), più una prova normale: un salvataggio dei dati arrivato dopo una firma fatta altrove lo dice.
+
+*Controlli finali:* tipi e regole di scrittura puliti; **640 prove** verdi; costruzione; **velocità 22 su 22**; **57 prove nel browser** su 57. La storia 1 del pezzo 2-bis ora cerca il testo nuovo per una società senza rappresentante.
+
+*Velocità* (dettagli in ARCHITECTURE.md):
+- la pagina nuova del foglio ha il suo tetto, **5 richieste e 9 ms di riferimento** (misurata 11–16 ms);
+- **nessun tetto esistente cambiato** e nessuna richiesta in più nelle pagine che c'erano;
+- la pagina di una persona con una casa da attivare fa 26–29 ms, sotto il limite di 33;
+- in un momento in cui la macchina era lenta anche il ramo principale superava i limiti: i rossi di quel giro erano rumore, il giro finale è verde.
+
+*Revisione OCR* (delegata, 22 file, 21 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo). Nessun difetto critico. Corretti con prove viste rosse:
+- un **alto**: un cambio di rappresentante rifiutato per una firma faceva nascere lo stesso la persona nuova;
+- un **basso**: «scrivilo» al plurale.
+
+*Punti aperti* (scritti anche in ARCHITECTURE.md, «Non ancora fatto»):
+- dopo la prima firma un dato sbagliato non si corregge da Connetto: la **versione nuova** dell'incarico ha il posto nel database ma non un'interfaccia. Da decidere se serve già nel pezzo 3 o con il 17-bis;
+- la **delega per un altro dopo la propria firma** non c'è: il modulo della firma sparisce quando chi è al banco ha firmato;
+- la **preferenza della consegna** dopo la prima firma non si cambia fino al pezzo 6;
+- nelle storie, il passo 1 e il passo 2 della storia 1 dicono che l'adesione di Marta «c'è già» ed è spuntata: arriva con la 3b, e la sua prova nel browser va aggiornata allora;
+- le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali al banco, PRODUCT.md §10.10) aspettano ancora risposta: la forma «entro N giorni dall'incasso» resta da confermare.
+
+*Proposta:* [#141](https://github.com/av3rgfx/EEcard3/pull/141), **senza unione automatica**. Cambia i controlli (prova delle sette persone, dati grandi, un tetto nuovo, prove nel browser comprese quelle del pezzo 2-bis) e tocca il cambio di rappresentante, già finito nella 2-bis c. **Da guardare prima di unirla:**
+1. il tetto nuovo della pagina del foglio (5 richieste, 9 ms): nessun tetto esistente alzato;
+2. la storia 1 del pezzo 2-bis, che ora aspetta «Glicini Immobiliare S.r.l. non ha un rappresentante oggi: aggiungilo nella sua pagina», come deciso il 21/12;
+3. il cambio di rappresentante, che ora rifiuta una data prima di una firma fatta per la società (scelta M);
+4. le righe nuove della prova delle sette persone: il foglio lo vede solo l'operatore dell'agenzia;
+5. i controlli di GitHub verdi.
+
+*Prossimo passo:* **sessione 3b**, adesione, informativa e attivazione (messaggio in START_HERE.md), dopo che l'utente ha unito la proposta.
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md), con sei schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–Q. **A che pezzo siamo:** pezzo 3, **revisione fatta, storie approvate e proposta unita**. La prossima è la **sessione 3a** (messaggio in START_HERE.md).
 

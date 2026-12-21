@@ -15,6 +15,7 @@ import type { RapportoDellaPersona, RappresentanzaConLeCase } from "../guardiano
 import { filtroDellePersone, oggiARoma, vociDelQuaderno, type ChiLavoro } from "../guardiano/guardiano.server.ts";
 import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "../lavoro/chi-e-dove.ts";
 import { rappresentanzeConLeCaseInJson, rappresentanzeInJson, rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
+import { caseDaChiudere, daChiudereInJson, type CasaDaChiudere, type RigaDaChiudere } from "../lavoro/incarico.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI_DEL_FERMO, type Motivo } from "./motivi.ts";
@@ -139,6 +140,7 @@ export type Scheda = {
   // I cambi di recapito in corso: il codice è partito e aspetta, fino a scadeIl.
   cambi: { canale: Canale; verso: string; riapre: boolean; partitoIl: Date; scadeIl: Date }[];
   modifiche: Fatto[];
+  alBanco: CasaDaChiudere[];
 };
 
 // Una richiesta sola per la persona, il suo account se c'è, le sue case e «Modifiche»: la pagina della persona ha anche da
@@ -173,6 +175,8 @@ export async function schedaDiAccesso(
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${account.id})`,
       rapporti: sql<RapportoDellaPersona[]>`${rapportiInJson}`,
       perLeSocieta: sql<RappresentanzaConLeCase[]>`${rappresentanzeConLeCaseInJson}`,
+      // «Da chiudere con …» (sessione 3a): nella stessa richiesta, così la pagina resta nel suo tetto.
+      alBanco: sql<RigaDaChiudere[]>`${daChiudereInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
       cambi: sql<{ canale: Canale; nuovo: string; riapre: boolean; partitoIl: string; scadeIl: string }[]>`(
         select coalesce(json_agg(json_build_object('canale', c.canale, 'nuovo', c.nuovo, 'riapre', c.riapre,
@@ -215,6 +219,7 @@ export async function schedaDiAccesso(
     riga: chiEDove(chi.rapporti, oggi, chi.perLeSocieta),
     rapporti: chi.rapporti,
     perLeSocieta: chi.perLeSocieta,
+    alBanco: caseDaChiudere(chi.alBanco),
     ultimoAccesso: chi.ultimoAccesso,
     email: chi.email === null ? null : emailVera(chi.email),
     cellulare: chi.cellulare,

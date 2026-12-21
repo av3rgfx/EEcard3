@@ -101,6 +101,22 @@ export async function apriLaPersona(pagina: Page, cerca: string, nome: string) {
   await expect(pagina.getByRole("heading", { level: 1, name: nome })).toBeVisible();
 }
 
+// Gli incarichi delle case di una prova (sessione 3a), con le loro firme e i fatti delle firme: non si cancellano;
+// solo qui, nel database di prova e dentro una transazione, i blocchi si sospendono. «case» è una richiesta che dà gli
+// identificativi delle case.
+export async function togliGliIncarichi(db: pg.Client, case_: string) {
+  const firme = `select f.id from firma_dell_incarico f join incarico i on i.id = f.incarico_id where i.casa_id in (${case_})`;
+  await db.query("begin");
+  await db.query("alter table fatto disable trigger quaderno_fisso");
+  await db.query("alter table firma_dell_incarico disable trigger firma_conservata");
+  await db.query(`delete from fatto where firma_id in (${firme})`);
+  await db.query(`delete from firma_dell_incarico where id in (${firme})`);
+  await db.query(`delete from incarico where casa_id in (${case_})`);
+  await db.query("alter table firma_dell_incarico enable trigger firma_conservata");
+  await db.query("alter table fatto enable trigger quaderno_fisso");
+  await db.query("commit");
+}
+
 // Via dei Glicini e la Glicini Immobiliare delle storie del pezzo 2-bis: le storie 1 e 2 le creano e le tolgono, prima e
 // dopo, senza toccare Via dei Tigli 14. I fatti del quaderno e le rappresentanze non si cancellano: solo qui, nel
 // database di prova e dentro una transazione, i blocchi si sospendono per togliere quelli della prova. Le persone delle
@@ -112,6 +128,8 @@ export async function togliLaGlicini() {
     const glicini = `select id from casa where via = '${VIA_DEI_GLICINI}'`;
     const societa = `select id from societa where partita_iva = '${PIVA_DELLA_GLICINI}'`;
     const persone = `select id from persona where (nome, cognome) in (('Davide', 'Russo'), ('Giulia', 'Neri'), ('Andrea', 'Conti'))`;
+    // Dalla 3a la Glicini può avere l'incarico firmato da Andrea: prima delle sue rappresentanze.
+    await togliGliIncarichi(db, glicini);
     await db.query("begin");
     await db.query("alter table fatto disable trigger quaderno_fisso");
     await db.query("alter table rappresentante disable trigger rappresentanza_conservata");

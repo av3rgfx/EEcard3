@@ -97,7 +97,8 @@
   --durata-ridotta: 150ms;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Il modo scuro vale per lo schermo: un foglio stampato (l'incarico, sessione 3a) esce sempre con i colori chiari. */
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --color-fondo: #0a0a0a;
     --color-pannello: #141414;
@@ -126,6 +127,11 @@
 @layer base {
   :root {
     color-scheme: light dark;
+  }
+  @media print {
+    :root {
+      color-scheme: light;
+    }
   }
   body {
     background-color: var(--color-fondo);

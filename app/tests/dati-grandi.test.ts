@@ -86,6 +86,24 @@ describe("dati grandi inventati", () => {
     expect(quanti("locazione-salvata")).toBe(dati.locazioni.length);
   });
 
+  // Sessione 3a (scelta P del pezzo 3): ogni casa attiva ha l'incarico firmato da tutti i proprietari del giorno
+  // dell'attivazione, con il suo fatto; una casa da attivare su tre ha i dati, una su sei anche la firma.
+  test("ogni casa attiva ha il suo incarico, firmato dai proprietari di quel giorno", () => {
+    const incarichi = new Map(dati.incarichi.map((i) => [i.casaId, i]));
+    const firmate = new Set(dati.firme.map((f) => `${f.incaricoId}/${f.perPersonaId ?? ""}`));
+    for (const k of dati.case.filter((c) => c.attivaDal !== null)) {
+      const i = incarichi.get(k.id);
+      expect(i?.versione).toBe(1);
+      const diQuelGiorno = dati.proprieta.filter((p) => p.casaId === k.id && p.dal <= (k.attivaDal ?? "") && (p.al === null || p.al >= (k.attivaDal ?? "")));
+      for (const p of diQuelGiorno) expect(firmate.has(`${i?.id ?? ""}/${p.personaId ?? ""}`)).toBe(true);
+    }
+    const daAttivare = dati.case.filter((c) => c.attivaDal === null);
+    expect(daAttivare.filter((k) => incarichi.has(k.id)).length).toBeGreaterThan(CASE_DA_ATTIVARE / 5);
+    expect(dati.firme.filter((f) => daAttivare.some((k) => incarichi.get(k.id)?.id === f.incaricoId)).length).toBeGreaterThan(0);
+    expect(dati.firme.some((f) => f.delegaDel)).toBe(true);
+    expect(dati.fatti.filter((f) => f.tipo === "incarico-firmato")).toHaveLength(dati.firme.length);
+  });
+
   test("solo recapiti inventati", () => {
     expect(dati.account).toHaveLength(dati.persone.length);
     for (const a of dati.account) {
@@ -116,10 +134,13 @@ describe("dati grandi nel database", () => {
       account: string;
       sessioni: string;
       passkey: string;
+      incarichi: string;
+      firme: string;
     }>(
       `select (select count(*) from casa) as case, (select count(*) from persona) as persone, (select count(*) from societa) as societa,
               (select count(*) from inquilino) as inquilini, (select count(*) from account) as account,
-              (select count(*) from sessione) as sessioni, (select count(*) from passkey) as passkey`,
+              (select count(*) from sessione) as sessioni, (select count(*) from passkey) as passkey,
+              (select count(*) from incarico) as incarichi, (select count(*) from firma_dell_incarico) as firme`,
     );
     expect(conta.rows[0]).toEqual({
       case: String(dati.case.length),
@@ -129,6 +150,8 @@ describe("dati grandi nel database", () => {
       account: String(dati.account.length),
       sessioni: String(dati.sessioni.length),
       passkey: String(dati.passkey.length),
+      incarichi: String(dati.incarichi.length),
+      firme: String(dati.firme.length),
     });
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);

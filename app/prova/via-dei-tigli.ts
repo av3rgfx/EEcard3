@@ -1,6 +1,6 @@
 import type { Database } from "../src/db.server.ts";
 import { leggiRecapito } from "../src/accesso/recapiti.ts";
-import { account, accountDiLavoro, agenzia, casa, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
+import { account, accountDiLavoro, agenzia, casa, firmaDellIncarico, incarico, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
 
 // Dati inventati dell'ambiente di prova (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova»):
 // Via dei Tigli 14 e una persona per ogni tipo, sempre uguali. Accanto ai dati di ciascuna persona il suo carattere
@@ -17,6 +17,7 @@ export const ID_TIGLI = "00000000-0000-4000-8000-000000000101";
 export const ID_SAN_VITALE = "00000000-0000-4000-8000-000000000102";
 export const ID_LOCAZIONE_FINITA = "00000000-0000-4000-8000-000000000201";
 export const ID_LOCAZIONE_IN_CORSO = "00000000-0000-4000-8000-000000000202";
+export const ID_INCARICO_TIGLI = "00000000-0000-4000-8000-000000000601";
 
 export type Tipo =
   | "proprietario"
@@ -190,6 +191,32 @@ export async function caricaViaDeiTigli(db: Database) {
       { casaId: ID_TIGLI, personaId: idDi("coproprietario"), agenziaId: ID_AGENZIA, dal: "2016-03-01" },
       { casaId: ID_SAN_VITALE, personaId: idDi("proprietario di un'altra casa"), agenziaId: ID_AGENZIA, dal: "2020-06-15" },
     ]);
+    // L'incarico di Via dei Tigli 14 (sessione 3a, scelta dell'agente P): i dati salvati al banco il primo giorno, il
+    // canone consegnato a Marta, firmato da Marta e da Paolo quel giorno.
+    await tx.insert(incarico).values({
+      id: ID_INCARICO_TIGLI,
+      casaId: ID_TIGLI,
+      agenziaId: ID_AGENZIA,
+      versione: 1,
+      termineGiorni: 10,
+      parziali: false,
+      compensoTrattenuto: true,
+      dovePaga: "agenzia",
+      indicataPersonaId: idDi("proprietario"),
+      salvatoIl: new Date("2016-03-01T09:30:00Z"),
+      salvatoDaLavoroId: idDi("operatore"),
+    });
+    await tx.insert(firmaDellIncarico).values(
+      (["proprietario", "coproprietario"] as const).map((tipo) => ({
+        incaricoId: ID_INCARICO_TIGLI,
+        agenziaId: ID_AGENZIA,
+        perPersonaId: idDi(tipo),
+        firmataDaPersonaId: idDi(tipo),
+        giorno: "2016-03-01",
+        fonte: "banco" as const,
+        daLavoroId: idDi("operatore"),
+      })),
+    );
     await tx.insert(locazione).values([
       { id: ID_LOCAZIONE_FINITA, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
       { id: ID_LOCAZIONE_IN_CORSO, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2024-02-01" },

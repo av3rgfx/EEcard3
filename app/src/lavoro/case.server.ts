@@ -4,6 +4,8 @@ import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
+import type { Firmatario, Preferenza, StatoDellIncarico } from "./incarico.ts";
+import { firmatariInJson, incaricoInJson, statoDellIncarico, type RigaDellIncarico } from "./incarico.server.ts";
 import type { PersonaDellaCasa, SocietaDellaCasa } from "./parti.ts";
 import { nomePulito, parteDellAgenzia, rappresentanzeInJson, rapportiInJson, senzaControlli } from "./persone.server.ts";
 
@@ -311,6 +313,8 @@ export type SchedaDellaCasa = Indirizzo & {
   locazione: LocazioneDellaCasa | null;
   inquilini: InquilinoDellaCasa[];
   mancanti: Mancante[];
+  // L'incarico in vigore, con chi deve firmare (sessione 3a).
+  incarico: StatoDellIncarico;
 };
 
 // I dati di §10.2 che mancano, nell'ordine della scheda. L'assicurazione è «eventuale»: non manca mai.
@@ -343,7 +347,16 @@ export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId
   if (!UUID.test(casaId)) return null;
   const [casa] = (
     await db.execute<
-      Indirizzo & { id: string; attiva: boolean; proprietari: ProprietarioDellaCasa[]; locazione: LocazioneDellaCasa | null; inquilini: InquilinoDellaCasa[] }
+      Indirizzo & {
+        id: string;
+        attiva: boolean;
+        proprietari: ProprietarioDellaCasa[];
+        locazione: LocazioneDellaCasa | null;
+        inquilini: InquilinoDellaCasa[];
+        preferenza: Preferenza | null;
+        incarico: RigaDellIncarico | null;
+        firmatari: Firmatario[];
+      }
     >(sql`
       with l as (${IN_CORSO(casaId, operatore, oggi)})
       select c.id, c.via, c.civico, c.interno, c.comune,
@@ -358,12 +371,14 @@ export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId
             'assicurazione', l.assicurazione, 'assicurazioneMese', l.assicurazione_mese) from l) as locazione,
         (select coalesce(json_agg(${parte} || json_build_object('dal', x.dal, 'al', x.al)::jsonb order by x.creato_il, x.id), '[]')
           from inquilino x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
-          where x.locazione_id = (select id from l)) as inquilini
+          where x.locazione_id = (select id from l)) as inquilini,
+        c.consegna_preferita as preferenza, ${incaricoInJson(sql`c.id`)} as incarico, ${firmatariInJson(sql`c.id`, oggi)} as firmatari
       from casa c
       where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`)
   ).rows;
   if (!casa) return null;
-  return { ...casa, indirizzo: indirizzoBreve(casa), mancanti: mancanti(casa) };
+  const { preferenza, incarico, firmatari, ...resto } = casa;
+  return { ...resto, indirizzo: indirizzoBreve(casa), mancanti: mancanti(casa), incarico: statoDellIncarico(incarico, firmatari, preferenza) };
 }
 
 // --- La locazione in corso (scelta L), scritta come capita (scelta F) e con le date controllate dal database (scelta

@@ -126,7 +126,9 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     expect(await database(async (db) => (await db.query(`select 1 from societa where partita_iva = '${PIVA}'`)).rowCount)).toBe(1);
 
     // 6. Nella coda, fra le «Attivazioni da completare», la casa con il nome della società, e i fatti contati in
-    // «registrato oggi». «Apri «Al banco»» dalla scheda apre la pagina della società, con le due case e chi l'ha creata.
+    // «registrato oggi». Nella scheda la società non ha ancora un rappresentante: dalla sessione 3a, al posto di «Apri «Al
+    // banco»», «… non ha un rappresentante oggi: aggiungilo nella sua pagina», che apre la pagina della società, con le
+    // due case e chi l'ha creata.
     await navigazione().getByRole("link", { name: "Coda" }).click();
     const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
     await expect(attivazioni.getByRole("link").filter({ hasText: `${GLICINI} 8,` })).toHaveText(
@@ -140,7 +142,9 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     await attivazioni.getByRole("link").filter({ hasText: `${GLICINI} 8,` }).click();
     await expect(sara.getByRole("heading", { level: 1, name: `${GLICINI} 8` })).toBeVisible();
     expect(new URL(sara.url()).pathname).toBe(casa8);
-    await sara.getByRole("link", { name: `Apri «Al banco» di ${SOCIETA}` }).click();
+    const perAttivarla = sara.getByRole("region", { name: "Per attivarla mancano 2 cose" });
+    await expect(perAttivarla.getByText(`${SOCIETA} non ha un rappresentante oggi: aggiungilo nella sua pagina.`)).toBeVisible();
+    await perAttivarla.getByRole("link", { name: "aggiungilo nella sua pagina" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: SOCIETA })).toBeVisible();
     await expect(sara.getByText(`P. IVA ${PIVA} · sede in Via Riva di Reno 40, Bologna`)).toBeVisible();
     await expect(sara.getByRole("region", { name: "Case" }).getByRole("link")).toHaveCount(2);

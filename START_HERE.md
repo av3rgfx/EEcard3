@@ -158,58 +158,53 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 3, sessione 3a «Al banco e l'incarico»
+## Costruzione: pezzo 3, sessione 3b «Adesione, informativa e attivazione»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 3** «In agenzia con la proprietaria». L'utente ha deciso quattro proposte e approvato due storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md). La proposta della revisione, [#139](https://github.com/av3rgfx/EEcard3/pull/139), è **unita il 21/12/2026** su richiesta dell'utente, con i controlli verdi: la 3a parte dal ramo principale con la revisione dentro. La 3a costruisce «Al banco» e l'incarico. Poi:
-- **3b:** adesione, informativa e attivazione con l'ultima firma;
+**Prossima sessione.** Il 21/12/2026 è fatta la **sessione 3a**: «Al banco» con «Da chiudere con …», i dati dell'incarico, il foglio da stampare e «Firmato da …» per ogni firmatario, con la delega e il rappresentante della società. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3a». La proposta, [#141](https://github.com/av3rgfx/EEcard3/pull/141), **non entra da sola**, perché cambia i controlli e tocca il cambio di rappresentante del 2-bis: cosa guardare prima di unirla è in STATUS.md, «Proposta». La 3b parte dopo l'unione. Poi:
 - **3c:** l'account al banco e l'inquilino al banco; la sua proposta la unisci tu;
 - **3d:** la fine del pezzo.
 
 **A cura dell'utente:**
+- unire la proposta della 3a, #141, dopo aver guardato i cinque punti in STATUS.md;
 - aprire la sessione sull'ambiente «EECard3»;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): oltre ai due fatti già chiesti (PRODUCT.md §10.10), il termine di consegna del canone e se al banco si accettano pagamenti parziali. Il termine entra nell'incarico come «entro N giorni dall'incasso»: se ƎE lo conta in un altro modo, la forma cambia;
-- quando vuoi (non blocca): decidere le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): oltre ai due fatti già chiesti (PRODUCT.md §10.10), il termine di consegna del canone e se al banco si accettano pagamenti parziali. Il termine è nell'incarico come «entro N giorni dall'incasso»: se ƎE lo conta in un altro modo, la forma cambia;
+- quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 3 «In agenzia con la proprietaria», sessione 3a: «Al banco» e l'incarico ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3).
+Costruzione del percorso 1, pezzo 3 «In agenzia con la proprietaria», sessione 3b: adesione, informativa e attivazione ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3).
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 3. Poi:
-- il ticket `.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md`: schede 1, 2 e 4, i commenti con le risposte alle proposte 1 e 2, scelte dell'agente A, B, C, D, J, K, M, N, O, P e Q;
-- in docs/storie-di-prova.md, «Pezzo 3»: la **storia 1** (passi 1–5), la **storia 2** (passi 1–3) e le prove automatiche normali sull'incarico;
-- in PRODUCT.md §10.2 e, in §12, la riga del 21/12/2026 «In agenzia con la proprietaria»; in GLOSSARY.md «Incarico di gestione»;
-- in DESIGN.md, «Spazio dell'operatore (percorso 1)», «Al banco» con i sottopunti del 19/12 e del 21/12, e «La casa di una società»;
-- in ARCHITECTURE.md «Dati e permessi» e gli «Esiti» delle sessioni 2b e 2-bis c.
+- il ticket `.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md`: le schede sull'adesione e sull'attivazione, le scelte dell'agente B, E, F, G, I, J, K, L, O, P e Q;
+- in docs/storie-di-prova.md, «Pezzo 3»: la **storia 1** (passi 1–2, con l'adesione di Marta già spuntata, e 6–7) e la **storia 2** (passi 4 e 7), con le prove automatiche normali su adesione e attivazione;
+- in PRODUCT.md §10.2, §10.5 («Adesione attiva») e, in §12, la riga del 21/12/2026 «In agenzia con la proprietaria»;
+- in DESIGN.md, «Al banco» con i sottopunti del 19/12 e del 21/12, e «Testi e forme dell'agente nella sessione 3a»;
+- in ARCHITECTURE.md gli «Esiti» delle sessioni 2b (l'attivazione nella transazione dell'ultima firma) e 3a.
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della revisione del pezzo 3, #139, sia nel ramo principale. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché. Il 21/12 le versioni nuove erano ancora dentro i 7 giorni di attesa.
-- Scegli la forma dell'incarico nel database: le versioni, le firme (con la delega e chi firma per una società) e i dati bloccati dalla prima firma. Scrivi la scelta in ARCHITECTURE.md con il motivo.
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 3a, #141, sia nel ramo principale; se non c'è, fermati e dimmelo. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Scegli la forma di adesione e informativa nel database: una adesione per persona (o società) e per ruolo, con il giorno della firma; l'informativa consegnata una volta per persona. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci, nel design approvato e con le decisioni del 21/12:
-  - in «Al banco» della persona, «Da chiudere con … per …», numerato, con «Adesso:», solo finché c'è una casa da attivare; ciò che c'è già, spuntato;
-  - i dati dell'incarico (scelta A), con la persona indicata. «Stampa l'incarico» resta spento, con il perché, finché manca un dato. Il foglio A4 (scelta B) ha una riga di firma per ogni proprietario; per una società, la partita IVA e «rappresentata da …»;
-  - «Firmato da …» per ogni firmatario, con il giorno e la fonte (scelta C); la delega controllata; per una società firma solo chi la rappresenta il giorno della firma (scelta M);
-  - i dati dell'incarico bloccati dalla prima firma (scelta D);
-  - nella scheda della casa un «Apri «Al banco» di …» per ogni proprietario che deve firmare, e per una società quello del suo rappresentante. Senza rappresentante: «… non ha un rappresentante oggi: aggiungilo nella sua pagina». Nella scheda e nella coda, «manca la firma di …»;
-  - il fatto «Incarico firmato» nel quaderno e in «Registrato oggi»;
-  - l'incarico di Via dei Tigli 14 firmato da Marta e Paolo nei dati dell'ambiente, e gli incarichi nei dati grandi (scelta P).
-
-  La casa non si attiva ancora con l'ultima firma: l'attivazione arriva con la 3b.
+  - in «Da chiudere», dopo l'incarico, l'adesione della persona o della società e l'informativa, numerate. Il foglio dell'adesione è da stampare (scelta B), separato dall'incarico, con prezzo e periodo «da definire»; «Firmato» lo segna Sara. Ciò che c'è già è spuntato: «Adesione da proprietaria: attiva dal …, vale anche per questa casa»;
+  - l'**attivazione nella stessa transazione dell'ultima firma che manca** (scelta E), con la casa bloccata. Aggiunte di persone e locazione leggono «casa attiva» dentro la loro transazione. In cima «Via del Pratello 12 è attiva»; la casa esce dalla coda;
+  - i fatti «Adesione firmata», «Informativa consegnata» e «Casa attivata» nel quaderno e in «Registrato oggi» (scelta K);
+  - il messaggio «Adesione attiva» al finto servizio, quando ci sono l'adesione e un recapito verificato (scelta I);
+  - nella pagina della società «Adesione: attiva dal … · firmata da …». L'adesione della società resta valida quando cambia il rappresentante;
+  - le adesioni di chi ha un account a Via dei Tigli 14 nei dati dell'ambiente, e le adesioni delle case attive nei dati grandi (scelta P).
 - Prove scritte prima e viste fallire, una per una:
-  - per una società firma solo il rappresentante di oggi (Giulia Neri non firma), anche con il cambio di rappresentante nello stesso istante;
-  - i dati che non cambiano dopo la prima firma, anche inviati a mano;
-  - «Stampa l'incarico» con un dato mancante;
-  - Marta che firma anche per Paolo con la delega;
-  - due «Firmato» della stessa persona nello stesso istante, che danno una firma sola;
-  - nessuna firma su una casa di un'altra agenzia;
-  - le pagine nuove nella prova delle sette persone e nel controllo delle pagine senza guardiano;
-  - nel browser, la storia 1 (passi 1–5) e la storia 2 (passi 1–3).
-- Misura la velocità delle pagine nuove sui dati grandi. Se un tetto esistente cambia, dimmelo: alzarlo aspetta me.
-- Fai la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), e correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
+  - nessuna casa attiva con un proprietario che non ha firmato, né lui né per delega, anche con un proprietario aggiunto nello stesso istante dell'ultima firma;
+  - Marta che firma anche per Paolo con la delega, e la casa che si attiva;
+  - una seconda adesione nello stesso ruolo rifiutata dal database;
+  - una persona di un'altra agenzia;
+  - le righe nuove nella prova delle sette persone;
+  - nel browser, la storia 1 (passi 1–2 aggiornati, 6–7) e la storia 2 (passi 4 e 7).
+- Misura la velocità delle pagine che cambiano sui dati grandi. Se un tetto esistente cambia, dimmelo: alzarlo aspetta me.
+- Fai la revisione di sicurezza con `sentry-security-review` e la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`); correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
+- Tre punti aperti della 3a (STATUS.md): la versione nuova dell'incarico dopo la prima firma, la delega per un altro dopo la propria firma, la preferenza della consegna dopo la prima firma. Se uno serve per le storie della 3b, proponimelo; altrimenti lasciali dove sono.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 3b), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
-
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 3c), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 ---
 
 ## Percorso 3: architettura

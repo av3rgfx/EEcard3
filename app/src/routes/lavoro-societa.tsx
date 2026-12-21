@@ -38,6 +38,7 @@ import {
   personaScelta,
   type ErroriDelRappresentante,
   type ModuloDelRappresentante,
+  type FirmaPerLaSocieta,
   type Precedente,
   type Scelto,
 } from "../lavoro/rappresentante.server.ts";
@@ -150,8 +151,8 @@ type Risposta =
   | { tipo: "nome"; errori: Pick<ErroriDelRappresentante, "nome" | "cognome">; nuova: { id: string; nome: string; cognome: string } }
   | { tipo: "omonimi"; uguali: Omonimo[]; altre: boolean; nuova: { id: string; nome: string; cognome: string } }
   | { tipo: "scelta"; scelto: Scelto }
-  | { tipo: "rappresentante"; scelto: Scelto; errori: ErroriDelRappresentante; precedente: Precedente | null; modulo: ModuloScritto }
-  | { tipo: "fine-rappresentanza"; errori: ErroriDelRappresentante; precedente: Precedente | null; dal: string };
+  | { tipo: "rappresentante"; scelto: Scelto; errori: ErroriDelRappresentante; precedente: Precedente | null; firma: FirmaPerLaSocieta | null; modulo: ModuloScritto }
+  | { tipo: "fine-rappresentanza"; errori: ErroriDelRappresentante; precedente: Precedente | null; firma: FirmaPerLaSocieta | null; dal: string };
 
 const CAMPI_MASSIMI = 40;
 
@@ -212,7 +213,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       else if (nuova.id) scelto = { tipo: "nuova", ...nuova };
       // Senza nessuno scelto (un modulo inviato a mano) si torna al primo passo.
       if (!scelto) return redirect(`${qui}?foglio=rappresentante`);
-      return risposta({ tipo: "rappresentante", scelto, errori: esito.errori, precedente: esito.precedente ?? null, modulo: scritto }, 400);
+      return risposta({ tipo: "rappresentante", scelto, errori: esito.errori, precedente: esito.precedente ?? null, firma: esito.firma ?? null, modulo: scritto }, 400);
     }
     case "fine-rappresentanza": {
       const dal = campo("dal");
@@ -220,7 +221,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "non-trovata") nonTrovata();
       if (esito.esito === "nessuno") return redirect(qui);
       if (esito.esito === "salvato") return redirect(`${qui}?fatto=fine`);
-      return risposta({ tipo: "fine-rappresentanza", errori: esito.errori, precedente: esito.precedente ?? null, dal }, 400);
+      return risposta({ tipo: "fine-rappresentanza", errori: esito.errori, precedente: esito.precedente ?? null, firma: esito.firma ?? null, dal }, 400);
     }
     default:
       throw new Response(null, { status: 400 });
@@ -476,6 +477,7 @@ const PAROLE_DEL_RAPPRESENTANTE = {
     "non-valida": "Scrivi la data come 15/01/2027, oppure sceglila dal calendario.",
     "dopo-oggi": "La data non può essere dopo oggi: il cambio si scrive quando c'è già.",
     "non-dopo-il-precedente": "",
+    "prima-di-una-firma": "",
   },
   documento: { manca: "Scegli su quale documento l'hai controllato: senza, il rappresentante non si salva." },
   nota: { manca: "Scrivi quale documento hai controllato." },
@@ -485,6 +487,9 @@ const PAROLE_DEL_RAPPRESENTANTE = {
     "dopo-oggi": "La data del documento non può essere dopo oggi.",
   },
 } as const;
+// Chi esce ha firmato l'incarico per la società dopo il giorno scritto (sessione 3a): il cambio vale dal giorno dopo.
+const dopoLaFirma = (f: FirmaPerLaSocieta | null) =>
+  f ? `${f.nome} ha firmato l'incarico per la società il ${giornoConIlPrimo(f.giorno)}: scrivi un giorno dopo questo.` : "Scrivi un giorno dopo l'ultima firma per la società.";
 const dopoIlPrecedente = (p: Precedente | null) =>
   p ? `${p.nome} la rappresenta dal ${giornoConIlPrimo(p.dal)}: scrivi un giorno dopo questo.` : "Scrivi un giorno dopo l'ultimo rappresentante.";
 
@@ -797,6 +802,7 @@ function PassoDelDocumento({
   const nome = scelto.tipo === "persona" ? scelto.nome : `${scelto.nome} ${scelto.cognome}`;
   const erroreDi = (campo: "dal" | "documento" | "nota" | "documentoDel") => {
     if (campo === "dal" && errori.dal === "non-dopo-il-precedente") return dopoIlPrecedente(risposta?.precedente ?? null);
+    if (campo === "dal" && errori.dal === "prima-di-una-firma") return dopoLaFirma(risposta?.firma ?? null);
     const codice = errori[campo];
     return codice ? (PAROLE_DEL_RAPPRESENTANTE[campo] as Record<string, string>)[codice] : null;
   };
@@ -950,6 +956,7 @@ function FoglioFine({
   const codice = risposta?.errori.dal;
   let errore: string | null = codice ? PAROLE_DEL_RAPPRESENTANTE.dal[codice] : null;
   if (codice === "non-dopo-il-precedente") errore = dopoIlPrecedente(risposta?.precedente ?? null);
+  if (codice === "prima-di-una-firma") errore = dopoLaFirma(risposta?.firma ?? null);
   return (
     <Foglio id="foglio-fine" titolo={`${chi} non rappresenta più ${pagina.ragioneSociale}`} chiudi={chiudi}>
       <Form method="post" action={`${qui}?foglio=fine-rappresentanza`} className="flex flex-col gap-4">
