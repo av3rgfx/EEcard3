@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4a)
-Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4a». **A che pezzo siamo:** pezzo 4, prima di cinque sessioni; la proposta **aspetta l'utente** (sotto, «Proposta»). La prossima è la **4b «La tessera e il benvenuto»** (messaggio in START_HERE.md).
+Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4a». **A che pezzo siamo:** pezzo 4, prima di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4b «La tessera e il benvenuto»** (messaggio in START_HERE.md).
 
 *Ambiente:* la revisione del pezzo 4, [#146](https://github.com/av3rgfx/EEcard3/pull/146), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto; aperta c'è solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62).
 
@@ -40,7 +40,9 @@ Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera
 - `/salute` fra le pagine che si aprono senza accesso, con il suo tetto di velocità nuovo;
 - `app/cron.json`, che si accende da solo alla prima pubblicazione dell'app.
 
-*Prossimo passo:* l'unione della proposta, poi la **sessione 4b** (messaggio in START_HERE.md).
+**Unita il 21/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità, prove nel browser).
+
+*Prossimo passo:* **sessione 4b, «La tessera e il benvenuto»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).
