@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Form } from "react-router";
+import { Form, Link } from "react-router";
 import { campoDiTesto, filaDelFoglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio } from "../componenti.tsx";
 import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import { data as giorno } from "./chi-e-dove.ts";
@@ -21,10 +21,11 @@ import type { ErroriDellaFirma, ErroriDellIncarico, ModuloDellIncarico } from ".
 // «Da chiudere con … per …» nella pagina della persona (DESIGN.md, «Al banco», 27/10 e 21/12/2026; scelte dell'agente
 // A–D, F, G, J e M del pezzo 3): finché c'è una casa da attivare, e il giorno in cui si attiva (la visita continua con
 // informativa e accesso), una carta per casa, le cose numerate nell'ordine della visita con «Adesso:» in cima; ciò che
-// c'è già è spuntato. 1. incarico, 2. adesione, 3. informativa e, se l'account c'è già, 4. accesso; «Crea l'account»
-// arriva con la 3c. Per una società il gruppo «Per Glicini Immobiliare S.r.l. · firmi come rappresentante, …» con
-// incarico e adesione della società; sotto, le cose della persona. Le regole sono in incarico.server.ts e
-// adesione.server.ts: qui solo la forma.
+// c'è già è spuntato. 1. incarico, 2. adesione, 3. informativa, 4. accesso, con «Crea l'account» (sessione 3c, scelta
+// H). Per una società il gruppo «Per Glicini Immobiliare S.r.l. · firmi come rappresentante, …» con incarico e adesione
+// della società; sotto, le cose della persona. Per l'inquilino (sessione 3c, proposta 3) una carta per casa con 1.
+// «Dove si paga», 2. informativa, 3. adesione gratuita, se la vuole, 4. accesso. Le regole sono in incarico.server.ts,
+// adesione.server.ts, inquilino.server.ts e account-al-banco.server.ts: qui solo la forma.
 
 export type CasaAlBanco = {
   casaId: string;
@@ -33,6 +34,29 @@ export type CasaAlBanco = {
   attiva: boolean;
   perLaSocieta: { societaId: string; ragioneSociale: string; controllo: string } | null;
   stato: StatoDellIncarico;
+};
+
+// La persona al banco, come la usano le carte.
+export type PersonaAlBanco = {
+  id: string;
+  nome: string;
+  cognome: string;
+  conAccount: boolean;
+  forma: "femminile" | "maschile" | null;
+  informativa: string | null;
+  // Senza adesione nessun account (sessione 3c): la sua, o della società che rappresenta oggi.
+  puoAvereAccount: boolean;
+  accountCreatoIl: string | null;
+  adesioneDaInquilino: string | null;
+};
+
+// La casa di cui la persona è inquilina, con «Dove si paga» (sessione 3c): «manca» dice perché non si stampa ancora.
+export type CasaDellInquilinoAlBanco = {
+  casaId: string;
+  casa: string;
+  dovePaga: string | null;
+  manca: string | null;
+  consegnatoIl: string | null;
 };
 
 export type CampiDellaFirma = { fonte: string; giorno: string; portato: string; deleghe: { personaId: string; del: string; controllata: boolean }[] };
@@ -46,7 +70,9 @@ export type RispostaDellIncarico =
       esito: "dati-mancanti" | "dati-cambiati" | "non-proprietario" | "non-rappresenta" | "casa-attiva";
       campi: CampiDellaFirma;
     }
-  | { casaId: string; tipo: "adesione"; esito: "non-proprietario" | "non-rappresenta" | "casa-attiva" };
+  | { casaId: string; tipo: "adesione"; esito: "non-proprietario" | "non-rappresenta" | "casa-attiva" }
+  | { casaId: string; tipo: "dove-si-paga"; esito: "incarico-non-firmato" | "non-inquilino" }
+  | { casaId: string; tipo: "adesione-inquilino"; esito: "non-inquilino" };
 
 const ERRORI_DEI_DATI: Record<keyof ModuloDellIncarico, string> = {
   termine: "Scrivi un numero di giorni da 1 a 60.",
@@ -133,7 +159,7 @@ export function DaChiudere({
   risposta,
   occupato,
 }: {
-  persona: { id: string; nome: string; cognome: string; conAccount: boolean; forma: "femminile" | "maschile" | null; informativa: string | null };
+  persona: PersonaAlBanco;
   casa: CasaAlBanco;
   oggi: string;
   risposta: RispostaDellIncarico | null;
@@ -148,12 +174,12 @@ export function DaChiudere({
   const id = `da-chiudere-${casa.casaId}${perLaSocieta ? `-${perLaSocieta.societaId}` : ""}`;
   const incarico = `Incarico di gestione per ${casa.casa}`;
   const adesione = adesioneInParole(mio, stato.firmatari, persona.forma, oggi);
-  // Le cose della visita, numerate: incarico, adesione, informativa e, se c'è già, l'accesso.
+  // Le cose della visita, numerate: incarico, adesione, informativa e accesso.
   const cose = [
     { chiave: "incarico", nome: incarico, fatta: Boolean(mio.firma) },
     { chiave: "adesione", nome: `Adesione di ${nomeDelFirmatario(mio)}`, fatta: adesione.fatta },
     { chiave: "informativa", nome: "Informativa", fatta: persona.informativa !== null },
-    ...(persona.conAccount ? [{ chiave: "accesso", nome: "Accesso", fatta: true }] : []),
+    { chiave: "accesso", nome: "Accesso", fatta: persona.conAccount },
   ];
   const fatte = cose.filter((c) => c.fatta).length;
   const adesso = cose.findIndex((c) => !c.fatta);
@@ -207,18 +233,182 @@ export function DaChiudere({
         <ol className="flex flex-col gap-4">{primeDue}</ol>
       )}
       <ol className="flex flex-col gap-4" start={3}>
-        <ElementoDellInformativa informativa={persona.informativa} oggi={oggi} principale={adesso === 2} occupato={occupato} />
-        {persona.conAccount && (
-          <li className="flex items-start gap-3 border-t border-linea-leggera pt-4">
-            <Numero n={4} fatta />
+        <ElementoDellInformativa n={3} informativa={persona.informativa} oggi={oggi} principale={adesso === 2} occupato={occupato} />
+        <ElementoDellAccesso n={4} persona={persona} oggi={oggi} principale={adesso === 3} />
+      </ol>
+    </section>
+  );
+}
+
+// 4. Accesso (scelta H): spuntato se l'account c'è; altrimenti «Crea l'account», solo con un'adesione (PRODUCT.md §12,
+// 21/12/2026). Il foglio si apre con l'indirizzo (?foglio=account), come il cambio di email e cellulare.
+function ElementoDellAccesso({ n, persona, oggi, principale }: { n: number; persona: PersonaAlBanco; oggi: string; principale: boolean }) {
+  const testo = persona.conAccount
+    ? persona.accountCreatoIl === oggi
+      ? "Account creato oggi, al banco: entra con un codice."
+      : "L'account c'è già."
+    : persona.puoAvereAccount
+      ? "Con un documento d'identità e l'email o il cellulare: il codice arriva lì e te lo legge."
+      : "Senza adesione niente account: nasce dopo la firma dell'adesione.";
+  return (
+    <li className="flex flex-col gap-4 border-t border-linea-leggera pt-4">
+      <div className="flex items-start gap-3">
+        <Numero n={n} fatta={persona.conAccount} />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-base font-forte">
+            <span className="sr-only">{n}. </span>Accesso
+          </span>
+          <span className="text-secondario text-testo-secondario">{testo}</span>
+        </span>
+      </div>
+      {!persona.conAccount && persona.puoAvereAccount && (
+        <Link
+          to={`/lavoro/persone/${persona.id}?foglio=account`}
+          preventScrollReset
+          data-apre="account"
+          className={`${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} flex w-full items-center justify-center laterale:w-auto laterale:self-start`}
+        >
+          Crea l&apos;account
+        </Link>
+      )}
+    </li>
+  );
+}
+
+// Per la forma scelta dalla persona; senza, un testo senza genere (scelta Q).
+const ADESIONE_DA_INQUILINO = { femminile: "Adesione da inquilina", maschile: "Adesione da inquilino", nessuna: "Adesione gratuita" };
+
+// «Da chiudere con … per …» dell'inquilino (proposta 3): una carta per casa finché «Dove si paga» della versione in
+// vigore dell'incarico non è consegnato, e il giorno della consegna fino a sera. La casa non aspetta l'inquilino: senza
+// adesione resta attiva, e l'account non nasce.
+export function DaChiudereDaInquilino({
+  persona,
+  casa,
+  oggi,
+  risposta,
+  occupato,
+}: {
+  persona: PersonaAlBanco;
+  casa: CasaDellInquilinoAlBanco;
+  oggi: string;
+  risposta: RispostaDellIncarico | null;
+  occupato: boolean;
+}) {
+  const nomeIntero = `${persona.nome} ${persona.cognome}`;
+  const id = `da-chiudere-inquilino-${casa.casaId}`;
+  const nomeDellAdesione = `${ADESIONE_DA_INQUILINO[persona.forma ?? "nessuna"]}, se la vuole`;
+  const cose = [
+    { chiave: "dove-si-paga", nome: `«Dove si paga» per ${casa.casa}`, fatta: casa.consegnatoIl !== null },
+    { chiave: "informativa", nome: "Informativa", fatta: persona.informativa !== null },
+    { chiave: "adesione", nome: nomeDellAdesione, fatta: persona.adesioneDaInquilino !== null },
+    { chiave: "accesso", nome: "Accesso", fatta: persona.conAccount },
+  ];
+  const fatte = cose.filter((c) => c.fatta).length;
+  const adesso = cose.findIndex((c) => !c.fatta);
+  const laMia = risposta?.casaId === casa.casaId ? risposta : null;
+  const erroreDelDove =
+    laMia?.tipo === "dove-si-paga"
+      ? laMia.esito === "incarico-non-firmato"
+        ? "L'incarico è cambiato o non è più firmato da tutti: «Dove si paga» non si consegna. Ricarica la pagina."
+        : `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.`
+      : null;
+  const erroreDellAdesione = laMia?.tipo === "adesione-inquilino" ? `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.` : null;
+  const adesione = persona.adesioneDaInquilino;
+  return (
+    <section aria-labelledby={`${id}-titolo`} className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
+      <div className="flex flex-col gap-1">
+        <h2 id={`${id}-titolo`} className="text-sezione wrap-anywhere">
+          Da chiudere con {nomeIntero} per {casa.casa}
+        </h2>
+        <p className="text-secondario text-testo-secondario">
+          {fatte} di {cose.length} fatte · in affitto
+        </p>
+      </div>
+      {adesso >= 0 ? (
+        <p className="rounded-interno bg-accento-fondo px-4 py-3 text-base font-forte wrap-anywhere">
+          Adesso: {adesso + 1}. {cose[adesso]?.nome}
+        </p>
+      ) : (
+        <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">Qui è tutto fatto.</p>
+      )}
+      <ol className="flex flex-col gap-4">
+        <li className="flex flex-col gap-4">
+          <div className="flex items-start gap-3">
+            <Numero n={1} fatta={casa.consegnatoIl !== null} />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-base font-forte wrap-anywhere">
+                <span className="sr-only">1. </span>«Dove si paga»
+              </span>
+              <span className="text-secondario text-testo-secondario wrap-anywhere">
+                {casa.consegnatoIl !== null
+                  ? `Consegnato il ${giorno(casa.consegnatoIl)}, al banco: ${casa.dovePaga ?? ""}.`
+                  : casa.manca === null
+                    ? `Dall'incarico firmato: ${casa.dovePaga ?? ""}. Si stampa e si consegna.`
+                    : `Si stampa quando l'incarico è firmato da tutti: ${casa.manca}.`}
+              </span>
+            </span>
+          </div>
+          {casa.consegnatoIl === null && casa.manca === null && (
+            <Form method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`«Dove si paga» per ${casa.casa}`}>
+              <input type="hidden" name="intento" value="dove-si-paga-consegna" />
+              <input type="hidden" name="casa" value={casa.casaId} />
+              {erroreDelDove && <Riquadro id={`${id}-dove-esito`} testo={erroreDelDove} />}
+              <div className={filaDelFoglio}>
+                <a
+                  href={`/lavoro/persone/${persona.id}/dove-si-paga?casa=${casa.casaId}`}
+                  target="_blank"
+                  rel="noopener"
+                  className={`${aCapo(secondarioNelFoglio)} flex items-center justify-center`}
+                >
+                  Stampa «Dove si paga»
+                </a>
+                <button type="submit" disabled={occupato} className={aCapo(adesso === 0 ? principaleNelFoglio : secondarioNelFoglio)}>
+                  Consegnato
+                </button>
+              </div>
+            </Form>
+          )}
+        </li>
+        <ElementoDellInformativa n={2} informativa={persona.informativa} oggi={oggi} principale={adesso === 1} occupato={occupato} />
+        <li className="flex flex-col gap-4 border-t border-linea-leggera pt-4">
+          <div className="flex items-start gap-3">
+            <Numero n={3} fatta={adesione !== null} />
             <span className="flex min-w-0 flex-col">
               <span className="text-base font-forte">
-                <span className="sr-only">4. </span>Accesso
+                <span className="sr-only">3. </span>
+                {nomeDellAdesione}
               </span>
-              <span className="text-secondario text-testo-secondario">L&apos;account c&apos;è già.</span>
+              <span className="text-secondario text-testo-secondario">
+                {adesione === null
+                  ? "Gratuita: si stampa il foglio e si fa firmare. Senza adesione la casa resta attiva, ma l'account non nasce."
+                  : adesione === oggi
+                    ? `Firmata il ${giorno(adesione)}, al banco`
+                    : `Attiva dal ${giornoConIlPrimo(adesione)}: vale anche per questa casa.`}
+              </span>
             </span>
-          </li>
-        )}
+          </div>
+          {adesione === null && (
+            <Form method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`Firma dell'adesione di ${nomeIntero}`}>
+              <input type="hidden" name="intento" value="adesione-inquilino-firma" />
+              <input type="hidden" name="casa" value={casa.casaId} />
+              {erroreDellAdesione && <Riquadro id={`${id}-adesione-esito`} testo={erroreDellAdesione} />}
+              <div className={filaDelFoglio}>
+                <a
+                  href={`/lavoro/persone/${persona.id}/adesione?ruolo=inquilino`}
+                  target="_blank"
+                  rel="noopener"
+                  className={`${aCapo(secondarioNelFoglio)} flex items-center justify-center`}
+                >
+                  Stampa l&apos;adesione
+                </a>
+                <button type="submit" disabled={occupato} className={aCapo(adesso === 2 ? principaleNelFoglio : secondarioNelFoglio)}>
+                  Firmata da {nomeIntero}
+                </button>
+              </div>
+            </Form>
+          )}
+        </li>
+        <ElementoDellAccesso n={4} persona={persona} oggi={oggi} principale={adesso === 3} />
       </ol>
     </section>
   );
@@ -291,11 +481,13 @@ function ElementoDellAdesione({
 
 // 3. Informativa (scelta G): una volta per persona, per tutte le sue case; testo in attesa del parere privacy.
 function ElementoDellInformativa({
+  n,
   informativa,
   oggi,
   principale,
   occupato,
 }: {
+  n: number;
   informativa: string | null;
   oggi: string;
   principale: boolean;
@@ -304,10 +496,10 @@ function ElementoDellInformativa({
   return (
     <li className="flex flex-col gap-4 border-t border-linea-leggera pt-4">
       <div className="flex items-start gap-3">
-        <Numero n={3} fatta={informativa !== null} />
+        <Numero n={n} fatta={informativa !== null} />
         <span className="flex min-w-0 flex-col">
           <span className="text-base font-forte">
-            <span className="sr-only">3. </span>Informativa
+            <span className="sr-only">{n}. </span>Informativa
           </span>
           <span className="text-secondario text-testo-secondario">
             {informativa === null

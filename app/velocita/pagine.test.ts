@@ -92,19 +92,37 @@ describe("velocità delle pagine sui dati grandi", () => {
     let cookie = "";
     if (tetto.cliente) cookie = await cookieDiUnCliente();
     if (tetto.lavoro) cookie = await cookieDiLavoro();
+    // L'inquilino al banco (sessione 3c): il foglio «Dove si paga» e l'adesione da inquilino si misurano su un inquilino
+    // di oggi dell'agenzia dell'operatore che ha già «Dove si paga», con la sua casa, non su una pagina che non si stampa.
+    const daInquilino = percorso.includes("dove-si-paga") || percorso.includes("ruolo=inquilino");
+    const [inquilino] = daInquilino
+      ? (
+          await pool.query<{ persona: string; casa: string }>(
+            `select x.persona_id as persona, i.casa_id as casa
+             from dove_si_paga d join inquilino x on x.id = d.inquilino_id join incarico i on i.id = d.incarico_id
+             where d.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+               and x.persona_id is not null and x.al is null
+             order by (select count(*) from fatto f where f.persona_id = x.persona_id) desc, x.persona_id limit 1`,
+          )
+        ).rows
+      : [];
     // «:persona» nel percorso: una persona cliente dei dati grandi, dell'agenzia dell'operatore, fra quelle con più
     // modifiche all'accesso.
-    const persona = percorso.includes(":persona")
-      ? (
-          await pool.query<{ id: string }>(
-            `select p.id from persona p join account a on a.persona_id = p.id and a.tipo = 'cliente'
-             where p.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-             order by (select count(*) from fatto f where f.persona_id = p.id) desc, p.id limit 1`,
-          )
-        ).rows[0]?.id
-      : undefined;
+    const persona = inquilino
+      ? inquilino.persona
+      : percorso.includes(":persona")
+        ? (
+            await pool.query<{ id: string }>(
+              `select p.id from persona p join account a on a.persona_id = p.id and a.tipo = 'cliente'
+               where p.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+               order by (select count(*) from fatto f where f.persona_id = p.id) desc, p.id limit 1`,
+            )
+          ).rows[0]?.id
+        : undefined;
     // «:casa» nel percorso: una casa con cui il cliente del controllo ha oggi un rapporto (proprietà o affitto in corso).
-    const casa = percorso.includes(":casa")
+    const casa = inquilino
+      ? inquilino.casa
+      : percorso.includes(":casa")
       ? (
           await pool.query<{ id: string }>(
             `select c.id from casa c join account a on a.tipo = 'cliente'

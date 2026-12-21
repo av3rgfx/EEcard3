@@ -13,6 +13,8 @@
   "/lavoro/cerca?q=castagni": { "richieste": 5, "riferimentoMs": 13, "lavoro": true, "invio": true },
   "/lavoro/persone/:persona": { "richieste": 6, "riferimentoMs": 11, "lavoro": true },
   "/lavoro/persone/:persona/adesione": { "richieste": 5, "riferimentoMs": 10, "lavoro": true },
+  "/lavoro/persone/:persona/adesione?ruolo=inquilino": { "richieste": 5, "riferimentoMs": 10, "lavoro": true },
+  "/lavoro/persone/:persona/dove-si-paga?casa=:casa": { "richieste": 5, "riferimentoMs": 13, "lavoro": true },
   "/lavoro/case/:casa": { "richieste": 6, "riferimentoMs": 13, "lavoro": true },
   "/lavoro/case/:casa/incarico": { "richieste": 5, "riferimentoMs": 9, "lavoro": true },
   "/lavoro/societa/:societa": { "richieste": 6, "riferimentoMs": 14, "lavoro": true },

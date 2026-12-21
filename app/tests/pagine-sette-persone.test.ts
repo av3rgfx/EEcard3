@@ -76,6 +76,8 @@ const persona = (tipo: Tipo) => {
   return trovata;
 };
 const MARTA = persona("proprietario").id;
+// Luca, inquilino di Via dei Tigli 14 («Dove si paga» già consegnato) e della casa da attivare (incarico non firmato).
+const LUCA = persona("inquilino").id;
 
 // Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola,
 // Andrea (rappresentante di oggi della Glicini), Giulia (che la rappresentava fino al 10/12/2026), Elena (rappresentante
@@ -131,6 +133,11 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     // Giulia, con «rappresentava Glicini Immobiliare S.r.l. fino al 10/12/2026»: nemmeno lei apre la sua pagina di lavoro.
     [`/lavoro/persone/${ID_GIULIA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Sessione 3c: Luca, con la carta dell'inquilino per la casa da attivare; «Crea l'account» per chi non ce l'ha (senza
+    // adesione il foglio non si apre, la pagina sì).
+    [`/lavoro/persone/${LUCA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_SENZA_ACCOUNT}?foglio=account`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}?foglio=account`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
   ],
   // Il foglio dell'adesione da stampare (sessione 3b): solo l'operatore della sua agenzia. Per chi non possiede una casa
   // oggi, o non rappresenta oggi la società, la pagina dice che non si stampa.
@@ -143,6 +150,21 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     ["/lavoro/persone/1%20or%201=1/adesione", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}/adesione?per=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}/adesione?per=${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    // Sessione 3c: l'adesione gratuita da inquilino; per chi non è in affitto la pagina dice che non si stampa.
+    [`/lavoro/persone/${LUCA}/adesione?ruolo=inquilino`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/adesione?ruolo=inquilino`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}/adesione?ruolo=inquilino`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  // «Dove si paga» da stampare (sessione 3c): solo l'operatore della sua agenzia, per chi è in affitto nella casa. Senza
+  // l'incarico firmato da tutti, o per chi non è in affitto lì, la pagina dice che non si stampa.
+  "/lavoro/persone/:persona/dove-si-paga": [
+    [`/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/dove-si-paga?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/dove-si-paga?casa=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/dove-si-paga`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}/dove-si-paga?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   "/lavoro/societa/:societa": [
     [`/lavoro/societa/${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -330,6 +352,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       "/lavoro/case/:casa/incarico",
       "/lavoro/persone/:persona",
       "/lavoro/persone/:persona/adesione",
+      "/lavoro/persone/:persona/dove-si-paga",
       "/lavoro/societa/:societa",
     ]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
@@ -606,6 +629,59 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const conferma = (dati as { conferma: string | null }).conferma;
     expect(conferma).toMatch(/^Adesione di Marta Ferri firmata\. Per attivare la casa .*\.$/);
     expect(conferma).not.toMatch(/function|native|\[object/);
+  });
+
+  // Sessione 3c: «Crea l'account», «Dove si paga» e l'adesione da inquilino li segna solo l'operatore della sua agenzia.
+  // Luca e Marta non li fanno da soli, nessuno nemmeno; Paola, di un'altra agenzia, trova «non trovata»: nessun codice,
+  // nessun account, nessuna consegna, nessuna adesione, nessun fatto.
+  const alBanco = async () =>
+    (
+      await prova.pool.query<{ r: string }>(
+        `select (select count(*) from account) || '/' || (select count(*) from creazione_di_account) || '/' || (select count(*) from dove_si_paga)
+           || '/' || (select count(*) from adesione) || '/' || (select count(*) from fatto) as r`,
+      )
+    ).rows[0]?.r;
+  test.each([
+    ["Luca, che è in affitto", "inquilino" as const, LUCA, "entra al lavoro" as const],
+    ["Marta, per chi non ha l'account", "proprietario" as const, ID_SENZA_ACCOUNT, "entra al lavoro" as const],
+    ["nessuno", "nessuno" as const, LUCA, "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, LUCA, "non trovata" as const],
+    ["l'operatrice di un'altra agenzia, per chi non ha l'account", "operatrice di un'altra agenzia" as const, ID_SENZA_ACCOUNT, "non trovata" as const],
+  ])("%s non crea account e non segna niente dell'inquilino", async (_chi, chi, perChi, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina della persona");
+    const prima = await alBanco();
+    const messaggi = messaggiFinti().length;
+    const moduliInviati: Record<string, string>[] = [
+      { intento: "account-codice", recapito: "333 555 0100", documento: "si" },
+      { intento: "account-crea", codice: "123456" },
+      { intento: "dove-si-paga-consegna", casa: ID_DA_ATTIVARE },
+      { intento: "adesione-inquilino-firma", casa: ID_DA_ATTIVARE },
+    ];
+    for (const modulo of moduliInviati) {
+      const { esito } = await esitoDi(() =>
+        action({ request: richiesta(`/lavoro/persone/${perChi}`, chi, modulo), params: { persona: perChi }, context: {} }),
+      );
+      expect(esito, modulo.intento).toBe(atteso);
+    }
+    expect(await alBanco()).toEqual(prima);
+    expect(messaggiFinti()).toHaveLength(messaggi);
+  });
+
+  // Come per l'adesione: «avviso» arriva dall'indirizzo e non aggiunge niente se non è un esito del messaggio.
+  test.each(["constructor", "toString", "__proto__", "boh"])("la conferma dell'account e dell'adesione da inquilino ignora avviso=%s", async (avviso) => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.loader;
+    if (!loader) throw new Error("manca la pagina della persona");
+    for (const [persona, fatto, forma] of [
+      [MARTA, "account-creato", /^Account creato: Marta entra con un codice all'email [^ ]+\.$/],
+      [LUCA, "adesione-inquilino-firmata", /^Adesione di Luca [^ ]+ firmata: è gratuita e vale per le sue case in affitto\.$/],
+    ] as const) {
+      const indirizzo = `/lavoro/persone/${persona}?fatto=${fatto}&avviso=${avviso}`;
+      const { dati } = await esitoDi(() => loader({ request: richiesta(indirizzo, "operatore"), params: { persona }, context: {} }));
+      const conferma = (dati as { conferma: string | null }).conferma;
+      expect(conferma).toMatch(forma);
+      expect(conferma).not.toMatch(/function|native|\[object/);
+    }
   });
 
   // Sessione 2-bis c: il cambio di rappresentante lo fa solo l'operatore della sua agenzia. Andrea, che la rappresenta,

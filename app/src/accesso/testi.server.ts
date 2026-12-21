@@ -92,6 +92,16 @@ export function testoDelCodiceDelCambio(codice: string) {
   };
 }
 
+// Il codice per creare l'account al banco, al recapito nuovo: la persona lo legge all'operatore (sessione 3c).
+export function testoDelCodiceDellAccount(codice: string) {
+  const leggilo = "Leggilo all'operatore di ƎE che hai davanti, al banco, e a nessun altro. Vale 10 minuti.";
+  return {
+    oggetto: `Il codice per il tuo account Connetto: ${codice}`,
+    email: `Il codice per creare il tuo account Connetto con questa email è ${codice}.\n${leggilo}`,
+    sms: `Connetto: il codice per creare il tuo account con questo numero è ${codice}. ${leggilo}`,
+  };
+}
+
 // L'avviso al vecchio recapito dopo il cambio, con il nuovo coperto. Senza le bollette (percorso 3) non c'è il codice.
 export function avvisoDelCambio(canale: "email" | "cellulare", il: Date, nuovoCoperto: string) {
   const cosa = canale === "email" ? "l'email del tuo account Connetto è stata cambiata" : "il numero del tuo account Connetto è stato cambiato";

@@ -22,6 +22,7 @@ export default [
   route("lavoro/persone", "routes/lavoro-persone.tsx"),
   route("lavoro/persone/:persona", "routes/lavoro-persona.tsx"),
   route("lavoro/persone/:persona/adesione", "routes/lavoro-adesione.tsx"),
+  route("lavoro/persone/:persona/dove-si-paga", "routes/lavoro-dove-si-paga.tsx"),
   route("lavoro/societa/:societa", "routes/lavoro-societa.tsx"),
   // Ogni altro indirizzo /lavoro/…: «Pagina non trovata», dei clienti o dello spazio di lavoro secondo chi chiede.
   route("lavoro/*", "routes/lavoro-non-trovata.tsx"),

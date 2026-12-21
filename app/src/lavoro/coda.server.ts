@@ -93,6 +93,11 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       return diPersona("Informativa consegnata");
     case "casa-attivata":
       return diCasa("Casa attivata");
+    // L'account e l'inquilino al banco (sessione 3c).
+    case "account-creato":
+      return diPersona("Account creato");
+    case "dove-si-paga-consegnato":
+      return diCasa("«Dove si paga» consegnato");
     case "fermato":
       return diPersona("Accesso fermato");
     case "riaperto":

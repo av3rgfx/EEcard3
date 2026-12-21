@@ -27,7 +27,8 @@ describe("dati grandi inventati", () => {
     expect(proprietari.size).toBeLessThan(3300);
     expect(inquilini.size).toBeGreaterThan(3600);
     expect(inquilini.size).toBeLessThan(4400);
-    expect(dati.persone).toHaveLength(proprietari.size + inquilini.size);
+    // Dalla sessione 3c anche le persone aggiunte al banco senza account, che non sono ancora né l'uno né l'altro.
+    expect(dati.persone).toHaveLength(proprietari.size + inquilini.size + dati.creazioni.length);
   });
 
   // Sessione 2-bis c: un rappresentante alla volta per società, i precedenti chiusi prima del nuovo.
@@ -123,11 +124,49 @@ describe("dati grandi inventati", () => {
     expect(dati.fatti.filter((f) => f.tipo === "informativa-consegnata")).toHaveLength(dati.informative.length);
   });
 
+  // Sessione 3c (scelta P del pezzo 3, estesa all'inquilino): un inquilino di oggi di una casa attiva ha «Dove si paga»,
+  // uno per inquilino e con il fatto, se l'incarico in vigore è firmato da ogni proprietario non ancora uscito quel
+  // giorno (come nel database); chi non l'ha ha un proprietario che non ha firmato. Nessuno di una casa da attivare.
+  test("gli inquilini di oggi delle case attive hanno «Dove si paga» se l'incarico è firmato da tutti, con il fatto", () => {
+    const attive = new Map(dati.case.filter((k) => k.attivaDal !== null).map((k) => [k.id, k.attivaDal ?? ""]));
+    const casaDellaLocazione = new Map(dati.locazioni.map((l) => [l.id, l.casaId]));
+    const incarichi = new Map(dati.incarichi.map((i) => [i.casaId, i.id]));
+    const firmate = new Set(dati.firme.map((f) => `${f.incaricoId}/${f.perPersonaId ?? f.perSocietaId ?? ""}`));
+    const proprietari = [...dati.proprieta, ...dati.proprietaDelleSocieta];
+    const conDoveSiPaga = new Map(dati.doveSiPaga.map((d) => [d.inquilinoId, d]));
+    expect(conDoveSiPaga.size).toBe(dati.doveSiPaga.length);
+    const diOggi = dati.inquilini.filter((x) => (x.al === null || x.al >= OGGI) && attive.has(casaDellaLocazione.get(x.locazioneId) ?? ""));
+    for (const x of diOggi) {
+      const casaId = casaDellaLocazione.get(x.locazioneId) ?? "";
+      const attivaDal = attive.get(casaId) ?? "";
+      const quel = x.dal > attivaDal ? x.dal : attivaDal;
+      const firmatoDaTutti = proprietari
+        .filter((p) => p.casaId === casaId && (p.al === null || p.al >= quel))
+        .every((p) => firmate.has(`${incarichi.get(casaId) ?? ""}/${p.personaId ?? p.societaId ?? ""}`));
+      expect(conDoveSiPaga.get(x.id)?.giorno ?? null).toBe(firmatoDaTutti ? quel : null);
+    }
+    expect(dati.doveSiPaga.length).toBeGreaterThan(diOggi.length / 3);
+    expect(dati.doveSiPaga.length).toBeLessThan(diOggi.length);
+    expect(dati.fatti.filter((f) => f.tipo === "dove-si-paga-consegnato")).toHaveLength(dati.doveSiPaga.length);
+  });
+
   test("solo recapiti inventati", () => {
-    expect(dati.account).toHaveLength(dati.persone.length);
+    expect(dati.account).toHaveLength(dati.persone.length - dati.creazioni.length);
     for (const a of dati.account) {
       expect(a.email).toMatch(/@esempio\.it$/);
       expect(a.cellulare).toMatch(/^\+393\d\d555\d{4}$/);
+    }
+    for (const k of dati.creazioni) expect(k.nuovo).toMatch(/^\+393\d\d555\d{4}$/);
+  });
+
+  // Sessione 3c: chi ha un «Crea l'account» rimasto a metà non ha l'account, e il codice è scaduto.
+  test("i «Crea l'account» rimasti a metà sono di persone senza account, uno a testa, scaduti", () => {
+    const conAccount = new Set(dati.account.map((a) => a.personaId));
+    expect(dati.creazioni.length).toBeGreaterThanOrEqual(500);
+    expect(new Set(dati.creazioni.map((k) => k.personaId)).size).toBe(dati.creazioni.length);
+    for (const k of dati.creazioni) {
+      expect(conAccount.has(k.personaId)).toBe(false);
+      expect(k.scadeIl.getTime()).toBeLessThan(new Date(`${OGGI}T00:00:00Z`).getTime());
     }
   });
 });
