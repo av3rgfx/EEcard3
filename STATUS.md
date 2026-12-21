@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3c)
-Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, sotto in «Da decidere»: se Chiara vede la sua casa prima che cominci l'affitto. **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta di questa sessione è **aperta, senza unione automatica**: tocca l'accesso già finito e la unisce l'utente (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
+Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, sotto in «Da decidere»: se Chiara vede la sua casa prima che cominci l'affitto. **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144) è **aperta, senza unione automatica**: tocca l'accesso già finito e la unisce l'utente (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
 
 *Ambiente:*
 - la proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), è nel ramo principale; il ramo della sessione parte da lì;
@@ -43,7 +43,7 @@ Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In age
 - nel foglio dell'adesione da inquilino l'etichetta «La casa di oggi» vale anche per un affitto che comincia dopo; «vale 10 minuti» è scritto nel testo, come nel cambio;
 - **«Adesione attiva» a un account fermato** e i **tre punti della 3a**: non servono alle storie della 3c, restano dove sono; le domande per il collaboratore di ƎE (PRODUCT.md §10.10).
 
-*Proposta:* **aperta, senza unione automatica**: tocca l'accesso già finito (PIANO.md, riga del pezzo 3: la unisce l'utente). **Da guardare prima di unirla:**
+*Proposta:* [#144](https://github.com/av3rgfx/EEcard3/pull/144), **aperta, senza unione automatica**: tocca l'accesso già finito (PIANO.md, riga del pezzo 3: la unisce l'utente). **Da guardare prima di unirla:**
 1. `app/src/accesso/account-al-banco.server.ts`: l'account nasce solo con il codice giusto, solo per una persona dell'agenzia e con un'adesione; due account per lo stesso recapito li ferma il database; la pagina d'accesso e la libreria non cambiano;
 2. a chi va «Adesione attiva» quando nasce l'account: solo le adesioni sue o della società che rappresenta oggi, solo con case di oggi;
 3. la migrazione `0018_account_al_banco`: due tabelle nuove, l'indirizzo dell'agenzia, i vincoli del quaderno riscritti per i due fatti nuovi, il controllo di «Dove si paga» nel database;
