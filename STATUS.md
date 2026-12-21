@@ -28,7 +28,7 @@ Le altre voci di «Ciò che resta fuori dal pezzo 3» (sotto, nel punto di ripre
 
 *Fatti da chiedere al collaboratore di ƎE* (PRODUCT.md §10.10, nessun messaggio parte da qui): come si calcola il compenso di ƎE (serve al pezzo 6; fino ad allora il proprietario legge «Dopo il pagamento ti arriva il canone meno il compenso di ƎE»); il numero di telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso. Restano in attesa il termine di consegna e i pagamenti parziali al banco.
 
-*Proposta:* la PR di questa sessione, **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole di chi vede che cosa (§10.7). La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Da guardare prima di unirla:** la riga nuova di PRODUCT.md §12 e il paragrafo «Chi entra e non vede una casa» di §10.7; le righe dei pezzi 4, 9, 12 e 15 in docs/PIANO.md.
+*Proposta:* [#146](https://github.com/av3rgfx/EEcard3/pull/146), **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole di chi vede che cosa (§10.7). La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Da guardare prima di unirla:** la riga nuova di PRODUCT.md §12 e il paragrafo «Chi entra e non vede una casa» di §10.7; le righe dei pezzi 4, 9, 12 e 15 in docs/PIANO.md.
 
 *Prossimo passo:* **sessione 4a, «Il mese e la notte»** (messaggio in START_HERE.md).
 

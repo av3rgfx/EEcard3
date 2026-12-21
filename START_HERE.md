@@ -160,14 +160,14 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4a «Il mese e la notte»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese». L'utente ha deciso quattro proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md). La proposta della revisione la unisci tu. La 4a costruisce il canone del mese e il lavoro notturno. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese». L'utente ha deciso quattro proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md). La proposta della revisione, [#146](https://github.com/av3rgfx/EEcard3/pull/146), la unisci tu. La 4a costruisce il canone del mese e il lavoro notturno. Poi:
 - **4b:** tessera e benvenuto; la sua proposta la unisci tu;
 - **4c:** la casa a inizio mese; la sua proposta la unisci tu;
 - **4d:** il profilo;
 - **4e:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della revisione del pezzo 4 prima di aprire la sessione;
+- unire la proposta della revisione del pezzo 4, [#146](https://github.com/av3rgfx/EEcard3/pull/146), prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
