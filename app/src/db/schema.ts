@@ -65,6 +65,11 @@ export const casa = pgTable(
   // non lo è. Finché è vuoto la casa la vede solo ƎE (§10.7, «Casa non ancora attiva»). La scrive il pezzo 3, quando
   // registra la seconda firma al banco (ARCHITECTURE.md, «Esiti della sessione 2b»).
   attivaDal: date("attiva_dal", { mode: "string" }),
+  // Come il proprietario preferisce ricevere la consegna (PRODUCT.md §10.3, 11/12/2026): una preferenza della casa,
+  // fuori dall'incarico, che si segna al banco con i dati dell'incarico (sessione 3a) e si cambia senza firmare di nuovo;
+  // vuota finché non si sa, e senza senso quando l'inquilino paga con bonifico al proprietario. Il «Cambia», con lo
+  // storico, arriva con la consegna (pezzo 6).
+  consegnaPreferita: text("consegna_preferita", { enum: ["agenzia", "bonifico"] }),
   creataIl: creatoIl("creata_il"),
   },
   (t) => [
@@ -73,6 +78,7 @@ export const casa = pgTable(
     uniqueIndex("casa_indirizzo_unico").on(t.agenziaId, t.chiaveDellIndirizzo),
     // Le «Attivazioni da completare» della coda: poche, lette per agenzia.
     index("casa_da_attivare_indice").on(t.agenziaId, t.creataIl).where(sql`${t.attivaDal} is null`),
+    check("casa_consegna_preferita", sql`${t.consegnaPreferita} in ('agenzia', 'bonifico')`),
   ],
 );
 
@@ -338,6 +344,137 @@ export const inquilino = pgTable(
   ],
 );
 
+// L'incarico di gestione (PRODUCT.md §10.2; GLOSSARY.md; ARCHITECTURE.md, «Esiti della sessione 3a»): una riga per
+// versione, numerate per casa dalla prima; quella in vigore è la più alta. I sei dati del design (scelta dell'agente A
+// del pezzo 3) sono vuoti finché non si scrivono: «Stampa l'incarico» e «Firmato» li vogliono tutti (funzione
+// incarico_completo, migrazione 0016). Prima della prima firma si cambiano liberamente (nessun cliente vede la casa);
+// dalla prima firma non cambiano più, e un cambio è una versione nuova da firmare di nuovo (scelta D; trigger
+// incarico_bloccato_dalla_prima_firma). Con il bonifico al proprietario il denaro non passa da ƎE: niente termine né
+// compenso; il numero del proprietario visibile all'inquilino si sceglie solo lì. La persona indicata (D6) è uno dei
+// proprietari, persona o società: riceve le consegne, conferma i bonifici e approva i nuovi canoni.
+export const DOVE_PAGA = ["agenzia", "bonifico-ee", "bonifico-proprietario"] as const;
+export const incarico = pgTable(
+  "incarico",
+  {
+    id: id(),
+    casaId: uuid("casa_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    versione: integer("versione").notNull(),
+    // Entro quanti giorni dall'incasso ƎE consegna il canone.
+    termineGiorni: integer("termine_giorni"),
+    parziali: boolean("parziali"),
+    compensoTrattenuto: boolean("compenso_trattenuto"),
+    dovePaga: text("dove_paga", { enum: DOVE_PAGA }),
+    indicataPersonaId: uuid("indicata_persona_id"),
+    indicataSocietaId: uuid("indicata_societa_id"),
+    numeroVisibile: boolean("numero_visibile"),
+    // Quando e da chi i dati sono stati scritti l'ultima volta: il foglio stampato e «Firmato» li confrontano, così una
+    // firma non vale mai per dati diversi da quelli del foglio.
+    salvatoIl: timestamp("salvato_il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    salvatoDaLavoroId: uuid("salvato_da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [
+    foreignKey({ name: "incarico_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    foreignKey({
+      name: "incarico_indicata_persona_della_stessa_agenzia",
+      columns: [t.indicataPersonaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "incarico_indicata_societa_della_stessa_agenzia",
+      columns: [t.indicataSocietaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    unique("incarico_id_agenzia_unica").on(t.id, t.agenziaId),
+    index("incarico_casa_id_indice").on(t.casaId, t.agenziaId),
+    uniqueIndex("incarico_versione_unica").on(t.casaId, t.versione),
+    index("incarico_indicata_persona_id_indice").on(t.indicataPersonaId, t.agenziaId),
+    index("incarico_indicata_societa_id_indice").on(t.indicataSocietaId, t.agenziaId),
+    indice("incarico", t.salvatoDaLavoroId),
+    check("incarico_versione", sql`${t.versione} >= 1`),
+    check("incarico_termine", sql`${t.termineGiorni} between 1 and 60`),
+    check("incarico_dove_paga", sql`${t.dovePaga} in ('agenzia', 'bonifico-ee', 'bonifico-proprietario')`),
+    check("incarico_una_persona_indicata", sql`${t.indicataPersonaId} is null or ${t.indicataSocietaId} is null`),
+    check(
+      "incarico_bonifico_al_proprietario",
+      sql`(${t.dovePaga} = 'bonifico-proprietario' and ${t.termineGiorni} is null and ${t.compensoTrattenuto} is null)
+        or (${t.dovePaga} is distinct from 'bonifico-proprietario' and ${t.numeroVisibile} is null)`,
+    ),
+  ],
+);
+
+// Le firme dell'incarico (PRODUCT.md §10.2 e §12, 21/12/2026; scelte dell'agente C e M del pezzo 3): una per proprietario
+// e per versione, persona o società («per»), con chi ha firmato il foglio («firmata da»), il giorno scritto sul foglio
+// (mai dopo oggi, lo controlla Connetto con il giorno di Roma) e la fonte: al banco, o il foglio firmato a casa e
+// riportato, con chi l'ha portato se lo si sa. Chi firma per un altro proprietario ha la sua delega scritta, con la
+// data; per una società firma il suo rappresentante di quel giorno, con la riga della rappresentanza. Il database
+// controlla tutto alla scrittura (trigger firma_valida, migrazione 0016) e non lascia cambiare né cancellare una firma.
+// Due «Firmato» insieme per lo stesso proprietario danno una firma sola (indici unici).
+export const firmaDellIncarico = pgTable(
+  "firma_dell_incarico",
+  {
+    id: id(),
+    incaricoId: uuid("incarico_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    perPersonaId: uuid("per_persona_id"),
+    perSocietaId: uuid("per_societa_id"),
+    firmataDaPersonaId: uuid("firmata_da_persona_id").notNull(),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    delegaDel: date("delega_del", { mode: "string" }),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    fonte: text("fonte", { enum: ["banco", "foglio-riportato"] }).notNull(),
+    portatoDa: text("portato_da"),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    foreignKey({
+      name: "firma_incarico_della_stessa_agenzia",
+      columns: [t.incaricoId, t.agenziaId],
+      foreignColumns: [incarico.id, incarico.agenziaId],
+    }),
+    foreignKey({
+      name: "firma_per_persona_della_stessa_agenzia",
+      columns: [t.perPersonaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "firma_per_societa_della_stessa_agenzia",
+      columns: [t.perSocietaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    foreignKey({
+      name: "firma_firmata_da_persona_della_stessa_agenzia",
+      columns: [t.firmataDaPersonaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    index("firma_dell_incarico_incarico_id_indice").on(t.incaricoId, t.agenziaId),
+    uniqueIndex("firma_una_per_proprietario").on(t.incaricoId, t.perPersonaId),
+    uniqueIndex("firma_una_per_societa").on(t.incaricoId, t.perSocietaId),
+    index("firma_dell_incarico_per_persona_id_indice").on(t.perPersonaId, t.agenziaId),
+    index("firma_dell_incarico_per_societa_id_indice").on(t.perSocietaId, t.agenziaId),
+    index("firma_dell_incarico_firmata_da_persona_id_indice").on(t.firmataDaPersonaId, t.agenziaId),
+    indice("firma_dell_incarico", t.rappresentanteId),
+    indice("firma_dell_incarico", t.daLavoroId),
+    diUnaPersonaODiUnaSocieta("firma_per_una_persona_o_per_una_societa", { personaId: t.perPersonaId, societaId: t.perSocietaId }),
+    check("firma_fonte", sql`${t.fonte} in ('banco', 'foglio-riportato')`),
+    check("firma_portato_da", sql`${t.portatoDa} is null or (${t.fonte} = 'foglio-riportato' and length(btrim(${t.portatoDa})) > 0)`),
+    // Per sé, per delega di un altro proprietario (con la data della delega) o per la società (con il suo rappresentante).
+    check(
+      "firma_per_chi",
+      sql`(${t.perPersonaId} = ${t.firmataDaPersonaId} and ${t.delegaDel} is null and ${t.rappresentanteId} is null)
+        or (${t.perPersonaId} <> ${t.firmataDaPersonaId} and ${t.delegaDel} is not null and ${t.rappresentanteId} is null)
+        or (${t.perSocietaId} is not null and ${t.rappresentanteId} is not null and ${t.delegaDel} is null)`,
+    ),
+    check("firma_delega_prima_della_firma", sql`${t.delegaDel} is null or ${t.delegaDel} <= ${t.giorno}`),
+  ],
+);
+
 // --- Accesso (ARCHITECTURE.md, «Accesso»). Le quattro tabelle che chiede Better Auth, con i nomi nostri
 // (src/accesso/auth.server.ts le collega alla libreria).
 
@@ -562,6 +699,7 @@ export const TIPI_DEI_FATTI = [
   "sede-cambiata",
   "rappresentante-dal",
   "rappresentante-fino-al",
+  "incarico-firmato",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -587,6 +725,9 @@ export const fatto = pgTable(
     // Il rappresentante scritto o chiuso (sessione 2-bis c): chi, da quando, fino a quando e su quale documento stanno
     // nella sua riga, che non cambia più dopo la chiusura.
     rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    // La firma dell'incarico registrata (sessione 3a): per chi, chi ha firmato, il giorno e la fonte stanno nella sua
+    // riga, che non cambia mai. «persona_id» o «societa_id» è il proprietario per cui vale.
+    firmaId: uuid("firma_id").references(() => firmaDellIncarico.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -602,16 +743,17 @@ export const fatto = pgTable(
     index("fatto_locazione_id_il_indice").on(t.locazioneId, t.il),
     index("fatto_societa_id_il_indice").on(t.societaId, t.il),
     indice("fatto", t.rappresentanteId),
+    indice("fatto", t.firmaId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
-      sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (
+      sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato') and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
             and ((${t.tipo} = 'casa-creata' and ${t.personaId} is null and ${t.societaId} is null)
-              or (${t.tipo} = 'proprietario-aggiunto' and (${t.personaId} is null) <> (${t.societaId} is null))))
+              or (${t.tipo} in ('proprietario-aggiunto', 'incarico-firmato') and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} = 'inquilino-aggiunto' and (${t.personaId} is null) <> (${t.societaId} is null))))

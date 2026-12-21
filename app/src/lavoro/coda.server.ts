@@ -4,6 +4,8 @@ import { oraDi } from "../accesso/testi.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { chiNonHaFirmato, inElenco, type Firmatario } from "./incarico.ts";
+import { firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 
 // La coda dello spazio di lavoro (DESIGN.md, «Spazio dell'operatore», «Lavoro in coda»; scelta dell'agente H del pezzo 2):
@@ -81,6 +83,9 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       return diSocieta("Rappresentante tolto");
     case "locazione-salvata":
       return diCasa("Locazione salvata");
+    // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
+    case "incarico-firmato":
+      return diCasa("Incarico firmato");
     case "fermato":
       return diPersona("Accesso fermato");
     case "riaperto":
@@ -95,13 +100,22 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
   }
 }
 
+// Cosa manca a una casa da attivare (scelta K del pezzo 3): prima della prima firma incarico e adesione; poi le firme
+// che mancano; con tutte le firme, l'adesione (sessione 3b). Una casa senza proprietari aspetta prima di tutto l'incarico.
+function cosaMancaAllaCasa(firmatari: Firmatario[]): string {
+  const mancano = chiNonHaFirmato({ firmatari });
+  if (firmatari.length === 0 || mancano.length === firmatari.length) return "mancano incarico e adesione";
+  if (mancano.length > 0) return `manca la firma di ${inElenco(mancano)}`;
+  return "manca l'adesione della proprietà";
+}
+
 export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<Coda> {
   const agenzia = operatore.agenziaId;
   const voci = `{${[...vociDelLavoro(), VOCE_DELLA_SOCIETA].join(",")}}`;
   const [riga] = (
     await db.execute<{
       voci: number;
-      attivazioni: (Indirizzo & { id: string; chi: string | null })[];
+      attivazioni: (Indirizzo & { id: string; chi: string | null; firmatari: Firmatario[] })[];
       registrato: number;
       registrati: RigaDelFatto[];
     }>(sql`
@@ -125,7 +139,8 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
         (select coalesce(json_agg(a order by a.creata_il, a.id), '[]') from (
           select c.id, c.via, c.civico, c.interno, c.comune, c.creata_il,
             (select parte.chi from proprieta x cross join lateral ${parteDellAgenzia("x", agenzia)} parte
-             where x.casa_id = c.id and x.al is null order by x.creato_il, x.id limit 1) as chi
+             where x.casa_id = c.id and x.al is null order by x.creato_il, x.id limit 1) as chi,
+            ${firmatariInJson(sql`c.id`, oggi)} as firmatari
           from casa c
           where c.agenzia_id = ${agenzia} and c.attiva_dal is null
           order by c.creata_il, c.id
@@ -139,7 +154,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
   return {
     vociInCoda: riga.voci,
     registratoOggi: riga.registrato,
-    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: "mancano incarico e adesione" })),
+    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaAllaCasa(a.firmatari) })),
     registrati,
     altriRegistrati: riga.registrato - registrati.length,
   };

@@ -1,0 +1,117 @@
+// L'incarico di gestione come lo mostrano le pagine (sessione 3a; PRODUCT.md §10.2, DESIGN.md, «Al banco», scelte
+// dell'agente A–D e M del pezzo 3): un file senza «.server», perché dati, mancanti e parole servono anche ai componenti.
+// Le regole sono in incarico.server.ts e nel database (migrazione 0016).
+
+export type DovePaga = "agenzia" | "bonifico-ee" | "bonifico-proprietario";
+export type Preferenza = "agenzia" | "bonifico";
+export type Indicata = { tipo: "persona"; id: string } | { tipo: "societa"; id: string };
+
+// I sei dati del design approvato (27/10/2026), vuoti finché non si scrivono.
+export type DatiDellIncarico = {
+  termineGiorni: number | null;
+  parziali: boolean | null;
+  compensoTrattenuto: boolean | null;
+  dovePaga: DovePaga | null;
+  indicata: Indicata | null;
+  numeroVisibile: boolean | null;
+};
+export type DatoDellIncarico = "termine" | "parziali" | "compenso" | "dove" | "indicata" | "numero";
+
+export const DATI_VUOTI: DatiDellIncarico = {
+  termineGiorni: null,
+  parziali: null,
+  compensoTrattenuto: null,
+  dovePaga: null,
+  indicata: null,
+  numeroVisibile: null,
+};
+
+// Con il bonifico al proprietario il denaro non passa da ƎE: niente termine né compenso, e si sceglie se l'inquilino
+// vede il numero del proprietario (D24). Lo stesso conto lo fa il database (funzione incarico_completo).
+export const passaDaEE = (d: Pick<DatiDellIncarico, "dovePaga">) => d.dovePaga !== "bonifico-proprietario";
+
+// I dati che mancano, nell'ordine del modulo.
+export function cosaManca(d: DatiDellIncarico): DatoDellIncarico[] {
+  const vuoti: [DatoDellIncarico, boolean][] = [
+    ["termine", passaDaEE(d) && d.termineGiorni === null],
+    ["parziali", d.parziali === null],
+    ["compenso", passaDaEE(d) && d.compensoTrattenuto === null],
+    ["dove", d.dovePaga === null],
+    ["indicata", d.indicata === null],
+    ["numero", d.dovePaga === "bonifico-proprietario" && d.numeroVisibile === null],
+  ];
+  return vuoti.filter(([, manca]) => manca).map(([dato]) => dato);
+}
+
+const NOMI_DEI_DATI: Record<DatoDellIncarico, string> = {
+  termine: "il termine per la consegna",
+  parziali: "se si accettano pagamenti parziali",
+  compenso: "se il compenso di ƎE si trattiene",
+  dove: "dove paga l'inquilino",
+  indicata: "a chi si consegna il canone",
+  numero: "se l'inquilino vede il numero del proprietario",
+};
+
+// Il perché di «Stampa l'incarico» spento (scelta A): «Manca a chi si consegna il canone.»
+export function percheSpento(mancano: readonly DatoDellIncarico[]): string | null {
+  if (mancano.length === 0) return null;
+  const nomi = mancano.map((m) => NOMI_DEI_DATI[m]);
+  const elenco = nomi.length === 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
+  return `${mancano.length === 1 ? "Manca" : "Mancano"} ${elenco}: scrivilo e salva i dati.`;
+}
+
+export const DOVE_PAGA_IN_PAROLE: Record<DovePaga, string> = {
+  agenzia: "in agenzia, solo contanti",
+  "bonifico-ee": "con bonifico sul conto di ƎE",
+  "bonifico-proprietario": "con bonifico sul conto del proprietario",
+};
+
+// Una firma registrata, come la leggono le pagine (scelta C): chi ha firmato il foglio, per chi, il giorno e la fonte.
+export type Firma = {
+  firmataDa: string;
+  giorno: string;
+  fonte: "banco" | "foglio-riportato";
+  portatoDa: string | null;
+  delegaDel: string | null;
+};
+export type Rappresentanza = {
+  personaId: string;
+  nome: string;
+  documento: "visura-camerale" | "altro";
+  documentoNota: string | null;
+  documentoDel: string;
+};
+// Chi deve firmare la versione in vigore: ogni proprietario di oggi; per una società il suo rappresentante di oggi.
+export type Firmatario =
+  | { tipo: "persona"; personaId: string; nome: string; firma: Firma | null }
+  | {
+      tipo: "societa";
+      societaId: string;
+      ragioneSociale: string;
+      partitaIva: string;
+      sede: string;
+      rappresentante: Rappresentanza | null;
+      firma: Firma | null;
+    };
+export const nomeDelFirmatario = (f: Firmatario) => (f.tipo === "persona" ? f.nome : f.ragioneSociale);
+export const idDelFirmatario = (f: Firmatario) => (f.tipo === "persona" ? f.personaId : f.societaId);
+
+// L'incarico in vigore di una casa con le sue firme. «versione» vuota: i dati non sono mai stati salvati.
+export type StatoDellIncarico = {
+  versione: number | null;
+  salvatoIl: string | null;
+  dati: DatiDellIncarico;
+  preferenza: Preferenza | null;
+  mancano: DatoDellIncarico[];
+  firmatari: Firmatario[];
+  // Dalla prima firma i dati non cambiano più (scelta D).
+  bloccato: boolean;
+};
+
+// «manca la firma di Paolo Gentile» (scheda e coda), solo dopo la prima firma: prima mancano incarico e adesione.
+export function chiNonHaFirmato(stato: Pick<StatoDellIncarico, "firmatari">): string[] {
+  return stato.firmatari.filter((f) => !f.firma).map(nomeDelFirmatario);
+}
+export function inElenco(nomi: readonly string[]): string {
+  return nomi.length <= 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
+}
