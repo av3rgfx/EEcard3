@@ -163,7 +163,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 **Prossima sessione.** Il 21/12/2026 è fatta la **2-bis c**: il rappresentante, il suo cambio e il guardiano, con la riga nuova di §10.7 e la storia 2 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2-bis c»). La 2-bis d fa i **controlli di fine pezzo** e il **resoconto** del pezzo 2-bis ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5); poi, finito il pezzo 2-bis, la revisione del pezzo 3 «In agenzia con la proprietaria».
 
 **A cura dell'utente:**
-- prima della 2-bis d, guardare la proposta della 2-bis c (STATUS.md, «Proposta e unione», cosa guardare) e unirla, o dire che cosa correggere: non entra da sola perché tocca il guardiano già finito e cambia i controlli;
+- prima della 2-bis d, guardare la proposta della 2-bis c, [#135](https://github.com/av3rgfx/EEcard3/pull/135) (STATUS.md, «Proposta e unione», cosa guardare), e unirla, o dire che cosa correggere: non entra da sola perché tocca il guardiano già finito e cambia i controlli;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando vuoi (non blocca): dire se aggiungere un tetto di velocità per la ricerca di una società e per quella con la partita IVA (STATUS.md, «Da decidere quando vuoi»); cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente; decidere le voci di «Ciò che resta fuori dal pezzo 2» che spettano a te (STATUS.md).
 
