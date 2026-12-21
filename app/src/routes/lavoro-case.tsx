@@ -142,7 +142,7 @@ export default function Case() {
             {manca && <Riquadro id="nuova-casa-errore" testo={COSA_MANCA[manca]} />}
             {gia && (
               <div role="status" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 text-ambra">
-                <p className="text-base">{gia.indirizzo} è già in Connetto.</p>
+                <p className="text-base wrap-anywhere">{gia.indirizzo} è già in Connetto.</p>
                 <Link to={`/lavoro/case/${gia.id}`} className="flex min-h-11 items-center self-start text-base font-forte underline underline-offset-4">
                   Aprila
                 </Link>

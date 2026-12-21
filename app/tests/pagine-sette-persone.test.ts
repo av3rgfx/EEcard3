@@ -309,6 +309,16 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     }
   });
 
+  // Revisione di sicurezza della 2-bis d (bassa): dalla 2-bis c «Cosa vedi» mostra al rappresentante partita IVA, sede e
+  // chi ha rappresentato la società prima; su un telefono condiviso, dopo «Esci», «Indietro» non deve ridarle dalla cache.
+  test("le pagine dei clienti con le case e i dati della società non restano nella cache del browser", () => {
+    for (const percorso of ["/casa", "/cosa-vedi", "/cosa-vedi/:casa"]) {
+      const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
+      const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
+      expect(date.get("cache-control"), percorso).toBe("no-store");
+    }
+  });
+
   // Suggerimento dei clienti simulati (proposta 7, 19/12/2026; DESIGN.md, «Accesso»): un cliente che scrive un indirizzo
   // /lavoro/… che non c'è vede la «Pagina non trovata» dei clienti, senza l'intestazione dello spazio di lavoro.
   test("un indirizzo /lavoro/… che non c'è: la pagina dei clienti per chi non lavora in agenzia", async () => {
@@ -361,9 +371,11 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     const vedi = async (chi: Chi) => JSON.stringify(await elenco({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
     const andrea = await vedi("rappresentante di oggi");
     expect(andrea).toContain("per Glicini Immobiliare S.r.l.");
-    for (const dato of ["P. IVA 01234565008", "Via Riva di Reno 40, Bologna", "Giulia Neri"]) expect(andrea).toContain(dato);
+    for (const dato of ["01234565008", "Via Riva di Reno 40, Bologna", "Giulia Neri"]) expect(andrea).toContain(dato);
+    // Sotto «Partita IVA» il numero solo (prova con i clienti simulati della 2-bis d: «Partita IVA: P. IVA …» si ripeteva).
+    expect(andrea).not.toContain("P. IVA");
     const elena = await vedi("rappresentante della società ex inquilina");
-    expect(elena).toContain("P. IVA 07654325005");
+    expect(elena).toContain("07654325005");
     expect(elena).not.toContain("01234565008");
     for (const chi of ["ex rappresentante", "senza rapporti", "proprietario", "inquilino", "proprietario di un'altra casa"] as const) {
       const testo = await vedi(chi);

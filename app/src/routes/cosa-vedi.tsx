@@ -9,6 +9,9 @@ import type { Route } from "./+types/cosa-vedi";
 // le pagine vere della casa arrivano con i pezzi dopo. Per chi rappresenta una società, anche le case della società
 // («per Glicini Immobiliare S.r.l.») e i suoi dati, finché la rappresenta (sessione 2-bis c; le pagine dei clienti con il
 // pezzo 4).
+// Nomi, case e dati della società: mai nella cache del browser (revisione di sicurezza della 2-bis d).
+export const headers = () => ({ "Cache-Control": "no-store" });
+
 export function meta() {
   return [{ title: "Cosa vedi · Connetto" }];
 }
@@ -21,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     societa: visto.societa.map((s) => ({
       id: s.id,
       ragioneSociale: s.ragioneSociale,
-      partitaIva: `P. IVA ${s.partitaIva}`,
+      partitaIva: s.partitaIva,
       sede: s.sede,
       rappresentanti: s.rappresentanti.map((r) => ({
         chiave: `${r.nome}-${r.dal}`,
@@ -65,9 +68,9 @@ export default function CosaVedi() {
                   to={`/cosa-vedi/${c.id}`}
                   className="flex min-h-11 flex-col gap-1 rounded-carta bg-carta p-5 shadow-carta"
                 >
-                  <span className="text-base font-forte text-rame underline underline-offset-4">{c.indirizzo}</span>
+                  <span className="text-base font-forte text-rame underline underline-offset-4 wrap-anywhere">{c.indirizzo}</span>
                   {c.rapporti.map((r) => (
-                    <span key={r} className="text-secondario text-testo-secondario">
+                    <span key={r} className="text-secondario text-testo-secondario wrap-anywhere">
                       {r}
                     </span>
                   ))}
@@ -79,7 +82,7 @@ export default function CosaVedi() {
       </section>
       {societa.map((s) => (
         <section key={s.id} aria-labelledby={`societa-${s.id}`} className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
-          <h2 id={`societa-${s.id}`} className="text-sezione break-words">
+          <h2 id={`societa-${s.id}`} className="text-sezione wrap-anywhere">
             {s.ragioneSociale}
           </h2>
           <p className="text-base text-testo-secondario">La rappresenti tu: vedi i suoi dati.</p>
@@ -90,16 +93,16 @@ export default function CosaVedi() {
             </div>
             <div className="flex flex-col">
               <dt className="text-secondario text-testo-secondario">Sede</dt>
-              <dd className="text-base break-words">{s.sede}</dd>
+              <dd className="text-base wrap-anywhere">{s.sede}</dd>
             </div>
             <div className="flex flex-col">
               <dt className="text-secondario text-testo-secondario">Chi la rappresenta e chi l&apos;ha rappresentata prima</dt>
               {s.rappresentanti.map((r) => (
                 <dd key={r.chiave} className="flex flex-col py-1">
-                  <span className="text-base break-words">
+                  <span className="text-base wrap-anywhere">
                     {r.nome}, {r.quando}
                   </span>
-                  <span className="text-secondario text-testo-secondario break-words">{r.documento}</span>
+                  <span className="text-secondario text-testo-secondario wrap-anywhere">{r.documento}</span>
                 </dd>
               ))}
             </div>

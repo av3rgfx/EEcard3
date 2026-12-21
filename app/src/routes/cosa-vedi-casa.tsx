@@ -6,6 +6,9 @@ import type { Route } from "./+types/cosa-vedi-casa";
 
 // Una casa da «Cosa vedi», provvisoria (1.5): per ogni voce della casa e delle locazioni che il cliente vede, la
 // risposta del guardiano. Una casa che non c'è e una casa che non è sua danno la stessa pagina «non trovata».
+// Nomi, case e dati della società: mai nella cache del browser (revisione di sicurezza della 2-bis d).
+export const headers = () => ({ "Cache-Control": "no-store" });
+
 export function meta({ loaderData: caricato }: Route.MetaArgs) {
   return [{ title: caricato ? `${caricato.indirizzo} · Connetto` : "Casa non trovata · Connetto" }];
 }
@@ -39,9 +42,9 @@ export default function CasaDaVicino() {
         Cosa vedi
       </Link>
       <div className="flex flex-col gap-1">
-        <h1 className="text-titolo">{indirizzo}</h1>
+        <h1 className="text-titolo wrap-anywhere">{indirizzo}</h1>
         {rapporti.map((r) => (
-          <p key={r} className="text-base text-testo-secondario">
+          <p key={r} className="text-base text-testo-secondario wrap-anywhere">
             {r}
           </p>
         ))}
@@ -54,7 +57,7 @@ export default function CasaDaVicino() {
       </section>
       {locazioni.map((l) => (
         <section key={l.id} aria-labelledby={`locazione-${l.id}`} className={carta}>
-          <h2 id={`locazione-${l.id}`} className="text-sezione">
+          <h2 id={`locazione-${l.id}`} className="text-sezione wrap-anywhere">
             {l.titolo}
           </h2>
           <Risposte righe={l.righe} />

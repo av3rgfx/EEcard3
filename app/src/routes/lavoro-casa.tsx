@@ -225,8 +225,8 @@ function DaInserire() {
 function Dato({ etichetta, children }: { etichetta: string; children: ReactNode }) {
   return (
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
-      <dt className="text-secondario text-testo-secondario">{etichetta}</dt>
-      <dd className="min-w-0 text-right text-base break-words">{children}</dd>
+      <dt className="min-w-0 text-secondario text-testo-secondario wrap-anywhere">{etichetta}</dt>
+      <dd className="min-w-0 text-right text-base wrap-anywhere">{children}</dd>
     </div>
   );
 }
@@ -280,8 +280,8 @@ export default function Casa() {
       {/* Con il testo grande il testo va sotto il disegno: accanto, «dall'attivazione» non ci starebbe (fine del pezzo 2). */}
       <section aria-labelledby="indirizzo" className="flex flex-wrap items-center gap-5 rounded-carta bg-carta p-5 shadow-carta laterale:p-6">
         <DisegnoDellaCasa className="size-20 shrink-0 due-colonne:size-24" />
-        <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 break-words">
-          <h1 id="indirizzo" className="text-titolo break-words">
+        <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 wrap-anywhere">
+          <h1 id="indirizzo" className="text-titolo wrap-anywhere">
             {scheda.via} {scheda.civico}
             {scheda.interno ? `, int. ${scheda.interno}` : ""}
           </h1>
@@ -340,7 +340,7 @@ export default function Casa() {
               <ul className="flex flex-col">
                 {scheda.proprietari.map((p) => (
                   <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
-                    <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
+                    <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 wrap-anywhere">
                       {nomeDellaParte(p)}
                     </Link>
                     <span className="text-secondario">
@@ -361,7 +361,7 @@ export default function Casa() {
               <ul className="flex flex-col">
                 {scheda.inquilini.map((p) => (
                   <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
-                    <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 break-words">
+                    <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 wrap-anywhere">
                       {nomeDellaParte(p)}
                     </Link>
                     <span className="text-secondario">
@@ -616,7 +616,7 @@ function FoglioPersona({
             <ul aria-label="Persone trovate" className="flex flex-col">
               {trovati.persone.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
-                  <span className="min-w-0 flex-1 text-base break-words">
+                  <span className="min-w-0 flex-1 text-base wrap-anywhere">
                     <span className="font-forte">
                       {p.nome} {p.cognome}
                     </span>{" "}
@@ -654,7 +654,7 @@ function FoglioPersona({
               <ul aria-label="Società trovate" className="flex flex-col">
                 {trovati.societa.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
-                    <span className="min-w-0 flex-1 text-base break-words">
+                    <span className="min-w-0 flex-1 text-base wrap-anywhere">
                       <span className="font-forte">{x.ragioneSociale}</span>{" "}
                       <span id={`riga-${x.id}`} className="text-secondario text-testo-secondario">
                         · {x.riga}
@@ -821,7 +821,7 @@ function NuovaSocieta({
       </summary>
       {gia ? (
         <div className="mt-3 flex flex-col gap-4">
-          <p ref={giaDetto} id="societa-gia" tabIndex={-1} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2">
+          <p ref={giaDetto} id="societa-gia" tabIndex={-1} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
             <span className="font-forte">{gia.ragioneSociale}</span> è già in Connetto, con la partita IVA {gia.partitaIva}.
           </p>
           <Form method="post" action={azione} className={filaDelFoglio}>
@@ -922,7 +922,7 @@ function FoglioLocazione({
     const descritto = [aiuto ? `${nome}-aiuto` : "", errore ? `${nome}-errore` : ""].filter(Boolean).join(" ") || undefined;
     return (
       <div className="flex flex-col gap-2">
-        <label htmlFor={nome} className="text-base font-forte">
+        <label htmlFor={nome} className="text-base font-forte wrap-anywhere">
           {etichetta}
         </label>
         <div className="flex items-center gap-2">
@@ -946,7 +946,7 @@ function FoglioLocazione({
           </p>
         )}
         {errore && (
-          <p id={`${nome}-errore`} className="text-secondario font-forte text-ambra">
+          <p id={`${nome}-errore`} className="text-secondario font-forte text-ambra wrap-anywhere">
             {paroleDellErrore(nome, errore)}
           </p>
         )}
@@ -957,7 +957,7 @@ function FoglioLocazione({
     const errore = errori[nome];
     return (
       <div className="flex flex-col gap-2">
-        <label htmlFor={nome} className="text-base font-forte">
+        <label htmlFor={nome} className="text-base font-forte wrap-anywhere">
           {etichetta}
         </label>
         <select
@@ -976,7 +976,7 @@ function FoglioLocazione({
           ))}
         </select>
         {errore && (
-          <p id={`${nome}-errore`} className="text-secondario font-forte text-ambra">
+          <p id={`${nome}-errore`} className="text-secondario font-forte text-ambra wrap-anywhere">
             {paroleDellErrore(nome, errore)}
           </p>
         )}

@@ -92,11 +92,12 @@ export async function aggiungiSocietaNuova(
     if (ce === "altra") return { esito: "non-trovata" } as const;
     if (ce === "nessuna") {
       // La società e il suo fatto nel quaderno in un'istruzione sola: con la stessa partita IVA, o con un identificativo
-      // già usato, non si scrive niente.
+      // già usato, anche da una persona o da una casa (revisione di sicurezza della 2-bis d), non si scrive niente.
       const creata = await tx.execute(sql`
         with nuova as (
           insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
-          values (${modulo.id}, ${operatore.agenziaId}, ${dati.ragioneSociale}, ${dati.partitaIva}, ${dati.via}, ${dati.civico}, ${dati.comune})
+          select ${modulo.id}, ${operatore.agenziaId}, ${dati.ragioneSociale}, ${dati.partitaIva}, ${dati.via}, ${dati.civico}, ${dati.comune}
+          where not exists (select 1 from persona where id = ${modulo.id}) and not exists (select 1 from casa where id = ${modulo.id})
           on conflict do nothing
           returning id)
         insert into fatto (voce, tipo, fonte, da_lavoro_id, societa_id)
@@ -146,6 +147,7 @@ export type PaginaDellaSocieta = DatiDellaSocieta & {
 };
 
 export const sedeDi = (s: Pick<DatiDellaSocieta, "via" | "civico" | "comune">) => indirizzoBreve({ ...s, interno: null });
+const sedeConIlCivico = (s: Pick<DatiDellaSocieta, "via" | "civico" | "comune">) => `${s.via}, civico ${s.civico}, ${s.comune}`;
 
 export async function paginaDellaSocieta(db: Database, operatore: Operatore, societaId: string, oggi = oggiARoma()): Promise<PaginaDellaSocieta | null> {
   if (!UUID.test(societaId)) return null;
@@ -247,7 +249,13 @@ export async function modificaLaSocieta(
         if (stessa) return { esito: "gia-in-connetto", societa: stessa } as const;
         cambi.push({ tipo: "partita-iva-cambiata", prima: prima.partitaIva, dopo: dati.partitaIva });
       }
-      if (sedeDi(prima) !== sedeDi(dati)) cambi.push({ tipo: "sede-cambiata", prima: sedeDi(prima), dopo: sedeDi(dati) });
+      // Campo per campo: una parola spostata fra via e civico lascia uguale il testo intero, ma il dato cambia. Il
+      // quaderno vuole «prima» diverso da «dopo»: in quel caso si scrive anche dove finisce la via.
+      if (prima.via !== dati.via || prima.civico !== dati.civico || prima.comune !== dati.comune) {
+        const stessoTesto = sedeDi(prima) === sedeDi(dati);
+        const scritta = (s: Pick<DatiDellaSocieta, "via" | "civico" | "comune">) => (stessoTesto ? sedeConIlCivico(s) : sedeDi(s));
+        cambi.push({ tipo: "sede-cambiata", prima: scritta(prima), dopo: scritta(dati) });
+      }
       if (cambi.length === 0) return { esito: "modificata" } as const;
       await tx.execute(sql`
         update societa set ragione_sociale = ${dati.ragioneSociale}, partita_iva = ${dati.partitaIva},

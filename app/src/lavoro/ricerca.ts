@@ -45,6 +45,9 @@ const senzaAccenti = (testo: string) =>
     .replace(/[łøđıßæœħŀ]/gu, (lettera) => SENZA_SEGNI[lettera] ?? lettera);
 
 export function paroleScritte(scritto: string): string[] {
+  // Una partita IVA si cerca intera (sessione 2-bis b), anche scritta a pezzi: si evidenzia intera, non i suoi pezzi.
+  const partitaIva = partitaIvaCercata(scritto);
+  if (partitaIva) return [partitaIva];
   return [...new Set(senzaAccenti(scritto).split(/[^\p{L}\p{N}]+/u))].filter((p) => p && !FACOLTATIVE.includes(p));
 }
 

@@ -95,7 +95,7 @@ export function Telaio({
             </ul>
           </nav>
           <div className="mt-auto flex flex-col gap-2 border-t border-linea pt-4">
-            <p className="text-base font-forte break-words">
+            <p className="text-base font-forte wrap-anywhere">
               {operatore.nome} {operatore.cognome}
             </p>
             <Esci className="flex min-h-11 items-center gap-2 self-start rounded-interno text-base font-forte text-rame underline underline-offset-4">
@@ -177,6 +177,10 @@ function Marchio() {
 // di lavoro, con «Svuota».
 type DallaRicerca = ({ scritto: string } & Ricerca) | { recenti: ApertoDiRecente[] };
 const ATTESA = 150;
+// Da 860 px (--breakpoint-laterale in tema.css) il fuoco apre la ricerca sopra la pagina. Più stretta la ricerca prende
+// tutto lo schermo e nasconde la pagina: lì si apre toccandola o scrivendo, non con il Tab, altrimenti con la sola
+// tastiera i comandi della pagina non si raggiungono (controlli di fine pezzo 2-bis).
+const LATERALE = "(min-width: 860px)";
 // Un invio a /lavoro/cerca che non ricarica i dati della pagina sotto: la ricerca e «Svuota» non la cambiano.
 const INVIO = { method: "post", action: "/lavoro/cerca", defaultShouldRevalidate: false } as const;
 
@@ -282,7 +286,9 @@ function RicercaDiLavoro({ aperta, cambia }: { aperta: boolean; cambia: (aperta:
               setScritto(evento.target.value);
               apri();
             }}
-            onFocus={apri}
+            onFocus={() => {
+              if (window.matchMedia(LATERALE).matches) apri();
+            }}
             onClick={apri}
             onKeyDown={(evento) => {
               if (evento.key === "Escape" && aperta) {
@@ -351,10 +357,10 @@ function RigaDellaPersona({ persona, parole }: { persona: PersonaInElenco; parol
         className="flex min-h-11 items-center gap-3 rounded-interno px-3 py-2 hover:bg-tenue"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-forte break-words">
+          <span className="text-base font-forte wrap-anywhere">
             <Evidenziato testo={`${persona.nome} ${persona.cognome}`} parole={parole} />
           </span>{" "}
-          <span className="text-secondario break-words text-testo-secondario">
+          <span className="text-secondario wrap-anywhere text-testo-secondario">
             <Evidenziato testo={persona.riga} parole={parole} />
           </span>
         </span>
@@ -370,10 +376,10 @@ function RigaDellaSocieta({ societa, parole }: { societa: SocietaInElenco; parol
     <li>
       <Link to={`/lavoro/societa/${societa.id}`} className="flex min-h-11 items-center gap-3 rounded-interno px-3 py-2 hover:bg-tenue">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-forte break-words">
+          <span className="text-base font-forte wrap-anywhere">
             <Evidenziato testo={societa.ragioneSociale} parole={parole} />
           </span>{" "}
-          <span className="text-secondario break-words text-testo-secondario">
+          <span className="text-secondario wrap-anywhere text-testo-secondario">
             <Evidenziato testo={societa.riga} parole={parole} />
           </span>
         </span>
@@ -396,10 +402,10 @@ function RigaDellaCasa({ casa, parole }: { casa: CasaTrovata; parole: string[] }
     <li>
       <Link to={`/lavoro/case/${casa.id}`} className="flex min-h-11 items-center gap-3 rounded-interno px-3 py-2 hover:bg-tenue">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-forte break-words">
+          <span className="text-base font-forte wrap-anywhere">
             <Evidenziato testo={casa.indirizzo} parole={parole} />
           </span>{" "}
-          <span className="text-secondario break-words text-testo-secondario">{casa.chi}</span>
+          <span className="text-secondario wrap-anywhere text-testo-secondario">{casa.chi}</span>
         </span>
         <Icona nome="avanti" className="size-4 text-testo-secondario" />
       </Link>

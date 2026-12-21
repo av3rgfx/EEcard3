@@ -229,8 +229,11 @@ export async function personaNuova(
     const uguali = await omonimiDi(tx, operatore, nome, cognome, oggi);
     if (uguali) return uguali;
   }
+  // Un identificativo già di una società o di una casa non fa nascere una persona (revisione di sicurezza della 2-bis d).
   await tx.execute(sql`
-    insert into persona (id, agenzia_id, nome, cognome) values (${modulo.id}, ${operatore.agenziaId}, ${nome}, ${cognome})
+    insert into persona (id, agenzia_id, nome, cognome)
+    select ${modulo.id}, ${operatore.agenziaId}, ${nome}, ${cognome}
+    where not exists (select 1 from societa where id = ${modulo.id}) and not exists (select 1 from casa where id = ${modulo.id})
     on conflict (id) do nothing`);
   return (await giaCreata()) === "sua" ? { esito: "pronta" } : { esito: "non-trovata" };
 }

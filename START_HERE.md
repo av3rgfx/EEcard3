@@ -158,36 +158,36 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 2-bis, sessione 2-bis d «Fine del pezzo»
+## Costruzione: revisione del pezzo 3 «In agenzia con la proprietaria»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis c**: il rappresentante, il suo cambio e il guardiano, con la riga nuova di §10.7 e la storia 2 nel browser (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 2-bis c»). La sua proposta, [#135](https://github.com/av3rgfx/EEcard3/pull/135), è **unita il 21/12/2026** su richiesta dell'utente, con i controlli verdi: la 2-bis d parte dal ramo principale con la 2-bis c dentro. La 2-bis d fa i **controlli di fine pezzo** e il **resoconto** del pezzo 2-bis ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5); poi, finito il pezzo 2-bis, la revisione del pezzo 3 «In agenzia con la proprietaria».
+**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis d, fine del pezzo 2-bis** «La casa di una società»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, @@PR@@, è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 3 parte dal ramo principale con la 2-bis d dentro.
 
 **A cura dell'utente:**
+- leggere il resoconto e unire la proposta della 2-bis d, o chiedere una correzione, prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
-- quando vuoi (non blocca): dire se aggiungere un tetto di velocità per la ricerca di una società e per quella con la partita IVA (STATUS.md, «Da decidere quando vuoi»); cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente; decidere le voci di «Ciò che resta fuori dal pezzo 2» che spettano a te (STATUS.md).
+- quando vuoi (non blocca): decidere le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), per esempio che cosa vede chi non rappresenta più la società, o se fermare il suo accesso. Poi dire se aggiungere un tetto di velocità per la ricerca di una società, e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): quante case gestite hanno un proprietario o un inquilino società, e chi fattura la quota dell'adesione (PRODUCT.md §10.10). La risposta può cambiare la revisione: se le case di società sono molte, le firme per la società pesano di più.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 2-bis «La casa di una società», sessione 2-bis d: controlli di fine pezzo e resoconto ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5).
+Costruzione del percorso 1, pezzo 3 «In agenzia con la proprietaria» (tappa 2): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 2-bis, il ticket `.scratch/costruzione-percorso-1/issues/04-quando-un-pezzo-e-finito.md` (lista di fine pezzo e resoconto) e `.scratch/costruzione-percorso-1/issues/09-prova-con-sub-agenti.md` (prova piccola con i clienti simulati), in docs/storie-di-prova.md le **storie 1 e 2** del pezzo 2-bis e le prove automatiche normali. In ARCHITECTURE.md gli «Esiti» delle sessioni 2-bis a, 2-bis b e 2-bis c; in DESIGN.md «La casa di una società» e i testi dell'agente della 2-bis a, della 2-bis b e della 2-bis c. Per come si è fatta l'ultima volta, il punto di ripresa di STATUS.md «fine del pezzo 2, sessione 2d» (20/12/2026). Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 2-bis») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 2, 2-bis e 3. In PRODUCT.md leggi la specifica del percorso 1 per incontro al banco, casa attiva, incarico e adesione, poi §10.2 e le righe di §12 su «Chi vende l'adesione del proprietario» (20/10/2026) e «La casa intestata a una società» (20/12/2026). In DESIGN.md e ARCHITECTURE.md solo le parti su «Al banco», scheda della casa, firma, incarico, adesione e attivazione. Della Registrazione 25 leggi il ticket `.scratch/proposte-collaboratore-20-dicembre/issues/01-casa-di-una-societa.md` («Da riprendere») e, in `.scratch/proposte-collaboratore-20-dicembre/restituzione.md`, la riga «in agenzia i clienti firmano quasi sempre». Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 2-bis c sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Guarda se la proposta di Dependabot di lunedì 21/12 è entrata da sola e, se no, perché.
-- Controlli di fine pezzo, sulle pagine del pezzo 2-bis (pagina della società con i suoi fogli e il riquadro «Rappresentante», «Aggiungi una società nuova», la società nella scheda della casa, nella locazione, nella ricerca e in «Aggiungi un proprietario», la pagina della persona con «rappresenta …» e «Cosa vede», la pagina provvisoria «Cosa vedi» del rappresentante):
-  - le storie 1 e 2 in automatico nel browser, con le schermate per il resoconto;
-  - `sentry-security-review` dove il pezzo tocca accesso e permessi, sul pezzo intero: la società di un'altra agenzia nella ricerca e nei fogli, la partita IVA che non si rivela, il guardiano con il rappresentante (già rivisto nella 2-bis c: guarda ciò che è cambiato dopo);
-  - browser a 360, 390, 768 e 1440 px, con testo al 200%, solo tastiera, scuro e movimento ridotto;
-  - dati limite con `break-ui` (ragioni sociali e nomi lunghi, una persona che rappresenta molte società, una società con molti rappresentanti di prima, molte società con lo stesso nome), in una copia del database;
-  - memoria con tetto 256 e 512 MB;
-  - tetti di richieste e tempi delle pagine nuove sui dati grandi («Cosa vedi» e la pagina della persona stanno sopra il loro riferimento, dentro il limite: dimmi se cambia qualcosa, alzare un tetto aspetta me);
-  - righe nuove della tabella di §10.7 («Dati della società») nella prova delle sette persone, già scritte nella 2-bis c: controlla che coprano tutte le colonne;
-  - **prova piccola con i clienti simulati**, sub-agenti che vedono solo lo schermo (per esempio Sara al computer con la tastiera che fa le storie 1 e 2, Andrea al telefono che entra e cerca la casa della società, Giulia che dopo il cambio prova l'indirizzo della casa), senza dire loro dove sono le cose che devono trovare da sole;
-  - i difetti trovati si correggono con una prova vista rossa; i bassi aperti (la sede che cambia solo spostando una parola, 2-bis a; l'evidenziato con una partita IVA scritta a pezzi, 2-bis b; «Le tue case» per le case della società nella pagina provvisoria, 2-bis c) si correggono o vanno in «ciò che resta fuori».
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano.
-- **Resoconto di fine pezzo** in chat e in STATUS.md: le storie con le schermate, la lista di fine pezzo con gli esiti, ciò che resta fuori (con chi lo decide o in quale pezzo arriva), i testi dell'agente ancora in attesa. È l'ultima proposta del pezzo: **non attivare l'unione automatica**, la unisco io dopo il resoconto.
+- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Marta che firma incarico e adesione al banco per Via del Pratello 12.
+- Da riprendere nella revisione, dalla Registrazione 25 e dal pezzo 2-bis:
+  - **incarico e adesione firmati dal rappresentante** quando la proprietaria è una società: firma lui, controllato su un documento, ma la proprietaria resta la società. Per esempio Andrea Conti per la Glicini Immobiliare S.r.l. di Via dei Glicini 8;
+  - **«Apri «Al banco»»** della coda, che fino al pezzo 3 per una società apre la sua pagina;
+  - **i fatti chiesti al collaboratore** (PRODUCT.md §10.10): quante case gestite hanno un proprietario o un inquilino società; chi fattura la quota dell'adesione, ƎE o il collaboratore. Oggi è ƎE: vende l'adesione, la incassa e la fattura (§12, 20/10/2026). Se le risposte non sono arrivate, la revisione va avanti e lo dice;
+  - **«in agenzia i clienti firmano quasi sempre»**, detto dal collaboratore nella registrazione 25.
+- Dal pezzo 2, ancora aperte per il pezzo 3:
+  - «casa già attiva» letta prima della transazione in `aggiungiAllaCasa` e `salvaLocazione`: con l'attivazione, due salvataggi nello stesso istante potrebbero passare;
+  - «Al banco» c'è solo per il primo proprietario;
+  - un proprietario o un inquilino in più su una casa già attiva: oggi non c'è un pezzo nel piano. Proponi dove va, oppure lascialo a me.
+- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Se il pezzo tocca il guardiano o l'accesso, quella sessione ha `sentry-security-review`.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la revisione del pezzo 3 «In agenzia con la proprietaria», con le voci della «Registrazione 25» che lo riguardano), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
@@ -213,14 +213,14 @@ Chiudi aggiornando la mappa, STATUS.md e START_HERE.md, poi fai commit e push su
 
 Mappa [Registrazione 25](.scratch/proposte-collaboratore-20-dicembre/map.md), chiusa il 20/12/2026 con tre decisioni dell'utente (PRODUCT.md §12, 20/12/2026). Il pezzo 2 non cambia.
 
-- **Dopo la fine del pezzo 2 (2d), prima del pezzo 3:** il pezzo nuovo 2-bis «La casa di una società» (§10.2, §10.7). Revisione e storie fatte il 20/12/2026, 2-bis a costruita il 20/12/2026, 2-bis b e 2-bis c il 21/12/2026; si continua dal messaggio in «Costruzione: pezzo 2-bis, sessione 2-bis d». Estende il guardiano della 1.5 e la pagina della persona della 2a.
+- **Dopo la fine del pezzo 2 (2d), prima del pezzo 3:** il pezzo nuovo 2-bis «La casa di una società» (§10.2, §10.7). Revisione e storie fatte il 20/12/2026, 2-bis a costruita il 20/12/2026, 2-bis b, 2-bis c e la fine del pezzo (2-bis d) il 21/12/2026. Ha esteso il guardiano della 1.5 e la pagina della persona della 2a.
 - **Prima del pezzo 5** (ricevuta): una ricerca sulle fonti ufficiali, un file in docs/ricerca/, sul canone di una società locatrice (fattura o ricevuta di ƎE, registrazione, bollo) e il parere di un commercialista (§10.10). La ricerca si può fare quando si vuole, in una sessione breve in parallelo.
-- **Revisioni dei pezzi 3, 4, 5 e 17:** incarico e adesione firmati dal rappresentante; tessera e forma con cui Connetto scrive a una società; documento del canone; fine della locazione. **Percorso 3** (architettura e controllo B): utenze e spazio delle bollette di un inquilino società.
+- **Revisioni dei pezzi 3, 4, 5 e 17:** incarico e adesione firmati dal rappresentante (pezzo 3: è nel messaggio in cima, «Costruzione: revisione del pezzo 3»); tessera e forma con cui Connetto scrive a una società; documento del canone; fine della locazione. **Percorso 3** (architettura e controllo B): utenze e spazio delle bollette di un inquilino società.
 - **Al collaboratore di ƎE**, quando l'utente lo sente (nessun messaggio parte da qui): i fatti di PRODUCT.md §10.10 del 20/12/2026 (case di società, chi fattura la quota, programmi e modo di lavorare di amministratori e tecnici).
 - **Quando arrivano le risposte su programmi e modo di lavorare:** l'utente valuta se anticipare lo studio sugli amministratori o un pannello dei tecnici. Sarebbe una nuova decisione: oggi lo studio è dopo il pilota (19/12/2026) e i tecnici entrano con il percorso 2 (D5).
 - **Specifica del percorso 2:** la schermata del tecnico è fissa per mestiere, uguale per tutti, disegnata partendo da come lavorano oggi (§5.9, 20/12/2026).
 
-Il messaggio per la costruzione del pezzo nuovo è in cima, in «Costruzione: pezzo 2-bis, sessione 2-bis d» (dopo la 2-bis c del 21/12/2026).
+Il messaggio per la revisione del pezzo 3 è in cima, in «Costruzione: revisione del pezzo 3 «In agenzia con la proprietaria»», con le voci di questa registrazione che lo riguardano.
 
 ---
 
