@@ -1,5 +1,37 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, revisione e storie di prova)
+Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta e storie approvate**; la proposta della revisione la unisce l'utente (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).
+
+*Ambiente:* il ramo della sessione parte dal ramo principale con la proposta della 3d, [#145](https://github.com/av3rgfx/EEcard3/pull/145), già unita: nessuna unione da fare. Sessione di soli documenti: nessun controllo dell'app eseguito, perché nessun file di `app/` è cambiato. L'unica prova che legge PRODUCT.md confronta le righe della tabella di §10.7 con il codice, e la tabella non è toccata (il paragrafo nuovo sta sotto la tabella). **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto.
+
+*Le quattro scelte dell'utente*, tutte sulla raccomandazione (PRODUCT.md §10.2, §10.7 e §12, 21/12/2026; DESIGN.md, «Accesso, tessera e situazioni comuni»):
+1. **Il giorno entro cui si paga** il canone lo scrive l'operatore nella scheda della locazione, come dice il contratto («entro il giorno 5»); serve per attivare la casa. Il lavoro notturno apre il mese con quella scadenza.
+2. **Una riga per chi entra e non vede una casa**, con la casa o la società e la data, nient'altro: Chiara prima del 1° febbraio legge «Via del Pratello 12 la vedrai dal 1° febbraio 2027, il primo giorno del tuo affitto.»; Giulia, che non rappresenta più la Glicini, legge «Fino al 14 gennaio 2027 rappresentavi Glicini Immobiliare S.r.l.: da allora le sue case non le vedi più. Se non è giusto, chiama ƎE.». Per chi l'ha rappresentata prima è l'unica eccezione a «non vede più niente» (§10.7).
+3. **La tessera di una società è della società**: la vede chi la rappresenta oggi, e quando il rappresentante cambia il codice resta lo stesso. Vale anche per la tessera fisica (pezzo 16).
+4. **La ricerca dei clienti passa al pezzo 12**, con documenti, scadenze e ricevute da trovare. Cambia anche la domanda 5 del ticket [Ordine delle tappe](.scratch/costruzione-percorso-1/issues/06-ordine-delle-tappe.md) (commento del 21/12).
+
+*Storie di prova approvate* il 21/12 così come proposte (docs/storie-di-prova.md, «Pezzo 4»): «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo mese», «Marta e Paolo a inizio febbraio, con due case», «Andrea entra per la Glicini, e Giulia non la rappresenta più»; più l'elenco delle prove automatiche normali (lavoro notturno due volte insieme, notte saltata, conteggio del 10 marzo con la cancellazione, e altre).
+
+*Piano* (docs/PIANO.md), proposte dell'agente presentate all'utente con le storie:
+- la riga del pezzo 4 divisa in cinque sessioni: **4a** il mese e la notte; **4b** tessera e benvenuto, con `sentry-security-review`; **4c** la casa a inizio mese, con `sentry-security-review`; **4d** il profilo, con `sentry-security-review` per «Esci da tutti i dispositivi»; **4e** fine del pezzo. Le proposte della 4b e della 4c le unisce l'utente, perché toccano l'accesso e il guardiano già finiti; quella della 4d anche, se «Esci da tutti i dispositivi» tocca l'accesso;
+- **pezzo 9:** in più il promemoria della scadenza all'inquilino e le somme una tantum nel dovuto (quota del registro, rimborso dell'assicurazione);
+- **pezzo 12:** in più la ricerca dei clienti (scelta 4);
+- **pezzo 15**, ora «L'invito, l'impronta e la disdetta dell'adesione»: in più l'invito ad aderire e «Entra con l'impronta» dei clienti.
+
+*Da «Ciò che resta fuori dal pezzo 3», ora con un posto:*
+- Chiara con «Adesione attiva» e nessuna casa prima del 1° febbraio, e Giulia che vede sparire la casa senza una parola: scelta 2, nella 4c;
+- la pagina provvisoria dei clienti («La pagina della tua casa arriverà qui presto», «Proprietà dal …», «Il tuo», «Sì», «Le tue case» per una società) se ne va nella 4c; l'inquilino e gli altri proprietari compaiono in «Chi fa cosa in questa casa»; le sigle APE, POD e PDR si sciolgono con i documenti, nel pezzo 12 (scelte F, G e P del ticket);
+- «chiama ƎE» senza numero: il telefono e gli orari del banco diventano dati dell'agenzia, vuoti finché ƎE non li dà (scelta D).
+
+Le altre voci di «Ciò che resta fuori dal pezzo 3» (sotto, nel punto di ripresa della 3d) restano come sono.
+
+*Fatti da chiedere al collaboratore di ƎE* (PRODUCT.md §10.10, nessun messaggio parte da qui): come si calcola il compenso di ƎE (serve al pezzo 6; fino ad allora il proprietario legge «Dopo il pagamento ti arriva il canone meno il compenso di ƎE»); il numero di telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso. Restano in attesa il termine di consegna e i pagamenti parziali al banco.
+
+*Proposta:* la PR di questa sessione, **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole di chi vede che cosa (§10.7). La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Da guardare prima di unirla:** la riga nuova di PRODUCT.md §12 e il paragrafo «Chi entra e non vede una casa» di §10.7; le righe dei pezzi 4, 9, 12 e 15 in docs/PIANO.md.
+
+*Prossimo passo:* **sessione 4a, «Il mese e la notte»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 3, sessione 3d)
 Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** **pezzo 3 finito e unito**: dopo il resoconto l'utente ha chiesto di unire la proposta [#145](https://github.com/av3rgfx/EEcard3/pull/145), l'ultima del pezzo (sotto, «Proposta»). Il prossimo è la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
 
