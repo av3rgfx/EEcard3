@@ -7,6 +7,9 @@ import type { Route } from "./+types/casa";
 
 // Pagina provvisoria dopo l'entrata: la casa e il benvenuto con la tessera arrivano con il pezzo 2 (docs/PIANO.md).
 // Qui chi è entrato, il collegamento a «Cosa vedi» (provvisoria, 1.5) ed «Esci».
+// Nomi, case e dati della società: mai nella cache del browser (revisione di sicurezza della 2-bis d).
+export const headers = () => ({ "Cache-Control": "no-store" });
+
 export function meta() {
   return [{ title: "La tua casa · Connetto" }];
 }

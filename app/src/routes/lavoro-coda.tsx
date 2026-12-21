@@ -62,8 +62,8 @@ export default function Coda() {
                   <li key={r.id}>
                     <Link to={r.a} className={riga}>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-base font-forte break-words">{r.cosa}</span>
-                        <span className="text-secondario break-words text-testo-secondario">{r.dove}</span>
+                        <span className="text-base font-forte wrap-anywhere">{r.cosa}</span>
+                        <span className="text-secondario wrap-anywhere text-testo-secondario">{r.dove}</span>
                         <span className="text-secondario text-testo-secondario">
                           alle {r.ora} · {r.chi}
                         </span>
@@ -93,8 +93,8 @@ export default function Coda() {
                 <Link to={`/lavoro/case/${a.id}`} className={riga}>
                   <DisegnoDellaCasa className="size-12" />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-base font-forte break-words">{a.indirizzo}</span>
-                    <span className="text-secondario break-words text-testo-secondario">
+                    <span className="text-base font-forte wrap-anywhere">{a.indirizzo}</span>
+                    <span className="text-secondario wrap-anywhere text-testo-secondario">
                       {a.chi ?? "nessun proprietario ancora"} · {a.manca}
                     </span>
                   </span>

@@ -136,7 +136,7 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
     const datiDellaGlicini = giulia.pagina.getByRole("region", { name: SOCIETA });
     await expect(datiDellaGlicini.getByText("La rappresenti tu: vedi i suoi dati.")).toBeVisible();
     await expect(datiDellaGlicini.getByRole("definition")).toHaveText([
-      `P. IVA ${PIVA_DELLA_GLICINI}`,
+      PIVA_DELLA_GLICINI,
       "Via Riva di Reno 40, Bologna",
       "Giulia Neri, dal 1 marzo 2026controllata su visura camerale del 1 marzo 2026",
     ]);
@@ -177,6 +177,8 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
     await foglio.getByLabel("Chi la rappresenta: cerca fra le persone dell'agenzia").fill("andrea conti");
     await expect(foglio.getByRole("status")).toHaveText("1 persona trovata");
     await foglio.getByRole("button", { name: "Scegli Andrea Conti" }).click();
+    // Prova con i clienti simulati della 2-bis d: con la sola tastiera, dopo «Scegli» il fuoco restava nel vuoto.
+    await expect(foglio.getByLabel("Da che giorno la rappresenta")).toBeFocused();
     await expect(foglio.getByLabel("Da che giorno la rappresenta")).toHaveAttribute("max", OGGI);
     await foglio.getByLabel("Da che giorno la rappresenta").fill(CAMBIO);
     await foglio.getByLabel("Data del documento").fill(VISURA);
@@ -251,7 +253,7 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
       `${VIA_DEI_GLICINI} 8, Bologna Proprietà dal 1 febbraio 2026, per ${SOCIETA}`,
     );
     await expect(andrea.pagina.getByRole("region", { name: SOCIETA }).getByRole("definition")).toHaveText([
-      `P. IVA ${PIVA_DELLA_GLICINI}`,
+      PIVA_DELLA_GLICINI,
       "Via Riva di Reno 40, Bologna",
       `Andrea Conti, dal ${perIlCliente(CAMBIO)}controllata su visura camerale del ${perIlCliente(VISURA)}`,
       `Giulia Neri, dal 1 marzo 2026 al ${perIlCliente(FINE_DI_GIULIA)}controllata su visura camerale del 1 marzo 2026`,
@@ -319,6 +321,7 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "2bis-rappresentante-omonimo");
     await foglio.getByRole("button", { name: "Sì, usa questa" }).click();
+    await expect(foglio.getByLabel("Da che giorno la rappresenta")).toBeFocused();
     await foglio.getByLabel("Da che giorno la rappresenta").fill(OGGI);
     await foglio.getByLabel("Altro documento").check();
     await foglio.getByLabel("Quale documento").fill("verbale dell'assemblea dei soci");

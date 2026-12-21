@@ -1,5 +1,106 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 2-bis, sessione 2-bis d)
+Fatti i **controlli di fine pezzo** del pezzo 2-bis «La casa di una società» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2-bis»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis d». Nessuna domanda all'utente. **A che pezzo siamo:** **pezzo 2-bis finito**, in attesa che l'utente legga il resoconto e unisca la proposta. È l'ultima del pezzo, quindi niente unione automatica. Il prossimo è la **revisione del pezzo 3** «In agenzia con la proprietaria» (messaggio in START_HERE.md).
+
+*Ambiente:* la 2-bis c ([#135](https://github.com/av3rgfx/EEcard3/pull/135)) e il suo aggiornamento ([#136](https://github.com/av3rgfx/EEcard3/pull/136)) sono nel ramo principale, punto di partenza del ramo della sessione: nessuna unione da fare. Librerie di `app/` presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte, con i dati grandi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, e non poteva esserci. La sessione è andata fra le 2 e le 4 di lunedì, ora di Roma, e Dependabot parte alle 06:00. Aperta resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11.
+
+### Resoconto di fine pezzo
+**Le storie** (docs/storie-di-prova.md, pezzo 2-bis), **in automatico nel browser, tutte e due verdi**. Le 25 schermate dei passi sono nel resoconto in chat del 21/12. Nel repository non ci sono immagini: si rifanno con `CONNETTO_SCHERMATE=<cartella> npx playwright test e2e/pezzo-2-bis-storia-*`.
+- *Storia 1, «Sara inserisce in ufficio le case della Glicini Immobiliare»:*
+  - la partita IVA sbagliata, 01234565003, con l'invito a controllarla;
+  - la società nuova fra i proprietari con «Regime: Società (senza cedolare)»;
+  - la locazione senza la scelta del regime per la società;
+  - «GLICINI IMMOBILIARE SRL» con «IT 01234565008» riconosciuta come «già in Connetto»;
+  - la coda con «Glicini Immobiliare S.r.l. · mancano incarico e adesione»;
+  - la ricerca per «glicini» e per partita IVA, e la pagina della società con le due case e le modifiche.
+- *Storia 2, «Giulia Neri non rappresenta più la Glicini e non vede più la casa»:*
+  - Giulia che vede la casa «per Glicini Immobiliare S.r.l.»;
+  - la pagina della società dal gruppo «Società»;
+  - «Cambia rappresentante» senza documento, con l'errore;
+  - «Andrea Conti · dal 15 gennaio 2027», con Giulia nelle modifiche;
+  - Giulia senza la casa e con «Casa non trovata»;
+  - la pagina di Giulia con «rappresentava … fino al 14/01/2027»;
+  - Andrea con la casa e i dati della società;
+  - Davide, per cui non cambia niente.
+
+  Ci sono anche le schermate di «Nessun rappresentante», «Non la rappresenta più», del rappresentante omonimo e di Giulia che torna.
+
+**Lista di fine pezzo, con gli esiti** (sessione cloud, ambiente «EECard3», solo dati inventati):
+- **Controlli completi verdi:** tipi, regole di scrittura, **609 prove** su PostgreSQL 17, costruzione, **21 controlli di velocità su 21** sui dati grandi e **54 prove nel browser** con axe. Rifatti per intero dopo l'ultima correzione.
+- **`sentry-security-review`** sul pezzo intero, con un sub-agente in sola lettura. Ha guardato la società di un'altra agenzia nella ricerca, nei fogli e negli «Aperti di recente», la partita IVA che non si rivela e il guardiano con il rappresentante. **Nessuna vulnerabilità ad alta confidenza.** Due difetti bassi, corretti con prove viste rosse:
+  - le pagine dei clienti con la casa e i dati della società potevano restare nella memoria del browser: ora no, come le pagine di lavoro;
+  - un modulo mandato a mano poteva creare una società con l'identificativo di una persona o di una casa della stessa agenzia, e il contrario. Ora no.
+- **Browser:** 16 pagine e stati del pezzo 2-bis, a 360, 390, 768 e 1440 px, in chiaro e in scuro, al 100% e al 200%, più il movimento ridotto: **272 casi**. Le pagine: la società con i tre fogli, «Aggiungi una società nuova», la società nella scheda della casa, nella locazione, nella ricerca e in «Aggiungi un proprietario», la pagina della persona e «Cosa vedi» del rappresentante con la sua casa. Nessuno scorrimento di lato, axe pulito, nessuna animazione con il movimento ridotto. **Solo tastiera:** a 1440 px si raggiungono tutti i comandi; nei fogli il fuoco va sul primo campo e resta dentro, Esc chiude e lo riporta sul pulsante. Due difetti, corretti con prove viste rosse:
+  - **sotto gli 860 px, con la sola tastiera, i comandi della pagina non si raggiungevano andando avanti** (alto). Il fuoco sulla ricerca apriva «Aperti di recente» a tutto schermo e nascondeva la pagina. C'era dalla sessione 2a del pezzo 2. Ora lì la ricerca si apre toccandola, scrivendo o con Invio; sul computer resta com'era;
+  - nel cambio del rappresentante il fuoco spariva dopo «Scegli» e dopo «Scegli un'altra persona» (medio): ora va sulla data o torna nella ricerca.
+
+  Dopo le correzioni il giro intero è rifatto sulla costruzione nuova: 272 casi con i dati normali e 442 con i dati limite, questa volta a tutte e quattro le larghezze. Nessuno scorrimento di lato, niente tagliato, axe pulito; restano solo le sovrapposizioni attese del menu della ricerca sopra la pagina.
+- **Dati limite** (`break-ui`, in una copia del database poi cancellata): ragioni sociali e nomi lunghi, una persona che rappresenta 25 società con 64 case, una società con 30 rappresentanti di prima e una con 40 case, 15 «Glicini Immobiliare S.r.l.»: **234 casi** di impaginazione, più i conteggi e i tempi. **Un difetto medio**, corretto con prove viste rosse: una ragione sociale di 120 lettere senza spazi non andava a capo in sei punti, e la pagina scorreva di lato anche a 1440 px. I sei punti: scheda della casa, titolo dei fogli, locazione, «… è già in Connetto», pagina della persona e «Cosa vedi». Ora va a capo anche dentro la parola. Tengono i conteggi («e altre 24 società», «Più di 10 società»), i nomi lunghi con gli spazi e i tempi (12–31 ms di mediana). Quattro cose basse restano fuori: gli elenchi molto lunghi, le date senza anno nelle modifiche, le 15 società con lo stesso nome e chi ha rappresentato 25 società.
+- **Memoria** (costruzione di produzione, contenitore Docker senza swap, copia dei dati grandi; non Scalingo): con il tetto **256 MB**, circa 66 MB a riposo e **picco 113 MB**, con 18 clienti e 6 operatori che aprono insieme 1.320 pagine; fra queste la pagina della società, la ricerca per ragione sociale e per partita IVA e «Cosa vedi» di chi rappresenta tre società. Nessun errore. Con il tetto **512 MB**, picco 122 MB.
+- **Velocità** sui dati grandi: le 21 pagine dentro i loro tetti, **nessun tetto cambiato**. Su questa macchina «Cosa vedi» del cliente sta **sotto** il suo riferimento (8–9,5 ms su 13). La pagina della persona sta intorno al riferimento (11–13,5 ms su 11). **Non cambia niente:** non serve alzare nessun tetto.
+- **Tabella di §10.7, «Dati della società»:** le righe scritte nella 2-bis c coprono tutte e tre le colonne. Il proprietario: il rappresentante di oggi sì, chi la rappresentava e gli altri proprietari no. L'inquilino: il rappresentante di oggi della società ex inquilina sì, il suo rappresentante di prima e l'inquilino della casa della società no. L'operatore: sì, e l'operatrice di un'altra agenzia no.
+- **Prova piccola con i clienti simulati** (sub-agenti che vedono solo lo schermo, senza sapere dove sono le cose). **Superata: nessun «blocca».**
+  - **Sara**, al computer con la sola tastiera, fa da sola le storie 1 e 2: **obiettivo raggiunto** tutte e due le volte, in circa 110 e 45 comandi. Nessun doppione, niente di non suo. Dai suoi appunti sono venuti due cambi:
+    - dopo «Scegli» nel cambio del rappresentante il fuoco spariva: ora va sul primo campo del passo, con una prova vista rossa;
+    - «Partita IVA: P. IVA …» ripeteva la parola.
+
+    Le date chieste nel formato americano venivano dalla lingua del browser della prova, non da Connetto.
+  - **Giulia**, curiosa, prima del cambio: entra con il codice e trova la casa da «Cosa vedi». Con gli indirizzi cambiati a mano vede solo «Casa non trovata» o «Pagina non trovata». **Dopo il cambio** non vede più niente della casa né della società: né ricaricando, né con l'indirizzo annotato, né tornando indietro nella cronologia per 13 passi. Le confonde che la casa sparisca senza una parola.
+  - **Andrea**, al telefono: entra con il codice e trova la casa e i dati della società in 14 comandi. Le cose che lo confondono sono della pagina provvisoria dei clienti: la pagina iniziale che non nomina la casa, «Le tue case» per la casa della società, «Contestazioni: Le tue case», «I tuoi dati». In più «controllata su visura» gli sembra riferito a lui.
+- **I tre bassi aperti:**
+  - la sede che cambiava solo spostando una parola fra via e civico non entrava nelle modifiche: corretto, con una prova vista rossa;
+  - con una partita IVA scritta a pezzi la ricerca evidenziava pezzi sbagliati: corretto, con una prova vista rossa;
+  - «Le tue case» per le case della società, nella pagina provvisoria: **resta fuori**, si rifà con il pezzo 4.
+- **Revisione OCR:** modo delegato, 13 file dell'app, tutti rivisti, copertura 100%; le prove e i documenti esclusi da OCR li ho riletti io. **Nessun difetto critico o alto.** Due bassi, lasciati:
+  - nella sede cambiata solo fra via e civico, una via che contiene essa stessa «, civico » potrebbe dare due testi uguali; il quaderno rifiuterebbe il cambio con un errore, senza perdere dati. È un caso costruito apposta;
+  - la larghezza di 860 px della ricerca è scritta due volte, in `tema.css` e in `telaio.tsx`, con un commento che le lega.
+
+*Cambi di comportamento:*
+- le pagine dei clienti `/casa`, `/cosa-vedi` e `/cosa-vedi/<casa>` non restano nella memoria del browser;
+- una società o una persona nuova non nasce con l'identificativo di un'altra cosa;
+- la sede cambiata solo fra via e civico entra nelle modifiche, con «civico» scritto;
+- nel cambio del rappresentante il fuoco va su «Da che giorno la rappresenta»;
+- in «Cosa vedi» sotto «Partita IVA» c'è solo il numero;
+- sotto gli 860 px la ricerca non si apre più quando ci arriva il Tab: si apre toccandola, scrivendo o con Invio;
+- dopo «Scegli un'altra persona» il fuoco torna nella ricerca;
+- nomi, ragioni sociali e indirizzi senza spazi vanno a capo anche dentro la parola.
+
+**Cambi nei controlli:** prove nuove in `tests/societa.test.ts`, `tests/ricerca.test.ts` e `tests/pagine-sette-persone.test.ts`; nella storia 2 nel browser, il fuoco dopo «Scegli» e dopo «Sì, usa questa», e la partita IVA senza «P. IVA» in «Cosa vedi»; una prova nel browser nuova, `e2e/fine-del-pezzo-2-bis.spec.ts`, con 5 prove: la tastiera sotto gli 860 px, la ragione sociale lunga a 360 e 1440 px e in «Cosa vedi», il fuoco dopo «Scegli un'altra persona».
+
+### Ciò che resta fuori dal pezzo 2-bis (chi lo decide, o in quale pezzo arriva)
+- **«Le tue case» per le case della società** nella pagina provvisoria «Cosa vedi», anche alla voce «Contestazioni»: si rifà con il **pezzo 4**, con la casa dei clienti.
+- **Le firme per la società**, incarico e adesione firmati dal rappresentante, e «Apri «Al banco»», che fino ad allora apre la pagina della società: **pezzo 3**.
+- **Un tetto di velocità per la ricerca di una società e per quella con la partita IVA** (dalla 2-bis b): **decide l'utente**, quando vuole. Oggi la ricerca sta dentro il tetto della ricerca.
+- **Una società inquilina con la locazione in corso** non ha righe sue nella tabella di §10.7: la regola dipende solo dalla rappresentanza di oggi. Si aggiunge se cambia la regola.
+- **Dai clienti simulati, da decidere (utente):**
+  - chi non rappresenta più la società vede sparire la casa senza una spiegazione; Giulia propone in «Cosa vedi» «Dal … non rappresenti più Glicini Immobiliare S.r.l.». È come la scelta del 19/12 per la casa non ancora attiva;
+  - l'accesso di chi non rappresenta più la società resta «Attivo»: Sara si chiedeva se fermarlo. Oggi non vede niente della casa, ma può ancora entrare;
+  - «controllata su visura camerale» (la rappresentanza) sembra riferito alla persona: va scelto con gli altri testi dell'agente;
+  - prima di salvare il cambio del rappresentante non si dice che il documento è obbligatorio: lo dice l'errore;
+  - nelle modifiche il rappresentante di prima non apre la sua pagina;
+  - «Viene dalla stessa tabella che decide cosa può aprire.», nella pagina della persona, è troppo tecnico;
+  - il nome cercato non si ricopia in «Aggiungi una persona nuova»;
+  - nella pagina della società il primo Tab dopo «Vai al contenuto» va su «Modifica»; la barra laterale segna «Persone»;
+  - «registrato oggi 7» nella coda non si capisce;
+  - nei risultati della ricerca le frecce non si muovono, solo il Tab;
+  - «Entra» diventa grigio senza dire «sto entrando»;
+  - la riga del rappresentante in «Cosa vedi» si legge tutta d'un fiato.
+- **Dai dati limite, bassi** (decide l'utente, o il pezzo che rifà quelle pagine):
+  - elenchi molto lunghi: la pagina di chi rappresenta 25 società con 64 case è alta 30.000 px a 360 px, con «Vede: …» per ogni casa; anche «Modifiche» di una società con 30 rappresentanti di prima (64 righe) e la sua «Cosa vedi». Sono veloci, ma non hanno un «mostra altre»;
+  - nelle «Modifiche» la data non ha l'anno («il 1 gennaio»): dopo un anno righe di anni diversi non si distinguono;
+  - con 15 società dello stesso nome la ricerca ne mostra 10 e dice «scrivi anche un'altra parola o la partita IVA»; un'altra parola però non aiuta (né il comune, né la via di una casa insieme al nome), e le altre 5 si trovano solo con la partita IVA intera o con l'indirizzo da solo;
+  - chi ha rappresentato 25 società, finite tutte lo stesso giorno, vede «rappresentava Saragozza Immobiliare S.r.l. fino al 31/12/2019» senza «e altre 24», e quale delle 25 compare non è fisso;
+  - a 360 px, con un nome lungo, nel secondo passo del cambio la riga della persona scelta sta stretta accanto a «Scegli un'altra persona», una parola per riga.
+- **Dalle fondamenta e dal pezzo 2, ancora da decidere:** le date native chiedono 4 Tab; il Tab che dal foglio esce verso il browser e l'ordine del fuoco nei fogli sul computer; la pagina iniziale dei clienti e «Cosa vedi» provvisoria (sigle, «Sì» e «Il tuo»); «chiama ƎE» senza numero.
+- **Dal pezzo 2, ancora aperte:** «casa già attiva» letta prima della transazione e «Al banco» solo per il primo proprietario (pezzo 3); un proprietario o un inquilino in più su una casa già attiva (decide l'utente, o la revisione del pezzo 3); il numero accanto a «Coda» (pezzo 5, o prima se l'utente lo chiede); la pagina della persona senza «Indietro» (decide l'utente).
+
+*Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 2-bis a, 2-bis b, 2-bis c e 2-bis d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente.
+
+*Proposta:* [av3rgfx/EEcard3#137](https://github.com/av3rgfx/EEcard3/pull/137), **aspetta l'utente**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca le pagine dei clienti e la ricerca, quindi non entra da sola; unione automatica non attivata. Prima di unirla, guardare: le schermate delle storie; a 768 px, con la sola tastiera, che il Tab dopo la ricerca entri nella pagina; una ragione sociale lunga senza spazi nella scheda della casa.
+
+*Prossimo passo:* revisione del pezzo 3 **«In agenzia con la proprietaria»** (messaggio in START_HERE.md), dopo che l'utente ha unito la proposta.
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis c)
 Fatta la sessione **2-bis c** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): il rappresentante, il suo cambio e il guardiano, con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis c»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis c». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis d**, la fine del pezzo e il resoconto.
 

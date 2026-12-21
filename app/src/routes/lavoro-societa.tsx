@@ -278,8 +278,8 @@ export default function Societa() {
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-occhiello uppercase tracking-wide text-testo-secondario">Società</p>
-          <h1 className="text-titolo break-words">{pagina.ragioneSociale}</h1>
-          <p className="text-base text-testo-secondario break-words">
+          <h1 className="text-titolo wrap-anywhere">{pagina.ragioneSociale}</h1>
+          <p className="text-base text-testo-secondario wrap-anywhere">
             P. IVA {pagina.partitaIva} · sede in {pagina.sede}
           </p>
         </div>
@@ -300,7 +300,7 @@ export default function Societa() {
           Rappresentante
         </h2>
         {pagina.rappresentante ? (
-          <p className="text-base break-words">
+          <p className="text-base wrap-anywhere">
             <Link to={`/lavoro/persone/${pagina.rappresentante.personaId}`} className="font-forte text-rame underline underline-offset-4">
               {pagina.rappresentante.nome}
             </Link>{" "}
@@ -344,7 +344,7 @@ export default function Societa() {
                 <li key={c.chiave} className="border-b border-linea-leggera last:border-b-0">
                   <Link to={`/lavoro/case/${c.casaId}`} className="flex min-h-11 items-center gap-3 py-3">
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-base font-forte break-words text-rame underline underline-offset-4">{c.indirizzo}</span>
+                      <span className="text-base font-forte wrap-anywhere text-rame underline underline-offset-4">{c.indirizzo}</span>
                       <span className="text-secondario text-testo-secondario">{c.rapporto}</span>
                     </span>
                     <Icona nome="avanti" className="size-4 text-testo-secondario" />
@@ -570,6 +570,13 @@ function PassoDiChi({
   useEffect(() => {
     if (omonimi) domanda.current?.focus();
   }, [omonimi]);
+  // Tornati qui con «Scegli un'altra persona», il fuoco va nella ricerca: il collegamento premuto non c'è più (controlli
+  // di fine pezzo 2-bis). All'apertura del foglio è già lì.
+  const cerca = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // Solo all'arrivo nel passo: «omonimi» qui è quello di allora.
+    if (!omonimi) cerca.current?.focus();
+  }, []);
   const PassoForm = passo.Form;
 
   if (omonimi) {
@@ -660,6 +667,7 @@ function PassoDiChi({
         </label>
         <div className="flex gap-2">
           <input
+            ref={cerca}
             id="cerca-rappresentante"
             name="q"
             type="search"
@@ -686,7 +694,7 @@ function PassoDiChi({
         <ul aria-label="Persone trovate" className="flex flex-col">
           {trovati.persone.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
-              <span className="min-w-0 flex-1 text-base break-words">
+              <span className="min-w-0 flex-1 text-base wrap-anywhere">
                 <span className="font-forte">
                   {p.nome} {p.cognome}
                 </span>{" "}
@@ -779,6 +787,13 @@ function PassoDelDocumento({
   const prima = risposta?.modulo ?? { dal: "", documento: "", nota: "", documentoDel: "" };
   const errori = risposta?.errori ?? {};
   const [documento, setDocumento] = useState(prima.documento);
+  // Arrivati qui dalla scelta, il fuoco va sulla prima data: il pulsante premuto non c'è più (prova con i clienti
+  // simulati della 2-bis d). Con gli errori lo porta in cima «C'è un campo da correggere».
+  const primaData = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // Solo all'arrivo nel passo: «risposta» qui è quella di allora.
+    if (!risposta?.errori) primaData.current?.focus();
+  }, []);
   const nome = scelto.tipo === "persona" ? scelto.nome : `${scelto.nome} ${scelto.cognome}`;
   const erroreDi = (campo: "dal" | "documento" | "nota" | "documentoDel") => {
     if (campo === "dal" && errori.dal === "non-dopo-il-precedente") return dopoIlPrecedente(risposta?.precedente ?? null);
@@ -793,6 +808,7 @@ function PassoDelDocumento({
           {etichetta}
         </label>
         <input
+          ref={campo === "dal" ? primaData : undefined}
           id={`rappresentante-${campo}`}
           name={campo}
           type="date"
@@ -831,7 +847,7 @@ function PassoDelDocumento({
       )}
       <CampiDaCorreggere quanti={Object.keys(errori).length} risposta={risposta} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="min-w-0 flex-1 text-base break-words">
+        <p className="min-w-0 flex-1 text-base wrap-anywhere">
           <span className="font-forte">{nome}</span>{" "}
           <span className="text-testo-secondario">· {scelto.tipo === "persona" ? scelto.riga : "persona nuova"}</span>
         </p>

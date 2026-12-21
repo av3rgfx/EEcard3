@@ -3,7 +3,7 @@ import { caricaViaDeiTigli, ID_LOCAZIONE_FINITA, ID_TIGLI, PERSONE, type Tipo } 
 import { entrateFermeDaSole, schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { apertiDiRecente, cerca, modificaLaPersona, segnaAperta, svuotaRecenti } from "../src/lavoro/persone.server";
-import { nuovaCasaDallaRicerca } from "../src/lavoro/ricerca";
+import { nuovaCasaDallaRicerca, paroleScritte, pezziTrovati } from "../src/lavoro/ricerca";
 import { databaseVuoto } from "./aiuto";
 
 // La ricerca dell'operatore (DESIGN.md, «Richieste del collaboratore di ƎE», «Ricerca dell'operatore» e «Schermate»;
@@ -356,5 +356,17 @@ describe("«Modifica»: nome, cognome e forma per ruolo e saluti", () => {
     expect(await modificaLaPersona(prova.db, sara, LUCA, { nome: "Luca", cognome: "Benassi", forma: "neutra" })).toEqual({ esito: "forma-non-valida" });
     expect(await modificaLaPersona(prova.db, paola, LUCA, { nome: "Luca", cognome: "Rossi", forma: "" })).toEqual({ esito: "non-trovata" });
     expect(await modificaLaPersona(prova.db, sara, ID_LOCAZIONE_FINITA, { nome: "Luca", cognome: "Rossi", forma: "" })).toEqual({ esito: "non-trovata" });
+  });
+});
+
+// Basso aperto dalla 2-bis b, corretto nella 2-bis d: con una partita IVA scritta a pezzi («IT 01234 565008») si
+// evidenzia la partita IVA intera, non l'inizio «01234» né «it» all'inizio di una parola.
+describe("l'evidenziato con una partita IVA", () => {
+  test("scritta a pezzi, si evidenzia solo la partita IVA intera", () => {
+    expect(paroleScritte("IT 01234 565008")).toEqual(["01234565008"]);
+    const riga = "Italo Investimenti S.r.l. · P. IVA 01234565008 · possiede Via Ugo Bassi 3, Bologna";
+    const trovati = pezziTrovati(riga, paroleScritte("IT 01234 565008")).filter((p) => p.trovato).map((p) => p.testo);
+    expect(trovati).toEqual(["01234565008"]);
+    expect(pezziTrovati("P. IVA 01234565009", paroleScritte("IT 01234 565008")).some((p) => p.trovato)).toBe(false);
   });
 });

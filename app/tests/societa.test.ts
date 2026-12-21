@@ -3,7 +3,7 @@ import { partitaIvaInventata } from "../prova/dati-grandi";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
-import { aggiungiAllaCasa, creaCasa, salvaLocazione, schedaDellaCasa } from "../src/lavoro/case.server";
+import { aggiungiAllaCasa, aggiungiPersonaNuova, creaCasa, salvaLocazione, schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { leggiPartitaIva } from "../src/lavoro/partita-iva";
 import { apertiDiRecente, cerca, segnaAperta } from "../src/lavoro/persone.server";
@@ -326,6 +326,21 @@ describe("rapporti solo nella stessa agenzia (scelta K)", () => {
     expect(await conta("inquilino", `societa_id = '${ID_SOCIETA_LONTANA}'`)).toBe(0);
     expect(await conta("proprieta", `casa_id = '${ID_CASA_LONTANA}'`)).toBe(0);
   });
+
+  // Revisione di sicurezza della 2-bis d (bassa, integrità dei dati): l'identificativo scelto dal modulo non può essere
+  // già di una persona o di una casa, e quello di una persona nuova non può essere già di una società.
+  test("un modulo con l'identificativo di una persona o di una casa non crea una società, né il contrario", async () => {
+    for (const giaUsato of [id("proprietario"), ID_TIGLI]) {
+      expect(
+        await aggiungiSocietaNuova(prova.db, sara, glicini8, { ruolo: "inquilino", id: giaUsato, ...GLICINI, partitaIva: "01111115000" }, OGGI),
+      ).toEqual({ esito: "non-trovata" });
+      expect(await conta("societa", `id = '${giaUsato}'`)).toBe(0);
+    }
+    expect(
+      await aggiungiPersonaNuova(prova.db, sara, glicini8, { ruolo: "inquilino", id: glicini, nome: "Uno", cognome: "Doppio", altra: true }, OGGI),
+    ).toEqual({ esito: "non-trovata" });
+    expect(await conta("persona", `id = '${glicini}'`)).toBe(0);
+  });
 });
 
 describe("una casa attiva rifiuta la società (scelta N)", () => {
@@ -389,6 +404,20 @@ describe("la pagina della società (proposta 1, scelta B)", () => {
       ["sede-cambiata", "Via Riva di Reno 40, Bologna"],
       ["societa-creata", null],
     ]);
+  });
+
+  // Basso aperto dalla 2-bis a, corretto nella 2-bis d: una parola spostata fra via e civico lascia uguale il testo
+  // intero della sede, ma il dato salvato cambia, e il cambio entra nelle modifiche.
+  test("«Modifica»: una parola spostata fra via e civico della sede entra nelle modifiche", async () => {
+    const fatti = () => conta("fatto", `societa_id = '${glicini}' and tipo = 'sede-cambiata'`);
+    expect(await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI })).toEqual({ esito: "modificata" });
+    const prima = await fatti();
+    expect(await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI, via: "Via Riva", civico: "di Reno 40" })).toEqual({ esito: "modificata" });
+    expect(await fatti()).toBe(prima + 1);
+    const pagina = await paginaDellaSocieta(prova.db, sara, glicini, OGGI);
+    expect(pagina?.modifiche[0]).toMatchObject({ tipo: "sede-cambiata", prima: "Via Riva di Reno, civico 40, Bologna" });
+    expect(await modificaLaSocieta(prova.db, sara, glicini, { ...GLICINI })).toEqual({ esito: "modificata" });
+    expect(await fatti()).toBe(prima + 2);
   });
 
   test("«Modifica» con una partita IVA sbagliata o già di un'altra società non salva", async () => {

@@ -389,8 +389,8 @@ export default function Persona() {
     <Telaio operatore={pagina.operatore} scheda="persone">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-titolo break-words">{nomeIntero}</h1>
-          <p data-testid="chi-e-dove" className="text-base text-testo-secondario">
+          <h1 className="text-titolo wrap-anywhere">{nomeIntero}</h1>
+          <p data-testid="chi-e-dove" className="text-base text-testo-secondario wrap-anywhere">
             {pagina.riga}
           </p>
         </div>
@@ -460,7 +460,7 @@ export default function Persona() {
                     <dd className="flex min-w-0 grow basis-[20ch] flex-wrap items-center justify-end gap-x-3">
                       <span className="flex min-w-0 items-center gap-3">
                         <Lucchetto />
-                        <span className="min-w-0 text-base [overflow-wrap:anywhere]">
+                        <span className="min-w-0 text-base wrap-anywhere">
                           {valore ?? (canale === "email" ? "nessuna" : "nessuno")}
                         </span>
                       </span>
@@ -563,7 +563,7 @@ export default function Persona() {
                   <li key={c.chiave} className="border-b border-linea-leggera last:border-b-0">
                     <Link to={`/lavoro/case/${c.casaId}`} className="flex min-h-11 items-center gap-3 py-3">
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-base font-forte break-words text-rame underline underline-offset-4">{c.indirizzo}</span>
+                        <span className="text-base font-forte wrap-anywhere text-rame underline underline-offset-4">{c.indirizzo}</span>
                         <span className="text-secondario text-testo-secondario">{c.rapporto}</span>
                       </span>
                       <Icona nome="avanti" className="size-4 text-testo-secondario" />
@@ -581,14 +581,14 @@ export default function Persona() {
             <ul className="flex flex-col">
               {pagina.cosaVede.case.map((c) => (
                 <li key={`${c.casaId}-${c.titolo}`} className="flex flex-col gap-1 border-b border-linea-leggera py-3">
-                  <span className="text-base font-forte break-words">{c.titolo}</span>
+                  <span className="text-base font-forte wrap-anywhere">{c.titolo}</span>
                   {c.vede && <span className="text-base">{c.vede}</span>}
                   {c.nonVede && <span className="text-secondario text-testo-secondario">{c.nonVede}</span>}
                 </li>
               ))}
               {pagina.cosaVede.societa.map((s) => (
                 <li key={s.societaId} className="flex flex-col gap-1 border-b border-linea-leggera py-3">
-                  <Link to={`/lavoro/societa/${s.societaId}`} className="self-start text-base font-forte break-words text-rame underline underline-offset-4">
+                  <Link to={`/lavoro/societa/${s.societaId}`} className="self-start text-base font-forte wrap-anywhere text-rame underline underline-offset-4">
                     {s.titolo}
                   </Link>
                   <span className="text-base">{s.vede}</span>
@@ -770,7 +770,7 @@ function FoglioFerma({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<Ex
         {pagina.anteprima && (
           <div className="flex flex-col gap-2 rounded-interno bg-tenue px-4 py-3">
             <p className="text-secondario font-forte text-testo-secondario">L'avviso che parte {pagina.anteprima.verso}</p>
-            <p className="whitespace-pre-line text-secondario break-words">{pagina.anteprima.testo}</p>
+            <p className="whitespace-pre-line text-secondario wrap-anywhere">{pagina.anteprima.testo}</p>
           </div>
         )}
         {errore && <Riquadro id="errore-ferma" testo={testoDellErrore(errore, null, pagina.nome)} />}
@@ -896,7 +896,7 @@ function FoglioCambia({
             />
           </label>
           {/* Il recapito di prima, coperto, accanto a quello che si scrive (suggerimento dei clienti simulati, 19/12/2026). */}
-          <p id="prima-e-nuovo" className="text-base tabular-nums [overflow-wrap:anywhere]">
+          <p id="prima-e-nuovo" className="text-base tabular-nums wrap-anywhere">
             {primaENuovo(canale, numero ? pagina.cellulare : pagina.email, scritto)}
           </p>
           {testoErrore && <Riquadro id="errore-cambia" testo={testoErrore} />}
