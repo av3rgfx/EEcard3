@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta e storie approvate**; la proposta della revisione la unisce l'utente (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).
+Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).
 
 *Ambiente:* il ramo della sessione parte dal ramo principale con la proposta della 3d, [#145](https://github.com/av3rgfx/EEcard3/pull/145), già unita: nessuna unione da fare. Sessione di soli documenti: nessun controllo dell'app eseguito, perché nessun file di `app/` è cambiato. L'unica prova che legge PRODUCT.md confronta le righe della tabella di §10.7 con il codice, e la tabella non è toccata (il paragrafo nuovo sta sotto la tabella). **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto.
 
@@ -28,7 +28,7 @@ Le altre voci di «Ciò che resta fuori dal pezzo 3» (sotto, nel punto di ripre
 
 *Fatti da chiedere al collaboratore di ƎE* (PRODUCT.md §10.10, nessun messaggio parte da qui): come si calcola il compenso di ƎE (serve al pezzo 6; fino ad allora il proprietario legge «Dopo il pagamento ti arriva il canone meno il compenso di ƎE»); il numero di telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso. Restano in attesa il termine di consegna e i pagamenti parziali al banco.
 
-*Proposta:* [#146](https://github.com/av3rgfx/EEcard3/pull/146), **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole di chi vede che cosa (§10.7). La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Da guardare prima di unirla:** la riga nuova di PRODUCT.md §12 e il paragrafo «Chi entra e non vede una casa» di §10.7; le righe dei pezzi 4, 9, 12 e 15 in docs/PIANO.md.
+*Proposta:* [#146](https://github.com/av3rgfx/EEcard3/pull/146), **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole di chi vede che cosa (§10.7). La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Da guardare prima di unirla:** la riga nuova di PRODUCT.md §12 e il paragrafo «Chi entra e non vede una casa» di §10.7; le righe dei pezzi 4, 9, 12 e 15 in docs/PIANO.md. **Unita il 21/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione).
 
 *Prossimo passo:* **sessione 4a, «Il mese e la notte»** (messaggio in START_HERE.md).
 
