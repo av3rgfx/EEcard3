@@ -38,7 +38,16 @@ import {
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../lavoro/icone.tsx";
 import { euro } from "../lavoro/importi.ts";
-import { adesioneDellaProprieta, datiInParole, inElenco, nomeDelFirmatario } from "../lavoro/incarico.ts";
+import {
+  adesioneDellaProprieta,
+  DATI_DEL_CANONE,
+  datiDelCanoneInParole,
+  datiInParole,
+  type DatoDelCanone,
+  inElenco,
+  nomeDelFirmatario,
+  siCopianoDalContratto,
+} from "../lavoro/incarico.ts";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco, type SocietaInElenco } from "../lavoro/persone.server.ts";
 import { ALTRE_SOCIETA, conteggioDeiGruppi, daCercare } from "../lavoro/ricerca.ts";
 import { idDellaParte, LUNGHEZZA_DELLA_RAGIONE_SOCIALE, nomeDellaParte, type ParteDellaCasa } from "../lavoro/parti.ts";
@@ -48,8 +57,8 @@ import type { Route } from "./+types/lavoro-casa";
 
 // La scheda della casa per l'operatore (DESIGN.md, «Spazio dell'operatore», «Attivazione», con «come nasce una casa»
 // del 19/12/2026): in cima il riquadro con il disegno generico (scelta I) e, finché non è attiva, «I clienti la vedono
-// dall'attivazione.» (PRODUCT.md §10.7); «Per attivarla mancano 3 cose» (dalla sessione 4a anche il giorno entro cui si
-// paga, che si scrive nella locazione), con «manca la firma di …» e un «Apri «Al banco» di …» per ogni proprietario che
+// dall'attivazione.» (PRODUCT.md §10.7); «Per attivarla mancano 3 cose» (dalla sessione 4a anche i dati del canone, che si
+// scrivono nella locazione), con «manca la firma di …» e un «Apri «Al banco» di …» per ogni proprietario che
 // deve firmare l'incarico, per una società quello del suo rappresentante (sessione 3a, DESIGN.md, «Al banco»,
 // 21/12/2026); persone e rapporti; la locazione in corso in quattro gruppi,
 // con i mancanti in arancio «da inserire». I fogli «Aggiungi un proprietario», «Aggiungi un inquilino» e la locazione
@@ -63,8 +72,8 @@ import type { Route } from "./+types/lavoro-casa";
 
 const FOGLI = ["proprietario", "inquilino", "locazione"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
-// Il foglio della locazione aperto sul campo del giorno entro cui si paga: «Scrivi il giorno», anche da «Al banco».
-const AL_GIORNO = "locazione&campo=giorno";
+// Il foglio della locazione aperto sul primo dato del canone che manca: «Completa la locazione», anche da «Al banco».
+const alCampo = (dato: DatoDelCanone) => `locazione&campo=${dato}`;
 const eRuolo = (valore: string): valore is Ruolo => valore === "proprietario" || valore === "inquilino";
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 // Senza questa funzione React Router non manda le intestazioni del loader e dell'azione (revisione della 2b).
@@ -96,7 +105,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (fatto === "creata") conferma = "Scheda della casa creata. Ora aggiungi proprietari, inquilini e locazione.";
   if (fatto === "proprietario" && parte) conferma = `${nomeDellaParte(parte)} è fra i proprietari.`;
   if (fatto === "inquilino" && parte) conferma = `${nomeDellaParte(parte)} è fra gli inquilini.`;
-  // Una casa attiva non si cambia da qui: se lo è dopo un salvataggio, l'ha attivata lui, con il giorno che mancava (4a).
+  // Una casa attiva non si cambia da qui: se lo è dopo un salvataggio, l'ha attivata lui, con i dati che mancavano (4a).
   if (fatto === "locazione") conferma = `Locazione salvata.${scheda.attiva ? " La casa è attiva: i clienti la vedono da oggi." : ""}`;
 
   return data(
@@ -104,7 +113,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       operatore: { nome: chi.nome, cognome: chi.cognome },
       scheda,
       foglio,
-      alGiorno: foglio === "locazione" && q.get("campo") === "giorno",
+      campo: foglio === "locazione" ? (DATI_DEL_CANONE.find((d) => d === q.get("campo")) ?? null) : null,
       conferma,
       // L'identificativo della persona nuova nasce con il foglio: il secondo invio dello stesso modulo non la raddoppia.
       nuovoId: foglio === "proprietario" || foglio === "inquilino" ? crypto.randomUUID() : null,
@@ -261,27 +270,32 @@ export default function Casa() {
   const incaricoFirmato = firmatari.length > 0 && daFirmare.length === 0;
   // L'adesione di un proprietario basta per attivare la casa (PRODUCT.md §10.2, punto 3; sessione 3b).
   const adesione = adesioneDellaProprieta(firmatari);
-  // Il giorno entro cui si paga, dal contratto (decisione dell'utente del 21/12/2026; sessione 4a).
-  const conIlGiorno = l?.giornoDiScadenza != null;
-  const mancano = (incaricoFirmato ? 0 : 1) + (adesione ? 0 : 1) + (conIlGiorno ? 0 : 1);
+  // I dati del canone, dal contratto: insieme sono una cosa sola (decisioni dell'utente del 21/12/2026; sessione 4a).
+  const datiMancanti = DATI_DEL_CANONE.filter((d) => scheda.mancanti.includes(d));
+  const [primoDato] = datiMancanti;
+  const mancano = (incaricoFirmato ? 0 : 1) + (adesione ? 0 : 1) + (primoDato ? 1 : 0);
+  // Con le firme e l'adesione già fatte, la casa si attiva salvando la locazione, che poi per ora non si cambia da qui.
+  const siAttivaSalvando = !scheda.attiva && incaricoFirmato && adesione !== null;
 
   // Il foglio si chiude con «Annulla» o con Esc; il fuoco torna sul pulsante che l'ha aperto.
   const daRiprendere = useRef<string | null>(null);
   const chiudi = () => {
-    daRiprendere.current = pagina.alGiorno ? "giorno" : pagina.foglio;
+    daRiprendere.current = pagina.campo ? "dati" : pagina.foglio;
     void navigate(qui, { replace: true, preventScrollReset: true });
   };
   useEffect(() => {
     if (pagina.foglio || !daRiprendere.current) return;
-    document.querySelector<HTMLElement>(`[data-apre="${daRiprendere.current}"]`)?.focus();
+    const pulsante = (apre: string) => document.querySelector<HTMLElement>(`[data-apre="${apre}"]`);
+    // «Completa la locazione» non c'è più se intanto i dati sono stati scritti (collegamento vecchio): resta «Modifica».
+    (pulsante(daRiprendere.current) ?? pulsante("locazione"))?.focus();
     daRiprendere.current = null;
   }, [pagina.foglio]);
 
-  const apri = (foglio: NomeDelFoglio | "giorno", testo: string, principale = false) => (
+  const apri = (foglio: NomeDelFoglio, testo: string, dato?: DatoDelCanone, principale = false) => (
     <Link
-      to={`${qui}?foglio=${foglio === "giorno" ? AL_GIORNO : foglio}`}
+      to={`${qui}?foglio=${dato ? alCampo(dato) : foglio}`}
       preventScrollReset
-      data-apre={foglio}
+      data-apre={dato ? "dati" : foglio}
       className={`flex min-h-11 items-center justify-center rounded-interno px-5 text-base font-forte ${
         principale ? "bg-principale text-su-principale" : "bg-pulsante-secondario text-testo"
       }`}
@@ -331,7 +345,7 @@ export default function Casa() {
                 </span>
               </li>
             )}
-            <li className={`flex flex-col py-3 ${conIlGiorno ? "" : "border-b border-linea-leggera"}`}>
+            <li className={`flex flex-col py-3 ${primoDato ? "border-b border-linea-leggera" : ""}`}>
               <span className="text-base font-forte">Adesione della proprietà</span>
               <span className="text-secondario text-testo-secondario wrap-anywhere">
                 {adesione?.adesione
@@ -339,18 +353,20 @@ export default function Casa() {
                   : "Si firma al banco, su un foglio separato dall'incarico."}
               </span>
             </li>
-            {!conIlGiorno && (
+            {primoDato && (
               <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
                 <span className="flex min-w-0 flex-[1_1_14rem] flex-col">
-                  <span className="text-base font-forte">Giorno entro cui si paga</span>
-                  <span className="text-secondario text-testo-secondario wrap-anywhere">Si copia dal contratto, nella locazione.</span>
+                  <span className="text-base font-forte">Dati del canone</span>
+                  <span className="text-secondario text-testo-secondario wrap-anywhere">
+                    {`${datiDelCanoneInParole(datiMancanti).replace(/^m/, "M")}: ${siCopianoDalContratto(datiMancanti)}.`}
+                  </span>
                 </span>
-                {/* Se manca solo il giorno, è lui il passo da fare: «Al banco» non ha altro da chiudere. */}
-                {apri("giorno", "Scrivi il giorno", mancano === 1)}
+                {/* Se mancano solo loro, sono il passo da fare: «Al banco» non ha altro da chiudere. */}
+                {apri("locazione", "Completa la locazione", primoDato, mancano === 1)}
               </li>
             )}
           </ul>
-          <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
+          {!siAttivaSalvando && <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>}
           {firmatari.length === 0 ? (
             <p className="text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
           ) : incaricoFirmato && adesione ? null : (
@@ -518,7 +534,8 @@ export default function Casa() {
         <FoglioLocazione
           scheda={scheda}
           qui={qui}
-          alGiorno={pagina.alGiorno}
+          campoDaScrivere={pagina.campo}
+          siAttivaSalvando={siAttivaSalvando}
           risposta={risposta?.tipo === "locazione" ? risposta : null}
           chiudi={chiudi}
           occupato={occupato}
@@ -964,23 +981,25 @@ const paroleDellErrore = (campo: string, errore: ErroreDelCampo) => {
 function FoglioLocazione({
   scheda,
   qui,
-  alGiorno,
+  campoDaScrivere,
+  siAttivaSalvando,
   risposta,
   chiudi,
   occupato,
 }: {
   scheda: SchedaDellaCasa;
   qui: string;
-  alGiorno: boolean;
+  campoDaScrivere: DatoDelCanone | null;
+  siAttivaSalvando: boolean;
   risposta: Extract<Risposta, { tipo: "locazione" }> | null;
   chiudi: () => void;
   occupato: boolean;
 }) {
   const l = scheda.locazione;
-  // «Scrivi il giorno» apre questo stesso foglio, che è lungo, già sul campo del giorno (sessione 4a).
+  // «Completa la locazione» apre questo stesso foglio, che è lungo, già sul primo dato che manca (sessione 4a).
   useEffect(() => {
-    if (alGiorno) document.getElementById("giornoDiScadenza")?.focus();
-  }, [alGiorno]);
+    if (campoDaScrivere) document.getElementById(campoDaScrivere)?.focus();
+  }, [campoDaScrivere]);
   const errori = risposta?.errori ?? {};
   const quanti = Object.keys(errori).length;
   // Dopo un errore il modulo tiene quello che si era scritto.
@@ -1074,10 +1093,18 @@ function FoglioLocazione({
 
   return (
     <Foglio id="foglio-locazione" titolo="Locazione in corso" chiudi={chiudi}>
-      <p className="text-base text-testo-secondario">Quello che non sai ancora lascialo vuoto: resta «da inserire».</p>
+      <p className="text-base text-testo-secondario">
+        Quello che non sai ancora lascialo vuoto: resta «da inserire». Per attivare la casa servono decorrenza, canone, oneri
+        accessori e giorno entro cui si paga.
+      </p>
+      {siAttivaSalvando && (
+        <p className="text-base font-forte">
+          Appena ci sono, la casa si attiva e per ora la locazione non si cambia più da qui: scrivi adesso tutto quello che hai.
+        </p>
+      )}
       <CampiDaCorreggere quanti={quanti} risposta={risposta} />
       {/* Senza noValidate: una data scritta a metà nel calendario arriva vuota, e cancellerebbe quella salvata. */}
-      <Form method="post" action={`${qui}?foglio=${alGiorno ? AL_GIORNO : "locazione"}`} className="flex flex-col gap-6">
+      <Form method="post" action={`${qui}?foglio=${campoDaScrivere ? alCampo(campoDaScrivere) : "locazione"}`} className="flex flex-col gap-6">
         <input type="hidden" name="intento" value="locazione" />
         <fieldset className={gruppo}>
           <legend className={legenda}>Contratto</legend>
@@ -1089,8 +1116,8 @@ function FoglioLocazione({
         <fieldset className={gruppo}>
           <legend className={legenda}>Canone del mese</legend>
           {campo("canone", "Canone", "importo")}
-          {campo("oneri", "Oneri accessori in acconto", "importo")}
-          {campo("giornoDiScadenza", "Si paga entro il giorno", "giorno", "Dal contratto, per esempio 5; per «entro fine mese» scrivi 31. Serve per attivare la casa.")}
+          {campo("oneri", "Oneri accessori in acconto", "importo", "0 se non ci sono.")}
+          {campo("giornoDiScadenza", "Si paga entro il giorno", "giorno", "Dal contratto, per esempio 5; per «entro fine mese» scrivi 31.")}
           {campo("assicurazione", "Rimborso dell'assicurazione (se c'è)", "importo")}
           {scelta(
             "assicurazioneMese",

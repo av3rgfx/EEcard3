@@ -667,6 +667,36 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     expect(conferma).not.toMatch(/function|native|\[object/);
   });
 
+  // Sessione 4a: l'adesione attiva anche le altre case già pronte di chi firma, e la conferma le nomina.
+  test("la conferma dell'adesione nomina le altre case attive da oggi", async () => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.loader;
+    if (!loader) throw new Error("manca la pagina della persona");
+    const ALTRE = ["00000000-0000-4000-8000-0000000001e1", "00000000-0000-4000-8000-0000000001e2"];
+    // Due case di Marta già attivate oggi, scritte a mano senza i controlli del database: qui conta solo la frase.
+    const senzaControlli = (istruzioni: string) => prova.pool.query(`begin; set local session_replication_role = replica; ${istruzioni}; commit`);
+    const conferma = async () => {
+      const indirizzo = `/lavoro/persone/${MARTA}?fatto=adesione-firmata&casa=${ID_DA_ATTIVARE}`;
+      const { dati } = await esitoDi(() => loader({ request: richiesta(indirizzo, "operatore"), params: { persona: MARTA }, context: {} }));
+      return (dati as { conferma: string | null }).conferma;
+    };
+    const aggiungi = (id: string, civico: string) =>
+      senzaControlli(
+        `insert into casa (id, agenzia_id, via, civico, comune, attiva_dal)
+           values ('${id}', '${ID_AGENZIA}', 'Via Saragozza', '${civico}', 'Bologna', '2026-12-15');
+         insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale) values ('${id}', '${MARTA}', '${ID_AGENZIA}', '2026-12-01', 'cedolare')`,
+      );
+    try {
+      expect(await conferma()).not.toMatch(/da oggi/);
+      await aggiungi(ALTRE[0] ?? "", "10");
+      expect(await conferma()).toMatch(/^Adesione di Marta Ferri firmata\. Per attivare la casa .*\. Via Saragozza 10 è attiva da oggi\.$/);
+      await aggiungi(ALTRE[1] ?? "", "20");
+      expect(await conferma()).toMatch(/ Via Saragozza 10 e Via Saragozza 20 sono attive da oggi\.$/);
+    } finally {
+      const id = ALTRE.map((x) => `'${x}'`).join(", ");
+      await senzaControlli(`delete from proprieta where casa_id in (${id}); delete from casa where id in (${id})`);
+    }
+  });
+
   // Sessione 3c: «Crea l'account», «Dove si paga» e l'adesione da inquilino li segna solo l'operatore della sua agenzia.
   // Luca e Marta non li fanno da soli, nessuno nemmeno; Paola, di un'altra agenzia, trova «non trovata»: nessun codice,
   // nessun account, nessuna consegna, nessuna adesione, nessun fatto.

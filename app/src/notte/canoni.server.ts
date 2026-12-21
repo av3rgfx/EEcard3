@@ -8,14 +8,15 @@ import type { Compito } from "./notte.server.ts";
 //   dell'affitto c'è: «dal 1° febbraio, entro il 1°» comincia da febbraio.
 // - Si aprono tutti i mesi dovuti che mancano, non solo l'ultimo: così una notte saltata si recupera.
 // - Una locazione in corso senza decorrenza, giorno, canone o oneri «da inserire» si lascia: un mese senza le spese
-//   direbbe all'inquilino un importo sbagliato. L'esito la conta, e il mese si apre quando il dato arriva.
+//   direbbe all'inquilino un importo sbagliato. L'esito la conta, e il mese si apre quando il dato arriva. Sono gli stessi
+//   dati senza i quali la casa non si attiva (funzione mancano_per_il_mese, migrazione 0019).
 export const canoniDelMese: Compito = {
   nome: "canoni-del-mese",
   async fai(tx, oggi) {
     const { rows } = await tx.execute<{ aperti: number; lasciate: number }>(sql`
       with affitti as (
         select l.id, l.dal, l.al, l.canone, l.oneri, l.giorno_di_scadenza as giorno, c.attiva_dal,
-          l.dal is not null and l.giorno_di_scadenza is not null and l.canone is not null and l.oneri is not null as pronto
+          mancano_per_il_mese(l) = '{}' as pronto
         from casa c join locazione l on l.casa_id = c.id
         where c.attiva_dal <= ${oggi}::date
       ), mesi as (

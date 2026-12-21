@@ -106,7 +106,7 @@ describe("dati grandi inventati", () => {
   });
 
   // Sessione 3b (scelta P del pezzo 3): ogni casa attiva con l'incarico ha l'adesione di un proprietario, una per persona,
-  // con l'informativa e i fatti; nessuna casa da attivare ha già tutte le firme e un'adesione (si attiverebbe).
+  // con l'informativa e i fatti; nessuna casa da attivare ha già tutte le firme e un'adesione (le mancherebbero solo i dati del canone).
   test("ogni casa attiva ha l'adesione di un proprietario, e nessuna casa da attivare è già pronta", () => {
     const aderenti = new Set(dati.adesioni.map((a) => a.personaId));
     expect(aderenti.size).toBe(dati.adesioni.length);
@@ -228,9 +228,25 @@ describe("dati grandi nel database", () => {
       adesioni: String(dati.adesioni.length),
       informative: String(dati.informative.length),
     });
-    // Nessuna casa da attivare è già pronta per il database (sessione 3b).
-    const pronte = await prova.pool.query<{ n: string }>("select count(*) as n from casa where attiva_dal is null and casa_pronta(id, current_date)");
-    expect(pronte.rows[0]?.n).toBe("0");
+    // A nessuna casa da attivare mancano solo i dati del canone (sessione 3b): anche con una locazione completa, scritta
+    // qui e poi tolta, nessuna sarebbe già pronta per il database.
+    const client = await prova.pool.connect();
+    try {
+      await client.query("begin");
+      const scritte = await client.query(
+        `insert into locazione (casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza)
+         select id, agenzia_id, current_date, 85000, 0, 5 from casa where attiva_dal is null`,
+      );
+      expect(scritte.rowCount).toBe(CASE_DA_ATTIVARE);
+      const pronte = await client.query<{ n: string }>(
+        `select count(*) filter (where mancano_per_il_mese_della_casa(id, current_date) <> '{}') || '/' || count(*) filter (where casa_pronta(id, current_date)) as n
+         from casa where attiva_dal is null`,
+      );
+      expect(pronte.rows[0]?.n).toBe("0/0");
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
     // Sessione 4a: circa 60 mesi per ognuna delle 2.000 case, meno i mesi vuoti fra due affitti; tutti e soli i mesi
     // dovuti, con i numeri dei mesi fino a novembre (il 15 dicembre) e le righe di dicembre ancora da contare.
     const mesi = await prova.pool.query<{ canoni: number; dicembre: number; righe: number; oneri: number; viste: number; numeri: number; visti: number; giri: number; ultimo: string }>(

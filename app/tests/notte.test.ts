@@ -186,6 +186,29 @@ describe("il lavoro notturno apre il canone del mese (storia 1, passo 5; scelte 
     expect(await mesiDi(SAVENA)).toEqual(["2027-02 entro 2027-02-05", "2027-03 entro 2027-03-05"]);
   });
 
+  // Scelta A dell'utente, 21/12/2026: una casa che si attiva ha sempre il suo mese. La regola è una sola nel database, e
+  // l'attivazione e il lavoro notturno la leggono dallo stesso posto.
+  test("il mese si apre con tutti e quattro i dati, gli stessi che servono per attivare la casa, e mai con uno di meno", async () => {
+    for (let caso = 0; caso < 16; caso += 1) {
+      const c_e = (bit: number) => (caso & bit) === 0;
+      const affitto: Affitto = { dal: c_e(1) ? "2027-02-01" : null, canone: c_e(2) ? 85000 : null, oneri: c_e(4) ? 0 : null, giorno: c_e(8) ? 5 : null };
+      const casa = `00000000-0000-4000-8000-0000000005${String(caso).padStart(2, "0")}`;
+      await casaAttiva(casa, `Via dei Casi ${String(caso)}`, "2027-01-25", affitto);
+      const attesi = [...(c_e(1) ? [] : ["decorrenza"]), ...(c_e(2) ? [] : ["canone"]), ...(c_e(4) ? [] : ["oneri"]), ...(c_e(8) ? [] : ["giornoDiScadenza"])];
+      expect(await righe("select mancano_per_il_mese_della_casa($1, '2027-02-01') as mancano", [casa])).toEqual([{ mancano: attesi }]);
+    }
+    // Con Via dei Tigli 14, qui senza il giorno: un mese aperto, sedici affitti lasciati.
+    expect(await giroDellaNotte(prova.db, "2027-02-01")).toMatchObject({ compiti: [{ compito: "canoni-del-mese", quante: 1, lasciate: 16 }, {}] });
+    expect(await mesiDi("00000000-0000-4000-8000-000000000500")).toEqual(["2027-02 entro 2027-02-05"]);
+    // Senza una locazione in corso mancano tutti: nessuna, o una già finita.
+    await prova.pool.query("update locazione set al = '2027-01-31', dal = '2026-01-01' where casa_id = '00000000-0000-4000-8000-000000000501'");
+    for (const casa of [MIMOSE, "00000000-0000-4000-8000-000000000501"]) {
+      expect(await righe("select mancano_per_il_mese_della_casa($1, '2027-02-01') as mancano", [casa])).toEqual([
+        { mancano: ["decorrenza", "canone", "oneri", "giornoDiScadenza"] },
+      ]);
+    }
+  });
+
   test("il canone del mese e le sue righe non cambiano e non si cancellano", async () => {
     await casaAttiva(PRATELLO, "Via del Pratello", "2027-01-25", { dal: "2027-02-01", giorno: 5 });
     await giroDellaNotte(prova.db, "2027-02-01");

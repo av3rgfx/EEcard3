@@ -437,7 +437,7 @@ describe("la pagina della società (proposta 1, scelta B)", () => {
 describe("quaderno, coda e «Aperti di recente» (scelte G, H, I)", () => {
   test("nella coda la casa nomina la società", async () => {
     const voci = (await laCoda(prova.db, sara)).attivazioni;
-    expect(voci.find((v) => v.id === glicini8)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", manca: "mancano incarico, adesione e giorno entro cui si paga" });
+    expect(voci.find((v) => v.id === glicini8)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", manca: "mancano incarico, adesione e dati del canone" });
   });
 
   test("società creata e aggiunta fra i proprietari sono fatti del quaderno, e contano in «registrato oggi»", async () => {

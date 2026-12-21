@@ -5,11 +5,11 @@ import { database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliInc
 
 // Storia 1 del pezzo 4 in docs/storie-di-prova.md, «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo
 // mese». Nella sessione 4a il passo 5, con il lavoro notturno vero (npm run notte -- --prova --oggi 2027-02-01), e ciò che
-// viene prima: la casa con tutte le firme che si attiva solo quando Sara copia dal contratto il giorno entro cui si paga.
+// viene prima: la casa con tutte le firme che si attiva solo quando Sara copia dal contratto i dati del canone che mancano.
 // Gli altri passi arrivano con la 4b e la 4c. L'orologio è quello vero: l'attivazione è oggi, e la prova la sposta al
 // 25 gennaio 2027. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, di Marta
 // Ferri e Paolo Gentile, con l'incarico firmato da tutti e due, l'adesione di Via dei Tigli 14 e la locazione di Chiara
-// Monti dal 1° febbraio 2027, 850 € più 60 € di oneri, ancora senza il giorno.
+// Monti dal 1° febbraio 2027 a 850 €, ancora senza gli oneri (60 €) e senza il giorno entro cui si paga.
 const AGENZIA = "00000000-0000-4000-8000-000000000001";
 const MARTA = "00000000-0000-4000-8000-000000000301";
 const PAOLO = "00000000-0000-4000-8000-000000000302";
@@ -65,7 +65,7 @@ async function preparaIlPratello() {
     );
     await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti')", [CHIARA, AGENZIA]);
     await db.query(
-      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri) values ($1, $2, $3, '2027-02-01', '4+4', 85000, 6000)",
+      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone) values ($1, $2, $3, '2027-02-01', '4+4', 85000)",
       [LOCAZIONE, CASA, AGENZIA],
     );
     await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [LOCAZIONE, CHIARA, AGENZIA]);
@@ -96,20 +96,38 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
   test.beforeAll(preparaIlPratello);
   test.afterAll(togliIlPratello);
 
-  test("prima: con tutte le firme manca il giorno entro cui si paga, e la casa si attiva quando Sara lo scrive", async ({ page, context }) => {
+  test("prima: con tutte le firme mancano oneri e giorno entro cui si paga, e la casa si attiva quando Sara li ha scritti tutti e due", async ({ page, context }) => {
     await saraEntra(page, context);
     await page.goto("/lavoro/coda");
     const inCoda = page.getByRole("region", { name: "Attivazioni da completare" }).getByRole("link", { name: new RegExp(`^${LA_CASA}`) });
-    await expect(inCoda).toContainText("manca il giorno entro cui si paga");
+    await expect(inCoda).toContainText("mancano i dati del canone");
+
+    // «Da chiudere» di Marta: le firme ci sono, e una nota in ambra dice quali dati mancano e porta al primo.
+    const foglio = page.getByRole("dialog", { name: "Locazione in corso" });
+    const oneri = foglio.getByLabel("Oneri accessori in acconto");
+    await page.goto(`/lavoro/persone/${MARTA}`);
+    const daChiudere = page.getByRole("region", { name: new RegExp(`^Da chiudere con Marta Ferri per ${LA_CASA}`) });
+    await expect(daChiudere.getByText("Qui è tutto fatto.", { exact: true })).toBeVisible();
+    await expect(
+      daChiudere.getByText("Per attivare la casa mancano gli oneri accessori e il giorno entro cui si paga: si copiano dal contratto. Completa la locazione."),
+    ).toBeVisible();
+    await senzaErroriDiAccessibilita(page);
+    await schermata(page, "p4-s1-0-da-chiudere");
+    await daChiudere.getByRole("link", { name: "Completa la locazione" }).click();
+    await expect(oneri).toBeFocused();
+    await expect(oneri).toHaveAccessibleDescription("0 se non ci sono.");
+    await page.goto("/lavoro/coda");
     await inCoda.click();
 
     const perAttivarla = page.getByRole("region", { name: "Per attivarla manca 1 cosa" });
-    await expect(perAttivarla.getByText("Giorno entro cui si paga")).toBeVisible();
-    await expect(perAttivarla.getByText("Si copia dal contratto, nella locazione.")).toBeVisible();
+    await expect(perAttivarla.getByText("Dati del canone")).toBeVisible();
+    await expect(perAttivarla.getByText("Mancano gli oneri accessori e il giorno entro cui si paga: si copiano dal contratto.")).toBeVisible();
     // Le firme ci sono tutte: «Al banco» non ha altro da chiudere.
     await expect(perAttivarla.getByRole("link", { name: /Al banco/ })).toHaveCount(0);
+    // Salvando la casa si attiva e la locazione non si cambia più da qui: la carta non promette il contrario, il foglio lo dice.
+    await expect(perAttivarla.getByText("Il resto si completa anche dopo l'attivazione.")).toHaveCount(0);
     await senzaErroriDiAccessibilita(page);
-    await schermata(page, "p4-s1-0-manca-il-giorno");
+    await schermata(page, "p4-s1-0-mancano-i-dati");
     // Al telefono con il testo al 200% non scorre di lato.
     await page.setViewportSize({ width: 360, height: 780 });
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
@@ -117,20 +135,31 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.reload();
 
-    await perAttivarla.getByRole("link", { name: "Scrivi il giorno" }).click();
-    const foglio = page.getByRole("dialog", { name: "Locazione in corso" });
-    const giorno = foglio.getByLabel("Si paga entro il giorno");
-    // Il foglio è lungo: si apre già sul campo del giorno, e chiuso rende il fuoco al pulsante che l'ha aperto.
-    await expect(giorno).toBeFocused();
-    await expect(giorno).toBeInViewport();
+    const completa = perAttivarla.getByRole("link", { name: "Completa la locazione" });
+    await completa.click();
+    // Il foglio è lungo: si apre già sul primo dato che manca, e chiuso rende il fuoco al pulsante che l'ha aperto.
+    await expect(oneri).toBeFocused();
+    await expect(oneri).toBeInViewport();
+    await expect(
+      foglio.getByText("Appena ci sono, la casa si attiva e per ora la locazione non si cambia più da qui: scrivi adesso tutto quello che hai."),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(perAttivarla.getByRole("link", { name: "Scrivi il giorno" })).toBeFocused();
+    await expect(completa).toBeFocused();
     const modifica = page.getByRole("region", { name: "Locazione" }).getByRole("link", { name: "Modifica" });
     await modifica.click();
     await expect(foglio).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(modifica).toBeFocused();
-    await perAttivarla.getByRole("link", { name: "Scrivi il giorno" }).click();
+    // Scritti solo gli oneri, la casa resta ferma: ora manca il giorno, e il foglio si apre lì.
+    await completa.click();
+    await oneri.fill("60");
+    await foglio.getByRole("button", { name: "Salva" }).click();
+    await expect(page.getByText("Locazione salvata.")).toBeVisible();
+    await expect(perAttivarla.getByText("Manca il giorno entro cui si paga: si copia dal contratto.")).toBeVisible();
+    await completa.click();
+    const giorno = foglio.getByLabel("Si paga entro il giorno");
+    await expect(giorno).toBeFocused();
+    await expect(giorno).toBeInViewport();
     await giorno.fill("32");
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(foglio.getByRole("alert")).toHaveText("C'è un campo da correggere: è segnato qui sotto.");

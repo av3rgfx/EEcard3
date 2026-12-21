@@ -391,7 +391,7 @@ export type ErroreDelCampo =
   | "si-sovrappone"
   | "inquilini-fuori";
 export type EsitoLocazione =
-  // «attivata»: il giorno entro cui si paga era l'ultima cosa che mancava, e la casa è attiva da oggi (sessione 4a).
+  // «attivata»: i dati del canone erano l'ultima cosa che mancava, e la casa è attiva da oggi (sessione 4a).
   | { esito: "salvata"; attivata: boolean }
   | { esito: "errori"; errori: Record<string, ErroreDelCampo> }
   | { esito: "non-trovata" }

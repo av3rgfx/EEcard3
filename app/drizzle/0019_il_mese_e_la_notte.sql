@@ -86,18 +86,34 @@ CREATE TRIGGER riga_del_canone_conservata BEFORE UPDATE OR DELETE ON riga_del_ca
 CREATE TRIGGER numero_del_mese_conservata BEFORE UPDATE OR DELETE ON numero_del_mese
   FOR EACH ROW EXECUTE FUNCTION riga_conservata();
 --> statement-breakpoint
--- Il giorno entro cui si paga, dalla locazione in corso quel giorno: quella che non è finita, prima quella senza
--- decorrenza, poi la più vecchia (la stessa della scheda della casa, src/lavoro/case.server.ts). Vuoto se la locazione non
--- ce l'ha o se la casa non ha una locazione. Una funzione sola per l'attivazione, la coda e «Da chiudere».
-CREATE FUNCTION giorno_di_scadenza(la_casa uuid, giorno date) RETURNS integer LANGUAGE sql STABLE AS $$
-  SELECT l.giorno_di_scadenza FROM locazione l
-  WHERE l.casa_id = la_casa AND (l.al IS NULL OR l.al >= giorno)
-  ORDER BY l.dal NULLS FIRST LIMIT 1
+-- I dati della locazione senza i quali il canone del mese non si apre, e quindi la casa non si attiva (decisioni
+-- dell'utente del 21/12/2026: il giorno entro cui si paga, poi anche decorrenza, canone e oneri). La leggono da
+-- qui l'attivazione e il lavoro notturno (src/notte/canoni.server.ts), così una casa che si attiva ha il mese della
+-- locazione in corso quel giorno; la scheda della casa rifà lo stesso controllo in «mancanti» (src/lavoro/case.server.ts):
+-- se la regola cambia, si cambiano insieme. I nomi sono quelli dei campi del foglio della locazione
+-- (src/lavoro/incarico.ts, DATI_DEL_CANONE). Oneri a zero sono un dato: non ce ne sono.
+CREATE FUNCTION mancano_per_il_mese(l locazione) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+  SELECT array_remove(ARRAY[
+    CASE WHEN l.dal IS NULL THEN 'decorrenza' END,
+    CASE WHEN l.canone IS NULL THEN 'canone' END,
+    CASE WHEN l.oneri IS NULL THEN 'oneri' END,
+    CASE WHEN l.giorno_di_scadenza IS NULL THEN 'giornoDiScadenza' END], NULL)
+$$;
+--> statement-breakpoint
+-- Gli stessi dati per una casa, dalla locazione in corso quel giorno: quella che non è finita, prima quella senza
+-- decorrenza, poi la più vecchia (la stessa della scheda della casa, src/lavoro/case.server.ts). Senza una locazione in
+-- corso mancano tutti. La leggono l'attivazione, la coda e «Da chiudere».
+CREATE FUNCTION mancano_per_il_mese_della_casa(la_casa uuid, giorno date) RETURNS text[] LANGUAGE sql STABLE AS $$
+  SELECT coalesce(
+    (SELECT mancano_per_il_mese(l) FROM locazione l
+     WHERE l.casa_id = la_casa AND (l.al IS NULL OR l.al >= giorno)
+     ORDER BY l.dal NULLS FIRST LIMIT 1),
+    mancano_per_il_mese(NULL::locazione))
 $$;
 --> statement-breakpoint
 -- La casa è pronta come nella 0017 (incarico in vigore firmato da tutti i proprietari, adesione di almeno uno) e, dalla
--- sessione 4a, con il giorno entro cui si paga (decisione dell'utente del 21/12/2026, proposta 1 del pezzo 4). Le case già
--- attive non cambiano; le locazioni già inserite senza il giorno restano «da inserire»: nessun giorno inventato.
+-- sessione 4a, con i dati del canone qui sopra. Le case già attive non cambiano; le locazioni già inserite senza un dato
+-- restano «da inserire»: nessun dato inventato.
 CREATE OR REPLACE FUNCTION casa_pronta(la_casa uuid, giorno date) RETURNS boolean LANGUAGE sql STABLE AS $$
   WITH ultima AS (
     SELECT i FROM incarico i WHERE i.casa_id = la_casa ORDER BY i.versione DESC LIMIT 1
@@ -113,13 +129,13 @@ CREATE OR REPLACE FUNCTION casa_pronta(la_casa uuid, giorno date) RETURNS boolea
     AND EXISTS (
       SELECT 1 FROM proprietari p JOIN adesione a ON a.ruolo = 'proprietario'
         AND (a.persona_id = p.persona_id OR a.societa_id = p.societa_id))
-    AND giorno_di_scadenza(la_casa, giorno) IS NOT NULL
+    AND mancano_per_il_mese_della_casa(la_casa, giorno) = '{}'
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION casa_attivata_con_firme_e_adesione() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD.attiva_dal IS NULL AND NEW.attiva_dal IS NOT NULL AND NOT casa_pronta(NEW.id, NEW.attiva_dal) THEN
-    RAISE EXCEPTION 'Una casa si attiva con l''incarico firmato da tutti i proprietari, l''adesione di almeno uno e il giorno entro cui si paga'
+    RAISE EXCEPTION 'Una casa si attiva con l''incarico firmato da tutti i proprietari, l''adesione di almeno uno e i dati del canone (decorrenza, canone, oneri, giorno entro cui si paga)'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'casa_attivata_con_firme_e_adesione';
   END IF;
   RETURN NEW;

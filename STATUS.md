@@ -6,7 +6,8 @@ Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera
 *Ambiente:* la revisione del pezzo 4, [#146](https://github.com/av3rgfx/EEcard3/pull/146), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto; aperta c'è solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62).
 
 *Che cosa c'è di nuovo:*
-- **Il giorno entro cui si paga** nella scheda della locazione. Senza, la casa non si attiva; la scheda, la coda e «Da chiudere» lo dicono. Alle locazioni già inserite nessun giorno è stato inventato: restano «da inserire».
+- **I dati del canone servono per attivare la casa:** decorrenza, canone, oneri (0 se non ci sono) e il **giorno entro cui si paga**, nuovo nella scheda della locazione. Se ne manca uno la casa non si attiva; la scheda, la coda e «Da chiudere» dicono quale, e «Completa la locazione» porta al campo. Alle locazioni già inserite nessun dato è stato inventato: restano «da inserire».
+- **Un'adesione sola attiva tutte le case già pronte di chi la firma.** Era un difetto alto della 3b, trovato dalla revisione di questa sessione: la seconda casa restava ferma con scritto «non manca niente».
 - **Il canone del mese**, con canone e oneri in righe separate, uno solo per locazione e mese.
 - **Il lavoro notturno**, `npm run notte`, con due compiti: apre i canoni e conta le misure dal giorno 10. `app/cron.json` è scritto; si accende con la prima pubblicazione dell'app, cioè con la seconda accensione.
 - **Le misure:** le tabelle, il conteggio con la cancellazione delle righe e `npm run misure` per leggere i numeri. Le righe le scriveranno le pagine nella 4c.
@@ -14,28 +15,32 @@ Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera
 - Le pagine dei clienti non sono cambiate.
 
 *Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **779 prove** su PostgreSQL 17; costruzione; **26 controlli di velocità su 26**; **68 prove nel browser** con axe, divise in due metà lanciate insieme;
+- tipi e regole di scrittura verdi; **796 prove** su PostgreSQL 17; costruzione; **68 prove nel browser** con axe, divise in due metà lanciate insieme;
 - le prove chieste per la sessione scritte prima e viste rosse una per una; in più, togliendo dal codice il blocco, il vincolo contro i doppioni o il recupero, le prove tornano rosse;
 - **un giro della notte sui dati grandi: 0,6 secondi**, 1,0 con tre mesi da recuperare;
-- **nessun tetto esistente cambiato.** La **coda** (26–32 ms, limite 30) e la **pagina della persona** (30–37 ms, limite 33) restano vicine al limite: sulla macchina di oggi, più lenta, anche il ramo principale passa a volte quello della persona. Se un controllo diventa rosso per questo, alzare il tetto decide l'utente;
-- **revisione OCR** delegata: 26 file, 25 rivisti (saltata la fotografia dei dati generata), nessun difetto critico o alto.
+- **velocità: nessun tetto cambiato, ma la coda qui supera il suo.** Nell'ultimo giro 25 controlli su 26 verdi: `/lavoro/coda` misura 26–37 ms, limite 30. È la macchina di oggi: alternando i due rami a riposo, cinque giri ciascuno, anche il ramo principale lo supera sempre (32–35 ms, questo ramo 33–40). La regola dei dati del canone ne costa 0,6. **Su GitHub**, che decide, la coda era a 22,9 ms e la pagina della persona a 19,3 (limite 33) su una macchina lenta, 12,0 e 9,1 su una veloce. Se un giorno il controllo diventa rosso, alleggerire la pagina o alzare il tetto lo decide l'utente;
+- **revisione OCR** delegata: 26 file, 25 rivisti (saltata la fotografia dei dati generata), poi i 13 file di codice cambiati per la scelta A: nessun difetto critico o alto. In più, sulla scelta A, una **revisione incrociata con più agenti** (database, testi, prove, documenti): ha trovato il difetto dell'adesione qui sopra, alcune parole e tre prove deboli; tutto corretto.
 
-*Domanda per l'utente, ancora senza risposta:* oltre al giorno, per attivare la casa devono servire anche **canone, oneri e inizio dell'affitto**? Oggi una casa può attivarsi senza, e allora il suo mese non si apre mai; e la locazione di una casa attiva non si cambia più dalla scheda. *Raccomandazione dell'agente:* sì, tutti e quattro. Se è sì, si aggiunge all'inizio della 4b.
+*Domanda all'utente, con risposta il 21/12/2026 (scelta A):* per attivare una casa servono tutti e quattro i dati del canone, non solo il giorno (PRODUCT.md §12). Fatto in questa sessione.
+
+*Difetto trovato e corretto prima della pubblicazione:* costruita fuori da un repository git, come sulla piattaforma, l'app dava al foglio di stile due nomi diversi e ogni pagina si ridisegnava all'apertura, cancellando ciò che era già scritto nei campi. Bastavano due righe in `app/.gitignore`; lo controlla `tests/costruzione.test.ts`.
 
 *Da sapere:*
 - caso limite interpretato dall'agente: un affitto «dal 1° febbraio, entro il giorno 1» comincia da febbraio;
 - un compito in errore non fa dire «No» alla pagina «salute», se il giro arriva in fondo: si decide alla seconda accensione, con gli avvisi;
-- Via dei Glicini 8 nei dati di prova è ancora senza il giorno (4c).
+- la locazione di una casa già attiva per ora non si cambia dalla scheda. Per questo, con le firme già fatte, il foglio avvisa che salvando la casa si attiva. La frase approvata «Il resto si completa anche dopo l'attivazione.» resta nella scheda finché mancano firme, ma per la locazione oggi non vale: da decidere con l'utente se cambiarla o permettere di completare i dati dopo;
+- Via dei Glicini 8 nei dati di prova, nata già attiva, è ancora senza canone, oneri e giorno (4c).
 
 *Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei due punti di ripresa qui sotto.
 
 *Proposta:* [#147](https://github.com/av3rgfx/EEcard3/pull/147), **senza unione automatica**, perché cambia una regola già finita (quando una casa si attiva, e quindi quando i clienti la vedono), alcuni controlli e l'elenco delle pagine aperte a tutti. **Da guardare prima di unirla:**
-- la regola nuova: una casa senza il giorno entro cui si paga non si attiva (migrazione `0019`, funzione `casa_pronta`);
-- le prove cambiate per quella regola: nelle storie dei pezzi 2 e 2-bis «mancano 2 cose» è diventato «mancano 3 cose», e nelle altre la locazione ha il giorno 5. Nessuna prova tolta;
+- la regola nuova: una casa si attiva solo con decorrenza, canone, oneri (0 se non ci sono) e giorno entro cui si paga (migrazione `0019`, funzioni `mancano_per_il_mese` e `casa_pronta`);
+- l'adesione, che ora attiva insieme tutte le case già pronte di chi la firma (`app/src/lavoro/adesione.server.ts`);
+- le prove cambiate per quella regola: nelle storie dei pezzi 2 e 2-bis «mancano 2 cose» è diventato «mancano 3 cose», nella coda del 2-bis si legge «… e dati del canone», e nelle altre la locazione ha decorrenza, canone, oneri e giorno. Nessuna prova tolta;
 - `/salute` fra le pagine che si aprono senza accesso, con il suo tetto di velocità nuovo;
 - `app/cron.json`, che si accende da solo alla prima pubblicazione dell'app.
 
-*Prossimo passo:* la risposta alla domanda e l'unione della proposta, poi la **sessione 4b** (messaggio in START_HERE.md).
+*Prossimo passo:* l'unione della proposta, poi la **sessione 4b** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).

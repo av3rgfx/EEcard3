@@ -4,7 +4,7 @@ import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { firmaIncarico, foglioDellIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
-import { cosaMancaPerAttivare, type Firmatario, percheSpento } from "../src/lavoro/incarico";
+import { cosaMancaPerAttivare, DATI_DEL_CANONE, datiDelCanoneInParole, type Firmatario, percheSpento } from "../src/lavoro/incarico";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -125,7 +125,7 @@ beforeAll(async () => {
        ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
        ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
        ('${ID_CILIEGI_3}', null, '${ID_CILIEGI}', '${ID_AGENZIA}', '2027-01-18', 'societa');
-     -- La locazione con il giorno entro cui si paga: dalla sessione 4a serve per attivare la casa.
+     -- La locazione con i dati del canone: dalla sessione 4a servono per attivare la casa.
      insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
        select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where attiva_dal is null;`,
   );
@@ -394,25 +394,44 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
   });
 });
 
-// Coda, «Da chiudere» e scheda dicono la stessa cosa (scelta K del pezzo 3; dalla sessione 4a anche il giorno).
+// Coda e conferme al banco (scelta K del pezzo 3; dalla sessione 4a anche i dati del canone: uno solo con il suo nome, di
+// più «i dati del canone»). La scheda e «Da chiudere» li nominano tutti (l'ultima prova qui sotto).
 describe("cosa manca per attivare la casa, in parole", () => {
   const firmatario = (nome: string, conFirma: boolean, conAdesione: boolean) =>
     ({ tipo: "persona", personaId: nome, nome, forma: null, firma: conFirma ? {} : null, adesione: conAdesione ? {} : null }) as Firmatario;
   const nessuno = [firmatario("Marta Ferri", false, false), firmatario("Paolo Gentile", false, false)];
   const soloMarta = [firmatario("Marta Ferri", true, true), firmatario("Paolo Gentile", false, false)];
   const tutti = [firmatario("Marta Ferri", true, true), firmatario("Paolo Gentile", true, false)];
+  const TUTTI_I_DATI = [...DATI_DEL_CANONE];
   test.each([
-    ["appena creata", [], true, "mancano incarico e adesione"],
-    ["appena creata, senza il giorno", [], false, "mancano incarico, adesione e giorno entro cui si paga"],
-    ["nessuno ha firmato", nessuno, false, "mancano incarico, adesione e giorno entro cui si paga"],
-    ["una firma su due", soloMarta, true, "manca la firma di Paolo Gentile"],
-    ["una firma su due, senza il giorno", soloMarta, false, "mancano la firma di Paolo Gentile e il giorno entro cui si paga"],
-    ["tutti, senza il giorno", tutti, false, "manca il giorno entro cui si paga"],
-    ["firme sì, adesione e giorno no", [firmatario("Marta Ferri", true, false)], false, "mancano l'adesione della proprietà e il giorno entro cui si paga"],
-    ["adesione sì, incarico e giorno no", [firmatario("Marta Ferri", false, true)], false, "mancano l'incarico di gestione e il giorno entro cui si paga"],
-    ["tutto", tutti, true, "non manca niente"],
-  ] as const)("%s", (_, firmatari, conIlGiorno, parole) => {
-    expect(cosaMancaPerAttivare(firmatari, conIlGiorno)).toBe(parole);
+    ["appena creata, con tutti i dati", [], [], "mancano incarico e adesione"],
+    ["appena creata", [], TUTTI_I_DATI, "mancano incarico, adesione e dati del canone"],
+    ["nessuno ha firmato, senza il giorno", nessuno, ["giornoDiScadenza"], "mancano incarico, adesione e giorno entro cui si paga"],
+    ["una firma su due", soloMarta, [], "manca la firma di Paolo Gentile"],
+    ["una firma su due, senza il giorno", soloMarta, ["giornoDiScadenza"], "mancano la firma di Paolo Gentile e il giorno entro cui si paga"],
+    ["una firma su due, senza canone e oneri", soloMarta, ["canone", "oneri"], "mancano la firma di Paolo Gentile e i dati del canone"],
+    ["tutti, senza il giorno", tutti, ["giornoDiScadenza"], "manca il giorno entro cui si paga"],
+    ["tutti, senza la decorrenza", tutti, ["decorrenza"], "manca la decorrenza"],
+    ["tutti, senza il canone", tutti, ["canone"], "manca il canone"],
+    ["tutti, senza gli oneri", tutti, ["oneri"], "mancano gli oneri accessori"],
+    ["tutti, senza dati", tutti, TUTTI_I_DATI, "mancano i dati del canone"],
+    ["firme sì, adesione e giorno no", [firmatario("Marta Ferri", true, false)], ["giornoDiScadenza"], "mancano l'adesione della proprietà e il giorno entro cui si paga"],
+    ["adesione sì, incarico e dati no", [firmatario("Marta Ferri", false, true)], TUTTI_I_DATI, "mancano l'incarico di gestione e i dati del canone"],
+    ["tutto", tutti, [], "non manca niente"],
+  ] as const)("%s", (_, firmatari, datiMancanti, parole) => {
+    expect(cosaMancaPerAttivare(firmatari, datiMancanti)).toBe(parole);
+  });
+
+  // La scheda e «Da chiudere» li dicono tutti per nome.
+  test.each([
+    [["giornoDiScadenza"], "manca il giorno entro cui si paga"],
+    [["oneri"], "mancano gli oneri accessori"],
+    [["canone", "oneri"], "mancano il canone e gli oneri accessori"],
+    [TUTTI_I_DATI, "mancano la decorrenza, il canone, gli oneri accessori e il giorno entro cui si paga"],
+  ] as const)("i dati del canone che mancano: %j", (datiMancanti, parole) => {
+    expect(datiDelCanoneInParole(datiMancanti)).toBe(parole);
+    // Con una firma o l'adesione ancora da fare: «mancano anche …».
+    expect(datiDelCanoneInParole(datiMancanti, true)).toBe(parole.replace(/^manca(no)?/, "$& anche"));
   });
 });
 

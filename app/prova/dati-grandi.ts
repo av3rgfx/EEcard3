@@ -350,9 +350,9 @@ function aggiungiICanoni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
 
 // Sessione 3b (scelta dell'agente P del pezzo 3), in fondo perché i dati di prima restino quelli del seme. Ogni casa
 // attiva con l'incarico firmato ha l'adesione del primo che ha firmato, il giorno dell'attivazione, con l'informativa e
-// i due fatti nel quaderno: una sola adesione per persona, quella della prima casa. Una casa da attivare con tutte le
-// firme e l'adesione di un proprietario non esiste nell'app (si attiva con l'ultima firma): qui le sue firme si tolgono,
-// e l'incarico resta salvato da firmare.
+// i due fatti nel quaderno: una sola adesione per persona, quella della prima casa. Nessuna casa da attivare ha già
+// tutte le firme e l'adesione di un proprietario: le sue firme si tolgono, e l'incarico resta salvato da firmare. (Dalla
+// 4a le mancano anche i dati del canone: qui le case da attivare non hanno una locazione.)
 function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
   const agenziaId = dati.agenzia.id;
   const alle10 = (testo: string) => new Date(giorno(testo) * GIORNO + 9 * 3_600_000);

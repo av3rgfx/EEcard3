@@ -109,7 +109,7 @@ describe("i numeri in cima alla coda", () => {
     const diSara = await laCoda(prova.db, sara);
     expect(diSara.vociInCoda).toBe(1);
     expect(diSara.attivazioni).toEqual([
-      { id: pratello, indirizzo: "Via del Pratello 12, int. 2, Bologna", chi: "Marta Ferri", manca: "mancano l'incarico di gestione e il giorno entro cui si paga" },
+      { id: pratello, indirizzo: "Via del Pratello 12, int. 2, Bologna", chi: "Marta Ferri", manca: "mancano l'incarico di gestione e i dati del canone" },
     ]);
     const diPaola = await laCoda(prova.db, paola);
     expect(diPaola.vociInCoda).toBe(1);

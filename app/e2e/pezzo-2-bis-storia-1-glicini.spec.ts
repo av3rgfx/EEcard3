@@ -132,7 +132,7 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     await navigazione().getByRole("link", { name: "Coda" }).click();
     const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
     await expect(attivazioni.getByRole("link").filter({ hasText: `${GLICINI} 8,` })).toHaveText(
-      /^Via dei Glicini 8, Bologna.*Glicini Immobiliare S\.r\.l\. · mancano incarico, adesione e giorno entro cui si paga$/,
+      /^Via dei Glicini 8, Bologna.*Glicini Immobiliare S\.r\.l\. · mancano incarico, adesione e dati del canone$/,
     );
     // Le righe di «Registrato oggi» si vedono solo con la coda vuota (sessione 2c): qui il numero; i testi delle righe
     // della società li controlla tests/societa.test.ts.

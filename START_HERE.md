@@ -160,14 +160,13 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4b «La tessera e il benvenuto»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: il giorno entro cui si paga, il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, [#147](https://github.com/av3rgfx/EEcard3/pull/147), **aspetta te**: va unita prima di aprire la 4b. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **4a «Il mese e la notte»**: i dati del canone che servono per attivare la casa (decorrenza, canone, oneri e giorno entro cui si paga), il canone del mese, il lavoro notturno, le misure e la pagina «salute» (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4a»). La sua proposta, [#147](https://github.com/av3rgfx/EEcard3/pull/147), **aspetta te**: va unita prima di aprire la 4b. La 4b costruisce il telaio dei clienti, la tessera digitale e il benvenuto. Poi:
 - **4c:** la casa a inizio mese; la sua proposta la unisci tu;
 - **4d:** il profilo;
 - **4e:** la fine del pezzo.
 
 **A cura dell'utente:**
 - guardare e unire la proposta della 4a (che cosa guardare è in STATUS.md, «Proposta»);
-- rispondere alla domanda della 4a: per attivare la casa devono servire anche canone, oneri e inizio dell'affitto? (STATUS.md, «Domanda per l'utente»);
 - aprire la sessione sull'ambiente «EECard3»; la proposta della 4b la unisci tu, perché tocca l'accesso già finito;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
@@ -186,7 +185,6 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 4a sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
-- Se ho risposto sì alla domanda della 4a (canone, oneri e inizio dell'affitto servono per attivare la casa), comincia da lì, con una prova vista rossa. Se non ho risposto, rifammela.
 - Scegli la forma nel database della tessera, del benvenuto già visto e del collegamento «manca un passo», con i vincoli unici, e che cosa succede alle adesioni già firmate. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci, con le decisioni del 21/12:
   - il **telaio dei clienti** (scelta E): le cinque schede in basso sul telefono (Casa, Ricevute, Tessera, Documenti, Profilo) e la barra laterale sul computer; Ricevute e Documenti dicono perché sono vuote e da quando si riempiono;

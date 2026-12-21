@@ -6,6 +6,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { consegnaInformativa, firmaAdesione, foglioDellAdesione } from "../src/lavoro/adesione.server";
 import { aggiungiAllaCasa, salvaLocazione, schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
+import { DATI_DEL_CANONE } from "../src/lavoro/incarico";
 import { firmaIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
 import { paginaDellaSocieta } from "../src/lavoro/societa.server";
@@ -15,8 +16,8 @@ import { databaseVuoto } from "./aiuto";
 // Adesione, informativa e attivazione al banco (pezzo 3, sessione 3b; PRODUCT.md §10.2, punto 3, §10.5 e §12,
 // 21/12/2026; DESIGN.md, «Al banco»; scelte dell'agente B, E, F, G, I e K del ticket
 // .scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md): un'adesione per persona, o società, e per
-// ruolo; l'informativa una volta per persona; la casa si attiva nella stessa transazione dell'ultima firma che manca,
-// con la casa bloccata, e mai con un proprietario che non ha firmato. Solo dati inventati.
+// ruolo; l'informativa una volta per persona; la casa si attiva nella stessa transazione dell'ultima cosa che manca
+// (una firma, l'adesione o, dalla sessione 4a, un dato del canone), con la casa bloccata, e mai con un proprietario che non ha firmato. Solo dati inventati.
 
 const OGGI = "2027-01-21";
 const DOMANI = "2027-01-22";
@@ -47,10 +48,11 @@ const ID_RAPPR_GIULIA = "00000000-0000-4000-8000-000000000731";
 const ID_RAPPR_ANDREA = "00000000-0000-4000-8000-000000000732";
 const ID_RAPPR_GIULIA_MIMOSE = "00000000-0000-4000-8000-000000000733";
 const CASE_DELLA_PROVA = [ID_PRATELLO, ID_PRATELLO_16, ID_PRATELLO_18, ID_PRATELLO_20, ID_GLICINI_8, ID_MIMOSE_2, ID_SAVENA_5, ID_BELLE_ARTI_3, ID_CASTIGLIONE_7];
-// Le case delle prove sul giorno entro cui si paga (sessione 4a), che nascono senza.
+// Le case delle prove sui dati del canone (sessione 4a), che nascono senza, o senza il giorno.
 const ID_SAN_FELICE_9 = "00000000-0000-4000-8000-000000000761";
 const ID_SAN_FELICE_11 = "00000000-0000-4000-8000-000000000762";
 const ID_SAN_FELICE_13 = "00000000-0000-4000-8000-000000000763";
+const ID_SAN_FELICE_15 = "00000000-0000-4000-8000-000000000764";
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
 let sara: Operatore;
@@ -191,7 +193,7 @@ beforeAll(async () => {
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values
        ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
        ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '2027-01-18', 'societa');
-     -- La locazione con il giorno entro cui si paga: dalla sessione 4a serve per attivare la casa.
+     -- La locazione con i dati del canone: dalla sessione 4a servono per attivare la casa.
      insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
        select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where id in (${CASE_DELLA_PROVA.map((id) => `'${id}'`).join(", ")});`,
   );
@@ -482,7 +484,7 @@ describe("«Adesione attiva» al finto servizio (scelta I; PRODUCT.md §10.5)", 
   });
 });
 
-describe("senza il giorno entro cui si paga la casa non si attiva (pezzo 4, sessione 4a; decisione dell'utente del 21/12/2026)", () => {
+describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; decisioni dell'utente del 21/12/2026)", () => {
   const MANCA_IL_GIORNO = "manca il giorno entro cui si paga";
   const nellaCoda = async (casaId: string) => (await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === casaId)?.manca;
   const alBancoDiMarta = async (casaId: string) => (await schedaDiAccesso(prova.db, sara, ID_MARTA, { oggi: OGGI }))?.alBanco.find((c) => c.casaId === casaId);
@@ -492,7 +494,8 @@ describe("senza il giorno entro cui si paga la casa non si attiva (pezzo 4, sess
       `insert into casa (id, agenzia_id, via, civico, comune) values
          ('${ID_SAN_FELICE_9}', '${ID_AGENZIA}', 'Via San Felice', '9', 'Bologna'),
          ('${ID_SAN_FELICE_11}', '${ID_AGENZIA}', 'Via San Felice', '11', 'Bologna'),
-         ('${ID_SAN_FELICE_13}', '${ID_AGENZIA}', 'Via San Felice', '13', 'Bologna');
+         ('${ID_SAN_FELICE_13}', '${ID_AGENZIA}', 'Via San Felice', '13', 'Bologna'),
+         ('${ID_SAN_FELICE_15}', '${ID_AGENZIA}', 'Via San Felice', '15', 'Bologna');
        insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale)
          select id, '${ID_MARTA}', agenzia_id, '2027-01-18', 'cedolare' from casa where via = 'Via San Felice';
        insert into locazione (casa_id, agenzia_id, dal, canone, oneri) values ('${ID_SAN_FELICE_9}', '${ID_AGENZIA}', '2027-02-01', 85000, 6000)`,
@@ -510,7 +513,7 @@ describe("senza il giorno entro cui si paga la casa non si attiva (pezzo 4, sess
     expect(await attivaDal(ID_SAN_FELICE_9)).toBeNull();
     expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_SAN_FELICE_9}'`)).toBe("casa_attivata_con_firme_e_adesione");
     expect(await nellaCoda(ID_SAN_FELICE_9)).toBe(MANCA_IL_GIORNO);
-    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: false, conIlGiorno: false });
+    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: false, datiMancanti: ["giornoDiScadenza"] });
     expect((await schedaDellaCasa(prova.db, sara, ID_SAN_FELICE_9, OGGI))?.locazione?.giornoDiScadenza).toBeNull();
   });
 
@@ -530,16 +533,72 @@ describe("senza il giorno entro cui si paga la casa non si attiva (pezzo 4, sess
     expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: " 5 " }, OGGI)).toEqual({ esito: "salvata", attivata: true });
     expect(await attivaDal(ID_SAN_FELICE_9)).toBe(OGGI);
     expect((await schedaDellaCasa(prova.db, sara, ID_SAN_FELICE_9, OGGI))?.locazione?.giornoDiScadenza).toBe(5);
-    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: true, conIlGiorno: true });
+    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: true, datiMancanti: [] });
     expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_SAN_FELICE_9}'`)).toBe(1);
     expect(await conta("fatto", `tipo = 'locazione-salvata' and locazione_id = (select id from locazione where casa_id = '${ID_SAN_FELICE_9}')`)).toBe(2);
     expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: "7" }, OGGI)).toEqual({ esito: "casa-attiva" });
   });
 
-  test("una casa senza nessuna locazione non si attiva: il giorno non c'è", async () => {
+  // Scelta A dell'utente, 21/12/2026: servono tutti e quattro, perché senza il mese non si apre mai.
+  test("con tutte le firme, finché manca la decorrenza, il canone, gli oneri o il giorno la casa resta ferma, e tutti dicono quale", async () => {
+    expect(await salvaIncarico(prova.db, sara, ID_SAN_FELICE_15, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
+    expect(await firmaIncarico(prova.db, sara, ID_SAN_FELICE_15, await firma(ID_SAN_FELICE_15, { personaId: ID_MARTA }), OGGI)).toMatchObject({ attivata: false });
+    const completa = { ...LOCAZIONE, oneri: "0", giornoDiScadenza: "5" };
+    for (const [dato, inCoda] of [
+      ["decorrenza", "manca la decorrenza"],
+      ["canone", "manca il canone"],
+      ["oneri", "mancano gli oneri accessori"],
+      ["giornoDiScadenza", MANCA_IL_GIORNO],
+    ] as const) {
+      expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_15, { ...completa, [dato]: "" }, OGGI), dato).toEqual({ esito: "salvata", attivata: false });
+      expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_SAN_FELICE_15}'`), dato).toBe("casa_attivata_con_firme_e_adesione");
+      expect(await nellaCoda(ID_SAN_FELICE_15)).toBe(inCoda);
+      expect(await alBancoDiMarta(ID_SAN_FELICE_15)).toMatchObject({ attiva: false, datiMancanti: [dato] });
+      const scheda = await schedaDellaCasa(prova.db, sara, ID_SAN_FELICE_15, OGGI);
+      expect(DATI_DEL_CANONE.filter((d) => scheda?.mancanti.includes(d))).toEqual([dato]);
+    }
+    expect(await attivaDal(ID_SAN_FELICE_15)).toBeNull();
+    // «0» è un dato: gli oneri non ci sono, e il contratto lo dice.
+    expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_15, completa, OGGI)).toEqual({ esito: "salvata", attivata: true });
+    expect(await attivaDal(ID_SAN_FELICE_15)).toBe(OGGI);
+  });
+
+  test("una casa senza nessuna locazione non si attiva: mancano tutti i dati del canone", async () => {
     expect(await salvaIncarico(prova.db, sara, ID_SAN_FELICE_11, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
     expect(await firmaIncarico(prova.db, sara, ID_SAN_FELICE_11, await firma(ID_SAN_FELICE_11, { personaId: ID_MARTA }), OGGI)).toMatchObject({ attivata: false });
-    expect(await nellaCoda(ID_SAN_FELICE_11)).toBe(MANCA_IL_GIORNO);
+    expect(await nellaCoda(ID_SAN_FELICE_11)).toBe("mancano i dati del canone");
+    expect(await alBancoDiMarta(ID_SAN_FELICE_11)).toMatchObject({ datiMancanti: DATI_DEL_CANONE });
+  });
+
+  // Oggi l'app non scrive una seconda locazione né la fine della prima (pezzo 17-bis): qui sono scritte a mano, perché
+  // attivazione e scheda, che scelgono la locazione in due posti, scelgano sempre la stessa.
+  test("con due locazioni decide quella in corso quel giorno, la stessa della scheda", async () => {
+    const [DUE_AFFITTI, SENZA_INIZIO] = ["00000000-0000-4000-8000-000000000765", "00000000-0000-4000-8000-000000000766"] as const;
+    await prova.pool.query(
+      `insert into casa (id, agenzia_id, via, civico, comune) values
+         ('${DUE_AFFITTI}', '${ID_AGENZIA}', 'Via San Felice', '17', 'Bologna'), ('${SENZA_INIZIO}', '${ID_AGENZIA}', 'Via San Felice', '19', 'Bologna');
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale)
+         select id, '${ID_MARTA}', agenzia_id, '2027-01-18', 'cedolare' from casa where id in ('${DUE_AFFITTI}', '${SENZA_INIZIO}');
+       insert into locazione (casa_id, agenzia_id, dal, al, canone, oneri, giorno_di_scadenza) values
+         ('${DUE_AFFITTI}', '${ID_AGENZIA}', '2025-01-01', '${OGGI}', 85000, 6000, 5),
+         ('${DUE_AFFITTI}', '${ID_AGENZIA}', '${DOMANI}', null, 90000, null, null),
+         ('${SENZA_INIZIO}', '${ID_AGENZIA}', '2025-01-01', null, 85000, 6000, 5),
+         ('${SENZA_INIZIO}', '${ID_AGENZIA}', null, null, 90000, 0, 5)`,
+    );
+    for (const [casaId, giorno, attesi] of [
+      // L'ultimo giorno del vecchio affitto conta ancora lui, completo; dal giorno dopo il nuovo, a cui manca qualcosa.
+      [DUE_AFFITTI, OGGI, []],
+      [DUE_AFFITTI, DOMANI, ["oneri", "giornoDiScadenza"]],
+      [SENZA_INIZIO, OGGI, ["decorrenza"]],
+    ] as const) {
+      const { rows } = await prova.pool.query<{ mancano: string[] }>("select mancano_per_il_mese_della_casa($1, $2) as mancano", [casaId, giorno]);
+      expect(rows[0]?.mancano, `${casaId} ${giorno}`).toEqual(attesi);
+      const scheda = await schedaDellaCasa(prova.db, sara, casaId, giorno);
+      expect(DATI_DEL_CANONE.filter((d) => scheda?.mancanti.includes(d)), `scheda ${casaId} ${giorno}`).toEqual(attesi);
+    }
+    expect(await salvaIncarico(prova.db, sara, DUE_AFFITTI, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
+    expect(await firmaIncarico(prova.db, sara, DUE_AFFITTI, await firma(DUE_AFFITTI, { personaId: ID_MARTA }), DOMANI)).toMatchObject({ attivata: false });
+    expect(await attivaDal(DUE_AFFITTI)).toBeNull();
   });
 
   test("l'ultima firma e il giorno salvati nello stesso istante attivano la casa una volta", async () => {
@@ -552,6 +611,77 @@ describe("senza il giorno entro cui si paga la casa non si attiva (pezzo 4, sess
     expect([firmata, salvata].filter((e) => "attivata" in e && e.attivata)).toHaveLength(1);
     expect(await attivaDal(ID_SAN_FELICE_13)).toBe(OGGI);
     expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_SAN_FELICE_13}'`)).toBe(1);
+  });
+});
+
+// L'adesione è una per persona, o società, e vale per tutte le sue case: quando arriva attiva tutte quelle a cui mancava
+// solo lei, non soltanto la casa da cui si firma (difetto della sessione 3b, corretto nella 4a).
+describe("un'adesione sola attiva tutte le case già pronte di chi l'ha firmata", () => {
+  const MIRTA = "00000000-0000-4000-8000-000000000741";
+  const NADIA = "00000000-0000-4000-8000-000000000742";
+  const TULIPANI = "00000000-0000-4000-8000-000000000743";
+  const casa = (n: number) => `00000000-0000-4000-8000-00000000078${String(n)}`;
+  const [MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA, NADIA_1, NADIA_2, TULIPANI_1, TULIPANI_2] = [1, 2, 3, 4, 5, 6, 7].map(casa) as [
+    string, string, string, string, string, string, string,
+  ];
+  const attivate = (casaId: string) => conta("fatto", `tipo = 'casa-attivata' and casa_id = '${casaId}'`);
+  const incaricoDi = async (casaId: string, personaId: string, societaId = "") => {
+    const dati = societaId ? DATI_DELLA_SOCIETA(societaId) : { ...DATI_DI_MARTA, indicata: `persona:${personaId}` };
+    expect(await salvaIncarico(prova.db, sara, casaId, dati, OGGI)).toEqual({ esito: "salvato" });
+    return firma(casaId, { personaId, societaId });
+  };
+  beforeAll(async () => {
+    await prova.pool.query(
+      `insert into persona (id, agenzia_id, nome, cognome) values ('${MIRTA}', '${ID_AGENZIA}', 'Mirta', 'Galli'), ('${NADIA}', '${ID_AGENZIA}', 'Nadia', 'Riva');
+       insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
+         values ('${TULIPANI}', '${ID_AGENZIA}', 'Tulipani S.r.l.', '01234565024', 'Via Saragozza', '1', 'Bologna');
+       insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del)
+         values ('${TULIPANI}', '${ID_ANDREA}', '${ID_AGENZIA}', '2026-03-01', 'visura-camerale', '2026-03-01');
+       insert into casa (id, agenzia_id, via, civico, comune)
+         select ('00000000-0000-4000-8000-00000000078' || n)::uuid, '${ID_AGENZIA}', 'Via Saragozza', (n * 10)::text, 'Bologna' from generate_series(1, 7) n;
+       insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values
+         ('${MIRTA_1}', '${MIRTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
+         ('${MIRTA_2}', '${MIRTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
+         ('${MIRTA_SENZA_FIRMA}', '${MIRTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
+         ('${NADIA_1}', '${NADIA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
+         ('${NADIA_2}', '${NADIA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
+         ('${TULIPANI_1}', null, '${TULIPANI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
+         ('${TULIPANI_2}', null, '${TULIPANI}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+       insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
+         select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where via = 'Via Saragozza';`,
+    );
+  });
+
+  test("Mirta firma i due incarichi e poi l'adesione: si attivano tutte e due le case, e quella senza incarico resta ferma", async () => {
+    for (const id of [MIRTA_1, MIRTA_2])
+      expect(await firmaIncarico(prova.db, sara, id, await incaricoDi(id, MIRTA), OGGI)).toMatchObject({ esito: "firmato", attivata: false });
+    expect(await aderisce(MIRTA_2, MIRTA)).toMatchObject({ esito: "firmata", attivata: true });
+    expect(await Promise.all([MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA].map(attivaDal))).toEqual([OGGI, OGGI, null]);
+    expect(await Promise.all([MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA].map(attivate))).toEqual([1, 1, 0]);
+    const inCoda = (await laCoda(prova.db, sara)).attivazioni;
+    expect(inCoda.filter((a) => [MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA].includes(a.id)).map((a) => a.manca)).toEqual(["manca l'incarico di gestione"]);
+  });
+
+  test("lo stesso per una società, con il suo rappresentante di oggi", async () => {
+    for (const id of [TULIPANI_1, TULIPANI_2])
+      expect(await firmaIncarico(prova.db, sara, id, await incaricoDi(id, ID_ANDREA, TULIPANI), OGGI)).toMatchObject({ esito: "firmato", attivata: false });
+    expect(await aderisce(TULIPANI_1, ID_ANDREA, TULIPANI)).toMatchObject({ esito: "firmata", attivata: true });
+    expect(await Promise.all([TULIPANI_1, TULIPANI_2].map(attivaDal))).toEqual([OGGI, OGGI]);
+  });
+
+  test("due adesioni e un'ultima firma insieme, da due case: un'adesione sola, le due case attive una volta, nessuna resta ferma", async () => {
+    expect(await firmaIncarico(prova.db, sara, NADIA_1, await incaricoDi(NADIA_1, NADIA), OGGI)).toMatchObject({ esito: "firmato" });
+    const ultima = await incaricoDi(NADIA_2, NADIA);
+    const [una, altra, firmato] = await Promise.all([
+      aderisce(NADIA_2, NADIA),
+      aderisce(NADIA_1, NADIA),
+      firmaIncarico(prova.db, sara, NADIA_2, ultima, OGGI),
+    ]);
+    expect([una.esito, altra.esito].sort()).toEqual(["firmata", "gia-firmata"]);
+    expect(firmato.esito).toBe("firmato");
+    expect(await conta("adesione", `persona_id = '${NADIA}'`)).toBe(1);
+    expect(await Promise.all([NADIA_1, NADIA_2].map(attivaDal))).toEqual([OGGI, OGGI]);
+    expect(await Promise.all([NADIA_1, NADIA_2].map(attivate))).toEqual([1, 1]);
   });
 });
 

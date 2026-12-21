@@ -64,9 +64,9 @@ export const casa = pgTable(
   chiaveDellIndirizzo: text("chiave_dell_indirizzo")
     .notNull()
     .generatedAlwaysAs(sql`chiave_dell_indirizzo(via, civico, interno, comune)`),
-  // Il giorno da cui la casa è attiva (PRODUCT.md §10.2, punto 3: incarico e adesione della proprietaria); vuoto finché
-  // non lo è. Finché è vuoto la casa la vede solo ƎE (§10.7, «Casa non ancora attiva»). La scrive il pezzo 3, quando
-  // registra la seconda firma al banco (ARCHITECTURE.md, «Esiti della sessione 2b»).
+  // Il giorno da cui la casa è attiva (PRODUCT.md §10.2, punto 3: incarico firmato da tutti, adesione di un proprietario
+  // e dati del canone); vuoto finché non lo è. Finché è vuoto la casa la vede solo ƎE (§10.7, «Casa non ancora attiva»).
+  // La scrive attivaSeCompleta (src/lavoro/attivazione.server.ts), con l'ultima cosa che mancava.
   attivaDal: date("attiva_dal", { mode: "string" }),
   // Come il proprietario preferisce ricevere la consegna (PRODUCT.md §10.3, 11/12/2026): una preferenza della casa,
   // fuori dall'incarico, che si segna al banco con i dati dell'incarico (sessione 3a) e si cambia senza firmare di nuovo;
@@ -273,7 +273,8 @@ export const locazione = pgTable(
     canone: integer("canone"),
     oneri: integer("oneri"),
     // «Si paga entro il giorno … del mese», copiato dal contratto (decisione dell'utente del 21/12/2026; sessione 4a).
-    // Vuoto è «da inserire»: senza, la casa non si attiva (funzione casa_pronta, migrazione 0019) e nessun mese si apre.
+    // Vuoto è «da inserire»: senza, come senza decorrenza, canone o oneri, la casa non si attiva e nessun mese si apre
+    // (funzioni mancano_per_il_mese e casa_pronta, migrazione 0019).
     // Nei mesi più corti vale l'ultimo giorno: 31 vuol dire «entro la fine del mese».
     giornoDiScadenza: integer("giorno_di_scadenza"),
     registro: text("registro", { enum: ["annuale", "intera-durata"] }),
