@@ -1,6 +1,7 @@
 import { data, Link, useLoaderData } from "react-router";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { foglioDellAdesione } from "../lavoro/adesione.server.ts";
+import { foglioDellAdesioneDaInquilino } from "../lavoro/inquilino.server.ts";
 import { data as giorno } from "../lavoro/chi-e-dove.ts";
 import type { Route } from "./+types/lavoro-adesione";
 
@@ -8,7 +9,8 @@ import type { Route } from "./+types/lavoro-adesione";
 // browser, aperta in un'altra scheda da «Stampa l'adesione», separata dall'incarico. ƎE in testa, chi aderisce (per una
 // società ragione sociale, partita IVA e chi la rappresenta), il ruolo, le case di oggi, prezzo e periodo «da definire»
 // (PRODUCT.md §11) e la riga della firma. Al posto del testo «Testo in attesa del parere legale». Nessun PDF conservato:
-// il foglio vero è quello firmato. «?per=» è la società che la persona rappresenta oggi.
+// il foglio vero è quello firmato. «?per=» è la società che la persona rappresenta oggi. Con «?ruolo=inquilino»
+// (sessione 3c, proposta 3) l'adesione da inquilino: gratuita, con le case in affitto di oggi.
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
@@ -19,7 +21,31 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso } = await lavoro(request);
-  const per = new URL(request.url).searchParams.get("per") ?? "";
+  const q = new URL(request.url).searchParams;
+  if (q.get("ruolo") === "inquilino") {
+    const foglio = await foglioDellAdesioneDaInquilino(accesso.db, chi, params.persona, oggiARoma());
+    if (foglio.esito === "non-trovata") nonTrovata();
+    if (foglio.esito !== "foglio")
+      return data(
+        { esito: "non-si-stampa" as const, personaId: params.persona, perche: "L'adesione da inquilino la firma chi è in affitto oggi in una casa gestita da ƎE." },
+        { headers: NIENTE_CACHE },
+      );
+    return data(
+      {
+        esito: "foglio" as const,
+        agenzia: foglio.agenzia,
+        intestata: foglio.intestata,
+        firmaDi: foglio.intestata,
+        // Senza la forma scelta, un testo senza genere (scelta Q).
+        ruolo: foglio.forma === "femminile" ? "Inquilina" : foglio.forma === "maschile" ? "Inquilino" : "In affitto",
+        case: foglio.case,
+        prezzo: "gratuita",
+        firmataIl: foglio.firmataIl ? giorno(foglio.firmataIl) : null,
+      },
+      { headers: NIENTE_CACHE },
+    );
+  }
+  const per = q.get("per") ?? "";
   const foglio = await foglioDellAdesione(accesso.db, chi, params.persona, per, oggiARoma());
   if (foglio.esito === "non-trovata") nonTrovata();
   if (foglio.esito !== "foglio")
@@ -43,6 +69,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       // La società è «la proprietà»; per una persona la forma scelta, altrimenti un testo senza genere (scelta Q).
       ruolo: foglio.forma === "femminile" ? "Proprietaria" : foglio.forma === "maschile" ? "Proprietario" : "Proprietà",
       case: foglio.case,
+      prezzo: "da definire",
       firmataIl: foglio.firmataIl ? giorno(foglio.firmataIl) : null,
     },
     { headers: NIENTE_CACHE },
@@ -66,7 +93,7 @@ export default function FoglioDellAdesione() {
     { etichetta: "Aderisce", valore: pagina.intestata },
     { etichetta: "Ruolo", valore: pagina.ruolo },
     { etichetta: pagina.case.length === 1 ? "La casa di oggi" : "Le case di oggi", valore: pagina.case.join("; ") },
-    { etichetta: "Prezzo", valore: "da definire" },
+    { etichetta: "Prezzo", valore: pagina.prezzo },
     { etichetta: "Periodo", valore: "da definire" },
   ];
   return (

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { avvisa, emailVera, type Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, oggiARoma, VOCE_DELLA_SOCIETA } from "../guardiano/guardiano.server.ts";
@@ -112,8 +112,8 @@ export async function firmaAdesione(
 // «Adesione attiva» (PRODUCT.md §10.5; scelta I): il fatto, il mese e la casa, senza importi, a chi ha firmato, se ha
 // l'account con un recapito verificato; altrimenti parte con l'account (sessione 3c). Testo provvisorio dell'agente, da
 // rivedere con gli altri testi dei messaggi (docs/PIANO.md, pezzo 13). Per una società va al suo rappresentante.
-const mese = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", month: "long", year: "numeric" });
-const meseDi = (giorno: string) => mese.format(new Date(`${giorno}T12:00:00Z`));
+const formatoDelMese = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", month: "long", year: "numeric" });
+export const meseDi = (giorno: string) => formatoDelMese.format(new Date(`${giorno}T12:00:00Z`));
 
 export function avvisoDellAdesione(a: { casa: string; agenzia: string; mese: string; ragioneSociale: string | null }) {
   const di = a.ragioneSociale ? `l'adesione di ${a.ragioneSociale}` : "la tua adesione";
@@ -126,7 +126,7 @@ export function avvisoDellAdesione(a: { casa: string; agenzia: string; mese: str
   };
 }
 
-async function avvisaDellAdesione(db: Database, personaId: string, testo: { oggetto: string; email: string; sms: string }): Promise<Avviso> {
+export async function avvisaDellAdesione(db: Database, personaId: string, testo: { oggetto: string; email: string; sms: string }): Promise<Avviso> {
   const { rows } = await db.execute<{ email: string | null; cellulare: string | null }>(sql`
     select case when email_verificata then email end as email, case when cellulare_verificato then cellulare end as cellulare
     from account where persona_id = ${personaId} and tipo = 'cliente'`);
@@ -138,6 +138,13 @@ async function avvisaDellAdesione(db: Database, personaId: string, testo: { ogge
   if (!partito) return "non-partito";
   return email ? "email" : "sms";
 }
+
+// Un'adesione della persona, in qualunque ruolo, o della società che rappresenta oggi: senza, l'account non nasce
+// (PRODUCT.md §10.2 e §12, 21/12/2026; sessione 3c). Le adesioni non si cancellano (migrazione 0017).
+export const conAdesioneInSql = (persona: SQL, oggi: string) => sql`(
+  exists (select 1 from adesione ad where ad.persona_id = ${persona})
+  or exists (select 1 from rappresentante r join adesione ad on ad.societa_id = r.societa_id
+    where r.persona_id = ${persona} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)))`;
 
 // --- «Informativa consegnata» (scelta G): una volta per persona, con il giorno; la seconda volta non scrive niente.
 export async function consegnaInformativa(

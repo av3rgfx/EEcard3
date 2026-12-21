@@ -1,8 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { database, PIVA_DELLA_GLICINI, saraEntra, schermata, senzaErroriDiAccessibilita, togliLaGlicini, VIA_DEI_GLICINI } from "./aiuto.ts";
+import {
+  chiediIlCodice,
+  database,
+  PIVA_DELLA_GLICINI,
+  saraEntra,
+  schermata,
+  senzaErroriDiAccessibilita,
+  togliLaGlicini,
+  ultimoCodice,
+  ultimoMessaggio,
+  VIA_DEI_GLICINI,
+} from "./aiuto.ts";
 
 // Storia 2 del pezzo 3 in docs/storie-di-prova.md, «Andrea Conti firma per la Glicini Immobiliare», passi 1–3 (sessione
-// 3a), 4, l'informativa del 5 e 7 (sessione 3b; l'account del passo 5 e il passo 6 arrivano con la 3c), nel browser, sull'app costruita (build-prova). L'orologio è quello vero: venerdì 22 gennaio 2027 diventa oggi, la
+// 3a), 4, l'informativa del 5 e 7 (sessione 3b), l'account del 5 e il 6 (sessione 3c), nel browser, sull'app costruita
+// (build-prova). L'orologio è quello vero: venerdì 22 gennaio 2027 diventa oggi, la
 // rappresentanza di Andrea dal 15 gennaio diventa sei giorni fa e la visura del 18 tre giorni fa; Giulia Neri la
 // rappresentava fino al giorno prima. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via dei Glicini 8,
 // non ancora attiva, della Glicini Immobiliare S.r.l.; inquilino Davide Russo, locazione dal 1° febbraio 2027 a 800 €.
@@ -18,6 +30,7 @@ const PERSONE = [
 ] as const;
 const [GIULIA, ANDREA, DAVIDE] = PERSONE;
 const LA_CASA = `${VIA_DEI_GLICINI} 8`;
+const EMAIL_DI_ANDREA = "andrea.conti@esempio.it";
 
 // Le date, da oggi a Roma.
 const OGGI = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
@@ -69,7 +82,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
   test.beforeAll(preparaLaGlicini);
   test.afterAll(togliLaGlicini);
 
-  test("passi 1–4 e 7: «Al banco» del rappresentante, incarico e adesione della società, e la casa si attiva", async ({
+  test("passi 1–7: «Al banco» del rappresentante, incarico e adesione della società, la casa si attiva, l'account di Andrea", async ({
     browser,
   }) => {
     const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
@@ -97,7 +110,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
       daChiudere.getByRole("heading", { level: 3, name: `Per ${SOCIETA} · firmi come rappresentante, controllato su visura camerale del ${breve(VISURA)}` }),
     ).toBeVisible();
     await expect(daChiudere.getByText(`Adesso: 1. Incarico di gestione per ${LA_CASA}`)).toBeVisible();
-    await expect(daChiudere.getByText("0 di 3 fatte")).toBeVisible();
+    await expect(daChiudere.getByText("0 di 4 fatte")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s2-2-da-chiudere");
 
@@ -171,13 +184,57 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s2-4-attiva");
 
-    // 5, solo l'informativa: Sara la consegna ad Andrea (l'account arriva con la 3c).
+    // 5. Sara consegna ad Andrea l'informativa.
     await daChiudere.getByRole("button", { name: "Informativa consegnata" }).click();
     await expect(sara.getByText("Andrea Conti ha ricevuto l'informativa.")).toBeVisible();
     await expect(daChiudere.getByText(`Consegnata il ${breve(OGGI)}, al banco`)).toBeVisible();
-    await expect(daChiudere.getByText(`Qui è tutto fatto. ${LA_CASA} è attiva da oggi.`)).toBeVisible();
-    await expect(daChiudere.getByText("3 di 3 fatte · la casa è attiva da oggi")).toBeVisible();
+    await expect(daChiudere.getByText("3 di 4 fatte · la casa è attiva da oggi")).toBeVisible();
+    await expect(daChiudere.getByText("Adesso: 4. Accesso")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+
+    // «Crea l'account»: spunta la sua carta d'identità e scrive andrea.conti@esempio.it; Andrea legge il codice arrivato
+    // per email e Sara lo scrive. All'email arriva «Adesione attiva».
+    await daChiudere.getByRole("link", { name: "Crea l'account" }).click();
+    const crea = sara.getByRole("dialog", { name: "Crea l'account di Andrea Conti" });
+    await crea.getByLabel("Ho controllato il documento d'identità di Andrea Conti").check();
+    await crea.getByLabel("Email o cellulare").fill(EMAIL_DI_ANDREA);
+    await crea.getByRole("button", { name: "Manda il codice" }).click();
+    await expect(crea.getByText(`Il codice è partito verso ${EMAIL_DI_ANDREA}.`, { exact: false })).toBeVisible();
+    const posta = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+    // Prima un codice sbagliato: l'account non nasce e restano 2 tentativi.
+    const codice = await ultimoCodice(posta, EMAIL_DI_ANDREA, "codice-account");
+    await crea.getByLabel("Codice di 6 cifre").fill(codice === "000000" ? "111111" : "000000");
+    await crea.getByRole("button", { name: "Crea l'account" }).click();
+    await expect(crea.getByText("Il codice non corrisponde. Restano 2 tentativi.")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s2-5-codice-sbagliato");
+    await crea.getByLabel("Codice di 6 cifre").fill(codice);
+    await crea.getByRole("button", { name: "Crea l'account" }).click();
+    await expect(sara.getByText(`Account creato: Andrea entra con un codice all'email ${EMAIL_DI_ANDREA}. È partita l'email «Adesione attiva».`)).toBeVisible();
+    await expect(daChiudere.getByText(`Qui è tutto fatto. ${LA_CASA} è attiva da oggi.`)).toBeVisible();
+    await expect(daChiudere.getByText("4 di 4 fatte · la casa è attiva da oggi")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s2-5-account-creato");
+    expect(await ultimoMessaggio(posta, EMAIL_DI_ANDREA, "adesione-attiva")).toContain(
+      `l'adesione di ${SOCIETA} a ƎE è attiva, per ${LA_CASA}, Bologna.`,
+    );
+
+    // 6. Andrea entra con il codice: vede Via dei Glicini 8 «per Glicini Immobiliare S.r.l.» e i dati della società.
+    const telefono = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+    await telefono.goto("/entra");
+    await chiediIlCodice(telefono, EMAIL_DI_ANDREA);
+    await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, EMAIL_DI_ANDREA));
+    await telefono.getByRole("button", { name: "Entra" }).click();
+    await expect(telefono).toHaveURL(/\/casa$/);
+    await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
+    const sue = telefono.getByRole("region", { name: "Le tue case" });
+    await expect(sue.getByRole("link")).toHaveCount(1);
+    await expect(sue.getByRole("link")).toContainText(`per ${SOCIETA}`);
+    const datiDellaGlicini = telefono.getByRole("region", { name: SOCIETA });
+    await expect(datiDellaGlicini.getByText("La rappresenti tu: vedi i suoi dati.")).toBeVisible();
+    await expect(datiDellaGlicini.getByRole("definition").first()).toHaveText(PIVA_DELLA_GLICINI);
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p3-s2-6-andrea-la-vede");
 
     // La scheda dice «Attiva»; in «Modifiche» di Andrea l'informativa.
     await sara.goto(`/lavoro/case/${ID_CASA}`);

@@ -7,6 +7,8 @@ import {
   agenzia,
   cambioDiRecapito,
   casa,
+  creazioneDiAccount,
+  doveSiPaga,
   fatto,
   firmaDellIncarico,
   incarico,
@@ -57,6 +59,9 @@ export type DatiGrandi = {
   // Dalla sessione 3b: le adesioni e le informative di chi ha aderito al banco.
   adesioni: Riga<typeof adesione>[];
   informative: Riga<typeof informativa>[];
+  // Dalla sessione 3c: «Dove si paga» consegnato agli inquilini delle case attive, e i «Crea l'account» rimasti a metà.
+  doveSiPaga: Riga<typeof doveSiPaga>[];
+  creazioni: Riga<typeof creazioneDiAccount>[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -134,6 +139,8 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     firme: [],
     adesioni: [],
     informative: [],
+    doveSiPaga: [],
+    creazioni: [],
   };
   const agenziaId = dati.agenzia.id;
   const nuovaPersona = () => {
@@ -321,6 +328,8 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   aggiungiIRappresentanti(dati, c, { oggi, dalBanco, dalGiorno });
   aggiungiGliIncarichi(dati, c, { oggi, dalBanco });
   aggiungiLeAdesioni(dati, c);
+  aggiungiDoveSiPaga(dati, c);
+  aggiungiLeCreazioniDiAccount(dati, c);
   return dati;
 }
 
@@ -357,6 +366,69 @@ function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
   const tolte = new Set(dati.firme.filter((f) => pronte.has(f.incaricoId)).map((f) => f.id));
   dati.firme = dati.firme.filter((f) => !tolte.has(f.id));
   dati.fatti = dati.fatti.filter((f) => !f.firmaId || !tolte.has(f.firmaId));
+}
+
+// Sessione 3c (scelta dell'agente P del pezzo 3, estesa all'inquilino), in fondo perché i dati di prima restino quelli
+// del seme. Ogni inquilino di oggi di una casa attiva ha ricevuto «Dove si paga» al banco, con il fatto nel quaderno: il
+// giorno dell'attivazione, o il primo giorno del suo affitto se è arrivato dopo, purché l'incarico in vigore sia firmato
+// da tutti i proprietari di quel giorno (come vuole il database). Chi resta senza (un proprietario arrivato dopo
+// l'attivazione, che non ha firmato, o una società proprietaria) ha la carta dell'inquilino nella sua pagina, come
+// nell'app. Le società inquiline non sono nel pezzo 3.
+function aggiungiDoveSiPaga(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
+  const agenziaId = dati.agenzia.id;
+  const alle10 = (testo: string) => new Date(giorno(testo) * GIORNO + 9 * 3_600_000);
+  const attive = new Map(dati.case.filter((k) => k.attivaDal).map((k) => [k.id, k.attivaDal ?? ""]));
+  const incarichi = new Map(dati.incarichi.map((i) => [i.casaId, i]));
+  const firmate = new Set(dati.firme.map((f) => `${f.incaricoId}/${f.perPersonaId ?? f.perSocietaId ?? ""}`));
+  const proprietari = Map.groupBy([...dati.proprieta, ...dati.proprietaDelleSocieta], (p) => p.casaId);
+  const casaDellaLocazione = new Map(dati.locazioni.map((l) => [l.id, l.casaId]));
+  for (const x of dati.inquilini) {
+    if (x.al !== null && x.al < OGGI) continue;
+    const casaId = casaDellaLocazione.get(x.locazioneId) ?? "";
+    const attivaDal = attive.get(casaId);
+    const i = incarichi.get(casaId);
+    if (!attivaDal || !i || !x.personaId) continue;
+    const quel = x.dal > attivaDal ? x.dal : attivaDal;
+    if (quel > OGGI) continue;
+    // Come il database (incarico_firmato_da_tutti): ogni proprietario non ancora uscito quel giorno, anche se arriva dopo.
+    const diQuelGiorno = (proprietari.get(casaId) ?? []).filter((p) => p.al === null || p.al >= quel);
+    if (diQuelGiorno.length === 0 || !diQuelGiorno.every((p) => firmate.has(`${i.id}/${p.personaId ?? p.societaId ?? ""}`))) continue;
+    const daLavoroId = c.uno(dati.operatori).id;
+    dati.doveSiPaga.push({ id: c.id(), inquilinoId: x.id, incaricoId: i.id, agenziaId, giorno: quel, daLavoroId });
+    dati.fatti.push({
+      id: c.id(),
+      voce: "contratto",
+      tipo: "dove-si-paga-consegnato",
+      locazioneId: x.locazioneId,
+      personaId: x.personaId,
+      fonte: "banco",
+      daLavoroId,
+      il: alle10(quel),
+    });
+  }
+}
+
+// Sessione 3c, in fondo perché i dati di prima restino quelli del seme. Le persone aggiunte al banco che non hanno
+// ancora l'account, ciascuna con un «Crea l'account» rimasto a metà e scaduto (il codice è partito, la persona non l'ha
+// letto): la pagina della persona li cerca sempre, e con poche righe PostgreSQL leggerebbe la tabella intera invece di
+// cercarli con il loro indice, come farà quando saranno tanti (come i cambi di recapito della sessione 2c).
+const SENZA_ACCOUNT = 500;
+function aggiungiLeCreazioniDiAccount(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
+  const ieri = new Date((giorno(OGGI) - 1) * GIORNO + 9 * 3_600_000);
+  for (let n = 0; n < SENZA_ACCOUNT; n += 1) {
+    const persona = { id: c.id(), agenziaId: dati.agenzia.id, nome: c.uno(NOMI), cognome: c.uno(COGNOMI) };
+    dati.persone.push(persona);
+    dati.creazioni.push({
+      id: c.id(),
+      personaId: persona.id,
+      agenziaId: persona.agenziaId,
+      canale: "cellulare",
+      nuovo: `+393${String(c.intero(20, 99))}555${String(n).padStart(4, "0")}`,
+      impronta: c.id(),
+      scadeIl: ieri,
+      daLavoroId: c.uno(dati.operatori).id,
+    });
+  }
 }
 
 // Sessione 3a (scelta dell'agente P del pezzo 3), in fondo perché i dati di prima restino quelli del seme. Ogni casa
@@ -560,6 +632,9 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // Dopo proprietari e rappresentanti: il database controlla chi aderisce (sessione 3b).
     await aBlocchi(dati.adesioni, (b) => tx.insert(adesione).values(b));
     await aBlocchi(dati.informative, (b) => tx.insert(informativa).values(b));
+    // Dopo incarichi, firme e inquilini: il database controlla l'incarico firmato da tutti (sessione 3c).
+    await aBlocchi(dati.doveSiPaga, (b) => tx.insert(doveSiPaga).values(b));
+    await aBlocchi(dati.creazioni, (b) => tx.insert(creazioneDiAccount).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
   });

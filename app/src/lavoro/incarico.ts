@@ -143,6 +143,15 @@ export function cosaMancaPerAttivare(firmatari: readonly Firmatario[]): string {
   return "manca l'adesione della proprietà";
 }
 
+// Cosa manca all'incarico perché «Dove si paga» si stampi (sessione 3c; proposta 3 del pezzo 3): la versione in vigore
+// firmata da tutti i proprietari di oggi, senza guardare l'adesione. Null se non manca niente.
+export function cosaMancaAllIncarico(stato: Pick<StatoDellIncarico, "versione" | "firmatari" | "mancano">): string | null {
+  const mancano = chiNonHaFirmato(stato);
+  if (stato.versione === null || stato.mancano.length > 0 || stato.firmatari.length === 0 || mancano.length === stato.firmatari.length)
+    return "manca l'incarico di gestione";
+  return mancano.length > 0 ? `manca la firma di ${inElenco(mancano)}` : null;
+}
+
 // I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare.
 export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario[]): { etichetta: string; valore: string }[] {
   const indicata = d.indicata ? firmatari.find((f) => f.tipo === d.indicata?.tipo && idDelFirmatario(f) === d.indicata.id) : undefined;

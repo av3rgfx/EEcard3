@@ -1,5 +1,58 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3c)
+Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, decisa: Chiara vede la sua casa dal primo giorno dell'affitto (sotto, «Deciso»). **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144), senza unione automatica perché tocca l'accesso già finito, è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
+
+*Ambiente:*
+- la proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), è nel ramo principale; il ramo della sessione parte da lì;
+- librerie di `app/` presenti, nessun `npm ci`; Node 22.23.5 (solo l'avviso sulla versione);
+- `npm run ambiente -- --senza-app` parte, con i dati grandi;
+- **Dependabot:** la sessione è di lunedì 21/12, non dopo il 28/12: il controllo non era ancora dovuto. Va fatto nella prima sessione dopo lunedì 28/12.
+
+*Costruito* (regole nel database e sul server, testi in DESIGN.md):
+- in **«Da chiudere»** la cosa **«4. Accesso»** è sempre numerata, con **«Crea l'account»**: documento d'identità controllato, email o cellulare, codice al recapito nuovo che la persona legge a Sara, come il cambio della 1.4d. L'account nasce solo con il codice giusto, solo per una persona dell'agenzia e **solo con un'adesione**, la sua o quella della società che rappresenta oggi; mai due per la stessa persona o lo stesso recapito. Poi la persona entra con il codice dalla pagina d'accesso, che non cambia;
+- **«Adesione attiva»** parte quando nasce l'account, una volta sola, per le adesioni firmate prima: le sue e quelle della società che rappresenta oggi, con le case di oggi;
+- il fatto **«Account creato»** nel quaderno, in «Modifiche» e in «Registrato oggi»;
+- **l'inquilino al banco:** la carta «Da chiudere con … per …» dell'inquilino, con «Dove si paga» da stampare e consegnare (solo con l'incarico in vigore firmato da tutti), l'informativa, l'**adesione gratuita se la vuole** con il suo foglio, e l'accesso. La casa si attiva senza l'inquilino e resta attiva se non aderisce; senza adesione nessun account;
+- il **foglio «Dove si paga»** da stampare, con l'indirizzo di ƎE e una riga vuota per il conto dei bonifici, che non è un dato di Connetto;
+- nei dati dell'ambiente l'indirizzo di ƎE e «Dove si paga» consegnato a Luca e Anna; nei **dati grandi** le consegne di «Dove si paga» e 500 persone con un «Crea l'account» scaduto.
+
+*Prove scritte prima e viste rosse:*
+- `tests/account-al-banco.test.ts`, prima **15 prove**: con le funzioni nuove ridotte alle sole firme ne fallivano 14; la quindicesima, una persona di un'altra agenzia, passava già, perché le funzioni ridotte rispondevano «non trovata». Fra queste: «Dove si paga» prima dell'incarico firmato e con una firma che manca; senza adesione il codice non parte; il codice sbagliato, 3 tentativi; l'account con il codice giusto e «Adesione attiva» una volta sola; Elena e Franco con lo stesso numero, un account solo; Davide che non aderisce, con la Glicini attiva e nessun account; Andrea per la Glicini, con l'email;
+- le **2 prove della revisione**, viste rosse prima della correzione (ora **18 prove**): Giulia, ex rappresentante della Mascarella, non riceve le case della società; Ugo, con l'affitto finito, ha l'account senza «Adesione attiva, per .»;
+- la **prova delle sette persone**, rossa senza le righe della pagina nuova; con loro, «Crea l'account», «Dove si paga» e l'adesione da inquilino rifiutati a chi non è dell'agenzia. La prova dei tetti, rossa per la pagina nuova senza tetto;
+- **nel browser:** la storia 1, passi 8–9, e la storia 2 con l'account di Andrea (`app/e2e/pezzo-3-storia-*.spec.ts`). Viste rosse sul codice del ramo principale, in una copia a parte: la storia 1 alla prima riga nuova («0 di 4 fatte · in affitto»), la storia 2 al nuovo «0 di 4 fatte».
+
+*Controlli finali:* tipi e regole di scrittura puliti; **721 prove** verdi; costruzione; **velocità 25 su 25**; **59 prove nel browser** su 59, e le due storie di nuovo dopo le ultime correzioni del server.
+
+*Velocità* (dettagli in ARCHITECTURE.md):
+- le due pagine nuove hanno il loro tetto, **5 richieste**: «Dove si paga» **13 ms** di riferimento (misurata 13–17 ms) e il foglio dell'adesione da inquilino **10 ms** (10–14 ms);
+- **nessun tetto esistente cambiato**, nessuna richiesta in più nelle pagine che c'erano;
+- la **pagina della persona** costa circa 2–3 ms in più (23,5–32,1 ms contro 20–27 del ramo principale; limite 33): è **vicina al limite**. La **coda** resta rumorosa vicino al suo limite di 30 (21,6–31 ms; il ramo principale 25–32 con gli stessi dati): un giro del ramo è finito a 31,0, gli ultimi tre sono verdi.
+
+*Revisione di sicurezza* (`sentry-security-review`, con la regola «utente entrato, ma di un'altra casa»): nessun difetto critico o alto. Corretto con una prova vista rossa un **medio**, di riservatezza: «Adesione attiva» con l'account mandava a un'ex rappresentante le case di oggi della società che non rappresenta più.
+
+*Revisione OCR* (delegata, 21 file, 20 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo): nessun difetto critico o alto. Corretto con una prova vista rossa un **basso**: un'adesione senza case di oggi mandava «Adesione attiva, per .».
+
+*Deciso* (21/12/2026, scelta dell'utente sulla raccomandazione, PRODUCT.md §12): **l'inquilino vede la casa dal primo giorno dell'affitto, anche con l'account creato prima.** La storia 1, passo 9, diceva che venerdì 29 gennaio Chiara entra e vede la casa, ma il suo affitto parte il 1° febbraio, e le regole di chi vede che cosa (PRODUCT.md §10.7) mostrano una casa all'inquilino solo da quel giorno. Le regole restano; la storia è corretta in docs/storie-di-prova.md: fino al 31 gennaio Chiara legge «Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.», dal 1° febbraio vede la casa. La prova nel browser fa già così: controlla la scritta, poi sposta l'affitto a oggi e controlla la casa senza l'incarico.
+
+*Punti aperti:*
+- un **comproprietario coperto dall'adesione di un altro** non ha un'adesione sua: la carta resta su «Adesso: 4. Accesso» con «Senza adesione niente account». Da decidere se gli basta firmare la sua;
+- l'**adesione da inquilino dopo** che la carta dell'inquilino è sparita non ha un posto; la **società inquilina** non è coperta; il **conto dei bonifici** non è in Connetto;
+- gli **inquilini che c'erano prima della 3c** hanno la carta finché «Dove si paga» non è consegnato (nei dati grandi circa la metà);
+- nel foglio dell'adesione da inquilino l'etichetta «La casa di oggi» vale anche per un affitto che comincia dopo; «vale 10 minuti» è scritto nel testo, come nel cambio;
+- **«Adesione attiva» a un account fermato** e i **tre punti della 3a**: non servono alle storie della 3c, restano dove sono; le domande per il collaboratore di ƎE (PRODUCT.md §10.10).
+
+*Proposta:* [#144](https://github.com/av3rgfx/EEcard3/pull/144), **senza unione automatica**: tocca l'accesso già finito (PIANO.md, riga del pezzo 3: la unisce l'utente). **Unita il 21/12/2026** dall'agente su richiesta dell'utente, dopo i controlli di GitHub verdi. **Da guardare prima di unirla:**
+1. `app/src/accesso/account-al-banco.server.ts`: l'account nasce solo con il codice giusto, solo per una persona dell'agenzia e con un'adesione; due account per lo stesso recapito li ferma il database; la pagina d'accesso e la libreria non cambiano;
+2. a chi va «Adesione attiva» quando nasce l'account: solo le adesioni sue o della società che rappresenta oggi, solo con case di oggi;
+3. la migrazione `0018_account_al_banco`: due tabelle nuove, l'indirizzo dell'agenzia, i vincoli del quaderno riscritti per i due fatti nuovi, il controllo di «Dove si paga» nel database;
+4. la velocità: due tetti nuovi; nessun tetto esistente alzato, ma la pagina della persona e la coda sono vicine al limite;
+5. la storia 1 nel browser, che dopo «Oggi nessuna casa…» sposta l'affitto di Chiara a oggi, come nella storia corretta (sopra, «Deciso»);
+6. le righe nuove della prova delle sette persone e i controlli di GitHub verdi.
+
+*Prossimo passo:* la **sessione 3d**, fine del pezzo 3 e resoconto (messaggio in START_HERE.md): la proposta della 3c è già nel ramo principale.
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3b)
 Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma di adesione e informativa nel database, l'attivazione e le altre scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3b»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3b». Nessuna domanda all'utente: le scelte erano tutte nel ticket. I tre punti aperti della 3a non servono alle storie della 3b: restano dove sono. **A che pezzo siamo:** pezzo 3, **3b fatta**. La proposta [#143](https://github.com/av3rgfx/EEcard3/pull/143) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3c** (messaggio in START_HERE.md).
 

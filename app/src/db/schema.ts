@@ -42,6 +42,9 @@ const agenziaDelRapporto = () => uuid("agenzia_id").notNull();
 export const agenzia = pgTable("agenzia", {
   id: id(),
   nome: text("nome").notNull(),
+  // L'indirizzo dell'agenzia, per «Dove si paga» quando l'inquilino paga in agenzia (sessione 3c): «Via
+  // dell'Indipendenza 21, Bologna». Vuoto, il foglio dice solo «in agenzia».
+  indirizzo: text("indirizzo"),
   creataIl: creatoIl("creata_il"),
 });
 
@@ -558,6 +561,38 @@ export const informativa = pgTable(
   ],
 );
 
+// «Dove si paga» consegnato all'inquilino al banco (PRODUCT.md §10.2, punto 2; proposta 3 e scelta B del pezzo 3;
+// sessione 3c): la comunicazione scritta, da ƎE per conto della proprietà, di dove si paga il canone, presa dalla
+// versione dell'incarico in vigore, firmata da tutti i proprietari. Una per inquilino e per versione: con un incarico
+// nuovo (pezzo 17-bis) si consegna di nuovo. Il database controlla la versione e le firme alla scrittura (trigger
+// dove_si_paga_valido, migrazione 0018) e non la lascia cambiare né cancellare.
+export const doveSiPaga = pgTable(
+  "dove_si_paga",
+  {
+    id: id(),
+    inquilinoId: uuid("inquilino_id")
+      .notNull()
+      .references(() => inquilino.id),
+    incaricoId: uuid("incarico_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    foreignKey({
+      name: "dove_si_paga_incarico_della_stessa_agenzia",
+      columns: [t.incaricoId, t.agenziaId],
+      foreignColumns: [incarico.id, incarico.agenziaId],
+    }),
+    uniqueIndex("dove_si_paga_uno_per_inquilino_e_versione").on(t.inquilinoId, t.incaricoId),
+    index("dove_si_paga_incarico_id_indice").on(t.incaricoId, t.agenziaId),
+    indice("dove_si_paga", t.daLavoroId),
+  ],
+);
+
 // --- Accesso (ARCHITECTURE.md, «Accesso»). Le quattro tabelle che chiede Better Auth, con i nomi nostri
 // (src/accesso/auth.server.ts le collega alla libreria).
 
@@ -790,6 +825,8 @@ export const TIPI_DEI_FATTI = [
   "adesione-firmata",
   "informativa-consegnata",
   "casa-attivata",
+  "account-creato",
+  "dove-si-paga-consegnato",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -843,14 +880,14 @@ export const fatto = pgTable(
       "fatto_voce_e_tipo",
       sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato')
         and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata') and (
-        (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
+        (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
             and ((${t.tipo} in ('casa-creata', 'casa-attivata') and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} in ('proprietario-aggiunto', 'incarico-firmato') and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
-              or (${t.tipo} = 'inquilino-aggiunto' and (${t.personaId} is null) <> (${t.societaId} is null))))
+              or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
             and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null
@@ -873,7 +910,8 @@ export const fatto = pgTable(
         or (${t.tipo} = 'riaperto' and ${t.motivo} is not null and ${t.canale} is null)
         or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)
         or (${t.tipo} = 'nome-cambiato' and ${t.prima} is not null and ${t.dopo} is not null and ${t.motivo} is null and ${t.canale} is null)
-        or (${t.tipo} = 'forma-cambiata' and ${t.prima} is distinct from ${t.dopo} and ${t.motivo} is null and ${t.canale} is null)`,
+        or (${t.tipo} = 'forma-cambiata' and ${t.prima} is distinct from ${t.dopo} and ${t.motivo} is null and ${t.canale} is null)
+        or (${t.tipo} = 'account-creato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.prima} is null and ${t.motivo} is null)`,
     ),
     check(
       "fatto_della_casa_senza_dettagli",
@@ -916,6 +954,38 @@ export const cambioDiRecapito = pgTable(
   (t) => [
     uniqueIndex("cambio_di_recapito_account_canale_unico").on(t.accountId, t.canale),
     indice("cambio_di_recapito", t.daLavoroId),
+  ],
+);
+
+// «Crea l'account» in corso al banco (scelta dell'agente H del pezzo 3; sessione 3c): come il cambio di recapito, il
+// codice è partito verso l'email o il cellulare scritti e aspetta che la persona lo legga all'operatore. Una per persona:
+// un codice nuovo sostituisce quello prima. Si salva solo l'impronta del codice; la riga sparisce quando l'account nasce.
+export const creazioneDiAccount = pgTable(
+  "creazione_di_account",
+  {
+    id: id(),
+    personaId: uuid("persona_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    canale: text("canale", { enum: ["email", "cellulare"] }).notNull(),
+    nuovo: text("nuovo").notNull(),
+    impronta: text("impronta").notNull(),
+    scadeIl: timestamp("scade_il", { withTimezone: true }).notNull(),
+    tentativi: integer("tentativi").notNull().default(0),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [
+    foreignKey({
+      name: "creazione_di_account_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    uniqueIndex("creazione_di_account_una_per_persona").on(t.personaId),
+    index("creazione_di_account_persona_id_indice").on(t.personaId, t.agenziaId),
+    indice("creazione_di_account", t.daLavoroId),
+    check("creazione_di_account_canale", sql`${t.canale} in ('email', 'cellulare')`),
   ],
 );
 

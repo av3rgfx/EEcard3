@@ -127,6 +127,13 @@
       "when": 1797858675715,
       "tag": "0017_adesione",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797866645643,
+      "tag": "0018_account_al_banco",
+      "breakpoints": true
     }
   ]
 }

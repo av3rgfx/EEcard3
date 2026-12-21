@@ -11,6 +11,7 @@ import {
   useNavigate,
   useNavigation,
 } from "react-router";
+import { creaLAccount, mandaCodiceDellAccount, type EsitoDelCodiceDellAccount, type EsitoDellAccount } from "../accesso/account-al-banco.server.ts";
 import type { Canale, EsitoCodiceDelCambio, EsitoConfermaDelCambio } from "../accesso/banco.server.ts";
 import { confermaCambio, fermaLAccesso, mandaCodiceDelCambio, riapriLAccesso, schedaDiAccesso } from "../accesso/banco.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI, type Motivo } from "../accesso/motivi.ts";
@@ -30,11 +31,20 @@ import {
 } from "../componenti.tsx";
 import { cosaVedeLaPersona, frasiDiCosaVede } from "../guardiano/cosa-vede.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { DaChiudere, type CampiDellaFirma, type CasaAlBanco, type RispostaDellIncarico } from "../lavoro/al-banco.tsx";
+import {
+  DaChiudere,
+  DaChiudereDaInquilino,
+  type CampiDellaFirma,
+  type CasaAlBanco,
+  type CasaDellInquilinoAlBanco,
+  type PersonaAlBanco,
+  type RispostaDellIncarico,
+} from "../lavoro/al-banco.tsx";
 import { data as giorno, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from "../lavoro/chi-e-dove.ts";
 import { consegnaInformativa, firmaAdesione, type Avviso } from "../lavoro/adesione.server.ts";
-import { chiNonHaFirmato, cosaMancaPerAttivare, inElenco } from "../lavoro/incarico.ts";
+import { chiNonHaFirmato, cosaMancaAllIncarico, cosaMancaPerAttivare, DOVE_PAGA_IN_PAROLE, inElenco } from "../lavoro/incarico.ts";
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
+import { consegnaDoveSiPaga, firmaAdesioneDaInquilino } from "../lavoro/inquilino.server.ts";
 import { Icona } from "../lavoro/icone.tsx";
 import { LUNGHEZZA_DEL_NOME, modificaLaPersona, segnaAperta, type EsitoModifica } from "../lavoro/persone.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
@@ -55,7 +65,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
   ];
 }
 
-const FOGLI = ["modifica", "ferma", "riapri", "cambia"] as const;
+const FOGLI = ["modifica", "ferma", "riapri", "cambia", "account"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 const eCanale = (valore: string | null): valore is Canale => valore === "email" || valore === "cellulare";
 
@@ -91,6 +101,8 @@ function cosaDice(fatto: {
       return `Adesione firmata al banco, segnata da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
     case "informativa-consegnata":
       return `Informativa consegnata al banco da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
+    case "account-creato":
+      return `Account creato al banco da ${fatto.da} il ${giornoEMese(fatto.il)}, con ${fatto.canale === "email" ? "l'email verificata" : "il cellulare verificato"}.`;
     default: {
       const nome = fatto.canale === "email" ? "Email" : "Cellulare";
       const cambiato = fatto.canale === "email" ? "cambiata" : "cambiato";
@@ -129,8 +141,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (foglio === "riapri" && stato.tipo === "attivo") foglio = null;
   const canale = q.get("canale");
   if (foglio === "cambia" && !eCanale(canale)) foglio = null;
-  // Senza account non c'è un accesso da fermare o da cambiare: l'account nasce al banco.
-  if (!scheda.conAccount && foglio !== "modifica") foglio = null;
+  // Senza account non c'è un accesso da fermare o da cambiare: l'account nasce al banco, con «Crea l'account», solo con
+  // un'adesione (sessione 3c).
+  if (!scheda.conAccount && foglio !== "modifica" && foglio !== "account") foglio = null;
+  if (foglio === "account" && (scheda.conAccount || !scheda.puoAvereAccount)) foglio = null;
   const inCorso = eCanale(canale) ? scheda.cambi.find((c) => c.canale === canale) : undefined;
 
   // La conferma al suo posto, dopo un'azione.
@@ -180,19 +194,47 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       attiva || (mancano.length > 0 ? ` Per l'incarico manca la firma di ${inElenco(mancano)}.` : " L'incarico è firmato da tutti.")
     }`;
   }
+  // «Adesione attiva» (scelta I): partita al recapito verificato, oppure con l'account (sessione 3c).
+  const avvisiDellAdesione: Record<Avviso, string> = {
+    email: " È partita l'email «Adesione attiva».",
+    sms: " È partito l'SMS «Adesione attiva».",
+    "non-partito": " Il messaggio «Adesione attiva» non è partito: diglielo tu.",
+    "senza-account": " Il messaggio «Adesione attiva» partirà con l'account.",
+  };
+  const avvisoDellAdesione = (chiave: string | null) =>
+    chiave && Object.hasOwn(avvisiDellAdesione, chiave) ? avvisiDellAdesione[chiave as Avviso] : "";
   if ((fatto === "adesione-firmata" || fatto === "adesione-gia-firmata") && casaDelFatto) {
     const di = casaDelFatto.perLaSocieta?.ragioneSociale ?? `${scheda.nome} ${scheda.cognome}`;
     const segnata = fatto === "adesione-gia-firmata" ? `Era già segnata: adesione di ${di} firmata.` : `Adesione di ${di} firmata.`;
     const resto = attiva || ` Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari)}.`;
-    // «Adesione attiva» (scelta I): partita al recapito verificato, oppure con l'account (sessione 3c).
-    const avvisi: Record<Avviso, string> = {
-      email: " È partita l'email «Adesione attiva».",
-      sms: " È partito l'SMS «Adesione attiva».",
-      "non-partito": " Il messaggio «Adesione attiva» non è partito: diglielo tu.",
-      "senza-account": " Il messaggio «Adesione attiva» partirà con l'account.",
-    };
-    const avviso = q.get("avviso");
-    conferma = `${segnata}${resto}${avviso && Object.hasOwn(avvisi, avviso) ? avvisi[avviso as Avviso] : ""}`;
+    conferma = `${segnata}${resto}${avvisoDellAdesione(q.get("avviso"))}`;
+  }
+  // L'inquilino al banco (sessione 3c): «Dove si paga» e l'adesione gratuita.
+  const perLInquilino = scheda.perLInquilino.map(
+    (c): CasaDellInquilinoAlBanco => ({
+      casaId: c.casaId,
+      casa: `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}`,
+      dovePaga: c.stato.dati.dovePaga ? DOVE_PAGA_IN_PAROLE[c.stato.dati.dovePaga] : null,
+      manca: cosaMancaAllIncarico(c.stato),
+      consegnatoIl: c.consegnatoIl,
+    }),
+  );
+  const affittoDelFatto = perLInquilino.find((c) => c.casaId === q.get("casa"));
+  if (fatto === "dove-si-paga-consegnato" && affittoDelFatto)
+    conferma = `«Dove si paga» per ${affittoDelFatto.casa} consegnato a ${scheda.nome} ${scheda.cognome}.`;
+  if (fatto === "dove-si-paga-gia-consegnato" && affittoDelFatto)
+    conferma = `Era già segnato: «Dove si paga» per ${affittoDelFatto.casa} consegnato a ${scheda.nome} ${scheda.cognome}.`;
+  if (fatto === "adesione-inquilino-firmata")
+    conferma = `Adesione di ${scheda.nome} ${scheda.cognome} firmata: è gratuita e vale per le sue case in affitto.${avvisoDellAdesione(q.get("avviso"))}`;
+  if (fatto === "adesione-inquilino-gia-firmata") conferma = `Era già segnata: adesione di ${scheda.nome} ${scheda.cognome} firmata.`;
+  // «Crea l'account» (scelta H): dove arriva il codice per entrare e, per chi aveva firmato prima, «Adesione attiva» (scelta I).
+  if (fatto === "account-creato" && scheda.conAccount) {
+    const dove = scheda.email
+      ? ` all'email ${scheda.email}`
+      : scheda.cellulare
+        ? ` al ${mostraRecapito({ tipo: "cellulare", cellulare: scheda.cellulare })}`
+        : "";
+    conferma = `Account creato: ${scheda.nome} entra con un codice${dove}.${avvisoDellAdesione(q.get("avviso"))}`;
   }
   if (fatto === "informativa-consegnata") conferma = `${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
   if (fatto === "informativa-gia-consegnata") conferma = `Era già segnato: ${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
@@ -206,6 +248,22 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     cognome: scheda.cognome,
     forma: scheda.forma,
     informativa: scheda.informativa,
+    persona: {
+      id: scheda.personaId,
+      nome: scheda.nome,
+      cognome: scheda.cognome,
+      conAccount: scheda.conAccount,
+      forma: scheda.forma,
+      informativa: scheda.informativa,
+      puoAvereAccount: scheda.puoAvereAccount,
+      accountCreatoIl: scheda.accountCreatoIl,
+      adesioneDaInquilino: scheda.adesioneDaInquilino,
+    } satisfies PersonaAlBanco,
+    perLInquilino,
+    puoAvereAccount: scheda.puoAvereAccount,
+    // Il codice di «Crea l'account» in attesa, come i cambi: chi torna sulla pagina riprende da lì.
+    creazione: scheda.creazione ? { partito: oraDi(scheda.creazione.partitoIl), scade: oraDi(scheda.creazione.scadeIl) } : null,
+    passoDellAccount: scheda.creazione && q.get("passo") !== "1" ? { verso: scheda.creazione.verso } : null,
     oggi,
     riga: scheda.riga,
     conAccount: scheda.conAccount,
@@ -269,6 +327,12 @@ type Errore =
   | {
       foglio: "cambia";
       esito: Exclude<EsitoCodiceDelCambio | EsitoConfermaDelCambio, { esito: "partito" | "cambiato" | "non-trovata" }>["esito"];
+      restano?: number;
+    }
+  | {
+      foglio: "account";
+      esito: Exclude<EsitoDelCodiceDellAccount | EsitoDellAccount, { esito: "partito" | "creato" | "non-trovata" | "con-account" }>["esito"];
+      passo: "recapito" | "codice";
       restano?: number;
     };
 
@@ -397,6 +461,41 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "non-trovata") nonTrovata();
       return redirect(`${qui}?fatto=${esito.esito === "consegnata" ? "informativa-consegnata" : "informativa-gia-consegnata"}`);
     }
+    // «Crea l'account» (sessione 3c, scelta H): il codice al recapito nuovo, poi il codice letto dalla persona.
+    case "account-codice": {
+      const esito = await mandaCodiceDellAccount(accesso.db, chi, params.persona, {
+        scritto: campo("recapito"),
+        documento: campo("documento") === "si",
+      });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "con-account") return redirect(qui);
+      if (esito.esito !== "partito") return errore({ foglio: "account", esito: esito.esito, passo: "recapito" });
+      return redirect(`${qui}?foglio=account`);
+    }
+    case "account-crea": {
+      const esito = await creaLAccount(accesso.db, chi, params.persona, { codice: campo("codice") });
+      if (esito.esito === "non-trovata") nonTrovata();
+      // Un secondo tocco dopo quello che l'ha creato: l'account c'è.
+      if (esito.esito === "con-account") return redirect(qui);
+      if (esito.esito === "creato") return redirect(`${qui}?fatto=account-creato&avviso=${esito.avviso ?? "nessuno"}`);
+      if (esito.esito === "sbagliato") return errore({ foglio: "account", esito: esito.esito, passo: "codice", restano: esito.restano });
+      return errore({ foglio: "account", esito: esito.esito, passo: "codice" });
+    }
+    // L'inquilino al banco (sessione 3c, proposta 3).
+    case "dove-si-paga-consegna": {
+      const esito = await consegnaDoveSiPaga(accesso.db, chi, params.persona, casaId);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "consegnato" || esito.esito === "gia-consegnato")
+        return redirect(`${qui}?fatto=${esito.esito === "consegnato" ? "dove-si-paga-consegnato" : "dove-si-paga-gia-consegnato"}&casa=${encodeURIComponent(casaId)}`);
+      return diIncarico({ casaId, tipo: "dove-si-paga", esito: esito.esito });
+    }
+    case "adesione-inquilino-firma": {
+      const esito = await firmaAdesioneDaInquilino(accesso.db, chi, casaId, params.persona);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "firmata") return redirect(`${qui}?fatto=adesione-inquilino-firmata&avviso=${esito.avviso}`);
+      if (esito.esito === "gia-firmata") return redirect(`${qui}?fatto=adesione-inquilino-gia-firmata`);
+      return diIncarico({ casaId, tipo: "adesione-inquilino", esito: esito.esito });
+    }
     default:
       throw new Response(null, { status: 400 });
   }
@@ -404,6 +503,14 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 function testoDellErrore(errore: Errore, canale: Canale | null, nome: string): string {
   const numero = canale !== "email";
+  // «Crea l'account»: un recapito solo, email o cellulare, e un account che nasce solo con un'adesione.
+  if (errore.foglio === "account") {
+    if (errore.esito === "non-valido")
+      return errore.passo === "codice"
+        ? "Scrivi le 6 cifre del codice."
+        : "Scrivi un'email o un numero di cellulare, per esempio nome@esempio.it o 333 555 1234.";
+    if (errore.esito === "gia-usato") return "È già di un altro account in Connetto: serve un'altra email o un altro numero.";
+  }
   switch (errore.esito) {
     case "nome-mancante":
       return "Scrivi il nome per salvare.";
@@ -441,6 +548,9 @@ function testoDellErrore(errore: Errore, canale: Canale | null, nome: string): s
       return "Questo codice non vale più dopo 3 tentativi: mandane uno nuovo.";
     case "scaduto":
       return "Questo codice è scaduto: vale 10 minuti. Mandane uno nuovo.";
+    case "senza-adesione":
+      return `Senza adesione l'account non nasce: prima ${nome} firma l'adesione.`;
+    case "nessun-codice":
     case "nessun-cambio":
       return "Non c'è un codice in corso: mandane uno nuovo.";
   }
@@ -531,14 +641,17 @@ export default function Persona() {
       {pagina.daChiudere.map((c) => (
         <DaChiudere
           key={`${c.casaId}-${c.perLaSocieta?.societaId ?? ""}`}
-          persona={{
-            id: pagina.id,
-            nome: pagina.nome,
-            cognome: pagina.cognome,
-            conAccount: pagina.conAccount,
-            forma: pagina.forma,
-            informativa: pagina.informativa,
-          }}
+          persona={pagina.persona}
+          casa={c}
+          oggi={pagina.oggi}
+          risposta={risposta?.incarico ?? null}
+          occupato={occupato}
+        />
+      ))}
+      {pagina.perLInquilino.map((c) => (
+        <DaChiudereDaInquilino
+          key={`inquilino-${c.casaId}`}
+          persona={pagina.persona}
           casa={c}
           oggi={pagina.oggi}
           risposta={risposta?.incarico ?? null}
@@ -652,9 +765,40 @@ export default function Persona() {
                 Accesso
               </h2>
               <p className="text-base">Nessun account ancora.</p>
-              <p className="text-secondario text-testo-secondario">
-                L&apos;account nasce al banco, con l&apos;email o il cellulare verificati e un documento d&apos;identità.
-              </p>
+              {pagina.creazione && (
+                <div className="flex flex-col items-start rounded-interno bg-tenue px-4 pt-3 pb-1">
+                  <p className="text-base">
+                    Un codice per l&apos;account è partito alle {pagina.creazione.partito} e vale fino alle {pagina.creazione.scade}.
+                  </p>
+                  <Link
+                    to={`${qui}?foglio=account`}
+                    preventScrollReset
+                    data-apre="continua-account"
+                    onClick={() => {
+                      apertoDa.current = "continua-account";
+                    }}
+                    className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4"
+                  >
+                    Continua
+                  </Link>
+                </div>
+              )}
+              {!pagina.puoAvereAccount ? (
+                <p className="text-secondario text-testo-secondario">
+                  L&apos;account nasce al banco, con un&apos;adesione firmata, un documento d&apos;identità e l&apos;email o il cellulare verificati.
+                </p>
+              ) : pagina.daChiudere.length > 0 || pagina.perLInquilino.length > 0 ? (
+                <p className="text-secondario text-testo-secondario">Si crea qui sopra, in «Da chiudere».</p>
+              ) : (
+                <Link
+                  to={`${qui}?foglio=account`}
+                  preventScrollReset
+                  data-apre="account"
+                  className="min-h-12 rounded-interno bg-principale px-5 py-3 text-center text-base font-forte text-su-principale"
+                >
+                  Crea l&apos;account
+                </Link>
+              )}
             </section>
           )}
 
@@ -740,6 +884,15 @@ export default function Persona() {
       )}
       {pagina.foglio === "riapri" && (
         <FoglioRiapri pagina={pagina} errore={errore?.foglio === "riapri" ? errore : null} chiudi={chiudi} occupato={occupato} />
+      )}
+      {pagina.foglio === "account" && (
+        <FoglioAccount
+          key={pagina.passoDellAccount ? "codice" : "recapito"}
+          pagina={pagina}
+          errore={errore?.foglio === "account" ? errore : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
       )}
       {pagina.foglio === "cambia" && pagina.canale && (
         <FoglioCambia
@@ -1072,6 +1225,104 @@ function FoglioCambia({
             className="flex min-h-11 items-center self-start px-1 text-base font-forte text-rame underline underline-offset-4"
           >
             {numero ? "Cambia il numero scritto o manda un codice nuovo" : "Cambia l'email scritta o manda un codice nuovo"}
+          </Link>
+        </Form>
+      )}
+    </Foglio>
+  );
+}
+
+// «Crea l'account» al banco (sessione 3c, scelta H): come il cambio di email e cellulare, il documento d'identità, un
+// recapito solo (email o cellulare) e il codice che la persona legge all'operatore. L'account nasce solo con il codice
+// giusto; poi la persona entra con un codice dalla pagina d'accesso.
+function FoglioAccount({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<Extract<Errore, { foglio: "account" }>>) {
+  const [documento, setDocumento] = useState(false);
+  const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
+  const passo = pagina.passoDellAccount;
+  const testoErrore = errore ? testoDellErrore(errore, null, pagina.nome) : null;
+  return (
+    <Foglio id="account" titolo={`Crea l'account di ${nomeIntero}`} chiudi={chiudi}>
+      {!passo ? (
+        <Form method="post" className="flex flex-col gap-4">
+          <input type="hidden" name="intento" value="account-codice" />
+          <p className="text-base">
+            Il codice parte all&apos;email o al cellulare che scrivi: {pagina.nome} te lo legge e tu lo scrivi qui. L&apos;account nasce
+            solo con il codice giusto.
+          </p>
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              name="documento"
+              value="si"
+              checked={documento}
+              onChange={(evento) => {
+                setDocumento(evento.target.checked);
+              }}
+              className="size-5 accent-principale"
+            />
+            <span className="text-base">Ho controllato il documento d&apos;identità di {nomeIntero}</span>
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className="text-base font-forte">Email o cellulare</span>
+            <input
+              name="recapito"
+              type="text"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              aria-invalid={testoErrore ? true : undefined}
+              aria-describedby={testoErrore ? "errore-account" : undefined}
+              className="min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base text-testo aria-invalid:border-ambra"
+            />
+          </label>
+          {testoErrore && <Riquadro id="errore-account" testo={testoErrore} />}
+          <div className={filaDelFoglio}>
+            <PulsanteConPerche
+              id="perche-account"
+              testo="Manda il codice"
+              perche={documento ? null : "Spunta il documento d'identità per continuare."}
+              occupato={occupato}
+            />
+            <AnnullaNelFoglio />
+          </div>
+        </Form>
+      ) : (
+        <Form method="post" className="flex flex-col gap-4">
+          <input type="hidden" name="intento" value="account-crea" />
+          <p className="text-base">
+            Il codice è partito verso <strong className="font-forte break-all">{passo.verso}</strong>. Chiedi a {pagina.nome} di
+            leggertelo: vale 10 minuti.
+          </p>
+          <label className="flex flex-col gap-2">
+            <span className="text-base font-forte">Codice di 6 cifre</span>
+            <input
+              name="codice"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={12}
+              required
+              aria-invalid={testoErrore ? true : undefined}
+              aria-describedby={testoErrore ? "errore-account" : undefined}
+              className="min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base tracking-[0.3em] text-testo tabular-nums aria-invalid:border-ambra"
+            />
+          </label>
+          {testoErrore && <Riquadro id="errore-account" testo={testoErrore} />}
+          <div className={filaDelFoglio}>
+            <button type="submit" disabled={occupato} className={principaleNelFoglio}>
+              Crea l&apos;account
+            </button>
+            <AnnullaNelFoglio />
+          </div>
+          <Link
+            to={`/lavoro/persone/${pagina.id}?foglio=account&passo=1`}
+            replace
+            preventScrollReset
+            className="flex min-h-11 items-center self-start px-1 text-base font-forte text-rame underline underline-offset-4"
+          >
+            Cambia il recapito scritto o manda un codice nuovo
           </Link>
         </Form>
       )}

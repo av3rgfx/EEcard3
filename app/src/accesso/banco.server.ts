@@ -16,6 +16,8 @@ import { filtroDellePersone, oggiARoma, vociDelQuaderno, type ChiLavoro } from "
 import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "../lavoro/chi-e-dove.ts";
 import { rappresentanzeConLeCaseInJson, rappresentanzeInJson, rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
 import { caseDaChiudere, daChiudereInJson, type CasaDaChiudere, type RigaDaChiudere } from "../lavoro/incarico.server.ts";
+import { conAdesioneInSql } from "../lavoro/adesione.server.ts";
+import { caseDellInquilino, perLInquilinoInJson, type CasaDellInquilino, type RigaDellInquilino } from "../lavoro/inquilino.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI_DEL_FERMO, type Motivo } from "./motivi.ts";
@@ -40,6 +42,8 @@ const eMotivo = (valore: string): valore is Motivo => (MOTIVI_DEL_FERMO as reado
 
 export const MINUTI_DEL_CODICE_DEL_CAMBIO = 10;
 export const TENTATIVI_DEL_CAMBIO = 3;
+// «Crea l'account» al banco (sessione 3c): gli stessi 3 tentativi del cambio.
+export const TENTATIVI_DELL_ACCOUNT = 3;
 const RISULTATI = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -109,7 +113,16 @@ export type Stato =
 
 export type Fatto = {
   // Dalla sessione 3b anche l'adesione firmata e l'informativa consegnata al banco (voce «adesione-e-documento»).
-  tipo: "fermato" | "riaperto" | "recapito-cambiato" | "nome-cambiato" | "forma-cambiata" | "adesione-firmata" | "informativa-consegnata";
+  // Dalla 3c anche l'account creato al banco.
+  tipo:
+    | "fermato"
+    | "riaperto"
+    | "recapito-cambiato"
+    | "nome-cambiato"
+    | "forma-cambiata"
+    | "adesione-firmata"
+    | "informativa-consegnata"
+    | "account-creato";
   il: Date;
   da: string;
   motivo: Motivo | "fermo-da-solo" | null;
@@ -144,6 +157,16 @@ export type Scheda = {
   alBanco: CasaDaChiudere[];
   // Il giorno in cui ha ricevuto l'informativa al banco, una volta per persona (sessione 3b).
   informativa: string | null;
+  // L'inquilino al banco (sessione 3c): le case di cui è inquilino con «Dove si paga» da consegnare, o consegnato oggi.
+  perLInquilino: CasaDellInquilino[];
+  // L'adesione da inquilino, una per persona (sessione 3c).
+  adesioneDaInquilino: string | null;
+  // L'account nasce solo con un'adesione: la sua o quella della società che rappresenta oggi (sessione 3c).
+  puoAvereAccount: boolean;
+  // Il giorno (a Roma) in cui l'account è nato al banco con «Crea l'account», dal suo fatto nel quaderno.
+  accountCreatoIl: string | null;
+  // «Crea l'account» in corso: il codice è partito e aspetta, fino a scadeIl.
+  creazione: { verso: string; partitoIl: Date; scadeIl: Date } | null;
 };
 
 // Una richiesta sola per la persona, il suo account se c'è, le sue case e «Modifiche»: la pagina della persona ha anche da
@@ -181,6 +204,16 @@ export async function schedaDiAccesso(
       // «Da chiudere con …» (sessione 3a): nella stessa richiesta, così la pagina resta nel suo tetto.
       alBanco: sql<RigaDaChiudere[]>`${daChiudereInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       informativa: sql<string | null>`(select i.giorno::text from informativa i where i.persona_id = ${persona.id})`,
+      // L'inquilino al banco e l'account (sessione 3c), sempre nella stessa richiesta.
+      perLInquilino: sql<RigaDellInquilino[]>`${perLInquilinoInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
+      adesioneDaInquilino: sql<string | null>`(select a.giorno::text from adesione a where a.persona_id = ${persona.id} and a.ruolo = 'inquilino')`,
+      puoAvereAccount: sql<boolean>`${conAdesioneInSql(sql`${persona.id}`, oggi)}`,
+      creazione: sql<{ canale: Canale; nuovo: string; partitoIl: string; scadeIl: string } | null>`(
+        select json_build_object('canale', k.canale, 'nuovo', k.nuovo, 'partitoIl', k.creato_il, 'scadeIl', k.scade_il)
+        from creazione_di_account k
+        where k.persona_id = ${persona.id} and k.scade_il > now() and k.tentativi < ${TENTATIVI_DELL_ACCOUNT})`,
+      accountCreatoIl: sql<string | null>`(select to_char(f.il at time zone 'Europe/Rome', 'YYYY-MM-DD') from fatto f
+        where f.persona_id = ${persona.id} and f.voce = 'accesso' and f.tipo = 'account-creato' order by f.il limit 1)`,
       modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
       cambi: sql<{ canale: Canale; nuovo: string; riapre: boolean; partitoIl: string; scadeIl: string }[]>`(
         select coalesce(json_agg(json_build_object('canale', c.canale, 'nuovo', c.nuovo, 'riapre', c.riapre,
@@ -225,6 +258,19 @@ export async function schedaDiAccesso(
     perLeSocieta: chi.perLeSocieta,
     alBanco: caseDaChiudere(chi.alBanco),
     informativa: chi.informativa,
+    perLInquilino: caseDellInquilino(chi.perLInquilino),
+    adesioneDaInquilino: chi.adesioneDaInquilino,
+    puoAvereAccount: chi.puoAvereAccount,
+    accountCreatoIl: chi.accountCreatoIl,
+    creazione: chi.creazione
+      ? {
+          verso: mostraRecapito(
+            chi.creazione.canale === "email" ? { tipo: "email", email: chi.creazione.nuovo } : { tipo: "cellulare", cellulare: chi.creazione.nuovo },
+          ),
+          partitoIl: new Date(chi.creazione.partitoIl),
+          scadeIl: new Date(chi.creazione.scadeIl),
+        }
+      : null,
     ultimoAccesso: chi.ultimoAccesso,
     email: chi.email === null ? null : emailVera(chi.email),
     cellulare: chi.cellulare,
@@ -398,7 +444,7 @@ const improntaDelCambio = (accountId: string, canale: Canale, nuovo: string, cod
 const attuale = (chi: Pick<ClienteAlBanco, "email" | "cellulare">, canale: Canale) =>
   canale === "email" ? emailVera(chi.email) : chi.cellulare;
 
-async function giaUsato(db: Database, canale: Canale, nuovo: string) {
+export async function giaUsato(db: Database, canale: Canale, nuovo: string) {
   const [trovato] = await db
     .select({ id: account.id })
     .from(account)

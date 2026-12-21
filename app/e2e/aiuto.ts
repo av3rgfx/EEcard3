@@ -109,6 +109,10 @@ export async function togliGliIncarichi(db: pg.Client, case_: string) {
   await db.query("begin");
   await db.query("alter table fatto disable trigger quaderno_fisso");
   await db.query("alter table firma_dell_incarico disable trigger firma_conservata");
+  // Dalla 3c «Dove si paga» consegnato viene da un incarico: va tolto prima. I suoi fatti sono del contratto.
+  await db.query("alter table dove_si_paga disable trigger dove_si_paga_conservata");
+  await db.query(`delete from dove_si_paga where incarico_id in (select id from incarico where casa_id in (${case_}))`);
+  await db.query("alter table dove_si_paga enable trigger dove_si_paga_conservata");
   await db.query(`delete from fatto where firma_id in (${firme})`);
   await db.query(`delete from firma_dell_incarico where id in (${firme})`);
   await db.query(`delete from incarico where casa_id in (${case_})`);
@@ -161,6 +165,8 @@ export async function togliLaGlicini() {
     await db.query(`delete from proprieta where casa_id in (${glicini}) or persona_id in (${persone})`);
     await db.query(`delete from casa where via = '${VIA_DEI_GLICINI}'`);
     await db.query(`delete from societa where partita_iva = '${PIVA_DELLA_GLICINI}'`);
+    // Dalla 3c l'account nasce al banco: con i codici di «Crea l'account» rimasti a metà.
+    await db.query(`delete from creazione_di_account where persona_id in (${persone})`);
     await db.query(`delete from account where persona_id in (${persone})`);
     await db.query(`delete from persona where id in (${persone})`);
     await db.query("delete from sms_del_giorno; delete from limite_richieste; delete from limite_di_accesso; update account_di_lavoro set aperti_di_recente = null");

@@ -6,6 +6,7 @@ import {
   adesione,
   agenzia,
   casa,
+  doveSiPaga,
   firmaDellIncarico,
   incarico,
   informativa,
@@ -180,7 +181,7 @@ export function accountDi(p: Pick<PersonaDellaProva, "id" | "tipo" | "email" | "
 export async function caricaViaDeiTigli(db: Database) {
   await svuota(db);
   await db.transaction(async (tx) => {
-    await tx.insert(agenzia).values({ id: ID_AGENZIA, nome: "ƎE" });
+    await tx.insert(agenzia).values({ id: ID_AGENZIA, nome: "ƎE", indirizzo: "Via dell'Indipendenza 21, Bologna" });
     await tx.insert(casa).values([
       // Le case dell'ambiente sono già attive (ARCHITECTURE.md, «Esiti della sessione 2b»), dal primo giorno di Connetto.
       { id: ID_TIGLI, agenziaId: ID_AGENZIA, via: "Via dei Tigli", civico: "14", interno: "3", comune: "Bologna", attivaDal: "2016-03-01" },
@@ -234,11 +235,20 @@ export async function caricaViaDeiTigli(db: Database) {
       { id: ID_LOCAZIONE_FINITA, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
       { id: ID_LOCAZIONE_IN_CORSO, casaId: ID_TIGLI, agenziaId: ID_AGENZIA, dal: "2024-02-01" },
     ]);
-    await tx.insert(inquilino).values([
-      { locazioneId: ID_LOCAZIONE_FINITA, personaId: idDi("ex inquilino"), agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
-      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("inquilino"), agenziaId: ID_AGENZIA, dal: "2024-02-01" },
-      { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("coinquilino"), agenziaId: ID_AGENZIA, dal: "2025-09-01" },
-    ]);
+    const inquilini = await tx
+      .insert(inquilino)
+      .values([
+        { locazioneId: ID_LOCAZIONE_FINITA, personaId: idDi("ex inquilino"), agenziaId: ID_AGENZIA, dal: "2019-02-01", al: "2023-12-31" },
+        { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("inquilino"), agenziaId: ID_AGENZIA, dal: "2024-02-01" },
+        { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("coinquilino"), agenziaId: ID_AGENZIA, dal: "2025-09-01" },
+      ])
+      .returning({ id: inquilino.id, dal: inquilino.dal, al: inquilino.al });
+    // «Dove si paga» consegnato a Luca e Anna il primo giorno della locazione (sessione 3c, scelta dell'agente P).
+    await tx.insert(doveSiPaga).values(
+      inquilini
+        .filter((x) => x.al === null && x.dal !== null)
+        .map((x) => ({ inquilinoId: x.id, incaricoId: ID_INCARICO_TIGLI, agenziaId: ID_AGENZIA, giorno: x.dal ?? "", daLavoroId: idDi("operatore") })),
+    );
     // Le adesioni e le informative di chi ha un account a Via dei Tigli 14 (sessione 3b, scelta dell'agente P): firmate e
     // consegnate al banco il primo giorno del rapporto. Marta e Paolo da proprietari; Luca, Anna e Marco da inquilini.
     const aderenti = [
