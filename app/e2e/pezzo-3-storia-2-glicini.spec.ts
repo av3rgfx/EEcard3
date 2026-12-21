@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   chiediIlCodice,
   database,
+  passaIlBenvenuto,
   PIVA_DELLA_GLICINI,
   saraEntra,
   schermata,
@@ -230,7 +231,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await chiediIlCodice(telefono, EMAIL_DI_ANDREA);
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, EMAIL_DI_ANDREA));
     await telefono.getByRole("button", { name: "Entra" }).click();
-    await expect(telefono).toHaveURL(/\/casa$/);
+    await passaIlBenvenuto(telefono);
     await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
     const sue = telefono.getByRole("region", { name: "Le tue case" });
     await expect(sue.getByRole("link")).toHaveCount(1);

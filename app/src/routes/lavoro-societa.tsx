@@ -28,7 +28,7 @@ import {
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import type { Omonimo } from "../lavoro/case.server.ts";
-import { Icona } from "../lavoro/icone.tsx";
+import { Icona } from "../icone.tsx";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta } from "../lavoro/persone.server.ts";
 import {
   cambiaRappresentante,

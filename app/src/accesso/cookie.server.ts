@@ -1,9 +1,14 @@
-// I due piccoli cookie della pagina d'accesso, a parte da quelli della libreria. Nessuno dei due fa entrare.
+// I piccoli cookie della pagina d'accesso, a parte da quelli della libreria. Nessuno fa entrare.
 // - «passo»: per 10 minuti, tornando dalla posta si ritrova il passo del codice con l'indirizzo (scelta dell'agente A).
 //   Percorso «/», non «/entra»: il browser non manderebbe il cookie alle richieste dei dati di React Router (/entra.data).
 // - «era dentro»: dopo i 30 giorni la pagina dice perché serve un codice nuovo (storia 1, passo 9).
+// - «primo accesso»: per un'ora, il codice del collegamento «manca un passo» (src/accesso/primo-accesso.server.ts).
+// - «dal benvenuto»: per un minuto, chi arriva alla casa dal benvenuto, per la riga «Metti Connetto sulla schermata Home»
+//   (src/routes/casa.tsx).
 export const PASSO = "connetto.passo_codice";
 export const ERA_DENTRO = "connetto.era_dentro";
+export const PRIMO_ACCESSO = "connetto.primo_accesso";
+export const DAL_BENVENUTO = "connetto.benvenuto";
 
 export function leggiCookie(richiesta: Request, nome: string): string | null {
   for (const parte of (richiesta.headers.get("cookie") ?? "").split(";")) {

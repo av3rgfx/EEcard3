@@ -14,11 +14,14 @@ const rispondi = createRequestHandler(build, "production");
 const { db, pool, chiudi } = creaDatabase(process.env.DATABASE_URL);
 const QUI = "http://127.0.0.1";
 
+// Il cliente del controllo: il primo per email fra chi ha un'adesione, quindi una tessera, che dalla sessione 4b sta in
+// ogni pagina dei clienti. Prima era il primo per email, che nei dati grandi non ha aderito.
+const CLIENTE = `(select a.email from account a where a.tipo = 'cliente'
+  and exists (select from adesione d where d.persona_id = a.persona_id) order by a.email limit 1)`;
+
 // Entra come un cliente dei dati grandi, dalla pagina d'accesso e con il codice del finto servizio dei messaggi.
 async function cookieDiUnCliente() {
-  const scelto = await pool.query<{ email: string }>(
-    "select email from account where tipo = 'cliente' order by email limit 1",
-  );
+  const scelto = await pool.query<{ email: string }>(`select ${CLIENTE} as email`);
   const email = scelto.rows[0]?.email ?? "";
   // Il controllo entra a ogni giro con lo stesso cliente: i suoi limiti ripartono da capo (al massimo 3 codici ogni
   // 15 minuti), come se fosse un altro giorno.
@@ -80,6 +83,9 @@ async function cookieDiLavoro() {
   return [...cookie].filter(([nome]) => nome.includes("session_token")).map(([n, v]) => `${n}=${v}`).join("; ");
 }
 
+// Il benvenuto di nuovo da vedere per il cliente del controllo.
+const daVedere = () => pool.query(`update account set benvenuto_visto_il = null where email = ${CLIENTE}`);
+
 describe("velocità delle pagine sui dati grandi", () => {
   afterAll(chiudi);
 
@@ -128,7 +134,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       ? (
           await pool.query<{ id: string }>(
             `select c.id from casa c join account a on a.tipo = 'cliente'
-               and a.email = (select email from account where tipo = 'cliente' order by email limit 1)
+               and a.email = ${CLIENTE}
              where exists (select 1 from proprieta r where r.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
                 or exists (select 1 from inquilino r join locazione l on l.id = r.locazione_id
                            where l.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
@@ -147,10 +153,21 @@ describe("velocità delle pagine sui dati grandi", () => {
           )
         ).rows[0]?.id
       : undefined;
+    // «:codice» nella ricerca (sessione 4b): il codice di una tessera dell'agenzia dell'operatore, senza trattini.
+    const codice = percorso.includes(":codice")
+      ? (
+          await pool.query<{ codice: string }>(
+            `select replace(t.codice, '-', '') as codice from tessera t join adesione a on a.id = t.adesione_id
+             where a.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+             order by t.codice limit 1`,
+          )
+        ).rows[0]?.codice
+      : undefined;
     const indirizzo = percorso
       .replace(":persona", persona ?? ":persona")
       .replace(":casa", casa ?? ":casa")
       .replace(":societa", societa ?? ":societa")
+      .replace(":codice", codice ?? ":codice")
       .replace("*", "non-esiste");
     // Un invio va ai dati della pagina, come lo manda la pagina, con i campi nel corpo.
     const [percorsoDellInvio = "", campi = ""] = indirizzo.split("?");
@@ -166,7 +183,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       const risposta = await rispondi(richiesta());
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);
       await risposta.text();
-    });
+    }, 5, tetto.daVedere ? daVedere : undefined);
     console.info(
       `${percorso}: ${String(Math.max(...esito.richiestePerGiro))} richieste, ${esito.medianaMs.toFixed(1)} ms ` +
         `(tetto ${String(tetto.richieste)} richieste, riferimento ${String(tetto.riferimentoMs)} ms)`,

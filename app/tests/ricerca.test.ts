@@ -258,6 +258,49 @@ describe("ricerca per nome, indirizzo, email e cellulare (scelta A)", () => {
 
 // «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email o un cellulare
 // (DESIGN.md, «Attivazione», «come nasce una casa»; revisione della 2b).
+describe("ricerca per codice della tessera (pezzo 4, sessione 4b, scelta A)", () => {
+  const codiceDi = async (persona: string) =>
+    (await prova.pool.query<{ codice: string }>("select t.codice from tessera t join adesione a on a.id = t.adesione_id where a.persona_id = $1", [persona])).rows[0]?.codice ?? "";
+
+  test("con e senza trattini, con gli spazi, senza «EE» e in minuscolo: trova la persona, e solo lei", async () => {
+    const codice = await codiceDi(MARTA);
+    expect(codice).toMatch(/^EE-\d{4}-\d{2}$/);
+    const cifre = codice.replace(/\D/g, "");
+    for (const scritto of [codice, codice.replaceAll("-", ""), codice.toLowerCase(), codice.replaceAll("-", " "), cifre, `${cifre.slice(0, 4)}-${cifre.slice(4)}`, `ƎE-${cifre}`]) {
+      const trovati = await cerca(prova.db, sara, scritto, OGGI);
+      expect(trovati.persone.map((p) => p.id), scritto).toEqual([MARTA]);
+      expect([trovati.societa, trovati.case], scritto).toEqual([[], []]);
+    }
+  });
+
+  test("il codice di una tessera di un'altra agenzia non si trova, e chi lavora lì trova solo i suoi", async () => {
+    const [ID_IVO, ID_CASA_DI_IVO] = ["00000000-0000-4000-8000-000000000321", "00000000-0000-4000-8000-000000000121"];
+    await prova.pool.query(
+      `insert into persona (id, agenzia_id, nome, cognome) values ('${ID_IVO}', '${ID_ALTRA_AGENZIA}', 'Ivo', 'Sarti');
+       insert into casa (id, agenzia_id, via, civico, comune) values ('${ID_CASA_DI_IVO}', '${ID_ALTRA_AGENZIA}', 'Via Ferrara', '2', 'Imola');
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${ID_CASA_DI_IVO}', '${ID_IVO}', '${ID_ALTRA_AGENZIA}', '2026-01-01');
+       insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
+         values ('${ID_IVO}', '${ID_ALTRA_AGENZIA}', 'proprietario', '2026-01-01', '${ID_IVO}', '${ID_PAOLA}');`,
+    );
+    const [suo, diMarta] = [await codiceDi(ID_IVO), await codiceDi(MARTA)];
+    expect((await cerca(prova.db, paola, suo, OGGI)).persone.map((p) => p.id)).toEqual([ID_IVO]);
+    expect(await cerca(prova.db, sara, suo, OGGI)).toMatchObject({ persone: [], societa: [], case: [] });
+    expect(await cerca(prova.db, paola, diMarta, OGGI)).toMatchObject({ persone: [], societa: [], case: [] });
+  });
+
+  test("un codice che nessuno ha non trova niente, non propone «Nuova casa» e non evidenzia pezzi d'indirizzo", async () => {
+    const [libero] = (
+      await prova.pool.query<{ codice: string }>(
+        "select c as codice from generate_series(0, 99) n, lateral (select 'EE-0000-' || lpad(n::text, 2, '0') as c) x where not exists (select from tessera where codice = c) limit 1",
+      )
+    ).rows;
+    const trovati = await cerca(prova.db, sara, libero?.codice ?? "", OGGI);
+    expect(trovati).toMatchObject({ persone: [], societa: [], case: [] });
+    expect(nuovaCasaDallaRicerca({ ...trovati, scritto: libero?.codice ?? "" })).toBe(false);
+    expect(paroleScritte("ee-1400-15")).toEqual([]);
+  });
+});
+
 describe("«Nuova casa» in fondo alla ricerca", () => {
   const nessuno = { persone: [], altrePersone: false, societa: [], altreSocieta: false, case: [], altreCase: false };
   const marta = { id: "x", nome: "Marta", cognome: "Ferri", riga: "possiede Via dei Tigli 14, int. 3" };

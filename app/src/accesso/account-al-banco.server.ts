@@ -8,6 +8,7 @@ import { inElenco } from "../lavoro/incarico.ts";
 import { invia } from "../messaggi.server.ts";
 import { avvisa, emailVera, giaUsato, TENTATIVI_DELL_ACCOUNT, type Canale, type Operatore } from "./banco.server.ts";
 import { prenotaUnSms, restituisciUnSms, seEraLUltimoSms } from "./limiti.server.ts";
+import { creaIlCollegamento } from "./primo-accesso.server.ts";
 import { eSegnaposto, leggiRecapito, mostraRecapito } from "./recapiti.ts";
 import { segreto } from "./segreto.server.ts";
 import { testoDelCodiceDellAccount } from "./testi.server.ts";
@@ -217,9 +218,12 @@ async function adesioneAttivaConLAccount(
     order by ad.creata_il, ad.id`);
   const conCase = adesioni.filter((a) => a.case.length > 0);
   if (conCase.length === 0) return null;
+  // Un collegamento «manca un passo» solo, uguale in tutti i messaggi (sessione 4b).
+  const passo = await creaIlCollegamento(db, personaId);
   let partiti = true;
   for (const a of conCase) {
-    const testo = avvisoDellAdesione({ casa: inElenco(a.case.map(indirizzoBreve)), agenzia: a.agenzia, mese: meseDi(a.giorno), ragioneSociale: a.ragioneSociale });
+    const adesione = { casa: inElenco(a.case.map(indirizzoBreve)), agenzia: a.agenzia, mese: meseDi(a.giorno), ragioneSociale: a.ragioneSociale };
+    const testo = avvisoDellAdesione(adesione, passo);
     partiti = (await avvisa(db, recapito, "adesione-attiva", testo)) && partiti;
   }
   if (!partiti) return "non-partito";

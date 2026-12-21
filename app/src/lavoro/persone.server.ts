@@ -5,6 +5,7 @@ import type { Database } from "../db.server.ts";
 import { accountDiLavoro, fatto as quaderno, persona } from "../db/schema.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
+import { codiceDellaTesseraCercato } from "../clienti/tessera.ts";
 import { partitaIvaCercata } from "./partita-iva.ts";
 import { daCercare, FACOLTATIVE, type ApertoDiRecente, type PersonaInElenco, type Ricerca, type SocietaInElenco } from "./ricerca.ts";
 
@@ -115,7 +116,8 @@ const comincia = sql`r.parola ~>=~ s.w and r.parola ~<~ (s.w || '{')`;
 // delle prime 10 case trovate. Prima quelle che si cercavano e quelle di oggi, in fondo quelle di prima. Un'email o un
 // cellulare non cercano case. Dalla sessione 2-bis b le società allo stesso modo: per le parole della ragione sociale o
 // per la partita IVA intera, e quelle delle prime 10 case trovate (come le persone: scelta dell'agente). Una partita IVA
-// non cerca né case né persone per nome.
+// non cerca né case né persone per nome. Dalla sessione 4b il codice di una tessera, con o senza trattini, trova solo di
+// chi è: la persona o la società.
 type RigaCasa = Indirizzo & { id: string; proprietari: string[] | null; inquilini: string[] | null };
 
 // La persona o la società di un rapporto (una proprietà, un inquilino o un fatto, con le colonne persona_id e
@@ -147,9 +149,13 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
   if (!daCercare(testo)) return VUOTA;
   const recapito = leggiRecapito(testo);
   const partitaIva = partitaIvaCercata(testo);
-  const perParole = recapito === null && partitaIva === null;
+  const codice = codiceDellaTesseraCercato(testo);
+  const perParole = recapito === null && partitaIva === null && codice === null;
   const nessuna = sql`select null::uuid as id where false`;
   const tutteLeParole = sql`count(distinct s.w) = (select count(*) from s) and (select count(*) from s) > 0`;
+  // Di chi è la tessera con quel codice: una persona o una società, solo dell'agenzia di chi cerca.
+  const dellaTessera = (chi: SQL) => sql`select ${chi} as id, true as oggi from tessera t join adesione a on a.id = t.adesione_id
+    where t.codice = ${codice} and a.agenzia_id = ${operatore.agenziaId}`;
   const personeScritte: SQL = recapito
     ? recapito.tipo === "email"
       ? sql`select persona_id as id, true as oggi from account where tipo = 'cliente' and email = ${recapito.email}`
@@ -157,7 +163,9 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
     : perParole
       ? sql`select r.persona_id as id, true as oggi from s join parola_di_ricerca r on ${comincia} and r.persona_id is not null
           group by r.persona_id having ${tutteLeParole}`
-      : sql`select null::uuid as id, true as oggi where false`;
+      : codice
+        ? dellaTessera(sql`a.persona_id`)
+        : sql`select null::uuid as id, true as oggi where false`;
   const caseScritte: SQL = perParole
     ? sql`select r.casa_id from s join parola_di_ricerca r on ${comincia} and r.casa_id is not null
         group by r.casa_id having ${tutteLeParole}`
@@ -168,7 +176,9 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
     : perParole
       ? sql`select r.societa_id as id from s_societa s join parola_di_ricerca r on ${comincia} and r.societa_id is not null
           group by r.societa_id having ${tutteQuelleDellaSocieta}`
-      : nessuna;
+      : codice
+        ? dellaTessera(sql`a.societa_id`)
+        : nessuna;
 
   const [trovato] = (
     await db.execute<{ case: RigaCasa[]; persone: (RigaDellaPersona & { oggi: boolean })[]; societa: RigaDellaSocieta[] }>(sql`

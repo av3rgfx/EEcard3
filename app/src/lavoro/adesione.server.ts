@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { avvisa, emailVera, type Operatore } from "../accesso/banco.server.ts";
+import { creaIlCollegamento } from "../accesso/primo-accesso.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, oggiARoma, VOCE_DELLA_SOCIETA } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, bloccaLeCaseDellAdesione } from "./attivazione.server.ts";
@@ -110,7 +111,7 @@ export async function firmaAdesione(
     throw e;
   }
   if (firmata.esito !== "firmata") return firmata;
-  const avviso = await avvisaDellAdesione(db, modulo.personaId, avvisoDellAdesione({ ...firmata, mese: meseDi(oggi) }));
+  const avviso = await avvisaDellAdesione(db, modulo.personaId, { ...firmata, mese: meseDi(oggi) });
   return { esito: "firmata", attivata: firmata.attivata, avviso };
 }
 
@@ -120,18 +121,20 @@ export async function firmaAdesione(
 const formatoDelMese = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", month: "long", year: "numeric" });
 export const meseDi = (giorno: string) => formatoDelMese.format(new Date(`${giorno}T12:00:00Z`));
 
-export function avvisoDellAdesione(a: { casa: string; agenzia: string; mese: string; ragioneSociale: string | null }) {
+// «passo» è l'indirizzo del collegamento «manca un passo» (sessione 4b), per chi non è ancora mai entrato.
+export type AdesioneAttiva = { casa: string; agenzia: string; mese: string; ragioneSociale: string | null };
+export function avvisoDellAdesione(a: AdesioneAttiva, passo: string | null) {
   const di = a.ragioneSociale ? `l'adesione di ${a.ragioneSociale}` : "la tua adesione";
   const fatto = `da ${a.mese} ${di} a ${a.agenzia} è attiva, per ${a.casa}.`;
   const seNonTu = `Se non l'hai firmata tu, chiama ${a.agenzia}.`;
   return {
     oggetto: "Adesione attiva",
-    email: `${fatto.charAt(0).toUpperCase()}${fatto.slice(1)}\n${seNonTu}`,
-    sms: `Connetto: ${fatto} ${seNonTu}`,
+    email: `${fatto.charAt(0).toUpperCase()}${fatto.slice(1)}\n${passo ? `Manca un passo per entrare in Connetto, entro 30 giorni: ${passo}\n` : ""}${seNonTu}`,
+    sms: `Connetto: ${fatto} ${seNonTu}${passo ? ` Manca un passo: ${passo}` : ""}`,
   };
 }
 
-export async function avvisaDellAdesione(db: Database, personaId: string, testo: { oggetto: string; email: string; sms: string }): Promise<Avviso> {
+export async function avvisaDellAdesione(db: Database, personaId: string, adesione: AdesioneAttiva): Promise<Avviso> {
   const { rows } = await db.execute<{ email: string | null; cellulare: string | null; fermo: boolean }>(sql`
     select case when email_verificata then email end as email, case when cellulare_verificato then cellulare end as cellulare,
       fermato_il is not null as fermo
@@ -143,6 +146,7 @@ export async function avvisaDellAdesione(db: Database, personaId: string, testo:
   const email = account?.email ? emailVera(account.email) : null;
   const cellulare = account?.cellulare ?? null;
   if (!email && !cellulare) return "senza-account";
+  const testo = avvisoDellAdesione(adesione, await creaIlCollegamento(db, personaId));
   const partito = await avvisa(db, { email, cellulare }, "adesione-attiva", testo);
   if (!partito) return "non-partito";
   return email ? "email" : "sms";

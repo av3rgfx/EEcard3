@@ -55,6 +55,33 @@ export async function chiediIlCodice(pagina: Page, scritto: string) {
   await expect(pagina.getByText(/^Il codice di 6 cifre parte verso/)).toBeVisible();
 }
 
+// Un cliente entra con il codice, dalla sua pagina d'accesso; la posta è un'altra scheda dello stesso dispositivo. «a» è
+// il recapito com'è salvato, quando non è quello che scrive.
+export async function clienteEntra(pagina: Page, scritto: string, a = scritto) {
+  const posta = await pagina.context().newPage();
+  await pagina.goto("/entra");
+  await chiediIlCodice(pagina, scritto);
+  await pagina.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, a));
+  await posta.close();
+  await pagina.getByRole("button", { name: "Entra" }).click();
+}
+
+// Chi entra con una tessera e non ha ancora visto il benvenuto ci passa, una volta (pezzo 4, sessione 4b).
+export async function passaIlBenvenuto(pagina: Page) {
+  await expect(pagina).toHaveURL(/\/benvenuto$/);
+  await pagina.getByRole("button", { name: "Entra nella tua casa" }).click();
+  await expect(pagina).toHaveURL(/\/casa$/);
+}
+
+// Il benvenuto già visto o ancora da vedere, per le persone con quelle email.
+export const benvenutoVisto = (email: string[], visto: boolean) =>
+  database((db) => db.query("update account set benvenuto_visto_il = case when $2 then now() end where email = any($1)", [email, visto]));
+
+// La pagina non scorre di lato: al telefono e con il testo ingrandito.
+export async function nonEsceDiLato(pagina: Page) {
+  expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pagina.viewportSize()?.width ?? 0);
+}
+
 // Sara entra nello spazio di lavoro sul computer del banco: un invito nuovo dal comando di chi gestisce Connetto e la
 // passkey con il PIN, nell'autenticatore virtuale di Chromium (come nella storia 2, che ne prova ogni passo).
 export async function saraEntra(pagina: Page, contesto: BrowserContext) {
@@ -128,6 +155,12 @@ export async function togliAdesioniEInformative(db: pg.Client, persone: string, 
   await db.query("alter table adesione disable trigger adesione_conservata");
   await db.query("alter table informativa disable trigger informativa_conservata");
   await db.query(`delete from fatto where adesione_id in (select id from adesione where persona_id in (${persone}) or societa_id in (${societa}))`);
+  // Dalla 4b ogni adesione ha la sua tessera, che non si cancella: qui se ne va con lei.
+  await db.query("alter table tessera disable trigger tessera_conservata");
+  await db.query(
+    `delete from tessera where adesione_id in (select id from adesione where persona_id in (${persone}) or societa_id in (${societa}) or firmata_da_persona_id in (${persone}))`,
+  );
+  await db.query("alter table tessera enable trigger tessera_conservata");
   await db.query(`delete from adesione where persona_id in (${persone}) or societa_id in (${societa}) or firmata_da_persona_id in (${persone})`);
   await db.query(`delete from informativa where persona_id in (${persone})`);
   await db.query("alter table informativa enable trigger informativa_conservata");

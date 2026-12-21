@@ -167,6 +167,7 @@ export async function svuota(db: Database) {
   if (tabelle.rows.length > 0) await db.$client.query(`truncate ${tabelle.rows.map((t) => t.nome).join(", ")}`);
 }
 
+const BENVENUTO_VISTO = new Date("2026-03-02T09:00:00Z");
 export function accountDi(p: Pick<PersonaDellaProva, "id" | "tipo" | "email" | "cellulare">) {
   const recapito = p.cellulare ? leggiRecapito(p.cellulare) : null;
   return {
@@ -176,6 +177,8 @@ export function accountDi(p: Pick<PersonaDellaProva, "id" | "tipo" | "email" | "
     emailVerificata: true,
     cellulare: recapito?.tipo === "cellulare" ? recapito.cellulare : null,
     cellulareVerificato: recapito?.tipo === "cellulare",
+    // Il benvenuto l'hanno già visto (sessione 4b, scelta dell'agente M): entrano nelle prove da clienti di sempre.
+    benvenutoVistoIl: p.tipo === "operatore" ? null : BENVENUTO_VISTO,
   };
 }
 
@@ -200,7 +203,14 @@ export async function caricaViaDeiTigli(db: Database) {
       persone(["operatore"]).map((p) => ({ id: p.id, agenziaId: ID_AGENZIA, nome: p.nome, cognome: p.cognome })),
     );
     // Ogni persona ha il suo account per entrare, con email e cellulare verificati al banco.
-    await tx.insert(account).values(PERSONE.map(accountDi));
+    // Paolo non l'ha ancora usato: al primo ingresso trova il benvenuto (storia 2 del pezzo 4, passo 5). Giorgio non ha
+    // un'adesione, quindi nemmeno una tessera e un benvenuto da vedere.
+    await tx.insert(account).values(
+      PERSONE.map((p) => ({
+        ...accountDi(p),
+        ...(p.tipo === "coproprietario" || p.tipo === "proprietario di un'altra casa" ? { benvenutoVistoIl: null } : {}),
+      })),
+    );
     await tx.insert(proprieta).values([
       { casaId: ID_TIGLI, personaId: idDi("proprietario"), agenziaId: ID_AGENZIA, dal: "2016-03-01" },
       { casaId: ID_TIGLI, personaId: idDi("coproprietario"), agenziaId: ID_AGENZIA, dal: "2016-03-01" },

@@ -4,6 +4,7 @@
 // Il database spezza le parole con la funzione parole_di_ricerca (migrazione 0010); qui solo per evidenziare la parte
 // trovata.
 import { leggiRecapito } from "../accesso/recapiti.ts";
+import { codiceDellaTesseraCercato } from "../clienti/tessera.ts";
 import { partitaIvaCercata } from "./partita-iva.ts";
 
 export const FACOLTATIVE = ["via", "viale", "piazza", "piazzale", "corso", "vicolo", "largo", "int", "interno"];
@@ -25,12 +26,13 @@ export type Ricerca = {
 // «Aperti di recente»: persone e case, dalla più recente (sessione 2b), e le società (2-bis a).
 export type ApertoDiRecente = ({ tipo: "persona" } & PersonaInElenco) | ({ tipo: "societa" } & SocietaInElenco) | ({ tipo: "casa" } & CasaTrovata);
 
-// «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email, un cellulare o una
-// partita IVA: lì una casa nuova non c'entra (DESIGN.md, «Attivazione», «come nasce una casa»).
+// «Nessuna casa per «…». Nuova casa» solo in fondo a una ricerca senza risultati, e non per un'email, un cellulare, una
+// partita IVA o il codice di una tessera: lì una casa nuova non c'entra (DESIGN.md, «Attivazione», «come nasce una casa»).
 export const nuovaCasaDallaRicerca = (trovati: Ricerca & { scritto: string }) =>
   trovati.persone.length + trovati.societa.length + trovati.case.length === 0 &&
   leggiRecapito(trovati.scritto) === null &&
-  partitaIvaCercata(trovati.scritto) === null;
+  partitaIvaCercata(trovati.scritto) === null &&
+  codiceDellaTesseraCercato(trovati.scritto) === null;
 
 // Abbastanza da cercare: almeno due lettere o cifre.
 export const daCercare = (scritto: string) => scritto.replace(/[^\p{L}\p{N}]/gu, "").length >= 2;
@@ -48,6 +50,8 @@ export function paroleScritte(scritto: string): string[] {
   // Una partita IVA si cerca intera (sessione 2-bis b), anche scritta a pezzi: si evidenzia intera, non i suoi pezzi.
   const partitaIva = partitaIvaCercata(scritto);
   if (partitaIva) return [partitaIva];
+  // Il codice di una tessera non è scritto nei risultati: le sue cifre evidenzierebbero un civico che non c'entra.
+  if (codiceDellaTesseraCercato(scritto)) return [];
   return [...new Set(senzaAccenti(scritto).split(/[^\p{L}\p{N}]+/u))].filter((p) => p && !FACOLTATIVE.includes(p));
 }
 

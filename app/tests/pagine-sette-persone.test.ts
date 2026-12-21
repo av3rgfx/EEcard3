@@ -97,7 +97,18 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // L'indirizzo base non ha una pagina sua: i clienti vanno alla casa, chi lavora a «Oggi» (DESIGN.md, 18/12/2026).
   "/": [["/", [E, A, A, A, A, A, A, A, A, A, A, A, A]]],
   "/entra": [["/entra", [P, A, A, A, A, A, A, P, P, A, A, A, A]]],
-  "/casa": [["/casa", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  // Paolo non ha ancora visto il benvenuto: la casa lo porta lì, una volta; gli altri l'hanno visto o non hanno ancora una
+  // tessera, e vanno alla casa (sessione 4b).
+  "/casa": [["/casa", [E, P, A, P, P, P, P, E, E, P, P, P, P]]],
+  "/benvenuto": [["/benvenuto", [E, A, P, A, A, A, A, E, E, A, A, A, A]]],
+  // Le schede del telaio dei clienti (sessione 4b): ognuno la sua tessera, che dicono «la tessera di ognuno» qui sotto.
+  "/ricevute": [["/ricevute", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  "/tessera": [["/tessera", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  "/documenti": [["/documenti", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  "/profilo": [["/profilo", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  // Il collegamento «manca un passo» (sessione 4b): si apre a tutti e non legge niente; cosa fa con il codice lo prova
+  // tests/manca-un-passo.test.ts.
+  "/passo": [["/passo", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
   "/cosa-vedi": [["/cosa-vedi", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/cosa-vedi/:casa": [
     [`/cosa-vedi/${ID_TIGLI}`, [E, P, P, P, P, P, NT, E, E, NT, NT, NT, NT]],
@@ -342,6 +353,8 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   test.each(righe)("%s: %s", async (percorso, indirizzo, esiti) => {
     const pagina = pagine.find((p) => p.percorso === percorso);
     const modulo = pagina && moduli.get(pagina.file);
+    // Una pagina che non legge niente si apre a tutti: solo quella del collegamento «manca un passo» (sessione 4b).
+    if (modulo && !modulo.loader && percorso === "/passo") return;
     if (!modulo?.loader) throw new Error(`${percorso} non ha dati da aprire`);
     const loader = modulo.loader;
     const visti: Record<string, Esito> = {};
@@ -377,7 +390,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   // Revisione di sicurezza della 2-bis d (bassa): dalla 2-bis c «Cosa vedi» mostra al rappresentante partita IVA, sede e
   // chi ha rappresentato la società prima; su un telefono condiviso, dopo «Esci», «Indietro» non deve ridarle dalla cache.
   test("le pagine dei clienti con le case e i dati della società non restano nella cache del browser", () => {
-    for (const percorso of ["/casa", "/cosa-vedi", "/cosa-vedi/:casa"]) {
+    for (const percorso of ["/casa", "/cosa-vedi", "/cosa-vedi/:casa", "/benvenuto", "/tessera", "/ricevute", "/documenti", "/profilo", "/entra"]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
@@ -482,6 +495,27 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     expect(await trovate("operatrice di un'altra agenzia", "Ferri")).toEqual([]);
     expect(await trovate("operatrice di un'altra agenzia", "tigli")).toEqual([]);
     expect(await trovate("operatore", "Ferri")).toEqual(["Marta Ferri"]);
+  });
+});
+
+describe("la tessera di ognuno (sessione 4b)", () => {
+  test("nelle schede dei clienti ognuno trova il codice della sua tessera, e mai quello di un altro", async () => {
+    // Via dei Tigli 14: Marta, Paolo, Luca, Anna e Marco. La Glicini e Studio Verdi qui non hanno ancora un'adesione.
+    const { rows } = await prova.pool.query<{ codice: string; persona: string }>(
+      "select t.codice, a.persona_id as persona from tessera t join adesione a on a.id = t.adesione_id",
+    );
+    expect(rows).toHaveLength(5);
+    for (const chi of CHI) {
+      if (chi === "nessuno" || DI_LAVORO.includes(chi)) continue;
+      const id = DELLE_SOCIETA(chi) ? PERSONE_DELLE_SOCIETA.find((p) => p.tipo === chi)?.id : persona(chi as Tipo).id;
+      const suoi = rows.filter((r) => r.persona === id).map((r) => r.codice);
+      for (const percorso of ["/casa", "/ricevute", "/tessera", "/documenti", "/profilo"]) {
+        const loader = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "")?.loader;
+        const { esito, dati } = await esitoDi(() => loader?.({ request: richiesta(percorso, chi), params: {}, context: {} }));
+        expect(esito, `${percorso} ${chi}`).toBe("pagina");
+        expect([...new Set(JSON.stringify(dati).match(/EE-\d{4}-\d{2}/g))], `${percorso} ${chi}`).toEqual(suoi);
+      }
+    }
   });
 });
 
@@ -791,11 +825,13 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
   });
 
   test("Sara non esce dallo spazio di lavoro con l'«Esci» dei clienti, né Luca con quello di lavoro", async () => {
-    const casa = moduli.get(pagine.find((p) => p.percorso === "/casa")?.file ?? "")?.action;
+    const profilo = moduli.get(pagine.find((p) => p.percorso === "/profilo")?.file ?? "")?.action;
+    const benvenuto = moduli.get(pagine.find((p) => p.percorso === "/benvenuto")?.file ?? "")?.action;
     const oggi = moduli.get(pagine.find((p) => p.percorso === "/lavoro")?.file ?? "")?.action;
     const sessioni = async () => Number((await prova.pool.query<{ n: string }>("select count(*) as n from sessione")).rows[0]?.n);
     const prima = await sessioni();
-    expect((await esitoDi(() => casa?.({ request: richiesta("/casa", "operatore", {}), params: {}, context: {} }))).esito).toBe(E);
+    expect((await esitoDi(() => profilo?.({ request: richiesta("/profilo", "operatore", {}), params: {}, context: {} }))).esito).toBe(E);
+    expect((await esitoDi(() => benvenuto?.({ request: richiesta("/benvenuto", "operatore", {}), params: {}, context: {} }))).esito).toBe(E);
     expect((await esitoDi(() => oggi?.({ request: richiesta("/lavoro", "inquilino", {}), params: {}, context: {} }))).esito).toBe(EL);
     expect(await sessioni()).toBe(prima);
   });
