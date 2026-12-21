@@ -57,7 +57,7 @@ export function percheSpento(mancano: readonly DatoDellIncarico[]): string | nul
   if (mancano.length === 0) return null;
   const nomi = mancano.map((m) => NOMI_DEI_DATI[m]);
   const elenco = nomi.length === 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
-  return `${mancano.length === 1 ? "Manca" : "Mancano"} ${elenco}: scrivilo e salva i dati.`;
+  return mancano.length === 1 ? `Manca ${elenco}: scrivilo e salva i dati.` : `Mancano ${elenco}: scrivili e salva i dati.`;
 }
 
 export const DOVE_PAGA_IN_PAROLE: Record<DovePaga, string> = {

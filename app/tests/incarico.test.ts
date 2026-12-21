@@ -4,6 +4,7 @@ import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { firmaIncarico, foglioDellIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
+import { percheSpento } from "../src/lavoro/incarico";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -139,6 +140,9 @@ describe("i dati dell'incarico e «Stampa l'incarico» (scelte A e B)", () => {
     const stato = await incaricoDellaCasa(prova.db, sara, ID_PRATELLO, OGGI);
     expect(stato?.versione).toBe(1);
     expect(stato?.mancano).toEqual(["indicata"]);
+    // Il perché sotto «Stampa l'incarico» spento: uno o più dati, al singolare o al plurale.
+    expect(percheSpento(stato?.mancano ?? [])).toBe("Manca a chi si consegna il canone: scrivilo e salva i dati.");
+    expect(percheSpento(["parziali", "indicata"])).toBe("Mancano se si accettano pagamenti parziali e a chi si consegna il canone: scrivili e salva i dati.");
     expect(await foglioDellIncarico(prova.db, sara, ID_PRATELLO, {}, OGGI)).toEqual({ esito: "dati-mancanti", mancano: ["indicata"] });
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO, await firma(ID_PRATELLO, { personaId: ID_MARTA }), OGGI)).toEqual({
       esito: "dati-mancanti",
@@ -353,6 +357,34 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
     } else {
       expect(firmata).toEqual({ esito: "non-rappresenta" });
     }
+  });
+
+  // Revisione OCR della 3a: il cambio rifiutato per la firma lasciava nata la persona nuova, contro la regola «la persona
+  // nuova nasce solo quando il cambio si salva» (rappresentante.server.ts).
+  test("un cambio rifiutato per una firma già fatta non fa nascere la persona nuova", async () => {
+    const ID_TULIPANI = "00000000-0000-4000-8000-000000000714";
+    const ID_TULIPANI_5 = "00000000-0000-4000-8000-000000000708";
+    const ID_NUOVA = "00000000-0000-4000-8000-000000000741";
+    await prova.pool.query(
+      `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values
+         ('${ID_TULIPANI}', '${ID_AGENZIA}', 'Tulipani S.r.l.', '01234565032', 'Via dei Tulipani', '1', 'Bologna');
+       insert into casa (id, agenzia_id, via, civico, comune) values ('${ID_TULIPANI_5}', '${ID_AGENZIA}', 'Via dei Tulipani', '5', 'Bologna');
+       insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ('${ID_TULIPANI_5}', '${ID_TULIPANI}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+       insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del)
+         values ('${ID_TULIPANI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', 'visura-camerale', '2026-03-01');`,
+    );
+    await salvaIncarico(prova.db, sara, ID_TULIPANI_5, { ...DATI_DELLA_GLICINI, indicata: `societa:${ID_TULIPANI}` }, OGGI);
+    const diGiulia = await firma(ID_TULIPANI_5, { personaId: ID_GIULIA, societaId: ID_TULIPANI });
+    expect(await firmaIncarico(prova.db, sara, ID_TULIPANI_5, diGiulia, OGGI)).toEqual({ esito: "firmato", nuove: 1 });
+    const cambio = await cambiaRappresentante(
+      prova.db,
+      sara,
+      ID_TULIPANI,
+      { chi: { nuova: { id: ID_NUOVA, nome: "Luca", cognome: "Verdi", altra: true } }, dal: "21/01/2027", documento: "visura-camerale", nota: "", documentoDel: "21/01/2027" },
+      OGGI,
+    );
+    expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI } });
+    expect(await conta("persona", `id = '${ID_NUOVA}'`)).toBe(0);
   });
 });
 

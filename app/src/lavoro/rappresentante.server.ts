@@ -140,15 +140,15 @@ export async function cambiaRappresentante(
     if (ultima && (inCorso ? dal.giorno <= ultima.dal : ultima.al !== null && dal.giorno <= ultima.al)) {
       return { esito: "errori", errori: { dal: "non-dopo-il-precedente" }, precedente: { nome: ultima.nome, dal: ultima.dal } } as const;
     }
+    // Chi esce ha firmato per la società dopo il giorno prima del cambio: niente da salvare, e prima che nasca la persona
+    // nuova (revisione OCR della 3a).
+    const firma = inCorso ? await firmaDopo(tx, inCorso.id, giornoPrima(dal.giorno)) : null;
+    if (firma) return { esito: "errori", errori: { dal: "prima-di-una-firma" }, firma } as const;
     if (nuova) {
       const creata = await personaNuova(tx, operatore, nuova, oggi);
       if (creata.esito !== "pronta") return creata;
     }
-    if (inCorso) {
-      const firma = await firmaDopo(tx, inCorso.id, giornoPrima(dal.giorno));
-      if (firma) return { esito: "errori", errori: { dal: "prima-di-una-firma" }, firma } as const;
-      await chiudi(tx, operatore, societaId, inCorso.id, giornoPrima(dal.giorno));
-    }
+    if (inCorso) await chiudi(tx, operatore, societaId, inCorso.id, giornoPrima(dal.giorno));
     const { rows } = await tx.execute<{ id: string }>(sql`
       insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_nota, documento_del)
       values (${societaId}, ${personaId}, ${operatore.agenziaId}, ${dal.giorno}, ${documento},

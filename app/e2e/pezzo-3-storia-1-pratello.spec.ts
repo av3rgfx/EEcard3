@@ -185,4 +185,43 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     expect((await telefono.goto(`/cosa-vedi/${ID_CASA}`))?.status()).toBe(404);
     await schermata(telefono, "p3-s1-5-marta-non-la-vede");
   });
+
+  // Revisione OCR della 3a: un salvataggio dei dati arrivato dopo una firma fatta altrove non cambia niente e lo dice; la
+  // pagina riaperta mostra i dati firmati in sola lettura.
+  test("prova normale: un salvataggio arrivato dopo una firma dice che i dati non si cambiano più", async ({ browser }) => {
+    await preparaIlPratello();
+    const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const sara = await banco.newPage();
+    await saraEntra(sara, banco);
+    await sara.goto(`/lavoro/persone/${ID_MARTA}`);
+    const daChiudere = sara.getByRole("region", { name: `Da chiudere con Marta Ferri per ${LA_CASA}` });
+    const dati = daChiudere.getByRole("form", { name: `Dati dell'incarico per ${LA_CASA}` });
+    await dati.getByRole("group", { name: "Dove paga l'inquilino" }).getByLabel("In agenzia, solo contanti").check();
+    await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill("10");
+    await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
+    await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+    await dati.getByRole("group", { name: "A chi si consegna il canone" }).getByLabel("Marta Ferri").check();
+    await dati.getByRole("button", { name: "Salva i dati" }).click();
+    await expect(sara.getByText(`Dati dell'incarico per ${LA_CASA} salvati.`)).toBeVisible();
+
+    // Paolo firma da un'altra parte mentre Sara cambia i pagamenti parziali.
+    await database((db) =>
+      db.query(
+        `insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+         select i.id, i.agenzia_id, $2, $2, (now() at time zone 'Europe/Rome')::date, 'banco', i.salvato_da_lavoro_id
+         from incarico i where i.casa_id = $1`,
+        [ID_CASA, ID_PAOLO],
+      ),
+    );
+    await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Si accettano", { exact: true }).check();
+    await dati.getByRole("button", { name: "Salva i dati" }).click();
+    await expect(daChiudere.getByRole("alert")).toHaveText("Nel frattempo qualcuno ha firmato: i dati non si cambiano più.");
+    await senzaErroriDiAccessibilita(sara);
+    // Riaperta, la pagina mostra i dati firmati in sola lettura, quelli di prima.
+    await sara.reload();
+    await expect(daChiudere.getByRole("form", { name: `Dati dell'incarico per ${LA_CASA}` })).toHaveCount(0);
+    await expect(daChiudere.getByRole("definition").filter({ hasText: "non accettati" })).toBeVisible();
+    const parziali = await database(async (db) => (await db.query<{ parziali: boolean }>("select parziali from incarico where casa_id = $1", [ID_CASA])).rows[0]?.parziali);
+    expect(parziali).toBe(false);
+  });
 });
