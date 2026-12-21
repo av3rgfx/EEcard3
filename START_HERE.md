@@ -160,12 +160,11 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 3, sessione 3b «Adesione, informativa e attivazione»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **sessione 3a**: «Al banco» con «Da chiudere con …», i dati dell'incarico, il foglio da stampare e «Firmato da …» per ogni firmatario, con la delega e il rappresentante della società. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3a». La proposta, [#141](https://github.com/av3rgfx/EEcard3/pull/141), **non entra da sola**, perché cambia i controlli e tocca il cambio di rappresentante del 2-bis: cosa guardare prima di unirla è in STATUS.md, «Proposta». La 3b parte dopo l'unione. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **sessione 3a**: «Al banco» con «Da chiudere con …», i dati dell'incarico, il foglio da stampare e «Firmato da …» per ogni firmatario, con la delega e il rappresentante della società. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3a». La proposta, [#141](https://github.com/av3rgfx/EEcard3/pull/141), non entrava da sola, perché cambia i controlli e tocca il cambio di rappresentante del 2-bis: è **unita il 21/12/2026**, su richiesta dell'utente, con i controlli verdi. Poi:
 - **3c:** l'account al banco e l'inquilino al banco; la sua proposta la unisci tu;
 - **3d:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della 3a, #141, dopo aver guardato i cinque punti in STATUS.md;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): oltre ai due fatti già chiesti (PRODUCT.md §10.10), il termine di consegna del canone e se al banco si accettano pagamenti parziali. Il termine è nell'incarico come «entro N giorni dall'incasso»: se ƎE lo conta in un altro modo, la forma cambia;
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.

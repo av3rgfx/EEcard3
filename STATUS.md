@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3a)
-Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma dell'incarico nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3a»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3a». Nessuna domanda all'utente: le scelte aperte erano tutte nel ticket (A–Q). **A che pezzo siamo:** pezzo 3, **3a fatta**. La proposta è [#141](https://github.com/av3rgfx/EEcard3/pull/141), **senza unione automatica** (sotto, «Proposta»). La prossima è la **sessione 3b** (messaggio in START_HERE.md).
+Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma dell'incarico nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3a»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3a». Nessuna domanda all'utente: le scelte aperte erano tutte nel ticket (A–Q). **A che pezzo siamo:** pezzo 3, **3a fatta**. La proposta [#141](https://github.com/av3rgfx/EEcard3/pull/141) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3b** (messaggio in START_HERE.md).
 
 *Ambiente:*
 - la revisione del pezzo 3, [#139](https://github.com/av3rgfx/EEcard3/pull/139), è nel ramo principale, seguita da [#140](https://github.com/av3rgfx/EEcard3/pull/140); il ramo della sessione parte da lì;
@@ -55,14 +55,14 @@ Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia co
 - nelle storie, il passo 1 e il passo 2 della storia 1 dicono che l'adesione di Marta «c'è già» ed è spuntata: arriva con la 3b, e la sua prova nel browser va aggiornata allora;
 - le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali al banco, PRODUCT.md §10.10) aspettano ancora risposta: la forma «entro N giorni dall'incasso» resta da confermare.
 
-*Proposta:* [#141](https://github.com/av3rgfx/EEcard3/pull/141), **senza unione automatica**. Cambia i controlli (prova delle sette persone, dati grandi, un tetto nuovo, prove nel browser comprese quelle del pezzo 2-bis) e tocca il cambio di rappresentante, già finito nella 2-bis c. **Da guardare prima di unirla:**
+*Proposta:* [#141](https://github.com/av3rgfx/EEcard3/pull/141), **senza unione automatica**; **unita il 21/12/2026** dall'agente su richiesta dell'utente, dopo i controlli di GitHub verdi. Cambia i controlli (prova delle sette persone, dati grandi, un tetto nuovo, prove nel browser comprese quelle del pezzo 2-bis) e tocca il cambio di rappresentante, già finito nella 2-bis c. **Da guardare prima di unirla:**
 1. il tetto nuovo della pagina del foglio (5 richieste, 9 ms): nessun tetto esistente alzato;
 2. la storia 1 del pezzo 2-bis, che ora aspetta «Glicini Immobiliare S.r.l. non ha un rappresentante oggi: aggiungilo nella sua pagina», come deciso il 21/12;
 3. il cambio di rappresentante, che ora rifiuta una data prima di una firma fatta per la società (scelta M);
 4. le righe nuove della prova delle sette persone: il foglio lo vede solo l'operatore dell'agenzia;
 5. i controlli di GitHub verdi.
 
-*Prossimo passo:* **sessione 3b**, adesione, informativa e attivazione (messaggio in START_HERE.md), dopo che l'utente ha unito la proposta.
+*Prossimo passo:* **sessione 3b**, adesione, informativa e attivazione (messaggio in START_HERE.md): la proposta della 3a è già nel ramo principale.
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md), con sei schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–Q. **A che pezzo siamo:** pezzo 3, **revisione fatta, storie approvate e proposta unita**. La prossima è la **sessione 3a** (messaggio in START_HERE.md).
