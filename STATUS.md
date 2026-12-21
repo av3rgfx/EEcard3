@@ -43,7 +43,7 @@ Fatta la sessione **2-bis c** del pezzo 2-bis «La casa di una società» ([docs
 - la pagina provvisoria di Davide non dice i nomi dei proprietari, né prima né ora: «la proprietaria resta Glicini Immobiliare S.r.l.» del passo 8 si vedrà nelle pagine vere della casa (pezzo 4); la prova controlla che non nomini Giulia né Andrea;
 - nella pagina provvisoria «Cosa vedi» la sezione delle contestazioni dice ancora «Le tue case» anche per le case della società.
 
-*Proposta e unione:* [av3rgfx/EEcard3#135](https://github.com/av3rgfx/EEcard3/pull/135), **senza unione automatica**: non entra da sola: tocca il guardiano già finito nella 1.5 e cambia i controlli (i dati grandi). **La unisci tu.** Prima di unirla, da guardare:
+*Proposta e unione:* [av3rgfx/EEcard3#135](https://github.com/av3rgfx/EEcard3/pull/135), **senza unione automatica**, perché tocca il guardiano già finito nella 1.5 e cambia i controlli (i dati grandi). **La unisci tu.** Prima di unirla, da guardare:
 - il guardiano in `app/src/guardiano/tabella.ts` (le righe del rappresentante: `rappresentaOggi`, `conLeSocieta` e il contenitore `societa`) e in `app/src/guardiano/guardiano.server.ts` (`fontiSul`, `cosaVedeIlCliente`, `casaDaVicino`), con la riga nuova di §10.7 in PRODUCT.md, che il controllo confronta con il codice;
 - la migrazione `app/drizzle/0015_rappresentante.sql`, con i due trigger: uno alla volta e lo storico che non si riscrive;
 - i dati grandi con i rappresentanti (`app/prova/dati-grandi.ts`): un cambio ai controlli, che fa salire «Cosa vedi» da 9 a 14–15 ms, sopra il riferimento di 13 ma dentro il limite;
