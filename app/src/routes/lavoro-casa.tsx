@@ -24,7 +24,7 @@ import {
   secondarioNelFoglio,
 } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { giorno } from "../guardiano/parole.ts";
+import { giorno, giornoConIlPrimo } from "../guardiano/parole.ts";
 import {
   aggiungiAllaCasa,
   aggiungiPersonaNuova,
@@ -38,7 +38,7 @@ import {
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../lavoro/icone.tsx";
 import { euro } from "../lavoro/importi.ts";
-import { inElenco, nomeDelFirmatario } from "../lavoro/incarico.ts";
+import { adesioneDellaProprieta, inElenco, nomeDelFirmatario } from "../lavoro/incarico.ts";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco, type SocietaInElenco } from "../lavoro/persone.server.ts";
 import { ALTRE_SOCIETA, conteggioDeiGruppi, daCercare } from "../lavoro/ricerca.ts";
 import { idDellaParte, LUNGHEZZA_DELLA_RAGIONE_SOCIALE, nomeDellaParte, type ParteDellaCasa } from "../lavoro/parti.ts";
@@ -254,6 +254,9 @@ export default function Casa() {
   const firmatari = scheda.incarico.firmatari;
   const daFirmare = firmatari.filter((f) => !f.firma);
   const incaricoFirmato = firmatari.length > 0 && daFirmare.length === 0;
+  // L'adesione di un proprietario basta per attivare la casa (PRODUCT.md §10.2, punto 3; sessione 3b).
+  const adesione = adesioneDellaProprieta(firmatari);
+  const mancano = (incaricoFirmato ? 0 : 1) + (adesione ? 0 : 1);
 
   // Il foglio si chiude con «Annulla» o con Esc; il fuoco torna sul pulsante che l'ha aperto.
   const daRiprendere = useRef<string | null>(null);
@@ -306,7 +309,7 @@ export default function Casa() {
       {!scheda.attiva && (
         <section aria-labelledby="per-attivarla" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
           <h2 id="per-attivarla" className="text-sezione">
-            {incaricoFirmato ? "Per attivarla manca 1 cosa" : "Per attivarla mancano 2 cose"}
+            {mancano === 1 ? "Per attivarla manca 1 cosa" : `Per attivarla mancano ${String(mancano)} cose`}
           </h2>
           <ul className="flex flex-col">
             {!incaricoFirmato && (
@@ -323,7 +326,11 @@ export default function Casa() {
             )}
             <li className="flex flex-col py-3">
               <span className="text-base font-forte">Adesione della proprietà</span>
-              <span className="text-secondario text-testo-secondario">Si firma al banco, su un foglio separato dall&apos;incarico.</span>
+              <span className="text-secondario text-testo-secondario wrap-anywhere">
+                {adesione?.adesione
+                  ? `C'è già: quella di ${nomeDelFirmatario(adesione)}, attiva dal ${giornoConIlPrimo(adesione.adesione.giorno)}.`
+                  : "Si firma al banco, su un foglio separato dall'incarico."}
+              </span>
             </li>
           </ul>
           <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>

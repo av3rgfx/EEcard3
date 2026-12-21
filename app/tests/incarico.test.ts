@@ -192,6 +192,7 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO, await firma(ID_PRATELLO, { personaId: ID_MARTA }), OGGI)).toEqual({
       esito: "firmato",
       nuove: 1,
+      attivata: false,
     });
     const stato = await incaricoDellaCasa(prova.db, sara, ID_PRATELLO, OGGI);
     expect(stato?.bloccato).toBe(true);
@@ -200,7 +201,7 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
       ["Paolo Gentile", null, null],
     ]);
     expect(await conta("fatto", `tipo = 'incarico-firmato' and casa_id = '${ID_PRATELLO}' and persona_id = '${ID_MARTA}' and firma_id is not null`)).toBe(1);
-    // La casa resta non attiva: l'attivazione arriva con l'adesione (sessione 3b).
+    // La casa resta non attiva: manca la firma di Paolo (l'adesione di Marta c'è già, sessione 3b).
     expect(await conta("casa", `id = '${ID_PRATELLO}' and attiva_dal is null`)).toBe(1);
   });
 
@@ -229,9 +230,11 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
     expect(esiti.filter((e) => e.esito === "gia-firmato")).toHaveLength(2);
     expect(await conta("firma_dell_incarico", `per_persona_id = '${ID_PAOLO}' and incarico_id in (select id from incarico where casa_id = '${ID_PRATELLO}')`)).toBe(1);
     expect(await conta("fatto", `tipo = 'incarico-firmato' and persona_id = '${ID_PAOLO}'`)).toBe(1);
-    // Con tutte le firme manca solo l'adesione (sessione 3b); la casa non si attiva ancora.
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca l'adesione della proprietà");
-    expect(await conta("casa", `id = '${ID_PRATELLO}' and attiva_dal is null`)).toBe(1);
+    // Con l'ultima firma, e l'adesione di Marta già firmata, la casa si attiva una volta sola (sessione 3b).
+    expect(esiti.filter((e) => e.esito === "firmato")).toEqual([{ esito: "firmato", nuove: 1, attivata: true }]);
+    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO)).toBeUndefined();
+    expect(await conta("casa", `id = '${ID_PRATELLO}' and attiva_dal = '${OGGI}'`)).toBe(1);
+    expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_PRATELLO}'`)).toBe(1);
   });
 });
 
@@ -259,7 +262,7 @@ describe("Marta firma anche per Paolo con la delega scritta (proposta 1)", () =>
   });
   test("con la delega la firma di Marta vale per tutti e due, in un passo", async () => {
     const modulo = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: "18/01/2027", controllata: true }] });
-    expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, modulo, OGGI)).toEqual({ esito: "firmato", nuove: 2 });
+    expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, modulo, OGGI)).toEqual({ esito: "firmato", nuove: 2, attivata: true });
     const stato = await incaricoDellaCasa(prova.db, sara, ID_PRATELLO_16, OGGI);
     expect(stato?.firmatari.map((f) => [f.firma?.firmataDa ?? null, f.firma?.delegaDel ?? null])).toEqual([
       ["Marta Ferri", null],
@@ -314,7 +317,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
 
   test("Andrea firma per la società: la firma e il fatto sono della società", async () => {
     const diAndrea = await firma(ID_GLICINI_8, { personaId: ID_ANDREA, societaId: ID_GLICINI });
-    expect(await firmaIncarico(prova.db, sara, ID_GLICINI_8, diAndrea, OGGI)).toEqual({ esito: "firmato", nuove: 1 });
+    expect(await firmaIncarico(prova.db, sara, ID_GLICINI_8, diAndrea, OGGI)).toEqual({ esito: "firmato", nuove: 1, attivata: false });
     expect(await conta("firma_dell_incarico", `per_societa_id = '${ID_GLICINI}' and firmata_da_persona_id = '${ID_ANDREA}' and rappresentante_id = '${ID_RAPPR_ANDREA}'`)).toBe(1);
     expect(await conta("fatto", `tipo = 'incarico-firmato' and societa_id = '${ID_GLICINI}' and persona_id is null`)).toBe(1);
   });
@@ -353,7 +356,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
     ).toBe(0);
     // Il secondo tentativo finisce come il primo, in qualunque ordine: se la firma è passata, il cambio dice perché no.
     if (firmata.esito === "firmato") {
-      expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI } });
+      expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI, cosa: "incarico" } });
     } else {
       expect(firmata).toEqual({ esito: "non-rappresenta" });
     }
@@ -375,7 +378,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
     );
     await salvaIncarico(prova.db, sara, ID_TULIPANI_5, { ...DATI_DELLA_GLICINI, indicata: `societa:${ID_TULIPANI}` }, OGGI);
     const diGiulia = await firma(ID_TULIPANI_5, { personaId: ID_GIULIA, societaId: ID_TULIPANI });
-    expect(await firmaIncarico(prova.db, sara, ID_TULIPANI_5, diGiulia, OGGI)).toEqual({ esito: "firmato", nuove: 1 });
+    expect(await firmaIncarico(prova.db, sara, ID_TULIPANI_5, diGiulia, OGGI)).toEqual({ esito: "firmato", nuove: 1, attivata: false });
     const cambio = await cambiaRappresentante(
       prova.db,
       sara,
@@ -383,7 +386,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
       { chi: { nuova: { id: ID_NUOVA, nome: "Luca", cognome: "Verdi", altra: true } }, dal: "21/01/2027", documento: "visura-camerale", nota: "", documentoDel: "21/01/2027" },
       OGGI,
     );
-    expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI } });
+    expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI, cosa: "incarico" } });
     expect(await conta("persona", `id = '${ID_NUOVA}'`)).toBe(0);
   });
 });
@@ -422,12 +425,12 @@ describe("«Da chiudere con …» nella pagina della persona (scelta J)", () => 
     expect(giulia?.alBanco.some((c) => c.indirizzo === "Via dei Glicini 8, Bologna")).toBe(false);
   });
 
-  test("Marta ha le case da attivare, non Via dei Tigli 14, già attiva", async () => {
+  test("Marta ha le case da attivare e quelle attivate oggi, non Via dei Tigli 14, già attiva", async () => {
     const marta = await schedaDiAccesso(prova.db, sara, ID_MARTA, { oggi: OGGI });
-    expect(marta?.alBanco.map((c) => c.indirizzo)).toEqual([
-      "Via del Pratello 12, int. 2, Bologna",
-      "Via del Pratello 16, Bologna",
-      "Via del Pratello 18, Bologna",
+    expect(marta?.alBanco.map((c) => [c.indirizzo, c.attiva])).toEqual([
+      ["Via del Pratello 12, int. 2, Bologna", true],
+      ["Via del Pratello 16, Bologna", true],
+      ["Via del Pratello 18, Bologna", false],
     ]);
   });
 });

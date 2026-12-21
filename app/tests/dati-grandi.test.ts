@@ -104,6 +104,25 @@ describe("dati grandi inventati", () => {
     expect(dati.fatti.filter((f) => f.tipo === "incarico-firmato")).toHaveLength(dati.firme.length);
   });
 
+  // Sessione 3b (scelta P del pezzo 3): ogni casa attiva con l'incarico ha l'adesione di un proprietario, una per persona,
+  // con l'informativa e i fatti; nessuna casa da attivare ha già tutte le firme e un'adesione (si attiverebbe).
+  test("ogni casa attiva ha l'adesione di un proprietario, e nessuna casa da attivare è già pronta", () => {
+    const aderenti = new Set(dati.adesioni.map((a) => a.personaId));
+    expect(aderenti.size).toBe(dati.adesioni.length);
+    const incarichi = new Map(dati.incarichi.map((i) => [i.casaId, i]));
+    const firmatari = Map.groupBy(dati.firme, (f) => f.incaricoId);
+    for (const k of dati.case) {
+      const i = incarichi.get(k.id);
+      if (!i) continue;
+      const conAdesione = (firmatari.get(i.id) ?? []).some((f) => aderenti.has(f.perPersonaId ?? null));
+      if (k.attivaDal !== null) expect(conAdesione).toBe(true);
+      else expect(conAdesione).toBe(false);
+    }
+    expect(dati.informative).toHaveLength(dati.adesioni.length);
+    expect(dati.fatti.filter((f) => f.tipo === "adesione-firmata")).toHaveLength(dati.adesioni.length);
+    expect(dati.fatti.filter((f) => f.tipo === "informativa-consegnata")).toHaveLength(dati.informative.length);
+  });
+
   test("solo recapiti inventati", () => {
     expect(dati.account).toHaveLength(dati.persone.length);
     for (const a of dati.account) {
@@ -136,11 +155,14 @@ describe("dati grandi nel database", () => {
       passkey: string;
       incarichi: string;
       firme: string;
+      adesioni: string;
+      informative: string;
     }>(
       `select (select count(*) from casa) as case, (select count(*) from persona) as persone, (select count(*) from societa) as societa,
               (select count(*) from inquilino) as inquilini, (select count(*) from account) as account,
               (select count(*) from sessione) as sessioni, (select count(*) from passkey) as passkey,
-              (select count(*) from incarico) as incarichi, (select count(*) from firma_dell_incarico) as firme`,
+              (select count(*) from incarico) as incarichi, (select count(*) from firma_dell_incarico) as firme,
+              (select count(*) from adesione) as adesioni, (select count(*) from informativa) as informative`,
     );
     expect(conta.rows[0]).toEqual({
       case: String(dati.case.length),
@@ -152,7 +174,12 @@ describe("dati grandi nel database", () => {
       passkey: String(dati.passkey.length),
       incarichi: String(dati.incarichi.length),
       firme: String(dati.firme.length),
+      adesioni: String(dati.adesioni.length),
+      informative: String(dati.informative.length),
     });
+    // Nessuna casa da attivare è già pronta per il database (sessione 3b).
+    const pronte = await prova.pool.query<{ n: string }>("select count(*) as n from casa where attiva_dal is null and casa_pronta(id, current_date)");
+    expect(pronte.rows[0]?.n).toBe("0");
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
   }, 60_000);

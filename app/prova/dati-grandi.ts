@@ -3,12 +3,14 @@ import { MOTIVI_DEL_FERMO } from "../src/accesso/motivi.ts";
 import {
   account,
   accountDiLavoro,
+  adesione,
   agenzia,
   cambioDiRecapito,
   casa,
   fatto,
   firmaDellIncarico,
   incarico,
+  informativa,
   inquilino,
   limiteDiAccesso,
   locazione,
@@ -52,6 +54,9 @@ export type DatiGrandi = {
   // Dalla sessione 3a: gli incarichi di gestione con le loro firme.
   incarichi: Riga<typeof incarico>[];
   firme: Riga<typeof firmaDellIncarico>[];
+  // Dalla sessione 3b: le adesioni e le informative di chi ha aderito al banco.
+  adesioni: Riga<typeof adesione>[];
+  informative: Riga<typeof informativa>[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -127,6 +132,8 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     rappresentanti: [],
     incarichi: [],
     firme: [],
+    adesioni: [],
+    informative: [],
   };
   const agenziaId = dati.agenzia.id;
   const nuovaPersona = () => {
@@ -313,7 +320,43 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   aggiungiLeSocieta(dati, c, { inizio, oggi, dalBanco, nelGiorno, dalGiorno });
   aggiungiIRappresentanti(dati, c, { oggi, dalBanco, dalGiorno });
   aggiungiGliIncarichi(dati, c, { oggi, dalBanco });
+  aggiungiLeAdesioni(dati, c);
   return dati;
+}
+
+// Sessione 3b (scelta dell'agente P del pezzo 3), in fondo perché i dati di prima restino quelli del seme. Ogni casa
+// attiva con l'incarico firmato ha l'adesione del primo che ha firmato, il giorno dell'attivazione, con l'informativa e
+// i due fatti nel quaderno: una sola adesione per persona, quella della prima casa. Una casa da attivare con tutte le
+// firme e l'adesione di un proprietario non esiste nell'app (si attiva con l'ultima firma): qui le sue firme si tolgono,
+// e l'incarico resta salvato da firmare.
+function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
+  const agenziaId = dati.agenzia.id;
+  const alle10 = (testo: string) => new Date(giorno(testo) * GIORNO + 9 * 3_600_000);
+  const attive = new Map(dati.case.filter((k) => k.attivaDal).map((k) => [k.id, k.attivaDal ?? ""]));
+  const casaDellIncarico = new Map(dati.incarichi.map((i) => [i.id, i.casaId]));
+  const aderito = new Set<string>();
+  for (const f of dati.firme) {
+    const casaId = casaDellIncarico.get(f.incaricoId) ?? "";
+    const quel = attive.get(casaId);
+    const personaId = f.perPersonaId ?? "";
+    if (!quel || !personaId || aderito.has(personaId)) continue;
+    aderito.add(personaId);
+    const adesioneId = c.id();
+    const daLavoroId = f.daLavoroId;
+    dati.adesioni.push({ id: adesioneId, personaId, agenziaId, ruolo: "proprietario", giorno: quel, firmataDaPersonaId: personaId, daLavoroId });
+    dati.informative.push({ id: c.id(), personaId, agenziaId, giorno: quel, daLavoroId });
+    const il = alle10(quel);
+    dati.fatti.push({ id: c.id(), voce: "adesione-e-documento", tipo: "adesione-firmata", personaId, adesioneId, fonte: "banco", daLavoroId, il });
+    dati.fatti.push({ id: c.id(), voce: "adesione-e-documento", tipo: "informativa-consegnata", personaId, fonte: "banco", daLavoroId, il });
+  }
+  const pronte = new Set(
+    dati.firme
+      .filter((f) => !attive.has(casaDellIncarico.get(f.incaricoId) ?? "") && aderito.has(f.perPersonaId ?? ""))
+      .map((f) => f.incaricoId),
+  );
+  const tolte = new Set(dati.firme.filter((f) => pronte.has(f.incaricoId)).map((f) => f.id));
+  dati.firme = dati.firme.filter((f) => !tolte.has(f.id));
+  dati.fatti = dati.fatti.filter((f) => !f.firmaId || !tolte.has(f.firmaId));
 }
 
 // Sessione 3a (scelta dell'agente P del pezzo 3), in fondo perché i dati di prima restino quelli del seme. Ogni casa
@@ -514,6 +557,9 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // Dopo case, proprietari e rappresentanti: il database controlla chi firma (sessione 3a).
     await aBlocchi(dati.incarichi, (b) => tx.insert(incarico).values(b));
     await aBlocchi(dati.firme, (b) => tx.insert(firmaDellIncarico).values(b));
+    // Dopo proprietari e rappresentanti: il database controlla chi aderisce (sessione 3b).
+    await aBlocchi(dati.adesioni, (b) => tx.insert(adesione).values(b));
+    await aBlocchi(dati.informative, (b) => tx.insert(informativa).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
   });

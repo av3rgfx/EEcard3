@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDelleSocieta, oggiARoma, VOCE_DELLA_SOCIETA } from "../guardiano/guardiano.server.ts";
-import { casaDellAgenzia, collega, riga, UUID, type Esecutore, type Ruolo } from "./case.server.ts";
+import { bloccaLaCasa } from "./attivazione.server.ts";
+import { collega, riga, UUID, type Esecutore, type Ruolo } from "./case.server.ts";
 import { chiEDove, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
 import { LUNGHEZZA_DELLA_RAGIONE_SOCIALE } from "./parti.ts";
 import { leggiPartitaIva, type ErroreDellaPartitaIva } from "./partita-iva.ts";
@@ -76,10 +77,12 @@ export async function aggiungiSocietaNuova(
     return stessa ? { esito: "gia-in-connetto", societa: stessa } : { esito: "errori", errori: letti.errori };
   }
   const { dati } = letti;
-  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
-  if (!UUID.test(modulo.id) || !casa) return { esito: "non-trovata" };
-  if (casa === "attiva") return { esito: "casa-attiva" };
+  if (!UUID.test(modulo.id)) return { esito: "non-trovata" };
   return db.transaction(async (tx) => {
+    // La casa bloccata, letta dentro la transazione (scelta E del pezzo 3, sessione 3b).
+    const casa = await bloccaLaCasa(tx, operatore, casaId, oggi);
+    if (!casa) return { esito: "non-trovata" } as const;
+    if (casa === "attiva") return { esito: "casa-attiva" } as const;
     // Lo stesso modulo inviato di nuovo: la società c'è già, dell'agenzia e con la stessa partita IVA. Un identificativo
     // di un'altra società, o di un'altra agenzia, non si tocca.
     const giaCreata = async () => {
@@ -122,7 +125,8 @@ export type TipoDiModifica =
   | "partita-iva-cambiata"
   | "sede-cambiata"
   | "rappresentante-dal"
-  | "rappresentante-fino-al";
+  | "rappresentante-fino-al"
+  | "adesione-firmata";
 // Per i fatti del rappresentante, la sua riga com'è oggi: chi, da quando, fino a quando («Giulia Neri, dal 1° marzo 2026
 // al 14 gennaio 2027»). Una rappresentanza chiusa non cambia più (migrazione 0015).
 export type RappresentanzaNelleModifiche = { nome: string; dal: string; al: string | null };
@@ -133,7 +137,12 @@ export type ModificaDellaSocieta = {
   prima: string | null;
   dopo: string | null;
   rappresentante: RappresentanzaNelleModifiche | null;
+  // Per l'adesione firmata (sessione 3b): chi l'ha firmata per la società.
+  firmataDa: string | null;
 };
+// L'adesione della società da proprietaria (sessione 3b; scelta F): il giorno e chi l'ha firmata. Resta quando il
+// rappresentante cambia.
+export type AdesioneDellaSocieta = { giorno: string; firmataDa: string };
 export type CasaDellaSocieta = { chiave: string; casaId: string; indirizzo: string; rapporto: string };
 // Il rappresentante di oggi, con il documento su cui ƎE l'ha controllato: «visura camerale» o la riga scritta.
 export type RappresentanteDiOggi = { personaId: string; nome: string; dal: string; documento: string; documentoDel: string };
@@ -144,6 +153,7 @@ export type PaginaDellaSocieta = DatiDellaSocieta & {
   rappresentante: RappresentanteDiOggi | null;
   case: CasaDellaSocieta[];
   modifiche: ModificaDellaSocieta[];
+  adesione: AdesioneDellaSocieta | null;
 };
 
 export const sedeDi = (s: Pick<DatiDellaSocieta, "via" | "civico" | "comune">) => indirizzoBreve({ ...s, interno: null });
@@ -158,6 +168,7 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
         rapporti: RapportoConLaCasa[];
         rappresentante: (Omit<RappresentanteDiOggi, "documento"> & { documento: "visura-camerale" | "altro"; nota: string | null }) | null;
         modifiche: (Omit<ModificaDellaSocieta, "il"> & { il: string })[];
+        adesione: AdesioneDellaSocieta | null;
       }
     >(sql`
       select societa.id, societa.ragione_sociale as "ragioneSociale", societa.partita_iva as "partitaIva",
@@ -170,11 +181,16 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
           order by r.dal desc limit 1) as rappresentante,
         (select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il, 'da', l.nome || ' ' || l.cognome,
             'prima', f.prima, 'dopo', f.dopo,
-            'rappresentante', case when r.id is not null then json_build_object('nome', p.nome || ' ' || p.cognome, 'dal', r.dal, 'al', r.al) end
+            'rappresentante', case when r.id is not null then json_build_object('nome', p.nome || ' ' || p.cognome, 'dal', r.dal, 'al', r.al) end,
+            'firmataDa', ap.nome || ' ' || ap.cognome
           ) order by f.il desc, f.id desc), '[]')
           from fatto f join account_di_lavoro l on l.id = f.da_lavoro_id
             left join rappresentante r on r.id = f.rappresentante_id left join persona p on p.id = r.persona_id
-          where f.societa_id = societa.id and f.voce = ${VOCE_DELLA_SOCIETA}) as modifiche
+            left join adesione a on a.id = f.adesione_id left join persona ap on ap.id = a.firmata_da_persona_id
+          where f.societa_id = societa.id and f.voce = ${VOCE_DELLA_SOCIETA}) as modifiche,
+        (select json_build_object('giorno', a.giorno, 'firmataDa', ap.nome || ' ' || ap.cognome)
+          from adesione a join persona ap on ap.id = a.firmata_da_persona_id
+          where a.societa_id = societa.id and a.ruolo = 'proprietario') as adesione
       from societa
       where societa.id = ${societaId} and ${filtroDelleSocieta(comeChi(operatore))}`)
   ).rows;
@@ -205,6 +221,7 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
       rapporto: rapportoSenzaIndirizzo(x, oggi),
     })),
     modifiche: s.modifiche.map((m) => ({ ...m, il: new Date(m.il) })),
+    adesione: s.adesione,
   };
 }
 

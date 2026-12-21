@@ -15,7 +15,8 @@ export type Messaggio = {
     | "passkey-tolta"
     | "accesso-fermato"
     | "codice-cambio"
-    | "recapito-cambiato";
+    | "recapito-cambiato"
+    | "adesione-attiva";
   oggetto?: string;
   testo: string;
 };

@@ -1,5 +1,58 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3b)
+Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma di adesione e informativa nel database, l'attivazione e le altre scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3b»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3b». Nessuna domanda all'utente: le scelte erano tutte nel ticket. I tre punti aperti della 3a non servono alle storie della 3b: restano dove sono. **A che pezzo siamo:** pezzo 3, **3b fatta**. La proposta è aperta **senza unione automatica** (sotto, «Proposta»). La prossima è la **sessione 3c** (messaggio in START_HERE.md).
+
+*Ambiente:*
+- la proposta della 3a, [#141](https://github.com/av3rgfx/EEcard3/pull/141), è nel ramo principale; il ramo della sessione parte da lì;
+- librerie di `app/` presenti, nessun `npm ci`; Node 22.23.5 (solo l'avviso sulla versione);
+- `npm run ambiente -- --senza-app` parte, con i dati grandi;
+- **Dependabot:** la sessione è di lunedì 21/12, non dopo il 28/12: il controllo non era ancora dovuto. Va fatto nella 3c.
+
+*Costruito* (regole nel database e sul server, testi in DESIGN.md):
+- in **«Da chiudere»**, dopo l'incarico, «2. Adesione di …» (della persona o della società) e «3. Informativa», poi «4. Accesso» se l'account c'è; ciò che c'è già è spuntato, con «Adesione da proprietaria: attiva dal 1° marzo 2016, vale anche per questa casa.»;
+- il **foglio dell'adesione** da stampare, separato dall'incarico, con prezzo e periodo «da definire», intestato alla società con partita IVA e rappresentante; «Firmata da …» lo segna Sara;
+- l'**attivazione nella stessa transazione dell'ultima firma che manca**, dell'incarico o dell'adesione, con la casa bloccata: in cima «… è attiva: i clienti la vedono da oggi.», la casa esce dalla coda, la carta resta fino a sera con «la casa è attiva da oggi». Aggiunte di persone e società e locazione leggono «casa attiva» dentro la loro transazione, con lo stesso blocco. Il database rifiuta comunque di attivare una casa con un proprietario che non ha firmato o senza adesione;
+- i fatti **«Adesione firmata»**, **«Informativa consegnata»** e **«Casa attivata»** nel quaderno, in «Modifiche» e in «Registrato oggi»;
+- il messaggio **«Adesione attiva»** al finto servizio, a chi ha firmato con un recapito verificato; senza, la conferma dice che partirà con l'account;
+- nella **pagina della società** «Adesione: attiva dal … · firmata da …», che resta quando cambia il rappresentante; il cambio di rappresentante rifiuta una data prima di un'adesione firmata per la società;
+- nella **scheda della casa** l'adesione che c'è già («C'è già: quella di Marta Ferri, attiva dal 1° marzo 2016.») e nella **coda** «manca l'incarico di gestione» o «mancano la firma di … e l'adesione della proprietà»;
+- le adesioni e le informative di chi ha un account a **Via dei Tigli 14** nei dati dell'ambiente, e le **adesioni delle case attive nei dati grandi**.
+
+*Prove scritte prima e viste rosse:*
+- `tests/adesione.test.ts`, **22 prove**: con il server ridotto alle sole firme delle funzioni fallivano tutte e 22. Fra queste: nessuna casa attiva con un proprietario che non ha firmato, nemmeno attivata a mano nel database; Paolo che firma e attiva la casa; Marta che firma anche per Paolo con la delega, e la casa si attiva; Andrea che firma per la Glicini e Giulia Neri che non firma; una seconda adesione nello stesso ruolo rifiutata dal database; tre «Firmata» insieme che ne scrivono una; l'informativa una volta sola; «Adesione attiva» per email e per SMS; una persona, una casa o un'operatrice di un'altra agenzia;
+- le due prove del **proprietario aggiunto nello stesso istante dell'ultima firma**, viste rosse con l'attivazione ma senza il blocco della casa;
+- le due prove del **doppio tocco** («Firmato» e «Firmata» di nuovo dopo l'attivazione), viste rosse senza la loro correzione;
+- i **dati grandi**, visti rossi senza le adesioni;
+- la **prova delle sette persone**, rossa senza le righe della pagina nuova; con loro, l'adesione e l'informativa rifiutate a chi non è dell'agenzia, e la conferma con «avviso» sconosciuto, vista rossa (3 su 4) prima della correzione della revisione di sicurezza;
+- **nel browser:** la storia 1, passi 1–2 aggiornati e 6–7, e la storia 2, passi 4 e 7, più l'informativa di Andrea (`app/e2e/pezzo-3-storia-*.spec.ts`). Viste rosse sul codice del ramo principale, in una copia a parte: le tre prove nuove o cambiate fallivano alla loro prima riga nuova.
+
+*Controlli finali:* tipi e regole di scrittura puliti; **679 prove** verdi; costruzione; **velocità 23 su 23**; **58 prove nel browser** su 58. La storia 1 del pezzo 2 aspetta ora in coda «manca l'incarico di gestione», perché Marta ha già l'adesione (anche in docs/storie-di-prova.md).
+
+*Velocità* (dettagli in ARCHITECTURE.md):
+- la pagina nuova del foglio dell'adesione ha il suo tetto, **5 richieste e 10 ms di riferimento** (misurata 10–15 ms);
+- **nessun tetto esistente cambiato**, nessuna richiesta in più nelle pagine che c'erano;
+- in quattro giri alternati il ramo della sessione ha gli stessi tempi del ramo principale (coda 20–27 ms contro 24–27, limite 30); un giro precedente con la coda a 31,8 ms era rumore della macchina.
+
+*Revisione di sicurezza* (`sentry-security-review`, con la regola «utente entrato, ma di un'altra casa»): nessun difetto critico, alto o medio. Corretto con una prova vista rossa un **basso**: il parametro «avviso» dell'indirizzo leggeva anche le proprietà interne degli oggetti e poteva mettere testo di programma nella conferma.
+
+*Revisione OCR* (delegata, 24 file, 23 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo): nessun difetto critico o alto. Sistemati un commento troppo lungo e un'espressione annidata.
+
+*Punti aperti:*
+- **«Adesione attiva» per chi ha firmato senza account** parte con «Crea l'account» (3c);
+- **«Adesione attiva» a un account fermato** con «Ferma l'accesso»: oggi parte lo stesso, come l'avviso «Accesso fermato», al recapito verificato. Da rivedere con i testi dei messaggi (pezzo 13);
+- nei **dati grandi** 960 delle 2000 case attive non passerebbero oggi il controllo dell'attivazione (proprietari aggiunti dopo, società senza firma nei dati della 3a): il controllo vale al momento dell'attivazione e quelle case nascono attive. Nessuna pagina ne dipende;
+- restano i **tre punti della 3a** (versione nuova dell'incarico, delega dopo la propria firma, preferenza della consegna dopo la prima firma) e le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali, PRODUCT.md §10.10).
+
+*Proposta:* PROPOSTA, **senza unione automatica**: cambia i controlli e tocca chi vede una casa (l'attivazione). **Da guardare prima di unirla:**
+1. il tetto nuovo della pagina del foglio dell'adesione (5 richieste, 10 ms): nessun tetto esistente alzato;
+2. `app/tests/guardiano.test.ts`, che per attivare a mano una casa senza firme spegne il controllo dell'attivazione nella sua transazione;
+3. la storia 1 del pezzo 2, che in coda aspetta ora «manca l'incarico di gestione», e le prove di casa, coda e incarico con i testi nuovi;
+4. le righe nuove della prova delle sette persone: il foglio dell'adesione lo vede solo l'operatore dell'agenzia, e l'adesione e l'informativa non le segna nessun altro;
+5. i controlli di GitHub verdi.
+
+*Prossimo passo:* **sessione 3c**, «Crea l'account» al banco e l'inquilino al banco (messaggio in START_HERE.md), dopo l'unione di questa proposta.
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3a)
 Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma dell'incarico nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3a»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3a». Nessuna domanda all'utente: le scelte aperte erano tutte nel ticket (A–Q). **A che pezzo siamo:** pezzo 3, **3a fatta**. La proposta [#141](https://github.com/av3rgfx/EEcard3/pull/141) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3b** (messaggio in START_HERE.md).
 

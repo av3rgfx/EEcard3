@@ -32,7 +32,8 @@ import { cosaVedeLaPersona, frasiDiCosaVede } from "../guardiano/cosa-vede.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { DaChiudere, type CampiDellaFirma, type CasaAlBanco, type RispostaDellIncarico } from "../lavoro/al-banco.tsx";
 import { data as giorno, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from "../lavoro/chi-e-dove.ts";
-import { chiNonHaFirmato, inElenco } from "../lavoro/incarico.ts";
+import { consegnaInformativa, firmaAdesione, type Avviso } from "../lavoro/adesione.server.ts";
+import { chiNonHaFirmato, cosaMancaPerAttivare, inElenco } from "../lavoro/incarico.ts";
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
 import { Icona } from "../lavoro/icone.tsx";
 import { LUNGHEZZA_DEL_NOME, modificaLaPersona, segnaAperta, type EsitoModifica } from "../lavoro/persone.server.ts";
@@ -86,6 +87,10 @@ function cosaDice(fatto: {
       return fatto.dopo
         ? `Forma per ruolo e saluti: ${fatto.dopo}, scelta da ${fatto.da} il ${giornoEMese(fatto.il)}.`
         : `Forma per ruolo e saluti tolta da ${fatto.da} il ${giornoEMese(fatto.il)}: i testi restano senza genere.`;
+    case "adesione-firmata":
+      return `Adesione firmata al banco, segnata da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
+    case "informativa-consegnata":
+      return `Informativa consegnata al banco da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
     default: {
       const nome = fatto.canale === "email" ? "Email" : "Cellulare";
       const cambiato = fatto.canale === "email" ? "cambiata" : "cambiato";
@@ -152,6 +157,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     (c): CasaAlBanco => ({
       casaId: c.casaId,
       casa: `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}`,
+      attiva: c.attiva,
       perLaSocieta: c.perLaSocieta
         ? {
             societaId: c.perLaSocieta.societaId,
@@ -164,14 +170,32 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
   const casaDelFatto = daChiudere.find((c) => c.casaId === q.get("casa"));
   if (fatto === "incarico-salvato" && casaDelFatto) conferma = `Dati dell'incarico per ${casaDelFatto.casa} salvati.`;
+  // La casa attivata con questa firma o con questa adesione: «Via del Pratello 12, int. 2 è attiva» in cima (scelta E).
+  const attiva = casaDelFatto?.attiva ? ` ${casaDelFatto.casa} è attiva: i clienti la vedono da oggi.` : "";
   if ((fatto === "firmato" || fatto === "gia-firmato") && casaDelFatto) {
     const mancano = chiNonHaFirmato(casaDelFatto.stato);
     const chi = casaDelFatto.perLaSocieta ? `${scheda.nome} ${scheda.cognome} per ${casaDelFatto.perLaSocieta.ragioneSociale}` : `${scheda.nome} ${scheda.cognome}`;
     // «… per Glicini Immobiliare S.r.l.» finisce già con il punto.
-    conferma = `${fatto === "gia-firmato" ? "Era già segnato: firmato" : "Firmato"} da ${chi}${chi.endsWith(".") ? "" : "."} ${
-      mancano.length > 0 ? `Per l'incarico manca la firma di ${inElenco(mancano)}.` : "L'incarico è firmato da tutti."
+    conferma = `${fatto === "gia-firmato" ? "Era già segnato: firmato" : "Firmato"} da ${chi}${chi.endsWith(".") ? "" : "."}${
+      attiva || (mancano.length > 0 ? ` Per l'incarico manca la firma di ${inElenco(mancano)}.` : " L'incarico è firmato da tutti.")
     }`;
   }
+  if ((fatto === "adesione-firmata" || fatto === "adesione-gia-firmata") && casaDelFatto) {
+    const di = casaDelFatto.perLaSocieta?.ragioneSociale ?? `${scheda.nome} ${scheda.cognome}`;
+    const segnata = fatto === "adesione-gia-firmata" ? `Era già segnata: adesione di ${di} firmata.` : `Adesione di ${di} firmata.`;
+    const resto = attiva || ` Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari)}.`;
+    // «Adesione attiva» (scelta I): partita al recapito verificato, oppure con l'account (sessione 3c).
+    const avvisi: Record<Avviso, string> = {
+      email: " È partita l'email «Adesione attiva».",
+      sms: " È partito l'SMS «Adesione attiva».",
+      "non-partito": " Il messaggio «Adesione attiva» non è partito: diglielo tu.",
+      "senza-account": " Il messaggio «Adesione attiva» partirà con l'account.",
+    };
+    const avviso = q.get("avviso");
+    conferma = `${segnata}${resto}${avviso && Object.hasOwn(avvisi, avviso) ? avvisi[avviso as Avviso] : ""}`;
+  }
+  if (fatto === "informativa-consegnata") conferma = `${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
+  if (fatto === "informativa-gia-consegnata") conferma = `Era già segnato: ${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
 
   const avviso = avvisoDelFermoDaEE(new Date());
   const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi, scheda.perLeSocieta), scheda.nome);
@@ -181,6 +205,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     nome: scheda.nome,
     cognome: scheda.cognome,
     forma: scheda.forma,
+    informativa: scheda.informativa,
+    oggi,
     riga: scheda.riga,
     conAccount: scheda.conAccount,
     controlla,
@@ -358,6 +384,19 @@ export async function action({ request, params }: Route.ActionArgs) {
         return redirect(`${qui}?fatto=${esito.esito}&casa=${encodeURIComponent(casaId)}`);
       return diIncarico({ casaId, tipo: "firma", esito: esito.esito, campi });
     }
+    case "adesione-firma": {
+      const esito = await firmaAdesione(accesso.db, chi, casaId, { personaId: params.persona, societaId: campo("societa") });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "firmata")
+        return redirect(`${qui}?fatto=adesione-firmata&casa=${encodeURIComponent(casaId)}&avviso=${esito.avviso}`);
+      if (esito.esito === "gia-firmata") return redirect(`${qui}?fatto=adesione-gia-firmata&casa=${encodeURIComponent(casaId)}`);
+      return diIncarico({ casaId, tipo: "adesione", esito: esito.esito });
+    }
+    case "informativa-consegna": {
+      const esito = await consegnaInformativa(accesso.db, chi, params.persona);
+      if (esito.esito === "non-trovata") nonTrovata();
+      return redirect(`${qui}?fatto=${esito.esito === "consegnata" ? "informativa-consegnata" : "informativa-gia-consegnata"}`);
+    }
     default:
       throw new Response(null, { status: 400 });
   }
@@ -492,8 +531,16 @@ export default function Persona() {
       {pagina.daChiudere.map((c) => (
         <DaChiudere
           key={`${c.casaId}-${c.perLaSocieta?.societaId ?? ""}`}
-          persona={{ id: pagina.id, nome: pagina.nome, cognome: pagina.cognome, conAccount: pagina.conAccount }}
+          persona={{
+            id: pagina.id,
+            nome: pagina.nome,
+            cognome: pagina.cognome,
+            conAccount: pagina.conAccount,
+            forma: pagina.forma,
+            informativa: pagina.informativa,
+          }}
           casa={c}
+          oggi={pagina.oggi}
           risposta={risposta?.incarico ?? null}
           occupato={occupato}
         />

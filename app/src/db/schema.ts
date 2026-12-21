@@ -475,6 +475,89 @@ export const firmaDellIncarico = pgTable(
   ],
 );
 
+// L'adesione al servizio (PRODUCT.md §10.2, punto 3, e §12, 21/12/2026; scelte dell'agente B e F del pezzo 3;
+// ARCHITECTURE.md, «Esiti della sessione 3b»): **una per persona, o per società, e per ruolo**, con il giorno scritto sul
+// foglio firmato. Vale per tutte le case dove ha quel ruolo: chi ha già aderito come proprietaria non firma di nuovo per
+// una casa nuova. Per una società firma il suo rappresentante di quel giorno, con la riga della rappresentanza;
+// l'adesione resta della società anche quando il rappresentante cambia. Prezzo e periodo sono da definire (§11): qui non
+// ci sono. Il database controlla ruolo e rappresentante alla scrittura (trigger adesione_valida, migrazione 0017) e non
+// la lascia cambiare né cancellare; due «Firmato» insieme danno un'adesione sola (indici unici).
+export const RUOLI_DELL_ADESIONE = ["proprietario", "inquilino"] as const;
+export const adesione = pgTable(
+  "adesione",
+  {
+    id: id(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    agenziaId: agenziaDelRapporto(),
+    ruolo: text("ruolo", { enum: RUOLI_DELL_ADESIONE }).notNull(),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    firmataDaPersonaId: uuid("firmata_da_persona_id").notNull(),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    diUnaPersonaODiUnaSocieta("adesione_di_una_persona_o_di_una_societa", t),
+    foreignKey({
+      name: "adesione_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "adesione_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    foreignKey({
+      name: "adesione_firmata_da_persona_della_stessa_agenzia",
+      columns: [t.firmataDaPersonaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    index("adesione_persona_id_indice").on(t.personaId, t.agenziaId),
+    index("adesione_societa_id_indice").on(t.societaId, t.agenziaId),
+    index("adesione_firmata_da_persona_id_indice").on(t.firmataDaPersonaId, t.agenziaId),
+    indice("adesione", t.rappresentanteId),
+    indice("adesione", t.daLavoroId),
+    uniqueIndex("adesione_una_per_persona_e_ruolo").on(t.personaId, t.ruolo),
+    uniqueIndex("adesione_una_per_societa_e_ruolo").on(t.societaId, t.ruolo),
+    check("adesione_ruolo", sql`${t.ruolo} in ('proprietario', 'inquilino')`),
+    // La persona firma per sé; per la società firma il suo rappresentante, con la riga della rappresentanza.
+    check(
+      "adesione_chi_firma",
+      sql`(${t.personaId} = ${t.firmataDaPersonaId} and ${t.rappresentanteId} is null)
+        or (${t.societaId} is not null and ${t.rappresentanteId} is not null)`,
+    ),
+  ],
+);
+
+// L'informativa sul trattamento dei dati consegnata al banco (PRODUCT.md §10.2; scelta dell'agente G del pezzo 3): una
+// volta per persona, con il giorno; il testo aspetta il parere sulla privacy. Non cambia e non si cancella.
+export const informativa = pgTable(
+  "informativa",
+  {
+    id: id(),
+    personaId: uuid("persona_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    foreignKey({
+      name: "informativa_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    uniqueIndex("informativa_una_per_persona").on(t.personaId, t.agenziaId),
+    indice("informativa", t.daLavoroId),
+  ],
+);
+
 // --- Accesso (ARCHITECTURE.md, «Accesso»). Le quattro tabelle che chiede Better Auth, con i nomi nostri
 // (src/accesso/auth.server.ts le collega alla libreria).
 
@@ -682,7 +765,11 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // del guardiano arriva con la 2-bis c, con il rappresentante. Dalla 2-bis c anche il rappresentante scritto
 // («rappresentante-dal») e chiuso («rappresentante-fino-al»), con la sua riga («rappresentante_id»). Nei fatti della casa e della locazione la parte aggiunta
 // è una persona («persona_id») o una società («societa_id»), mai tutte e due.
-export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa"] as const;
+// Dalla sessione 3b (ARCHITECTURE.md, «Esiti della sessione 3b»; scelta dell'agente K del pezzo 3): «adesione-firmata»
+// con la sua riga («adesione_id»), della persona nella voce «adesione-e-documento» o della società nella voce
+// «dati-della-societa»; «informativa-consegnata» della persona nella voce «adesione-e-documento»; «casa-attivata» della
+// casa nella voce «incarico-di-gestione».
+export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
   "riaperto",
@@ -700,6 +787,9 @@ export const TIPI_DEI_FATTI = [
   "rappresentante-dal",
   "rappresentante-fino-al",
   "incarico-firmato",
+  "adesione-firmata",
+  "informativa-consegnata",
+  "casa-attivata",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -728,6 +818,8 @@ export const fatto = pgTable(
     // La firma dell'incarico registrata (sessione 3a): per chi, chi ha firmato, il giorno e la fonte stanno nella sua
     // riga, che non cambia mai. «persona_id» o «societa_id» è il proprietario per cui vale.
     firmaId: uuid("firma_id").references(() => firmaDellIncarico.id),
+    // L'adesione firmata (sessione 3b): chi, per chi, il ruolo e il giorno stanno nella sua riga, che non cambia mai.
+    adesioneId: uuid("adesione_id").references(() => adesione.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -744,15 +836,17 @@ export const fatto = pgTable(
     index("fatto_societa_id_il_indice").on(t.societaId, t.il),
     indice("fatto", t.rappresentanteId),
     indice("fatto", t.firmaId),
+    indice("fatto", t.adesioneId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
-      sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato') and (
+      sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato')
+        and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata') and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
-            and ((${t.tipo} = 'casa-creata' and ${t.personaId} is null and ${t.societaId} is null)
+            and ((${t.tipo} in ('casa-creata', 'casa-attivata') and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} in ('proprietario-aggiunto', 'incarico-firmato') and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
@@ -763,7 +857,12 @@ export const fatto = pgTable(
             and ${t.rappresentanteId} is null)
         or (${t.voce} = 'dati-della-societa' and ${t.tipo} in ('rappresentante-dal', 'rappresentante-fino-al')
             and ${t.societaId} is not null and ${t.rappresentanteId} is not null
-            and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null))`,
+            and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null)
+        or (${t.voce} = 'dati-della-societa' and ${t.tipo} = 'adesione-firmata'
+            and ${t.societaId} is not null and ${t.rappresentanteId} is null
+            and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null)
+        or (${t.voce} = 'adesione-e-documento' and ${t.tipo} in ('adesione-firmata', 'informativa-consegnata')
+            and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null))`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
     check(
@@ -785,7 +884,7 @@ export const fatto = pgTable(
     check(
       "fatto_della_societa_completo",
       sql`${t.voce} <> 'dati-della-societa'
-        or (${t.tipo} in ('societa-creata', 'rappresentante-dal', 'rappresentante-fino-al') and ${t.prima} is null and ${t.dopo} is null)
+        or (${t.tipo} in ('societa-creata', 'rappresentante-dal', 'rappresentante-fino-al', 'adesione-firmata') and ${t.prima} is null and ${t.dopo} is null)
         or (${t.tipo} in ('ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
             and ${t.prima} is not null and ${t.dopo} is not null and ${t.prima} <> ${t.dopo})`,
     ),

@@ -120,6 +120,13 @@
       "when": 1797853520594,
       "tag": "0016_incarico",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797858675715,
+      "tag": "0017_adesione",
+      "breakpoints": true
     }
   ]
 }

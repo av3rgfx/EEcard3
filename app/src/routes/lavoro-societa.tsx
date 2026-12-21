@@ -91,6 +91,8 @@ function cosaDice(m: ModificaDellaSocieta) {
       return `Rappresentante: ${r?.nome ?? ""} dal ${r ? giornoConIlPrimo(r.dal) : ""}, scritto da ${m.da} il ${quando}.`;
     case "rappresentante-fino-al":
       return `${r?.nome ?? ""}, dal ${r ? giornoConIlPrimo(r.dal) : ""} al ${r?.al ? giornoConIlPrimo(r.al) : ""}: non la rappresenta più. Scritto da ${m.da} il ${quando}.`;
+    case "adesione-firmata":
+      return `Adesione firmata da ${m.firmataDa ?? ""} per la società, segnata da ${m.da} il ${quando}.`;
     default:
       return `Sede: prima ${m.prima ?? ""}, cambiata da ${m.da} il ${quando}.`;
   }
@@ -128,6 +130,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             dal: pagina.rappresentante.dal,
           }
         : null,
+      // L'adesione è della società e resta valida quando cambia il rappresentante (scelta F, sessione 3b).
+      adesione: pagina.adesione
+        ? `Adesione: attiva dal ${giornoConIlPrimo(pagina.adesione.giorno)} · firmata da ${pagina.adesione.firmataDa}`
+        : "Adesione: non ancora firmata",
       case: pagina.case,
       modifiche: pagina.modifiche.map(cosaDice),
       foglio: FOGLI.find((f) => f === q.get("foglio")) ?? null,
@@ -283,6 +289,7 @@ export default function Societa() {
           <p className="text-base text-testo-secondario wrap-anywhere">
             P. IVA {pagina.partitaIva} · sede in {pagina.sede}
           </p>
+          <p className="text-base text-testo-secondario wrap-anywhere">{pagina.adesione}</p>
         </div>
         <Link
           to={`${qui}?foglio=modifica`}
@@ -487,9 +494,12 @@ const PAROLE_DEL_RAPPRESENTANTE = {
     "dopo-oggi": "La data del documento non può essere dopo oggi.",
   },
 } as const;
-// Chi esce ha firmato l'incarico per la società dopo il giorno scritto (sessione 3a): il cambio vale dal giorno dopo.
+// Chi esce ha firmato l'incarico (sessione 3a) o l'adesione (sessione 3b) per la società dopo il giorno scritto: il
+// cambio vale dal giorno dopo.
 const dopoLaFirma = (f: FirmaPerLaSocieta | null) =>
-  f ? `${f.nome} ha firmato l'incarico per la società il ${giornoConIlPrimo(f.giorno)}: scrivi un giorno dopo questo.` : "Scrivi un giorno dopo l'ultima firma per la società.";
+  f
+    ? `${f.nome} ha firmato ${f.cosa === "adesione" ? "l'adesione" : "l'incarico"} per la società il ${giornoConIlPrimo(f.giorno)}: scrivi un giorno dopo questo.`
+    : "Scrivi un giorno dopo l'ultima firma per la società.";
 const dopoIlPrecedente = (p: Precedente | null) =>
   p ? `${p.nome} la rappresenta dal ${giornoConIlPrimo(p.dal)}: scrivi un giorno dopo questo.` : "Scrivi un giorno dopo l'ultimo rappresentante.";
 

@@ -4,7 +4,7 @@ import { oraDi } from "../accesso/testi.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
-import { chiNonHaFirmato, inElenco, type Firmatario } from "./incarico.ts";
+import { cosaMancaPerAttivare, type Firmatario } from "./incarico.ts";
 import { firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 
@@ -12,8 +12,8 @@ import { parteDellAgenzia } from "./persone.server.ts";
 // i numeri in cima, le voci nell'ordine fisso e, con la coda vuota, il registrato di oggi. Una richiesta sola, che tocca
 // solo case, persone e fatti dell'agenzia dell'operatore (la regola del guardiano «stessaAgenzia», scritta dentro).
 // - «voci in coda»: tutte le voci, anche oltre quelle mostrate. Dal pezzo 2 ci sono solo le «Attivazioni da completare»:
-//   le case non ancora attive, dalla più vecchia, con il primo proprietario aggiunto; fino al pezzo 3 mancano sempre
-//   incarico e adesione, le firme al banco.
+//   le case non ancora attive, dalla più vecchia, con il primo proprietario aggiunto e cosa manca (incarico, firme,
+//   adesione della proprietà: cosaMancaPerAttivare, sessione 3b). Una casa esce dalla coda quando si attiva.
 // - «registrato oggi»: i fatti di oggi (ora di Roma) che gli operatori dell'agenzia hanno scritto nel quaderno, solo
 //   nelle voci che la tabella dà all'operatore (decisione dell'utente del 20/12/2026). Dal pezzo 5 ci entrano da sé
 //   incassi e consegne. Dalla sessione 2-bis a anche i fatti dei dati delle società, nella voce che fino alla 2-bis c
@@ -86,6 +86,13 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
     case "incarico-firmato":
       return diCasa("Incarico firmato");
+    // Adesione, informativa e attivazione al banco (sessione 3b): l'adesione della persona o della società.
+    case "adesione-firmata":
+      return r.societa_id ? diSocieta("Adesione firmata") : diPersona("Adesione firmata");
+    case "informativa-consegnata":
+      return diPersona("Informativa consegnata");
+    case "casa-attivata":
+      return diCasa("Casa attivata");
     case "fermato":
       return diPersona("Accesso fermato");
     case "riaperto":
@@ -98,15 +105,6 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     default:
       return diPersona("Forma per ruolo e saluti cambiata");
   }
-}
-
-// Cosa manca a una casa da attivare (scelta K del pezzo 3): prima della prima firma incarico e adesione; poi le firme
-// che mancano; con tutte le firme, l'adesione (sessione 3b). Una casa senza proprietari aspetta prima di tutto l'incarico.
-function cosaMancaAllaCasa(firmatari: Firmatario[]): string {
-  const mancano = chiNonHaFirmato({ firmatari });
-  if (firmatari.length === 0 || mancano.length === firmatari.length) return "mancano incarico e adesione";
-  if (mancano.length > 0) return `manca la firma di ${inElenco(mancano)}`;
-  return "manca l'adesione della proprietà";
 }
 
 export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<Coda> {
@@ -154,7 +152,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
   return {
     vociInCoda: riga.voci,
     registratoOggi: riga.registrato,
-    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaAllaCasa(a.firmatari) })),
+    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari) })),
     registrati,
     altriRegistrati: riga.registrato - registrati.length,
   };

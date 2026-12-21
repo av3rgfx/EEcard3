@@ -1,6 +1,19 @@
 import type { Database } from "../src/db.server.ts";
 import { leggiRecapito } from "../src/accesso/recapiti.ts";
-import { account, accountDiLavoro, agenzia, casa, firmaDellIncarico, incarico, inquilino, locazione, persona, proprieta } from "../src/db/schema.ts";
+import {
+  account,
+  accountDiLavoro,
+  adesione,
+  agenzia,
+  casa,
+  firmaDellIncarico,
+  incarico,
+  informativa,
+  inquilino,
+  locazione,
+  persona,
+  proprieta,
+} from "../src/db/schema.ts";
 
 // Dati inventati dell'ambiente di prova (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova»):
 // Via dei Tigli 14 e una persona per ogni tipo, sempre uguali. Accanto ai dati di ciascuna persona il suo carattere
@@ -226,5 +239,27 @@ export async function caricaViaDeiTigli(db: Database) {
       { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("inquilino"), agenziaId: ID_AGENZIA, dal: "2024-02-01" },
       { locazioneId: ID_LOCAZIONE_IN_CORSO, personaId: idDi("coinquilino"), agenziaId: ID_AGENZIA, dal: "2025-09-01" },
     ]);
+    // Le adesioni e le informative di chi ha un account a Via dei Tigli 14 (sessione 3b, scelta dell'agente P): firmate e
+    // consegnate al banco il primo giorno del rapporto. Marta e Paolo da proprietari; Luca, Anna e Marco da inquilini.
+    const aderenti = [
+      ["proprietario", "proprietario", "2016-03-01"],
+      ["coproprietario", "proprietario", "2016-03-01"],
+      ["inquilino", "inquilino", "2024-02-01"],
+      ["coinquilino", "inquilino", "2025-09-01"],
+      ["ex inquilino", "inquilino", "2019-02-01"],
+    ] as const;
+    await tx.insert(adesione).values(
+      aderenti.map(([tipo, ruolo, giorno]) => ({
+        personaId: idDi(tipo),
+        agenziaId: ID_AGENZIA,
+        ruolo,
+        giorno,
+        firmataDaPersonaId: idDi(tipo),
+        daLavoroId: idDi("operatore"),
+      })),
+    );
+    await tx.insert(informativa).values(
+      aderenti.map(([tipo, , giorno]) => ({ personaId: idDi(tipo), agenziaId: ID_AGENZIA, giorno, daLavoroId: idDi("operatore") })),
+    );
   });
 }

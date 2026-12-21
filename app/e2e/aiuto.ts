@@ -117,6 +117,19 @@ export async function togliGliIncarichi(db: pg.Client, case_: string) {
   await db.query("commit");
 }
 
+// Le adesioni e le informative di una prova (sessione 3b), delle persone e delle società date (richieste che danno gli
+// identificativi): non si cancellano; solo qui, nel database di prova e in una transazione già aperta da chi chiama, i
+// blocchi si sospendono. I fatti che le citano vanno tolti prima.
+export async function togliAdesioniEInformative(db: pg.Client, persone: string, societa: string) {
+  await db.query("alter table adesione disable trigger adesione_conservata");
+  await db.query("alter table informativa disable trigger informativa_conservata");
+  await db.query(`delete from fatto where adesione_id in (select id from adesione where persona_id in (${persone}) or societa_id in (${societa}))`);
+  await db.query(`delete from adesione where persona_id in (${persone}) or societa_id in (${societa}) or firmata_da_persona_id in (${persone})`);
+  await db.query(`delete from informativa where persona_id in (${persone})`);
+  await db.query("alter table informativa enable trigger informativa_conservata");
+  await db.query("alter table adesione enable trigger adesione_conservata");
+}
+
 // Via dei Glicini e la Glicini Immobiliare delle storie del pezzo 2-bis: le storie 1 e 2 le creano e le tolgono, prima e
 // dopo, senza toccare Via dei Tigli 14. I fatti del quaderno e le rappresentanze non si cancellano: solo qui, nel
 // database di prova e dentro una transazione, i blocchi si sospendono per togliere quelli della prova. Le persone delle
@@ -137,6 +150,8 @@ export async function togliLaGlicini() {
       `delete from fatto where casa_id in (${glicini}) or societa_id in (${societa}) or persona_id in (${persone})
          or locazione_id in (select id from locazione where casa_id in (${glicini}))`,
     );
+    // Dalla 3b l'adesione della Glicini, firmata da Andrea con la sua rappresentanza, e la sua informativa.
+    await togliAdesioniEInformative(db, persone, societa);
     await db.query(`delete from rappresentante where societa_id in (${societa}) or persona_id in (${persone})`);
     await db.query("alter table rappresentante enable trigger rappresentanza_conservata");
     await db.query("alter table fatto enable trigger quaderno_fisso");

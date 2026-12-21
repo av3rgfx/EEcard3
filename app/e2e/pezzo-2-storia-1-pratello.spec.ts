@@ -166,7 +166,8 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     // 7. La casa entra in coda fra le «Attivazioni da completare». Le voci in coda passano a 1.
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
     const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
-    await expect(attivazioni.getByRole("link")).toHaveText([/^Via del Pratello 12, int\. 2.*Marta Ferri · mancano incarico e adesione$/]);
+    // Dalla 3b Marta ha già l'adesione da proprietaria (dati di Via dei Tigli 14), che vale anche per questa casa.
+    await expect(attivazioni.getByRole("link")).toHaveText([/^Via del Pratello 12, int\. 2.*Marta Ferri · manca l'incarico di gestione$/]);
     expect(await numero(sara, "voci in coda")).toBe(1);
     expect(await numero(sara, "registrato oggi")).toBe(registratoPrima + 5);
     await expect(sara.getByText("Niente in coda")).toHaveCount(0);
