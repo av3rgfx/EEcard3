@@ -160,11 +160,10 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 3, sessione 3c «L'account al banco e l'inquilino»
 
-**Prossima sessione, dopo l'unione della proposta della 3b.** Il 21/12/2026 sono fatte la **sessione 3a** («Al banco» e l'incarico, [#141](https://github.com/av3rgfx/EEcard3/pull/141), unita) e la **sessione 3b**: adesione e informativa in «Da chiudere», il foglio dell'adesione, l'attivazione nella transazione dell'ultima firma con la casa bloccata, «Casa attivata» nel quaderno e «Adesione attiva» al finto servizio. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3b». La proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), non entra da sola, perché cambia i controlli e tocca chi vede una casa: in STATUS.md, «Proposta», cosa guardare prima di unirla. Poi:
+**Prossima sessione.** Il 21/12/2026 sono fatte la **sessione 3a** («Al banco» e l'incarico, [#141](https://github.com/av3rgfx/EEcard3/pull/141), unita) e la **sessione 3b**: adesione e informativa in «Da chiudere», il foglio dell'adesione, l'attivazione nella transazione dell'ultima firma con la casa bloccata, «Casa attivata» nel quaderno e «Adesione attiva» al finto servizio. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3b». La proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), non entrava da sola, perché cambia i controlli e tocca chi vede una casa: è **unita il 21/12/2026**, su richiesta dell'utente, con i controlli verdi. Poi:
 - **3d:** la fine del pezzo.
 
 **A cura dell'utente:**
-- guardare e unire la proposta della 3b, se va bene;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
@@ -182,7 +181,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 3b sia nel ramo principale; se non c'è, fermati e dimmelo. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 3b, #143, sia nel ramo principale; se non c'è, fermati e dimmelo. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Costruisci, nel design approvato e con le decisioni del 21/12:
   - **«Crea l'account»** al banco (scelta H) nella carta «Accesso» di chi non ce l'ha: documento d'identità controllato, email o cellulare, codice al recapito nuovo letto dalla persona a Sara, come il cambio al banco della 1.4d. L'account nasce solo con il codice giusto e solo per una persona dell'agenzia; poi la persona entra con il codice dalla pagina d'accesso. In «Da chiudere» diventa la cosa numerata «Accesso», non più solo spuntata;
   - **«Adesione attiva»** (scelta I) che parte quando nasce l'account di chi ha già firmato l'adesione, una volta sola;

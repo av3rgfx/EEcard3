@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3b)
-Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma di adesione e informativa nel database, l'attivazione e le altre scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3b»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3b». Nessuna domanda all'utente: le scelte erano tutte nel ticket. I tre punti aperti della 3a non servono alle storie della 3b: restano dove sono. **A che pezzo siamo:** pezzo 3, **3b fatta**. La proposta è aperta **senza unione automatica** (sotto, «Proposta»). La prossima è la **sessione 3c** (messaggio in START_HERE.md).
+Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma di adesione e informativa nel database, l'attivazione e le altre scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3b»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3b». Nessuna domanda all'utente: le scelte erano tutte nel ticket. I tre punti aperti della 3a non servono alle storie della 3b: restano dove sono. **A che pezzo siamo:** pezzo 3, **3b fatta**. La proposta [#143](https://github.com/av3rgfx/EEcard3/pull/143) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3c** (messaggio in START_HERE.md).
 
 *Ambiente:*
 - la proposta della 3a, [#141](https://github.com/av3rgfx/EEcard3/pull/141), è nel ramo principale; il ramo della sessione parte da lì;
@@ -44,14 +44,14 @@ Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In 
 - nei **dati grandi** 960 delle 2000 case attive non passerebbero oggi il controllo dell'attivazione (proprietari aggiunti dopo, società senza firma nei dati della 3a): il controllo vale al momento dell'attivazione e quelle case nascono attive. Nessuna pagina ne dipende;
 - restano i **tre punti della 3a** (versione nuova dell'incarico, delega dopo la propria firma, preferenza della consegna dopo la prima firma) e le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali, PRODUCT.md §10.10).
 
-*Proposta:* [#143](https://github.com/av3rgfx/EEcard3/pull/143), **senza unione automatica**: cambia i controlli e tocca chi vede una casa (l'attivazione). **Da guardare prima di unirla:**
+*Proposta:* [#143](https://github.com/av3rgfx/EEcard3/pull/143), **senza unione automatica**; **unita il 21/12/2026** dall'agente su richiesta dell'utente, dopo i controlli di GitHub verdi. Cambia i controlli e tocca chi vede una casa (l'attivazione). **Da guardare prima di unirla:**
 1. il tetto nuovo della pagina del foglio dell'adesione (5 richieste, 10 ms): nessun tetto esistente alzato;
 2. `app/tests/guardiano.test.ts`, che per attivare a mano una casa senza firme spegne il controllo dell'attivazione nella sua transazione;
 3. la storia 1 del pezzo 2, che in coda aspetta ora «manca l'incarico di gestione», e le prove di casa, coda e incarico con i testi nuovi;
 4. le righe nuove della prova delle sette persone: il foglio dell'adesione lo vede solo l'operatore dell'agenzia, e l'adesione e l'informativa non le segna nessun altro;
 5. i controlli di GitHub verdi.
 
-*Prossimo passo:* **sessione 3c**, «Crea l'account» al banco e l'inquilino al banco (messaggio in START_HERE.md), dopo l'unione di questa proposta.
+*Prossimo passo:* **sessione 3c**, «Crea l'account» al banco e l'inquilino al banco (messaggio in START_HERE.md): la proposta della 3b è già nel ramo principale.
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3a)
 Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma dell'incarico nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3a»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3a». Nessuna domanda all'utente: le scelte aperte erano tutte nel ticket (A–Q). **A che pezzo siamo:** pezzo 3, **3a fatta**. La proposta [#141](https://github.com/av3rgfx/EEcard3/pull/141) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3b** (messaggio in START_HERE.md).
