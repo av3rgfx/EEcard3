@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { database, PIVA_DELLA_GLICINI, saraEntra, schermata, senzaErroriDiAccessibilita, togliLaGlicini, VIA_DEI_GLICINI } from "./aiuto.ts";
 
 // Storia 2 del pezzo 3 in docs/storie-di-prova.md, «Andrea Conti firma per la Glicini Immobiliare», passi 1–3 (sessione
-// 3a), nel browser, sull'app costruita (build-prova). L'orologio è quello vero: venerdì 22 gennaio 2027 diventa oggi, la
+// 3a), 4, l'informativa del 5 e 7 (sessione 3b; l'account del passo 5 e il passo 6 arrivano con la 3c), nel browser, sull'app costruita (build-prova). L'orologio è quello vero: venerdì 22 gennaio 2027 diventa oggi, la
 // rappresentanza di Andrea dal 15 gennaio diventa sei giorni fa e la visura del 18 tre giorni fa; Giulia Neri la
 // rappresentava fino al giorno prima. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via dei Glicini 8,
 // non ancora attiva, della Glicini Immobiliare S.r.l.; inquilino Davide Russo, locazione dal 1° febbraio 2027 a 800 €.
-// Andrea non ha un account. L'adesione della società (passo 4) arriva con la 3b.
+// Andrea non ha un account.
 const SOCIETA = "Glicini Immobiliare S.r.l.";
 const ID_GLICINI = "00000000-0000-4000-8000-0000000009a1";
 const ID_CASA = "00000000-0000-4000-8000-0000000009b1";
@@ -29,6 +29,11 @@ const giorniFa = (n: number) => {
 const DA_ANDREA = giorniFa(6);
 const VISURA = giorniFa(3);
 const breve = (giorno: string) => `${giorno.slice(8, 10)}/${giorno.slice(5, 7)}/${giorno.slice(0, 4)}`;
+// «22 gennaio 2027», «1° febbraio 2027».
+const inLettere = (giorno: string) =>
+  new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })
+    .format(new Date(`${giorno}T00:00:00Z`))
+    .replace(/^1 /, "1° ");
 
 async function preparaLaGlicini() {
   await togliLaGlicini();
@@ -64,7 +69,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
   test.beforeAll(preparaLaGlicini);
   test.afterAll(togliLaGlicini);
 
-  test("passi 1–3: «Al banco» del rappresentante, il foglio intestato alla società e «Firmato da Andrea Conti per …»", async ({
+  test("passi 1–4 e 7: «Al banco» del rappresentante, incarico e adesione della società, e la casa si attiva", async ({
     browser,
   }) => {
     const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
@@ -78,6 +83,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await expect(sara.getByRole("heading", { level: 1, name: LA_CASA })).toBeVisible();
     const perAttivarla = sara.getByRole("region", { name: "Per attivarla mancano 2 cose" });
     await expect(perAttivarla.getByText(`Si firma al banco: da firmare da ${SOCIETA}.`)).toBeVisible();
+    await expect(perAttivarla.getByText("Si firma al banco, su un foglio separato dall'incarico.")).toBeVisible();
     await expect(perAttivarla.getByRole("link")).toHaveText([`Apri «Al banco» di Andrea Conti · per ${SOCIETA}`]);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s2-1-scheda");
@@ -91,6 +97,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
       daChiudere.getByRole("heading", { level: 3, name: `Per ${SOCIETA} · firmi come rappresentante, controllato su visura camerale del ${breve(VISURA)}` }),
     ).toBeVisible();
     await expect(daChiudere.getByText(`Adesso: 1. Incarico di gestione per ${LA_CASA}`)).toBeVisible();
+    await expect(daChiudere.getByText("0 di 3 fatte")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s2-2-da-chiudere");
 
@@ -128,15 +135,60 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
 
     await daChiudere.getByRole("button", { name: `Firmato da Andrea Conti per ${SOCIETA}` }).click();
     await expect(sara.getByText(`Firmato da Andrea Conti per ${SOCIETA} L'incarico è firmato da tutti.`)).toBeVisible();
-    await expect(daChiudere.getByText("Qui è tutto fatto. Per attivare la casa manca l'adesione della proprietà.")).toBeVisible();
     await expect(daChiudere.getByRole("button", { name: "Salva i dati" })).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s2-3-firmato-da-andrea");
 
-    // La scheda: l'incarico è firmato, manca l'adesione (3b); la casa resta «Non ancora attiva».
-    await sara.goto(`/lavoro/case/${ID_CASA}`);
-    await expect(sara.getByText("Non ancora attiva.")).toBeVisible();
-    await expect(sara.getByRole("region", { name: "Per attivarla manca 1 cosa" })).toBeVisible();
+    // 4. «Adesso: 2. Adesione di Glicini Immobiliare S.r.l.»: il foglio dell'adesione, separato dall'incarico e intestato
+    // alla società, con prezzo e periodo «da definire».
+    await expect(daChiudere.getByText(`Adesso: 2. Adesione di ${SOCIETA}`)).toBeVisible();
+    await expect(daChiudere.getByText("Si stampa il foglio, separato dall'incarico, e si fa firmare.")).toBeVisible();
+    const [adesione] = await Promise.all([sara.waitForEvent("popup"), daChiudere.getByRole("link", { name: "Stampa l'adesione" }).click()]);
+    await expect(adesione.getByRole("heading", { level: 1, name: "Condizioni dell'adesione" })).toBeVisible();
+    await expect(adesione.getByText("Foglio separato dall'incarico di gestione")).toBeVisible();
+    await expect(adesione.getByRole("definition")).toHaveText([
+      `${SOCIETA}, P. IVA ${PIVA_DELLA_GLICINI}, rappresentata da Andrea Conti`,
+      "Proprietà",
+      `${LA_CASA}, Bologna`,
+      "da definire",
+      "da definire",
+    ]);
+    await expect(adesione.getByTestId("riga-di-firma")).toHaveCount(1);
+    await expect(adesione.getByTestId("riga-di-firma").locator("p").first()).toHaveText(`${SOCIETA}, P. IVA ${PIVA_DELLA_GLICINI}, rappresentata da Andrea Conti`);
+    await expect(adesione.getByText("Testo in attesa del parere legale.")).toBeVisible();
+    await senzaErroriDiAccessibilita(adesione);
+    await schermata(adesione, "p3-s2-4-foglio-dell-adesione");
+    await adesione.close();
+
+    // Andrea firma, Sara segna. In cima: «Via dei Glicini 8 è attiva». Andrea non ha l'account: «Adesione attiva» parte
+    // con l'account (3c).
+    await daChiudere.getByRole("button", { name: `Firmata da Andrea Conti per ${SOCIETA}` }).click();
+    await expect(
+      sara.getByText(`Adesione di ${SOCIETA} firmata. ${LA_CASA} è attiva: i clienti la vedono da oggi. Il messaggio «Adesione attiva» partirà con l'account.`),
+    ).toBeVisible();
+    await expect(daChiudere.getByText(`Firmata da Andrea Conti il ${breve(OGGI)}, al banco`)).toBeVisible();
+    await expect(daChiudere.getByText("Adesso: 3. Informativa")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s2-4-attiva");
+
+    // 5, solo l'informativa: Sara la consegna ad Andrea (l'account arriva con la 3c).
+    await daChiudere.getByRole("button", { name: "Informativa consegnata" }).click();
+    await expect(sara.getByText("Andrea Conti ha ricevuto l'informativa.")).toBeVisible();
+    await expect(daChiudere.getByText(`Consegnata il ${breve(OGGI)}, al banco`)).toBeVisible();
+    await expect(daChiudere.getByText(`Qui è tutto fatto. ${LA_CASA} è attiva da oggi.`)).toBeVisible();
+    await expect(daChiudere.getByText("3 di 3 fatte · la casa è attiva da oggi")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+
+    // La scheda dice «Attiva»; in «Modifiche» di Andrea l'informativa.
+    await sara.goto(`/lavoro/case/${ID_CASA}`);
+    await expect(sara.getByText("Attiva", { exact: true })).toBeVisible();
+    await expect(sara.getByRole("region", { name: /^Per attivarla/ })).toHaveCount(0);
+
+    // 7. Nella pagina della Glicini: «Adesione: attiva dal … · firmata da Andrea Conti».
+    await sara.goto(`/lavoro/societa/${ID_GLICINI}`);
+    await expect(sara.getByText(`Adesione: attiva dal ${inLettere(OGGI)} · firmata da Andrea Conti`)).toBeVisible();
+    await expect(sara.getByRole("region", { name: "Modifiche" }).getByText(/^Adesione firmata da Andrea Conti per la società, segnata da Sara Bianchi/)).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s2-7-pagina-della-glicini");
   });
 });

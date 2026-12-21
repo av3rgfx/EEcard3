@@ -42,7 +42,8 @@ export type ErroriDelRappresentante = Partial<{
 export type Precedente = { nome: string; dal: string };
 // L'ultima firma dell'incarico fatta per la società da chi esce (sessione 3a, scelta M del pezzo 3): la sua
 // rappresentanza non si chiude prima di quel giorno (trigger rappresentanti_uno_alla_volta, migrazione 0016).
-export type FirmaPerLaSocieta = { nome: string; giorno: string };
+// La firma per la società dopo il giorno scritto: dell'incarico (sessione 3a) o dell'adesione (sessione 3b).
+export type FirmaPerLaSocieta = { nome: string; giorno: string; cosa: "incarico" | "adesione" };
 export type EsitoDelRappresentante =
   | { esito: "salvato" }
   | { esito: "errori"; errori: ErroriDelRappresentante; precedente?: Precedente; firma?: FirmaPerLaSocieta }
@@ -161,14 +162,20 @@ export async function cambiaRappresentante(
   });
 }
 
-// La firma più recente fatta con questa rappresentanza dopo il giorno in cui si vorrebbe chiuderla. La società è già
-// bloccata (laSocieta): una firma nello stesso istante o è già qui, o aspetta il cambio e poi trova il rappresentante nuovo.
+// La firma più recente fatta con questa rappresentanza dopo il giorno in cui si vorrebbe chiuderla, dell'incarico o
+// dell'adesione (sessione 3b). La società è già bloccata (laSocieta): una firma nello stesso istante o è già qui, o
+// aspetta il cambio e poi trova il rappresentante nuovo.
 async function firmaDopo(tx: Esecutore, rappresentanteId: string, al: string): Promise<FirmaPerLaSocieta | null> {
   const { rows } = await tx.execute<FirmaPerLaSocieta>(sql`
-    select p.nome || ' ' || p.cognome as nome, f.giorno::text as giorno
-    from firma_dell_incarico f join persona p on p.id = f.firmata_da_persona_id
-    where f.rappresentante_id = ${rappresentanteId} and f.giorno > ${al}::date
-    order by f.giorno desc limit 1`);
+    select p.nome || ' ' || p.cognome as nome, x.giorno::text as giorno, x.cosa
+    from (
+      select f.firmata_da_persona_id as chi, f.giorno, 'incarico' as cosa from firma_dell_incarico f
+      where f.rappresentante_id = ${rappresentanteId} and f.giorno > ${al}::date
+      union all
+      select a.firmata_da_persona_id, a.giorno, 'adesione' from adesione a
+      where a.rappresentante_id = ${rappresentanteId} and a.giorno > ${al}::date
+    ) x join persona p on p.id = x.chi
+    order by x.giorno desc, x.cosa desc limit 1`);
   return rows[0] ?? null;
 }
 

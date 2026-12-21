@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
 import type { Firmatario, Preferenza, StatoDellIncarico } from "./incarico.ts";
@@ -125,17 +126,11 @@ export async function collega(db: Esecutore, operatore: Operatore, casaId: strin
 
 const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId: operatore.agenziaId });
 
-// La casa dell'agenzia, e se è già attiva. Persone e locazione di una casa attiva non si cambiano ancora dalla scheda:
-// senza versioni né fatti nel quaderno un cambio cancellerebbe il dato di prima (PRODUCT.md §7), e un proprietario
-// aggiunto per sbaglio vedrebbe subito la casa (revisione OCR della 2b; ARCHITECTURE.md, «Esiti della sessione 2b»).
-export async function casaDellAgenzia(db: Esecutore, operatore: Operatore, casaId: string, oggi: string) {
-  if (!UUID.test(casaId)) return null;
-  const { rows } = await db.execute<{ attiva: boolean }>(sql`
-    select coalesce(attiva_dal <= ${oggi}::date, false) as attiva from casa where id = ${casaId} and agenzia_id = ${operatore.agenziaId}`);
-  const [casa] = rows;
-  if (!casa) return null;
-  return casa.attiva ? "attiva" : "da-attivare";
-}
+// La casa dell'agenzia, e se è già attiva: si legge con bloccaLaCasa (attivazione.server.ts) all'inizio della transazione
+// che la cambia, mai prima (scelta E del pezzo 3, sessione 3b). Persone e locazione di una casa attiva non si cambiano
+// ancora dalla scheda: senza versioni né fatti nel quaderno un cambio cancellerebbe il dato di prima (PRODUCT.md §7), e
+// un proprietario aggiunto per sbaglio vedrebbe subito la casa (revisione OCR della 2b; ARCHITECTURE.md, «Esiti della
+// sessione 2b»); un proprietario aggiunto mentre l'ultima firma la attiva aspetta, e la trova attiva.
 
 export async function aggiungiAllaCasa(
   db: Database,
@@ -144,12 +139,13 @@ export async function aggiungiAllaCasa(
   scelta: { ruolo: Ruolo } & Parte,
   oggi = oggiARoma(),
 ): Promise<EsitoAggiunta> {
-  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
   const parte: Parte = "personaId" in scelta ? { personaId: scelta.personaId } : { societaId: scelta.societaId };
   const id = "personaId" in parte ? parte.personaId : parte.societaId;
-  if (!UUID.test(id) || !casa) return { esito: "non-trovata" };
-  if (casa === "attiva") return { esito: "casa-attiva" };
+  if (!UUID.test(id)) return { esito: "non-trovata" };
   return db.transaction(async (tx) => {
+    const casa = await bloccaLaCasa(tx, operatore, casaId, oggi);
+    if (!casa) return { esito: "non-trovata" } as const;
+    if (casa === "attiva") return { esito: "casa-attiva" } as const;
     const chi = comeChi(operatore);
     const { rows } = await tx.execute(
       "personaId" in parte
@@ -253,10 +249,11 @@ export async function aggiungiPersonaNuova(
   const cognome = nomePulito(modulo.cognome);
   if (!nome) return { esito: "nome-mancante" };
   if (!cognome) return { esito: "cognome-mancante" };
-  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
-  if (!UUID.test(modulo.id) || !casa) return { esito: "non-trovata" };
-  if (casa === "attiva") return { esito: "casa-attiva" };
+  if (!UUID.test(modulo.id)) return { esito: "non-trovata" };
   return db.transaction(async (tx) => {
+    const casa = await bloccaLaCasa(tx, operatore, casaId, oggi);
+    if (!casa) return { esito: "non-trovata" } as const;
+    if (casa === "attiva") return { esito: "casa-attiva" } as const;
     const creata = await personaNuova(tx, operatore, { ...modulo, nome, cognome }, oggi);
     if (creata.esito !== "pronta") return creata;
     await collega(tx, operatore, casaId, modulo.ruolo, { personaId: modulo.id }, oggi);
@@ -409,7 +406,8 @@ export async function salvaLocazione(
   campi: Record<string, string>,
   oggi = oggiARoma(),
 ): Promise<EsitoLocazione> {
-  const casa = await casaDellAgenzia(db, operatore, casaId, oggi);
+  // Una prima risposta veloce, senza blocco; la casa si rilegge bloccata dentro la transazione che la cambia.
+  const casa = await leggiLaCasa(db, operatore, casaId, oggi);
   if (!casa) return { esito: "non-trovata" };
   if (casa === "attiva") return { esito: "casa-attiva" };
   const errori: Record<string, ErroreDelCampo> = {};
@@ -470,7 +468,9 @@ export async function salvaLocazione(
   if (Object.keys(errori).length > 0) return { esito: "errori", errori };
 
   try {
-    await db.transaction(async (tx) => {
+    const bloccata = await db.transaction(async (tx) => {
+      const adesso = await bloccaLaCasa(tx, operatore, casaId, oggi);
+      if (adesso !== "da-attivare") return adesso;
       const locazione = await locazioneInCorso(tx, operatore, casaId, oggi);
       if (!locazione) throw new Error("La locazione in corso non si trova");
       // Ogni istruzione cambia solo ciò che è diverso: il fatto «locazione salvata» nel quaderno si scrive se qualcosa
@@ -518,7 +518,10 @@ export async function salvaLocazione(
           insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id)
           values ('contratto', 'locazione-salvata', 'banco', ${operatore.accountDiLavoroId}, ${locazione.id})`);
       }
+      return adesso;
     });
+    if (!bloccata) return { esito: "non-trovata" };
+    if (bloccata === "attiva") return { esito: "casa-attiva" };
   } catch (e) {
     const vincolo = vincoloDi(e);
     if (vincolo === "locazioni_della_casa_separate") return { esito: "errori", errori: { decorrenza: "si-sovrappone" } };

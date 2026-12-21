@@ -49,7 +49,7 @@ Approvate dall'utente il 19/12/2026, dopo la [revisione dell'attivazione in uffi
 4. Per Paolo, di fretta, preme «Aggiungi una persona nuova» e scrive Paolo Gentile: Connetto chiede «In Connetto c'è già Paolo Gentile · possiede Via dei Tigli 14, int. 3. È la stessa persona?». Sceglie «Sì, usa questa»: nessuna persona doppia.
 5. «Aggiungi un inquilino»: scrive «monti», non trova nessuno e aggiunge Chiara Monti come persona nuova, con nome e cognome.
 6. Nella locazione scrive la decorrenza 1 febbraio 2027, il canone «850», gli oneri «60,00» e il regime fiscale di Marta e di Paolo; lascia vuoti gli estremi della registrazione, che restano «da inserire» in arancio. Scrive per sbaglio l'ingresso di Chiara il 1° gennaio: il modulo dice che è prima della decorrenza, e lei corregge.
-7. La casa entra in coda fra le «Attivazioni da completare»: «Via del Pratello 12, int. 2 · Marta Ferri · mancano incarico e adesione». Le voci in coda passano a 1.
+7. La casa entra in coda fra le «Attivazioni da completare»: «Via del Pratello 12, int. 2 · Marta Ferri · manca l'incarico di gestione» (dalla sessione 3b: Marta ha già l'adesione da proprietaria, che vale anche per questa casa). Le voci in coda passano a 1.
 8. Marta entra in Connetto con il codice: vede solo Via dei Tigli 14. Nella pagina di Marta, in «Cosa vede Marta in Connetto», Sara legge «Via del Pratello 12 · la vedrà dall'attivazione».
 
 ### Storia 2. Chi chiama è il Marco Rinaldi giusto?

@@ -61,7 +61,7 @@ async function clienteDellAgenzia(db: Database, operatore: Operatore, personaId:
 }
 type ClienteAlBanco = NonNullable<Awaited<ReturnType<typeof clienteDellAgenzia>>>;
 
-const emailVera = (email: string) => (eSegnaposto(email) ? null : email);
+export const emailVera = (email: string) => (eSegnaposto(email) ? null : email);
 
 // --- «Oggi»: le entrate ferme da sole (10 codici sbagliati di fila) delle persone che l'operatore vede, dalla più
 // recente; non quelle di un accesso fermato da ƎE, che ha già il suo stato. Al massimo 10, con quante sono in tutto.
@@ -108,7 +108,8 @@ export type Stato =
   | { tipo: "fermo-da-solo"; il: Date };
 
 export type Fatto = {
-  tipo: "fermato" | "riaperto" | "recapito-cambiato" | "nome-cambiato" | "forma-cambiata";
+  // Dalla sessione 3b anche l'adesione firmata e l'informativa consegnata al banco (voce «adesione-e-documento»).
+  tipo: "fermato" | "riaperto" | "recapito-cambiato" | "nome-cambiato" | "forma-cambiata" | "adesione-firmata" | "informativa-consegnata";
   il: Date;
   da: string;
   motivo: Motivo | "fermo-da-solo" | null;
@@ -141,6 +142,8 @@ export type Scheda = {
   cambi: { canale: Canale; verso: string; riapre: boolean; partitoIl: Date; scadeIl: Date }[];
   modifiche: Fatto[];
   alBanco: CasaDaChiudere[];
+  // Il giorno in cui ha ricevuto l'informativa al banco, una volta per persona (sessione 3b).
+  informativa: string | null;
 };
 
 // Una richiesta sola per la persona, il suo account se c'è, le sue case e «Modifiche»: la pagina della persona ha anche da
@@ -177,6 +180,7 @@ export async function schedaDiAccesso(
       perLeSocieta: sql<RappresentanzaConLeCase[]>`${rappresentanzeConLeCaseInJson}`,
       // «Da chiudere con …» (sessione 3a): nella stessa richiesta, così la pagina resta nel suo tetto.
       alBanco: sql<RigaDaChiudere[]>`${daChiudereInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
+      informativa: sql<string | null>`(select i.giorno::text from informativa i where i.persona_id = ${persona.id})`,
       modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
       cambi: sql<{ canale: Canale; nuovo: string; riapre: boolean; partitoIl: string; scadeIl: string }[]>`(
         select coalesce(json_agg(json_build_object('canale', c.canale, 'nuovo', c.nuovo, 'riapre', c.riapre,
@@ -220,6 +224,7 @@ export async function schedaDiAccesso(
     rapporti: chi.rapporti,
     perLeSocieta: chi.perLeSocieta,
     alBanco: caseDaChiudere(chi.alBanco),
+    informativa: chi.informativa,
     ultimoAccesso: chi.ultimoAccesso,
     email: chi.email === null ? null : emailVera(chi.email),
     cellulare: chi.cellulare,
@@ -231,11 +236,11 @@ export async function schedaDiAccesso(
 }
 
 // Un avviso alla persona: all'email se c'è, altrimenti per SMS (dal tetto del giorno). Un avviso che non parte non
-// annulla niente; nel registro solo il tipo dell'errore. Dice se è partito.
-async function avvisa(
+// annulla niente; nel registro solo il tipo dell'errore. Dice se è partito. Lo usa anche «Adesione attiva» (sessione 3b).
+export async function avvisa(
   db: Database,
   a: { email: string | null; cellulare: string | null },
-  tipo: "accesso-fermato" | "recapito-cambiato",
+  tipo: "accesso-fermato" | "recapito-cambiato" | "adesione-attiva",
   testo: { oggetto: string; email: string; sms: string },
 ) {
   try {

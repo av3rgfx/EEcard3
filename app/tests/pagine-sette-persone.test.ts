@@ -68,6 +68,7 @@ const DI_LAVORO: readonly Chi[] = ["operatore", "operatrice di un'altra agenzia"
 const DELLE_SOCIETA = (chi: Chi): chi is Chi & ChiDellaSocieta => PERSONE_DELLE_SOCIETA.some((p) => p.tipo === chi);
 const emailDi = (chi: Chi) => (DELLE_SOCIETA(chi) ? PERSONE_DELLE_SOCIETA.find((p) => p.tipo === chi)?.email : persona(chi as Tipo).email) ?? "";
 const ID_GIULIA = PERSONE_DELLE_SOCIETA.find((p) => p.tipo === "ex rappresentante")?.id ?? "";
+const ID_ANDREA = PERSONE_DELLE_SOCIETA.find((p) => p.tipo === "rappresentante di oggi")?.id ?? "";
 
 const persona = (tipo: Tipo) => {
   const trovata = PERSONE.find((p) => p.tipo === tipo);
@@ -130,6 +131,18 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     // Giulia, con «rappresentava Glicini Immobiliare S.r.l. fino al 10/12/2026»: nemmeno lei apre la sua pagina di lavoro.
     [`/lavoro/persone/${ID_GIULIA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+  ],
+  // Il foglio dell'adesione da stampare (sessione 3b): solo l'operatore della sua agenzia. Per chi non possiede una casa
+  // oggi, o non rappresenta oggi la società, la pagina dice che non si stampa.
+  "/lavoro/persone/:persona/adesione": [
+    [`/lavoro/persone/${MARTA}/adesione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_ANDREA}/adesione?per=${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_GIULIA}/adesione?per=${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_SENZA_ACCOUNT}/adesione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}/adesione`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    ["/lavoro/persone/1%20or%201=1/adesione", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/adesione?per=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/adesione?per=${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   "/lavoro/societa/:societa": [
     [`/lavoro/societa/${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -316,6 +329,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       "/lavoro/case/:casa",
       "/lavoro/case/:casa/incarico",
       "/lavoro/persone/:persona",
+      "/lavoro/persone/:persona/adesione",
       "/lavoro/societa/:societa",
     ]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
@@ -548,6 +562,50 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       expect(esito, modulo.intento).toBe(atteso);
     }
     expect(await incarichi()).toEqual(prima);
+  });
+
+  // Sessione 3b: adesione e informativa le segna solo l'operatore della sua agenzia, dall'«Al banco» di chi firma. Marta
+  // e Andrea non segnano «Firmata» né «Informativa consegnata» da soli; Paola, di un'altra agenzia, nemmeno: nessuna
+  // adesione, nessuna informativa, nessun fatto, nessuna casa attivata.
+  const adesioni = async () =>
+    (
+      await prova.pool.query<{ r: string }>(
+        `select (select count(*) from adesione) || '/' || (select count(*) from informativa) || '/' || (select count(*) from fatto)
+           || '/' || (select count(*) from casa where attiva_dal is not null) as r`,
+      )
+    ).rows[0]?.r;
+  test.each([
+    ["Marta, che firma per sé", "proprietario" as const, MARTA, "", "entra al lavoro" as const],
+    ["Andrea, che firma per la Glicini", "rappresentante di oggi" as const, ID_ANDREA, ID_SOCIETA, "entra al lavoro" as const],
+    ["nessuno", "nessuno" as const, MARTA, "", "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, ID_ANDREA, ID_SOCIETA, "non trovata" as const],
+  ])("%s non segna l'adesione e l'informativa", async (_chi, chi, chiFirma, societa, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina della persona");
+    const prima = await adesioni();
+    const moduliInviati: Record<string, string>[] = [
+      { intento: "adesione-firma", casa: ID_DA_ATTIVARE, societa },
+      { intento: "informativa-consegna" },
+    ];
+    for (const modulo of moduliInviati) {
+      const { esito } = await esitoDi(() =>
+        action({ request: richiesta(`/lavoro/persone/${chiFirma}`, chi, modulo), params: { persona: chiFirma }, context: {} }),
+      );
+      expect(esito, modulo.intento).toBe(atteso);
+    }
+    expect(await adesioni()).toEqual(prima);
+  });
+
+  // Revisione di sicurezza della 3b: «avviso» arriva dall'indirizzo. Un nome che non è un esito del messaggio, anche
+  // «constructor» o «toString», non aggiunge niente alla conferma.
+  test.each(["constructor", "toString", "__proto__", "boh"])("la conferma dell'adesione ignora avviso=%s", async (avviso) => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.loader;
+    if (!loader) throw new Error("manca la pagina della persona");
+    const indirizzo = `/lavoro/persone/${MARTA}?fatto=adesione-firmata&casa=${ID_DA_ATTIVARE}&avviso=${avviso}`;
+    const { dati } = await esitoDi(() => loader({ request: richiesta(indirizzo, "operatore"), params: { persona: MARTA }, context: {} }));
+    const conferma = (dati as { conferma: string | null }).conferma;
+    expect(conferma).toMatch(/^Adesione di Marta Ferri firmata\. Per attivare la casa .*\.$/);
+    expect(conferma).not.toMatch(/function|native|\[object/);
   });
 
   // Sessione 2-bis c: il cambio di rappresentante lo fa solo l'operatore della sua agenzia. Andrea, che la rappresenta,

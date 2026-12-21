@@ -2,12 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
 
 // Storia 1 del pezzo 3 in docs/storie-di-prova.md, «Marta e Paolo firmano l'incarico di Via del Pratello 12», passi
-// 1–5 (sessione 3a), nel browser, sull'app costruita (build-prova). L'orologio è quello vero: giovedì 21 gennaio 2027
-// diventa oggi. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, non ancora
-// attiva, di Marta Ferri e Paolo Gentile, con Chiara Monti inquilina (senza account) e la locazione dal 1° febbraio 2027,
-// 850 € più 60 € di oneri, come alla fine della storia 1 del pezzo 2. Adesione e informativa arrivano con la 3b:
-// qui la scheda dice ancora che manca l'adesione, e «Da chiudere» ha l'incarico e l'accesso.
+// 1–5 (sessione 3a) e 6–7 (sessione 3b), nel browser, sull'app costruita (build-prova). L'orologio è quello vero:
+// giovedì 21 gennaio e lunedì 25 gennaio 2027 diventano oggi. All'inizio, creati dalla prova senza toccare Via dei Tigli
+// 14: Via del Pratello 12, int. 2, non ancora attiva, di Marta Ferri e Paolo Gentile, con Chiara Monti inquilina (senza
+// account) e la locazione dal 1° febbraio 2027, 850 € più 60 € di oneri, come alla fine della storia 1 del pezzo 2.
+// Marta e Paolo hanno l'account, l'adesione da proprietari e l'informativa di Via dei Tigli 14 (dati dell'ambiente,
+// 1° marzo 2016); per questa storia Marta ha la forma femminile e Paolo la maschile, tolte alla fine.
 const MARTA = "marta.ferri@esempio.it";
+const PAOLO = "paolo.gentile@esempio.it";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const ID_PAOLO = "00000000-0000-4000-8000-000000000302";
 const ID_CASA = "00000000-0000-4000-8000-0000000008a1";
@@ -37,6 +39,9 @@ async function togliIlPratello() {
     await db.query("delete from sms_del_giorno; delete from limite_richieste; update account_di_lavoro set aperti_di_recente = null");
     await db.query("delete from limite_di_accesso where account_id = (select id from account where persona_id = $1)", [ID_MARTA]);
     await db.query("delete from verifica where identificativo = $1", [`sign-in-otp-${MARTA}`]);
+    await db.query("delete from verifica where identificativo = $1", [`sign-in-otp-${PAOLO}`]);
+    await db.query("delete from limite_di_accesso where account_id = (select id from account where persona_id = $1)", [ID_PAOLO]);
+    await db.query("update persona set forma = null where id in ($1, $2)", [ID_MARTA, ID_PAOLO]);
   });
 }
 
@@ -67,6 +72,8 @@ async function preparaIlPratello() {
       ID_CHIARA,
       agenzia,
     ]);
+    await db.query("update persona set forma = 'femminile' where id = $1", [ID_MARTA]);
+    await db.query("update persona set forma = 'maschile' where id = $1", [ID_PAOLO]);
     await db.query("commit");
   });
 }
@@ -86,24 +93,29 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
     const registratoPrima = await numero(sara, "registrato oggi");
 
-    // 1. Sara scrive «pratello» e apre la scheda: l'incarico è da firmare da Marta Ferri e Paolo Gentile, con un «Apri
-    // «Al banco» di …» per ciascuno.
+    // 1. Sara scrive «pratello» e apre la scheda: manca l'incarico, da firmare da Marta Ferri e Paolo Gentile, con un
+    // «Apri «Al banco» di …» per ciascuno; l'adesione della proprietà c'è già.
     await sara.getByRole("searchbox", { name: "Trova cliente o casa" }).fill("pratello");
     await sara.getByRole("region", { name: "Risultati della ricerca" }).getByRole("link", { name: new RegExp(`^${LA_CASA}`) }).click();
     await expect(sara.getByRole("heading", { level: 1, name: LA_CASA })).toBeVisible();
-    const perAttivarla = sara.getByRole("region", { name: "Per attivarla mancano 2 cose" });
+    const perAttivarla = sara.getByRole("region", { name: "Per attivarla manca 1 cosa" });
     await expect(perAttivarla.getByText("Si firma al banco: da firmare da Marta Ferri e Paolo Gentile.")).toBeVisible();
+    await expect(perAttivarla.getByText("C'è già: quella di Marta Ferri, attiva dal 1° marzo 2016.")).toBeVisible();
     await expect(perAttivarla.getByRole("link")).toHaveText(["Apri «Al banco» di Marta Ferri", "Apri «Al banco» di Paolo Gentile"]);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s1-1-scheda");
     await perAttivarla.getByRole("link", { name: "Apri «Al banco» di Marta Ferri" }).click();
 
-    // 2. In cima «Adesso: 1. Incarico di gestione per Via del Pratello 12, int. 2»; l'accesso c'è già ed è spuntato.
+    // 2. In cima «Adesso: 1. Incarico di gestione per Via del Pratello 12, int. 2»; adesione, informativa e accesso ci
+    // sono già e sono spuntati.
     await expect(sara.getByRole("heading", { level: 1, name: "Marta Ferri" })).toBeVisible();
     const daChiudere = sara.getByRole("region", { name: `Da chiudere con Marta Ferri per ${LA_CASA}` });
     await expect(daChiudere.getByText(`Adesso: 1. Incarico di gestione per ${LA_CASA}`)).toBeVisible();
-    await expect(daChiudere.getByText("1 di 2 fatte")).toBeVisible();
+    await expect(daChiudere.getByText("3 di 4 fatte")).toBeVisible();
+    await expect(daChiudere.getByText("Adesione da proprietaria: attiva dal 1° marzo 2016, vale anche per questa casa.")).toBeVisible();
+    await expect(daChiudere.getByText("Consegnata il 01/03/2016: vale anche per questa casa.")).toBeVisible();
     await expect(daChiudere.getByText("L'account c'è già.")).toBeVisible();
+    await expect(daChiudere.getByRole("button", { name: /^Firmata da|^Informativa consegnata/ })).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s1-2-da-chiudere");
 
@@ -151,7 +163,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await expect(daChiudere.getByRole("button", { name: "Salva i dati" })).toHaveCount(0);
     await expect(daChiudere.getByRole("radio")).toHaveCount(0);
     await expect(daChiudere.getByText("Qui è tutto fatto. Per attivare la casa manca la firma di Paolo Gentile.")).toBeVisible();
-    await expect(daChiudere.getByText("2 di 2 fatte")).toBeVisible();
+    await expect(daChiudere.getByText("4 di 4 fatte")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "p3-s1-4-firmato-da-marta");
 
@@ -184,6 +196,70 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await expect(telefono.getByText(/Pratello/)).toHaveCount(0);
     expect((await telefono.goto(`/cosa-vedi/${ID_CASA}`))?.status()).toBe(404);
     await schermata(telefono, "p3-s1-5-marta-non-la-vede");
+  });
+
+  test("passi 6–7: «Firmato da Paolo Gentile», la casa si attiva ed esce dalla coda, e Marta e Paolo la vedono", async ({ browser }) => {
+    const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const sara = await banco.newPage();
+    await saraEntra(sara, banco);
+    await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
+    const registratoPrima = await numero(sara, "registrato oggi");
+
+    // 6. Passa Paolo. Dalla scheda Sara apre «Al banco» di Paolo Gentile: i dati sono firmati, la sua adesione c'è già.
+    await sara.goto(`/lavoro/case/${ID_CASA}`);
+    await sara.getByRole("region", { name: "Per attivarla manca 1 cosa" }).getByRole("link", { name: "Apri «Al banco» di Paolo Gentile" }).click();
+    await expect(sara.getByRole("heading", { level: 1, name: "Paolo Gentile" })).toBeVisible();
+    const daChiudere = sara.getByRole("region", { name: `Da chiudere con Paolo Gentile per ${LA_CASA}` });
+    await expect(daChiudere.getByText(`Adesso: 1. Incarico di gestione per ${LA_CASA}`)).toBeVisible();
+    await expect(daChiudere.getByText("I dati sono firmati: non si cambiano più.")).toBeVisible();
+    await expect(daChiudere.getByText("Adesione da proprietario: attiva dal 1° marzo 2016, vale anche per questa casa.")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-6-al-banco-di-paolo");
+
+    // Paolo firma lo stesso foglio; Sara segna «Firmato da Paolo Gentile». In cima: la casa è attiva.
+    await daChiudere.getByRole("button", { name: "Firmato da Paolo Gentile" }).click();
+    await expect(sara.getByText(`Firmato da Paolo Gentile. ${LA_CASA} è attiva: i clienti la vedono da oggi.`)).toBeVisible();
+    await expect(daChiudere.getByText(`Qui è tutto fatto. ${LA_CASA} è attiva da oggi.`)).toBeVisible();
+    await expect(daChiudere.getByText("4 di 4 fatte · la casa è attiva da oggi")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-6-attiva");
+
+    // La scheda dice «Attiva», senza «Per attivarla»; la casa esce dalla coda e in «Registrato oggi» ci sono «Incarico
+    // firmato» e «Casa attivata».
+    await sara.goto(`/lavoro/case/${ID_CASA}`);
+    await expect(sara.getByText("Attiva", { exact: true })).toBeVisible();
+    await expect(sara.getByRole("region", { name: /^Per attivarla/ })).toHaveCount(0);
+    await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
+    await expect(sara.getByText("Niente in coda")).toBeVisible();
+    expect(await numero(sara, "registrato oggi")).toBe(registratoPrima + 2);
+    const registrato = sara.getByRole("region", { name: "Registrato oggi" });
+    await expect(registrato.getByRole("link").filter({ hasText: "Casa attivata" })).toContainText(`${LA_CASA}, Bologna`);
+    await expect(registrato.getByRole("link").filter({ hasText: "Incarico firmato" }).first()).toContainText(`${LA_CASA}, Bologna`);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-6-coda");
+
+    // 7. Marta e Paolo entrano: vedono Via del Pratello 12, con il contratto e l'incarico.
+    const posta = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+    for (const [email, chi] of [
+      [MARTA, "marta"],
+      [PAOLO, "paolo"],
+    ] as const) {
+      const telefono = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+      await telefono.goto("/entra");
+      await chiediIlCodice(telefono, email);
+      await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, email));
+      await telefono.getByRole("button", { name: "Entra" }).click();
+      await expect(telefono).toHaveURL(/\/casa$/);
+      await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
+      const sue = telefono.getByRole("region", { name: "Le tue case" });
+      await expect(sue.getByRole("link")).toHaveCount(2);
+      await sue.getByRole("link", { name: /Via del Pratello 12/ }).click();
+      const risposta = (titolo: string) => telefono.getByRole("term").filter({ hasText: new RegExp(`^${titolo}$`) }).locator("xpath=following-sibling::dd");
+      await expect(risposta("Incarico di gestione")).not.toHaveText("No");
+      await expect(risposta("Contratto e ricevuta della registrazione")).not.toHaveText("No");
+      await senzaErroriDiAccessibilita(telefono);
+      await schermata(telefono, `p3-s1-7-${chi}-la-vede`);
+    }
   });
 
   // Revisione OCR della 3a: un salvataggio dei dati arrivato dopo una firma fatta altrove non cambia niente e lo dice; la

@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
+import { attivaSeCompleta, bloccaLaCasa } from "./attivazione.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { leggiData } from "./importi.ts";
 import {
@@ -41,14 +42,15 @@ export const incaricoInJson = (casa: SQL) => sql`(
   from incarico i where i.casa_id = ${casa} order by i.versione desc limit 1)`;
 
 // Chi deve firmare la versione in vigore: i proprietari di oggi, nell'ordine in cui sono stati aggiunti; per una
-// società il suo rappresentante di oggi. Accanto, la firma registrata, se c'è.
+// società il suo rappresentante di oggi. Accanto, la firma registrata, se c'è, e l'adesione da proprietario (sessione
+// 3b), letta per chiave: una per persona o società.
 export const firmatariInJson = (casa: SQL, oggi: string) => sql`(
   select coalesce(json_agg(json_build_object(
       'tipo', case when x.persona_id is not null then 'persona' else 'societa' end,
-      'personaId', x.persona_id, 'nome', pp.nome || ' ' || pp.cognome,
+      'personaId', x.persona_id, 'nome', pp.nome || ' ' || pp.cognome, 'forma', pp.forma,
       'societaId', x.societa_id, 'ragioneSociale', ss.ragione_sociale, 'partitaIva', ss.partita_iva,
       'sede', ss.via || ' ' || ss.civico || ', ' || ss.comune,
-      'rappresentante', rep.j, 'firma', fi.j) order by x.creato_il, x.id), '[]')
+      'rappresentante', rep.j, 'firma', fi.j, 'adesione', ad.j) order by x.creato_il, x.id), '[]')
   from proprieta x
     left join persona pp on pp.id = x.persona_id
     -- Per chiave, una riga per proprietario: con poche società PostgreSQL leggerebbe la tabella intera (velocità, 3a).
@@ -67,6 +69,11 @@ export const firmatariInJson = (casa: SQL, oggi: string) => sql`(
       from firma_dell_incarico f join persona fp on fp.id = f.firmata_da_persona_id
       where f.incarico_id = (select i.id from incarico i where i.casa_id = x.casa_id order by i.versione desc limit 1)
         and (f.per_persona_id = x.persona_id or f.per_societa_id = x.societa_id)) fi on true
+    left join lateral (
+      select json_build_object('giorno', a.giorno, 'firmataDa', ap.nome || ' ' || ap.cognome) as j
+      from adesione a join persona ap on ap.id = a.firmata_da_persona_id
+      where a.ruolo = 'proprietario' and (a.persona_id = x.persona_id or a.societa_id = x.societa_id)
+      limit 1) ad on true
   where x.casa_id = ${casa} and (x.al is null or x.al >= ${oggi}::date))`;
 
 export type RigaDellIncarico = {
@@ -198,12 +205,10 @@ export async function salvaIncarico(
 
   try {
     return await db.transaction(async (tx) => {
-      const { rows } = await tx.execute<{ attiva: boolean }>(sql`
-        select coalesce(attiva_dal <= ${oggi}::date, false) as attiva from casa
-        where id = ${casaId} and agenzia_id = ${operatore.agenziaId}`);
-      const casa = rows[0];
+      // La casa bloccata, prima dell'incarico (ordine dei blocchi di attivazione.server.ts).
+      const casa = await bloccaLaCasa(tx, operatore, casaId, oggi);
       if (!casa) return { esito: "non-trovata" } as const;
-      if (casa.attiva) return { esito: "casa-attiva" } as const;
+      if (casa === "attiva") return { esito: "casa-attiva" } as const;
       // La persona indicata è uno dei proprietari di oggi.
       if (indicata) {
         const { rows: proprietario } = await tx.execute(sql`
@@ -263,7 +268,7 @@ export type ErroriDellaFirma = Partial<{
   delega: "manca" | "non-valida" | "dopo-la-firma" | "non-controllata";
 }>;
 export type EsitoDellaFirma =
-  | { esito: "firmato"; nuove: number }
+  | { esito: "firmato"; nuove: number; attivata: boolean }
   | { esito: "gia-firmato" }
   | { esito: "errori"; errori: ErroriDellaFirma }
   | { esito: "dati-mancanti" }
@@ -295,12 +300,19 @@ export async function firmaIncarico(
   const deleghe = perLaSocieta ? [] : modulo.deleghe;
   try {
     return await db.transaction(async (tx) => {
-      const { rows } = await tx.execute<{ attiva: boolean }>(sql`
-        select coalesce(attiva_dal <= ${oggi}::date, false) as attiva from casa
-        where id = ${casaId} and agenzia_id = ${operatore.agenziaId}`);
-      const casa = rows[0];
+      // La casa bloccata fino alla fine (scelta E, sessione 3b): un proprietario aggiunto nello stesso istante aspetta
+      // questa firma, o passa prima e questa firma lo trova fra chi deve ancora firmare.
+      const casa = await bloccaLaCasa(tx, operatore, casaId, oggi);
       if (!casa) return { esito: "non-trovata" } as const;
-      if (casa.attiva) return { esito: "casa-attiva" } as const;
+      if (casa === "attiva") {
+        // Un secondo «Firmato» dopo quello che oggi ha attivato la casa (un doppio tocco) trova la firma già fatta.
+        const { rows: fatte } = await tx.execute(sql`
+          select 1 from firma_dell_incarico f
+          where exists (select 1 from casa c where c.id = ${casaId} and c.attiva_dal = ${oggi}::date)
+            and f.incarico_id = (select i.id from incarico i where i.casa_id = ${casaId} order by i.versione desc limit 1)
+            and ${perLaSocieta ? sql`f.per_societa_id = ${modulo.societaId}` : sql`f.per_persona_id = ${modulo.personaId}`}`);
+        return fatte.length > 0 ? ({ esito: "gia-firmato" } as const) : ({ esito: "casa-attiva" } as const);
+      }
       // La versione in vigore, bloccata come fa il database: un salvataggio dei dati nello stesso istante viene prima o dopo.
       const { rows: versioni } = await tx.execute<{ id: string; completo: boolean; impronta: string; dal: string }>(sql`
         select i.id, incarico_completo(i) as completo, to_json(i.salvato_il) #>> '{}' as impronta,
@@ -374,7 +386,9 @@ export async function firmaIncarico(
           values ('incarico-di-gestione', 'incarico-firmato', 'banco', ${operatore.accountDiLavoroId}, ${casaId},
             ${r.perPersona}, ${r.perSocieta}, ${firma.id})`);
       }
-      return nuove === 0 ? ({ esito: "gia-firmato" } as const) : ({ esito: "firmato", nuove } as const);
+      if (nuove === 0) return { esito: "gia-firmato" } as const;
+      // Con l'ultima firma che mancava la casa si attiva qui, nella stessa transazione (scelta E, sessione 3b).
+      return { esito: "firmato", nuove, attivata: await attivaSeCompleta(tx, operatore, casaId, oggi) } as const;
     });
   } catch (e) {
     // Un cambio di rappresentante o dei dati arrivato nello stesso istante: il database l'ha visto per primo.
@@ -430,8 +444,9 @@ export async function foglioDellIncarico(
 }
 
 // --- «Da chiudere con …» nella pagina della persona (scelta J; DESIGN.md, «Al banco», 21/12/2026): le case non ancora
-// attive che la persona deve firmare, come proprietaria o come rappresentante di oggi di una società proprietaria; per
-// la società, il documento su cui è controllata la rappresentanza. Si parte dai rapporti della persona, letti per
+// attive, o attivate oggi (la visita continua con informativa e accesso, sessione 3b), che la persona deve firmare,
+// come proprietaria o come rappresentante di oggi di una società proprietaria; per la società, il documento su cui è
+// controllata la rappresentanza. Si parte dai rapporti della persona, letti per
 // chiave, non da tutte le case.
 export type PerLaSocieta = {
   societaId: string;
@@ -440,9 +455,17 @@ export type PerLaSocieta = {
   documentoNota: string | null;
   documentoDel: string;
 };
-export type CasaDaChiudere = Indirizzo & { casaId: string; indirizzo: string; perLaSocieta: PerLaSocieta | null; stato: StatoDellIncarico };
+// «attiva»: la casa si è attivata oggi; la visita continua con informativa e accesso (sessione 3b).
+export type CasaDaChiudere = Indirizzo & {
+  casaId: string;
+  indirizzo: string;
+  attiva: boolean;
+  perLaSocieta: PerLaSocieta | null;
+  stato: StatoDellIncarico;
+};
 type RigaDaChiudere = Indirizzo & {
   casaId: string;
+  attiva: boolean;
   preferenza: Preferenza | null;
   perLaSocieta: PerLaSocieta | null;
   incarico: RigaDellIncarico | null;
@@ -451,7 +474,7 @@ type RigaDaChiudere = Indirizzo & {
 
 export const daChiudereInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno,
-      'comune', c.comune, 'preferenza', c.consegna_preferita, 'perLaSocieta', d.societa,
+      'comune', c.comune, 'attiva', c.attiva_dal is not distinct from ${oggi}::date, 'preferenza', c.consegna_preferita, 'perLaSocieta', d.societa,
       'incarico', ${incaricoInJson(sql`c.id`)}, 'firmatari', ${firmatariInJson(sql`c.id`, oggi)})
     order by c.creata_il, c.id, d.societa_id nulls first), '[]')
   from (
@@ -467,7 +490,7 @@ export const daChiudereInJson = (persona: SQL, agenziaId: string, oggi: string) 
     where r.persona_id = ${persona} and r.agenzia_id = ${agenziaId}
       and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)
   ) d
-  join casa c on c.id = d.casa_id and (c.attiva_dal is null or c.attiva_dal > ${oggi}::date))`;
+  join casa c on c.id = d.casa_id and (c.attiva_dal is null or c.attiva_dal >= ${oggi}::date))`;
 
 export function caseDaChiudere(righe: RigaDaChiudere[]): CasaDaChiudere[] {
   return righe.map((r) => ({
@@ -477,6 +500,7 @@ export function caseDaChiudere(righe: RigaDaChiudere[]): CasaDaChiudere[] {
     interno: r.interno,
     comune: r.comune,
     indirizzo: indirizzoBreve(r),
+    attiva: r.attiva,
     perLaSocieta: r.perLaSocieta,
     stato: statoDellIncarico(r.incarico, r.firmatari, r.preferenza),
   }));

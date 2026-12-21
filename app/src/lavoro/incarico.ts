@@ -81,9 +81,20 @@ export type Rappresentanza = {
   documentoNota: string | null;
   documentoDel: string;
 };
+// L'adesione da proprietario di chi firma (sessione 3b; scelta F): una per persona o per società, con il giorno della
+// firma e chi l'ha firmata (per una società, il suo rappresentante di quel giorno). Vale per tutte le sue case.
+export type AdesioneDelFirmatario = { giorno: string; firmataDa: string };
 // Chi deve firmare la versione in vigore: ogni proprietario di oggi; per una società il suo rappresentante di oggi.
+// «forma»: quella scelta dalla persona per il ruolo («Adesione da proprietaria»); vuota, testi senza genere (scelta Q).
 export type Firmatario =
-  | { tipo: "persona"; personaId: string; nome: string; firma: Firma | null }
+  | {
+      tipo: "persona";
+      personaId: string;
+      nome: string;
+      forma: "femminile" | "maschile" | null;
+      firma: Firma | null;
+      adesione: AdesioneDelFirmatario | null;
+    }
   | {
       tipo: "societa";
       societaId: string;
@@ -92,6 +103,7 @@ export type Firmatario =
       sede: string;
       rappresentante: Rappresentanza | null;
       firma: Firma | null;
+      adesione: AdesioneDelFirmatario | null;
     };
 export const nomeDelFirmatario = (f: Firmatario) => (f.tipo === "persona" ? f.nome : f.ragioneSociale);
 export const idDelFirmatario = (f: Firmatario) => (f.tipo === "persona" ? f.personaId : f.societaId);
@@ -108,12 +120,27 @@ export type StatoDellIncarico = {
   bloccato: boolean;
 };
 
-// «manca la firma di Paolo Gentile» (scheda e coda), solo dopo la prima firma: prima mancano incarico e adesione.
+// «manca la firma di Paolo Gentile» (scheda e coda), solo dopo la prima firma: prima manca l'incarico intero.
 export function chiNonHaFirmato(stato: Pick<StatoDellIncarico, "firmatari">): string[] {
   return stato.firmatari.filter((f) => !f.firma).map(nomeDelFirmatario);
 }
 export function inElenco(nomi: readonly string[]): string {
   return nomi.length <= 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
+}
+
+// L'adesione della proprietà c'è se almeno un proprietario di oggi l'ha firmata (PRODUCT.md §10.2, punto 3): la prima,
+// nell'ordine dei proprietari.
+export const adesioneDellaProprieta = (firmatari: readonly Firmatario[]) => firmatari.find((f) => f.adesione) ?? null;
+
+// Cosa manca per attivare la casa (coda e «Da chiudere»; scelta K, sessione 3b): l'incarico intero finché nessuno ha
+// firmato, poi le firme che mancano; e l'adesione della proprietà, se nessuno l'ha ancora. Una casa senza proprietari
+// aspetta prima di tutto incarico e adesione.
+export function cosaMancaPerAttivare(firmatari: readonly Firmatario[]): string {
+  const mancano = chiNonHaFirmato({ firmatari: [...firmatari] });
+  const adesione = adesioneDellaProprieta(firmatari) !== null;
+  if (firmatari.length === 0 || mancano.length === firmatari.length) return adesione ? "manca l'incarico di gestione" : "mancano incarico e adesione";
+  if (mancano.length > 0) return adesione ? `manca la firma di ${inElenco(mancano)}` : `mancano la firma di ${inElenco(mancano)} e l'adesione della proprietà`;
+  return "manca l'adesione della proprietà";
 }
 
 // I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare.

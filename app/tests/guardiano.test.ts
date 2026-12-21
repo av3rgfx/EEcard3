@@ -278,7 +278,15 @@ describe("una casa non ancora attiva la vede solo ƎE", () => {
   });
 
   test("dal giorno dell'attivazione la vedono secondo la tabella, non il giorno prima", async () => {
-    await prova.pool.query("update casa set attiva_dal = '2027-02-15' where id = $1", [ID_PRATELLO]);
+    // Qui si prova il guardiano, non l'attivazione: la casa non ha incarico né adesione, e dalla sessione 3b il database
+    // rifiuta di attivarla. Il controllo dell'attivazione si spegne solo per questa scrittura, in una transazione.
+    await prova.pool.query(
+      `begin;
+       alter table casa disable trigger casa_attivata_con_firme_e_adesione;
+       update casa set attiva_dal = '2027-02-15' where id = '${ID_PRATELLO}';
+       alter table casa enable trigger casa_attivata_con_firme_e_adesione;
+       commit;`,
+    );
     try {
       expect(await vedeQualcosa("proprietario", "2027-02-14")).toBe(false);
       expect(comeVede(await permesso(prova.db, await chiDi("proprietario"), { voce: "planimetria-e-visura", id: ID_PRATELLO }, "2027-02-15"))).toBe(S);
