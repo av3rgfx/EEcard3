@@ -160,13 +160,12 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 3, sessione 3a «Al banco e l'incarico»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 3** «In agenzia con la proprietaria». L'utente ha deciso quattro proposte e approvato due storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md). La proposta della revisione, [#139](https://github.com/av3rgfx/EEcard3/pull/139), la unisci tu. La 3a costruisce «Al banco» e l'incarico. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 3** «In agenzia con la proprietaria». L'utente ha deciso quattro proposte e approvato due storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md). La proposta della revisione, [#139](https://github.com/av3rgfx/EEcard3/pull/139), è **unita il 21/12/2026** su richiesta dell'utente, con i controlli verdi: la 3a parte dal ramo principale con la revisione dentro. La 3a costruisce «Al banco» e l'incarico. Poi:
 - **3b:** adesione, informativa e attivazione con l'ultima firma;
 - **3c:** l'account al banco e l'inquilino al banco; la sua proposta la unisci tu;
 - **3d:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della revisione del pezzo 3, [#139](https://github.com/av3rgfx/EEcard3/pull/139), prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): oltre ai due fatti già chiesti (PRODUCT.md §10.10), il termine di consegna del canone e se al banco si accettano pagamenti parziali. Il termine entra nell'incarico come «entro N giorni dall'incasso»: se ƎE lo conta in un altro modo, la forma cambia;
 - quando vuoi (non blocca): decidere le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
@@ -184,7 +183,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della revisione del pezzo 3 sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della revisione del pezzo 3, #139, sia nel ramo principale. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché. Il 21/12 le versioni nuove erano ancora dentro i 7 giorni di attesa.
 - Scegli la forma dell'incarico nel database: le versioni, le firme (con la delega e chi firma per una società) e i dati bloccati dalla prima firma. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci, nel design approvato e con le decisioni del 21/12:
   - in «Al banco» della persona, «Da chiudere con … per …», numerato, con «Adesso:», solo finché c'è una casa da attivare; ciò che c'è già, spuntato;

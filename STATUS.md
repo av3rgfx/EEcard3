@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md), con sei schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–Q. **A che pezzo siamo:** pezzo 3, **revisione fatta e storie approvate**. La prossima è la **sessione 3a** (messaggio in START_HERE.md).
+Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md), con sei schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–Q. **A che pezzo siamo:** pezzo 3, **revisione fatta, storie approvate e proposta unita**. La prossima è la **sessione 3a** (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 2-bis d, [#137](https://github.com/av3rgfx/EEcard3/pull/137), è nel ramo principale (unita il 21/12 alle 08:16), seguita dalla #138; il ramo della sessione parte da lì. **Dependabot, lunedì 21/12:** alle 06:42 sono partite le due corse settimanali (npm in `app/` e GitHub Actions), tutte e due riuscite, con «niente da aggiornare» per il gruppo «settimana». **Non c'è nessuna proposta, e non è un guasto.** Le versioni nuove (Better Auth, React Router, Playwright, Vite, typescript-eslint e altre) hanno meno di 7 giorni, e la regola dei 7 giorni le tiene ferme. @simplewebauthn/browser e @types/node sono escluse per scelta, perché sono salti di versione grandi. Le versioni nuove arriveranno probabilmente lunedì 28/12. Fra le proposte aperte resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11. Nessun controllo dell'app eseguito: la sessione non ha cambiato codice.
 
@@ -30,7 +30,7 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia c
 
 Le altre voci di «Ciò che resta fuori dal pezzo 2-bis» (punto di ripresa qui sotto) restano come sono.
 
-*Proposta:* [av3rgfx/EEcard3#139](https://github.com/av3rgfx/EEcard3/pull/139), **senza unione automatica**. Contiene solo documenti, ma cambia il piano e le regole dell'attivazione: **la unisce l'utente**. La tabella di §10.7, che i controlli confrontano con il codice, non è toccata.
+*Proposta:* [av3rgfx/EEcard3#139](https://github.com/av3rgfx/EEcard3/pull/139), **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole dell'attivazione. La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Unita il 21/12/2026** su richiesta dell'utente in chat, con tutti i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione).
 
 *Prossimo passo:* **sessione 3a, «Al banco» e l'incarico** (messaggio in START_HERE.md).
 
