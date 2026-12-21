@@ -378,8 +378,8 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await expect(registrato.getByRole("link").filter({ hasText: "Adesione firmata" }).first()).toContainText("Chiara Monti");
     await schermata(sara, "p3-s1-9-coda");
 
-    // Chiara entra con un codice. La locazione comincia il 1° febbraio: fino ad allora, per le regole d'accesso del
-    // pezzo 1 (PRODUCT.md §10.7), non vede ancora la casa.
+    // Chiara entra con un codice. La locazione comincia il 1° febbraio: fino ad allora non vede ancora la casa, anche con
+    // l'account creato prima (PRODUCT.md §10.7 e §12, scelta dell'utente del 21/12/2026; storia 1, passo 9).
     const telefono = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
     await telefono.goto("/entra");
     await chiediIlCodice(telefono, CELLULARE_DI_CHIARA);

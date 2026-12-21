@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3c)
-Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, sotto in «Da decidere»: se Chiara vede la sua casa prima che cominci l'affitto. **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144) è **aperta, senza unione automatica**: tocca l'accesso già finito e la unisce l'utente (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
+Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, decisa: Chiara vede la sua casa dal primo giorno dell'affitto (sotto, «Deciso»). **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144) è **aperta, senza unione automatica**: tocca l'accesso già finito e la unisce l'utente (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
 
 *Ambiente:*
 - la proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), è nel ramo principale; il ramo della sessione parte da lì;
@@ -34,7 +34,7 @@ Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In age
 
 *Revisione OCR* (delegata, 21 file, 20 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo): nessun difetto critico o alto. Corretto con una prova vista rossa un **basso**: un'adesione senza case di oggi mandava «Adesione attiva, per .».
 
-*Da decidere* (domanda all'utente del 21/12/2026): **Chiara vede la sua casa prima che cominci l'affitto?** La storia 1, passo 9, dice che venerdì 29 gennaio Chiara entra e vede la casa, ma il suo affitto parte il 1° febbraio, e le regole di chi vede che cosa (PRODUCT.md §10.7) mostrano una casa all'inquilino solo dal primo giorno dell'affitto. Oggi Chiara entra e legge «Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.»; la prova nel browser sposta poi l'affitto a oggi e controlla la casa senza l'incarico. Proposta dell'agente: tenere le regole e correggere la storia («dal 1° febbraio vede la sua casa»).
+*Deciso* (21/12/2026, scelta dell'utente sulla raccomandazione, PRODUCT.md §12): **l'inquilino vede la casa dal primo giorno dell'affitto, anche con l'account creato prima.** La storia 1, passo 9, diceva che venerdì 29 gennaio Chiara entra e vede la casa, ma il suo affitto parte il 1° febbraio, e le regole di chi vede che cosa (PRODUCT.md §10.7) mostrano una casa all'inquilino solo da quel giorno. Le regole restano; la storia è corretta in docs/storie-di-prova.md: fino al 31 gennaio Chiara legge «Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.», dal 1° febbraio vede la casa. La prova nel browser fa già così: controlla la scritta, poi sposta l'affitto a oggi e controlla la casa senza l'incarico.
 
 *Punti aperti:*
 - un **comproprietario coperto dall'adesione di un altro** non ha un'adesione sua: la carta resta su «Adesso: 4. Accesso» con «Senza adesione niente account». Da decidere se gli basta firmare la sua;
@@ -48,10 +48,10 @@ Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In age
 2. a chi va «Adesione attiva» quando nasce l'account: solo le adesioni sue o della società che rappresenta oggi, solo con case di oggi;
 3. la migrazione `0018_account_al_banco`: due tabelle nuove, l'indirizzo dell'agenzia, i vincoli del quaderno riscritti per i due fatti nuovi, il controllo di «Dove si paga» nel database;
 4. la velocità: due tetti nuovi; nessun tetto esistente alzato, ma la pagina della persona e la coda sono vicine al limite;
-5. la storia 1 nel browser, che dopo «Oggi nessuna casa…» sposta l'affitto di Chiara a oggi (la domanda sopra);
+5. la storia 1 nel browser, che dopo «Oggi nessuna casa…» sposta l'affitto di Chiara a oggi, come nella storia corretta (sopra, «Deciso»);
 6. le righe nuove della prova delle sette persone e i controlli di GitHub verdi.
 
-*Prossimo passo:* la risposta alla domanda su Chiara, poi la **sessione 3d**, fine del pezzo 3 e resoconto (messaggio in START_HERE.md), dopo l'unione della proposta della 3c.
+*Prossimo passo:* la **sessione 3d**, fine del pezzo 3 e resoconto (messaggio in START_HERE.md), dopo l'unione della proposta della 3c.
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3b)
 Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma di adesione e informativa nel database, l'attivazione e le altre scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3b»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3b». Nessuna domanda all'utente: le scelte erano tutte nel ticket. I tre punti aperti della 3a non servono alle storie della 3b: restano dove sono. **A che pezzo siamo:** pezzo 3, **3b fatta**. La proposta [#143](https://github.com/av3rgfx/EEcard3/pull/143) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3c** (messaggio in START_HERE.md).
