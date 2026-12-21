@@ -43,7 +43,7 @@ export const principaleNelFoglio = `${nelFoglio} bg-principale text-su-principal
 export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-center text-testo`;
 // Il pulsante spento «con il perché» (DESIGN.md, «Interazioni e stati (percorso 1)»): leggibile, raggiungibile con Tab,
 // la pressione non lo abbassa.
-const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-secondario text-testo-secondario`;
+export const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-secondario text-testo-secondario`;
 // Se non ci stanno affiancati (tre pulsanti, testo grande) vanno a capo invece di uscire dal foglio.
 export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row laterale:flex-wrap";
 

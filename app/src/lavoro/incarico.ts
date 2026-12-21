@@ -49,7 +49,7 @@ const NOMI_DEI_DATI: Record<DatoDellIncarico, string> = {
   compenso: "se il compenso di ƎE si trattiene",
   dove: "dove paga l'inquilino",
   indicata: "a chi si consegna il canone",
-  numero: "se l'inquilino vede il numero del proprietario",
+  numero: "se l'inquilino vede il numero della proprietà",
 };
 
 // Il perché di «Stampa l'incarico» spento (scelta A): «Manca a chi si consegna il canone.»
@@ -63,7 +63,7 @@ export function percheSpento(mancano: readonly DatoDellIncarico[]): string | nul
 export const DOVE_PAGA_IN_PAROLE: Record<DovePaga, string> = {
   agenzia: "in agenzia, solo contanti",
   "bonifico-ee": "con bonifico sul conto di ƎE",
-  "bonifico-proprietario": "con bonifico sul conto del proprietario",
+  "bonifico-proprietario": "con bonifico sul conto della proprietà",
 };
 
 // Una firma registrata, come la leggono le pagine (scelta C): chi ha firmato il foglio, per chi, il giorno e la fonte.
@@ -114,4 +114,24 @@ export function chiNonHaFirmato(stato: Pick<StatoDellIncarico, "firmatari">): st
 }
 export function inElenco(nomi: readonly string[]): string {
   return nomi.length <= 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
+}
+
+// I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare.
+export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario[]): { etichetta: string; valore: string }[] {
+  const indicata = d.indicata ? firmatari.find((f) => f.tipo === d.indicata?.tipo && idDelFirmatario(f) === d.indicata.id) : undefined;
+  const righe: { etichetta: string; valore: string | null }[] = [
+    { etichetta: "Consegna del canone", valore: passaDaEE(d) && d.termineGiorni !== null ? `entro ${String(d.termineGiorni)} giorni dall'incasso` : null },
+    { etichetta: "Pagamenti parziali", valore: d.parziali === null ? null : d.parziali ? "accettati" : "non accettati" },
+    {
+      etichetta: "Compenso di ƎE",
+      valore: !passaDaEE(d) || d.compensoTrattenuto === null ? null : d.compensoTrattenuto ? "trattenuto dal canone" : "non trattenuto dal canone",
+    },
+    { etichetta: "Dove paga l'inquilino", valore: d.dovePaga ? DOVE_PAGA_IN_PAROLE[d.dovePaga] : null },
+    { etichetta: "A chi si consegna il canone", valore: indicata ? nomeDelFirmatario(indicata) : null },
+    {
+      etichetta: "Numero della proprietà",
+      valore: passaDaEE(d) || d.numeroVisibile === null ? null : d.numeroVisibile ? "visibile all'inquilino" : "non visibile all'inquilino",
+    },
+  ];
+  return righe.flatMap((r) => (r.valore === null ? [] : [{ etichetta: r.etichetta, valore: r.valore }]));
 }

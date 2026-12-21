@@ -51,7 +51,9 @@ export const firmatariInJson = (casa: SQL, oggi: string) => sql`(
       'rappresentante', rep.j, 'firma', fi.j) order by x.creato_il, x.id), '[]')
   from proprieta x
     left join persona pp on pp.id = x.persona_id
-    left join societa ss on ss.id = x.societa_id
+    -- Per chiave, una riga per proprietario: con poche società PostgreSQL leggerebbe la tabella intera (velocità, 3a).
+    left join lateral (select s.ragione_sociale, s.partita_iva, s.via, s.civico, s.comune from societa s
+      where s.id = x.societa_id limit 1) ss on true
     left join lateral (
       select json_build_object('personaId', r.persona_id, 'nome', rp.nome || ' ' || rp.cognome, 'documento', r.documento,
           'documentoNota', r.documento_nota, 'documentoDel', r.documento_del) as j
@@ -114,13 +116,21 @@ export async function incaricoDellaCasa(
   operatore: Operatore,
   casaId: string,
   oggi = oggiARoma(),
-): Promise<(StatoDellIncarico & Indirizzo & { casaId: string; indirizzo: string; attiva: boolean }) | null> {
+): Promise<(StatoDellIncarico & Indirizzo & { casaId: string; indirizzo: string; attiva: boolean; agenzia: string }) | null> {
   if (!UUID.test(casaId)) return null;
   const [c] = (
     await db.execute<
-      Indirizzo & { id: string; attiva: boolean; preferenza: Preferenza | null; incarico: RigaDellIncarico | null; firmatari: Firmatario[] }
+      Indirizzo & {
+        id: string;
+        attiva: boolean;
+        agenzia: string;
+        preferenza: Preferenza | null;
+        incarico: RigaDellIncarico | null;
+        firmatari: Firmatario[];
+      }
     >(sql`
       select c.id, c.via, c.civico, c.interno, c.comune, coalesce(c.attiva_dal <= ${oggi}::date, false) as attiva,
+        (select a.nome from agenzia a where a.id = c.agenzia_id) as agenzia,
         c.consegna_preferita as preferenza, ${incaricoInJson(sql`c.id`)} as incarico, ${firmatariInJson(sql`c.id`, oggi)} as firmatari
       from casa c where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`)
   ).rows;
@@ -134,6 +144,7 @@ export async function incaricoDellaCasa(
     comune: c.comune,
     indirizzo: indirizzoBreve(c),
     attiva: c.attiva,
+    agenzia: c.agenzia,
   };
 }
 
@@ -402,7 +413,6 @@ export async function foglioDellIncarico(
   const stato = await incaricoDellaCasa(db, operatore, casaId, oggi);
   if (!stato) return { esito: "non-trovata" };
   if (stato.versione === null || stato.mancano.length > 0) return { esito: "dati-mancanti", mancano: stato.versione === null ? cosaManca(DATI_VUOTI) : stato.mancano };
-  const { rows } = await db.execute<{ nome: string }>(sql`select nome from agenzia where id = ${operatore.agenziaId}`);
   // Chi porta le deleghe è un proprietario di questa casa, e le deleghe sono di altri proprietari.
   const da = stato.firmatari.find((f) => f.tipo === "persona" && f.personaId === chiesto.da);
   const righe = stato.firmatari.map((f): RigaDiFirma => {
@@ -416,7 +426,7 @@ export async function foglioDellIncarico(
     if (da?.tipo === "persona" && del && "giorno" in del) return { nome: `${f.nome}, per delega a ${da.nome} del ${ggmmaaaa(del.giorno)}`, firmata: null };
     return { nome: f.nome, firmata: f.firma?.giorno ?? null };
   });
-  return { esito: "foglio", agenzia: rows[0]?.nome ?? "", stato, indirizzo: stato.indirizzo, versione: stato.versione, righe };
+  return { esito: "foglio", agenzia: stato.agenzia, stato, indirizzo: stato.indirizzo, versione: stato.versione, righe };
 }
 
 // --- «Da chiudere con …» nella pagina della persona (scelta J; DESIGN.md, «Al banco», 21/12/2026): le case non ancora
@@ -449,11 +459,11 @@ export const daChiudereInJson = (persona: SQL, agenziaId: string, oggi: string) 
     from proprieta x
     where x.persona_id = ${persona} and x.agenzia_id = ${agenziaId} and (x.al is null or x.al >= ${oggi}::date)
     union all
-    select x.casa_id, x.societa_id, json_build_object('societaId', s.id, 'ragioneSociale', s.ragione_sociale,
+    select x.casa_id, x.societa_id, json_build_object('societaId', r.societa_id, 'ragioneSociale',
+        (select s.ragione_sociale from societa s where s.id = r.societa_id),
         'documento', r.documento, 'documentoNota', r.documento_nota, 'documentoDel', r.documento_del)
     from rappresentante r
       join proprieta x on x.societa_id = r.societa_id and x.agenzia_id = r.agenzia_id and (x.al is null or x.al >= ${oggi}::date)
-      join societa s on s.id = r.societa_id
     where r.persona_id = ${persona} and r.agenzia_id = ${agenziaId}
       and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)
   ) d

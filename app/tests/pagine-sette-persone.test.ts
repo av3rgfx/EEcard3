@@ -112,6 +112,14 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/case/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     ["/lavoro/case/1%20or%201=1", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
+  // Il foglio dell'incarico da stampare (sessione 3a): solo l'operatore della sua agenzia; senza i dati, la pagina dice
+  // che non si stampa ancora.
+  "/lavoro/case/:casa/incarico": [
+    [`/lavoro/case/${ID_TIGLI}/incarico`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_DA_ATTIVARE}/incarico?da=${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_CHE_NON_ESISTE}/incarico`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    ["/lavoro/case/1%20or%201=1/incarico", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
   "/lavoro/cerca": [
     ["/lavoro/cerca", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]],
   ],
@@ -302,7 +310,14 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   // Revisione della 2b: React Router manda le intestazioni del loader solo se la pagina ha la funzione «headers». Senza,
   // la scheda della casa con nomi e canone restava nella cache del browser del banco, anche dopo «Esci».
   test("le pagine di lavoro con nomi e dati delle persone non restano nella cache del browser", () => {
-    for (const percorso of ["/lavoro/cerca", "/lavoro/case", "/lavoro/case/:casa", "/lavoro/persone/:persona", "/lavoro/societa/:societa"]) {
+    for (const percorso of [
+      "/lavoro/cerca",
+      "/lavoro/case",
+      "/lavoro/case/:casa",
+      "/lavoro/case/:casa/incarico",
+      "/lavoro/persone/:persona",
+      "/lavoro/societa/:societa",
+    ]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
@@ -490,6 +505,49 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       expect(esito, modulo.intento).toBe(atteso);
     }
     expect({ rapporti: await rapporti(), canoni: await canoni() }).toEqual(prima);
+  });
+
+  // Sessione 3a: i dati e le firme dell'incarico li scrive solo l'operatore della sua agenzia, dall'«Al banco» di chi
+  // firma. Marta e Andrea, che lo firmano, non lo salvano e non segnano «Firmato» da soli; Paola, di un'altra agenzia,
+  // nemmeno: nessun incarico, nessuna firma, nessun fatto.
+  const incarichi = async () =>
+    (
+      await prova.pool.query<{ r: string }>(
+        `select (select string_agg(concat_ws('|', casa_id, versione, termine_giorni, dove_paga, indicata_persona_id), ',' order by casa_id, versione) from incarico)
+           || '/' || (select count(*) from firma_dell_incarico) || '/' || (select count(*) from fatto) as r`,
+      )
+    ).rows[0]?.r;
+  test.each([
+    ["Marta, che firma per sé", "proprietario" as const, MARTA, "", "entra al lavoro" as const],
+    ["Andrea, che firma per la Glicini", "rappresentante di oggi" as const, PERSONE_DELLE_SOCIETA[0]?.id ?? "", ID_SOCIETA, "entra al lavoro" as const],
+    ["nessuno", "nessuno" as const, MARTA, "", "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, MARTA, "", "non trovata" as const],
+  ])("%s non salva e non firma l'incarico di Via del Pratello 12", async (_chi, chi, chiFirma, societa, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina della persona");
+    // I dati completi, scritti dall'operatore: la firma non manca per un dato.
+    await prova.pool.query(
+      `insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id,
+         salvato_da_lavoro_id)
+       select $1, $2, 1, 10, false, true, 'agenzia', $3, id from account_di_lavoro where agenzia_id = $2
+       on conflict do nothing`,
+      [ID_DA_ATTIVARE, ID_AGENZIA, MARTA],
+    );
+    const impronta = (
+      await prova.pool.query<{ s: string }>("select to_json(salvato_il) #>> '{}' as s from incarico where casa_id = $1", [ID_DA_ATTIVARE])
+    ).rows[0]?.s;
+    const prima = await incarichi();
+    const moduliInviati: Record<string, string>[] = [
+      { intento: "incarico-salva", casa: ID_DA_ATTIVARE, termine: "30", parziali: "si", compenso: "no", dove: "bonifico-ee", indicata: `persona:${MARTA}`, numero: "", preferenza: "" },
+      { intento: "incarico-firma", casa: ID_DA_ATTIVARE, societa, salvato: impronta ?? "", fonte: "banco", giorno: "", portato: "" },
+    ];
+    for (const modulo of moduliInviati) {
+      const { esito } = await esitoDi(() =>
+        action({ request: richiesta(`/lavoro/persone/${chiFirma}`, chi, modulo), params: { persona: chiFirma }, context: {} }),
+      );
+      expect(esito, modulo.intento).toBe(atteso);
+    }
+    expect(await incarichi()).toEqual(prima);
   });
 
   // Sessione 2-bis c: il cambio di rappresentante lo fa solo l'operatore della sua agenzia. Andrea, che la rappresenta,

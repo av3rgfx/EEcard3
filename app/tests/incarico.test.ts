@@ -149,7 +149,7 @@ describe("i dati dell'incarico e «Stampa l'incarico» (scelte A e B)", () => {
       await rifiutata(`insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
         values ('${rows[0]?.id ?? ""}', '${ID_AGENZIA}', '${ID_MARTA}', '${ID_MARTA}', '${OGGI}', 'banco', '${ID_SARA}')`),
     ).toBe("firma_valida");
-    expect(await conta("firma_dell_incarico")).toBe(0);
+    expect(await conta("firma_dell_incarico", `incarico_id in (select id from incarico where casa_id = '${ID_PRATELLO}')`)).toBe(0);
   });
 
   test("un valore che non è fra le scelte non si salva, e il modulo dice quale", async () => {
@@ -223,7 +223,7 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
     const esiti = await Promise.all([1, 2, 3].map(() => firmaIncarico(prova.db, sara, ID_PRATELLO, modulo, OGGI)));
     expect(esiti.filter((e) => e.esito === "firmato")).toHaveLength(1);
     expect(esiti.filter((e) => e.esito === "gia-firmato")).toHaveLength(2);
-    expect(await conta("firma_dell_incarico", `per_persona_id = '${ID_PAOLO}'`)).toBe(1);
+    expect(await conta("firma_dell_incarico", `per_persona_id = '${ID_PAOLO}' and incarico_id in (select id from incarico where casa_id = '${ID_PRATELLO}')`)).toBe(1);
     expect(await conta("fatto", `tipo = 'incarico-firmato' and persona_id = '${ID_PAOLO}'`)).toBe(1);
     // Con tutte le firme manca solo l'adesione (sessione 3b); la casa non si attiva ancora.
     expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca l'adesione della proprietà");

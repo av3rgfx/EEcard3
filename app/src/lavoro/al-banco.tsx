@@ -1,0 +1,713 @@
+import { useState } from "react";
+import { Form } from "react-router";
+import { campoDiTesto, filaDelFoglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio } from "../componenti.tsx";
+import { data as giorno } from "./chi-e-dove.ts";
+import {
+  datiInParole,
+  idDelFirmatario,
+  inElenco,
+  nomeDelFirmatario,
+  passaDaEE,
+  percheSpento,
+  type DovePaga,
+  type Firma,
+  type Firmatario,
+  type StatoDellIncarico,
+} from "./incarico.ts";
+import type { ErroriDellaFirma, ErroriDellIncarico, ModuloDellIncarico } from "./incarico.server.ts";
+
+// «Da chiudere con … per …» nella pagina della persona (DESIGN.md, «Al banco», 27/10 e 21/12/2026; scelte dell'agente
+// A–D, J e M del pezzo 3): solo finché c'è una casa da attivare, una carta per casa, le cose numerate nell'ordine della
+// visita con «Adesso:» in cima; ciò che c'è già è spuntato. Nella 3a ci sono l'incarico e l'accesso; adesione e
+// informativa arrivano con la 3b, «Crea l'account» con la 3c. Per una società il gruppo «Per Glicini Immobiliare S.r.l.
+// · firmi come rappresentante, …» con l'incarico della società. Le regole sono in incarico.server.ts: qui solo la forma.
+
+export type CasaAlBanco = {
+  casaId: string;
+  casa: string;
+  perLaSocieta: { societaId: string; ragioneSociale: string; controllo: string } | null;
+  stato: StatoDellIncarico;
+};
+
+export type CampiDellaFirma = { fonte: string; giorno: string; portato: string; deleghe: { personaId: string; del: string; controllata: boolean }[] };
+export type RispostaDellIncarico =
+  | { casaId: string; tipo: "salva"; esito: "errori"; errori: ErroriDellIncarico; campi: ModuloDellIncarico }
+  | { casaId: string; tipo: "salva"; esito: "bloccato" | "casa-attiva" }
+  | { casaId: string; tipo: "firma"; esito: "errori"; errori: ErroriDellaFirma; campi: CampiDellaFirma }
+  | {
+      casaId: string;
+      tipo: "firma";
+      esito: "dati-mancanti" | "dati-cambiati" | "non-proprietario" | "non-rappresenta" | "casa-attiva";
+      campi: CampiDellaFirma;
+    };
+
+const ERRORI_DEI_DATI: Record<keyof ModuloDellIncarico, string> = {
+  termine: "Scrivi un numero di giorni da 1 a 60.",
+  parziali: "Scegli una delle due risposte.",
+  compenso: "Scegli una delle due risposte.",
+  dove: "Scegli uno dei tre modi.",
+  indicata: "Scegli uno dei proprietari di oggi.",
+  numero: "Scegli una delle due risposte.",
+  preferenza: "Scegli una delle due risposte.",
+};
+const ERRORI_DEL_GIORNO: Record<NonNullable<ErroriDellaFirma["giorno"]>, string> = {
+  manca: "Scrivi il giorno scritto sul foglio firmato.",
+  "non-valida": "Scrivi il giorno come sul foglio, per esempio 21/01/2027.",
+  "dopo-oggi": "Il giorno della firma non può essere dopo oggi.",
+  "prima-dei-dati": "Il foglio è firmato prima dei dati che porta: controlla il giorno.",
+};
+const ERRORI_DELLA_DELEGA: Record<NonNullable<ErroriDellaFirma["delega"]>, string> = {
+  manca: "Scrivi la data della delega.",
+  "non-valida": "Scrivi la data della delega, per esempio 18/01/2027.",
+  "dopo-la-firma": "La delega è datata dopo la firma: controlla la data.",
+  "non-controllata": "Spunta «Delega controllata» dopo averla letta.",
+};
+
+// «Firmato il 21/01/2027, al banco» / «Firmato per delega da Marta Ferri il …» / «… foglio riportato da …».
+function firmaInParole(f: Firma, perUnAltro: boolean): string {
+  const da = perUnAltro ? (f.delegaDel ? ` per delega da ${f.firmataDa}` : ` da ${f.firmataDa}`) : "";
+  const dove = f.fonte === "banco" ? "al banco" : f.portatoDa ? `su un foglio riportato da ${f.portatoDa}` : "su un foglio riportato";
+  return `Firmato${da} il ${giorno(f.giorno)}, ${dove}`;
+}
+
+const scelta = "flex min-h-11 items-center gap-3 text-base";
+// I pulsanti dei fogli, che qui vanno a capo: «Firmato da Andrea Conti per Glicini Immobiliare S.r.l.» non sta in una riga
+// del telefono.
+const aCapo = (classi: string) => classi.replace("whitespace-nowrap", "");
+const pallino = "size-5 shrink-0 accent-rame";
+
+function Spunta() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-verde stroke-[2.2]">
+      <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Numero({ n, fatta }: { n: number; fatta: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-secondario font-forte ${fatta ? "bg-verde-fondo text-verde" : "bg-accento-fondo text-accento"}`}
+    >
+      {fatta ? <Spunta /> : n}
+    </span>
+  );
+}
+
+export function DaChiudere({
+  persona,
+  casa,
+  risposta,
+  occupato,
+}: {
+  persona: { id: string; nome: string; cognome: string; conAccount: boolean };
+  casa: CasaAlBanco;
+  risposta: RispostaDellIncarico | null;
+  occupato: boolean;
+}) {
+  const { stato, perLaSocieta } = casa;
+  const nomeIntero = `${persona.nome} ${persona.cognome}`;
+  const mio = perLaSocieta
+    ? stato.firmatari.find((f) => f.tipo === "societa" && f.societaId === perLaSocieta.societaId)
+    : stato.firmatari.find((f) => f.tipo === "persona" && f.personaId === persona.id);
+  if (!mio) return null;
+  const id = `da-chiudere-${casa.casaId}${perLaSocieta ? `-${perLaSocieta.societaId}` : ""}`;
+  const incarico = `Incarico di gestione per ${casa.casa}`;
+  // Le cose della visita, numerate; nella 3a l'incarico e, se c'è già, l'accesso.
+  const cose = [
+    { chiave: "incarico", nome: incarico, fatta: Boolean(mio.firma) },
+    ...(persona.conAccount ? [{ chiave: "accesso", nome: "Accesso", fatta: true }] : []),
+  ];
+  const fatte = cose.filter((c) => c.fatta).length;
+  const adesso = cose.findIndex((c) => !c.fatta);
+  const mancano = stato.firmatari.filter((f) => !f.firma).map(nomeDelFirmatario);
+  const titoloDellIncarico = (
+    <ElementoDellIncarico
+      persona={persona}
+      nomeIntero={nomeIntero}
+      casa={casa}
+      mio={mio}
+      risposta={risposta?.casaId === casa.casaId ? risposta : null}
+      occupato={occupato}
+      prefisso={id}
+    />
+  );
+
+  return (
+    <section aria-labelledby={`${id}-titolo`} className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
+      <div className="flex flex-col gap-1">
+        <h2 id={`${id}-titolo`} className="text-sezione wrap-anywhere">
+          Da chiudere con {nomeIntero} per {casa.casa}
+        </h2>
+        <p className="text-secondario text-testo-secondario">
+          {fatte} di {cose.length} fatte
+        </p>
+      </div>
+      {adesso >= 0 ? (
+        <p className="rounded-interno bg-accento-fondo px-4 py-3 text-base font-forte wrap-anywhere">
+          Adesso: {adesso + 1}. {cose[adesso]?.nome}
+        </p>
+      ) : (
+        <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">
+          Qui è tutto fatto. Per attivare la casa{" "}
+          {mancano.length > 0 ? `manca la firma di ${inElenco(mancano)}` : "manca l'adesione della proprietà"}.
+        </p>
+      )}
+      {perLaSocieta ? (
+        <div className="flex flex-col gap-3 rounded-interno border border-linea p-4">
+          <h3 className="text-base font-forte wrap-anywhere">
+            Per {perLaSocieta.ragioneSociale} · firmi come rappresentante, {perLaSocieta.controllo}
+          </h3>
+          <ol className="flex flex-col">{titoloDellIncarico}</ol>
+        </div>
+      ) : (
+        <ol className="flex flex-col">{titoloDellIncarico}</ol>
+      )}
+      {persona.conAccount && (
+        <ol className="flex flex-col" start={2}>
+          <li className="flex items-start gap-3 border-t border-linea-leggera pt-4">
+            <Numero n={2} fatta />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-base font-forte">
+                <span className="sr-only">2. </span>Accesso
+              </span>
+              <span className="text-secondario text-testo-secondario">L&apos;account c&apos;è già.</span>
+            </span>
+          </li>
+        </ol>
+      )}
+    </section>
+  );
+}
+
+// 1. Incarico di gestione: i dati finché nessuno ha firmato, poi in sola lettura; chi firma; «Stampa l'incarico» e
+// «Firmato da …».
+function ElementoDellIncarico({
+  persona,
+  nomeIntero,
+  casa,
+  mio,
+  risposta,
+  occupato,
+  prefisso,
+}: {
+  persona: { id: string };
+  nomeIntero: string;
+  casa: CasaAlBanco;
+  mio: Firmatario;
+  risposta: RispostaDellIncarico | null;
+  occupato: boolean;
+  prefisso: string;
+}) {
+  const { stato } = casa;
+  const fatta = Boolean(mio.firma);
+  const altri = stato.firmatari.filter((f) => f !== mio);
+  return (
+    <li className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <Numero n={1} fatta={fatta} />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-base font-forte">
+            <span className="sr-only">1. </span>Incarico di gestione
+          </span>
+          <span className="text-secondario text-testo-secondario">
+            {mio.firma
+              ? firmaInParole(mio.firma, mio.firma.firmataDa !== nomeIntero)
+              : stato.bloccato
+                ? "I dati sono firmati: non si cambiano più."
+                : "Si scrivono i dati con la proprietà, si stampa il foglio e si fa firmare."}
+          </span>
+        </span>
+      </div>
+
+      {stato.bloccato ? (
+        <dl className="flex flex-col rounded-interno bg-tenue px-4">
+          {datiInParole(stato.dati, stato.firmatari).map((r) => (
+            <div key={r.etichetta} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
+              <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
+              <dd className="text-base wrap-anywhere">{r.valore}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <DatiDellIncarico casa={casa} risposta={risposta?.tipo === "salva" ? risposta : null} occupato={occupato} prefisso={prefisso} />
+      )}
+
+      <div className="flex flex-col gap-1">
+        <h4 className="text-base font-forte">Firmano</h4>
+        <ul className="flex flex-col">
+          {stato.firmatari.map((f) => (
+            <li key={idDelFirmatario(f)} className="flex flex-col border-b border-linea-leggera py-2 last:border-b-0">
+              <span className="text-base wrap-anywhere">
+                {f.tipo === "persona"
+                  ? f.nome
+                  : f.firma || f.rappresentante
+                    ? `${f.ragioneSociale}, rappresentata da ${f.firma?.firmataDa ?? f.rappresentante?.nome ?? ""}`
+                    : `${f.ragioneSociale} · senza un rappresentante oggi`}
+              </span>
+              <span className={`text-secondario ${f.firma ? "text-verde" : "text-testo-secondario"}`}>
+                {f.firma ? firmaInParole(f.firma, f.tipo === "persona" && f.firma.firmataDa !== f.nome) : "manca la firma"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {!fatta && (
+        <FirmaDellIncarico
+          persona={persona}
+          nomeIntero={nomeIntero}
+          casa={casa}
+          mio={mio}
+          altri={altri}
+          risposta={risposta?.tipo === "firma" ? risposta : null}
+          occupato={occupato}
+          prefisso={prefisso}
+        />
+      )}
+    </li>
+  );
+}
+
+function Scelte({
+  nome,
+  legenda,
+  scelte,
+  scelto,
+  errore,
+  aiuto,
+  prefisso,
+  onScegli,
+}: {
+  nome: keyof ModuloDellIncarico;
+  legenda: string;
+  scelte: readonly (readonly [string, string])[];
+  scelto: string;
+  errore: string | null;
+  aiuto?: string;
+  prefisso: string;
+  onScegli?: (valore: string) => void;
+}) {
+  const descritto = [aiuto ? `${prefisso}-${nome}-aiuto` : "", errore ? `${prefisso}-${nome}-errore` : ""].filter(Boolean).join(" ");
+  return (
+    <fieldset className="flex flex-col gap-1" aria-invalid={errore ? true : undefined} aria-describedby={descritto || undefined}>
+      <legend className="mb-1 text-base font-forte">{legenda}</legend>
+      {scelte.map(([valore, etichetta]) => (
+        <label key={valore} className={scelta}>
+          <input
+            type="radio"
+            name={nome}
+            value={valore}
+            defaultChecked={scelto === valore}
+            onChange={() => onScegli?.(valore)}
+            className={pallino}
+          />
+          <span className="wrap-anywhere">{etichetta}</span>
+        </label>
+      ))}
+      {aiuto && (
+        <p id={`${prefisso}-${nome}-aiuto`} className="text-secondario text-testo-secondario">
+          {aiuto}
+        </p>
+      )}
+      {errore && (
+        <p id={`${prefisso}-${nome}-errore`} className="text-secondario font-forte text-ambra">
+          {errore}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+const siONo = (v: boolean | null) => (v === null ? "" : v ? "si" : "no");
+
+// I sei dati dell'incarico e, fuori dall'incarico, come la proprietà preferisce ricevere il canone (scelta A). Si salvano
+// anche incompleti; «Stampa l'incarico», più sotto, resta spento finché ne manca uno.
+function DatiDellIncarico({
+  casa,
+  risposta,
+  occupato,
+  prefisso,
+}: {
+  casa: CasaAlBanco;
+  risposta: Extract<RispostaDellIncarico, { tipo: "salva" }> | null;
+  occupato: boolean;
+  prefisso: string;
+}) {
+  const { stato } = casa;
+  const d = stato.dati;
+  const prima: ModuloDellIncarico =
+    risposta?.esito === "errori"
+      ? risposta.campi
+      : {
+          termine: d.termineGiorni === null ? "" : String(d.termineGiorni),
+          parziali: siONo(d.parziali),
+          compenso: siONo(d.compensoTrattenuto),
+          dove: d.dovePaga ?? "",
+          indicata: d.indicata ? `${d.indicata.tipo}:${d.indicata.id}` : "",
+          numero: siONo(d.numeroVisibile),
+          preferenza: stato.preferenza ?? "",
+        };
+  const errori = risposta?.esito === "errori" ? risposta.errori : {};
+  const erroreDi = (campo: keyof ModuloDellIncarico) => (errori[campo] ? ERRORI_DEI_DATI[campo] : null);
+  // Con il bonifico al proprietario il denaro non passa da ƎE: il modulo cambia mentre si sceglie.
+  const [dove, setDove] = useState(prima.dove);
+  const daEE = passaDaEE({ dovePaga: (dove || null) as DovePaga | null });
+  const erroreDelTermine = erroreDi("termine");
+  return (
+    <Form method="post" preventScrollReset className="flex flex-col gap-4" aria-label={`Dati dell'incarico per ${casa.casa}`}>
+      <input type="hidden" name="intento" value="incarico-salva" />
+      <input type="hidden" name="casa" value={casa.casaId} />
+      {Object.keys(errori).length > 0 && (
+        <Riquadro id={`${prefisso}-errori`} testo={Object.keys(errori).length === 1 ? "C'è un dato da correggere: è segnato qui sotto." : "Ci sono dati da correggere: sono segnati qui sotto."} />
+      )}
+      {risposta?.esito === "bloccato" && (
+        <Riquadro id={`${prefisso}-bloccato`} testo="Nel frattempo qualcuno ha firmato: i dati non si cambiano più." />
+      )}
+      {risposta?.esito === "casa-attiva" && <Riquadro id={`${prefisso}-attiva`} testo="La casa è già attiva: l'incarico non si cambia da qui." />}
+      <Scelte
+        nome="dove"
+        legenda="Dove paga l'inquilino"
+        scelte={[
+          ["agenzia", "In agenzia, solo contanti"],
+          ["bonifico-ee", "Con bonifico sul conto di ƎE"],
+          ["bonifico-proprietario", "Con bonifico sul conto della proprietà"],
+        ]}
+        scelto={prima.dove}
+        errore={erroreDi("dove")}
+        prefisso={prefisso}
+        onScegli={setDove}
+      />
+      {daEE && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${prefisso}-termine`} className="text-base font-forte">
+            Consegna del canone, entro quanti giorni dall&apos;incasso
+          </label>
+          <input
+            id={`${prefisso}-termine`}
+            name="termine"
+            inputMode="numeric"
+            defaultValue={prima.termine}
+            autoComplete="off"
+            aria-invalid={erroreDelTermine ? true : undefined}
+            aria-describedby={[`${prefisso}-termine-aiuto`, erroreDelTermine ? `${prefisso}-termine-errore` : ""].filter(Boolean).join(" ")}
+            className={`${campoDiTesto} max-w-40`}
+          />
+          <p id={`${prefisso}-termine-aiuto`} className="text-secondario text-testo-secondario">
+            Da 1 a 60 giorni.
+          </p>
+          {erroreDelTermine && (
+            <p id={`${prefisso}-termine-errore`} className="text-secondario font-forte text-ambra">
+              {erroreDelTermine}
+            </p>
+          )}
+        </div>
+      )}
+      <Scelte
+        nome="parziali"
+        legenda="Pagamenti parziali"
+        scelte={[
+          ["si", "Si accettano"],
+          ["no", "Non si accettano"],
+        ]}
+        scelto={prima.parziali}
+        errore={erroreDi("parziali")}
+        prefisso={prefisso}
+      />
+      {daEE && (
+        <Scelte
+          nome="compenso"
+          legenda="Compenso di ƎE"
+          scelte={[
+            ["si", "Trattenuto dal canone"],
+            ["no", "Non trattenuto dal canone"],
+          ]}
+          scelto={prima.compenso}
+          errore={erroreDi("compenso")}
+          prefisso={prefisso}
+        />
+      )}
+      <Scelte
+        nome="indicata"
+        legenda="A chi si consegna il canone"
+        scelte={stato.firmatari.map((f) => [`${f.tipo}:${idDelFirmatario(f)}`, nomeDelFirmatario(f)] as const)}
+        scelto={prima.indicata}
+        errore={erroreDi("indicata")}
+        prefisso={prefisso}
+      />
+      {!daEE && (
+        <Scelte
+          nome="numero"
+          legenda="L'inquilino vede il numero della proprietà"
+          scelte={[
+            ["si", "Sì"],
+            ["no", "No"],
+          ]}
+          scelto={prima.numero}
+          errore={erroreDi("numero")}
+          prefisso={prefisso}
+        />
+      )}
+      {daEE && (
+        <Scelte
+          nome="preferenza"
+          legenda="Come preferisce ricevere il canone"
+          scelte={[
+            ["agenzia", "In agenzia"],
+            ["bonifico", "Con bonifico"],
+          ]}
+          scelto={prima.preferenza}
+          errore={erroreDi("preferenza")}
+          aiuto="Non è nell'incarico: si cambia anche dopo."
+          prefisso={prefisso}
+        />
+      )}
+      <button
+        type="submit"
+        disabled={occupato}
+        className="min-h-12 rounded-interno bg-pulsante-secondario px-5 py-3 text-base font-forte text-testo laterale:self-start"
+      >
+        Salva i dati
+      </button>
+    </Form>
+  );
+}
+
+// «Firmato da …» (scelte C e M), con la delega scritta di altri proprietari e il foglio firmato a casa e riportato.
+// «Stampa l'incarico» apre il foglio in un'altra scheda, con le deleghe spuntate qui.
+function FirmaDellIncarico({
+  persona,
+  nomeIntero,
+  casa,
+  mio,
+  altri,
+  risposta,
+  occupato,
+  prefisso,
+}: {
+  persona: { id: string };
+  nomeIntero: string;
+  casa: CasaAlBanco;
+  mio: Firmatario;
+  altri: Firmatario[];
+  risposta: Extract<RispostaDellIncarico, { tipo: "firma" }> | null;
+  occupato: boolean;
+  prefisso: string;
+}) {
+  const { stato } = casa;
+  const campi = risposta?.campi;
+  const [riportato, setRiportato] = useState(campi?.fonte === "riportato");
+  // Le deleghe sono solo fra persone: chi firma per una società non porta deleghe.
+  const delegabili = mio.tipo === "persona" ? altri.filter((f): f is Extract<Firmatario, { tipo: "persona" }> => f.tipo === "persona" && !f.firma) : [];
+  const [deleghe, setDeleghe] = useState<Record<string, { spuntata: boolean; del: string }>>(() =>
+    Object.fromEntries(
+      delegabili.map((f) => {
+        const scritta = campi?.deleghe.find((d) => d.personaId === f.personaId);
+        return [f.personaId, { spuntata: Boolean(scritta), del: scritta?.del ?? "" }];
+      }),
+    ),
+  );
+  const errori = risposta?.esito === "errori" ? risposta.errori : {};
+  const perche = percheSpento(stato.mancano);
+  // Un solo motivo sotto i due pulsanti spenti: se se ne tocca uno, si rilegge.
+  const [annuncio, setAnnuncio] = useState(0);
+  const idDelPerche = `${prefisso}-perche`;
+  const stampa = new URLSearchParams({ da: persona.id });
+  for (const [personaId, d] of Object.entries(deleghe))
+    if (d.spuntata) {
+      stampa.append("delega", personaId);
+      stampa.set(`delega_del_${personaId}`, d.del);
+    }
+  const firmato = mio.tipo === "societa" ? `Firmato da ${nomeIntero} per ${mio.ragioneSociale}` : `Firmato da ${nomeIntero}`;
+  const esito: Record<Exclude<NonNullable<typeof risposta>["esito"], "errori">, string> = {
+    "dati-mancanti": "Mancano dati dell'incarico: salvali, stampa il foglio e fallo firmare.",
+    "dati-cambiati": "I dati sono cambiati dopo che hai aperto la pagina: stampa di nuovo il foglio e fallo firmare.",
+    "non-proprietario": "Firmano solo i proprietari di oggi: controlla chi firma e le deleghe.",
+    "non-rappresenta": `${nomeIntero} non rappresenta ${mio.tipo === "societa" ? mio.ragioneSociale : "la società"} il giorno della firma: firma solo chi la rappresenta quel giorno.`,
+    "casa-attiva": "La casa è già attiva: l'incarico non si firma da qui.",
+  };
+  const erroreDelGiorno = errori.giorno ? ERRORI_DEL_GIORNO[errori.giorno] : null;
+  const erroreDellaDelega = errori.delega ? ERRORI_DELLA_DELEGA[errori.delega] : null;
+
+  return (
+    <Form method="post" preventScrollReset className="flex flex-col gap-4 border-t border-linea-leggera pt-4" aria-label={`Firma dell'incarico per ${casa.casa}`}>
+      <input type="hidden" name="intento" value="incarico-firma" />
+      <input type="hidden" name="casa" value={casa.casaId} />
+      <input type="hidden" name="societa" value={mio.tipo === "societa" ? mio.societaId : ""} />
+      <input type="hidden" name="salvato" value={stato.salvatoIl ?? ""} />
+      {risposta && risposta.esito !== "errori" && <Riquadro id={`${prefisso}-firma-esito`} testo={esito[risposta.esito]} />}
+
+      {delegabili.map((f) => {
+        const d = deleghe[f.personaId] ?? { spuntata: false, del: "" };
+        const cambia = (nuova: Partial<typeof d>) => {
+          setDeleghe((tutte) => ({ ...tutte, [f.personaId]: { ...d, ...nuova } }));
+        };
+        const controllata = campi?.deleghe.find((x) => x.personaId === f.personaId)?.controllata ?? false;
+        return (
+          <div key={f.personaId} className="flex flex-col gap-3">
+            <label className={scelta}>
+              <input
+                type="checkbox"
+                name="delega"
+                value={f.personaId}
+                checked={d.spuntata}
+                onChange={(e) => {
+                  cambia({ spuntata: e.target.checked });
+                }}
+                className={pallino}
+              />
+              <span className="wrap-anywhere">Firma anche per {f.nome}, con una delega scritta</span>
+            </label>
+            {d.spuntata && (
+              <div className="flex flex-col gap-3 pl-8">
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={`${prefisso}-delega-${f.personaId}`} className="text-base font-forte">
+                    Delega del
+                  </label>
+                  <input
+                    id={`${prefisso}-delega-${f.personaId}`}
+                    name={`delega_del_${f.personaId}`}
+                    type="date"
+                    value={d.del}
+                    onChange={(e) => {
+                      cambia({ del: e.target.value });
+                    }}
+                    autoComplete="off"
+                    aria-invalid={erroreDellaDelega ? true : undefined}
+                    aria-describedby={erroreDellaDelega ? `${prefisso}-delega-errore` : undefined}
+                    className={`${campoDiTesto} max-w-60`}
+                  />
+                </div>
+                <label className={scelta}>
+                  <input type="checkbox" name={`delega_controllata_${f.personaId}`} value="si" defaultChecked={controllata} className={pallino} />
+                  Delega controllata
+                </label>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {erroreDellaDelega && (
+        <p id={`${prefisso}-delega-errore`} className="text-secondario font-forte text-ambra">
+          {erroreDellaDelega}
+        </p>
+      )}
+
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 text-base font-forte">Dove ha firmato</legend>
+        <label className={scelta}>
+          <input
+            type="radio"
+            name="fonte"
+            value="banco"
+            checked={!riportato}
+            onChange={() => {
+              setRiportato(false);
+            }}
+            className={pallino}
+          />
+          Oggi, qui al banco
+        </label>
+        <label className={scelta}>
+          <input
+            type="radio"
+            name="fonte"
+            value="riportato"
+            checked={riportato}
+            onChange={() => {
+              setRiportato(true);
+            }}
+            className={pallino}
+          />
+          Su un foglio firmato a casa e riportato
+        </label>
+      </fieldset>
+      {riportato && (
+        <div className="flex flex-col gap-3 pl-8">
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${prefisso}-giorno`} className="text-base font-forte">
+              Giorno scritto sul foglio
+            </label>
+            <input
+              id={`${prefisso}-giorno`}
+              name="giorno"
+              type="date"
+              defaultValue={campi?.giorno ?? ""}
+              autoComplete="off"
+              aria-invalid={erroreDelGiorno ? true : undefined}
+              aria-describedby={erroreDelGiorno ? `${prefisso}-giorno-errore` : undefined}
+              className={`${campoDiTesto} max-w-60`}
+            />
+            {erroreDelGiorno && (
+              <p id={`${prefisso}-giorno-errore`} className="text-secondario font-forte text-ambra">
+                {erroreDelGiorno}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${prefisso}-portato`} className="text-base font-forte">
+              Portato da
+            </label>
+            <input
+              id={`${prefisso}-portato`}
+              name="portato"
+              defaultValue={campi?.portato ?? ""}
+              autoComplete="off"
+              maxLength={120}
+              aria-describedby={`${prefisso}-portato-aiuto`}
+              className={campoDiTesto}
+            />
+            <p id={`${prefisso}-portato-aiuto`} className="text-secondario text-testo-secondario">
+              Solo se non l&apos;ha portato chi l&apos;ha firmato.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className={filaDelFoglio}>
+        {perche ? (
+          <button
+            type="button"
+            aria-disabled
+            aria-describedby={idDelPerche}
+            onClick={() => {
+              setAnnuncio((n) => n + 1);
+            }}
+            className={aCapo(spentoNelFoglio)}
+          >
+            Stampa l&apos;incarico
+          </button>
+        ) : (
+          <a
+            href={`/lavoro/case/${casa.casaId}/incarico?${stampa.toString()}`}
+            target="_blank"
+            rel="noopener"
+            className={`${aCapo(secondarioNelFoglio)} flex items-center justify-center`}
+          >
+            Stampa l&apos;incarico
+          </a>
+        )}
+        <button
+          type="submit"
+          disabled={occupato}
+          aria-disabled={perche ? true : undefined}
+          aria-describedby={perche ? idDelPerche : undefined}
+          onClick={(evento) => {
+            if (!perche) return;
+            evento.preventDefault();
+            setAnnuncio((n) => n + 1);
+          }}
+          className={aCapo(perche ? spentoNelFoglio : principaleNelFoglio)}
+        >
+          {firmato}
+        </button>
+      </div>
+      {perche && (
+        <p id={idDelPerche} key={annuncio} role={annuncio > 0 ? "status" : undefined} className="text-secondario text-testo-secondario">
+          {perche}
+        </p>
+      )}
+    </Form>
+  );
+}

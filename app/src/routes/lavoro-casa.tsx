@@ -38,6 +38,7 @@ import {
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../lavoro/icone.tsx";
 import { euro } from "../lavoro/importi.ts";
+import { inElenco, nomeDelFirmatario } from "../lavoro/incarico.ts";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco, type SocietaInElenco } from "../lavoro/persone.server.ts";
 import { ALTRE_SOCIETA, conteggioDeiGruppi, daCercare } from "../lavoro/ricerca.ts";
 import { idDellaParte, LUNGHEZZA_DELLA_RAGIONE_SOCIALE, nomeDellaParte, type ParteDellaCasa } from "../lavoro/parti.ts";
@@ -47,8 +48,9 @@ import type { Route } from "./+types/lavoro-casa";
 
 // La scheda della casa per l'operatore (DESIGN.md, «Spazio dell'operatore», «Attivazione», con «come nasce una casa»
 // del 19/12/2026): in cima il riquadro con il disegno generico (scelta I) e, finché non è attiva, «I clienti la vedono
-// dall'attivazione.» (PRODUCT.md §10.7); «Per attivarla mancano 2 cose» con il pulsante per «Al banco», che fino al
-// pezzo 3 è la pagina della prima proprietaria (scelta J); persone e rapporti; la locazione in corso in quattro gruppi,
+// dall'attivazione.» (PRODUCT.md §10.7); «Per attivarla mancano 2 cose», con «manca la firma di …» e un «Apri «Al banco»
+// di …» per ogni proprietario che deve firmare l'incarico, per una società quello del suo rappresentante (sessione 3a,
+// DESIGN.md, «Al banco», 21/12/2026); persone e rapporti; la locazione in corso in quattro gruppi,
 // con i mancanti in arancio «da inserire». I fogli «Aggiungi un proprietario», «Aggiungi un inquilino» e la locazione
 // si aprono con l'indirizzo (?foglio=…). La ricerca delle persone nel foglio è un invio, mai nell'indirizzo, come la
 // barra in cima (ARCHITECTURE.md, «Registri»). Aprire la scheda la mette fra gli «Aperti di recente». Le regole sono in
@@ -248,7 +250,10 @@ export default function Casa() {
   const { scheda } = pagina;
   const qui = `/lavoro/case/${scheda.id}`;
   const l = scheda.locazione;
-  const prima = scheda.proprietari[0];
+  // Chi firma l'incarico: i proprietari di oggi (per una società il suo rappresentante di oggi), e chi deve ancora firmare.
+  const firmatari = scheda.incarico.firmatari;
+  const daFirmare = firmatari.filter((f) => !f.firma);
+  const incaricoFirmato = firmatari.length > 0 && daFirmare.length === 0;
 
   // Il foglio si chiude con «Annulla» o con Esc; il fuoco torna sul pulsante che l'ha aperto.
   const daRiprendere = useRef<string | null>(null);
@@ -301,28 +306,60 @@ export default function Casa() {
       {!scheda.attiva && (
         <section aria-labelledby="per-attivarla" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
           <h2 id="per-attivarla" className="text-sezione">
-            Per attivarla mancano 2 cose
+            {incaricoFirmato ? "Per attivarla manca 1 cosa" : "Per attivarla mancano 2 cose"}
           </h2>
           <ul className="flex flex-col">
-            <li className="flex flex-col border-b border-linea-leggera py-3">
-              <span className="text-base font-forte">Incarico di gestione</span>
-              <span className="text-secondario text-testo-secondario">Si firma al banco con la proprietà.</span>
-            </li>
+            {!incaricoFirmato && (
+              <li className="flex flex-col border-b border-linea-leggera py-3">
+                <span className="text-base font-forte">Incarico di gestione</span>
+                <span className="text-secondario text-testo-secondario wrap-anywhere">
+                  {firmatari.length === 0
+                    ? "Si firma al banco con la proprietà."
+                    : scheda.incarico.bloccato
+                      ? `Manca la firma di ${inElenco(daFirmare.map(nomeDelFirmatario))}.`
+                      : `Si firma al banco: da firmare da ${inElenco(firmatari.map(nomeDelFirmatario))}.`}
+                </span>
+              </li>
+            )}
             <li className="flex flex-col py-3">
               <span className="text-base font-forte">Adesione della proprietà</span>
               <span className="text-secondario text-testo-secondario">Si firma al banco, su un foglio separato dall&apos;incarico.</span>
             </li>
           </ul>
           <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
-          {prima ? (
-            <Link
-              to={paginaDi(prima)}
-              className="flex min-h-12 items-center justify-center rounded-interno bg-principale px-5 text-base font-forte text-su-principale"
-            >
-              Apri «Al banco» di {nomeDellaParte(prima)}
-            </Link>
-          ) : (
+          {firmatari.length === 0 ? (
             <p className="text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
+          ) : (
+            // Un «Apri «Al banco» di …» per ciascuno che deve ancora firmare (DESIGN.md, «Al banco», 21/12/2026); per una
+            // società quello del suo rappresentante di oggi. Con l'incarico firmato da tutti, quello del primo, per l'adesione.
+            <div className="flex flex-col gap-3">
+              {(incaricoFirmato ? firmatari.slice(0, 1) : daFirmare).map((f, n) => {
+                const classi = `flex min-h-12 items-center justify-center rounded-interno px-5 py-2 text-center text-base font-forte wrap-anywhere ${
+                  n === 0 ? "bg-principale text-su-principale" : "bg-pulsante-secondario text-testo"
+                }`;
+                if (f.tipo === "persona")
+                  return (
+                    <Link key={f.personaId} to={`/lavoro/persone/${f.personaId}`} className={classi}>
+                      Apri «Al banco» di {f.nome}
+                    </Link>
+                  );
+                if (f.rappresentante)
+                  return (
+                    <Link key={f.societaId} to={`/lavoro/persone/${f.rappresentante.personaId}`} className={classi}>
+                      Apri «Al banco» di {f.rappresentante.nome} · per {f.ragioneSociale}
+                    </Link>
+                  );
+                return (
+                  <p key={f.societaId} className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
+                    {f.ragioneSociale} non ha un rappresentante oggi:{" "}
+                    <Link to={`/lavoro/societa/${f.societaId}`} className="font-forte underline underline-offset-4">
+                      aggiungilo nella sua pagina
+                    </Link>
+                    .
+                  </p>
+                );
+              })}
+            </div>
           )}
         </section>
       )}

@@ -30,7 +30,10 @@ import {
 } from "../componenti.tsx";
 import { cosaVedeLaPersona, frasiDiCosaVede } from "../guardiano/cosa-vede.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from "../lavoro/chi-e-dove.ts";
+import { DaChiudere, type CampiDellaFirma, type CasaAlBanco, type RispostaDellIncarico } from "../lavoro/al-banco.tsx";
+import { data as giorno, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from "../lavoro/chi-e-dove.ts";
+import { chiNonHaFirmato, inElenco } from "../lavoro/incarico.ts";
+import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
 import { Icona } from "../lavoro/icone.tsx";
 import { LUNGHEZZA_DEL_NOME, modificaLaPersona, segnaAperta, type EsitoModifica } from "../lavoro/persone.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
@@ -144,6 +147,31 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     conferma = `${parola}${riaperto ? " e accesso riaperto" : ""}. ${uscita}.${avviso}`;
   }
 
+  // «Da chiudere con … per …»: le case da attivare che la persona firma, per sé o per una società che rappresenta oggi.
+  const daChiudere = scheda.alBanco.map(
+    (c): CasaAlBanco => ({
+      casaId: c.casaId,
+      casa: `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}`,
+      perLaSocieta: c.perLaSocieta
+        ? {
+            societaId: c.perLaSocieta.societaId,
+            ragioneSociale: c.perLaSocieta.ragioneSociale,
+            controllo: `controllato su ${c.perLaSocieta.documento === "visura-camerale" ? "visura camerale" : (c.perLaSocieta.documentoNota ?? "altro documento")} del ${giorno(c.perLaSocieta.documentoDel)}`,
+          }
+        : null,
+      stato: c.stato,
+    }),
+  );
+  const casaDelFatto = daChiudere.find((c) => c.casaId === q.get("casa"));
+  if (fatto === "incarico-salvato" && casaDelFatto) conferma = `Dati dell'incarico per ${casaDelFatto.casa} salvati.`;
+  if ((fatto === "firmato" || fatto === "gia-firmato") && casaDelFatto) {
+    const mancano = chiNonHaFirmato(casaDelFatto.stato);
+    const chi = casaDelFatto.perLaSocieta ? `${scheda.nome} ${scheda.cognome} per ${casaDelFatto.perLaSocieta.ragioneSociale}` : `${scheda.nome} ${scheda.cognome}`;
+    conferma = `${fatto === "gia-firmato" ? "Era già segnato: firmato" : "Firmato"} da ${chi}. ${
+      mancano.length > 0 ? `Per l'incarico manca la firma di ${inElenco(mancano)}.` : "L'incarico è firmato da tutti."
+    }`;
+  }
+
   const avviso = avvisoDelFermoDaEE(new Date());
   const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi, scheda.perLeSocieta), scheda.nome);
   return {
@@ -156,6 +184,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     conAccount: scheda.conAccount,
     controlla,
     limiteDelNome: LUNGHEZZA_DEL_NOME,
+    daChiudere,
     case: inOrdine(scheda.rapporti, oggi).map((r) => ({
       chiave: `${r.tipo}-${r.casaId}-${r.dal ?? ""}`,
       casaId: r.casaId,
@@ -225,7 +254,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     return typeof valore === "string" ? valore : "";
   };
   const qui = `/lavoro/persone/${encodeURIComponent(params.persona)}`;
-  const errore = (e: Errore) => data({ errore: e }, { status: 400 });
+  const errore = (e: Errore) => data({ errore: e, incarico: null }, { status: 400 });
+  const diIncarico = (r: RispostaDellIncarico) => data({ errore: null, incarico: r }, { status: 400 });
+  const casaId = campo("casa");
 
   switch (campo("intento")) {
     case "modifica": {
@@ -288,6 +319,43 @@ export async function action({ request, params }: Route.ActionArgs) {
       return redirect(
         `${qui}?fatto=cambiato&canale=${canale}&avviso=${esito.avvisoPartito ? "1" : "0"}${esito.riaperto ? "&riaperto=1" : ""}`,
       );
+    }
+    case "incarico-salva": {
+      const campi = {
+        termine: campo("termine"),
+        parziali: campo("parziali"),
+        compenso: campo("compenso"),
+        dove: campo("dove"),
+        indicata: campo("indicata"),
+        numero: campo("numero"),
+        preferenza: campo("preferenza"),
+      };
+      const esito = await salvaIncarico(accesso.db, chi, casaId, campi);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "errori") return diIncarico({ casaId, tipo: "salva", esito: "errori", errori: esito.errori, campi });
+      if (esito.esito !== "salvato") return diIncarico({ casaId, tipo: "salva", esito: esito.esito });
+      return redirect(`${qui}?fatto=incarico-salvato&casa=${encodeURIComponent(casaId)}`);
+    }
+    case "incarico-firma": {
+      const deleghe = modulo
+        .getAll("delega")
+        .filter((v): v is string => typeof v === "string")
+        .map((personaId) => ({ personaId, del: campo(`delega_del_${personaId}`), controllata: campo(`delega_controllata_${personaId}`) === "si" }));
+      const campi: CampiDellaFirma = { fonte: campo("fonte"), giorno: campo("giorno"), portato: campo("portato"), deleghe };
+      const esito = await firmaIncarico(accesso.db, chi, casaId, {
+        personaId: params.persona,
+        societaId: campo("societa"),
+        deleghe,
+        riportato: campi.fonte === "riportato",
+        giorno: campi.giorno,
+        portatoDa: campi.portato,
+        salvatoIl: campo("salvato"),
+      });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "errori") return diIncarico({ casaId, tipo: "firma", esito: "errori", errori: esito.errori, campi });
+      if (esito.esito === "firmato" || esito.esito === "gia-firmato")
+        return redirect(`${qui}?fatto=${esito.esito}&casa=${encodeURIComponent(casaId)}`);
+      return diIncarico({ casaId, tipo: "firma", esito: esito.esito, campi });
     }
     default:
       throw new Response(null, { status: 400 });
@@ -419,6 +487,16 @@ export default function Persona() {
         </div>
       )}
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
+
+      {pagina.daChiudere.map((c) => (
+        <DaChiudere
+          key={`${c.casaId}-${c.perLaSocieta?.societaId ?? ""}`}
+          persona={{ id: pagina.id, nome: pagina.nome, cognome: pagina.cognome, conAccount: pagina.conAccount }}
+          casa={c}
+          risposta={risposta?.incarico ?? null}
+          occupato={occupato}
+        />
+      ))}
 
       <div className="grid items-start gap-6 due-colonne:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
