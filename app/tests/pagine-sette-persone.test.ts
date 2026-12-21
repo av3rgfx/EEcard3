@@ -642,13 +642,15 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       const viste = [];
       for (const chi of CHI) {
         const { dati } = await esitoDi(() => loader({ request: richiesta("/salute", chi), params: {}, context: {} }));
-        const { data, init } = dati as { data: unknown; init: { status: number; headers: Record<string, string> } };
-        viste.push(JSON.stringify([data, init.status, init.headers]));
+        // Una risposta già scritta, senza la cornice dell'app: la pagina intera costava più della domanda al database.
+        if (!(dati instanceof Response)) throw new Error("«salute» deve rispondere da sé");
+        const nelCorpo = (await dati.text()).replace(/^.*<body>|<\/body>.*$/gs, "").replace(/<[^>]+>/g, "");
+        viste.push(JSON.stringify([nelCorpo, dati.status, dati.headers.get("cache-control"), dati.headers.get("content-type")]));
       }
       return [...new Set(viste)];
     };
-    const no = JSON.stringify([{ si: false }, 503, { "Cache-Control": "no-store" }]);
-    const si = JSON.stringify([{ si: true }, 200, { "Cache-Control": "no-store" }]);
+    const no = JSON.stringify(["No", 503, "no-store", "text/html; charset=utf-8"]);
+    const si = JSON.stringify(["Sì", 200, "no-store", "text/html; charset=utf-8"]);
     await prova.pool.query("insert into giro_della_notte (giorno, finito_il) values ('2026-12-13', now() - interval '36 hours 1 minute')");
     expect(await risposte()).toEqual([no]);
     await prova.pool.query("insert into giro_della_notte (giorno, finito_il) values ('2026-12-15', now() - interval '7 hours')");
