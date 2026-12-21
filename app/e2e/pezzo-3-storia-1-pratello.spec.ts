@@ -1,0 +1,188 @@
+import { expect, test, type Page } from "@playwright/test";
+import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
+
+// Storia 1 del pezzo 3 in docs/storie-di-prova.md, «Marta e Paolo firmano l'incarico di Via del Pratello 12», passi
+// 1–5 (sessione 3a), nel browser, sull'app costruita (build-prova). L'orologio è quello vero: giovedì 21 gennaio 2027
+// diventa oggi. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, non ancora
+// attiva, di Marta Ferri e Paolo Gentile, con Chiara Monti inquilina (senza account) e la locazione dal 1° febbraio 2027,
+// 850 € più 60 € di oneri, come alla fine della storia 1 del pezzo 2. Adesione e informativa arrivano con la 3b:
+// qui la scheda dice ancora che manca l'adesione, e «Da chiudere» ha l'incarico e l'accesso.
+const MARTA = "marta.ferri@esempio.it";
+const ID_MARTA = "00000000-0000-4000-8000-000000000301";
+const ID_PAOLO = "00000000-0000-4000-8000-000000000302";
+const ID_CASA = "00000000-0000-4000-8000-0000000008a1";
+const ID_LOCAZIONE = "00000000-0000-4000-8000-0000000008b1";
+const ID_CHIARA = "00000000-0000-4000-8000-0000000008c1";
+const PRATELLO = "Via del Pratello";
+const LA_CASA = "Via del Pratello 12, int. 2";
+const pratello = `select id from casa where via = '${PRATELLO}'`;
+
+// Il numero accanto a una parola dei numeri del giorno, in cima alla coda.
+const numero = async (pagina: Page, testo: string) =>
+  Number(await pagina.getByRole("term").filter({ hasText: new RegExp(`^${testo}$`) }).locator("xpath=following-sibling::dd").textContent());
+
+async function togliIlPratello() {
+  await database(async (db) => {
+    await togliGliIncarichi(db, pratello);
+    await db.query("begin");
+    await db.query("alter table fatto disable trigger quaderno_fisso");
+    await db.query(`delete from fatto where casa_id in (${pratello}) or locazione_id in (select id from locazione where casa_id in (${pratello}))`);
+    await db.query("alter table fatto enable trigger quaderno_fisso");
+    await db.query("commit");
+    await db.query(`delete from inquilino where locazione_id in (select id from locazione where casa_id in (${pratello}))`);
+    await db.query(`delete from locazione where casa_id in (${pratello})`);
+    await db.query(`delete from proprieta where casa_id in (${pratello})`);
+    await db.query(`delete from casa where via = '${PRATELLO}'`);
+    await db.query("delete from persona p where nome = 'Chiara' and cognome = 'Monti' and not exists (select 1 from account a where a.persona_id = p.id)");
+    await db.query("delete from sms_del_giorno; delete from limite_richieste; update account_di_lavoro set aperti_di_recente = null");
+    await db.query("delete from limite_di_accesso where account_id = (select id from account where persona_id = $1)", [ID_MARTA]);
+    await db.query("delete from verifica where identificativo = $1", [`sign-in-otp-${MARTA}`]);
+  });
+}
+
+async function preparaIlPratello() {
+  await togliIlPratello();
+  await database(async (db) => {
+    const agenzia = (await db.query<{ id: string }>("select agenzia_id as id from persona where id = $1", [ID_MARTA])).rows[0]?.id ?? "";
+    await db.query("begin");
+    await db.query("insert into casa (id, agenzia_id, via, civico, interno, comune) values ($1, $2, $3, '12', '2', 'Bologna')", [
+      ID_CASA,
+      agenzia,
+      PRATELLO,
+    ]);
+    // Prima Marta, poi Paolo, come li ha aggiunti Sara nel pezzo 2.
+    await db.query(
+      `insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale, creato_il)
+       values ($1, $3, $2, (now() at time zone 'Europe/Rome')::date, 'cedolare', now()),
+         ($1, $4, $2, (now() at time zone 'Europe/Rome')::date, 'ordinario', now() + interval '1 second')`,
+      [ID_CASA, agenzia, ID_MARTA, ID_PAOLO],
+    );
+    await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti')", [ID_CHIARA, agenzia]);
+    await db.query(
+      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri) values ($1, $2, $3, '2027-02-01', '4+4', 85000, 6000)",
+      [ID_LOCAZIONE, ID_CASA, agenzia],
+    );
+    await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [
+      ID_LOCAZIONE,
+      ID_CHIARA,
+      agenzia,
+    ]);
+    await db.query("commit");
+  });
+}
+
+test.use({ baseURL: "http://localhost:3100" });
+
+test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pratello 12", () => {
+  test.beforeAll(preparaIlPratello);
+  test.afterAll(togliIlPratello);
+
+  test("passi 1–5: i dati con Marta, il foglio con due righe di firma, «Firmato da Marta Ferri», e la casa resta da attivare", async ({
+    browser,
+  }) => {
+    const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const sara = await banco.newPage();
+    await saraEntra(sara, banco);
+    await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
+    const registratoPrima = await numero(sara, "registrato oggi");
+
+    // 1. Sara scrive «pratello» e apre la scheda: l'incarico è da firmare da Marta Ferri e Paolo Gentile, con un «Apri
+    // «Al banco» di …» per ciascuno.
+    await sara.getByRole("searchbox", { name: "Trova cliente o casa" }).fill("pratello");
+    await sara.getByRole("region", { name: "Risultati della ricerca" }).getByRole("link", { name: new RegExp(`^${LA_CASA}`) }).click();
+    await expect(sara.getByRole("heading", { level: 1, name: LA_CASA })).toBeVisible();
+    const perAttivarla = sara.getByRole("region", { name: "Per attivarla mancano 2 cose" });
+    await expect(perAttivarla.getByText("Si firma al banco: da firmare da Marta Ferri e Paolo Gentile.")).toBeVisible();
+    await expect(perAttivarla.getByRole("link")).toHaveText(["Apri «Al banco» di Marta Ferri", "Apri «Al banco» di Paolo Gentile"]);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-1-scheda");
+    await perAttivarla.getByRole("link", { name: "Apri «Al banco» di Marta Ferri" }).click();
+
+    // 2. In cima «Adesso: 1. Incarico di gestione per Via del Pratello 12, int. 2»; l'accesso c'è già ed è spuntato.
+    await expect(sara.getByRole("heading", { level: 1, name: "Marta Ferri" })).toBeVisible();
+    const daChiudere = sara.getByRole("region", { name: `Da chiudere con Marta Ferri per ${LA_CASA}` });
+    await expect(daChiudere.getByText(`Adesso: 1. Incarico di gestione per ${LA_CASA}`)).toBeVisible();
+    await expect(daChiudere.getByText("1 di 2 fatte")).toBeVisible();
+    await expect(daChiudere.getByText("L'account c'è già.")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-2-da-chiudere");
+
+    // 3. I dati con Marta; Sara dimentica a chi si consegna: «Stampa l'incarico» resta spento e dice perché.
+    const dati = daChiudere.getByRole("form", { name: `Dati dell'incarico per ${LA_CASA}` });
+    await dati.getByRole("group", { name: "Dove paga l'inquilino" }).getByLabel("In agenzia, solo contanti").check();
+    await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill("10");
+    await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
+    await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+    await dati.getByRole("group", { name: "Come preferisce ricevere il canone" }).getByLabel("In agenzia", { exact: true }).check();
+    await dati.getByRole("button", { name: "Salva i dati" }).click();
+    await expect(sara.getByText(`Dati dell'incarico per ${LA_CASA} salvati.`)).toBeVisible();
+    const stampaSpenta = daChiudere.getByRole("button", { name: "Stampa l'incarico" });
+    await expect(stampaSpenta).toHaveAttribute("aria-disabled", "true");
+    await expect(stampaSpenta).toHaveAccessibleDescription("Manca a chi si consegna il canone: scrivilo e salva i dati.");
+    await expect(daChiudere.getByRole("button", { name: "Firmato da Marta Ferri" })).toHaveAttribute("aria-disabled", "true");
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-3-stampa-spenta");
+    await dati.getByRole("group", { name: "A chi si consegna il canone" }).getByLabel("Marta Ferri").check();
+    await dati.getByRole("button", { name: "Salva i dati" }).click();
+    await expect(daChiudere.getByRole("button", { name: "Stampa l'incarico" })).toHaveCount(0);
+
+    // 4. Il foglio, in un'altra scheda del browser: una riga di firma per Marta e una per Paolo.
+    const [foglio] = await Promise.all([sara.waitForEvent("popup"), daChiudere.getByRole("link", { name: "Stampa l'incarico" }).click()]);
+    await expect(foglio.getByRole("heading", { level: 1, name: "Incarico di gestione" })).toBeVisible();
+    await expect(foglio.getByText(`${LA_CASA}, Bologna`)).toBeVisible();
+    await expect(foglio.getByTestId("riga-di-firma").locator("p").first()).toHaveText("Marta Ferri");
+    await expect(foglio.getByTestId("riga-di-firma")).toHaveCount(2);
+    await expect(foglio.getByTestId("riga-di-firma").nth(1).locator("p").first()).toHaveText("Paolo Gentile");
+    await expect(foglio.getByRole("definition")).toHaveText([
+      "entro 10 giorni dall'incasso",
+      "non accettati",
+      "trattenuto dal canone",
+      "in agenzia, solo contanti",
+      "Marta Ferri",
+    ]);
+    await expect(foglio.getByText("Testo in attesa del parere legale.")).toBeVisible();
+    await senzaErroriDiAccessibilita(foglio);
+    await schermata(foglio, "p3-s1-4-foglio");
+    await foglio.close();
+
+    // Marta firma; Sara segna «Firmato da Marta Ferri». I dati non si cambiano più.
+    await daChiudere.getByRole("button", { name: "Firmato da Marta Ferri" }).click();
+    await expect(sara.getByText("Firmato da Marta Ferri. Per l'incarico manca la firma di Paolo Gentile.")).toBeVisible();
+    await expect(daChiudere.getByRole("button", { name: "Salva i dati" })).toHaveCount(0);
+    await expect(daChiudere.getByRole("radio")).toHaveCount(0);
+    await expect(daChiudere.getByText("Qui è tutto fatto. Per attivare la casa manca la firma di Paolo Gentile.")).toBeVisible();
+    await expect(daChiudere.getByText("2 di 2 fatte")).toBeVisible();
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-4-firmato-da-marta");
+
+    // La scheda e la coda dicono «manca la firma di Paolo Gentile»; la casa resta «Non ancora attiva».
+    await sara.goto(`/lavoro/case/${ID_CASA}`);
+    await expect(sara.getByText("Non ancora attiva.")).toBeVisible();
+    await expect(perAttivarla.getByText("Manca la firma di Paolo Gentile.")).toBeVisible();
+    await expect(perAttivarla.getByRole("link")).toHaveText(["Apri «Al banco» di Paolo Gentile"]);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-4-scheda-manca-paolo");
+    await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();
+    const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
+    await expect(attivazioni.getByRole("link", { name: new RegExp(`^${LA_CASA}`) })).toContainText("manca la firma di Paolo Gentile");
+    expect(await numero(sara, "registrato oggi")).toBe(registratoPrima + 1);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p3-s1-4-coda");
+
+    // 5. Marta, dal telefono, non vede ancora Via del Pratello 12.
+    const telefono = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+    const posta = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+    await telefono.goto("/entra");
+    await chiediIlCodice(telefono, MARTA);
+    await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, MARTA));
+    await telefono.getByRole("button", { name: "Entra" }).click();
+    await expect(telefono).toHaveURL(/\/casa$/);
+    await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
+    const sue = telefono.getByRole("region", { name: "Le tue case" });
+    await expect(sue.getByRole("link")).toHaveCount(1);
+    await expect(sue.getByRole("link")).toContainText("Via dei Tigli 14");
+    await expect(telefono.getByText(/Pratello/)).toHaveCount(0);
+    expect((await telefono.goto(`/cosa-vedi/${ID_CASA}`))?.status()).toBe(404);
+    await schermata(telefono, "p3-s1-5-marta-non-la-vede");
+  });
+});

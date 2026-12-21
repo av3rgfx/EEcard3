@@ -167,7 +167,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if ((fatto === "firmato" || fatto === "gia-firmato") && casaDelFatto) {
     const mancano = chiNonHaFirmato(casaDelFatto.stato);
     const chi = casaDelFatto.perLaSocieta ? `${scheda.nome} ${scheda.cognome} per ${casaDelFatto.perLaSocieta.ragioneSociale}` : `${scheda.nome} ${scheda.cognome}`;
-    conferma = `${fatto === "gia-firmato" ? "Era già segnato: firmato" : "Firmato"} da ${chi}. ${
+    // «… per Glicini Immobiliare S.r.l.» finisce già con il punto.
+    conferma = `${fatto === "gia-firmato" ? "Era già segnato: firmato" : "Firmato"} da ${chi}${chi.endsWith(".") ? "" : "."} ${
       mancano.length > 0 ? `Per l'incarico manca la firma di ${inElenco(mancano)}.` : "L'incarico è firmato da tutti."
     }`;
   }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, ultimoCodice } from "./aiuto.ts";
+import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
 
 // Storia 1 del pezzo 2 in docs/storie-di-prova.md, «Sara inserisce in ufficio l'altra casa di Marta», nel browser,
 // sull'app costruita (build-prova). Via del Pratello 12 e Chiara Monti le crea la prova stessa, senza toccare Via dei
@@ -20,6 +20,8 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
   test.beforeAll(async () => {
     await database(async (db) => {
       const pratello = `select id from casa where via = '${PRATELLO}'`;
+      // Dalla 3a la casa di un giro precedente può avere l'incarico firmato (storia 1 del pezzo 3).
+      await togliGliIncarichi(db, pratello);
       // Dalla 2c la casa di un giro precedente ha i suoi fatti nel quaderno, che non si cancellano: solo qui, nel
       // database di prova e dentro una transazione, il blocco si sospende per togliere i fatti di quella casa.
       await db.query("begin");
