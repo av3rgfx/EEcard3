@@ -137,10 +137,10 @@ beforeAll(async () => {
        ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now() + interval '1 second'),
        ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa', now()),
        ('${ID_SAVENA_5}', '${ID_ELENA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now());
-     insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri) values
-       ('${ID_LOC_PRATELLO}', '${ID_PRATELLO}', '${ID_AGENZIA}', '2027-02-01', '4+4', 85000, 6000),
-       ('${ID_LOC_GLICINI}', '${ID_GLICINI_8}', '${ID_AGENZIA}', '2027-02-01', '4+4', 80000, null),
-       ('${ID_LOC_SAVENA}', '${ID_SAVENA_5}', '${ID_AGENZIA}', '2027-02-01', '4+4', 70000, null);
+     insert into locazione (id, casa_id, agenzia_id, dal, giorno_di_scadenza, tipo_di_contratto, canone, oneri) values
+       ('${ID_LOC_PRATELLO}', '${ID_PRATELLO}', '${ID_AGENZIA}', '2027-02-01', 5, '4+4', 85000, 6000),
+       ('${ID_LOC_GLICINI}', '${ID_GLICINI_8}', '${ID_AGENZIA}', '2027-02-01', 5, '4+4', 80000, 0),
+       ('${ID_LOC_SAVENA}', '${ID_SAVENA_5}', '${ID_AGENZIA}', '2027-02-01', 5, '4+4', 70000, 0);
      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values
        ('${ID_LOC_PRATELLO}', '${ID_CHIARA}', '${ID_AGENZIA}', '2027-02-01'),
        ('${ID_LOC_GLICINI}', '${ID_DAVIDE}', '${ID_AGENZIA}', '2027-02-01'),

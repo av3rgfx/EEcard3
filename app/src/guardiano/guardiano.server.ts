@@ -47,6 +47,7 @@ export const PAGINE_APERTE: Readonly<Record<string, string>> = {
   "/": "l'indirizzo base: manda all'entrata, o chi è già entrato alla sua pagina, senza mostrare dati di nessuno",
   "/entra": "l'accesso dei clienti con il codice: chi non è ancora entrato deve poterla aprire",
   "/lavoro/entra": "l'entrata dello spazio di lavoro con la passkey o il codice d'invito, prima di essere dentro",
+  "/salute": "dice solo sì o no al controllo dei guasti, che non ha un account: nessun dato, nemmeno che cosa non va",
   "/prova/codici": "solo nella costruzione di prova, con i messaggi del finto servizio; in produzione non esiste",
 };
 

@@ -5,12 +5,16 @@ import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import { data as giorno } from "./chi-e-dove.ts";
 import {
   adesioneDellaProprieta,
+  chiNonHaFirmato,
   cosaMancaPerAttivare,
+  datiDelCanoneInParole,
   datiInParole,
   idDelFirmatario,
   nomeDelFirmatario,
   passaDaEE,
   percheSpento,
+  siCopianoDalContratto,
+  type DatoDelCanone,
   type DovePaga,
   type Firma,
   type Firmatario,
@@ -32,6 +36,8 @@ export type CasaAlBanco = {
   casa: string;
   // Attivata oggi: la carta resta fino a sera, con «attiva da oggi».
   attiva: boolean;
+  // I dati del canone che mancano nella locazione: senza, la casa non si attiva (sessione 4a).
+  datiMancanti: DatoDelCanone[];
   perLaSocieta: { societaId: string; ragioneSociale: string; controllo: string } | null;
   stato: StatoDellIncarico;
 };
@@ -185,6 +191,8 @@ export function DaChiudere({
   const fatte = cose.filter((c) => c.fatta).length;
   const adesso = cose.findIndex((c) => !c.fatta);
   const laMia = risposta?.casaId === casa.casaId ? risposta : null;
+  // Per attivare la casa manca anche altro, oltre ai dati del canone: una firma dell'incarico o l'adesione della proprietà.
+  const mancanoFirme = chiNonHaFirmato(stato).length > 0 || !adesioneDellaProprieta(stato.firmatari);
   const primeDue = (
     <>
       <ElementoDellIncarico persona={persona} nomeIntero={nomeIntero} casa={casa} mio={mio} risposta={laMia} occupato={occupato} prefisso={id} />
@@ -220,7 +228,18 @@ export function DaChiudere({
         <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">
           {casa.attiva
             ? `Qui è tutto fatto. ${casa.casa} è attiva da oggi.`
-            : `Qui è tutto fatto. Per attivare la casa ${cosaMancaPerAttivare(stato.firmatari)}.`}
+            : // I dati del canone li dice, uno per uno, la nota qui sotto: qui solo la firma o l'adesione che manca.
+              `Qui è tutto fatto.${mancanoFirme ? ` Per attivare la casa ${cosaMancaPerAttivare(stato.firmatari, [])}.` : ""}`}
+        </p>
+      )}
+      {/* I dati del canone non sono una cosa da firmare: stanno nella locazione, ma senza la casa non si attiva (4a). */}
+      {!casa.attiva && casa.datiMancanti.length > 0 && (
+        <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
+          Per attivare la casa {datiDelCanoneInParole(casa.datiMancanti, mancanoFirme)}: {siCopianoDalContratto(casa.datiMancanti)}.{" "}
+          <Link to={`/lavoro/case/${casa.casaId}?foglio=locazione&campo=${casa.datiMancanti[0] ?? ""}`} className="font-forte underline underline-offset-4">
+            Completa la locazione
+          </Link>
+          .
         </p>
       )}
       {perLaSocieta ? (

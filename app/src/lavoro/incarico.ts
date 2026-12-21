@@ -132,15 +132,43 @@ export function inElenco(nomi: readonly string[]): string {
 // nell'ordine dei proprietari.
 export const adesioneDellaProprieta = (firmatari: readonly Firmatario[]) => firmatari.find((f) => f.adesione) ?? null;
 
-// Cosa manca per attivare la casa (coda e «Da chiudere»; scelta K, sessione 3b): l'incarico intero finché nessuno ha
-// firmato, poi le firme che mancano; e l'adesione della proprietà, se nessuno l'ha ancora. Una casa senza proprietari
-// aspetta prima di tutto incarico e adesione.
-export function cosaMancaPerAttivare(firmatari: readonly Firmatario[]): string {
+// I dati della locazione in corso senza i quali il canone del mese non si apre, e quindi la casa non si attiva (sessione
+// 4a; decisioni dell'utente del 21/12/2026). Quali mancano lo dice il database (funzione mancano_per_il_mese, migrazione
+// 0019) e, nella scheda della casa, «mancanti» (case.server.ts), con i nomi dei campi del foglio della locazione.
+export const DATI_DEL_CANONE = ["decorrenza", "canone", "oneri", "giornoDiScadenza"] as const;
+export type DatoDelCanone = (typeof DATI_DEL_CANONE)[number];
+const DATO_IN_PAROLE: Record<DatoDelCanone, { nome: string; conArticolo: string }> = {
+  decorrenza: { nome: "decorrenza", conArticolo: "la decorrenza" },
+  canone: { nome: "canone", conArticolo: "il canone" },
+  oneri: { nome: "oneri accessori", conArticolo: "gli oneri accessori" },
+  giornoDiScadenza: { nome: "giorno entro cui si paga", conArticolo: "il giorno entro cui si paga" },
+};
+const unoSolo = (dati: readonly DatoDelCanone[]) => (dati.length === 1 ? DATO_IN_PAROLE[dati[0] ?? "canone"] : null);
+// «manca il canone», ma «mancano gli oneri accessori» anche da soli.
+const alPlurale = (dati: readonly DatoDelCanone[]) => dati.length > 1 || dati[0] === "oneri";
+
+// Tutti per nome, per la scheda della casa e «Da chiudere»: «mancano il canone e gli oneri accessori», «mancano anche …».
+export const datiDelCanoneInParole = (dati: readonly DatoDelCanone[], anche = false) =>
+  `${alPlurale(dati) ? "mancano" : "manca"} ${anche ? "anche " : ""}${inElenco(dati.map((d) => DATO_IN_PAROLE[d].conArticolo))}`;
+export const siCopianoDalContratto = (dati: readonly DatoDelCanone[]) => (alPlurale(dati) ? "si copiano dal contratto" : "si copia dal contratto");
+
+// Cosa manca per attivare la casa (coda, «Da chiudere» e conferme al banco; scelta K, sessione 3b): l'incarico intero
+// finché nessuno ha firmato, poi le firme che mancano; l'adesione della proprietà, se nessuno l'ha ancora; e, dalla
+// sessione 4a, i dati del canone: uno solo con il suo nome, di più tutti insieme, perché la riga della coda resti breve.
+export function cosaMancaPerAttivare(firmatari: readonly Firmatario[], datiMancanti: readonly DatoDelCanone[]): string {
   const mancano = chiNonHaFirmato({ firmatari: [...firmatari] });
-  const adesione = adesioneDellaProprieta(firmatari) !== null;
-  if (firmatari.length === 0 || mancano.length === firmatari.length) return adesione ? "manca l'incarico di gestione" : "mancano incarico e adesione";
-  if (mancano.length > 0) return adesione ? `manca la firma di ${inElenco(mancano)}` : `mancano la firma di ${inElenco(mancano)} e l'adesione della proprietà`;
-  return "manca l'adesione della proprietà";
+  const nessunaFirma = mancano.length === firmatari.length;
+  const cose = [
+    ...(nessunaFirma ? ["l'incarico di gestione"] : mancano.length > 0 ? [`la firma di ${inElenco(mancano)}`] : []),
+    ...(adesioneDellaProprieta(firmatari) ? [] : ["l'adesione della proprietà"]),
+    ...(datiMancanti.length === 0 ? [] : [unoSolo(datiMancanti)?.conArticolo ?? "i dati del canone"]),
+  ];
+  // La casa appena creata, la riga più frequente della coda: breve.
+  if (nessunaFirma && !adesioneDellaProprieta(firmatari))
+    return `mancano ${inElenco(["incarico", "adesione", ...(datiMancanti.length === 0 ? [] : [unoSolo(datiMancanti)?.nome ?? "dati del canone"])])}`;
+  if (cose.length === 0) return "non manca niente";
+  const soloDati = cose.length === 1 && datiMancanti.length > 0;
+  return `${cose.length > 1 || (soloDati && alPlurale(datiMancanti)) ? "mancano" : "manca"} ${inElenco(cose)}`;
 }
 
 // Cosa manca all'incarico perché «Dove si paga» si stampi (sessione 3c; proposta 3 del pezzo 3): la versione in vigore

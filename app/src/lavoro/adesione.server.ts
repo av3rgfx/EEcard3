@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { avvisa, emailVera, type Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, oggiARoma, VOCE_DELLA_SOCIETA } from "../guardiano/guardiano.server.ts";
-import { attivaSeCompleta, bloccaLaCasa } from "./attivazione.server.ts";
+import { attivaSeCompleta, bloccaLaCasa, bloccaLeCaseDellAdesione } from "./attivazione.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 
 // Adesione e informativa al banco (pezzo 3, sessione 3b; PRODUCT.md §10.2, punto 3, §10.5 e §12, 21/12/2026; DESIGN.md,
@@ -47,7 +47,10 @@ export async function firmaAdesione(
   let firmata;
   try {
     firmata = await db.transaction(async (tx) => {
-      // La casa bloccata fino alla fine, come per la firma dell'incarico (scelta E).
+      // La casa bloccata fino alla fine, come per la firma dell'incarico (scelta E), con le altre case da attivare di chi
+      // firma: l'adesione vale anche per loro.
+      const chi = perLaSocieta ? { societaId: modulo.societaId } : { personaId: modulo.personaId };
+      const altreCase = await bloccaLeCaseDellAdesione(tx, operatore, casaId.toLowerCase(), chi, oggi);
       const casa = await bloccaLaCasa(tx, operatore, casaId, oggi);
       if (!casa) return { esito: "non-trovata" } as const;
       if (casa === "attiva") {
@@ -94,6 +97,8 @@ export async function firmaAdesione(
         values (${perLaSocieta ? VOCE_DELLA_SOCIETA : VOCE}, 'adesione-firmata', 'banco', ${operatore.accountDiLavoroId},
           ${perLaSocieta ? null : modulo.personaId}, ${perLaSocieta ? modulo.societaId : null}, ${adesione.id})`);
       const attivata = await attivaSeCompleta(tx, operatore, casaId, oggi);
+      // Le altre case a cui mancava solo questa adesione: da sole non si attiverebbero più.
+      for (const altra of altreCase) await attivaSeCompleta(tx, operatore, altra, oggi);
       const { rows: luoghi } = await tx.execute<Indirizzo & { agenzia: string }>(sql`
         select c.via, c.civico, c.interno, c.comune, a.nome as agenzia from casa c join agenzia a on a.id = c.agenzia_id where c.id = ${casaId}`);
       const luogo = luoghi[0];

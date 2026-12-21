@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
+import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
 import type { Firmatario, Preferenza, StatoDellIncarico } from "./incarico.ts";
@@ -280,6 +280,7 @@ export type LocazioneDellaCasa = {
   durataMesi: number | null;
   canone: number | null;
   oneri: number | null;
+  giornoDiScadenza: number | null;
   registro: "annuale" | "intera-durata" | null;
   registrazione: string | null;
   istat: number | null;
@@ -295,6 +296,7 @@ export type Mancante =
   | "durata"
   | "canone"
   | "oneri"
+  | "giornoDiScadenza"
   | "regime"
   | "ingresso"
   | "registro"
@@ -324,6 +326,7 @@ export function mancanti(scheda: Pick<SchedaDellaCasa, "proprietari" | "locazion
     ["durata", l?.durataMesi == null],
     ["canone", l?.canone == null],
     ["oneri", l?.oneri == null],
+    ["giornoDiScadenza", l?.giornoDiScadenza == null],
     ["regime", scheda.proprietari.some((p) => p.regime === null)],
     ["ingresso", scheda.inquilini.some((i) => i.dal === null)],
     ["registro", !l?.registro],
@@ -363,7 +366,7 @@ export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId
           from proprieta x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
           where x.casa_id = c.id and (x.al is null or x.al >= ${oggi}::date)) as proprietari,
         (select json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'tipo', l.tipo_di_contratto, 'stipula', l.stipula,
-            'durataMesi', l.durata_mesi, 'canone', l.canone, 'oneri', l.oneri, 'registro', l.registro,
+            'durataMesi', l.durata_mesi, 'canone', l.canone, 'oneri', l.oneri, 'giornoDiScadenza', l.giorno_di_scadenza, 'registro', l.registro,
             'registrazione', l.registrazione, 'istat', l.istat, 'deposito', l.deposito, 'depositoPresso', l.deposito_presso,
             'assicurazione', l.assicurazione, 'assicurazioneMese', l.assicurazione_mese) from l) as locazione,
         (select coalesce(json_agg(${parte} || json_build_object('dal', x.dal, 'al', x.al)::jsonb order by x.creato_il, x.id), '[]')
@@ -388,7 +391,8 @@ export type ErroreDelCampo =
   | "si-sovrappone"
   | "inquilini-fuori";
 export type EsitoLocazione =
-  | { esito: "salvata" }
+  // «attivata»: i dati del canone erano l'ultima cosa che mancava, e la casa è attiva da oggi (sessione 4a).
+  | { esito: "salvata"; attivata: boolean }
   | { esito: "errori"; errori: Record<string, ErroreDelCampo> }
   | { esito: "non-trovata" }
   | { esito: "casa-attiva" };
@@ -437,6 +441,10 @@ export async function salvaLocazione(
   const canone = importo("canone");
   if (canone === 0) errori.canone = "non-valido";
   const oneri = importo("oneri");
+  // «Si paga entro il giorno … del mese», dal contratto (sessione 4a): da 1 a 31, o vuoto, «da inserire».
+  const giornoScritto = campo("giornoDiScadenza").trim();
+  const giornoDiScadenza = /^\d{1,2}$/.test(giornoScritto) && Number(giornoScritto) >= 1 && Number(giornoScritto) <= 31 ? Number(giornoScritto) : null;
+  if (giornoScritto !== "" && giornoDiScadenza === null) errori.giornoDiScadenza = "non-valido";
   const registro = fra("registro", ["annuale", "intera-durata"] as const);
   const registrazione = riga(campo("registrazione"), 120) || null;
   const istatScritta = campo("istat").replace(/[%\s]/g, "");
@@ -468,7 +476,7 @@ export async function salvaLocazione(
   if (Object.keys(errori).length > 0) return { esito: "errori", errori };
 
   try {
-    const bloccata = await db.transaction(async (tx) => {
+    const salvata = await db.transaction(async (tx) => {
       const adesso = await bloccaLaCasa(tx, operatore, casaId, oggi);
       if (adesso !== "da-attivare") return adesso;
       const locazione = await locazioneInCorso(tx, operatore, casaId, oggi);
@@ -483,14 +491,14 @@ export async function salvaLocazione(
       conta(
         await tx.execute(sql`
           update locazione set dal = ${decorrenza}::date, tipo_di_contratto = ${tipo}, stipula = ${stipula}::date,
-            durata_mesi = ${durata}, canone = ${canone}, oneri = ${oneri},
+            durata_mesi = ${durata}, canone = ${canone}, oneri = ${oneri}, giorno_di_scadenza = ${giornoDiScadenza},
             registro = ${registro}, registrazione = ${registrazione}, istat = ${istat}, deposito = ${deposito},
             deposito_presso = ${depositoPresso}, assicurazione = ${assicurazione}, assicurazione_mese = ${assicurazioneMese}
           where id = ${locazione.id} and agenzia_id = ${operatore.agenziaId}
-            and (dal, tipo_di_contratto, stipula, durata_mesi, canone, oneri, registro, registrazione, istat, deposito,
+            and (dal, tipo_di_contratto, stipula, durata_mesi, canone, oneri, giorno_di_scadenza, registro, registrazione, istat, deposito,
                  deposito_presso, assicurazione, assicurazione_mese)
               is distinct from (${decorrenza}::date, ${tipo}::text, ${stipula}::date, ${durata}::integer, ${canone}::integer,
-                 ${oneri}::integer, ${registro}::text, ${registrazione}::text, ${istat}::integer, ${deposito}::integer,
+                 ${oneri}::integer, ${giornoDiScadenza}::integer, ${registro}::text, ${registrazione}::text, ${istat}::integer, ${deposito}::integer,
                  ${depositoPresso}::text, ${assicurazione}::integer, ${assicurazioneMese}::integer)`),
       );
       // Solo le persone: per una società il regime è «società» e non si sceglie (un «cedolare» inviato a mano non
@@ -518,15 +526,15 @@ export async function salvaLocazione(
           insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id)
           values ('contratto', 'locazione-salvata', 'banco', ${operatore.accountDiLavoroId}, ${locazione.id})`);
       }
-      return adesso;
+      return { attivata: await attivaSeCompleta(tx, operatore, casaId, oggi) };
     });
-    if (!bloccata) return { esito: "non-trovata" };
-    if (bloccata === "attiva") return { esito: "casa-attiva" };
+    if (!salvata) return { esito: "non-trovata" };
+    if (salvata === "attiva") return { esito: "casa-attiva" };
+    return { esito: "salvata", attivata: salvata.attivata };
   } catch (e) {
     const vincolo = vincoloDi(e);
     if (vincolo === "locazioni_della_casa_separate") return { esito: "errori", errori: { decorrenza: "si-sovrappone" } };
     if (vincolo === "inquilino_dentro_la_locazione") return { esito: "errori", errori: { decorrenza: "inquilini-fuori" } };
     throw e;
   }
-  return { esito: "salvata" };
 }

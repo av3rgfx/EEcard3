@@ -247,7 +247,7 @@ describe("nessuna società doppia", () => {
 
 describe("il regime «società» è fisso (proposta 5)", () => {
   test("«cedolare» inviato a mano per la società nel foglio della locazione non cambia niente", async () => {
-    expect(await salvaLocazione(prova.db, sara, glicini8, { [`regime-${glicini}`]: "cedolare", canone: "800" }, OGGI)).toEqual({ esito: "salvata" });
+    expect(await salvaLocazione(prova.db, sara, glicini8, { [`regime-${glicini}`]: "cedolare", canone: "800" }, OGGI)).toEqual({ esito: "salvata", attivata: false });
     expect(await conta("proprieta", `casa_id = '${glicini8}' and regime_fiscale = 'societa'`)).toBe(1);
     expect(await conta("proprieta", `casa_id = '${glicini8}' and regime_fiscale is distinct from 'societa'`)).toBe(0);
   });
@@ -437,7 +437,7 @@ describe("la pagina della società (proposta 1, scelta B)", () => {
 describe("quaderno, coda e «Aperti di recente» (scelte G, H, I)", () => {
   test("nella coda la casa nomina la società", async () => {
     const voci = (await laCoda(prova.db, sara)).attivazioni;
-    expect(voci.find((v) => v.id === glicini8)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", manca: "mancano incarico e adesione" });
+    expect(voci.find((v) => v.id === glicini8)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", manca: "mancano incarico, adesione e dati del canone" });
   });
 
   test("società creata e aggiunta fra i proprietari sono fatti del quaderno, e contano in «registrato oggi»", async () => {

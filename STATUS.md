@@ -1,5 +1,49 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4a)
+Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4a». **A che pezzo siamo:** pezzo 4, prima di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4b «La tessera e il benvenuto»** (messaggio in START_HERE.md).
+
+*Ambiente:* la revisione del pezzo 4, [#146](https://github.com/av3rgfx/EEcard3/pull/146), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto; aperta c'è solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62).
+
+*Che cosa c'è di nuovo:*
+- **I dati del canone servono per attivare la casa:** decorrenza, canone, oneri (0 se non ci sono) e il **giorno entro cui si paga**, nuovo nella scheda della locazione. Se ne manca uno la casa non si attiva; la scheda, la coda e «Da chiudere» dicono quale, e «Completa la locazione» porta al campo. Alle locazioni già inserite nessun dato è stato inventato: restano «da inserire».
+- **Un'adesione sola attiva tutte le case già pronte di chi la firma.** Era un difetto alto della 3b, trovato dalla revisione di questa sessione: la seconda casa restava ferma con scritto «non manca niente».
+- **Il canone del mese**, con canone e oneri in righe separate, uno solo per locazione e mese.
+- **Il lavoro notturno**, `npm run notte`, con due compiti: apre i canoni e conta le misure dal giorno 10. `app/cron.json` è scritto; si accende con la prima pubblicazione dell'app, cioè con la seconda accensione.
+- **Le misure:** le tabelle, il conteggio con la cancellazione delle righe e `npm run misure` per leggere i numeri. Le righe le scriveranno le pagine nella 4c.
+- **La pagina «salute»**, che dice solo «Sì» o «No».
+- Le pagine dei clienti non sono cambiate.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **796 prove** su PostgreSQL 17; costruzione; **68 prove nel browser** con axe, divise in due metà lanciate insieme;
+- le prove chieste per la sessione scritte prima e viste rosse una per una; in più, togliendo dal codice il blocco, il vincolo contro i doppioni o il recupero, le prove tornano rosse;
+- **un giro della notte sui dati grandi: 0,6 secondi**, 1,0 con tre mesi da recuperare;
+- **velocità: nessun tetto cambiato, ma la coda qui supera il suo.** Nell'ultimo giro 25 controlli su 26 verdi: `/lavoro/coda` misura 26–37 ms, limite 30. È la macchina di oggi: alternando i due rami a riposo, cinque giri ciascuno, anche il ramo principale lo supera sempre (32–35 ms, questo ramo 33–40). La regola dei dati del canone ne costa 0,6. **Su GitHub**, che decide, i controlli del codice finale sono verdi: la coda a 22,8 ms e la pagina della persona a 19,5 (limite 33) su una macchina lenta; il ramo principale, su una veloce, 12,0 e 9,1. Se un giorno il controllo diventa rosso, alleggerire la pagina o alzare il tetto lo decide l'utente;
+- **revisione OCR** delegata: 26 file, 25 rivisti (saltata la fotografia dei dati generata), poi i 13 file di codice cambiati per la scelta A: nessun difetto critico o alto. In più, sulla scelta A, una **revisione incrociata con più agenti** (database, testi, prove, documenti): ha trovato il difetto dell'adesione qui sopra, alcune parole e tre prove deboli; tutto corretto.
+
+*Domanda all'utente, con risposta il 21/12/2026 (scelta A):* per attivare una casa servono tutti e quattro i dati del canone, non solo il giorno (PRODUCT.md §12). Fatto in questa sessione.
+
+*Difetto trovato e corretto prima della pubblicazione:* costruita fuori da un repository git, come sulla piattaforma, l'app dava al foglio di stile due nomi diversi e ogni pagina si ridisegnava all'apertura, cancellando ciò che era già scritto nei campi. Bastavano due righe in `app/.gitignore`; lo controlla `tests/costruzione.test.ts`.
+
+*Da sapere:*
+- caso limite interpretato dall'agente: un affitto «dal 1° febbraio, entro il giorno 1» comincia da febbraio;
+- un compito in errore non fa dire «No» alla pagina «salute», se il giro arriva in fondo: si decide alla seconda accensione, con gli avvisi;
+- la locazione di una casa già attiva per ora non si cambia dalla scheda. Per questo, con le firme già fatte, il foglio avvisa che salvando la casa si attiva. La frase «Il resto si completa anche dopo l'attivazione.» per la locazione non vale ancora: l'utente ha scelto il 21/12/2026 di renderla vera, con i campi vuoti che si completano anche a casa attiva (PRODUCT.md §12). Si costruisce nella **4d** (docs/PIANO.md);
+- Via dei Glicini 8 nei dati di prova, nata già attiva, è ancora senza canone, oneri e giorno (4c).
+
+*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei due punti di ripresa qui sotto.
+
+*Proposta:* [#147](https://github.com/av3rgfx/EEcard3/pull/147), **senza unione automatica**, perché cambia una regola già finita (quando una casa si attiva, e quindi quando i clienti la vedono), alcuni controlli e l'elenco delle pagine aperte a tutti. **Da guardare prima di unirla:**
+- la regola nuova: una casa si attiva solo con decorrenza, canone, oneri (0 se non ci sono) e giorno entro cui si paga (migrazione `0019`, funzioni `mancano_per_il_mese` e `casa_pronta`);
+- l'adesione, che ora attiva insieme tutte le case già pronte di chi la firma (`app/src/lavoro/adesione.server.ts`);
+- le prove cambiate per quella regola: nelle storie dei pezzi 2 e 2-bis «mancano 2 cose» è diventato «mancano 3 cose», nella coda del 2-bis si legge «… e dati del canone», e nelle altre la locazione ha decorrenza, canone, oneri e giorno. Nessuna prova tolta;
+- `/salute` fra le pagine che si aprono senza accesso, con il suo tetto di velocità nuovo;
+- `app/cron.json`, che si accende da solo alla prima pubblicazione dell'app.
+
+**Unita il 22/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità, prove nel browser). Prima dell'unione il controllo di velocità era diventato rosso una volta per «salute» (14,4 ms, limite 12): la pagina è stata alleggerita, il limite no (ARCHITECTURE.md, «Esiti della sessione 4a»).
+
+*Prossimo passo:* **sessione 4b, «La tessera e il benvenuto»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).
 

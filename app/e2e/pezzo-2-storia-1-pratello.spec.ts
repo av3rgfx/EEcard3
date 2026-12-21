@@ -81,7 +81,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await nuova.getByLabel("Interno").fill("2");
     await nuova.getByRole("button", { name: "Crea la scheda" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: "Via del Pratello 12, int. 2" })).toBeVisible();
-    await expect(sara.getByRole("heading", { level: 2, name: "Per attivarla mancano 2 cose" })).toBeVisible();
+    await expect(sara.getByRole("heading", { level: 2, name: "Per attivarla mancano 3 cose" })).toBeVisible();
     await expect(sara.getByText("I clienti la vedono dall'attivazione.")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "s1-2-scheda-nuova");
@@ -136,10 +136,14 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await foglio.getByLabel("Decorrenza").fill("2027-02-01");
     await foglio.getByLabel("Canone", { exact: true }).fill("850");
     await foglio.getByLabel("Oneri accessori in acconto").fill("60,00");
+    // Dalla sessione 4a anche il giorno entro cui si paga: come decorrenza, canone e oneri, serve per attivare la casa.
+    await foglio.getByLabel("Si paga entro il giorno").fill("5");
     await foglio.getByLabel("Regime fiscale di Marta Ferri").selectOption({ label: "Cedolare secca" });
     await foglio.getByLabel("Regime fiscale di Paolo Gentile").selectOption({ label: "Ordinario" });
     await foglio.getByLabel("Ingresso di Chiara Monti").fill("2027-01-01");
     await senzaErroriDiAccessibilita(sara);
+    // Mancano ancora le firme: salvare non attiva la casa, e il foglio non lo dice.
+    await expect(foglio.getByText(/^Appena ci sono, la casa si attiva/)).toHaveCount(0);
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(foglio.getByRole("alert")).toHaveText("C'è un campo da correggere: è segnato qui sotto.");
     await expect(foglio.getByLabel("Ingresso di Chiara Monti")).toHaveAccessibleDescription(
@@ -155,6 +159,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(dato("Decorrenza")).toHaveText("1 febbraio 2027");
     await expect(dato("Canone")).toHaveText("850,00 €");
     await expect(dato("Oneri accessori in acconto")).toHaveText("60,00 €");
+    await expect(dato("Si paga entro il giorno")).toHaveText("5 del mese");
     await expect(dato("Regime di Marta Ferri")).toHaveText("Cedolare secca");
     await expect(dato("Regime di Paolo Gentile")).toHaveText("Ordinario");
     await expect(dato("Estremi della registrazione")).toHaveText("da inserire");
@@ -162,6 +167,11 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(persone.getByText("Ingresso: 1 febbraio 2027")).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "s1-6-locazione-salvata");
+    // Un collegamento «Completa la locazione» rimasto aperto, con i dati ormai scritti: chiuso il foglio il fuoco va a «Modifica».
+    await sara.goto(`${casa}?foglio=locazione&campo=oneri`);
+    await expect(foglio).toBeVisible();
+    await sara.keyboard.press("Escape");
+    await expect(locazione.getByRole("link", { name: "Modifica" })).toBeFocused();
 
     // 7. La casa entra in coda fra le «Attivazioni da completare». Le voci in coda passano a 1.
     await sara.getByRole("navigation", { name: "Spazio di lavoro" }).first().getByRole("link", { name: "Coda" }).click();

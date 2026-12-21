@@ -7,6 +7,7 @@ const pagineDellaProva = process.env.CONNETTO_PROVA === "1" ? [route("prova/codi
 export default [
   index("routes/inizio.tsx"),
   route("entra", "routes/entra.tsx"),
+  route("salute", "routes/salute.tsx"),
   route("casa", "routes/casa.tsx"),
   route("cosa-vedi", "routes/cosa-vedi.tsx"),
   route("cosa-vedi/:casa", "routes/cosa-vedi-casa.tsx"),

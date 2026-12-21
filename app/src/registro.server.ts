@@ -57,7 +57,14 @@ export function rigaDellErrore(errore: unknown, richiesta: Pick<Request, "method
   } catch {
     // Un indirizzo che non si legge: resta «/».
   }
-  const parti = [`Errore del server: ${richiesta.method} ${percorso}`, tipo(errore)];
+  return rigaDi(`Errore del server: ${richiesta.method} ${percorso}`, errore);
+}
+
+// Lo stesso per un compito del lavoro notturno (sessione 4a), che non ha una richiesta: il nome del compito.
+export const rigaDelCompito = (compito: string, errore: unknown) => rigaDi(`Errore del lavoro notturno: ${compito}`, errore);
+
+function rigaDi(testa: string, errore: unknown): string {
+  const parti = [testa, tipo(errore)];
   // La catena delle cause (DrizzleQueryError → l'errore di PostgreSQL o della connessione), poche e senza giri.
   const viste = new Set<unknown>();
   let qui: unknown = errore;

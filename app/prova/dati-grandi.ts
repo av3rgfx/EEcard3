@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Database } from "../src/db.server.ts";
 import { MOTIVI_DEL_FERMO } from "../src/accesso/motivi.ts";
 import {
@@ -23,6 +24,8 @@ import {
   sessione,
   societa,
 } from "../src/db/schema.ts";
+import { canoniDelMese } from "../src/notte/canoni.server.ts";
+import { misureDelPilota } from "../src/notte/misure.server.ts";
 import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
@@ -330,14 +333,26 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   aggiungiLeAdesioni(dati, c);
   aggiungiDoveSiPaga(dati, c);
   aggiungiLeCreazioniDiAccount(dati, c);
+  aggiungiICanoni(dati, c);
   return dati;
+}
+
+// Sessione 4a (scelta dell'agente M del pezzo 4), in fondo perché i dati di prima restino quelli del seme: ogni locazione
+// ha canone, oneri (una su dieci a zero) e giorno entro cui si paga; una su venti «entro fine mese» (31). I canoni del
+// mese non sono qui: li apre il compito vero del lavoro notturno, in caricaDatiGrandi.
+function aggiungiICanoni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
+  for (const l of dati.locazioni) {
+    l.canone = c.intero(45, 160) * 1000;
+    l.oneri = c.numero() < 0.1 ? 0 : c.intero(3, 20) * 1000;
+    l.giornoDiScadenza = c.numero() < 0.05 ? 31 : c.uno([1, 5, 5, 5, 10, 15, 20]);
+  }
 }
 
 // Sessione 3b (scelta dell'agente P del pezzo 3), in fondo perché i dati di prima restino quelli del seme. Ogni casa
 // attiva con l'incarico firmato ha l'adesione del primo che ha firmato, il giorno dell'attivazione, con l'informativa e
-// i due fatti nel quaderno: una sola adesione per persona, quella della prima casa. Una casa da attivare con tutte le
-// firme e l'adesione di un proprietario non esiste nell'app (si attiva con l'ultima firma): qui le sue firme si tolgono,
-// e l'incarico resta salvato da firmare.
+// i due fatti nel quaderno: una sola adesione per persona, quella della prima casa. Nessuna casa da attivare ha già
+// tutte le firme e l'adesione di un proprietario: le sue firme si tolgono, e l'incarico resta salvato da firmare. (Dalla
+// 4a le mancano anche i dati del canone: qui le case da attivare non hanno una locazione.)
 function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
   const agenziaId = dati.agenzia.id;
   const alle10 = (testo: string) => new Date(giorno(testo) * GIORNO + 9 * 3_600_000);
@@ -637,5 +652,26 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.creazioni, (b) => tx.insert(creazioneDiAccount).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
+    // Sessione 4a: i canoni di 5 anni e i numeri dei mesi li fanno i compiti veri del lavoro notturno. Tre proprietari su
+    // cinque hanno visto lo stato di dicembre, che al 15 non è ancora contato. Ogni notte dei 5 anni ha il suo giro.
+    await canoniDelMese.fai(tx, OGGI);
+    await tx.execute(sql`
+      insert into stato_visto (persona_id, societa_id, casa_id, agenzia_id, mese, giorno)
+      select p.persona_id, p.societa_id, p.casa_id, p.agenzia_id, k.mese, k.mese + abs(hashtext(p.id::text)) % 15
+      from canone_del_mese k join locazione l on l.id = k.locazione_id
+        join proprieta p on p.casa_id = l.casa_id and p.dal <= k.mese and (p.al is null or p.al >= ${OGGI}::date)
+      where k.mese = date_trunc('month', ${OGGI}::date) and abs(hashtext(p.id::text)) % 5 < 3
+      on conflict do nothing`);
+    await misureDelPilota.fai(tx, OGGI);
+    await tx.execute(sql`
+      with giri as (
+        insert into giro_della_notte (giorno, iniziato_il, finito_il)
+        select g::date, g + interval '2 hours', g + interval '2 hours 2 seconds'
+        from generate_series(${OGGI}::timestamptz - interval '5 years', ${OGGI}::timestamptz, interval '1 day') g
+        returning id, finito_il
+      )
+      insert into esito_del_compito (giro_id, compito, esito, quante, lasciate, il)
+      select g.id, v.compito, 'niente-da-fare', 0, 0, g.finito_il
+      from giri g cross join (values (${canoniDelMese.nome}), (${misureDelPilota.nome})) v(compito)`);
   });
 }

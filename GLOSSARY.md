@@ -17,7 +17,7 @@ _Da evitare_: carta (si confonde con la carta di pagamento), badge
 ### Servizio
 
 **Attivazione**:
-Il passaggio con cui una casa gestita entra nel servizio: scheda della casa, documenti, incarico di gestione e adesione del proprietario. Le adesioni delle altre persone possono arrivare dopo.
+Il passaggio con cui una casa gestita entra nel servizio: scheda della casa con i dati del canone (decorrenza, canone, oneri accessori e giorno entro cui si paga), documenti, incarico di gestione e adesione del proprietario. Le adesioni delle altre persone possono arrivare dopo.
 _Da evitare_: iscrizione (è della persona, non della casa), onboarding, registrazione (è quella del contratto)
 
 **Account di lavoro**:
@@ -53,7 +53,7 @@ La persona che agisce per una società proprietaria o inquilina di una casa: fir
 _Da evitare_: delegato (la delega ha oggetto e durata scelti da chi la dà), titolare, intestatario
 
 **Locazione**:
-Il contratto con cui il proprietario affitta una casa a uno o più inquilini, con durata, canone e oneri accessori. Ogni inquilino ha il suo rapporto con la casa per quella locazione; quelle finite restano nello storico.
+Il contratto con cui il proprietario affitta una casa a uno o più inquilini, con durata, canone, oneri accessori e giorno entro cui si paga. Ogni inquilino ha il suo rapporto con la casa per quella locazione; quelle finite restano nello storico.
 _Da evitare_: affitto (si confonde con il canone), contratto (da solo indica il documento)
 
 **Incarico di gestione**:

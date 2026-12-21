@@ -193,6 +193,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     ["/lavoro/non-esiste", [NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT]],
     [`/lavoro/case/${ID_TIGLI}/altro`, [NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT]],
   ],
+  // Sì o no a chiunque, senza chiedere chi è (sessione 4a): cosa dice lo prova «la pagina «salute»» qui sotto.
+  "/salute": [["/salute", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
   "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
 };
 
@@ -632,6 +634,29 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     expect(await adesioni()).toEqual(prima);
   });
 
+  // La pagina «salute» (sessione 4a): per tutti la stessa risposta, solo sì o no, senza dire che cosa non va.
+  test("la pagina «salute» dice solo sì o no: no (503) dopo 36 ore senza lavoro notturno, sì (200) dopo un giro", async () => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/salute")?.file ?? "")?.loader;
+    if (!loader) throw new Error("manca la pagina «salute»");
+    const risposte = async () => {
+      const viste = [];
+      for (const chi of CHI) {
+        const { dati } = await esitoDi(() => loader({ request: richiesta("/salute", chi), params: {}, context: {} }));
+        // Una risposta già scritta, senza la cornice dell'app: la pagina intera costava più della domanda al database.
+        if (!(dati instanceof Response)) throw new Error("«salute» deve rispondere da sé");
+        const nelCorpo = (await dati.text()).replace(/^.*<body>|<\/body>.*$/gs, "").replace(/<[^>]+>/g, "");
+        viste.push(JSON.stringify([nelCorpo, dati.status, dati.headers.get("cache-control"), dati.headers.get("content-type")]));
+      }
+      return [...new Set(viste)];
+    };
+    const no = JSON.stringify(["No", 503, "no-store", "text/html; charset=utf-8"]);
+    const si = JSON.stringify(["Sì", 200, "no-store", "text/html; charset=utf-8"]);
+    await prova.pool.query("insert into giro_della_notte (giorno, finito_il) values ('2026-12-13', now() - interval '36 hours 1 minute')");
+    expect(await risposte()).toEqual([no]);
+    await prova.pool.query("insert into giro_della_notte (giorno, finito_il) values ('2026-12-15', now() - interval '7 hours')");
+    expect(await risposte()).toEqual([si]);
+  });
+
   // Revisione di sicurezza della 3b: «avviso» arriva dall'indirizzo. Un nome che non è un esito del messaggio, anche
   // «constructor» o «toString», non aggiunge niente alla conferma.
   test.each(["constructor", "toString", "__proto__", "boh"])("la conferma dell'adesione ignora avviso=%s", async (avviso) => {
@@ -642,6 +667,36 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const conferma = (dati as { conferma: string | null }).conferma;
     expect(conferma).toMatch(/^Adesione di Marta Ferri firmata\. Per attivare la casa .*\.$/);
     expect(conferma).not.toMatch(/function|native|\[object/);
+  });
+
+  // Sessione 4a: l'adesione attiva anche le altre case già pronte di chi firma, e la conferma le nomina.
+  test("la conferma dell'adesione nomina le altre case attive da oggi", async () => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.loader;
+    if (!loader) throw new Error("manca la pagina della persona");
+    const ALTRE = ["00000000-0000-4000-8000-0000000001e1", "00000000-0000-4000-8000-0000000001e2"];
+    // Due case di Marta già attivate oggi, scritte a mano senza i controlli del database: qui conta solo la frase.
+    const senzaControlli = (istruzioni: string) => prova.pool.query(`begin; set local session_replication_role = replica; ${istruzioni}; commit`);
+    const conferma = async () => {
+      const indirizzo = `/lavoro/persone/${MARTA}?fatto=adesione-firmata&casa=${ID_DA_ATTIVARE}`;
+      const { dati } = await esitoDi(() => loader({ request: richiesta(indirizzo, "operatore"), params: { persona: MARTA }, context: {} }));
+      return (dati as { conferma: string | null }).conferma;
+    };
+    const aggiungi = (id: string, civico: string) =>
+      senzaControlli(
+        `insert into casa (id, agenzia_id, via, civico, comune, attiva_dal)
+           values ('${id}', '${ID_AGENZIA}', 'Via Saragozza', '${civico}', 'Bologna', '2026-12-15');
+         insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale) values ('${id}', '${MARTA}', '${ID_AGENZIA}', '2026-12-01', 'cedolare')`,
+      );
+    try {
+      expect(await conferma()).not.toMatch(/da oggi/);
+      await aggiungi(ALTRE[0] ?? "", "10");
+      expect(await conferma()).toMatch(/^Adesione di Marta Ferri firmata\. Per attivare la casa .*\. Via Saragozza 10 è attiva da oggi\.$/);
+      await aggiungi(ALTRE[1] ?? "", "20");
+      expect(await conferma()).toMatch(/ Via Saragozza 10 e Via Saragozza 20 sono attive da oggi\.$/);
+    } finally {
+      const id = ALTRE.map((x) => `'${x}'`).join(", ");
+      await senzaControlli(`delete from proprieta where casa_id in (${id}); delete from casa where id in (${id})`);
+    }
   });
 
   // Sessione 3c: «Crea l'account», «Dove si paga» e l'adesione da inquilino li segna solo l'operatore della sua agenzia.
