@@ -158,37 +158,32 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 3, sessione 3d «Fine del pezzo»
+## Costruzione: revisione del pezzo 4 «Benvenuto, tessera e casa a inizio mese»
 
-**Prossima sessione.** Il 21/12/2026 sono fatte la **3a** («Al banco» e l'incarico, [#141](https://github.com/av3rgfx/EEcard3/pull/141)), la **3b** (adesione, informativa e attivazione, [#143](https://github.com/av3rgfx/EEcard3/pull/143)), unite, e la **3c**: «Crea l'account» al banco con «Adesione attiva» per chi aveva firmato prima, «Account creato» nel quaderno, e l'inquilino al banco con «Dove si paga», informativa, adesione gratuita se la vuole e account. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3c». La proposta della 3c, [#144](https://github.com/av3rgfx/EEcard3/pull/144), non entrava da sola, perché tocca l'accesso già finito: è **unita il 21/12/2026**, su richiesta dell'utente, con i controlli verdi. La 3d fa i **controlli di fine pezzo** e il **resoconto** del pezzo 3 ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5); poi, finito il pezzo 3, la revisione del pezzo 4 «Benvenuto, tessera e casa a inizio mese».
+**Prossima sessione.** Il 21/12/2026 è fatta la **3d, fine del pezzo 3** «In agenzia con la proprietaria»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 4 parte dal ramo principale con la 3d dentro.
 
 **A cura dell'utente:**
+- leggere il resoconto e unire la proposta della 3d, o chiedere una correzione, prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
-- quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
+- quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md), per esempio se un comproprietario coperto dall'adesione di un altro firma la sua per avere l'account, e se alzare un tetto di velocità (oggi nessuno è alzato); cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10).
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 3 «In agenzia con la proprietaria», sessione 3d: controlli di fine pezzo e resoconto ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5).
+Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese» (tappe 3 e 4): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 3, il ticket `.scratch/costruzione-percorso-1/issues/04-quando-un-pezzo-e-finito.md` (lista di fine pezzo e resoconto) e `.scratch/costruzione-percorso-1/issues/09-prova-con-sub-agenti.md` (prova piccola con i clienti simulati), in docs/storie-di-prova.md le **storie 1 e 2** del pezzo 3 e le prove automatiche normali. In ARCHITECTURE.md gli «Esiti» delle sessioni 3a, 3b e 3c; in DESIGN.md «Al banco» e i testi dell'agente della 3a, della 3b e della 3c. Per come si è fatta l'ultima volta, il punto di ripresa di STATUS.md «fine del pezzo 2-bis, sessione 2-bis d» (21/12/2026). Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 3») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 3 e 4. In PRODUCT.md leggi la specifica del percorso 1 per tessera, accesso, messaggi e scadenze (§10.2 «Accesso» e «Tessera», §10.4, §10.5, §10.7), poi §5.6 e le righe di §12 sulla tessera fisica nel pilota. In DESIGN.md solo le parti su benvenuto, scheda «Tessera», casa in cima, più case e due ruoli, profilo e ricerca dei clienti; in ARCHITECTURE.md «Misure del pilota», «Lavori a orario» e i [vincoli del percorso 3](ARCHITECTURE.md#cosa-chiede-il-percorso-3-alle-fondamenta-2122026-decisione-dellutente), voce 5 (lavoro notturno). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 3c sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- Controlli di fine pezzo, sulle pagine del pezzo 3 («Al banco» con «Da chiudere» del proprietario, della società e dell'inquilino; i fogli dell'incarico, dell'adesione da proprietario e da inquilino e di «Dove si paga»; «Crea l'account»; la scheda della casa con incarico e adesione; la coda con le attivazioni da completare e «Registrato oggi»; la pagina della società con l'adesione):
-  - le storie 1 e 2 in automatico nel browser, con le schermate per il resoconto;
-  - `sentry-security-review` dove il pezzo tocca accesso e permessi, sul pezzo intero: l'attivazione e chi vede una casa, «Crea l'account» e «Adesione attiva», le firme per una società (già riviste in 3b e 3c: guarda ciò che è cambiato dopo e l'insieme);
-  - browser a 360, 390, 768 e 1440 px, con testo al 200%, solo tastiera, scuro e movimento ridotto, anche per i fogli stampati;
-  - dati limite con `break-ui` (indirizzi e ragioni sociali lunghi, molti proprietari e firmatari, una delega, un inquilino con più affitti, email lunghe in «Crea l'account»), in una copia del database;
-  - memoria con tetto 256 e 512 MB;
-  - tetti di richieste e tempi delle pagine nuove sui dati grandi (la pagina della persona e la coda sono vicine al loro limite: dimmi se cambia qualcosa, alzare un tetto aspetta me);
-  - righe nuove della tabella di §10.7 nella prova delle sette persone (incarico, adesione, informativa, «Dove si paga», account): controlla che coprano tutte le colonne;
-  - **prova piccola con i clienti simulati**, sub-agenti che vedono solo lo schermo (per esempio Sara al computer con la tastiera che fa le storie 1 e 2, Marta al telefono che entra dopo l'attivazione, Chiara che entra dopo il suo «Crea l'account»), senza dire loro dove sono le cose che devono trovare da sole;
-  - i difetti trovati si correggono con una prova vista rossa; i punti aperti della 3c (STATUS.md, «Punti aperti») si correggono o vanno in «ciò che resta fuori», con chi li decide.
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano.
-- **Resoconto di fine pezzo** in chat e in STATUS.md: le storie con le schermate, la lista di fine pezzo con gli esiti, ciò che resta fuori (con chi lo decide o in quale pezzo arriva), i testi dell'agente ancora in attesa. È l'ultima proposta del pezzo: **non attivare l'unione automatica**, la unisco io dopo il resoconto.
+- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Marta che entra la prima volta dopo l'attivazione di Via del Pratello 12 e vede il benvenuto e la sua tessera, o Chiara che entra prima del 1° febbraio.
+- Da riprendere nella revisione, dalla prova con i clienti simulati del pezzo 3 (STATUS.md, «Ciò che resta fuori dal pezzo 3»), perché il pezzo 4 rifà le pagine dei clienti:
+  - **Chiara riceve «Adesione attiva» con l'indirizzo, ma prima del 1° febbraio «Cosa vedi» dice «Oggi nessuna casa è legata a te in Connetto».** Il testo è quello approvato nella storia; decidi se dire anche da quando la vedrà;
+  - la pagina provvisoria che resta: «La pagina della tua casa arriverà qui presto», l'inquilino che non compare nella casa del proprietario, «Proprietà dal …» con il giorno dell'inserimento, «Il tuo» e «Sì» poco chiari, le sigle APE, POD e PDR, «chiama ƎE» senza numero, «Le tue case» per le case di una società;
+  - chi non rappresenta più una società vede sparire la casa senza una parola (dal pezzo 2-bis).
+- Da preparare per il pezzo 4: le **misure del pilota** con la cancellazione del giorno 10 e il **lavoro notturno** senza doppioni, che poi deve accogliere i compiti del percorso 3 (vincoli, voce 5).
+- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Se il pezzo tocca il guardiano o l'accesso, quella sessione ha `sentry-security-review`.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la revisione del pezzo 4 «Benvenuto, tessera e casa a inizio mese»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

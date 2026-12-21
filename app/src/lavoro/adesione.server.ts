@@ -26,7 +26,7 @@ const vincoloDi = (e: unknown): string | undefined => {
 // proprietaria, come suo rappresentante di oggi. Il giorno è oggi. Un'adesione per persona, o per società, e per ruolo:
 // vale anche per le altre case, e tre «Firmata» insieme ne scrivono una (indici unici). Se con lei la casa ha tutto,
 // si attiva nella stessa transazione (scelta E). Dopo, «Adesione attiva» a chi ha l'account (scelta I).
-export type Avviso = "email" | "sms" | "senza-account" | "non-partito";
+export type Avviso = "email" | "sms" | "senza-account" | "non-partito" | "accesso-fermo";
 export type EsitoDellAdesione =
   | { esito: "firmata"; attivata: boolean; avviso: Avviso }
   | { esito: "gia-firmata" }
@@ -127,10 +127,14 @@ export function avvisoDellAdesione(a: { casa: string; agenzia: string; mese: str
 }
 
 export async function avvisaDellAdesione(db: Database, personaId: string, testo: { oggetto: string; email: string; sms: string }): Promise<Avviso> {
-  const { rows } = await db.execute<{ email: string | null; cellulare: string | null }>(sql`
-    select case when email_verificata then email end as email, case when cellulare_verificato then cellulare end as cellulare
+  const { rows } = await db.execute<{ email: string | null; cellulare: string | null; fermo: boolean }>(sql`
+    select case when email_verificata then email end as email, case when cellulare_verificato then cellulare end as cellulare,
+      fermato_il is not null as fermo
     from account where persona_id = ${personaId} and tipo = 'cliente'`);
   const account = rows[0];
+  // Con l'accesso fermato (per esempio un telefono rubato) l'indirizzo della casa non parte verso quel recapito (fine
+  // del pezzo 3, revisione di sicurezza): la conferma lo dice all'operatore.
+  if (account?.fermo) return "accesso-fermo";
   const email = account?.email ? emailVera(account.email) : null;
   const cellulare = account?.cellulare ?? null;
   if (!email && !cellulare) return "senza-account";

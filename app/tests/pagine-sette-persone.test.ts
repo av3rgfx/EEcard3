@@ -64,6 +64,17 @@ const CHI = [
   "senza rapporti",
 ] as const;
 type Chi = (typeof CHI)[number];
+// Le colonne che i moduli del pezzo 3 non nominano una per una (fine del pezzo 3): ogni altro cliente, anche delle
+// società, prova a mandare lo stesso modulo e trova la pagina d'entrata del lavoro.
+const ALTRI_CLIENTI: readonly Chi[] = [
+  "coproprietario",
+  "coinquilino",
+  "ex inquilino",
+  "proprietario di un'altra casa",
+  "ex rappresentante",
+  "rappresentante della società ex inquilina",
+  "senza rapporti",
+];
 const DI_LAVORO: readonly Chi[] = ["operatore", "operatrice di un'altra agenzia"];
 const DELLE_SOCIETA = (chi: Chi): chi is Chi & ChiDellaSocieta => PERSONE_DELLE_SOCIETA.some((p) => p.tipo === chi);
 const emailDi = (chi: Chi) => (DELLE_SOCIETA(chi) ? PERSONE_DELLE_SOCIETA.find((p) => p.tipo === chi)?.email : persona(chi as Tipo).email) ?? "";
@@ -554,11 +565,12 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
            || '/' || (select count(*) from firma_dell_incarico) || '/' || (select count(*) from fatto) as r`,
       )
     ).rows[0]?.r;
-  test.each([
+  test.each<[string, Chi, string, string, Esito]>([
     ["Marta, che firma per sé", "proprietario" as const, MARTA, "", "entra al lavoro" as const],
     ["Andrea, che firma per la Glicini", "rappresentante di oggi" as const, PERSONE_DELLE_SOCIETA[0]?.id ?? "", ID_SOCIETA, "entra al lavoro" as const],
     ["nessuno", "nessuno" as const, MARTA, "", "entra al lavoro" as const],
     ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, MARTA, "", "non trovata" as const],
+    ...ALTRI_CLIENTI.map((c): [string, Chi, string, string, Esito] => [c, c, MARTA, "", EL]),
   ])("%s non salva e non firma l'incarico di Via del Pratello 12", async (_chi, chi, chiFirma, societa, atteso) => {
     const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della pagina della persona");
@@ -597,11 +609,12 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
            || '/' || (select count(*) from casa where attiva_dal is not null) as r`,
       )
     ).rows[0]?.r;
-  test.each([
+  test.each<[string, Chi, string, string, Esito]>([
     ["Marta, che firma per sé", "proprietario" as const, MARTA, "", "entra al lavoro" as const],
     ["Andrea, che firma per la Glicini", "rappresentante di oggi" as const, ID_ANDREA, ID_SOCIETA, "entra al lavoro" as const],
     ["nessuno", "nessuno" as const, MARTA, "", "entra al lavoro" as const],
     ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, ID_ANDREA, ID_SOCIETA, "non trovata" as const],
+    ...ALTRI_CLIENTI.map((c): [string, Chi, string, string, Esito] => [c, c, MARTA, "", EL]),
   ])("%s non segna l'adesione e l'informativa", async (_chi, chi, chiFirma, societa, atteso) => {
     const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della pagina della persona");
@@ -641,12 +654,13 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
            || '/' || (select count(*) from adesione) || '/' || (select count(*) from fatto) as r`,
       )
     ).rows[0]?.r;
-  test.each([
+  test.each<[string, Chi, string, Esito]>([
     ["Luca, che è in affitto", "inquilino" as const, LUCA, "entra al lavoro" as const],
     ["Marta, per chi non ha l'account", "proprietario" as const, ID_SENZA_ACCOUNT, "entra al lavoro" as const],
     ["nessuno", "nessuno" as const, LUCA, "entra al lavoro" as const],
     ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, LUCA, "non trovata" as const],
     ["l'operatrice di un'altra agenzia, per chi non ha l'account", "operatrice di un'altra agenzia" as const, ID_SENZA_ACCOUNT, "non trovata" as const],
+    ...ALTRI_CLIENTI.map((c): [string, Chi, string, Esito] => [c, c, LUCA, EL]),
   ])("%s non crea account e non segna niente dell'inquilino", async (_chi, chi, perChi, atteso) => {
     const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della pagina della persona");

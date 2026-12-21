@@ -14,10 +14,21 @@ export const campoDiTesto =
 // interrompere.
 export function Riquadro({ id, testo, annuncio = "alert" }: { id: string; testo: string; annuncio?: "alert" | "status" }) {
   return (
-    <p id={id} role={annuncio} className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra">
+    <p id={id} role={annuncio} tabIndex={-1} data-fuoco-errore="" className="rounded-interno bg-ambra-fondo px-4 py-3 text-secondario text-ambra outline-offset-2 wrap-anywhere">
       {testo}
     </p>
   );
+}
+
+// Dopo un invio con un errore il fuoco va al primo riquadro dell'errore o al primo campo segnato del modulo, nell'ordine
+// della pagina: il riepilogo in cima a un modulo con più dati, il campo in un modulo con un campo solo (fine del pezzo 3:
+// il pulsante spento durante l'invio perdeva il fuoco, e con la tastiera si ripartiva dalla cima della pagina).
+export function useFuocoSullErrore(risposta: unknown) {
+  const modulo = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (risposta) modulo.current?.querySelector<HTMLElement>("[data-fuoco-errore], input[aria-invalid='true']")?.focus();
+  }, [risposta]);
+  return modulo;
 }
 
 // In cima a un modulo con più campi, dopo un invio con errori: quanti campi correggere. Il fuoco ci va a ogni invio
@@ -145,7 +156,7 @@ export function Conferma({ testo }: { testo: string }) {
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-verde stroke-[2.2]">
         <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span>{testo}</span>
+      <span className="min-w-0 wrap-anywhere">{testo}</span>
     </p>
   );
 }

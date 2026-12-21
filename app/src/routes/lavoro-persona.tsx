@@ -28,6 +28,7 @@ import {
   PulsanteConPerche,
   Riquadro,
   secondarioNelFoglio,
+  useFuocoSullErrore,
 } from "../componenti.tsx";
 import { cosaVedeLaPersona, frasiDiCosaVede } from "../guardiano/cosa-vede.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
@@ -57,6 +58,10 @@ import type { Route } from "./+types/lavoro-persona";
 // cellulare si aprono con l'indirizzo (?foglio=…), così «Indietro» e il ricaricamento li ritrovano. Aprire la pagina la
 // mette fra gli «Aperti di recente» di chi la apre. Le regole sono in src/accesso/banco.server.ts e in
 // src/lavoro/persone.server.ts: qui solo la forma.
+
+// «ad Andrea», «a Chiara» (fine del pezzo 3, Sara simulata): la «d» solo davanti alla stessa vocale.
+const preposizioneA = (nome: string) => (/^a/i.test(nome) ? "ad" : "a");
+
 export function meta({ loaderData: caricato }: Route.MetaArgs) {
   return [
     {
@@ -191,7 +196,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const chi = casaDelFatto.perLaSocieta ? `${scheda.nome} ${scheda.cognome} per ${casaDelFatto.perLaSocieta.ragioneSociale}` : `${scheda.nome} ${scheda.cognome}`;
     // «… per Glicini Immobiliare S.r.l.» finisce già con il punto.
     conferma = `${fatto === "gia-firmato" ? "Era già segnato: firmato" : "Firmato"} da ${chi}${chi.endsWith(".") ? "" : "."}${
-      attiva || (mancano.length > 0 ? ` Per l'incarico manca la firma di ${inElenco(mancano)}.` : " L'incarico è firmato da tutti.")
+      attiva ||
+      (mancano.length > 0
+        ? ` Per l'incarico manca la firma di ${inElenco(mancano)}.`
+        : ` L'incarico è firmato da tutti. Per attivare la casa ${cosaMancaPerAttivare(casaDelFatto.stato.firmatari)}.`)
     }`;
   }
   // «Adesione attiva» (scelta I): partita al recapito verificato, oppure con l'account (sessione 3c).
@@ -200,6 +208,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     sms: " È partito l'SMS «Adesione attiva».",
     "non-partito": " Il messaggio «Adesione attiva» non è partito: diglielo tu.",
     "senza-account": " Il messaggio «Adesione attiva» partirà con l'account.",
+    "accesso-fermo": " Il messaggio «Adesione attiva» non parte: l'accesso è fermo.",
   };
   const avvisoDellAdesione = (chiave: string | null) =>
     chiave && Object.hasOwn(avvisiDellAdesione, chiave) ? avvisiDellAdesione[chiave as Avviso] : "";
@@ -1132,10 +1141,11 @@ function FoglioCambia({
   const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
   const passo = pagina.passoDelCambio;
   const testoErrore = errore ? testoDellErrore(errore, canale, pagina.nome) : null;
+  const modulo = useFuocoSullErrore(errore);
   return (
     <Foglio id="cambia" titolo={numero ? `Cambia il numero di ${nomeIntero}` : `Cambia l'email di ${nomeIntero}`} chiudi={chiudi}>
       {!passo ? (
-        <Form method="post" className="flex flex-col gap-4">
+        <Form ref={modulo} method="post" className="flex flex-col gap-4">
           <input type="hidden" name="intento" value="manda-codice" />
           <input type="hidden" name="canale" value={canale} />
           {pagina.riapre && <input type="hidden" name="riapre" value="1" />}
@@ -1190,11 +1200,11 @@ function FoglioCambia({
           </div>
         </Form>
       ) : (
-        <Form method="post" className="flex flex-col gap-4">
+        <Form ref={modulo} method="post" className="flex flex-col gap-4">
           <input type="hidden" name="intento" value="conferma-codice" />
           <input type="hidden" name="canale" value={canale} />
           <p className="text-base">
-            Il codice è partito verso <strong className="font-forte break-all">{passo.verso}</strong>. Chiedi a {pagina.nome} di
+            Il codice è partito verso <strong className="font-forte break-all">{passo.verso}</strong>. Chiedi {preposizioneA(pagina.nome)} {pagina.nome} di
             leggertelo: vale 10 minuti.
           </p>
           <label className="flex flex-col gap-2">
@@ -1240,10 +1250,11 @@ function FoglioAccount({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<
   const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
   const passo = pagina.passoDellAccount;
   const testoErrore = errore ? testoDellErrore(errore, null, pagina.nome) : null;
+  const modulo = useFuocoSullErrore(errore);
   return (
     <Foglio id="account" titolo={`Crea l'account di ${nomeIntero}`} chiudi={chiudi}>
       {!passo ? (
-        <Form method="post" className="flex flex-col gap-4">
+        <Form ref={modulo} method="post" className="flex flex-col gap-4">
           <input type="hidden" name="intento" value="account-codice" />
           <p className="text-base">
             Il codice parte all&apos;email o al cellulare che scrivi: {pagina.nome} te lo legge e tu lo scrivi qui. L&apos;account nasce
@@ -1289,10 +1300,10 @@ function FoglioAccount({ pagina, errore, chiudi, occupato }: ProprietaDelFoglio<
           </div>
         </Form>
       ) : (
-        <Form method="post" className="flex flex-col gap-4">
+        <Form ref={modulo} method="post" className="flex flex-col gap-4">
           <input type="hidden" name="intento" value="account-crea" />
           <p className="text-base">
-            Il codice è partito verso <strong className="font-forte break-all">{passo.verso}</strong>. Chiedi a {pagina.nome} di
+            Il codice è partito verso <strong className="font-forte break-all">{passo.verso}</strong>. Chiedi {preposizioneA(pagina.nome)} {pagina.nome} di
             leggertelo: vale 10 minuti.
           </p>
           <label className="flex flex-col gap-2">

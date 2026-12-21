@@ -453,6 +453,26 @@ describe("«Adesione attiva» al finto servizio (scelta I; PRODUCT.md §10.5)", 
     // Chiara non ha l'account: nessun messaggio per lei.
     expect(messaggiFinti().filter((m) => m.tipo === "adesione-attiva")).toHaveLength(2);
   });
+
+  // Fine del pezzo 3 (revisione di sicurezza sul pezzo intero): con l'accesso fermato, per esempio per un telefono
+  // rubato, «Adesione attiva» non parte: l'indirizzo della casa arriverebbe a chi ha il telefono. La conferma lo dice.
+  test("con l'accesso fermato non parte niente, e la conferma lo dice", async () => {
+    const ID_RITA = "00000000-0000-4000-8000-000000000726";
+    const ID_CASTIGLIONE_9 = "00000000-0000-4000-8000-000000000715";
+    await prova.pool.query(
+      `insert into casa (id, agenzia_id, via, civico, comune) values ($1, $3, 'Via Castiglione', '9', 'Bologna');
+       insert into persona (id, agenzia_id, nome, cognome) values ($2, $3, 'Rita', 'Fermi');
+       insert into account (tipo, persona_id, email, email_verificata, cellulare, cellulare_verificato, fermato_il)
+         values ('cliente', $2, 'rita.fermi@esempio.it', true, '+393475550198', true, now());
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, '2027-01-18', 'cedolare');`.replace(
+        /\$(\d)/g,
+        (_, n: string) => `'${[ID_CASTIGLIONE_9, ID_RITA, ID_AGENZIA][Number(n) - 1] ?? ""}'`,
+      ),
+    );
+    const prima = messaggiFinti().length;
+    expect(await aderisce(ID_CASTIGLIONE_9, ID_RITA)).toEqual({ esito: "firmata", attivata: false, avviso: "accesso-fermo" });
+    expect(messaggiFinti()).toHaveLength(prima);
+  });
 });
 
 describe("mai fuori dall'agenzia", () => {

@@ -1,5 +1,5 @@
 import { isRouteErrorResponse, Link, useLoaderData } from "react-router";
-import { casaDaVicino, cliente, nonTrovata } from "../guardiano/guardiano.server.ts";
+import { casaDaVicino, cliente, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { giorno, rapporto, risposta } from "../guardiano/parole.ts";
 import { Risposte } from "../componenti.tsx";
 import type { Route } from "./+types/cosa-vedi-casa";
@@ -18,13 +18,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const casa = await casaDaVicino(accesso.db, chi, params.casa);
   if (!casa) nonTrovata();
   const righe = (rr: typeof casa.dellaCasa) => rr.map((r) => ({ voce: r.voce, titolo: r.titolo, risposta: risposta(r.permesso) }));
+  // Un affitto che comincia dopo oggi non è «in corso» (fine del pezzo 3, Marta simulata).
+  const oggi = oggiARoma();
+  const stato = (dal: string | null) => (dal && dal > oggi ? "non ancora cominciato" : "in corso");
   return {
     indirizzo: casa.indirizzo,
     rapporti: casa.rapporti.map(rapporto),
     dellaCasa: righe(casa.dellaCasa),
     locazioni: casa.locazioni.map((l) => ({
       id: l.id,
-      titolo: l.al ? `Affitto dal ${giorno(l.dal)} al ${giorno(l.al)}` : `Affitto dal ${giorno(l.dal)}, in corso`,
+      titolo: l.al ? `Affitto dal ${giorno(l.dal)} al ${giorno(l.al)}` : `Affitto dal ${giorno(l.dal)}, ${stato(l.dal)}`,
       righe: righe(l.risposte),
     })),
   };

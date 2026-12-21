@@ -38,7 +38,7 @@ import {
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../lavoro/icone.tsx";
 import { euro } from "../lavoro/importi.ts";
-import { adesioneDellaProprieta, inElenco, nomeDelFirmatario } from "../lavoro/incarico.ts";
+import { adesioneDellaProprieta, datiInParole, inElenco, nomeDelFirmatario } from "../lavoro/incarico.ts";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco, type SocietaInElenco } from "../lavoro/persone.server.ts";
 import { ALTRE_SOCIETA, conteggioDeiGruppi, daCercare } from "../lavoro/ricerca.ts";
 import { idDellaParte, LUNGHEZZA_DELLA_RAGIONE_SOCIALE, nomeDellaParte, type ParteDellaCasa } from "../lavoro/parti.ts";
@@ -459,12 +459,26 @@ export default function Casa() {
             <Dato etichetta="Importo">{l?.deposito == null ? <DaInserire /> : l.deposito === 0 ? "Nessun deposito" : euro(l.deposito)}</Dato>
             {(l?.deposito ?? 0) > 0 && <Dato etichetta="Presso">{l?.depositoPresso ? PRESSO[l.depositoPresso] : <DaInserire />}</Dato>}
           </Gruppo>
-          <div className="flex flex-col gap-1 rounded-interno bg-tenue px-4 py-3">
-            <p className="text-base font-forte">Dall&apos;incarico</p>
-            <p className="text-secondario text-testo-secondario">
-              Data, termine di consegna del canone, pagamenti parziali, compenso, dove paga l&apos;inquilino e a chi si consegna il canone si
-              scrivono alla firma dell&apos;incarico, al banco.
+          {/* Dalla prima firma i dati dell'incarico non cambiano più: la scheda li mostra (fine del pezzo 3, Sara simulata). */}
+          <div role="group" aria-labelledby="dall-incarico" className="flex flex-col gap-1 rounded-interno bg-tenue px-4 py-3">
+            <p id="dall-incarico" className="text-base font-forte">
+              Dall&apos;incarico
             </p>
+            {scheda.incarico.bloccato ? (
+              <dl className="flex flex-col">
+                {datiInParole(scheda.incarico.dati, scheda.incarico.firmatari).map((r) => (
+                  <div key={r.etichetta} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
+                    <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
+                    <dd className="text-base wrap-anywhere">{r.valore}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-secondario text-testo-secondario">
+                Data, termine di consegna del canone, pagamenti parziali, compenso, dove paga l&apos;inquilino e a chi si consegna il canone si
+                scrivono alla firma dell&apos;incarico, al banco.
+              </p>
+            )}
           </div>
         </section>
       </div>

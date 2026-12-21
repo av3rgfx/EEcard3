@@ -63,7 +63,7 @@ export default function FoglioDoveSiPaga() {
     return (
       <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-4 px-6 py-10">
         <p className="text-occhiello uppercase tracking-wide text-rame">ƎE · spazio di lavoro</p>
-        <h1 className="text-titolo">«Dove si paga» non si stampa</h1>
+        <h1 className="text-titolo wrap-anywhere">«Dove si paga» non si stampa</h1>
         <p className="text-base">{pagina.perche}</p>
         <Link to={`/lavoro/persone/${pagina.personaId}`} className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
           Torna alla persona
@@ -97,7 +97,7 @@ export default function FoglioDoveSiPaga() {
         {pagina.indirizzoDellAgenzia && <p className="text-secondario">{pagina.indirizzoDellAgenzia}</p>}
       </header>
 
-      <h1 className="text-titolo">Dove si paga</h1>
+      <h1 className="text-titolo wrap-anywhere">Dove si paga</h1>
 
       <section aria-labelledby="dati" className="flex flex-col gap-2">
         <h2 id="dati" className="text-sezione">
@@ -113,7 +113,10 @@ export default function FoglioDoveSiPaga() {
           {pagina.bonifico && (
             <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-linea-leggera py-2">
               <dt className="text-base">Conto (IBAN), scritto a mano</dt>
-              <dd aria-label="da scrivere a mano" className="min-w-[60%] flex-1 border-b border-testo pb-1" />
+              <dd className="min-w-[60%] flex-1 border-b border-testo pb-1">
+                {/* Una riga vuota: «aria-label» su un dd non vale (axe, fine del pezzo 3), il testo nascosto sì. */}
+                <span className="sr-only">da scrivere a mano</span>
+              </dd>
             </div>
           )}
         </dl>

@@ -39,6 +39,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         // Senza la forma scelta, un testo senza genere (scelta Q).
         ruolo: foglio.forma === "femminile" ? "Inquilina" : foglio.forma === "maschile" ? "Inquilino" : "In affitto",
         case: foglio.case,
+        // Anche un affitto che comincia dopo oggi (fine del pezzo 3, punto aperto della 3c): non «la casa di oggi».
+        etichettaDelleCase: foglio.case.length === 1 ? "La casa in affitto" : "Le case in affitto",
         prezzo: "gratuita",
         firmataIl: foglio.firmataIl ? giorno(foglio.firmataIl) : null,
       },
@@ -69,6 +71,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       // La società è «la proprietà»; per una persona la forma scelta, altrimenti un testo senza genere (scelta Q).
       ruolo: foglio.forma === "femminile" ? "Proprietaria" : foglio.forma === "maschile" ? "Proprietario" : "Proprietà",
       case: foglio.case,
+      etichettaDelleCase: foglio.case.length === 1 ? "La casa di oggi" : "Le case di oggi",
       prezzo: "da definire",
       firmataIl: foglio.firmataIl ? giorno(foglio.firmataIl) : null,
     },
@@ -82,7 +85,7 @@ export default function FoglioDellAdesione() {
     return (
       <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-4 px-6 py-10">
         <p className="text-occhiello uppercase tracking-wide text-rame">ƎE · spazio di lavoro</p>
-        <h1 className="text-titolo">L&apos;adesione non si stampa</h1>
+        <h1 className="text-titolo wrap-anywhere">L&apos;adesione non si stampa</h1>
         <p className="text-base">{pagina.perche}</p>
         <Link to={`/lavoro/persone/${pagina.personaId}`} className="min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4">
           Torna alla persona
@@ -92,7 +95,7 @@ export default function FoglioDellAdesione() {
   const righe = [
     { etichetta: "Aderisce", valore: pagina.intestata },
     { etichetta: "Ruolo", valore: pagina.ruolo },
-    { etichetta: pagina.case.length === 1 ? "La casa di oggi" : "Le case di oggi", valore: pagina.case.join("; ") },
+    { etichetta: pagina.etichettaDelleCase, valore: pagina.case.join("; ") },
     { etichetta: "Prezzo", valore: pagina.prezzo },
     { etichetta: "Periodo", valore: "da definire" },
   ];
@@ -117,7 +120,7 @@ export default function FoglioDellAdesione() {
         <p className="text-secondario">Foglio separato dall&apos;incarico di gestione</p>
       </header>
 
-      <h1 className="text-titolo">Condizioni dell&apos;adesione</h1>
+      <h1 className="text-titolo wrap-anywhere">Condizioni dell&apos;adesione</h1>
 
       <section aria-labelledby="dati" className="flex flex-col gap-2">
         <h2 id="dati" className="text-sezione">

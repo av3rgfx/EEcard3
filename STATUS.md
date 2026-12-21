@@ -1,5 +1,105 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 3, sessione 3d)
+Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** pezzo 3, **controlli fatti**; la proposta è l'ultima del pezzo e **aspetta l'utente**, senza unione automatica (sotto, «Proposta»). Dopo, la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
+
+*Ambiente:* la 3c ([#144](https://github.com/av3rgfx/EEcard3/pull/144)) è nel ramo principale, punto di partenza del ramo della sessione: nessuna unione da fare. Librerie di `app/` presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte, con i dati grandi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la sessione è di lunedì 21/12, prima del 28/12: il controllo non era dovuto. Alle 18:31 UTC aperta c'era solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, nessuna proposta di Dependabot: da guardare nella prima sessione dopo lunedì 28/12.
+
+### Resoconto di fine pezzo
+**Le storie** (docs/storie-di-prova.md, pezzo 3), **in automatico nel browser, tutte e due verdi** (5 prove nei due file). Le 30 schermate dei passi sono nel resoconto in chat del 21/12, in due fogli riassuntivi. Nel repository non ci sono immagini: si rifanno con `CONNETTO_SCHERMATE=<cartella> npx playwright test e2e/pezzo-3-storia-*`.
+- *Storia 1, «Marta e Paolo firmano l'incarico di Via del Pratello 12, e Chiara passa dopo»* (20 schermate):
+  - la scheda della casa con «manca l'incarico di gestione» e «Apri «Al banco» di Marta Ferri»;
+  - «Da chiudere» con «Adesso: 1. Incarico di gestione» e l'adesione già spuntata;
+  - «Stampa l'incarico» spento che dice perché;
+  - il foglio con le due righe di firma, «Firmato da Marta Ferri», la scheda con «manca la firma di Paolo Gentile» e i dati firmati in «Dall'incarico», la coda;
+  - Marta che non vede ancora la casa;
+  - «Al banco» di Paolo, «Via del Pratello 12 è attiva», la coda con «Registrato oggi»;
+  - Marta e Paolo che vedono la casa, con «Affitto dal 1 febbraio 2027, non ancora cominciato»;
+  - «Al banco» di Chiara, «Dove si paga» e il foglio dell'adesione gratuita con «La casa in affitto»;
+  - «Crea l'account», «Account creato», la coda, Chiara che vede la casa dal suo primo giorno.
+- *Storia 2, «Andrea Conti firma per la Glicini Immobiliare»* (10 schermate):
+  - la scheda e «Da chiudere» per la Glicini;
+  - il foglio dell'incarico intestato alla società e la firma di Andrea, con «Per attivare la casa manca l'adesione della proprietà.»;
+  - il foglio dell'adesione della società e «Via dei Glicini 8 è attiva»;
+  - il codice sbagliato e «Account creato»;
+  - Andrea che vede la casa «per Glicini Immobiliare S.r.l.»;
+  - la pagina della Glicini con «Adesione: attiva dal … · firmata da Andrea Conti».
+
+**Lista di fine pezzo, con gli esiti** (sessione cloud, ambiente «EECard3», solo dati inventati):
+- **Controlli completi verdi:** tipi, regole di scrittura, **743 prove** su PostgreSQL 17, costruzione, **25 controlli di velocità su 25** sui dati grandi e **66 prove nel browser** con axe. Rifatti per intero dopo l'ultima correzione.
+- **`sentry-security-review`** sul pezzo intero (dal ramo principale prima della 3a), con un sub-agente in sola lettura: l'attivazione e chi vede una casa, «Crea l'account» e «Adesione attiva», le firme per una società. **Nessuna vulnerabilità ad alta confidenza.** Corretto con una prova vista rossa il punto aperto della 3c: **«Adesione attiva» a un account fermato** (per esempio dopo un telefono rubato) mandava l'indirizzo della casa a quel recapito. Ora non parte niente e la conferma al banco lo dice.
+- **Browser e dati limite** (`break-ui`, in una copia del database poi cancellata): 48 pagine e stati del pezzo 3 a 360, 390, 768 e 1440 px, in chiaro e in scuro, con il movimento ridotto, axe e testo al 200%: **480 casi**; poi la tastiera su 11 pagine, 25 invii di moduli e 18 fogli stampati. I dati: un indirizzo di 103 caratteri con 7 proprietari (una società di 120 lettere senza spazi), un'inquilina con 3 affitti, una firma per delega, email di 95 e 70 caratteri. **Sette difetti, tutti corretti** con una prova vista rossa (`e2e/fine-del-pezzo-3.spec.ts`, 7 prove):
+  - pulsanti di «Al banco» con una ragione sociale senza spazi: la pagina larga 1.064 px a 360 (medio);
+  - dopo un invio con un errore il fuoco finiva sul corpo della pagina, nei moduli di «Al banco» e in «Crea l'account» (medio): ora va sul riquadro dell'errore o sul campo sbagliato;
+  - conferme e riquadri con un'email lunga senza punti uscivano dallo schermo (medio);
+  - nel foglio «Dove si paga» con il bonifico, un errore di axe (medio, serio);
+  - **sotto gli 860 px il comando con il fuoco finiva sotto la barra in basso o sotto la ricerca in cima** (medio; c'era dal pezzo 2, nel telaio di tutte le pagine): ora la pagina scorre lasciando lo spazio delle barre;
+  - titoli dei fogli al 200% a 360 px (basso);
+  - il foglio dell'incarico con sette firmatari lasciava una pagina quasi vuota (basso).
+
+  Dopo le correzioni il giro è rifatto sulla costruzione nuova: **230 casi**, tutti puliti.
+- **Memoria** (costruzione di produzione, contenitore Docker senza swap, copia dei dati grandi; non Scalingo): con il tetto **256 MB**, circa 55 MB a riposo e **picco 92 MB**, con 6 operatori e 18 clienti che aprono insieme 3.360 pagine, fra cui «Da chiudere», i fogli, «Crea l'account» e la coda. Nessun errore. Con il tetto **512 MB**, picco 99 MB.
+- **Velocità** sui dati grandi: le pagine del pezzo dentro i loro tetti, **nessun tetto cambiato**, nessuna richiesta in più. **Non cambia niente rispetto alla 3c:** a macchina ferma la **pagina della persona** sta a 23–30 ms (limite 33) e la **coda** a 19–23 ms (limite 30). Un giro con la coda a 36 ms è venuto mentre la prova del browser usava la stessa macchina, con il codice della coda uguale al ramo principale: rumore. Restano vicine al limite; alzare un tetto decide l'utente.
+- **Tabella di §10.7:** le righe di incarico, adesione, informativa, «Dove si paga» e account coprono le 13 colonne. In più i tre moduli del pezzo ora si mandano anche dalle sette colonne di clienti, società comprese: **21 righe nuove**, verdi al primo giro.
+- **Prova piccola con i clienti simulati** (sub-agenti che vedono solo lo schermo, senza sapere dove sono le cose). **Superata: nessun «blocca» aperto**, nessuno vede cose non sue.
+  - **Sara**, al computer con la sola tastiera, fa da sola le storie 1 e 2: **obiettivo raggiunto** tutte e due le volte, in circa 70 e 45 comandi. Nessun doppione, niente di non suo. Dai suoi appunti sono venuti tre cambi, con prove viste rosse nelle storie: la scheda della casa ora mostra i dati firmati in «Dall'incarico»; la conferma della firma per una società dice che cosa manca per attivare la casa; «Chiedi ad Andrea».
+  - **Marta**, al telefono, entra dopo l'attivazione e trova Via del Pratello 12 in circa 9 tocchi, accanto a Via dei Tigli 14. **Corretto** «Affitto dal 1 febbraio 2027, in corso», con l'affitto che non era ancora cominciato: ora «non ancora cominciato». Ha segnato **«blocca»** che non trova chi abita la casa: avevo aggiunto io all'obiettivo «capire chi ci abita», che la storia non chiede (la storia: «vedono Via del Pratello 12, con il contratto e l'incarico», e c'è). È la pagina provvisoria dei clienti: va al **pezzo 4**, sotto.
+  - **Chiara**, al telefono, curiosa, entra dopo il suo «Crea l'account»: legge l'SMS, entra con il codice e non vede cose non sue. Ha provato più di 40 indirizzi di altre pagine, di altre case e dello spazio di lavoro: solo «Pagina non trovata», «Casa non trovata» o l'ingresso del lavoro. Il codice per un numero non suo dà la stessa frase; dopo 3 codici sbagliati il codice si ferma. **Quasi blocca:** l'SMS «Adesione attiva, per Via del Pratello 12» e poi «Oggi nessuna casa è legata a te» la farebbero telefonare. Il testo è quello della storia approvata: va alla revisione del pezzo 4, sotto.
+- **Punti aperti della 3c:** corretti «Adesione attiva» a un account fermato e l'etichetta del foglio dell'adesione da inquilino, ora «La casa in affitto». Gli altri sono sotto, in «Ciò che resta fuori».
+- **Revisione OCR:** modo delegato, 10 file dell'app, tutti rivisti, copertura 100%; le prove e i documenti esclusi da OCR li ho riletti io. **Nessun difetto critico o alto.** Due bassi, corretti: un commento staccato dalla funzione che descrive e gli 860 px scritti a mano in `tema.css`.
+
+*Cambi di comportamento:*
+- dopo un invio con un errore il fuoco va sul riquadro dell'errore o sul primo campo sbagliato, nei moduli di «Al banco», in «Crea l'account» e in «Cambia» (1.4d); non ancora in «Modifica», «Ferma» e «Riapri», che questo giro non ha controllato;
+- sotto gli 860 px, in tutte le pagine, il comando con il fuoco non finisce sotto le barre;
+- pulsanti, conferme, riquadri degli errori e titoli dei fogli vanno a capo anche dentro una parola lunga;
+- nel foglio dell'incarico stampato le righe di firma restano intere e il titolo non resta solo in fondo alla pagina;
+- «Adesione attiva» non parte a un account fermato, e la conferma lo dice;
+- la scheda della casa, dalla prima firma, mostra i dati firmati in «Dall'incarico»;
+- «Cosa vedi» dice «non ancora cominciato» per un affitto che comincia dopo oggi;
+- la firma per una società dice che cosa manca per attivare la casa; «Chiedi ad Andrea» con un nome che comincia per «A»;
+- nel foglio dell'adesione da inquilino «La casa in affitto».
+
+**Cambi nei controlli:** una prova nel browser nuova, `e2e/fine-del-pezzo-3.spec.ts`, con 7 prove e dati suoi; nelle storie 1 e 2 del pezzo 3 le verifiche nuove (scheda, «non ancora cominciato», «La casa in affitto», conferma per la società, «ad Andrea»); in `tests/adesione.test.ts` l'accesso fermo; in `tests/pagine-sette-persone.test.ts` 21 righe nuove.
+
+### Ciò che resta fuori dal pezzo 3 (chi lo decide, o in quale pezzo arriva)
+- **Dalla revisione del pezzo 4**, che rifà le pagine dei clienti:
+  - **Chiara riceve «Adesione attiva» con l'indirizzo, ma prima del 1° febbraio legge «Oggi nessuna casa è legata a te in Connetto».** Il testo è quello approvato nella storia: **decide l'utente** se dire anche da quando la vedrà (la mia raccomandazione: sì, «Via del Pratello 12 la vedrai dal 1° febbraio 2027»);
+  - la pagina provvisoria: «La pagina della tua casa arriverà qui presto» senza la casa; l'inquilina che non compare nella casa di Marta e Paolo, né l'altro proprietario; «Proprietà dal …» con il giorno dell'inserimento; «Il tuo», «Sì» e «Incarico di gestione: Sì» poco chiari e non apribili; le sigle APE, POD e PDR; «Contestazioni: Le tue case»;
+  - «chiama ƎE» senza un numero, nell'SMS, nell'aiuto per entrare e in «Cosa vedi».
+- **Decide l'utente:**
+  - un **comproprietario o un rappresentante coperto dall'adesione di un altro** non ha un'adesione sua e non può avere l'account: se gli basta firmare la sua (dalla 3c);
+  - l'**adesione da inquilino dopo** che la carta dell'inquilino è sparita non ha un posto; la **società inquilina** non è coperta (dalla 3c);
+  - i tre punti della 3a: la **versione nuova dell'incarico** dopo la prima firma (nel pezzo 3 o con il 17-bis) e la **delega per un altro dopo la propria firma**; la **preferenza della consegna** dopo la prima firma arriva con il **pezzo 6**;
+  - prezzo e periodo dell'adesione «da definire» nei fogli: Sara non sa rispondere se le chiedono quanto costa;
+  - **alzare un tetto di velocità** per la pagina della persona o la coda: oggi nessuno è alzato.
+- **Il conto dei bonifici** non è in Connetto: «Con bonifico» non chiede su quale conto, e nel foglio «Dove si paga» la riga resta da scrivere a mano. Arriva con il **pezzo 7**.
+- **Dal collaboratore di ƎE** (nessun messaggio parte da qui): il termine di consegna e i pagamenti parziali al banco (PRODUCT.md §10.10).
+- **Gli inquilini che c'erano prima della 3c** hanno la carta finché «Dove si paga» non è consegnato: succede solo nei dati di prova, non in produzione.
+- **Dalla prova con i clienti simulati e dal giro del browser, «confonde» e suggerimenti** (decide l'utente, o il pezzo che rifà quelle pagine):
+  - con l'incarico non ancora firmato la carta dell'inquilino dice «Adesso: 1. «Dove si paga»», che si può fare solo dopo;
+  - in «Registrato oggi» due righe uguali «Incarico firmato» senza dire chi ha firmato;
+  - l'informativa non ha un foglio da stampare, solo «Informativa consegnata»;
+  - «firmi come rappresentante, controllato su visura» nella pagina della persona e «controllata su visura camerale» nella società: due forme diverse (testi del pezzo 13);
+  - nella ricerca la casa dice «nessuno in affitto» e subito sopra Chiara «in affitto dal 01/02/2027»;
+  - i fogli da stampare si aprono in un'altra scheda senza un modo per tornare;
+  - «Email: nessuna — Cambia» (meglio «Aggiungi»); «Viene dalla stessa tabella che decide cosa può aprire» troppo tecnico; Andrea con «Case: Nessuna casa ancora», ma segue la casa della società;
+  - nella pagina della società non c'è «Da chiudere»: Sara lo trova dal rappresentante;
+  - aprendo una persona dalla ricerca, il primo Tab va su «Modifica» e non su «Vai al contenuto»;
+  - «vale 10 minuti» è scritto nel testo del codice, come nel cambio (testi del pezzo 13);
+  - l'SMS di avviso «Connetto: Nuovo accesso al tuo account Connetto … da Chrome su Linux» ripete il nome; «Il codice non arriva? Controlla l'indirizzo» anche per un numero; l'ingresso del lavoro dice il formato del codice d'invito; le pagine di lavoro rimandano all'ingresso invece di «Pagina non trovata» (si capisce quali esistono, senza dati: accettato dalle fondamenta).
+- **Non controllato:** il fuoco dopo un errore nei fogli «Modifica», «Ferma» e «Riapri» (non sono del pezzo 3).
+- **Dai pezzi prima, ancora da decidere:** le voci di «Ciò che resta fuori dal pezzo 2-bis» (sotto, nel suo punto di ripresa).
+
+*Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 3a, 3b, 3c e 3d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente. I testi dei fogli (incarico, adesione, informativa, «Dove si paga») restano «in attesa del parere legale».
+
+*Proposta:* **senza unione automatica**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca il telaio di tutte le pagine (lo spazio delle barre sotto gli 860 px) e «Adesione attiva». La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
+1. `app/src/lavoro/adesione.server.ts`: con l'account fermato «Adesione attiva» non parte;
+2. `app/src/tema.css`: lo spazio delle barre per lo scorrimento, sotto gli 860 px, in tutte le pagine;
+3. `useFuocoSullErrore` in `app/src/componenti.tsx`, e il riquadro dell'errore che ora prende il fuoco;
+4. la prova nuova `app/e2e/fine-del-pezzo-3.spec.ts` e i controlli di GitHub verdi.
+
+*Prossimo passo:* l'utente legge il resoconto e unisce la proposta; poi la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3c)
 Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, decisa: Chiara vede la sua casa dal primo giorno dell'affitto (sotto, «Deciso»). **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144), senza unione automatica perché tocca l'accesso già finito, è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
 
