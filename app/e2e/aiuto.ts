@@ -100,3 +100,36 @@ export async function apriLaPersona(pagina: Page, cerca: string, nome: string) {
   await risultati.getByRole("link", { name: new RegExp(`^${nome}`) }).click();
   await expect(pagina.getByRole("heading", { level: 1, name: nome })).toBeVisible();
 }
+
+// Via dei Glicini e la Glicini Immobiliare delle storie del pezzo 2-bis: le storie 1 e 2 le creano e le tolgono, prima e
+// dopo, senza toccare Via dei Tigli 14. I fatti del quaderno e le rappresentanze non si cancellano: solo qui, nel
+// database di prova e dentro una transazione, i blocchi si sospendono per togliere quelli della prova. Le persone delle
+// storie (Davide Russo, Giulia Neri, Andrea Conti) se ne vanno con i loro account.
+export const VIA_DEI_GLICINI = "Via dei Glicini";
+export const PIVA_DELLA_GLICINI = "01234565008";
+export async function togliLaGlicini() {
+  await database(async (db) => {
+    const glicini = `select id from casa where via = '${VIA_DEI_GLICINI}'`;
+    const societa = `select id from societa where partita_iva = '${PIVA_DELLA_GLICINI}'`;
+    const persone = `select id from persona where (nome, cognome) in (('Davide', 'Russo'), ('Giulia', 'Neri'), ('Andrea', 'Conti'))`;
+    await db.query("begin");
+    await db.query("alter table fatto disable trigger quaderno_fisso");
+    await db.query("alter table rappresentante disable trigger rappresentanza_conservata");
+    await db.query(
+      `delete from fatto where casa_id in (${glicini}) or societa_id in (${societa}) or persona_id in (${persone})
+         or locazione_id in (select id from locazione where casa_id in (${glicini}))`,
+    );
+    await db.query(`delete from rappresentante where societa_id in (${societa}) or persona_id in (${persone})`);
+    await db.query("alter table rappresentante enable trigger rappresentanza_conservata");
+    await db.query("alter table fatto enable trigger quaderno_fisso");
+    await db.query("commit");
+    await db.query(`delete from inquilino where locazione_id in (select id from locazione where casa_id in (${glicini})) or persona_id in (${persone})`);
+    await db.query(`delete from locazione where casa_id in (${glicini})`);
+    await db.query(`delete from proprieta where casa_id in (${glicini}) or persona_id in (${persone})`);
+    await db.query(`delete from casa where via = '${VIA_DEI_GLICINI}'`);
+    await db.query(`delete from societa where partita_iva = '${PIVA_DELLA_GLICINI}'`);
+    await db.query(`delete from account where persona_id in (${persone})`);
+    await db.query(`delete from persona where id in (${persone})`);
+    await db.query("delete from sms_del_giorno; delete from limite_richieste; delete from limite_di_accesso; update account_di_lavoro set aperti_di_recente = null");
+  });
+}

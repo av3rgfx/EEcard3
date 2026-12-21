@@ -7,6 +7,10 @@ const lungo = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numeric"
 // «2016-03-01» → «1 marzo 2016». Una data ancora «da inserire» (la casa in preparazione) lo dice.
 export const giorno = (data: string | null) => (data === null ? "una data da inserire" : lungo.format(new Date(`${data}T00:00:00Z`)));
 
+// «1° marzo 2026», «15 gennaio 2027»: il primo del mese con il segno, come si scrive in italiano (DESIGN.md, «La casa di
+// una società»).
+export const giornoConIlPrimo = (data: string) => giorno(data).replace(/^1 /, "1° ");
+
 // Le parole della tabella (§10.7) sono in terza persona; a chi legge si parla con il tu.
 const ALLA_SECONDA: [RegExp, string][] = [
   [/\bil verbale suo\b/, "il tuo verbale"],
@@ -25,15 +29,19 @@ export function risposta(permesso: Permesso | null, { tu = true } = {}) {
   return permesso.finoAl ? `${lettura} fino al ${giorno(permesso.finoAl)}` : lettura;
 }
 
-export function rapporto(r: { rapporto: Rapporto; dal: string | null; al: string | null; finoAl: string | null }) {
+// «perLa»: la società per cui il cliente ha il rapporto, se lo ha come suo rappresentante (sessione 2-bis c).
+export function rapporto(r: { rapporto: Rapporto; dal: string | null; al: string | null; finoAl: string | null; perLa?: string | null }) {
   const fino = r.al ? ` al ${giorno(r.al)}` : "";
+  const per = r.perLa ? `, per ${r.perLa}` : "";
   switch (r.rapporto) {
     case "proprietario":
-      return `Proprietà dal ${giorno(r.dal)}${fino}`;
+      return `Proprietà dal ${giorno(r.dal)}${fino}${per}`;
     case "inquilino":
-      return `In affitto dal ${giorno(r.dal)}${fino}`;
-    case "ex-inquilino":
-      return `In affitto fino al ${giorno(r.al ?? r.dal)}: il tuo contratto e le tue ricevute restano da leggere${r.finoAl ? ` fino al ${giorno(r.finoAl)}` : ""}`;
+      return `In affitto dal ${giorno(r.dal)}${fino}${per}`;
+    case "ex-inquilino": {
+      const cosa = r.perLa ? "il contratto e le ricevute" : "il tuo contratto e le tue ricevute";
+      return `In affitto fino al ${giorno(r.al ?? r.dal)}${per}: ${cosa} restano da leggere${r.finoAl ? ` fino al ${giorno(r.finoAl)}` : ""}`;
+    }
     default:
       return "";
   }

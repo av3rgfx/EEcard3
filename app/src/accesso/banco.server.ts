@@ -11,10 +11,10 @@ import {
   sessione,
   verifica,
 } from "../db/schema.ts";
-import type { RapportoDellaPersona } from "../guardiano/cosa-vede.ts";
+import type { RapportoDellaPersona, RappresentanzaConLeCase } from "../guardiano/cosa-vede.ts";
 import { filtroDellePersone, oggiARoma, vociDelQuaderno, type ChiLavoro } from "../guardiano/guardiano.server.ts";
-import { chiEDove, type RapportoConLaCasa } from "../lavoro/chi-e-dove.ts";
-import { rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
+import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "../lavoro/chi-e-dove.ts";
+import { rappresentanzeConLeCaseInJson, rappresentanzeInJson, rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
 import { LUNGHEZZA_DELLA_NOTA, MOTIVI_DEL_FERMO, type Motivo } from "./motivi.ts";
@@ -78,6 +78,7 @@ export async function entrateFermeDaSole(
       nome: persona.nome,
       cognome: persona.cognome,
       rapporti: sql<RapportoConLaCasa[]>`${rapportiInJson}`,
+      rappresentanze: sql<Rappresentanza[]>`${rappresentanzeInJson}`,
       il: sql<Date>`${limiteDiAccesso.fermoIl}`.mapWith(limiteDiAccesso.fermoIl),
       errori: limiteDiAccesso.erroriDiFila,
       quanti: sql<number>`count(*) over ()`.mapWith(Number),
@@ -92,7 +93,7 @@ export async function entrateFermeDaSole(
     personaId: r.personaId,
     nome: r.nome,
     cognome: r.cognome,
-    riga: chiEDove(r.rapporti, oggi),
+    riga: chiEDove(r.rapporti, oggi, r.rappresentanze),
     il: r.il,
     errori: r.errori,
   }));
@@ -128,6 +129,8 @@ export type Scheda = {
   // La riga «chi è e dove» sotto il nome e i rapporti con le case, per le case della persona e per «Cosa vede».
   riga: string;
   rapporti: RapportoDellaPersona[];
+  // Le società che rappresenta o ha rappresentato, con le loro case (sessione 2-bis c).
+  perLeSocieta: RappresentanzaConLeCase[];
   ultimoAccesso: Date | null;
   email: string | null;
   cellulare: string | null;
@@ -169,6 +172,7 @@ export async function schedaDiAccesso(
       fermoDaSolo: limiteDiAccesso.fermoIl,
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${account.id})`,
       rapporti: sql<RapportoDellaPersona[]>`${rapportiInJson}`,
+      perLeSocieta: sql<RappresentanzaConLeCase[]>`${rappresentanzeConLeCaseInJson}`,
       modifiche: sql<(Omit<Fatto, "il"> & { il: string })[]>`${modificheInJson(vociDelQuaderno(comeChi(operatore)))}`,
       cambi: sql<{ canale: Canale; nuovo: string; riapre: boolean; partitoIl: string; scadeIl: string }[]>`(
         select coalesce(json_agg(json_build_object('canale', c.canale, 'nuovo', c.nuovo, 'riapre', c.riapre,
@@ -208,8 +212,9 @@ export async function schedaDiAccesso(
     cognome: chi.cognome,
     forma: chi.forma,
     conAccount: accountId !== null,
-    riga: chiEDove(chi.rapporti, oggi),
+    riga: chiEDove(chi.rapporti, oggi, chi.perLeSocieta),
     rapporti: chi.rapporti,
+    perLeSocieta: chi.perLeSocieta,
     ultimoAccesso: chi.ultimoAccesso,
     email: chi.email === null ? null : emailVera(chi.email),
     cellulare: chi.cellulare,

@@ -125,6 +125,51 @@ export const societa = pgTable(
   ],
 );
 
+// Il rappresentante di una società (PRODUCT.md §10.2 e §10.7, decisioni dell'utente del 20/12/2026; GLOSSARY.md,
+// «Rappresentante della società»; ARCHITECTURE.md, «Esiti della sessione 2-bis c»): la persona che agisce per la
+// società, dal giorno al giorno compresi, controllata dall'operatore su un documento (scelta dell'agente C del pezzo
+// 2-bis): «visura-camerale» o «altro» con una riga, e la data del documento. **Uno alla volta**: periodi della stessa
+// società mai sovrapposti (trigger rappresentanti_uno_alla_volta, migrazione 0015) e uno solo senza fine. Persona e
+// società della stessa agenzia della riga (scelta K). Una riga non si cancella e cambia solo una volta, quando si chiude
+// (trigger rappresentanza_conservata): lo storico resta com'era. «Mai dopo oggi» lo controlla Connetto con il giorno di
+// Roma (src/lavoro/rappresentante.server.ts), non il database, che tiene il suo orologio.
+export const rappresentante = pgTable(
+  "rappresentante",
+  {
+    id: id(),
+    societaId: uuid("societa_id").notNull(),
+    personaId: uuid("persona_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    ...dalAl(),
+    documento: text("documento", { enum: ["visura-camerale", "altro"] }).notNull(),
+    // Con «altro», quale documento, in una riga.
+    documentoNota: text("documento_nota"),
+    documentoDel: date("documento_del", { mode: "string" }).notNull(),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [
+    alDopoDal("rappresentante_al_dopo_dal", t),
+    foreignKey({
+      name: "rappresentante_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    foreignKey({
+      name: "rappresentante_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    index("rappresentante_societa_id_indice").on(t.societaId, t.agenziaId),
+    index("rappresentante_persona_id_indice").on(t.personaId, t.agenziaId),
+    uniqueIndex("rappresentante_uno_in_corso").on(t.societaId).where(sql`${t.al} is null`),
+    check(
+      "rappresentante_documento",
+      sql`(${t.documento} = 'visura-camerale' and ${t.documentoNota} is null)
+        or (${t.documento} = 'altro' and ${t.documentoNota} is not null and length(btrim(${t.documentoNota})) > 0)`,
+    ),
+  ],
+);
+
 // Chi lavora per l'agenzia, a parte dalle persone cliente. Entra con il suo account di lavoro (tabella «account»,
 // tipo «lavoro»), solo con la passkey (sessione 1.4c).
 export const accountDiLavoro = pgTable(
@@ -497,7 +542,8 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // con i pezzi che li creano.
 // Dalla sessione 2-bis a i fatti della società (ARCHITECTURE.md, «Esiti della sessione 2-bis a»): società creata e
 // ragione sociale, partita IVA o sede cambiate, nella voce «dati-della-societa» (il contenitore è la società); la riga
-// del guardiano arriva con la 2-bis c, con il rappresentante. Nei fatti della casa e della locazione la parte aggiunta
+// del guardiano arriva con la 2-bis c, con il rappresentante. Dalla 2-bis c anche il rappresentante scritto
+// («rappresentante-dal») e chiuso («rappresentante-fino-al»), con la sua riga («rappresentante_id»). Nei fatti della casa e della locazione la parte aggiunta
 // è una persona («persona_id») o una società («societa_id»), mai tutte e due.
 export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa"] as const;
 export const TIPI_DEI_FATTI = [
@@ -514,6 +560,8 @@ export const TIPI_DEI_FATTI = [
   "ragione-sociale-cambiata",
   "partita-iva-cambiata",
   "sede-cambiata",
+  "rappresentante-dal",
+  "rappresentante-fino-al",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -536,6 +584,9 @@ export const fatto = pgTable(
     locazioneId: uuid("locazione_id").references(() => locazione.id),
     // La società: il contenitore dei suoi dati, o la società aggiunta a una casa o a una locazione.
     societaId: uuid("societa_id").references(() => societa.id),
+    // Il rappresentante scritto o chiuso (sessione 2-bis c): chi, da quando, fino a quando e su quale documento stanno
+    // nella sua riga, che non cambia più dopo la chiusura.
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -550,11 +601,13 @@ export const fatto = pgTable(
     index("fatto_casa_id_il_indice").on(t.casaId, t.il),
     index("fatto_locazione_id_il_indice").on(t.locazioneId, t.il),
     index("fatto_societa_id_il_indice").on(t.societaId, t.il),
+    indice("fatto", t.rappresentanteId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
-      sql`(${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
+      sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (
+        (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
             and ((${t.tipo} = 'casa-creata' and ${t.personaId} is null and ${t.societaId} is null)
@@ -564,7 +617,11 @@ export const fatto = pgTable(
               or (${t.tipo} = 'inquilino-aggiunto' and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
-            and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null)`,
+            and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null
+            and ${t.rappresentanteId} is null)
+        or (${t.voce} = 'dati-della-societa' and ${t.tipo} in ('rappresentante-dal', 'rappresentante-fino-al')
+            and ${t.societaId} is not null and ${t.rappresentanteId} is not null
+            and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null))`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
     check(
@@ -586,8 +643,9 @@ export const fatto = pgTable(
     check(
       "fatto_della_societa_completo",
       sql`${t.voce} <> 'dati-della-societa'
-        or (${t.tipo} = 'societa-creata' and ${t.prima} is null and ${t.dopo} is null)
-        or (${t.tipo} <> 'societa-creata' and ${t.prima} is not null and ${t.dopo} is not null and ${t.prima} <> ${t.dopo})`,
+        or (${t.tipo} in ('societa-creata', 'rappresentante-dal', 'rappresentante-fino-al') and ${t.prima} is null and ${t.dopo} is null)
+        or (${t.tipo} in ('ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
+            and ${t.prima} is not null and ${t.dopo} is not null and ${t.prima} <> ${t.dopo})`,
     ),
   ],
 );

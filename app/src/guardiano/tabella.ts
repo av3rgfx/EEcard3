@@ -7,15 +7,21 @@
 // - inquilino: un rapporto d'inquilino valido oggi, nella sua locazione (non nelle altre della stessa casa);
 // - ex inquilino: un rapporto d'inquilino finito, per 5 anni dalla fine, solo nella sua locazione;
 // - la persona stessa: i suoi dati;
-// - operatore: un account di lavoro dell'agenzia della radice (casa o persona).
+// - rappresentante (pezzo 2-bis, sessione 2-bis c): chi rappresenta **oggi** una società vede ciò che vedrebbe la
+//   società, con la colonna della società (proprietario, inquilino, ex inquilino), e i dati della società. Valgono
+//   insieme le date della rappresentanza e quelle del rapporto della società: oggi deve valere la rappresentanza, e il
+//   rapporto della società dà ciò che dà oggi (anche l'ex inquilino per 5 anni). Chi non la rappresenta più non vede
+//   niente dal giorno dopo la fine, anche se quel giorno è già passato quando l'operatore lo scrive. Chi ha più ruoli
+//   (rappresentante e cliente per conto suo) vede l'unione;
+// - operatore: un account di lavoro dell'agenzia della radice (casa, persona o società).
 // Una casa non ancora attiva la vede solo l'operatore (PRODUCT.md §10.7, «Casa non ancora attiva», 19/12/2026): i
 // rapporti dei clienti con quella casa contano dal giorno dell'attivazione, anche per chi ha già un'altra casa. È la riga
 // «proprietario o inquilino di una casa non ancora attiva: niente», che vale per tutte le voci della casa.
 // Una locazione finita, per i clienti, si legge e basta. Le sfumature della tabella che dipendono dalla singola cosa
 // («quelle che lo riguardano», «le sue» contestazioni) si applicano quando le cose esistono, nei pezzi che le creano.
 
-export type Contenitore = "casa" | "locazione" | "incarico" | "persona";
-export type Rapporto = "proprietario" | "inquilino" | "ex-inquilino" | "la-persona" | "operatore";
+export type Contenitore = "casa" | "locazione" | "incarico" | "persona" | "societa";
+export type Rapporto = "proprietario" | "inquilino" | "ex-inquilino" | "la-persona" | "rappresentante" | "operatore";
 
 export const VOCI = [
   "contratto",
@@ -34,6 +40,7 @@ export const VOCI = [
   "utenze-intestate",
   "spazio-delle-bollette",
   "accesso",
+  "dati-della-societa",
 ] as const;
 export type Voce = (typeof VOCI)[number];
 
@@ -152,11 +159,24 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
     contenitore: "persona",
     vede: { "la-persona": "il suo", ...OPERATORE },
   },
+  // I dati della società: riga aggiunta a §10.7 con la sessione 2-bis c (decisione dell'utente del 20/12/2026, proposta
+  // 3 della revisione del pezzo 2-bis). Il rappresentante di oggi e ƎE; gli altri proprietari, gli inquilini e chi l'ha
+  // rappresentata prima no.
+  "dati-della-societa": {
+    titolo: "Dati della società: ragione sociale, partita IVA, sede, rappresentanti, documento controllato",
+    riga: "Dati della società: ragione sociale, partita IVA, sede, chi la rappresenta e chi l'ha rappresentata prima, documento su cui è stato controllato (dal 20/12/2026)",
+    contenitore: "societa",
+    vede: { rappresentante: "il suo rappresentante di oggi", ...OPERATORE },
+  },
 };
 
 // Un periodo di un rapporto, dal giorno al giorno compresi; «al» vuoto vuol dire che dura ancora. Date «AAAA-MM-GG».
 // «dal» vuoto: la data è ancora «da inserire» (la casa in preparazione) e il rapporto non dà niente.
 export type Periodo = { dal: string | null; al: string | null };
+
+// Una società che la persona rappresenta, o ha rappresentato, con i rapporti della società con il contenitore: la
+// rappresentanza con le sue date, le proprietà e gli inquilini della società come per una persona.
+export type PerLaSocieta = { rappresentanza: Periodo; proprieta: Periodo[]; inquilino: Periodo[] };
 
 // Le fonti di accesso di chi chiede, sul contenitore chiesto, lette dal database con le loro date.
 export type Fonti = {
@@ -169,8 +189,24 @@ export type Fonti = {
   inquilino: Periodo[];
   // Il contenitore è una locazione finita prima di oggi.
   locazioneFinita: boolean;
-  // La casa del contenitore (o della locazione) è attiva oggi. Per la persona non conta.
+  // La casa del contenitore (o della locazione) è attiva oggi. Per la persona e la società non conta.
   casaAttiva: boolean;
+  // Nella casa e nella locazione: le società che la persona rappresenta o ha rappresentato, con i loro rapporti.
+  perLeSocieta: PerLaSocieta[];
+  // Nella società: i periodi in cui la persona la rappresenta o l'ha rappresentata.
+  rappresenta: Periodo[];
+};
+
+// Nessuna fonte: da completare con quelle che ci sono.
+export const NESSUNA_FONTE: Fonti = {
+  stessaAgenzia: false,
+  laPersona: false,
+  proprieta: [],
+  inquilino: [],
+  locazioneFinita: false,
+  casaAttiva: false,
+  perLeSocieta: [],
+  rappresenta: [],
 };
 
 export type Permesso = {
@@ -196,6 +232,17 @@ export function anniDopo(giorno: string, anni: number) {
 }
 
 // I rapporti che le fonti danno oggi sul contenitore, con la data di fine per quelli che finiscono da sé.
+// I rapporti della persona con il contenitore, oggi: i suoi e quelli delle società che rappresenta **oggi**, uniti.
+// Una rappresentanza finita, o non ancora cominciata, non porta niente.
+export const rappresentaOggi = (rappresentanza: Periodo, oggi: string) => vale(rappresentanza, oggi);
+function conLeSocieta(fonti: Fonti, oggi: string) {
+  const rappresentate = fonti.perLeSocieta.filter((s) => rappresentaOggi(s.rappresentanza, oggi));
+  return {
+    proprieta: [...fonti.proprieta, ...rappresentate.flatMap((s) => s.proprieta)],
+    inquilino: [...fonti.inquilino, ...rappresentate.flatMap((s) => s.inquilino)],
+  };
+}
+
 export function rapportiDi(fonti: Fonti, contenitore: Contenitore, oggi: string) {
   const rapporti: { rapporto: Rapporto; finoAl: string | null }[] = [];
   if (fonti.stessaAgenzia) rapporti.push({ rapporto: "operatore", finoAl: null });
@@ -203,12 +250,18 @@ export function rapportiDi(fonti: Fonti, contenitore: Contenitore, oggi: string)
     if (fonti.laPersona) rapporti.push({ rapporto: "la-persona", finoAl: null });
     return rapporti;
   }
+  // I dati della società: chi la rappresenta oggi, a prescindere dalle case (sono i dati della società, non della casa).
+  if (contenitore === "societa") {
+    if (fonti.rappresenta.some((p) => rappresentaOggi(p, oggi))) rapporti.push({ rapporto: "rappresentante", finoAl: null });
+    return rapporti;
+  }
   if (!fonti.casaAttiva) return rapporti;
-  if (fonti.proprieta.some((p) => vale(p, oggi))) rapporti.push({ rapporto: "proprietario", finoAl: null });
-  if (fonti.inquilino.some((p) => vale(p, oggi))) rapporti.push({ rapporto: "inquilino", finoAl: null });
+  const { proprieta, inquilino } = conLeSocieta(fonti, oggi);
+  if (proprieta.some((p) => vale(p, oggi))) rapporti.push({ rapporto: "proprietario", finoAl: null });
+  if (inquilino.some((p) => vale(p, oggi))) rapporti.push({ rapporto: "inquilino", finoAl: null });
   // L'ex inquilino solo nella sua locazione: della casa non vede più niente.
   if (contenitore === "locazione") {
-    const fini = fonti.inquilino
+    const fini = inquilino
       .flatMap((p) => (p.dal !== null && p.al !== null && p.al < oggi ? [anniDopo(p.al, ANNI_DELL_EX_INQUILINO)] : []))
       .filter((fino) => oggi <= fino)
       .sort();

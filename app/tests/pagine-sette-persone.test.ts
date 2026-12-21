@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { creaAutenticatore } from "../prova/autenticatore";
 import { pagineDa, type Pagina } from "../prova/guardiano-pagine";
+import {
+  caricaLeSocieta,
+  ID_GLICINI,
+  ID_GLICINI_10,
+  ID_GLICINI_8,
+  ID_STUDIO_VERDI,
+  PERSONE_DELLE_SOCIETA,
+  type ChiDellaSocieta,
+} from "../prova/societa-di-prova";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
@@ -24,10 +33,11 @@ const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Luca inquilino dal 1° dicembre. Se fosse attiva la vedrebbero; non lo è, quindi la vede solo ƎE (fine del pezzo 2).
 const ID_DA_ATTIVARE = "00000000-0000-4000-8000-0000000001d7";
 const ID_LOCAZIONE_DA_ATTIVARE = "00000000-0000-4000-8000-0000000002d7";
-// Una società proprietaria della casa da attivare, insieme a Marta e Giorgio, e una dell'altra agenzia (pezzo 2-bis,
-// sessione 2-bis a): la pagina della società la vede solo l'operatore della sua agenzia, finché con la 2-bis c non
-// arriva il rappresentante. Partite IVA inventate (codici d'ufficio che non esistono).
-const ID_SOCIETA = "00000000-0000-4000-8000-0000000004a1";
+// Le società di prova/societa-di-prova.ts (pezzo 2-bis): la Glicini, proprietaria di Via dei Glicini 8 e qui anche della
+// casa da attivare, insieme a Marta e Giorgio; Studio Verdi, ex inquilina di Via dei Glicini 8; e una dell'altra agenzia.
+// I dati della società li vedono il suo rappresentante di oggi, nelle pagine dei clienti, e l'operatore della sua
+// agenzia (PRODUCT.md §10.7, sessione 2-bis c). Partite IVA inventate (codici d'ufficio che non esistono).
+const ID_SOCIETA = ID_GLICINI;
 const ID_SOCIETA_LONTANA = "00000000-0000-4000-8000-0000000004f1";
 
 type Esito = "pagina" | "entra" | "entra al lavoro" | "non trovata" | "altrove";
@@ -47,8 +57,17 @@ const CHI = [
   "proprietario di un'altra casa",
   "operatore",
   "operatrice di un'altra agenzia",
+  // Le persone delle società (sessione 2-bis c): Andrea, Giulia, Elena e Teresa.
+  "rappresentante di oggi",
+  "ex rappresentante",
+  "rappresentante della società ex inquilina",
+  "senza rapporti",
 ] as const;
 type Chi = (typeof CHI)[number];
+const DI_LAVORO: readonly Chi[] = ["operatore", "operatrice di un'altra agenzia"];
+const DELLE_SOCIETA = (chi: Chi): chi is Chi & ChiDellaSocieta => PERSONE_DELLE_SOCIETA.some((p) => p.tipo === chi);
+const emailDi = (chi: Chi) => (DELLE_SOCIETA(chi) ? PERSONE_DELLE_SOCIETA.find((p) => p.tipo === chi)?.email : persona(chi as Tipo).email) ?? "";
+const ID_GIULIA = PERSONE_DELLE_SOCIETA.find((p) => p.tipo === "ex rappresentante")?.id ?? "";
 
 const persona = (tipo: Tipo) => {
   const trovata = PERSONE.find((p) => p.tipo === tipo);
@@ -57,57 +76,70 @@ const persona = (tipo: Tipo) => {
 };
 const MARTA = persona("proprietario").id;
 
-// Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola.
+// Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola,
+// Andrea (rappresentante di oggi della Glicini), Giulia (che la rappresentava fino al 10/12/2026), Elena (rappresentante
+// di Studio Verdi, ex inquilina di Via dei Glicini 8) e Teresa (dell'agenzia, senza rapporti).
 const ATTESI: Record<string, [string, Esito[]][]> = {
   // L'indirizzo base non ha una pagina sua: i clienti vanno alla casa, chi lavora a «Oggi» (DESIGN.md, 18/12/2026).
-  "/": [["/", [E, A, A, A, A, A, A, A, A]]],
-  "/entra": [["/entra", [P, A, A, A, A, A, A, P, P]]],
-  "/casa": [["/casa", [E, P, P, P, P, P, P, E, E]]],
-  "/cosa-vedi": [["/cosa-vedi", [E, P, P, P, P, P, P, E, E]]],
+  "/": [["/", [E, A, A, A, A, A, A, A, A, A, A, A, A]]],
+  "/entra": [["/entra", [P, A, A, A, A, A, A, P, P, A, A, A, A]]],
+  "/casa": [["/casa", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  "/cosa-vedi": [["/cosa-vedi", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/cosa-vedi/:casa": [
-    [`/cosa-vedi/${ID_TIGLI}`, [E, P, P, P, P, P, NT, E, E]],
-    [`/cosa-vedi/${ID_SAN_VITALE}`, [E, NT, NT, NT, NT, NT, P, E, E]],
-    [`/cosa-vedi/${ID_CHE_NON_ESISTE}`, [E, NT, NT, NT, NT, NT, NT, E, E]],
-    ["/cosa-vedi/1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E]],
-    [`/cosa-vedi/${ID_DA_ATTIVARE}`, [E, NT, NT, NT, NT, NT, NT, E, E]],
+    [`/cosa-vedi/${ID_TIGLI}`, [E, P, P, P, P, P, NT, E, E, NT, NT, NT, NT]],
+    [`/cosa-vedi/${ID_SAN_VITALE}`, [E, NT, NT, NT, NT, NT, P, E, E, NT, NT, NT, NT]],
+    [`/cosa-vedi/${ID_CHE_NON_ESISTE}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    ["/cosa-vedi/1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    [`/cosa-vedi/${ID_DA_ATTIVARE}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    // La casa della Glicini: Andrea la vede per la società, Elena per la locazione finita di Studio Verdi (5 anni);
+    // Giulia, che non la rappresenta più, e Teresa no.
+    [`/cosa-vedi/${ID_GLICINI_8}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, P, NT]],
+    // Via dei Glicini 10, di Andrea per conto suo.
+    [`/cosa-vedi/${ID_GLICINI_10}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, NT, NT]],
   ],
-  "/lavoro": [["/lavoro", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
-  "/lavoro/entra": [["/lavoro/entra", [P, P, P, P, P, P, P, A, A]]],
-  "/lavoro/passkey": [["/lavoro/passkey", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
-  "/lavoro/cosa-vedi": [["/lavoro/cosa-vedi", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro": [["/lavoro", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
+  "/lavoro/entra": [["/lavoro/entra", [P, P, P, P, P, P, P, A, A, P, P, P, P]]],
+  "/lavoro/passkey": [["/lavoro/passkey", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
+  "/lavoro/cosa-vedi": [["/lavoro/cosa-vedi", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
   // Le pagine dello spazio di lavoro del pezzo 2: nessun cliente ne apre una (sessione 2a).
-  "/lavoro/coda": [["/lavoro/coda", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
-  "/lavoro/case": [["/lavoro/case", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/coda": [["/lavoro/coda", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
+  "/lavoro/case": [["/lavoro/case", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
   "/lavoro/case/:casa": [
-    [`/lavoro/case/${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/case/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
-    ["/lavoro/case/1%20or%201=1", [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+    [`/lavoro/case/${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    ["/lavoro/case/1%20or%201=1", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   "/lavoro/cerca": [
-    ["/lavoro/cerca", [EL, EL, EL, EL, EL, EL, EL, P, P]],
+    ["/lavoro/cerca", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]],
   ],
-  "/lavoro/persone": [["/lavoro/persone", [EL, EL, EL, EL, EL, EL, EL, P, P]]],
+  "/lavoro/persone": [["/lavoro/persone", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
   "/lavoro/persone/:persona": [
-    [`/lavoro/persone/${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/persone/${ID_SENZA_ACCOUNT}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+    [`/lavoro/persone/${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_SENZA_ACCOUNT}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    // Giulia, con «rappresentava Glicini Immobiliare S.r.l. fino al 10/12/2026»: nemmeno lei apre la sua pagina di lavoro.
+    [`/lavoro/persone/${ID_GIULIA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
   ],
   "/lavoro/societa/:societa": [
-    [`/lavoro/societa/${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/societa/${ID_SOCIETA}?foglio=modifica`, [EL, EL, EL, EL, EL, EL, EL, P, NT]],
-    [`/lavoro/societa/${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, P]],
-    [`/lavoro/societa/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT]],
+    [`/lavoro/societa/${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/societa/${ID_SOCIETA}?foglio=modifica`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // «Cambia rappresentante» e «Non la rappresenta più»: solo l'operatore; il rappresentante di oggi nemmeno.
+    [`/lavoro/societa/${ID_SOCIETA}?foglio=rappresentante`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/societa/${ID_SOCIETA}?foglio=fine-rappresentanza`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/societa/${ID_STUDIO_VERDI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/societa/${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, P, EL, EL, EL, EL]],
+    [`/lavoro/societa/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   // Un indirizzo dello spazio di lavoro che non c'è: per tutti «non trovata» (sessione 2c). Quale delle due pagine si
   // vede, dei clienti o dello spazio di lavoro, lo prova «un indirizzo /lavoro/… che non c'è» qui sotto.
   "/lavoro/*": [
-    ["/lavoro/non-esiste", [NT, NT, NT, NT, NT, NT, NT, NT, NT]],
-    [`/lavoro/case/${ID_TIGLI}/altro`, [NT, NT, NT, NT, NT, NT, NT, NT, NT]],
+    ["/lavoro/non-esiste", [NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT]],
+    [`/lavoro/case/${ID_TIGLI}/altro`, [NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT, NT]],
   ],
-  "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P]]],
+  "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
 };
 
 type Modulo = {
@@ -193,6 +225,7 @@ beforeAll(async () => {
   prova = await databaseVuoto();
   await applicaMigrazioni(prova.db);
   await caricaViaDeiTigli(prova.db);
+  await caricaLeSocieta(prova.db);
   await prova.pool.query("insert into agenzia (id, nome) values ($1, 'Altra agenzia')", [ID_ALTRA_AGENZIA]);
   await prova.pool.query("insert into account_di_lavoro (id, agenzia_id, nome, cognome) values ($1, $2, 'Paola', 'Neri')", [
     ID_PAOLA,
@@ -217,8 +250,7 @@ beforeAll(async () => {
   );
   await prova.pool.query(
     `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
-       values ($1, $2, 'Glicini Immobiliare S.r.l.', '01234565008', 'Via Riva di Reno', '40', 'Bologna'),
-              ($3, $4, 'Lontana S.p.A.', '07431105019', 'Via Lontana', '1', 'Modena');
+       values ($3, $4, 'Lontana S.p.A.', '07431105019', 'Via Lontana', '1', 'Modena');
      insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ($5, $1, $2, '2026-12-01', 'societa');`.replace(
       /\$(\d)/g,
       (_, n: string) => ["", ID_SOCIETA, ID_AGENZIA, ID_SOCIETA_LONTANA, ID_ALTRA_AGENZIA, ID_DA_ATTIVARE].map((id) => `'${id}'`)[Number(n)] ?? "",
@@ -234,7 +266,7 @@ beforeAll(async () => {
     if (tipo === "nessuno") continue;
     if (tipo === "operatrice di un'altra agenzia") cookie.set(tipo, await cookieDiLavoro("paola.neri@altra-esempio.it"));
     else if (tipo === "operatore") cookie.set(tipo, await cookieDiLavoro(persona(tipo).email));
-    else cookie.set(tipo, await cookieDelCliente(persona(tipo).email));
+    else cookie.set(tipo, await cookieDelCliente(emailDi(tipo)));
   }
 }, 60_000);
 
@@ -292,7 +324,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     }
     const clienti = { stato: 404, spazio: "clienti" };
     const lavoro = { stato: 404, spazio: "lavoro" };
-    expect(visti).toEqual(Object.fromEntries(CHI.map((chi, n) => [chi, n < 7 ? clienti : lavoro])));
+    expect(visti).toEqual(Object.fromEntries(CHI.map((chi) => [chi, DI_LAVORO.includes(chi) ? lavoro : clienti])));
   });
 
   test("ognuno vede nell'elenco «Cosa vedi» solo le case con cui ha un rapporto", async () => {
@@ -304,15 +336,61 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       ["coinquilino", ["Via dei Tigli"]],
       ["ex inquilino", ["Via dei Tigli"]],
       ["proprietario di un'altra casa", ["Via San Vitale"]],
+      ["rappresentante di oggi", ["Via dei Glicini 8", "Via dei Glicini 10"]],
+      ["ex rappresentante", []],
+      ["rappresentante della società ex inquilina", ["Via dei Glicini 8"]],
+      ["senza rapporti", []],
     ];
     for (const [chi, vie] of attese) {
       const testo = JSON.stringify(await modulo?.loader?.({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
       // Via del Pratello 12 non è ancora attiva: nessuno dei clienti la trova, anche se ha già un rapporto con lei.
-      for (const via of ["Via dei Tigli", "Via San Vitale", "Via del Pratello"]) {
+      for (const via of ["Via dei Tigli", "Via San Vitale", "Via del Pratello", "Via dei Glicini 8", "Via dei Glicini 10"]) {
         if (vie.includes(via)) expect(testo, chi).toContain(via);
         else expect(testo, chi).not.toContain(via);
       }
     }
+  });
+
+  // Sessione 2-bis c (DESIGN.md, «La casa di una società»; PRODUCT.md §10.7): il rappresentante di oggi trova la casa
+  // «per Glicini Immobiliare S.r.l.» e i dati della società; chi la rappresentava, gli altri clienti e chi abita la casa
+  // non vedono né la partita IVA né chi la rappresenta.
+  test("le persone delle società in «Cosa vedi»: la casa per la società, i dati solo al rappresentante di oggi", async () => {
+    const elenco = moduli.get(pagine.find((p) => p.percorso === "/cosa-vedi")?.file ?? "")?.loader;
+    const vicino = moduli.get(pagine.find((p) => p.percorso === "/cosa-vedi/:casa")?.file ?? "")?.loader;
+    if (!elenco || !vicino) throw new Error("mancano le pagine «Cosa vedi»");
+    const vedi = async (chi: Chi) => JSON.stringify(await elenco({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
+    const andrea = await vedi("rappresentante di oggi");
+    expect(andrea).toContain("per Glicini Immobiliare S.r.l.");
+    for (const dato of ["P. IVA 01234565008", "Via Riva di Reno 40, Bologna", "Giulia Neri"]) expect(andrea).toContain(dato);
+    const elena = await vedi("rappresentante della società ex inquilina");
+    expect(elena).toContain("P. IVA 07654325005");
+    expect(elena).not.toContain("01234565008");
+    for (const chi of ["ex rappresentante", "senza rapporti", "proprietario", "inquilino", "proprietario di un'altra casa"] as const) {
+      const testo = await vedi(chi);
+      for (const dato of ["01234565008", "07654325005", "Glicini Immobiliare", "Andrea Conti"]) expect(testo, `${chi}: ${dato}`).not.toContain(dato);
+    }
+
+    type DaVicino = { rapporti: string[]; dellaCasa: { voce: string; risposta: string }[]; locazioni: { titolo: string; righe: { voce: string; risposta: string }[] }[] };
+    const casa = async (chi: Chi) =>
+      (await vicino({ request: richiesta(`/cosa-vedi/${ID_GLICINI_8}`, chi), params: { casa: ID_GLICINI_8 }, context: {} })) as DaVicino;
+    const risposta = (righe: { voce: string; risposta: string }[], voce: string) => righe.find((r) => r.voce === voce)?.risposta;
+    const perAndrea = await casa("rappresentante di oggi");
+    expect(perAndrea.rapporti).toEqual(["Proprietà dal 1 febbraio 2026, per Glicini Immobiliare S.r.l."]);
+    expect([risposta(perAndrea.dellaCasa, "planimetria-e-visura"), risposta(perAndrea.dellaCasa, "incarico-di-gestione")]).toEqual(["Sì", "Sì"]);
+    // Anche la locazione cominciata prima di lui, e quella finita di Studio Verdi: come la vedrebbe la società.
+    expect(perAndrea.locazioni.map((l) => [l.titolo, risposta(l.righe, "contratto")])).toEqual([
+      ["Affitto dal 1 aprile 2026, in corso", "Sì"],
+      // Una locazione finita si legge soltanto, per tutti (PRODUCT.md §10.7).
+      ["Affitto dal 1 gennaio 2021 al 31 dicembre 2025", "Sì, in sola lettura"],
+    ]);
+    const perElena = await casa("rappresentante della società ex inquilina");
+    expect(perElena.rapporti).toEqual([
+      "In affitto fino al 31 dicembre 2025, per Studio Verdi S.a.s.: il contratto e le ricevute restano da leggere fino al 31 dicembre 2030",
+    ]);
+    expect(perElena.dellaCasa.every((r) => r.risposta === "No")).toBe(true);
+    expect(perElena.locazioni.map((l) => [l.titolo, risposta(l.righe, "contratto"), risposta(l.righe, "canone")])).toEqual([
+      ["Affitto dal 1 gennaio 2021 al 31 dicembre 2025", "Il tuo contratto, in sola lettura fino al 31 dicembre 2030", "Le tue ricevute, in sola lettura fino al 31 dicembre 2030"],
+    ]);
   });
 
   test("l'operatrice di un'altra agenzia non trova le persone e le case di ƎE", async () => {
@@ -400,6 +478,32 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       expect(esito, modulo.intento).toBe(atteso);
     }
     expect({ rapporti: await rapporti(), canoni: await canoni() }).toEqual(prima);
+  });
+
+  // Sessione 2-bis c: il cambio di rappresentante lo fa solo l'operatore della sua agenzia. Andrea, che la rappresenta,
+  // Giulia, che la rappresentava, e Paola, di un'altra agenzia, non cambiano niente.
+  const rappresentanze = async () =>
+    (await prova.pool.query<{ r: string }>("select string_agg(persona_id::text || coalesce(al::text, '-'), ',' order by dal) as r from rappresentante")).rows[0]?.r;
+  test.each([
+    ["Andrea, rappresentante di oggi", "rappresentante di oggi" as const, "entra al lavoro" as const],
+    ["Giulia, che la rappresentava", "ex rappresentante" as const, "entra al lavoro" as const],
+    ["nessuno", "nessuno" as const, "entra al lavoro" as const],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, "non trovata" as const],
+  ])("%s non cambia il rappresentante della Glicini e non la chiude", async (_chi, chi, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/societa/:societa")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina della società");
+    const prima = { rappresentanze: await rappresentanze(), fatti: await fatti() };
+    const moduliInviati: Record<string, string>[] = [
+      { intento: "rappresentante", persona: ID_GIULIA, dal: "15/12/2026", documento: "visura-camerale", nota: "", documentoDel: "15/12/2026" },
+      { intento: "fine-rappresentanza", dal: "15/12/2026" },
+    ];
+    for (const modulo of moduliInviati) {
+      const { esito } = await esitoDi(() =>
+        action({ request: richiesta(`/lavoro/societa/${ID_SOCIETA}`, chi, modulo), params: { societa: ID_SOCIETA }, context: {} }),
+      );
+      expect(esito, modulo.intento).toBe(atteso);
+    }
+    expect({ rappresentanze: await rappresentanze(), fatti: await fatti() }).toEqual(prima);
   });
 
   test("un cliente non cerca fra le persone e non svuota gli «Aperti di recente» di chi lavora", async () => {

@@ -4,13 +4,27 @@ import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente } from "../accesso/sessione.server.ts";
 import type { Database } from "../db.server.ts";
 import { persona, societa } from "../db/schema.ts";
+import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { accesso } from "../servizi.server.ts";
-import { decidi, rapportiDi, TABELLA, VOCI, type Fonti, type Periodo, type Permesso, type Rapporto, type Voce } from "./tabella.ts";
+import {
+  decidi,
+  NESSUNA_FONTE,
+  rapportiDi,
+  TABELLA,
+  VOCI,
+  type Fonti,
+  type Periodo,
+  type PerLaSocieta,
+  type Permesso,
+  type Rapporto,
+  type Voce,
+} from "./tabella.ts";
 
 // Il guardiano (ARCHITECTURE.md, «Dati e autorizzazioni» e «Dati e permessi», «Guardiano»; ADR 0003): un solo punto
 // del codice da cui passano pagine, ricerche, anteprime, file, PDF ed esportazioni, che chiede «quale fonte di
-// accesso ti dà accesso, valida oggi?». Le fonti sono il rapporto con la casa (proprietà, inquilino, con le date) e
-// l'account di lavoro dell'agenzia; mai un ruolo. La tabella e la decisione sono in src/guardiano/tabella.ts.
+// accesso ti dà accesso, valida oggi?». Le fonti sono il rapporto con la casa (proprietà, inquilino, con le date), la
+// rappresentanza di una società che ha un rapporto con la casa (pezzo 2-bis, sessione 2-bis c) e l'account di lavoro
+// dell'agenzia; mai un ruolo. La tabella e la decisione sono in src/guardiano/tabella.ts.
 //
 // Le pagine chiedono qui chi è entrato (cliente o lavoro) prima di fare qualsiasi altra cosa, e non leggono il database
 // da sé: lo controlla tests/pagine-guardiano.test.ts. Chi non ha una fonte riceve la stessa risposta di una cosa che non
@@ -64,17 +78,39 @@ export async function spazioDi(richiesta: Request): Promise<"lavoro" | "clienti"
 }
 
 // --- Le fonti di chi chiede su un contenitore, lette con una richiesta sola, e la decisione.
-type Righe = { agenzia_id: string; proprieta: Periodo[] | null; inquilino: Periodo[] | null; finita: boolean | null; attiva: boolean | null };
+type Righe = {
+  agenzia_id: string;
+  proprieta: Periodo[] | null;
+  inquilino: Periodo[] | null;
+  finita: boolean | null;
+  attiva: boolean | null;
+  per_le_societa: PerLaSocieta[] | null;
+  rappresenta: Periodo[] | null;
+};
 // La casa è attiva oggi (PRODUCT.md §10.7, «Casa non ancora attiva»).
 const attivaOggi = (oggi: string) => sql`(c.attiva_dal is not null and c.attiva_dal <= ${oggi}::date)`;
+const periodi = (da: SQL) => sql`(select json_agg(json_build_object('dal', r.dal, 'al', r.al)) from ${da})`;
+// Le società che la persona rappresenta o ha rappresentato, con i rapporti di ciascuna con la casa (o con la sola
+// locazione): tutte le rappresentanze, con le loro date; quali valgono oggi lo decide la tabella (rappresentaOggi).
+// Per chi lavora in agenzia, nessuna (persona_id vuoto).
+const perLeSocieta = (personaId: string | null, proprieta: SQL, inquilino: SQL) => sql`(
+  select json_agg(json_build_object('rappresentanza', json_build_object('dal', rp.dal, 'al', rp.al),
+    'proprieta', coalesce(${periodi(proprieta)}, '[]'), 'inquilino', coalesce(${periodi(inquilino)}, '[]')))
+  from rappresentante rp where rp.persona_id = ${personaId})`;
 
 async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: string): Promise<Fonti | null> {
   const personaId = chi.tipo === "cliente" ? chi.personaId : null;
-  const periodi = (da: SQL) => sql`(select json_agg(json_build_object('dal', r.dal, 'al', r.al)) from ${da})`;
   let richiesta: SQL;
   switch (TABELLA[voce].contenitore) {
     case "persona":
-      richiesta = sql`select agenzia_id, null as proprieta, null as inquilino, null as finita, null as attiva from persona where id = ${id}`;
+      richiesta = sql`select agenzia_id from persona where id = ${id}`;
+      break;
+    // I dati della società: chi la rappresenta, con le date (pezzo 2-bis, sessione 2-bis c).
+    case "societa":
+      richiesta = sql`select s.agenzia_id,
+          (select json_agg(json_build_object('dal', rp.dal, 'al', rp.al)) from rappresentante rp
+            where rp.societa_id = s.id and rp.persona_id = ${personaId}) as rappresenta
+        from societa s where s.id = ${id}`;
       break;
     // L'incarico di gestione arriva con il pezzo 3: fino ad allora è quello della casa, e si chiede con la casa.
     case "casa":
@@ -82,13 +118,23 @@ async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: st
       richiesta = sql`select c.agenzia_id,
           ${periodi(sql`proprieta r where r.casa_id = c.id and r.persona_id = ${personaId}`)} as proprieta,
           ${periodi(sql`inquilino r join locazione l on l.id = r.locazione_id where l.casa_id = c.id and r.persona_id = ${personaId}`)} as inquilino,
-          null as finita, ${attivaOggi(oggi)} as attiva
+          ${perLeSocieta(
+            personaId,
+            sql`proprieta r where r.casa_id = c.id and r.societa_id = rp.societa_id`,
+            sql`inquilino r join locazione l on l.id = r.locazione_id where l.casa_id = c.id and r.societa_id = rp.societa_id`,
+          )} as per_le_societa,
+          ${attivaOggi(oggi)} as attiva
         from casa c where c.id = ${id}`;
       break;
     case "locazione":
       richiesta = sql`select c.agenzia_id,
           ${periodi(sql`proprieta r where r.casa_id = c.id and r.persona_id = ${personaId}`)} as proprieta,
           ${periodi(sql`inquilino r where r.locazione_id = l.id and r.persona_id = ${personaId}`)} as inquilino,
+          ${perLeSocieta(
+            personaId,
+            sql`proprieta r where r.casa_id = c.id and r.societa_id = rp.societa_id`,
+            sql`inquilino r where r.locazione_id = l.id and r.societa_id = rp.societa_id`,
+          )} as per_le_societa,
           (l.al is not null and l.al < ${oggi}::date) as finita, ${attivaOggi(oggi)} as attiva
         from locazione l join casa c on c.id = l.casa_id where l.id = ${id}`;
       break;
@@ -102,6 +148,8 @@ async function fontiSul(db: Database, chi: Chi, voce: Voce, id: string, oggi: st
     inquilino: riga.inquilino ?? [],
     locazioneFinita: riga.finita === true,
     casaAttiva: riga.attiva === true,
+    perLeSocieta: riga.per_le_societa ?? [],
+    rappresenta: riga.rappresenta ?? [],
   };
 }
 
@@ -122,13 +170,14 @@ export function filtroDellePersone(chi: Pick<ChiLavoro, "tipo" | "agenziaId"> | 
   return puo("la-persona") ? sql`${persona.id} = ${chi.personaId}` : sql`false`;
 }
 
-// --- Le società (pezzo 2-bis; ARCHITECTURE.md, «Esiti della sessione 2-bis a»). Fino alla sessione 2-bis c, quando
-// §10.7 avrà la riga «dati della società» e il guardiano il rappresentante, la società la vede solo l'operatore della
-// sua agenzia (la regola «stessaAgenzia», come le persone per la voce «accesso»); un cliente mai. I fatti dei suoi dati
-// stanno in una voce del quaderno che per ora non è nella tabella e che legge solo l'operatore.
-export const VOCE_DELLA_SOCIETA = "dati-della-societa";
+// --- Le società nelle pagine dell'operatore (pezzo 2-bis; ARCHITECTURE.md, «Esiti delle sessioni 2-bis a e 2-bis c»):
+// la riga «dati della società» di §10.7 dice che l'operatore della sua agenzia la vede (la regola «stessaAgenzia», come le
+// persone per la voce «accesso»). Il rappresentante di oggi la vede nelle pagine dei clienti, con cosaVedeIlCliente: qui,
+// nelle richieste di chi lavora, un cliente non trova niente.
+export const VOCE_DELLA_SOCIETA = "dati-della-societa" satisfies Voce;
 export function filtroDelleSocieta(chi: Pick<ChiLavoro, "tipo" | "agenziaId"> | Pick<ChiCliente, "tipo">): SQL {
-  return chi.tipo === "lavoro" ? sql`${societa.agenziaId} = ${chi.agenziaId}` : sql`false`;
+  const puo = Boolean(TABELLA[VOCE_DELLA_SOCIETA].vede.operatore);
+  return chi.tipo === "lavoro" && puo ? sql`${societa.agenziaId} = ${chi.agenziaId}` : sql`false`;
 }
 
 // Le voci della persona che chi chiede può leggere nel quaderno dei fatti di una persona che già vede: per l'operatore
@@ -153,53 +202,129 @@ const vociDi = (...contenitori: string[]) => VOCI.filter((v) => contenitori.incl
 type Indirizzo = { via: string; civico: string; interno: string | null; comune: string };
 export const indirizzo = (c: Indirizzo) => `${c.via} ${c.civico}${c.interno ? `, interno ${c.interno}` : ""}, ${c.comune}`;
 
-export type Rapportino = { rapporto: Rapporto; dal: string | null; al: string | null; finoAl: string | null };
+// «perLa»: la ragione sociale della società per cui la persona ha il rapporto, se lo ha come suo rappresentante.
+export type Rapportino = { rapporto: Rapporto; dal: string | null; al: string | null; finoAl: string | null; perLa: string | null };
 export type CasaVista = { id: string; indirizzo: string; rapporti: Rapportino[] };
 
 // I rapporti di oggi di un cliente con una casa, uno per periodo: proprietario dalla proprietà; inquilino o ex inquilino
-// dalla sua locazione.
-function rapportiDelCliente(proprieta: Periodo[], inquilino: Periodo[], oggi: string): Rapportino[] {
+// dalla sua locazione. Con «perLa» quelli di una società che rappresenta: valgono se la rappresenta oggi.
+function rapportiDelCliente(proprieta: Periodo[], inquilino: Periodo[], oggi: string, perLa: { ragioneSociale: string; rappresentanza: Periodo } | null = null): Rapportino[] {
   // Chiamata solo per le case attive oggi (cosaVedeIlCliente e casaDaVicino le scelgono così).
-  const nessuna: Fonti = { stessaAgenzia: false, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: true };
+  const fonti = (p: Periodo[], i: Periodo[]): Fonti =>
+    perLa
+      ? { ...NESSUNA_FONTE, casaAttiva: true, perLeSocieta: [{ rappresentanza: perLa.rappresentanza, proprieta: p, inquilino: i }] }
+      : { ...NESSUNA_FONTE, casaAttiva: true, proprieta: p, inquilino: i };
+  const conChi = (p: Periodo) => (r: { rapporto: Rapporto; finoAl: string | null }) => ({ ...r, dal: p.dal, al: p.al, perLa: perLa?.ragioneSociale ?? null });
   return [
-    ...proprieta.flatMap((p) => rapportiDi({ ...nessuna, proprieta: [p] }, "casa", oggi).map((r) => ({ ...r, dal: p.dal, al: p.al }))),
-    ...inquilino.flatMap((p) => rapportiDi({ ...nessuna, inquilino: [p] }, "locazione", oggi).map((r) => ({ ...r, dal: p.dal, al: p.al }))),
+    ...proprieta.flatMap((p) => rapportiDi(fonti([p], []), "casa", oggi).map(conChi(p))),
+    ...inquilino.flatMap((p) => rapportiDi(fonti([], [p]), "locazione", oggi).map(conChi(p))),
   ];
 }
 
-// Le case con cui il cliente ha un rapporto che oggi gli dà qualcosa, e i suoi dati.
+// I dati di una società che il cliente rappresenta oggi (riga «dati della società» di §10.7): ragione sociale, partita
+// IVA, sede e i rappresentanti, il primo quello di oggi, con il documento su cui ƎE li ha controllati.
+export type RappresentanteVisto = { nome: string; dal: string; al: string | null; documento: string; documentoDel: string };
+export type SocietaVista = { id: string; ragioneSociale: string; partitaIva: string; sede: string; rappresentanti: RappresentanteVisto[] };
+type RigaDellaSocietaVista = Omit<SocietaVista, "sede"> & { via: string; civico: string; comune: string; suoi: Periodo[] };
+const documentoDi = (r: { documento: "visura-camerale" | "altro"; nota: string | null }) =>
+  r.documento === "visura-camerale" ? "visura camerale" : (r.nota ?? "altro documento");
+// I rappresentanti della società, dal più recente, come json: per cosaVedeIlCliente, solo con il permesso deciso dopo.
+const rappresentantiInJson = sql`(
+  select json_agg(json_build_object('nome', p.nome || ' ' || p.cognome, 'dal', x.dal, 'al', x.al,
+    'documento', x.documento, 'nota', x.documento_nota, 'documentoDel', x.documento_del) order by x.dal desc)
+  from rappresentante x join persona p on p.id = x.persona_id where x.societa_id = s.id)`;
+
+// La ragione sociale della società del rappresentante «rp», cercata per il suo codice: con poche società PostgreSQL
+// preferirebbe leggerle tutte, e il controllo della velocità non vuole letture intere.
+const ragioneSocialeDi = sql`(select s.ragione_sociale from societa s where s.id = rp.societa_id)`;
+
+// Le case con cui il cliente ha un rapporto che oggi gli dà qualcosa, per sé o per una società che rappresenta oggi, i
+// dati delle società che rappresenta oggi e i suoi dati. Una richiesta sola.
+type RigaDiCosaVedi = Indirizzo & {
+  id: string;
+  fonte: "proprieta" | "inquilino";
+  dal: string | null;
+  al: string | null;
+  perLa: string | null;
+  rpDal: string | null;
+  rpAl: string | null;
+};
 export async function cosaVedeIlCliente(db: Database, chi: ChiCliente, oggi = oggiARoma()) {
-  const righe = (
-    await db.execute<Indirizzo & { id: string; fonte: "proprieta" | "inquilino"; dal: string | null; al: string | null }>(sql`
-      select c.id, c.via, c.civico, c.interno, c.comune, 'proprieta' as fonte, r.dal::text, r.al::text
-      from proprieta r join casa c on c.id = r.casa_id where r.persona_id = ${chi.personaId} and ${attivaOggi(oggi)}
-      union all
-      select c.id, c.via, c.civico, c.interno, c.comune, 'inquilino' as fonte, r.dal::text, r.al::text
-      from inquilino r join locazione l on l.id = r.locazione_id join casa c on c.id = l.casa_id
-      where r.persona_id = ${chi.personaId} and ${attivaOggi(oggi)}
-      order by via, civico, id, dal`)
+  const me = chi.personaId;
+  const [letto] = (
+    await db.execute<{ case: RigaDiCosaVedi[]; societa: (Omit<RigaDellaSocietaVista, "rappresentanti"> & { rappresentanti: (Omit<RappresentanteVisto, "documento"> & { documento: "visura-camerale" | "altro"; nota: string | null })[] })[] }>(sql`
+      select
+        (select coalesce(json_agg(x order by x.via, x.civico, x.id, x.dal), '[]') from (
+          select c.id, c.via, c.civico, c.interno, c.comune, 'proprieta' as fonte, r.dal::text as dal, r.al::text as al,
+            null::text as "perLa", null::text as "rpDal", null::text as "rpAl"
+          from proprieta r join casa c on c.id = r.casa_id where r.persona_id = ${me} and ${attivaOggi(oggi)}
+          union all
+          select c.id, c.via, c.civico, c.interno, c.comune, 'inquilino', r.dal::text, r.al::text, null, null, null
+          from inquilino r join locazione l on l.id = r.locazione_id join casa c on c.id = l.casa_id
+          where r.persona_id = ${me} and ${attivaOggi(oggi)}
+          union all
+          select c.id, c.via, c.civico, c.interno, c.comune, 'proprieta', r.dal::text, r.al::text, ${ragioneSocialeDi}, rp.dal::text, rp.al::text
+          from rappresentante rp join proprieta r on r.societa_id = rp.societa_id join casa c on c.id = r.casa_id
+          where rp.persona_id = ${me} and ${attivaOggi(oggi)}
+          union all
+          select c.id, c.via, c.civico, c.interno, c.comune, 'inquilino', r.dal::text, r.al::text, ${ragioneSocialeDi}, rp.dal::text, rp.al::text
+          from rappresentante rp join inquilino r on r.societa_id = rp.societa_id join locazione l on l.id = r.locazione_id
+            join casa c on c.id = l.casa_id
+          where rp.persona_id = ${me} and ${attivaOggi(oggi)}
+        ) x) as "case",
+        (select coalesce(json_agg(y.societa order by y.societa->>'ragioneSociale', y.societa->>'id'), '[]') from (
+          select (select json_build_object('id', s.id, 'ragioneSociale', s.ragione_sociale, 'partitaIva', s.partita_iva,
+              'via', s.via, 'civico', s.civico, 'comune', s.comune, 'rappresentanti', ${rappresentantiInJson},
+              'suoi', (select json_agg(json_build_object('dal', rp.dal, 'al', rp.al)) from rappresentante rp
+                where rp.societa_id = s.id and rp.persona_id = ${me}))
+            from societa s where s.id = m.societa_id) as societa
+          from (select distinct rp.societa_id from rappresentante rp where rp.persona_id = ${me}) m) y) as societa`)
   ).rows;
   const case_ = new Map<string, CasaVista>();
-  for (const riga of righe) {
+  for (const riga of letto?.case ?? []) {
     const periodo = [{ dal: riga.dal, al: riga.al }];
-    const trovati = riga.fonte === "proprieta" ? rapportiDelCliente(periodo, [], oggi) : rapportiDelCliente([], periodo, oggi);
+    const perLa = riga.perLa && riga.rpDal ? { ragioneSociale: riga.perLa, rappresentanza: { dal: riga.rpDal, al: riga.rpAl } } : null;
+    const trovati = riga.fonte === "proprieta" ? rapportiDelCliente(periodo, [], oggi, perLa) : rapportiDelCliente([], periodo, oggi, perLa);
     if (trovati.length === 0) continue;
     const casa = case_.get(riga.id) ?? { id: riga.id, indirizzo: indirizzo(riga), rapporti: [] };
     casa.rapporti.push(...trovati);
     case_.set(riga.id, casa);
   }
-  const suoi: Fonti = { stessaAgenzia: false, laPersona: true, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: false };
-  return { case: [...case_.values()], suoi: risposte(vociDi("persona"), suoi, oggi) };
+  // I dati di una società solo se la tabella li dà oggi: la rappresenta oggi.
+  const societa: SocietaVista[] = (letto?.societa ?? []).flatMap((x) =>
+    decidi(VOCE_DELLA_SOCIETA, { ...NESSUNA_FONTE, rappresenta: x.suoi }, oggi)
+      ? [
+          {
+            id: x.id,
+            ragioneSociale: x.ragioneSociale,
+            partitaIva: x.partitaIva,
+            sede: indirizzoBreve({ via: x.via, civico: x.civico, interno: null, comune: x.comune }),
+            rappresentanti: x.rappresentanti.map((r) => ({ nome: r.nome, dal: r.dal, al: r.al, documento: documentoDi(r), documentoDel: r.documentoDel })),
+          },
+        ]
+      : [],
+  );
+  const suoi: Fonti = { ...NESSUNA_FONTE, laPersona: true };
+  return { case: [...case_.values()], societa, suoi: risposte(vociDi("persona"), suoi, oggi) };
 }
 
 export type LocazioneVista = { id: string; dal: string | null; al: string | null; risposte: Risposta[] };
 export type CasaDaVicino = CasaVista & { dellaCasa: Risposta[]; locazioni: LocazioneVista[] };
 
+// Le società che il cliente rappresenta o ha rappresentato, con i loro rapporti con questa casa: le proprietà e gli
+// inquilini, questi con la loro locazione.
+type SocietaDellaCasa = {
+  ragioneSociale: string;
+  rappresentanza: Periodo;
+  proprieta: Periodo[];
+  inquilino: (Periodo & { locazioneId: string })[];
+};
 type RigaDellaCasa = Indirizzo & {
   id: string;
   attiva: boolean;
   proprieta: Periodo[] | null;
   locazioni: { id: string; dal: string | null; al: string | null; inquilino: Periodo[] | null }[] | null;
+  societa: SocietaDellaCasa[] | null;
 };
 
 // Una casa da vicino: per ogni voce della casa, dell'incarico e di ogni locazione, la risposta del guardiano. Null se il
@@ -215,42 +340,62 @@ export async function casaDaVicino(db: Database, chi: ChiCliente, casaId: string
             'inquilino', (select json_agg(json_build_object('dal', r.dal, 'al', r.al)) from inquilino r
               where r.locazione_id = l.id and r.persona_id = ${chi.personaId})) order by l.dal desc)
           from locazione l where l.casa_id = c.id) as locazioni,
+        (select json_agg(json_build_object('ragioneSociale', ${ragioneSocialeDi},
+            'rappresentanza', json_build_object('dal', rp.dal, 'al', rp.al),
+            'proprieta', coalesce((select json_agg(json_build_object('dal', r.dal, 'al', r.al)) from proprieta r
+              where r.casa_id = c.id and r.societa_id = rp.societa_id), '[]'),
+            'inquilino', coalesce((select json_agg(json_build_object('dal', r.dal, 'al', r.al, 'locazioneId', l.id))
+              from inquilino r join locazione l on l.id = r.locazione_id
+              where l.casa_id = c.id and r.societa_id = rp.societa_id), '[]')))
+          from rappresentante rp where rp.persona_id = ${chi.personaId}) as societa,
         ${attivaOggi(oggi)} as attiva
       from casa c where c.id = ${casaId}`)
   ).rows;
   if (!riga) return null;
   const proprieta = riga.proprieta ?? [];
   const locazioni = riga.locazioni ?? [];
+  const delleSocieta = riga.societa ?? [];
+  const periodo = (p: Periodo): Periodo => ({ dal: p.dal, al: p.al });
+  const perLeSocieta = (locazioneId: string | null): PerLaSocieta[] =>
+    delleSocieta.map((x) => ({
+      rappresentanza: x.rappresentanza,
+      proprieta: x.proprieta,
+      inquilino: x.inquilino.filter((i) => locazioneId === null || i.locazioneId === locazioneId).map(periodo),
+    }));
   const fontiDellaCasa: Fonti = {
-    stessaAgenzia: false,
-    laPersona: false,
+    ...NESSUNA_FONTE,
     proprieta,
     inquilino: locazioni.flatMap((l) => l.inquilino ?? []),
-    locazioneFinita: false,
     casaAttiva: riga.attiva,
+    perLeSocieta: perLeSocieta(null),
   };
   const dellaCasa = risposte(vociDi("casa", "incarico"), fontiDellaCasa, oggi);
   const viste = locazioni.flatMap((l) => {
     const fonti: Fonti = {
-      stessaAgenzia: false,
-      laPersona: false,
+      ...NESSUNA_FONTE,
       proprieta,
       inquilino: l.inquilino ?? [],
       locazioneFinita: l.al !== null && l.al < oggi,
       casaAttiva: riga.attiva,
+      perLeSocieta: perLeSocieta(l.id),
     };
     const qui = risposte(vociDi("locazione"), fonti, oggi);
     // Delle locazioni che non vede, nemmeno le date.
     return qui.some((r) => r.permesso) ? [{ id: l.id, dal: l.dal, al: l.al, risposte: qui }] : [];
   });
   if (!dellaCasa.some((r) => r.permesso) && viste.length === 0) return null;
-  const rapporti = rapportiDelCliente(proprieta, fontiDellaCasa.inquilino, oggi);
+  const rapporti = [
+    ...rapportiDelCliente(proprieta, fontiDellaCasa.inquilino, oggi),
+    ...delleSocieta.flatMap((x) =>
+      rapportiDelCliente(x.proprieta, x.inquilino.map(periodo), oggi, { ragioneSociale: x.ragioneSociale, rappresentanza: x.rappresentanza }),
+    ),
+  ];
   return { id: riga.id, indirizzo: indirizzo(riga), rapporti, dellaCasa, locazioni: viste };
 }
 
 // Quello che vede l'operatore, in tutte le case e per tutte le persone della sua agenzia.
 export function cosaVedeLOperatore(oggi = oggiARoma()) {
-  const fonti: Fonti = { stessaAgenzia: true, laPersona: false, proprieta: [], inquilino: [], locazioneFinita: false, casaAttiva: false };
+  const fonti: Fonti = { ...NESSUNA_FONTE, stessaAgenzia: true };
   return VOCI.map((voce) => ({
     voce,
     titolo: TABELLA[voce].titolo,

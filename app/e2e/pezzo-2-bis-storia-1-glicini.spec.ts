@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { database, saraEntra, schermata, senzaErroriDiAccessibilita } from "./aiuto.ts";
+import { database, PIVA_DELLA_GLICINI, saraEntra, schermata, senzaErroriDiAccessibilita, togliLaGlicini, VIA_DEI_GLICINI } from "./aiuto.ts";
 
 // Storia 1 del pezzo 2-bis in docs/storie-di-prova.md, «Sara inserisce in ufficio le case della Glicini Immobiliare»,
 // passi 1–7, nel browser, sull'app costruita (build-prova): i passi 1–6 dalla 2-bis a, il 7 (la società nella ricerca)
@@ -9,8 +9,8 @@ import { database, saraEntra, schermata, senzaErroriDiAccessibilita } from "./ai
 // decorrenza del 1° febbraio 2027 resta nel futuro. «Registrato oggi» cresce di 7: la casa 8, la società
 // creata, la società e Davide aggiunti, la locazione salvata, la casa 10 e la società aggiunta; gli invii con un errore e
 // «è già in Connetto» non scrivono niente. Le altre prove possono aver registrato qualcosa oggi.
-const GLICINI = "Via dei Glicini";
-const PIVA = "01234565008";
+const GLICINI = VIA_DEI_GLICINI;
+const PIVA = PIVA_DELLA_GLICINI;
 const SOCIETA = "Glicini Immobiliare S.r.l.";
 // Il numero accanto a una parola dei numeri del giorno, in cima alla coda.
 const numero = async (pagina: Page, testo: string) =>
@@ -20,30 +20,8 @@ test.use({ baseURL: "http://localhost:3100" });
 
 test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Glicini Immobiliare", () => {
   // Dopo, perché le altre storie (il Pratello) cominciano con la coda vuota; prima, per un giro interrotto.
-  const togliLeCaseDellaGlicini = () =>
-    database(async (db) => {
-      const glicini = `select id from casa where via = '${GLICINI}'`;
-      const societa = `select id from societa where partita_iva = '${PIVA}'`;
-      // I fatti del quaderno non si cancellano: solo qui, nel database di prova e dentro una transazione, il blocco si
-      // sospende per togliere quelli delle case e della società della prova.
-      await db.query("begin");
-      await db.query("alter table fatto disable trigger quaderno_fisso");
-      await db.query(
-        `delete from fatto where casa_id in (${glicini}) or societa_id in (${societa})
-           or locazione_id in (select id from locazione where casa_id in (${glicini}))`,
-      );
-      await db.query("alter table fatto enable trigger quaderno_fisso");
-      await db.query("commit");
-      await db.query(`delete from inquilino where locazione_id in (select id from locazione where casa_id in (${glicini}))`);
-      await db.query(`delete from locazione where casa_id in (${glicini})`);
-      await db.query(`delete from proprieta where casa_id in (${glicini})`);
-      await db.query(`delete from casa where via = '${GLICINI}'`);
-      await db.query(`delete from societa where partita_iva = '${PIVA}'`);
-      await db.query("delete from persona p where nome = 'Davide' and cognome = 'Russo' and not exists (select 1 from account a where a.persona_id = p.id)");
-      await db.query("delete from sms_del_giorno; delete from limite_richieste; update account_di_lavoro set aperti_di_recente = null");
-    });
-  test.beforeAll(togliLeCaseDellaGlicini);
-  test.afterAll(togliLeCaseDellaGlicini);
+  test.beforeAll(togliLaGlicini);
+  test.afterAll(togliLaGlicini);
   // La prova in fondo usa la Glicini creata dalla storia.
   test.describe.configure({ mode: "serial" });
 

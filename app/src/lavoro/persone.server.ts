@@ -4,7 +4,7 @@ import { leggiRecapito } from "../accesso/recapiti.ts";
 import type { Database } from "../db.server.ts";
 import { accountDiLavoro, fatto as quaderno, persona } from "../db/schema.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
+import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { partitaIvaCercata } from "./partita-iva.ts";
 import { daCercare, FACOLTATIVE, type ApertoDiRecente, type PersonaInElenco, type Ricerca, type SocietaInElenco } from "./ricerca.ts";
 
@@ -37,6 +37,29 @@ export const rapportiInJson = sql`(
     where x.persona_id = persona.id and c.agenzia_id = persona.agenzia_id
   ) r)`;
 
+// Le società che la persona rappresenta o ha rappresentato, dalla più recente, per la riga «chi è e dove» (sessione
+// 2-bis c). Senza alias, come rapportiInJson.
+export const rappresentanzeInJson = sql`(
+  select coalesce(json_agg(json_build_object('societaId', s.id, 'ragioneSociale', s.ragione_sociale, 'dal', rp.dal, 'al', rp.al)
+    order by rp.dal desc, rp.id), '[]')
+  from rappresentante rp join societa s on s.id = rp.societa_id
+  where rp.persona_id = persona.id and rp.agenzia_id = persona.agenzia_id)`;
+
+// Le stesse, ciascuna con i rapporti della società con le case, come rapportiInJson: per «Cosa vede … in Connetto».
+export const rappresentanzeConLeCaseInJson = sql`(
+  select coalesce(json_agg(json_build_object('societaId', s.id, 'ragioneSociale', s.ragione_sociale, 'dal', rp.dal, 'al', rp.al,
+    'rapporti', (select coalesce(json_agg(r order by r.dal), '[]') from (
+      select 'proprieta' as tipo, c.id as "casaId", c.via, c.civico, c.interno, c.comune, x.dal::text as dal, x.al::text as al,
+        null::uuid as "locazioneId", null::text as "locazioneAl", c.attiva_dal::text as "attivaDal"
+      from proprieta x join casa c on c.id = x.casa_id where x.societa_id = s.id and c.agenzia_id = s.agenzia_id
+      union all
+      select 'inquilino', c.id, c.via, c.civico, c.interno, c.comune, x.dal::text, x.al::text, l.id, l.al::text, c.attiva_dal::text
+      from inquilino x join locazione l on l.id = x.locazione_id join casa c on c.id = l.casa_id
+      where x.societa_id = s.id and c.agenzia_id = s.agenzia_id
+    ) r)) order by rp.dal desc, rp.id), '[]')
+  from rappresentante rp join societa s on s.id = rp.societa_id
+  where rp.persona_id = persona.id and rp.agenzia_id = persona.agenzia_id)`;
+
 // I rapporti di una società con le case della sua agenzia, come per la persona: per la pagina della società e per
 // «Aperti di recente» (pezzo 2-bis). Senza alias: il filtro del guardiano la chiama «societa».
 export const rapportiDellaSocieta = sql`(
@@ -49,15 +72,27 @@ export const rapportiDellaSocieta = sql`(
     where x.societa_id = societa.id and c.agenzia_id = societa.agenzia_id
   ) r)`;
 
-type RigaDellaPersona = { id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[] };
-const inElenco = (r: RigaDellaPersona, oggi: string): PersonaInElenco => ({ id: r.id, nome: r.nome, cognome: r.cognome, riga: chiEDove(r.rapporti, oggi) });
+// Il rappresentante di oggi della società, per «rappresentata da …» (sessione 2-bis c). Senza alias: «societa».
+export const rappresentataDa = (oggi: string) => sql`(
+  select p.nome || ' ' || p.cognome from rappresentante rp join persona p on p.id = rp.persona_id
+  where rp.societa_id = societa.id and rp.agenzia_id = societa.agenzia_id
+    and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date)
+  order by rp.dal desc limit 1)`;
+
+type RigaDellaPersona = { id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[]; rappresentanze: Rappresentanza[] };
+const inElenco = (r: RigaDellaPersona, oggi: string): PersonaInElenco => ({
+  id: r.id,
+  nome: r.nome,
+  cognome: r.cognome,
+  riga: chiEDove(r.rapporti, oggi, r.rappresentanze),
+});
 // Sotto la ragione sociale, nella ricerca e negli «Aperti di recente»: «P. IVA 01234565008 · possiede Via dei Glicini 8,
-// Bologna». «rappresentata da …» arriva con il rappresentante (2-bis c).
-type RigaDellaSocieta = { id: string; ragioneSociale: string; partitaIva: string; rapporti: RapportoConLaCasa[] };
+// Bologna · rappresentata da Andrea Conti».
+type RigaDellaSocieta = { id: string; ragioneSociale: string; partitaIva: string; rapporti: RapportoConLaCasa[]; rappresentataDa: string | null };
 const societaInElenco = (r: RigaDellaSocieta, oggi: string): SocietaInElenco => ({
   id: r.id,
   ragioneSociale: r.ragioneSociale,
-  riga: `P. IVA ${r.partitaIva} · ${chiEDove(r.rapporti, oggi)}`,
+  riga: `P. IVA ${r.partitaIva} · ${chiEDove(r.rapporti, oggi)}${r.rappresentataDa ? ` · rappresentata da ${r.rappresentataDa}` : ""}`,
 });
 
 const VUOTA: Ricerca = { persone: [], altrePersone: false, societa: [], altreSocieta: false, case: [], altreCase: false };
@@ -160,6 +195,7 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
         ) t where id is not null group by id),
       persone as (
         select persona.id, persona.nome, persona.cognome, t.oggi, ${rapportiInJson} as rapporti,
+          ${rappresentanzeInJson} as rappresentanze,
           row_number() over (order by t.oggi desc, persona.cognome, persona.nome, persona.id) as n
         from persone_trovate t join persona on persona.id = t.id
         where persona.id = any(array(select id from persone_trovate)) and ${filtroDellePersone(comeChi(operatore), "accesso")}
@@ -177,7 +213,7 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
         ) t where id is not null group by id),
       societa_in_elenco as (
         select societa.id, societa.ragione_sociale as "ragioneSociale", societa.partita_iva as "partitaIva",
-          ${rapportiDellaSocieta} as rapporti,
+          ${rapportiDellaSocieta} as rapporti, ${rappresentataDa(oggi)} as "rappresentataDa",
           row_number() over (order by t.oggi desc, societa.ragione_sociale, societa.id) as n
         from societa_trovate t join societa on societa.id = t.id
         where societa.id = any(array(select id from societa_trovate)) and ${filtroDelleSocieta(comeChi(operatore))}
@@ -217,8 +253,9 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
     await db.execute<RigaRecente>(sql`
       select persona.id as "personaId", persona.nome, persona.cognome,
         case when persona.id is not null then ${rapportiInJson} end as rapporti,
+        case when persona.id is not null then ${rappresentanzeInJson} end as rappresentanze,
         (select json_build_object('id', societa.id, 'ragioneSociale', societa.ragione_sociale,
-            'partitaIva', societa.partita_iva, 'rapporti', ${rapportiDellaSocieta})
+            'partitaIva', societa.partita_iva, 'rapporti', ${rapportiDellaSocieta}, 'rappresentataDa', ${rappresentataDa(oggi)})
           from societa where societa.id = a.id and ${filtroDelleSocieta(comeChi(operatore))}) as societa,
         c.id as "casaId", c.via, c.civico, c.interno, c.comune,
         case when c.id is not null then ${proprietariDiOggi(sql`c.id`, operatore, oggi)} end as proprietari,
@@ -232,7 +269,7 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
   ).rows;
   const aperti = righe.flatMap((r): ApertoDiRecente[] => {
     if (r.personaId) {
-      const persona = { id: r.personaId, nome: r.nome ?? "", cognome: r.cognome ?? "", rapporti: r.rapporti ?? [] };
+      const persona = { id: r.personaId, nome: r.nome ?? "", cognome: r.cognome ?? "", rapporti: r.rapporti ?? [], rappresentanze: r.rappresentanze ?? [] };
       return [{ tipo: "persona", ...inElenco(persona, oggi) }];
     }
     if (r.societa) return [{ tipo: "societa", ...societaInElenco(r.societa, oggi) }];

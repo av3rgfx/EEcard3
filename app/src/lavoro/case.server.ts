@@ -2,10 +2,10 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
+import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
 import type { PersonaDellaCasa, SocietaDellaCasa } from "./parti.ts";
-import { nomePulito, parteDellAgenzia, rapportiInJson, senzaControlli } from "./persone.server.ts";
+import { nomePulito, parteDellAgenzia, rappresentanzeInJson, rapportiInJson, senzaControlli } from "./persone.server.ts";
 
 // La casa nuova e le sue persone (DESIGN.md, «Spazio dell'operatore», «Attivazione», «come nasce una casa», decisione
 // dell'utente del 19/12/2026; scelte dell'agente D, F, G, L nel ticket
@@ -172,6 +172,69 @@ export type EsitoPersonaNuova =
 // Nome e cognome come li confronta «È la stessa persona?»: senza maiuscole, accenti, segni e spazi in più.
 const confrontabile = (campo: SQL) => sql`btrim(regexp_replace(testo_di_ricerca(${campo}), '[^a-z0-9]+', ' ', 'g'))`;
 
+// Le persone dell'agenzia con nome e cognome uguali, per «È la stessa persona?»; null se non ce n'è.
+export async function omonimiDi(
+  tx: Esecutore,
+  operatore: Operatore,
+  nome: string,
+  cognome: string,
+  oggi: string,
+): Promise<Extract<EsitoPersonaNuova, { esito: "stessa-persona" }> | null> {
+  const uguali = (
+    await tx.execute<{ id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[]; rappresentanze: Rappresentanza[] }>(sql`
+      select persona.id, persona.nome, persona.cognome, ${rapportiInJson} as rapporti, ${rappresentanzeInJson} as rappresentanze
+      from persona
+      where ${filtroDellePersone(comeChi(operatore), "accesso")}
+        and persona.id in (
+          select r.persona_id from parola_di_ricerca r
+          where r.persona_id is not null and r.parola = any(array(select parole_di_ricerca(${cognome}))))
+        and ${confrontabile(sql`persona.nome`)} = ${confrontabile(sql`${nome}::text`)}
+        and ${confrontabile(sql`persona.cognome`)} = ${confrontabile(sql`${cognome}::text`)}
+      order by persona.creata_il, persona.id
+      limit ${OMONIMI_MOSTRATI + 1}`)
+  ).rows;
+  if (uguali.length === 0) return null;
+  return {
+    esito: "stessa-persona",
+    uguali: uguali
+      .slice(0, OMONIMI_MOSTRATI)
+      .map((u) => ({ id: u.id, nome: u.nome, cognome: u.cognome, riga: chiEDove(u.rapporti, oggi, u.rappresentanze) })),
+    // Uno in più per sapere se ce ne sono altri: il foglio lo dice, e la persona giusta si cerca (dati limite).
+    altre: uguali.length > OMONIMI_MOSTRATI,
+  };
+}
+
+// Una persona nuova dell'agenzia, dentro la transazione di chi la usa (la casa o il rappresentante di una società):
+// con nome e cognome uguali a una persona che c'è già, prima «È la stessa persona?». «id» lo sceglie il modulo quando
+// si apre: il secondo invio dello stesso modulo trova la persona già creata e non la raddoppia. Un identificativo di
+// un'altra persona, o di un'altra agenzia, non si tocca. «altra»: l'operatore ha risposto «No, è un'altra persona».
+export async function personaNuova(
+  tx: Esecutore,
+  operatore: Operatore,
+  modulo: { id: string; nome: string; cognome: string; altra: boolean },
+  oggi: string,
+): Promise<{ esito: "pronta" } | Extract<EsitoPersonaNuova, { esito: "stessa-persona" | "non-trovata" }>> {
+  const { nome, cognome } = modulo;
+  if (!UUID.test(modulo.id)) return { esito: "non-trovata" };
+  const giaCreata = async () => {
+    const { rows } = await tx.execute<{ stessa: boolean }>(sql`
+      select persona.agenzia_id = ${operatore.agenziaId} and persona.nome = ${nome} and persona.cognome = ${cognome} as stessa
+      from persona where persona.id = ${modulo.id}`);
+    return rows[0] ? (rows[0].stessa ? "sua" : "altra") : "nessuna";
+  };
+  const ce = await giaCreata();
+  if (ce === "altra") return { esito: "non-trovata" };
+  if (ce === "sua") return { esito: "pronta" };
+  if (!modulo.altra) {
+    const uguali = await omonimiDi(tx, operatore, nome, cognome, oggi);
+    if (uguali) return uguali;
+  }
+  await tx.execute(sql`
+    insert into persona (id, agenzia_id, nome, cognome) values (${modulo.id}, ${operatore.agenziaId}, ${nome}, ${cognome})
+    on conflict (id) do nothing`);
+  return (await giaCreata()) === "sua" ? { esito: "pronta" } : { esito: "non-trovata" };
+}
+
 // «id» lo sceglie il modulo quando si apre: il secondo invio dello stesso modulo trova la persona già creata e non la
 // raddoppia. «altra»: l'operatore ha risposto «No, è un'altra persona».
 export async function aggiungiPersonaNuova(
@@ -189,46 +252,8 @@ export async function aggiungiPersonaNuova(
   if (!UUID.test(modulo.id) || !casa) return { esito: "non-trovata" };
   if (casa === "attiva") return { esito: "casa-attiva" };
   return db.transaction(async (tx) => {
-    // Lo stesso modulo inviato di nuovo: la persona c'è già, dell'agenzia e con lo stesso nome. Un identificativo di
-    // un'altra persona, o di un'altra agenzia, non si tocca.
-    const giaCreata = async () => {
-      const { rows } = await tx.execute<{ stessa: boolean }>(sql`
-        select persona.agenzia_id = ${operatore.agenziaId} and persona.nome = ${nome} and persona.cognome = ${cognome} as stessa
-        from persona where persona.id = ${modulo.id}`);
-      return rows[0] ? (rows[0].stessa ? "sua" : "altra") : "nessuna";
-    };
-    let ce = await giaCreata();
-    if (ce === "altra") return { esito: "non-trovata" } as const;
-    if (ce === "nessuna") {
-      if (!modulo.altra) {
-        const uguali = (
-          await tx.execute<{ id: string; nome: string; cognome: string; rapporti: RapportoConLaCasa[] }>(sql`
-            select persona.id, persona.nome, persona.cognome, ${rapportiInJson} as rapporti
-            from persona
-            where ${filtroDellePersone(comeChi(operatore), "accesso")}
-              and persona.id in (
-                select r.persona_id from parola_di_ricerca r
-                where r.persona_id is not null and r.parola = any(array(select parole_di_ricerca(${cognome}))))
-              and ${confrontabile(sql`persona.nome`)} = ${confrontabile(sql`${nome}::text`)}
-              and ${confrontabile(sql`persona.cognome`)} = ${confrontabile(sql`${cognome}::text`)}
-            order by persona.creata_il, persona.id
-            limit ${OMONIMI_MOSTRATI + 1}`)
-        ).rows;
-        if (uguali.length > 0) {
-          return {
-            esito: "stessa-persona",
-            uguali: uguali.slice(0, OMONIMI_MOSTRATI).map((u) => ({ id: u.id, nome: u.nome, cognome: u.cognome, riga: chiEDove(u.rapporti, oggi) })),
-            // Uno in più per sapere se ce ne sono altri: il foglio lo dice, e la persona giusta si cerca (dati limite).
-            altre: uguali.length > OMONIMI_MOSTRATI,
-          } as const;
-        }
-      }
-      await tx.execute(sql`
-        insert into persona (id, agenzia_id, nome, cognome) values (${modulo.id}, ${operatore.agenziaId}, ${nome}, ${cognome})
-        on conflict (id) do nothing`);
-      ce = await giaCreata();
-      if (ce !== "sua") return { esito: "non-trovata" } as const;
-    }
+    const creata = await personaNuova(tx, operatore, { ...modulo, nome, cognome }, oggi);
+    if (creata.esito !== "pronta") return creata;
     await collega(tx, operatore, casaId, modulo.ruolo, { personaId: modulo.id }, oggi);
     return { esito: "aggiunta", personaId: modulo.id } as const;
   });
