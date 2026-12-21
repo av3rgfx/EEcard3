@@ -87,3 +87,31 @@ Approvate dall'utente il 20/12/2026, dopo la [revisione della casa di una societ
 8. Davide entra: per lui non cambia niente; la proprietaria resta «Glicini Immobiliare S.r.l.», e non vede chi la rappresenta.
 
 *Prove automatiche normali, non storie:* la società inquilina con la locazione finita (il rappresentante di oggi legge per 5 anni, chi l'ha rappresentata prima niente); «Non la rappresenta più»; una data del cambio dopo oggi; una società di un'altra agenzia.
+
+## Pezzo 3, «In agenzia con la proprietaria» (tappa 2)
+
+Approvate dall'utente il 21/12/2026, dopo la [revisione di incarico e adesione](../.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md). Regole in [PRODUCT.md](../PRODUCT.md) §10.2 e §12 (21/12/2026), pagine e testi in [DESIGN.md](../DESIGN.md), «Spazio dell'operatore», «Al banco». I testi dei fogli (incarico, adesione, informativa, «Dove si paga») restano «in attesa del parere legale», e prezzo e periodo dell'adesione «da definire».
+
+### Storia 1. Marta e Paolo firmano l'incarico di Via del Pratello 12, e Chiara passa dopo
+*All'inizio* (lo crea la prova): Via del Pratello 12, int. 2, Bologna, non ancora attiva, di Marta Ferri e Paolo Gentile, con Chiara Monti inquilina e la locazione dal 1° febbraio 2027 (850 € più 60 € di oneri), come alla fine della storia 1 del pezzo 2. Marta e Paolo hanno l'account e l'adesione da proprietari per Via dei Tigli 14; Chiara non ha un account.
+1. Giovedì 21 gennaio 2027, ore 10:15. Marta passa in agenzia. Sara scrive «pratello» e apre la scheda: manca l'incarico di gestione, da firmare da Marta Ferri e Paolo Gentile; l'adesione della proprietà c'è già. Preme «Apri «Al banco» di Marta Ferri».
+2. In cima «Adesso: 1. Incarico di gestione per Via del Pratello 12»; adesione, informativa e accesso sono già spuntati, con «Adesione da proprietaria: attiva dal …, vale anche per questa casa».
+3. Con Marta scrive i dati: consegna entro 10 giorni dall'incasso, niente pagamenti parziali, compenso trattenuto, l'inquilina paga in agenzia, il canone si consegna a Marta, che lo ritira in agenzia. Dimentica a chi si consegna: «Stampa l'incarico» resta spento e dice perché. Lo sceglie.
+4. Stampa il foglio, con una riga di firma per Marta e una per Paolo. Marta firma; Sara segna «Firmato da Marta Ferri». La scheda e la coda dicono «manca la firma di Paolo Gentile»; la casa resta «Non ancora attiva» e i dati dell'incarico non si cambiano più.
+5. Marta, dal telefono, non vede ancora Via del Pratello 12.
+6. Lunedì 25 gennaio, ore 9:30, passa Paolo. Dalla scheda Sara apre «Al banco» di Paolo Gentile, gli fa firmare lo stesso foglio e segna «Firmato da Paolo Gentile». In cima: «Via del Pratello 12 è attiva». La casa esce dalla coda; in «Registrato oggi» ci sono «Incarico firmato» e «Casa attivata».
+7. Marta e Paolo entrano: vedono Via del Pratello 12, con il contratto e l'incarico.
+8. Venerdì 29 gennaio passa Chiara, che ha solo il cellulare. Nel suo «Al banco» Sara stampa «Dove si paga»: in agenzia, Via dell'Indipendenza 21, solo contanti. Le consegna l'informativa; Chiara sceglie l'adesione gratuita e firma il foglio.
+9. «Crea l'account»: Sara spunta la carta d'identità e scrive il numero di Chiara; Chiara legge il codice arrivato per SMS e Sara lo scrive. Arriva l'SMS «Adesione attiva». Chiara entra con un codice e vede la sua casa, senza l'incarico.
+
+### Storia 2. Andrea Conti firma per la Glicini Immobiliare
+*All'inizio* (lo crea la prova): Via dei Glicini 8, Bologna, non ancora attiva, della Glicini Immobiliare S.r.l., rappresentata da Andrea Conti dal 15 gennaio 2027 (visura camerale del 18 gennaio), prima da Giulia Neri; inquilino Davide Russo, locazione dal 1° febbraio 2027 a 800 €. Andrea non ha un account.
+1. Venerdì 22 gennaio 2027, ore 11:00. Andrea passa in agenzia. Sara scrive «glicini», apre la scheda della casa e preme «Apri «Al banco» di Andrea Conti · per Glicini Immobiliare S.r.l.».
+2. Nel gruppo «Per Glicini Immobiliare S.r.l. · firmi come rappresentante, controllato su visura camerale del 18/01/2027», in cima «Adesso: 1. Incarico di gestione per Via dei Glicini 8».
+3. I dati: l'inquilino paga con bonifico sul conto di ƎE, il canone si consegna alla Glicini con bonifico. Il foglio stampato è intestato alla Glicini, con la partita IVA e «rappresentata da Andrea Conti». Andrea firma, Sara segna.
+4. «Adesso: 2. Adesione di Glicini Immobiliare S.r.l.»: Sara stampa il foglio dell'adesione, separato dall'incarico e intestato alla società; Andrea firma, Sara segna. In cima: «Via dei Glicini 8 è attiva».
+5. Sara consegna ad Andrea l'informativa. «Crea l'account»: spunta la sua carta d'identità e scrive andrea.conti@esempio.it; Andrea legge il codice arrivato per email e Sara lo scrive. All'email arriva «Adesione attiva».
+6. Andrea entra con il codice: vede Via dei Glicini 8 «per Glicini Immobiliare S.r.l.» e i dati della società.
+7. Nella pagina della Glicini Sara legge «Adesione: attiva dal 22 gennaio 2027 · firmata da Andrea Conti».
+
+*Prove automatiche normali, non storie:* Marta firma anche per Paolo con la sua delega, e la casa si attiva giovedì; Giulia Neri non firma per la Glicini; un proprietario aggiunto nello stesso istante dell'ultima firma; «Stampa l'incarico» con un dato mancante; i dati cambiati dopo la prima firma; una società senza rappresentante; «Dove si paga» prima dell'incarico firmato; l'inquilino che non aderisce (la casa resta attiva, nessun account); una persona di un'altra agenzia; una seconda adesione nello stesso ruolo.
