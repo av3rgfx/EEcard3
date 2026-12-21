@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo 3 «In agenzia con la proprietaria»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis d, fine del pezzo 2-bis** «La casa di una società»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, @@PR@@, è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 3 parte dal ramo principale con la 2-bis d dentro.
+**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis d, fine del pezzo 2-bis** «La casa di una società»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#137](https://github.com/av3rgfx/EEcard3/pull/137), è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 3 parte dal ramo principale con la 2-bis d dentro.
 
 **A cura dell'utente:**
 - leggere il resoconto e unire la proposta della 2-bis d, o chiedere una correzione, prima di aprire la sessione;

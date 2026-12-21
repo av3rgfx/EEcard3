@@ -97,7 +97,7 @@ Fatti i **controlli di fine pezzo** del pezzo 2-bis «La casa di una società» 
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 2-bis a, 2-bis b, 2-bis c e 2-bis d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente.
 
-*Proposta:* @@PROPOSTA@@
+*Proposta:* [av3rgfx/EEcard3#137](https://github.com/av3rgfx/EEcard3/pull/137), **aspetta l'utente**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca le pagine dei clienti e la ricerca, quindi non entra da sola; unione automatica non attivata. Prima di unirla, guardare: le schermate delle storie; a 768 px, con la sola tastiera, che il Tab dopo la ricerca entri nella pagina; una ragione sociale lunga senza spazi nella scheda della casa.
 
 *Prossimo passo:* revisione del pezzo 3 **«In agenzia con la proprietaria»** (messaggio in START_HERE.md), dopo che l'utente ha unito la proposta.
 
