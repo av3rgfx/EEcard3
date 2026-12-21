@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 3, sessione 3d)
-Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** pezzo 3, **controlli fatti**; la proposta [#145](https://github.com/av3rgfx/EEcard3/pull/145) è l'ultima del pezzo e **aspetta l'utente**, senza unione automatica (sotto, «Proposta»). Dopo, la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
+Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** **pezzo 3 finito e unito**: dopo il resoconto l'utente ha chiesto di unire la proposta [#145](https://github.com/av3rgfx/EEcard3/pull/145), l'ultima del pezzo (sotto, «Proposta»). Il prossimo è la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
 
 *Ambiente:* la 3c ([#144](https://github.com/av3rgfx/EEcard3/pull/144)) è nel ramo principale, punto di partenza del ramo della sessione: nessuna unione da fare. Librerie di `app/` presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte, con i dati grandi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la sessione è di lunedì 21/12, prima del 28/12: il controllo non era dovuto. Alle 18:31 UTC aperta c'era solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, nessuna proposta di Dependabot: da guardare nella prima sessione dopo lunedì 28/12.
 
@@ -92,13 +92,13 @@ Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 3a, 3b, 3c e 3d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente. I testi dei fogli (incarico, adesione, informativa, «Dove si paga») restano «in attesa del parere legale».
 
-*Proposta:* [#145](https://github.com/av3rgfx/EEcard3/pull/145), **senza unione automatica**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca il telaio di tutte le pagine (lo spazio delle barre sotto gli 860 px) e «Adesione attiva». La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
+*Proposta:* [#145](https://github.com/av3rgfx/EEcard3/pull/145), **senza unione automatica**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca il telaio di tutte le pagine (lo spazio delle barre sotto gli 860 px) e «Adesione attiva». **Unita il 21/12/2026**, su richiesta dell'utente in chat dopo il resoconto, con tutti i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità e prove nel browser). **Da guardare prima di unirla:**
 1. `app/src/lavoro/adesione.server.ts`: con l'account fermato «Adesione attiva» non parte;
 2. `app/src/tema.css`: lo spazio delle barre per lo scorrimento, sotto gli 860 px, in tutte le pagine;
 3. `useFuocoSullErrore` in `app/src/componenti.tsx`, e il riquadro dell'errore che ora prende il fuoco;
 4. la prova nuova `app/e2e/fine-del-pezzo-3.spec.ts` e i controlli di GitHub verdi.
 
-*Prossimo passo:* l'utente legge il resoconto e unisce la proposta; poi la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
+*Prossimo passo:* la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3c)
 Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, decisa: Chiara vede la sua casa dal primo giorno dell'affitto (sotto, «Deciso»). **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144), senza unione automatica perché tocca l'accesso già finito, è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).

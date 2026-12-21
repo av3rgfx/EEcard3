@@ -160,10 +160,9 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo 4 «Benvenuto, tessera e casa a inizio mese»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **3d, fine del pezzo 3** «In agenzia con la proprietaria»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#145](https://github.com/av3rgfx/EEcard3/pull/145), è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 4 parte dal ramo principale con la 3d dentro.
+**Prossima sessione.** Il 21/12/2026 è fatta la **3d, fine del pezzo 3** «In agenzia con la proprietaria»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#145](https://github.com/av3rgfx/EEcard3/pull/145), l'ultima del pezzo, è **unita il 21/12/2026** su richiesta dell'utente dopo il resoconto, con i controlli verdi: il **pezzo 3 è finito**. La revisione del pezzo 4 parte dal ramo principale con la 3d dentro.
 
 **A cura dell'utente:**
-- leggere il resoconto e unire la proposta della 3d, o chiedere una correzione, prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md), per esempio se un comproprietario coperto dall'adesione di un altro firma la sua per avere l'account, e se alzare un tetto di velocità (oggi nessuno è alzato); cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10).
