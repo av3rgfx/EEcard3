@@ -158,31 +158,56 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: revisione del pezzo 4 «Benvenuto, tessera e casa a inizio mese»
+## Costruzione: pezzo 4, sessione 4a «Il mese e la notte»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **3d, fine del pezzo 3** «In agenzia con la proprietaria»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#145](https://github.com/av3rgfx/EEcard3/pull/145), l'ultima del pezzo, è **unita il 21/12/2026** su richiesta dell'utente dopo il resoconto, con i controlli verdi: il **pezzo 3 è finito**. La revisione del pezzo 4 parte dal ramo principale con la 3d dentro.
+**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese». L'utente ha deciso quattro proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md). La proposta della revisione, [#146](https://github.com/av3rgfx/EEcard3/pull/146), è **unita il 21/12/2026** su richiesta dell'utente. La 4a costruisce il canone del mese e il lavoro notturno. Poi:
+- **4b:** tessera e benvenuto; la sua proposta la unisci tu;
+- **4c:** la casa a inizio mese; la sua proposta la unisci tu;
+- **4d:** il profilo;
+- **4e:** la fine del pezzo.
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
-- quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md), per esempio se un comproprietario coperto dall'adesione di un altro firma la sua per avere l'account, e se alzare un tetto di velocità (oggi nessuno è alzato); cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10).
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
+- quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese» (tappe 3 e 4): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
+Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese», sessione 4a: il mese e la notte ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 3») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 3 e 4. In PRODUCT.md leggi la specifica del percorso 1 per tessera, accesso, messaggi e scadenze (§10.2 «Accesso» e «Tessera», §10.4, §10.5, §10.7), poi §5.6 e le righe di §12 sulla tessera fisica nel pilota. In DESIGN.md solo le parti su benvenuto, scheda «Tessera», casa in cima, più case e due ruoli, profilo e ricerca dei clienti; in ARCHITECTURE.md «Misure del pilota», «Lavori a orario» e i [vincoli del percorso 3](ARCHITECTURE.md#cosa-chiede-il-percorso-3-alle-fondamenta-2122026-decisione-dellutente), voce 5 (lavoro notturno). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 4. Poi:
+- il ticket `.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md`: scheda 5, il commento con la risposta alla proposta 1, scelte dell'agente A, B, K, L e M;
+- in docs/storie-di-prova.md, «Pezzo 4»: la **storia 1, passo 5**, e le prove automatiche normali sul lavoro notturno e sulle misure;
+- in PRODUCT.md §10.2 (punto 1), §10.3, §13 e, in §12, la riga del 21/12/2026 «Benvenuto, tessera e casa a inizio mese»;
+- in ARCHITECTURE.md, «Dati e permessi» («Misure del pilota»), «Verifica operativa» («Lavori a orario», «Avvisi di guasto», «Unione delle proposte»), i [vincoli del percorso 3](ARCHITECTURE.md#cosa-chiede-il-percorso-3-alle-fondamenta-2122026-decisione-dellutente), voce 5, e gli «Esiti» delle sessioni 3a e 3b.
 
-- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Marta che entra la prima volta dopo l'attivazione di Via del Pratello 12 e vede il benvenuto e la sua tessera, o Chiara che entra prima del 1° febbraio.
-- Da riprendere nella revisione, dalla prova con i clienti simulati del pezzo 3 (STATUS.md, «Ciò che resta fuori dal pezzo 3»), perché il pezzo 4 rifà le pagine dei clienti:
-  - **Chiara riceve «Adesione attiva» con l'indirizzo, ma prima del 1° febbraio «Cosa vedi» dice «Oggi nessuna casa è legata a te in Connetto».** Il testo è quello approvato nella storia; decidi se dire anche da quando la vedrà;
-  - la pagina provvisoria che resta: «La pagina della tua casa arriverà qui presto», l'inquilino che non compare nella casa del proprietario, «Proprietà dal …» con il giorno dell'inserimento, «Il tuo» e «Sì» poco chiari, le sigle APE, POD e PDR, «chiama ƎE» senza numero, «Le tue case» per le case di una società;
-  - chi non rappresenta più una società vede sparire la casa senza una parola (dal pezzo 2-bis).
-- Da preparare per il pezzo 4: le **misure del pilota** con la cancellazione del giorno 10 e il **lavoro notturno** senza doppioni, che poi deve accogliere i compiti del percorso 3 (vincoli, voce 5).
-- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Se il pezzo tocca il guardiano o l'accesso, quella sessione ha `sentry-security-review`.
+Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della revisione del pezzo 4 sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
+- Scegli la forma nel database del canone del mese, degli esiti del lavoro notturno e delle misure, con i vincoli unici che impediscono i doppioni, e che cosa succede alle locazioni già inserite senza il giorno della scadenza. Scrivi la scelta in ARCHITECTURE.md con il motivo.
+- Costruisci, con le decisioni del 21/12:
+  - nella scheda della locazione «Si paga entro il giorno … del mese», dal contratto (proposta 1); una locazione senza quel giorno impedisce di attivare la casa, e «Da chiudere» e la scheda della casa dicono che cosa manca;
+  - il canone del mese (scelta A), con canone e oneri in righe separate e la scadenza dal giorno della locazione; il primo mese è il primo che scade dopo l'attivazione e dopo l'inizio dell'affitto;
+  - il lavoro notturno (scelta L): `npm run notte` con l'elenco dei compiti, ciascuno nella sua transazione e con il suo esito; un compito che fallisce non ferma gli altri; un blocco contro due giri insieme; il recupero di una notte saltata; `--oggi` per le prove; `cron.json` scritto ma acceso solo con la seconda accensione;
+  - le misure (scelta K): la tabella delle righe e il conteggio del mese dal giorno 10, con la cancellazione delle righe nella stessa transazione e un numero solo per mese; il comando per leggere i numeri. La riga alla prima apertura la scrivono le pagine, nella 4c;
+  - la pagina «salute», che dice solo sì o no;
+  - il giorno della scadenza in Via dei Tigli 14 nei dati dell'ambiente, e i canoni del mese nei dati grandi (scelta M).
+
+  Le pagine dei clienti non cambiano ancora: arrivano con la 4b e la 4c.
+- Prove scritte prima e viste fallire, una per una:
+  - il lavoro notturno avviato due volte insieme, che apre un mese solo;
+  - una notte saltata, recuperata la notte dopo;
+  - un compito che fallisce e non ferma gli altri;
+  - il conteggio di febbraio il 10 marzo, con le righe cancellate nella stessa transazione, e l'11 marzo se il 10 il lavoro non gira; mai due numeri per lo stesso mese;
+  - il primo mese di una casa attivata a metà mese con l'affitto già in corso;
+  - una locazione senza il giorno della scadenza, con cui la casa non si attiva;
+  - la pagina «salute» dopo 36 ore senza lavoro notturno;
+  - le pagine nuove nella prova delle sette persone e nel controllo delle pagine senza guardiano, se ce ne sono.
+- Misura il tempo di un giro del lavoro notturno sui dati grandi, e la velocità delle pagine toccate. Se un tetto esistente cambia, dimmelo: alzarlo aspetta me.
+- Fai la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), e correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 4b), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
