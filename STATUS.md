@@ -1,5 +1,39 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, revisione e storie di prova)
+Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md), con sei schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–Q. **A che pezzo siamo:** pezzo 3, **revisione fatta e storie approvate**. La prossima è la **sessione 3a** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 2-bis d, [#137](https://github.com/av3rgfx/EEcard3/pull/137), è nel ramo principale (unita il 21/12 alle 08:16), seguita dalla #138; il ramo della sessione parte da lì. **Dependabot, lunedì 21/12:** alle 06:42 sono partite le due corse settimanali (npm in `app/` e GitHub Actions), tutte e due riuscite, con «niente da aggiornare» per il gruppo «settimana». **Non c'è nessuna proposta, e non è un guasto.** Le versioni nuove (Better Auth, React Router, Playwright, Vite, typescript-eslint e altre) hanno meno di 7 giorni, e la regola dei 7 giorni le tiene ferme. @simplewebauthn/browser e @types/node sono escluse per scelta, perché sono salti di versione grandi. Le versioni nuove arriveranno probabilmente lunedì 28/12. Fra le proposte aperte resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11. Nessun controllo dell'app eseguito: la sessione non ha cambiato codice.
+
+*Fatti chiesti al collaboratore di ƎE* (PRODUCT.md §10.10: quante case gestite hanno un proprietario o un inquilino società; chi fattura la quota dell'adesione): **non arrivati al 21/12**. La revisione è andata avanti e non dipende da loro. Le società sono già costruite. Chi vende e fattura l'adesione sta in un solo punto del foglio dell'adesione: oggi è ƎE, come da §12 del 20/10/2026. «In agenzia i clienti firmano quasi sempre» (registrazione 25) sostiene la firma su carta al banco, senza firma a distanza; il caso raro è il foglio firmato a casa e riportato (scelta C).
+
+*Le quattro scelte dell'utente* (PRODUCT.md §12, 21/12/2026; DESIGN.md, «Al banco», sottopunto del 21/12):
+1. **Più proprietari:** l'incarico lo firmano tutti, e la casa si attiva con l'ultima firma che manca, a meno che un proprietario non abbia la **delega scritta** di un altro: allora firma anche per lui. Questa eccezione l'ha proposta l'utente. Il testo della delega, e se basti la firma di uno solo, vanno al parere legale (§10.10).
+2. **Società al banco:** il rappresentante firma dal suo «Al banco», con le cose della società in un gruppo a parte («Apri «Al banco» di Andrea Conti · per Glicini Immobiliare S.r.l.»).
+3. **L'inquilino al banco** entra nel pezzo 3: «Dove si paga», informativa, adesione gratuita se la vuole, account.
+4. **Cambi di una casa attiva:** un pezzo nuovo, **17-bis**, dopo il pezzo 17 e prima della prova completa. Comprende proprietario o inquilino in più o in meno, anche la vendita, una locazione nuova dopo la fine e un incarico cambiato.
+
+*Storie di prova approvate* il 21/12 così come proposte (docs/storie-di-prova.md, «Pezzo 3»): «Marta e Paolo firmano l'incarico di Via del Pratello 12, e Chiara passa dopo» e «Andrea Conti firma per la Glicini Immobiliare».
+
+*Piano* (docs/PIANO.md): la riga del pezzo 3 divide il lavoro in quattro sessioni, una proposta dell'agente.
+- **3a:** «Al banco» e l'incarico.
+- **3b:** adesione, informativa e attivazione, con `sentry-security-review`.
+- **3c:** «Crea l'account» al banco e l'inquilino al banco, con `sentry-security-review`. La proposta la unisce l'utente, perché tocca l'accesso già finito.
+- **3d:** fine del pezzo.
+
+È nata anche la riga del pezzo **17-bis «Cambi di una casa attiva»**.
+
+*Dal pezzo 2 e dal 2-bis, ora con un posto:*
+- le firme per la società e «Apri «Al banco»» per ogni firmatario: 3a;
+- «casa già attiva» letta fuori dalla transazione: 3b, con la casa bloccata nella transazione dell'ultima firma e la prova con due richieste insieme;
+- un proprietario o un inquilino in più su una casa attiva: 17-bis.
+
+Le altre voci di «Ciò che resta fuori dal pezzo 2-bis» (punto di ripresa qui sotto) restano come sono.
+
+*Proposta:* questa sessione apre la sua proposta verso il ramo principale. Contiene solo documenti, ma cambia il piano e le decisioni: **la unisce l'utente**.
+
+*Prossimo passo:* **sessione 3a, «Al banco» e l'incarico** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 2-bis, sessione 2-bis d)
 Fatti i **controlli di fine pezzo** del pezzo 2-bis «La casa di una società» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2-bis»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis d». Nessuna domanda all'utente. **A che pezzo siamo:** **pezzo 2-bis finito e unito**: dopo il resoconto l'utente ha chiesto di unire la proposta, l'ultima del pezzo. Il prossimo è la **revisione del pezzo 3** «In agenzia con la proprietaria» (messaggio in START_HERE.md).
 

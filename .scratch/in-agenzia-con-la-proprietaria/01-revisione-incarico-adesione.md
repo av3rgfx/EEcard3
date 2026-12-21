@@ -1,7 +1,7 @@
 # Pezzo 3, «In agenzia con la proprietaria»: revisione dell'esperienza e storie di prova
 
 Type: revisione (scheda di revisione e «prima e dopo»)
-Status: open
+Status: resolved
 Piano: [docs/PIANO.md](../../docs/PIANO.md), riga del pezzo 3 e «Regole di ogni pezzo», punto 2. Regole di partenza: PRODUCT.md §10.2 (incontro al banco, casa attiva), §10.7, §12 del 20/10/2026 («Chi vende l'adesione del proprietario») e del 20/12/2026 («La casa intestata a una società»); DESIGN.md, «Spazio dell'operatore», «Al banco» e «Attivazione» (27/10/2026) e «La casa di una società»; ARCHITECTURE.md, «Dati e permessi», «Accesso», «Esiti» delle sessioni 2b e 2-bis c.
 
 Aperta il 21/12/2026. Parere esperto dell'agente, non un'evidenza con persone. Fonti lette: le righe dei pezzi 2, 2-bis e 3 del piano; STATUS.md, «Ciò che resta fuori dal pezzo 2-bis» e «dal pezzo 2»; il ticket [La casa intestata a una società](../proposte-collaboratore-20-dicembre/issues/01-casa-di-una-societa.md) («Da riprendere») e la riga «in agenzia i clienti firmano quasi sempre» della [restituzione della registrazione 25](../proposte-collaboratore-20-dicembre/restituzione.md); la scheda della tappa 2 nel ticket [Pagina del pacchetto: telaio, operatore e ricevute](../design-percorso-1/issues/22-pacchetto-operatore-ricevute.md); `app/src/lavoro/case.server.ts` (solo letto, per «casa già attiva»). Solo dati inventati; nessun codice dell'app.
@@ -97,35 +97,11 @@ Persone e dati inventati: Sara Bianchi (operatrice di ƎE, agenzia in Via dell'I
 - **Decisione dell'utente, prima del pilota:** prezzo, periodo e rinnovo dell'adesione, e se si paga per casa o per proprietario (ticket aperto).
 - **Conto per i bonifici** (IBAN di ƎE o del proprietario) sul foglio «Dove si paga»: non è un dato di Connetto oggi.
 
-## Storie di prova proposte
+## Storie di prova
 
-Riscritte con le risposte alle quattro proposte; da approvare.
+Due storie, riscritte con le risposte alle quattro proposte e approvate dall'utente il 21/12/2026: sono in [docs/storie-di-prova.md](../../docs/storie-di-prova.md), «Pezzo 3», con le prove automatiche normali che non sono storie.
 
-**Storia 1. Marta e Paolo firmano l'incarico di Via del Pratello 12, e Chiara passa dopo**
-*All'inizio* (lo crea la prova): Via del Pratello 12, int. 2, Bologna, non ancora attiva, di Marta Ferri e Paolo Gentile, con Chiara Monti inquilina e la locazione dal 1° febbraio 2027 (850 € più 60 € di oneri), come alla fine della storia 1 del pezzo 2. Marta e Paolo hanno l'account e l'adesione da proprietari per Via dei Tigli 14; Chiara non ha un account.
-1. Giovedì 21 gennaio 2027, ore 10:15. Marta passa in agenzia. Sara scrive «pratello» e apre la scheda: manca l'incarico di gestione, da firmare da Marta Ferri e Paolo Gentile; l'adesione della proprietà c'è già. Preme «Apri «Al banco» di Marta Ferri».
-2. In cima «Adesso: 1. Incarico di gestione per Via del Pratello 12»; adesione, informativa e accesso sono già spuntati, con «Adesione da proprietaria: attiva dal …, vale anche per questa casa».
-3. Con Marta scrive i dati: consegna entro 10 giorni dall'incasso, niente pagamenti parziali, compenso trattenuto, l'inquilina paga in agenzia, il canone si consegna a Marta, che lo ritira in agenzia. Dimentica a chi si consegna: «Stampa l'incarico» resta spento e dice perché. Lo sceglie.
-4. Stampa il foglio, con una riga di firma per Marta e una per Paolo. Marta firma; Sara segna «Firmato da Marta Ferri». La scheda e la coda dicono «manca la firma di Paolo Gentile»; la casa resta «Non ancora attiva» e i dati dell'incarico non si cambiano più.
-5. Marta, dal telefono, non vede ancora Via del Pratello 12.
-6. Lunedì 25 gennaio, ore 9:30, passa Paolo. Dalla scheda Sara apre «Al banco» di Paolo Gentile, gli fa firmare lo stesso foglio e segna «Firmato da Paolo Gentile». In cima: «Via del Pratello 12 è attiva». La casa esce dalla coda; in «Registrato oggi» ci sono «Incarico firmato» e «Casa attivata».
-7. Marta e Paolo entrano: vedono Via del Pratello 12, con il contratto e l'incarico.
-8. Venerdì 29 gennaio passa Chiara, che ha solo il cellulare. Nel suo «Al banco» Sara stampa «Dove si paga»: in agenzia, Via dell'Indipendenza 21, solo contanti. Le consegna l'informativa; Chiara sceglie l'adesione gratuita e firma il foglio.
-9. «Crea l'account»: Sara spunta la carta d'identità e scrive il numero di Chiara; Chiara legge il codice arrivato per SMS e Sara lo scrive. Arriva l'SMS «Adesione attiva». Chiara entra con un codice e vede la sua casa, senza l'incarico.
-
-**Storia 2. Andrea Conti firma per la Glicini Immobiliare**
-*All'inizio* (lo crea la prova): Via dei Glicini 8, Bologna, non ancora attiva, della Glicini Immobiliare S.r.l., rappresentata da Andrea Conti dal 15 gennaio 2027 (visura camerale del 18 gennaio), prima da Giulia Neri; inquilino Davide Russo, locazione dal 1° febbraio 2027 a 800 €. Andrea non ha un account.
-1. Venerdì 22 gennaio 2027, ore 11:00. Andrea passa in agenzia. Sara scrive «glicini», apre la scheda della casa e preme «Apri «Al banco» di Andrea Conti · per Glicini Immobiliare S.r.l.».
-2. Nel gruppo «Per Glicini Immobiliare S.r.l. · firmi come rappresentante, controllato su visura camerale del 18/01/2027», in cima «Adesso: 1. Incarico di gestione per Via dei Glicini 8».
-3. I dati: l'inquilino paga con bonifico sul conto di ƎE, il canone si consegna alla Glicini con bonifico. Il foglio stampato è intestato alla Glicini, con la partita IVA e «rappresentata da Andrea Conti». Andrea firma, Sara segna.
-4. «Adesso: 2. Adesione di Glicini Immobiliare S.r.l.»: Sara stampa il foglio dell'adesione, separato dall'incarico e intestato alla società; Andrea firma, Sara segna. In cima: «Via dei Glicini 8 è attiva».
-5. Sara consegna ad Andrea l'informativa. «Crea l'account»: spunta la sua carta d'identità e scrive andrea.conti@esempio.it; Andrea legge il codice arrivato per email e Sara lo scrive. All'email arriva «Adesione attiva».
-6. Andrea entra con il codice: vede Via dei Glicini 8 «per Glicini Immobiliare S.r.l.» e i dati della società.
-7. Nella pagina della Glicini Sara legge «Adesione: attiva dal 22 gennaio 2027 · firmata da Andrea Conti».
-
-*Prove automatiche normali, non storie:* Marta firma anche per Paolo con la sua delega, e la casa si attiva giovedì; Giulia Neri non firma per la Glicini; un proprietario aggiunto nello stesso istante dell'ultima firma; «Stampa l'incarico» con un dato mancante; i dati cambiati dopo la prima firma; una società senza rappresentante; «Dove si paga» prima dell'incarico firmato; l'inquilino che non aderisce (la casa resta attiva, nessun account); una persona di un'altra agenzia; una seconda adesione nello stesso ruolo.
-
-## Divisione del pezzo (proposta dell'agente, da confermare con le risposte)
+## Divisione del pezzo (proposta dell'agente, aggiornata con le risposte; riga del pezzo 3 in docs/PIANO.md)
 
 - **3a, «Al banco» e l'incarico:** la carta «Da chiudere con …», i dati dell'incarico, il foglio da stampare, «Firmato» per ciascun firmatario (anche il rappresentante), le versioni bloccate dalla prima firma, un «Apri «Al banco»» per chi deve firmare.
 - **3b, adesione e attivazione:** adesione e informativa, l'attivazione nella transazione dell'ultima firma con il blocco della casa (chiude «casa già attiva» letta prima), coda e quaderno, «Adesione attiva» al finto servizio; con `sentry-security-review`, perché da lì i clienti vedono la casa e un rappresentante firma per una società.
@@ -138,6 +114,8 @@ Pezzo 4: benvenuto, link «manca un passo» e tessera digitale dopo l'adesione; 
 
 ## Risposta (Answer)
 
+Chiusa il 21/12/2026: quattro proposte decise dall'utente, una alla volta (commenti qui sotto): la 1 con un'eccezione proposta dall'utente, la delega scritta; la 2, la 3 e la 4 sull'opzione consigliata. Due storie di prova approvate, scritte in [docs/storie-di-prova.md](../../docs/storie-di-prova.md). Registrate in PRODUCT.md §10.2, §10.10 e §12 (21/12/2026, e la precisazione della riga del 20/12 sulla casa già attiva), DESIGN.md, «Spazio dell'operatore», «Al banco», GLOSSARY.md («Incarico di gestione») e docs/PIANO.md: riga del pezzo 3 con quattro sessioni, riga nuova del pezzo 17-bis «Cambi di una casa attiva». Le scelte reversibili dell'agente (A–Q) restano qui e si applicano nelle sessioni. I fatti chiesti al collaboratore di ƎE (§10.10: case con una società; chi fattura la quota dell'adesione) non sono arrivati al 21/12/2026; nessuna delle scelte dipende da loro.
+
 ## Commenti (Comments)
 
 - 21/12/2026, agente: schede scritte; proposte da portare all'utente una alla volta, in chat.
@@ -145,3 +123,4 @@ Pezzo 4: benvenuto, link «manca un passo» e tessera digitale dopo l'adesione; 
 - 21/12/2026, **proposta 2, «Al banco» per una società: A, nell'«Al banco» del rappresentante** (scelta dell'utente, sulla raccomandazione). Nella scheda della casa «Apri «Al banco» di Andrea Conti · per Glicini Immobiliare S.r.l.»; nella pagina di Andrea il gruppo «Per Glicini Immobiliare S.r.l. · firmi come rappresentante, controllato su visura camerale del 18/01/2027» con incarico e adesione della società, e sotto le cose sue (informativa, account). Una visita, una pagina: quella di chi è al banco. Senza un rappresentante oggi, la scheda dice «Glicini Immobiliare S.r.l. non ha un rappresentante oggi: aggiungilo nella sua pagina»; chi non la rappresenta più il giorno della firma non firma (scelta M). Incarico e adesione restano della società, anche quando il rappresentante cambia. *Scartata:* B, le firme nella pagina della società (due pagine per una visita, con l'account del rappresentante nell'altra).
 - 21/12/2026, **proposta 3, l'inquilino al banco: A, in questo pezzo** (scelta dell'utente, sulla raccomandazione). Nell'«Al banco» dell'inquilino: «Dove si paga» stampato, preso dall'incarico firmato (per Via del Pratello 12 «in agenzia, Via dell'Indipendenza 21, solo contanti»), l'informativa, l'adesione gratuita se la vuole e l'account, anche con il solo cellulare. Si costruisce con l'account al banco, nella stessa sessione. La casa non aspetta l'inquilino (D4). *Scartata:* B, l'inquilino al banco con il pezzo 4 o 5 (li allunga, e fino ad allora gli inquilini delle case nuove non hanno account né «Dove si paga»).
 - 21/12/2026, **proposta 4, i cambi di una casa attiva: A, un pezzo nuovo dopo il pezzo 17** (scelta dell'utente, sulla raccomandazione). Pezzo «Cambi di una casa attiva», dopo il pezzo 17 e prima della prova completa: proprietario o inquilino in più o in meno, anche la vendita (§10.8, 7/11/2026); locazione nuova dopo la fine; incarico cambiato, da firmare di nuovo; ogni cambio con le versioni e i fatti nel quaderno; chi entra come proprietario vede la casa solo dopo aver firmato l'incarico. *Motivo:* si costruisce una volta, con denaro, canone a versioni e fine della locazione già fatti; nel cantiere non ci sono case vere da cambiare. *Scartate:* B, subito dopo il pezzo 3 (i legami con il denaro si rifarebbero in ogni pezzo dopo); C, lasciarlo fuori dal piano (un buco da ricordare prima del pilota).
+- 21/12/2026, **storie di prova approvate** dall'utente così come proposte («approvo»); copiate in docs/storie-di-prova.md e tolte da qui, perché stiano in un posto solo.

@@ -158,36 +158,58 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: revisione del pezzo 3 «In agenzia con la proprietaria»
+## Costruzione: pezzo 3, sessione 3a «Al banco e l'incarico»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **2-bis d, fine del pezzo 2-bis** «La casa di una società»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#137](https://github.com/av3rgfx/EEcard3/pull/137), l'ultima del pezzo, è **unita il 21/12/2026** su richiesta dell'utente dopo il resoconto, con i controlli verdi. La revisione del pezzo 3 parte dal ramo principale con la 2-bis d dentro.
+**Prossima sessione.** Il 21/12/2026 è fatta la **revisione del pezzo 3** «In agenzia con la proprietaria». L'utente ha deciso quattro proposte e approvato due storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md). La proposta della revisione la unisci tu. La 3a costruisce «Al banco» e l'incarico. Poi:
+- **3b:** adesione, informativa e attivazione con l'ultima firma;
+- **3c:** l'account al banco e l'inquilino al banco; la sua proposta la unisci tu;
+- **3d:** la fine del pezzo.
 
 **A cura dell'utente:**
+- unire la proposta della revisione del pezzo 3, prima di aprire la sessione;
 - aprire la sessione sull'ambiente «EECard3»;
-- quando vuoi (non blocca): decidere le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), per esempio che cosa vede chi non rappresenta più la società, o se fermare il suo accesso. Poi dire se aggiungere un tetto di velocità per la ricerca di una società, e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): quante case gestite hanno un proprietario o un inquilino società, e chi fattura la quota dell'adesione (PRODUCT.md §10.10). La risposta può cambiare la revisione: se le case di società sono molte, le firme per la società pesano di più.
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): oltre ai due fatti già chiesti (PRODUCT.md §10.10), il termine di consegna del canone e se al banco si accettano pagamenti parziali. Il termine entra nell'incarico come «entro N giorni dall'incasso»: se ƎE lo conta in un altro modo, la forma cambia;
+- quando vuoi (non blocca): decidere le voci di «Ciò che resta fuori dal pezzo 2-bis» che spettano a te (STATUS.md), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 3 «In agenzia con la proprietaria» (tappa 2): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
+Costruzione del percorso 1, pezzo 3 «In agenzia con la proprietaria», sessione 3a: «Al banco» e l'incarico ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 2-bis») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 2, 2-bis e 3. In PRODUCT.md leggi la specifica del percorso 1 per incontro al banco, casa attiva, incarico e adesione, poi §10.2 e le righe di §12 su «Chi vende l'adesione del proprietario» (20/10/2026) e «La casa intestata a una società» (20/12/2026). In DESIGN.md e ARCHITECTURE.md solo le parti su «Al banco», scheda della casa, firma, incarico, adesione e attivazione. Della Registrazione 25 leggi il ticket `.scratch/proposte-collaboratore-20-dicembre/issues/01-casa-di-una-societa.md` («Da riprendere») e, in `.scratch/proposte-collaboratore-20-dicembre/restituzione.md`, la riga «in agenzia i clienti firmano quasi sempre». Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 3. Poi:
+- il ticket `.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md`: schede 1, 2 e 4, i commenti con le risposte alle proposte 1 e 2, scelte dell'agente A, B, C, D, J, K, M, N, O, P e Q;
+- in docs/storie-di-prova.md, «Pezzo 3»: la **storia 1** (passi 1–5), la **storia 2** (passi 1–3) e le prove automatiche normali sull'incarico;
+- in PRODUCT.md §10.2 e, in §12, la riga del 21/12/2026 «In agenzia con la proprietaria»; in GLOSSARY.md «Incarico di gestione»;
+- in DESIGN.md, «Spazio dell'operatore (percorso 1)», «Al banco» con i sottopunti del 19/12 e del 21/12, e «La casa di una società»;
+- in ARCHITECTURE.md «Dati e permessi» e gli «Esiti» delle sessioni 2b e 2-bis c.
 
-- Controlla che la proposta della 2-bis d, #137, sia nel ramo principale. Guarda se Dependabot ha aperto la proposta di lunedì 21/12 (alle 08:16 non c'era ancora) e se è entrata da sola; se no, perché.
-- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Marta che firma incarico e adesione al banco per Via del Pratello 12.
-- Da riprendere nella revisione, dalla Registrazione 25 e dal pezzo 2-bis:
-  - **incarico e adesione firmati dal rappresentante** quando la proprietaria è una società: firma lui, controllato su un documento, ma la proprietaria resta la società. Per esempio Andrea Conti per la Glicini Immobiliare S.r.l. di Via dei Glicini 8;
-  - **«Apri «Al banco»»** della coda, che fino al pezzo 3 per una società apre la sua pagina;
-  - **i fatti chiesti al collaboratore** (PRODUCT.md §10.10): quante case gestite hanno un proprietario o un inquilino società; chi fattura la quota dell'adesione, ƎE o il collaboratore. Oggi è ƎE: vende l'adesione, la incassa e la fattura (§12, 20/10/2026). Se le risposte non sono arrivate, la revisione va avanti e lo dice;
-  - **«in agenzia i clienti firmano quasi sempre»**, detto dal collaboratore nella registrazione 25.
-- Dal pezzo 2, ancora aperte per il pezzo 3:
-  - «casa già attiva» letta prima della transazione in `aggiungiAllaCasa` e `salvaLocazione`: con l'attivazione, due salvataggi nello stesso istante potrebbero passare;
-  - «Al banco» c'è solo per il primo proprietario;
-  - un proprietario o un inquilino in più su una casa già attiva: oggi non c'è un pezzo nel piano. Proponi dove va, oppure lascialo a me.
-- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Se il pezzo tocca il guardiano o l'accesso, quella sessione ha `sentry-security-review`.
+Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della revisione del pezzo 3 sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
+- Scegli la forma dell'incarico nel database: le versioni, le firme (con la delega e chi firma per una società) e i dati bloccati dalla prima firma. Scrivi la scelta in ARCHITECTURE.md con il motivo.
+- Costruisci, nel design approvato e con le decisioni del 21/12:
+  - in «Al banco» della persona, «Da chiudere con … per …», numerato, con «Adesso:», solo finché c'è una casa da attivare; ciò che c'è già, spuntato;
+  - i dati dell'incarico (scelta A), con la persona indicata. «Stampa l'incarico» resta spento, con il perché, finché manca un dato. Il foglio A4 (scelta B) ha una riga di firma per ogni proprietario; per una società, la partita IVA e «rappresentata da …»;
+  - «Firmato da …» per ogni firmatario, con il giorno e la fonte (scelta C); la delega controllata; per una società firma solo chi la rappresenta il giorno della firma (scelta M);
+  - i dati dell'incarico bloccati dalla prima firma (scelta D);
+  - nella scheda della casa un «Apri «Al banco» di …» per ogni proprietario che deve firmare, e per una società quello del suo rappresentante. Senza rappresentante: «… non ha un rappresentante oggi: aggiungilo nella sua pagina». Nella scheda e nella coda, «manca la firma di …»;
+  - il fatto «Incarico firmato» nel quaderno e in «Registrato oggi»;
+  - l'incarico di Via dei Tigli 14 firmato da Marta e Paolo nei dati dell'ambiente, e gli incarichi nei dati grandi (scelta P).
+
+  La casa non si attiva ancora con l'ultima firma: l'attivazione arriva con la 3b.
+- Prove scritte prima e viste fallire, una per una:
+  - per una società firma solo il rappresentante di oggi (Giulia Neri non firma), anche con il cambio di rappresentante nello stesso istante;
+  - i dati che non cambiano dopo la prima firma, anche inviati a mano;
+  - «Stampa l'incarico» con un dato mancante;
+  - Marta che firma anche per Paolo con la delega;
+  - due «Firmato» della stessa persona nello stesso istante, che danno una firma sola;
+  - nessuna firma su una casa di un'altra agenzia;
+  - le pagine nuove nella prova delle sette persone e nel controllo delle pagine senza guardiano;
+  - nel browser, la storia 1 (passi 1–5) e la storia 2 (passi 1–3).
+- Misura la velocità delle pagine nuove sui dati grandi. Se un tetto esistente cambia, dimmelo: alzarlo aspetta me.
+- Fai la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), e correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 3b), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

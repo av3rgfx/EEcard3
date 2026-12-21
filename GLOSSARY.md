@@ -57,7 +57,7 @@ Il contratto con cui il proprietario affitta una casa a uno o più inquilini, co
 _Da evitare_: affitto (si confonde con il canone), contratto (da solo indica il documento)
 
 **Incarico di gestione**:
-L'accordo scritto con cui il proprietario affida all'agenzia una casa gestita e l'incasso del canone per suo conto, con il termine di consegna e le regole sui pagamenti parziali e sul compenso. È distinto dall'adesione e dall'incarico del tecnico.
+L'accordo scritto con cui il proprietario affida all'agenzia una casa gestita e l'incasso del canone per suo conto, con il termine di consegna e le regole sui pagamenti parziali e sul compenso. Lo firmano tutti i proprietari, o uno per delega scritta degli altri (21/12/2026). È distinto dall'adesione e dall'incarico del tecnico.
 _Da evitare_: mandato (termine legale, non del servizio), contratto di gestione, incarico (da solo indica quello del tecnico)
 
 **Professionista**:
