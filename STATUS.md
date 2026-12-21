@@ -30,7 +30,7 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia c
 
 Le altre voci di «Ciò che resta fuori dal pezzo 2-bis» (punto di ripresa qui sotto) restano come sono.
 
-*Proposta:* questa sessione apre la sua proposta verso il ramo principale. Contiene solo documenti, ma cambia il piano e le decisioni: **la unisce l'utente**.
+*Proposta:* [av3rgfx/EEcard3#139](https://github.com/av3rgfx/EEcard3/pull/139), **senza unione automatica**. Contiene solo documenti, ma cambia il piano e le regole dell'attivazione: **la unisce l'utente**. La tabella di §10.7, che i controlli confrontano con il codice, non è toccata.
 
 *Prossimo passo:* **sessione 3a, «Al banco» e l'incarico** (messaggio in START_HERE.md).
 
