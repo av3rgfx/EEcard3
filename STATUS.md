@@ -44,7 +44,7 @@ Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In 
 - nei **dati grandi** 960 delle 2000 case attive non passerebbero oggi il controllo dell'attivazione (proprietari aggiunti dopo, società senza firma nei dati della 3a): il controllo vale al momento dell'attivazione e quelle case nascono attive. Nessuna pagina ne dipende;
 - restano i **tre punti della 3a** (versione nuova dell'incarico, delega dopo la propria firma, preferenza della consegna dopo la prima firma) e le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali, PRODUCT.md §10.10).
 
-*Proposta:* PROPOSTA, **senza unione automatica**: cambia i controlli e tocca chi vede una casa (l'attivazione). **Da guardare prima di unirla:**
+*Proposta:* [#143](https://github.com/av3rgfx/EEcard3/pull/143), **senza unione automatica**: cambia i controlli e tocca chi vede una casa (l'attivazione). **Da guardare prima di unirla:**
 1. il tetto nuovo della pagina del foglio dell'adesione (5 richieste, 10 ms): nessun tetto esistente alzato;
 2. `app/tests/guardiano.test.ts`, che per attivare a mano una casa senza firme spegne il controllo dell'attivazione nella sua transazione;
 3. la storia 1 del pezzo 2, che in coda aspetta ora «manca l'incarico di gestione», e le prove di casa, coda e incarico con i testi nuovi;

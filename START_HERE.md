@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 3, sessione 3c «L'account al banco e l'inquilino»
 
-**Prossima sessione, dopo l'unione della proposta della 3b.** Il 21/12/2026 sono fatte la **sessione 3a** («Al banco» e l'incarico, [#141](https://github.com/av3rgfx/EEcard3/pull/141), unita) e la **sessione 3b**: adesione e informativa in «Da chiudere», il foglio dell'adesione, l'attivazione nella transazione dell'ultima firma con la casa bloccata, «Casa attivata» nel quaderno e «Adesione attiva» al finto servizio. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3b». La proposta della 3b, PROPOSTA, non entra da sola, perché cambia i controlli e tocca chi vede una casa: in STATUS.md, «Proposta», cosa guardare prima di unirla. Poi:
+**Prossima sessione, dopo l'unione della proposta della 3b.** Il 21/12/2026 sono fatte la **sessione 3a** («Al banco» e l'incarico, [#141](https://github.com/av3rgfx/EEcard3/pull/141), unita) e la **sessione 3b**: adesione e informativa in «Da chiudere», il foglio dell'adesione, l'attivazione nella transazione dell'ultima firma con la casa bloccata, «Casa attivata» nel quaderno e «Adesione attiva» al finto servizio. I dettagli sono in STATUS.md, primo punto di ripresa, e in ARCHITECTURE.md, «Esiti della sessione 3b». La proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), non entra da sola, perché cambia i controlli e tocca chi vede una casa: in STATUS.md, «Proposta», cosa guardare prima di unirla. Poi:
 - **3d:** la fine del pezzo.
 
 **A cura dell'utente:**
