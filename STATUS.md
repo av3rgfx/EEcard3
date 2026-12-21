@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 3, sessione 3d)
-Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** pezzo 3, **controlli fatti**; la proposta è l'ultima del pezzo e **aspetta l'utente**, senza unione automatica (sotto, «Proposta»). Dopo, la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
+Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** pezzo 3, **controlli fatti**; la proposta [#145](https://github.com/av3rgfx/EEcard3/pull/145) è l'ultima del pezzo e **aspetta l'utente**, senza unione automatica (sotto, «Proposta»). Dopo, la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
 
 *Ambiente:* la 3c ([#144](https://github.com/av3rgfx/EEcard3/pull/144)) è nel ramo principale, punto di partenza del ramo della sessione: nessuna unione da fare. Librerie di `app/` presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte, con i dati grandi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la sessione è di lunedì 21/12, prima del 28/12: il controllo non era dovuto. Alle 18:31 UTC aperta c'era solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, nessuna proposta di Dependabot: da guardare nella prima sessione dopo lunedì 28/12.
 
@@ -92,7 +92,7 @@ Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 3a, 3b, 3c e 3d): aspettano la conferma insieme a quelli del pezzo 13, come tutti i testi dell'agente. I testi dei fogli (incarico, adesione, informativa, «Dove si paga») restano «in attesa del parere legale».
 
-*Proposta:* **senza unione automatica**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca il telaio di tutte le pagine (lo spazio delle barre sotto gli 860 px) e «Adesione attiva». La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
+*Proposta:* [#145](https://github.com/av3rgfx/EEcard3/pull/145), **senza unione automatica**: è l'ultima del pezzo, cambia i controlli (una prova nel browser nuova) e tocca il telaio di tutte le pagine (lo spazio delle barre sotto gli 860 px) e «Adesione attiva». La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
 1. `app/src/lavoro/adesione.server.ts`: con l'account fermato «Adesione attiva» non parte;
 2. `app/src/tema.css`: lo spazio delle barre per lo scorrimento, sotto gli 860 px, in tutte le pagine;
 3. `useFuocoSullErrore` in `app/src/componenti.tsx`, e il riquadro dell'errore che ora prende il fuoco;

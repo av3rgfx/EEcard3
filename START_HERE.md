@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo 4 «Benvenuto, tessera e casa a inizio mese»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **3d, fine del pezzo 3** «In agenzia con la proprietaria»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 4 parte dal ramo principale con la 3d dentro.
+**Prossima sessione.** Il 21/12/2026 è fatta la **3d, fine del pezzo 3** «In agenzia con la proprietaria»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#145](https://github.com/av3rgfx/EEcard3/pull/145), è l'ultima del pezzo e **aspetta l'utente**: nessuna unione automatica. La revisione del pezzo 4 parte dal ramo principale con la 3d dentro.
 
 **A cura dell'utente:**
 - leggere il resoconto e unire la proposta della 3d, o chiedere una correzione, prima di aprire la sessione;
