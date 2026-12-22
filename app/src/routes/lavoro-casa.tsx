@@ -100,7 +100,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const chiesto = q.get("foglio") ?? "";
   // Le persone di una casa attiva non si cambiano ancora da qui (ARCHITECTURE.md, «Esiti della sessione 2b»); della sua
   // locazione si scrive solo quello che manca (sessione 4d).
-  const siApre = !scheda.attiva || (chiesto === "locazione" && daCompletare(scheda));
+  const siApre = !scheda.attiva || (chiesto === "locazione" && (daCompletare(scheda) || senzaAssicurazione(scheda)));
   const foglio = siApre && (FOGLI as readonly string[]).includes(chiesto) ? (chiesto as NomeDelFoglio) : null;
 
   let conferma: string | null = null;
@@ -245,6 +245,20 @@ const durata = (mesi: number) =>
   mesi % 12 === 0 ? `${String(mesi / 12)} ${mesi === 12 ? "anno" : "anni"}` : `${String(mesi)} ${mesi === 1 ? "mese" : "mesi"}`;
 // Una casa attiva con una locazione in corso a cui manca ancora qualcosa: si completa da qui (sessione 4d).
 const daCompletare = (scheda: SchedaDellaCasa) => scheda.attiva && scheda.locazione !== null && scheda.mancanti.length > 0;
+// Con tutto il resto già scritto, l'eventuale rimborso dell'assicurazione si può ancora aggiungere (sessione 4e): lo stesso
+// foglio, con il suo nome.
+const senzaAssicurazione = (scheda: SchedaDellaCasa) => scheda.attiva && scheda.locazione !== null && scheda.locazione.assicurazione === null;
+function nomeDelFoglio(scheda: SchedaDellaCasa) {
+  if (!scheda.attiva) return "Locazione in corso";
+  return daCompletare(scheda) ? "Completa la locazione" : "Aggiungi il rimborso dell'assicurazione";
+}
+function comeSiCambia(scheda: SchedaDellaCasa) {
+  if (daCompletare(scheda)) {
+    return `Casa attiva: si scrive quello che è ancora da inserire${senzaAssicurazione(scheda) ? " e, se c'è, il rimborso dell'assicurazione" : ""}. Il resto per ora non si cambia da qui.`;
+  }
+  const ferma = "Casa attiva: per ora la locazione non si cambia da qui.";
+  return senzaAssicurazione(scheda) ? `${ferma} Si aggiunge solo il rimborso dell'assicurazione, se il contratto lo prevede.` : ferma;
+}
 const importoScritto = (centesimi: number | null) => (centesimi === null ? "" : euro(centesimi).replace(" €", ""));
 
 function DaInserire() {
@@ -474,13 +488,12 @@ export default function Casa() {
             <h2 id="locazione" className="text-sezione">
               Locazione
             </h2>
-            {scheda.attiva ? daCompletare(scheda) && apri("locazione", "Completa la locazione") : apri("locazione", "Modifica")}
+            {!scheda.attiva && apri("locazione", "Modifica")}
+            {(daCompletare(scheda) || senzaAssicurazione(scheda)) && apri("locazione", nomeDelFoglio(scheda))}
           </div>
           {scheda.attiva && (
             <p className="text-secondario text-testo-secondario">
-              {daCompletare(scheda)
-                ? "Casa attiva: si scrive quello che è ancora da inserire. Il resto per ora non si cambia da qui."
-                : "Casa attiva: per ora la locazione non si cambia da qui."}
+              {comeSiCambia(scheda)}
             </p>
           )}
           <Gruppo titolo="Contratto">
@@ -1118,13 +1131,13 @@ function FoglioLocazione({
   };
 
   return (
-    <Foglio id="foglio-locazione" titolo={scheda.attiva ? "Completa la locazione" : "Locazione in corso"} chiudi={chiudi}>
+    <Foglio id="foglio-locazione" titolo={nomeDelFoglio(scheda)} chiudi={chiudi}>
       <p className="text-base text-testo-secondario">
-        {scheda.attiva
-          ? "Qui c'è solo quello che manca. Quello che non sai ancora lascialo vuoto: resta «da inserire»."
-          : "Quello che non sai ancora lascialo vuoto: resta «da inserire». Per attivare la casa servono decorrenza, canone, oneri accessori e giorno entro cui si paga."}
+        {scheda.attiva && !daCompletare(scheda) && "Copia l'importo e il mese dal contratto."}
+        {daCompletare(scheda) && "Qui c'è solo quello che manca. Quello che non sai ancora lascialo vuoto: resta «da inserire»."}
+        {!scheda.attiva &&
+          "Quello che non sai ancora lascialo vuoto: resta «da inserire». Per attivare la casa servono decorrenza, canone, oneri accessori e giorno entro cui si paga."}
       </p>
-      {scheda.attiva && <p className="text-base font-forte">Ricontrolla prima di salvare: a casa attiva quello che scrivi, per ora, non si cambia più da qui.</p>}
       {siAttivaSalvando && (
         <p className="text-base font-forte">
           Appena ci sono, la casa si attiva: da lì quello che è scritto per ora non si cambia più, e si aggiunge solo quello che manca.
@@ -1145,8 +1158,8 @@ function FoglioLocazione({
           {manca("oneri") && campo("oneri", "Oneri accessori in acconto", "importo", "0 se non ci sono.")}
           {manca("giornoDiScadenza") &&
             campo("giornoDiScadenza", "Si paga entro il giorno", "giorno", "Dal contratto, per esempio 5; per «entro fine mese» scrivi 31.")}
-          {!scheda.attiva && campo("assicurazione", "Rimborso dell'assicurazione (se c'è)", "importo")}
-          {manca("assicurazioneMese") &&
+          {(!scheda.attiva || senzaAssicurazione(scheda)) && campo("assicurazione", "Rimborso dell'assicurazione (se c'è)", "importo", "L'importo intero, da pagare nel mese scelto qui sotto.")}
+          {(manca("assicurazioneMese") || senzaAssicurazione(scheda)) &&
             scelta(
               "assicurazioneMese",
               "Mese del rimborso dell'assicurazione",
@@ -1191,6 +1204,8 @@ function FoglioLocazione({
           {manca("deposito") && campo("deposito", "Importo del deposito", "importo", "0 se non c'è.")}
           {manca("depositoPresso") && scelta("depositoPresso", "Presso", Object.entries(PRESSO))}
         </Campi>
+        {/* Accanto a «Salva»: in cima a un foglio lungo non si vedeva più (Sara simulata, sessione 4e). */}
+        {scheda.attiva && <p className="text-base font-forte">Ricontrolla prima di salvare: a casa attiva quello che scrivi, per ora, non si cambia più da qui.</p>}
         <div className={filaDelFoglio}>
           <button type="submit" disabled={occupato} className={principaleNelFoglio}>
             Salva

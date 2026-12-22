@@ -158,42 +158,34 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 4, sessione 4e, fine del pezzo e resoconto
+## Costruzione: revisione del pezzo 5 «Luca paga in agenzia»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4d «Il profilo e i dati della locazione»**: il profilo completo, «Esci da tutti i dispositivi» e «Completa la locazione» a casa attiva (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4d»). La sua proposta, [#150](https://github.com/av3rgfx/EEcard3/pull/150), è unita dal 22/12/2026. La 4e fa i controlli di fine pezzo, sistema le storie che dipendono dal 1° febbraio 2027 e scrive il resoconto. Poi:
-- **pezzo 5:** la sua revisione con le storie di prova.
+**Prossima sessione.** Il 22/12/2026 è fatta la **4e, fine del pezzo 4** «Benvenuto, tessera e casa a inizio mese»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, PROPOSTA, è l'ultima del pezzo e **aspetta l'utente**: la revisione del pezzo 5 parte dopo che è unita.
 
 **A cura dell'utente:**
-- aprire la sessione sull'ambiente «EECard3». L'ultima proposta del pezzo la unisci tu, dopo il resoconto;
-- dire, quando vuoi, in quale sessione fare «Esci da tutti i dispositivi» dell'operatore per la persona, deciso il 31/10/2026 e non ancora costruito;
-- se vuoi, provare la tessera, il benvenuto, la casa e il profilo su un iPhone vero, quando ci sarà un indirizzo di prova: qui si prova solo con Chromium;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
-- quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
+- unire la proposta della 4e, dopo il resoconto; aprire la sessione sull'ambiente «EECard3»;
+- quando vuoi: le sei voci di «Ciò che resta fuori dal pezzo 4» che spettano a te (STATUS.md). La seconda, correggere un dato sbagliato a casa attiva, conviene deciderla nella revisione del pezzo 5, perché da lì canone e spese diventano soldi registrati;
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* se al banco si accettano pagamenti parziali e com'è fatta oggi la ricevuta di carta. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
+- quando vuoi (non blocca): provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese», sessione 4e: controlli di fine pezzo e resoconto ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5).
+Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia» (tappa 5): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 4, i ticket `.scratch/costruzione-percorso-1/issues/04-quando-un-pezzo-e-finito.md` (lista di fine pezzo e resoconto) e `.scratch/costruzione-percorso-1/issues/09-prova-con-sub-agenti.md` (prova piccola con i clienti simulati), in docs/storie-di-prova.md il «Pezzo 4» con le sue prove automatiche normali. In ARCHITECTURE.md gli «Esiti» delle sessioni 4a, 4b, 4c e 4d; in DESIGN.md i testi dell'agente delle stesse sessioni. Per come si è fatta l'ultima volta, il punto di ripresa di STATUS.md «fine del pezzo 3, sessione 3d» (21/12/2026). Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 4») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 4, 5, 6, 7 e 8. In PRODUCT.md leggi §7 (i passaggi del denaro) e, della specifica del percorso 1, le parti su incasso al banco, ricevute, contanti, pagamenti parziali, più mesi e correzioni (§10.3, §10.4), chi vede che cosa (§10.7) e i dati attesi da ƎE (§10.10). In DESIGN.md «Al banco», «Incasso al banco», le ricevute dell'inquilino e la ricevuta in PDF; in ARCHITECTURE.md «Documenti, foto e ricevute» (Typst, il PDF che non si rifà mai), «Dati e permessi», «Esiti del pezzo 0» per Typst, e «Esiti della sessione 4a» per il canone del mese; poi le ricerche `docs/ricerca/incasso-canoni.md` e `docs/ricerca/pdf-ricevute.md` solo dove serve. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 4d sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- **Le storie che usano il 1° febbraio 2027 come giorno futuro con l'orologio vero:** sistemale prima degli altri controlli, perché da quel giorno diventerebbero rosse. Cerca in `app/e2e/` e in `app/tests/`: almeno la storia 1 del pezzo 2, la 1 del 2-bis, la 1 e la 2 del pezzo 3, la fine del 2-bis, la storia 1 del pezzo 4 e i dati di `app/e2e/pratello.ts`. C'è già l'app con l'orologio spostato (`accendiAllOra` in `app/e2e/aiuto.ts`). Provalo facendo girare tutto con l'orologio dopo il 1° febbraio 2027, senza togliere regole. Con l'orologio spostato il limite dei codici usa il giorno vero del database: vedi `senzaLimiti` in `app/e2e/pezzo-4-la-casa-a-inizio-mese.spec.ts`.
-- Controlli di fine pezzo, sulle pagine del pezzo 4 (benvenuto, «Tessera», «Casa» e «Le mie case», «Ricevute» e «Documenti» vuote, profilo con «Esci da tutti i dispositivi», «manca un passo», la scheda della casa con il giorno entro cui si paga e «Completa la locazione», la pagina «salute», la ricerca per codice della tessera):
-  - le storie del pezzo 4 in automatico nel browser, con le schermate per il resoconto;
-  - `sentry-security-review` sul pezzo intero: il collegamento «manca un passo», le tessere e le case di una società, le righe per chi non vede la casa, l'uscita da tutti i dispositivi, l'ingresso scritto a casa attiva (già riviste in 4b, 4c e 4d: guarda ciò che è cambiato dopo e l'insieme);
-  - browser a 360, 390, 768 e 1440 px, con testo al 200%, solo tastiera, scuro e movimento ridotto;
-  - dati limite con `break-ui` (nomi, email e indirizzi lunghi, molte case e molte società, due ruoli, importi di milioni), in una copia del database;
-  - il lavoro notturno: due giri insieme, una notte saltata, un compito che fallisce, la cancellazione del giorno 10;
-  - memoria con tetto 256 e 512 MB;
-  - tetti di richieste e tempi delle pagine nuove sui dati grandi; alzare un limite o aggiungere una richiesta aspetta me, con i numeri;
-  - righe nuove della tabella di §10.7 nella prova delle sette persone: controlla che coprano tutte le colonne;
-  - **prova piccola con i clienti simulati**, sub-agenti che vedono solo lo schermo (per esempio Marta al telefono che perde un tablet e vuole chiudere Connetto dappertutto, Chiara che entra prima e dopo il primo giorno d'affitto, Sara che completa la locazione di una casa attiva), senza dire loro dove sono le cose che devono trovare da sole;
-  - i difetti trovati si correggono con una prova vista rossa; i punti aperti della 4d (STATUS.md, «Da sapere») si correggono o vanno in «ciò che resta fuori», con chi li decide.
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano.
-- **Resoconto di fine pezzo** in chat e in STATUS.md: le storie con le schermate, la lista di fine pezzo con gli esiti, ciò che resta fuori (con chi lo decide o in quale pezzo arriva), i testi dell'agente ancora in attesa. È l'ultima proposta del pezzo: **non attivare l'unione automatica**, la unisco io dopo il resoconto.
+- Controlla l'ambiente e che la proposta della 4e sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Luca che paga gennaio in contanti al banco e trova la ricevuta in Connetto, o Sara che preme due volte «Registra» mentre cade la rete.
+- Da riprendere nella revisione, dalla fine del pezzo 4 (STATUS.md, «Ciò che resta fuori dal pezzo 4»):
+  - oggi un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia: che cosa leggono Luca e Marta appena Sara registra l'incasso;
+  - un canone o delle spese scritti male a casa attiva non si correggono: se la correzione va anticipata prima di registrare i primi soldi;
+  - chi paga chiede se la ricevuta arriva subito e se al banco danno anche un foglio;
+  - i mesi prima di Connetto, con le ricevute di carta.
+- Da preparare per il pezzo 5, con prove scritte prima: **nessun doppio pagamento** (doppio invio, rete che cade, due operatori insieme), da riusare poi in ogni modulo del denaro; il numero delle ricevute senza buchi né doppioni; i contanti da 5.000 € in su bloccati; la ricevuta PDF/A-2a e PDF/UA-1 controllata con veraPDF, salvata una volta e mai rifatta; il tempo e la memoria di Typst con il tetto di 256 MB.
+- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Le sessioni che toccano denaro, file o il guardiano hanno `sentry-security-review`.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la revisione del pezzo 5), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

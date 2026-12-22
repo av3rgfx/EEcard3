@@ -97,10 +97,12 @@ export function TelaioDeiClienti({
           <Link to="/casa" aria-label="Connetto, la tua casa" className="grid size-11 place-items-center rounded-interno">
             <Legame className="size-8" />
           </Link>
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-accento-fondo text-occhiello text-accento">
-            {iniziali}
-          </span>
-          <span className="sr-only">{nome}</span>
+          <Link to="/profilo" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full">
+            <span aria-hidden="true" className="grid size-[2.25rem] place-items-center rounded-full bg-accento-fondo text-occhiello text-accento">
+              {iniziali}
+            </span>
+            <span className="sr-only">{nome}, il tuo profilo</span>
+          </Link>
         </header>
 
         {/* In fondo lo spazio delle schede in basso, in rem: cresce con il testo ingrandito, come loro. */}

@@ -2,6 +2,12 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { creaDatabase } from "../src/db.server";
 
+// L'anno delle storie del pezzo 3, con le firme fra il 14 e il 29 gennaio: quello del prossimo 14 gennaio, oggi compreso.
+// Il giorno in cui i dati dell'incarico sono scritti lo mette il database, con l'orologio vero, e non può venire dopo
+// quello della firma.
+const OGGI_A_ROMA = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+export const ANNO = String(Number(OGGI_A_ROMA.slice(0, 4)) + (OGGI_A_ROMA.slice(5) > "01-14" ? 1 : 0));
+
 // Un database nuovo e vuoto per ogni file di prove, cancellato alla fine: le prove non si pestano i piedi.
 export async function databaseVuoto() {
   const indirizzo = process.env.DATABASE_URL;

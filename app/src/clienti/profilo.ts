@@ -1,6 +1,6 @@
 import { eSegnaposto, mostraRecapito } from "../accesso/recapiti.ts";
 import type { ProfiloDelCliente } from "../guardiano/guardiano.server.ts";
-import { giornoConIlPrimo } from "../guardiano/parole.ts";
+import { ilGiorno } from "../guardiano/parole.ts";
 import type { Forma } from "./tessera.ts";
 
 // Il profilo com'è detto nella pagina (DESIGN.md, «Accesso, tessera e situazioni comuni», «Profilo»; testi della sessione
@@ -10,6 +10,7 @@ export type AdesioneInPagina = { codice: string; firma: string; vale: string; pr
 export type ProfiloInPagina = {
   adesioni: AdesioneInPagina[];
   recapiti: { email: string | null; cellulare: string | null };
+  // Con l'articolo, come «firmataIl».
   informativa: string | null;
   forma: string;
 };
@@ -30,8 +31,8 @@ export function profiloInPagina(p: ProfiloDelCliente, forma: Forma): ProfiloInPa
     adesioni: p.adesioni.map((a) => ({
       codice: a.tessera.codice,
       firma: a.tessera.societa
-        ? `Adesione di ${a.tessera.nome}, firmata ${a.firmataDaTe ? `da te il ${a.tessera.firmataIl}` : `il ${a.tessera.firmataIl} da chi la rappresentava quel giorno`}.`
-        : `La tua adesione, firmata il ${a.tessera.firmataIl}.`,
+        ? `Adesione di ${a.tessera.nome}, firmata ${a.firmataDaTe ? `da te ${a.tessera.firmataIl}` : `${a.tessera.firmataIl} da chi la rappresentava quel giorno`}.`
+        : `La tua adesione, firmata ${a.tessera.firmataIl}.`,
       vale: perQualiCase(a),
       // Prezzo e periodo di chi possiede non sono decisi (PRODUCT.md §11); per chi è in affitto l'adesione è gratuita.
       prezzo: a.ruolo === "inquilino" ? "Prezzo: gratuita." : "Prezzo e periodo: da definire.",
@@ -40,7 +41,7 @@ export function profiloInPagina(p: ProfiloDelCliente, forma: Forma): ProfiloInPa
       email: p.email === null || eSegnaposto(p.email) ? null : p.email,
       cellulare: p.cellulare && mostraRecapito({ tipo: "cellulare", cellulare: p.cellulare }),
     },
-    informativa: p.informativa && giornoConIlPrimo(p.informativa),
+    informativa: p.informativa && ilGiorno(p.informativa),
     forma: FORME[forma ?? "nessuna"],
   };
 }

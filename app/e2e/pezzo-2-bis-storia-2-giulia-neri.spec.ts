@@ -11,6 +11,7 @@ import {
   ultimoCodice,
   VIA_DEI_GLICINI,
 } from "./aiuto.ts";
+import { giorniFa, OGGI } from "./giorni.ts";
 import { alGiorno, dalGiorno, giornoConIlPrimo } from "../src/guardiano/parole.ts";
 
 // Storia 2 del pezzo 2-bis in docs/storie-di-prova.md, «Giulia Neri non rappresenta più la Glicini e non vede più la
@@ -34,12 +35,6 @@ const PERSONE = [
 const [GIULIA, ANDREA, DAVIDE] = PERSONE;
 
 // Le date, da oggi a Roma.
-const OGGI = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
-const giorniFa = (n: number) => {
-  const d = new Date(`${OGGI}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - n);
-  return d.toISOString().slice(0, 10);
-};
 const CAMBIO = giorniFa(4);
 const FINE_DI_GIULIA = giorniFa(5);
 const VISURA = giorniFa(1);

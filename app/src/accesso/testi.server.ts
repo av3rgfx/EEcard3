@@ -1,3 +1,5 @@
+import { articolato } from "../guardiano/parole.ts";
+
 // Testi di email e SMS dell'accesso. Proposta dell'agente con le regole di DESIGN.md («Testi dell'interfaccia»):
 // da rivedere insieme agli altri testi dei messaggi, in attesa del parere (docs/PIANO.md, pezzo 13).
 const giorno = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long" });
@@ -11,6 +13,8 @@ export const giornoBreve = (il: Date) => breve.format(il);
 const giornoMese = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "long" });
 // «16 dicembre» (DESIGN.md, messaggio 8: «L'ha fermato ƎE il 16 dicembre»).
 export const giornoEMese = (il: Date) => giornoMese.format(il);
+// «il 16 dicembre», «l'11 dicembre».
+export const ilGiornoEMese = (il: Date) => articolato("il", giornoEMese(il));
 const soloGiorno = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
 // Nelle pagine di lavoro: «oggi alle 10:42», altrimenti «16 dicembre alle 18:12».
 export const quandoDaOggi = (il: Date, adesso = new Date()) =>

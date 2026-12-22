@@ -1,5 +1,74 @@
 # Stato del progetto
 
+## Punto di ripresa (22 dicembre 2026, costruzione: fine del pezzo 4, sessione 4e)
+Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 4»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4e». **A che pezzo siamo:** pezzo 4, quinta e ultima sessione; finito quando l'utente unisce la proposta (sotto). Il prossimo è la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 4d, [#150](https://github.com/av3rgfx/EEcard3/pull/150), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 22/12, prima del 28/12: il controllo non era dovuto.
+
+### Resoconto di fine pezzo
+**Le storie** (docs/storie-di-prova.md, pezzo 4), **in automatico nel browser, tutte e tre verdi** (15 prove in tre file), su telefono e computer, in chiaro e in scuro, con la tastiera e con il testo al 200%. Le schermate sono nel resoconto in chat del 22/12, in quattro fogli. Nel repository non ci sono immagini: si rifanno con `CONNETTO_SCHERMATE=<cartella> npx playwright test pezzo-4-`.
+- *Storia 1, «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo mese»:* il collegamento dell'SMS, il benvenuto, «la vedrai dal …», ricevute e documenti vuoti, la tessera; dal primo giorno quanto paga, entro quando e dove; dopo la scadenza «era da pagare entro il 5». Sara la trova dal codice della tessera e completa la locazione.
+- *Storia 2, «Marta e Paolo a inizio febbraio, con due case»:* «Le mie case», Via del Pratello 12 con «Chi fa cosa in questa casa», il profilo, «Esci da tutti i dispositivi», il benvenuto di Paolo.
+- *Storia 3, «Andrea entra per la Glicini, e Giulia non la rappresenta più»:* la tessera della società, la sua casa, il profilo; Giulia legge solo una riga; Davide paga con il bonifico.
+
+**Le storie non dipendono più dal calendario:** il «1° febbraio 2027» è ora il primo del mese prossimo, contato da oggi. Provato con tutta la suite del browser e con le altre prove, con l'orologio spostato a metà febbraio e a fine giugno 2027.
+
+**Lista di fine pezzo, con gli esiti** (sessione cloud, solo dati inventati):
+- **Controlli completi verdi** sulla versione finale: tipi, regole di scrittura, **923 prove** su PostgreSQL 17, costruzione, **34 controlli di velocità su 34** e **89 prove nel browser** con axe; le 89 anche con l'orologio al 17 febbraio 2027.
+- **Sicurezza** (`sentry-security-review` sul pezzo intero): **nessuna vulnerabilità certa**. Corretti due difetti, con prove viste rosse: «Ricevute» diceva da che mese ƎE segue una casa anche a chi non la vede ancora; «Esci» diceva «si è chiuso» anche quando, dopo decine di uscite in un minuto, non aveva chiuso.
+- **Browser e dati limite** (`break-ui`): 747 schermate a 360, 390, 768 e 1440 px, in chiaro e in scuro, con movimento ridotto e testo al 200%, più la sola tastiera. Una persona con 43 case e molte società, nomi ed email lunghissimi, importi di milioni. Tre difetti bassi corretti.
+- **Lavoro notturno:** due giri insieme, notti saltate, un compito che fallisce, cancellazione del giorno 10: tutto come previsto.
+- **Memoria** (contenitore simile, non Scalingo): picco **119 MB** con il tetto di 256, 124 con quello di 512; nessun errore su 3.120 pagine.
+- **Velocità:** nessun limite cambiato e nessuna richiesta in più. `/casa` 14–18 ms (limite 36), `/profilo` 9–11; la **coda dell'operatore** resta la più vicina al suo, 19–23 ms su 30.
+- **Tabella di §10.7:** le righe nuove coprono tutte le 13 colonne.
+- **Prova piccola con i clienti simulati** (sub-agenti che vedono solo lo schermo). **Superata: nessun «blocca» aperto**, nessuno vede cose non sue. Al primo giro i «blocca» erano due; corretti, e rifatti con sub-agenti nuovi che non sapevano niente del primo giro:
+  - **Marta**, al telefono con il testo ingrandito, perde il tablet: chiude Connetto dappertutto in 6 tocchi, e il tablet si chiude davvero. I pulsanti della conferma le restavano sotto le schede: corretto.
+  - **Chiara**, prima del primo giorno, entra da sola e sa quando vedrà la casa; dal primo giorno sa quanto, entro quando, dove e come, senza un tocco. **Bloccava** «Il canone si consegna a Marta Ferri»: credeva di dover portare i soldi a Marta. Ora «ƎE consegna il canone a», e la seconda Chiara risponde «all'agenzia, non a Marta».
+  - **Sara** completa la locazione di una casa attiva. **Bloccava** il rimborso dell'assicurazione, che a casa attiva non si poteva più scrivere: ora si aggiunge. La seconda Sara ha scritto tutto, in due volte, senza errori.
+- **Revisione OCR** delegata: 24 file rivedibili, tutti rivisti; **nessun difetto critico o alto**, tre bassi corretti.
+
+*Cambi di comportamento:*
+- **a casa attiva il rimborso dell'assicurazione, se è vuoto, si può aggiungere** (una volta; poi resta). Nella 4d avevo scelto il contrario;
+- «Chi fa cosa in questa casa» dice «ƎE consegna il canone a» e «Chi conferma a ƎE di averlo ricevuto»;
+- «Ricevute» parla di quelle di carta solo a chi può averne; a chi comincia adesso dice da che mese si comincia;
+- un dispositivo chiuso da altrove legge «Connetto si è chiuso su questo dispositivo», non la frase dei 30 giorni;
+- sul telefono le iniziali in alto a destra aprono il profilo, e il profilo dice che cosa fare se si perde il telefono e che cosa se si perde un tablet;
+- nella ricerca dell'operatore una casa con un affitto che deve cominciare dice da quando, non «nessuno in affitto»;
+- chi chiede più codici nello stesso istante non resta più senza.
+
+**Punti aperti della 4d:** corretti il rimborso dell'assicurazione, la frase dei 30 giorni e le storie del 1° febbraio. Gli altri sono qui sotto.
+
+### Ciò che resta fuori dal pezzo 4 (chi lo decide, o in quale pezzo arriva)
+- **Decide l'utente:**
+  1. **«Dopo il pagamento ti arriva il canone meno il compenso di ƎE»** (testo approvato): con 1.180 € di canone e 95 € di spese, Marta simulata contava 1.180 €, non 1.275. *Raccomandazione:* «Dopo il pagamento ti arrivano 1.275,00 €, meno il compenso di ƎE.»;
+  2. **un dato sbagliato a casa attiva** non si corregge: arriva con il pezzo 17-bis. *Raccomandazione:* anticipare la correzione di canone, spese e giorno, che dal pezzo 5 diventano soldi registrati;
+  3. **«Esci da tutti i dispositivi» fatto dall'operatore**, deciso il 31/10/2026 e non costruito. *Raccomandazione:* nel pezzo 13, con «Chiama». Fino ad allora c'è «Ferma l'accesso»;
+  4. a chi non vede ancora la casa, una riga in più («Da quel giorno leggi qui quanto paghi, entro quando e dove.»): Chiara simulata non sapeva se doveva già pagare. *Raccomandazione:* sì;
+  5. sul computer, con molte case, il menu laterale scorre via con la pagina. *Raccomandazione:* fermarlo;
+  6. alzare o alleggerire la coda dell'operatore, vicina al suo limite. *Raccomandazione:* niente per ora.
+- **Dal collaboratore di ƎE** (nessun messaggio parte da qui): il telefono e gli orari del banco (il loro posto c'è; Chiara simulata li cercava); come si calcola il compenso (pezzo 6); il giorno più comune entro cui si paga; il termine di consegna e i pagamenti parziali.
+- **Con un altro pezzo:**
+  - pezzo 5: finché i pagamenti non arrivano, un canone scaduto risulta «non ancora pagato» anche se è stato pagato;
+  - pezzo 9: il promemoria della scadenza e il rimborso dell'assicurazione nel dovuto, con scritto se vale ogni anno;
+  - pezzo 11: se l'aggiornamento ISTAT al 75% va d'accordo con la cedolare secca di un proprietario, da verificare sulle fonti;
+  - pezzo 13, testi dei messaggi: due SMS con regole opposte sul codice («leggilo all'operatore» e «a nessuno di ƎE»), «Connetto: Nuovo accesso al tuo account Connetto», «Manca un passo» che non dice quale; un caso di frazioni di secondo in cui «Adesione attiva» potrebbe partire al recapito appena cambiato (il collegamento non fa entrare);
+  - prezzo e periodo dell'adesione: PRODUCT.md §11.
+- **Suggerimenti raccolti, per chi rifà quelle pagine:**
+  - clienti: le schede in basso su due righe con il testo al 150%; «Esci da tutti» in fondo al profilo; «spese» senza dettaglio; il nome lungo di una società piccolo sulla tessera; le case ordinate con il civico 10 prima del 2;
+  - operatore: «Registro» e «Presso» del deposito poco chiari, soprattutto con due proprietari; «Completa la locazione» solo in cima; la persona trovata cercando un indirizzo mostra l'altra sua casa; il codice della tessera non si rilegge nella scheda della persona; la pagina di una persona con 43 case è lunghissima; «il 11» e «dal 8» in alcune date del lavoro.
+- **Non provato:** un iPhone vero (qui c'è solo Chromium); Scalingo.
+- **Dai pezzi prima, ancora da decidere:** le voci di «Ciò che resta fuori dal pezzo 3» (sotto). Due sono chiuse oggi: «nessuno in affitto» nella ricerca e «Controlla l'indirizzo» anche per un numero.
+
+*Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 4a, 4b, 4c, 4d e 4e, oltre a quelle dei pezzi prima): aspettano la conferma insieme a quelli del pezzo 13.
+
+*Proposta:* PROPOSTA, **senza unione automatica**: è l'ultima del pezzo, cambia dei controlli e tocca l'accesso. La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
+1. **il rimborso dell'assicurazione a casa attiva** (`app/src/lavoro/case.server.ts`, `completaLaLocazione`), con la sua prova cambiata;
+2. **l'accesso** (`app/src/accesso/entrata.server.ts`, `app/src/routes/entra.tsx`): il codice richiesto di nuovo se la libreria lo perde, «Esci» che non mente, la frase sul dispositivo chiuso;
+3. **le date delle storie** (`app/e2e/giorni.ts`, `ANNO` in `app/tests/aiuto.ts`): nessuna regola tolta;
+4. le due voci nuove di «Chi fa cosa in questa casa».
+
+*Prossimo passo:* la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
+
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4d)
 Fatta la sessione **4d «Il profilo e i dati della locazione»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4d». **A che pezzo siamo:** pezzo 4, quarta di cinque sessioni, costruita e unita. La prossima è la **4e, fine del pezzo e resoconto** (messaggio in START_HERE.md).
 

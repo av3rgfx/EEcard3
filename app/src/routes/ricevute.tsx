@@ -15,19 +15,21 @@ export function meta() {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { chi, accesso, telaio } = await cliente(request);
-  const mese = await daQuandoLeRicevute(accesso.db, chi.personaId, oggiARoma());
-  return { telaio, daQuando: mese && meseEAnno(mese) };
+  const inizio = await daQuandoLeRicevute(accesso.db, chi.personaId, oggiARoma());
+  return { telaio, daQuando: inizio && meseEAnno(inizio.mese), primaDiCarta: inizio?.primaDiCarta ?? false };
 }
 
 export default function Ricevute() {
-  const { telaio, daQuando } = useLoaderData<typeof loader>();
+  const { telaio, daQuando, primaDiCarta } = useLoaderData<typeof loader>();
   return (
     <TelaioDeiClienti chi={telaio} sezione="ricevute">
       <h1 className="text-titolo">Ricevute</h1>
       <p className="max-w-md text-base">Per ora non ce ne sono: ogni pagamento registrato da ƎE avrà qui la sua ricevuta.</p>
       {daQuando && (
         <p className="max-w-md text-base text-testo-secondario">
-          Prima di {daQuando} le ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha.
+          {primaDiCarta
+            ? `Prima di ${daQuando} le ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha.`
+            : `Si comincia con il canone di ${daQuando}.`}
         </p>
       )}
     </TelaioDeiClienti>

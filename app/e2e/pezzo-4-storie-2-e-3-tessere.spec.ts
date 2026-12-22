@@ -11,6 +11,7 @@ import {
   togliLaGlicini,
   VIA_DEI_GLICINI,
 } from "./aiuto.ts";
+import { giorniFa, meseEAnno, OGGI } from "./giorni.ts";
 
 // Il pezzo 4 in docs/storie-di-prova.md, sessione 4b: la storia 2, passo 5 (Paolo entra per la prima volta), e la storia 3,
 // passi 1 e 6 (Andrea entra per la Glicini, e Sara trova la società dal codice della tessera). Gli altri passi: quelli
@@ -21,9 +22,7 @@ const PAOLO = "paolo.gentile@esempio.it";
 const SOCIETA = "Glicini Immobiliare S.r.l.";
 const ANDREA = "andrea.conti@esempio.it";
 const GIULIA = "giulia.neri@esempio.it";
-const OGGI = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
-const giorniFa = (n: number) => new Date(Date.parse(`${OGGI}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-const QUESTO_MESE = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${OGGI}T00:00:00Z`));
+const QUESTO_MESE = meseEAnno(OGGI);
 
 test.use({ baseURL: "http://localhost:3100" });
 
@@ -116,7 +115,7 @@ test.describe("Pezzo 4, storia 3, passi 1 e 6. Andrea entra per la Glicini", () 
     await schermata(telefono, "p4-s3-1-benvenuto");
     await passaIlBenvenuto(telefono);
     await telefono.goto("/tessera");
-    await expect(telefono.getByText(new RegExp(`^Adesione di ${SOCIETA}, firmata il `))).toBeVisible();
+    await expect(telefono.getByText(new RegExp(`^Adesione di ${SOCIETA}, firmata (il |l')`))).toBeVisible();
     await senzaErroriDiAccessibilita(telefono);
     await schermata(telefono, "p4-s3-1-tessera");
 

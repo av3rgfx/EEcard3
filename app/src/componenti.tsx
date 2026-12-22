@@ -77,7 +77,7 @@ export function Foglio({ id, titolo, chiudi, children }: { id: string; titolo: s
           evento.preventDefault();
           chiudi();
         }}
-        className="mx-0 mt-auto mb-0 max-h-[92svh] w-full max-w-none overflow-y-auto rounded-t-carta bg-carta p-6 text-testo shadow-carta backdrop:bg-velo laterale:m-auto laterale:max-w-lg laterale:rounded-carta"
+        className="mx-0 mt-auto mb-0 max-h-[92svh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-carta bg-carta p-6 text-testo shadow-carta backdrop:bg-velo laterale:m-auto laterale:max-w-lg laterale:rounded-carta"
       >
         <div className="flex flex-col gap-4">
           <h2 id={`${id}-titolo`} className="text-sezione wrap-anywhere">

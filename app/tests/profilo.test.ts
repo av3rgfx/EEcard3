@@ -3,8 +3,10 @@ import { caricaLeSocieta, ID_GLICINI, idDella } from "../prova/societa-di-prova"
 import { caricaViaDeiTigli, ID_AGENZIA, PERSONE } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { schedaDiAccesso } from "../src/accesso/banco.server";
-import { chiediCodice, entra, esciDaTutti } from "../src/accesso/entrata.server";
+import { chiediCodice, esci, esciDaTutti } from "../src/accesso/entrata.server";
 import { applicaMigrazioni } from "../src/db.server";
+import { profiloInPagina } from "../src/clienti/profilo";
+import { inPagina } from "../src/clienti/tessera";
 import { messaggiFinti } from "../src/messaggi.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -20,6 +22,7 @@ const [MARTA, PAOLO, LUCA, GIORGIO] = ["marta.ferri@esempio.it", "paolo.gentile@
 const [ANDREA, GIULIA, TERESA] = ["andrea.conti@esempio.it", "giulia.neri@esempio.it", "teresa.bassi@esempio.it"] as const;
 const ID_ANDREA = idDella("rappresentante di oggi");
 const ID_TERESA = idDella("senza rapporti");
+const SOCIETA = "Glicini Immobiliare S.r.l.";
 
 type Argomenti = { request: Request; params: Record<string, string>; context: unknown };
 type Pagina = { loader: (a: Argomenti) => Promise<unknown>; action?: (a: Argomenti) => Promise<unknown> };
@@ -65,16 +68,17 @@ async function dispositivo(email: string) {
   const domanda = new Request(`${ORIGINE}/entra`, { method: "POST", headers: { origin: ORIGINE, "user-agent": "Prova" } });
   expect((await chiediCodice(accesso, domanda, email)).esito).toBe("inviato");
   const codice = /\b(\d{6})\b/.exec(messaggiFinti().findLast((m) => m.a === email && m.tipo === "codice")?.testo ?? "")?.[1] ?? "";
-  const esito = await entra(accesso, domanda, email, codice);
-  if (esito.esito !== "entrato") throw new Error(`${email}: ${esito.esito}`);
-  const cookie = esito.intestazioni.getSetCookie().map((c) => c.split(";")[0] ?? "").join("; ");
+  const modulo = new Request(`${ORIGINE}/entra`, { method: "POST", headers: { origin: ORIGINE }, body: new URLSearchParams({ intento: "entra", recapito: email, codice }) });
+  const entrato = await risposta(() => pagine["/entra"]?.action?.({ request: modulo, params: {}, context: {} }));
+  if (entrato.stato !== 302) throw new Error(`${email}: ${entrato.testo}`);
+  const cookie = entrato.cookie.map((c) => c.split(";")[0] ?? "").filter((c) => !c.endsWith("=")).join("; ");
   return {
     apre: (percorso: string) =>
       risposta(() => pagine[percorso.split("?")[0] ?? ""]?.loader({ request: new Request(`${ORIGINE}${percorso}`, { headers: { cookie } }), params: {}, context: {} })),
-    manda: (campi: Record<string, string>, origine = ORIGINE) =>
+    manda: (campi: Record<string, string>, origine = ORIGINE, altre: Record<string, string> = {}) =>
       risposta(() =>
         pagine["/profilo"]?.action?.({
-          request: new Request(`${ORIGINE}/profilo`, { method: "POST", headers: { cookie, origin: origine }, body: new URLSearchParams(campi) }),
+          request: new Request(`${ORIGINE}/profilo`, { method: "POST", headers: { cookie, origin: origine, ...altre }, body: new URLSearchParams(campi) }),
           params: {},
           context: {},
         }),
@@ -84,6 +88,11 @@ async function dispositivo(email: string) {
 const TUTTI = { intento: "esci-da-tutti" };
 const sessioniDi = async (email: string) =>
   Number((await righe<{ n: string }>("select count(*) as n from sessione s join account a on a.id = s.account_id where a.email = $1", [email]))[0]?.n);
+// Che cosa dice la pagina d'accesso a un dispositivo dove Connetto era aperto e non lo è più.
+const dettoAllEntrata = async (d: Awaited<ReturnType<typeof dispositivo>>) => {
+  const { data: detto } = (await d.apre("/entra")).dati as unknown as { data: { scaduta: boolean; uscita: string | null } };
+  return { scaduta: detto.scaduta, uscita: detto.uscita };
+};
 const uscite = () =>
   righe<{ persona: string; voce: string; fonte: string; da: string | null }>(
     "select persona_id as persona, voce, fonte, da_lavoro_id as da from fatto where tipo = 'uscita-da-tutti' order by il",
@@ -117,6 +126,7 @@ beforeAll(async () => {
   accesso = creaAccesso(prova.db);
   pagine["/profilo"] = (await import("../src/routes/profilo")) as unknown as Pagina;
   pagine["/casa"] = (await import("../src/routes/casa")) as unknown as Pagina;
+  pagine["/entra"] = (await import("../src/routes/entra")) as unknown as Pagina;
   pagine["/tessera"] = (await import("../src/routes/tessera")) as unknown as Pagina;
 });
 afterEach(async () => {
@@ -214,6 +224,36 @@ describe("«Esci da tutti i dispositivi»", () => {
   });
 });
 
+describe("«Esci» da un dispositivo solo", () => {
+  test("se la libreria frena l'uscita (60 al minuto per connessione) la pagina non dice «si è chiuso»", async () => {
+    const telefono = await dispositivo(MARTA);
+    const rete = { "x-forwarded-for": "203.0.113.7" };
+    const senzaNessuno = new Request(`${ORIGINE}/profilo`, { method: "POST", headers: { origin: ORIGINE, ...rete } });
+    for (let n = 0; n < 60; n += 1) await esci(accesso, senzaNessuno);
+    expect((await telefono.manda({ intento: "esci" }, ORIGINE, rete)).stato).toBe(503);
+    expect(await sessioniDi(MARTA)).toBe(1);
+    // «Esci da tutti» chiude da sé le sessioni: il freno non lo ferma.
+    expect((await telefono.manda(TUTTI, ORIGINE, rete)).stato).toBe(302);
+    expect(await sessioniDi(MARTA)).toBe(0);
+  });
+});
+
+describe("sul dispositivo rimasto chiuso la pagina d'accesso dice perché (punto aperto della 4d)", () => {
+  test("chiuso da «Esci da tutti» fatto altrove: non dice che sono passati 30 giorni", async () => {
+    const [telefono, tablet] = [await dispositivo(MARTA), await dispositivo(MARTA)];
+    expect((await telefono.manda(TUTTI)).stato).toBe(302);
+    il("2027-01-13"); // 29 giorni dopo l'entrata
+    expect(await dettoAllEntrata(tablet)).toEqual({ scaduta: false, uscita: "Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice." });
+  });
+
+  test("dopo 30 giorni dall'entrata dice che ogni 30 giorni serve un codice nuovo", async () => {
+    const tablet = await dispositivo(MARTA);
+    await prova.pool.query("delete from sessione");
+    il("2027-01-14");
+    expect(await dettoAllEntrata(tablet)).toEqual({ scaduta: true, uscita: null });
+  });
+});
+
 describe("il profilo mostra solo i dati di chi è entrato", () => {
   test("Marta: la tessera, come entra, l'adesione per le case che vede oggi, l'informativa e la forma", async () => {
     const { dati, testo } = await (await dispositivo(MARTA)).apre("/profilo");
@@ -222,7 +262,7 @@ describe("il profilo mostra solo i dati di chi è entrato", () => {
       tessere: [{ nome: "Marta Ferri", ruolo: "proprietaria", da: "marzo 2016" }],
       adesioni: [{ firma: "La tua adesione, firmata il 1° marzo 2016.", vale: "Vale per le tue 2 case · una tessera sola", prezzo: "Prezzo e periodo: da definire." }],
       recapiti: { email: MARTA, cellulare: "347 555 0101" },
-      informativa: "1° marzo 2016",
+      informativa: "il 1° marzo 2016",
       forma: "Al femminile",
       daTutti: false,
     });
@@ -242,10 +282,53 @@ describe("il profilo mostra solo i dati di chi è entrato", () => {
     expect(testo).not.toMatch(/Marta|Paolo|Anna|da definire/);
   });
 
+  test("un giorno che comincia per vocale ha l'articolo giusto: «firmata l'11», «ricevuta l'8»", () => {
+    // Fine del pezzo 4: usciva «firmata il 11 dicembre». Vale per la tessera, il profilo e l'adesione di una società.
+    const t = (giorno: string) =>
+      inPagina({ codice: "EE-1111-11", ruolo: "proprietario", giorno, societaId: null, ragioneSociale: null, firmataDaTe: true, rappresenta: null }, { nome: "Marta", cognome: "Ferri", forma: null });
+    expect([t("2026-12-11"), t("2026-12-08"), t("2026-12-01"), t("2026-12-18")].map((x) => x.firmataIl)).toEqual([
+      "l'11 dicembre 2026",
+      "l'8 dicembre 2026",
+      "il 1° dicembre 2026",
+      "il 18 dicembre 2026",
+    ]);
+    const detto = profiloInPagina(
+      {
+        adesioni: [
+          { tessera: t("2026-12-11"), ruolo: "proprietario", firmataDaTe: true, case: 1 },
+          { tessera: { ...t("2026-12-08"), nome: SOCIETA, societa: true }, ruolo: "proprietario", firmataDaTe: true, case: 1 },
+          { tessera: { ...t("2026-12-08"), nome: SOCIETA, societa: true }, ruolo: "proprietario", firmataDaTe: false, case: 1 },
+        ],
+        email: null,
+        cellulare: null,
+        informativa: "2026-12-11",
+        telefono: null,
+      },
+      null,
+    );
+    expect(detto.adesioni.map((a) => a.firma)).toEqual([
+      "La tua adesione, firmata l'11 dicembre 2026.",
+      `Adesione di ${SOCIETA}, firmata da te l'8 dicembre 2026.`,
+      `Adesione di ${SOCIETA}, firmata l'8 dicembre 2026 da chi la rappresentava quel giorno.`,
+    ]);
+    expect(detto.informativa).toBe("l'11 dicembre 2026");
+  });
+
   test("Giorgio, senza adesione né cellulare di altri: niente tessera né adesione, solo come entra", async () => {
     await prova.pool.query("update account set cellulare = null, cellulare_verificato = false where email = $1", [GIORGIO]);
     const { dati } = await (await dispositivo(GIORGIO)).apre("/profilo");
     expect(dati).toMatchObject({ tessere: [], adesioni: [], recapiti: { email: GIORGIO, cellulare: null }, informativa: null });
+  });
+
+  test("accesso fermato: la pagina d'accesso dice il giorno con l'articolo giusto", async () => {
+    for (const [giorno, detto] of [["11", "l'11 dicembre"], ["12", "il 12 dicembre"]]) {
+      await prova.pool.query("update account set fermato_il = $2 where email = $1", [GIORGIO, `2026-12-${giorno ?? ""}T10:00:00+01:00`]);
+      try {
+        await expect(dispositivo(GIORGIO)).rejects.toThrow(`"il":"${detto ?? ""}"`);
+      } finally {
+        await prova.pool.query("update account set fermato_il = null where email = $1", [GIORGIO]);
+      }
+    }
   });
 
   test("chi ha solo il cellulare non legge l'email segnaposto", async () => {

@@ -6,7 +6,7 @@ import { laCoda } from "../src/lavoro/coda.server";
 import { firmaIncarico, foglioDellIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
 import { cosaMancaPerAttivare, DATI_DEL_CANONE, datiDelCanoneInParole, type Firmatario, percheSpento } from "../src/lavoro/incarico";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
-import { databaseVuoto } from "./aiuto";
+import { ANNO, databaseVuoto } from "./aiuto";
 
 // L'incarico di gestione al banco (pezzo 3, sessione 3a; PRODUCT.md §10.2 e §12, 21/12/2026; DESIGN.md, «Al banco»;
 // scelte dell'agente A, C, D, J, K e M del ticket .scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md):
@@ -14,7 +14,7 @@ import { databaseVuoto } from "./aiuto";
 // compresi), i dati bloccati dalla prima firma, due «Firmato» insieme, mai un'altra agenzia. La casa non si attiva
 // ancora con l'ultima firma: l'attivazione arriva con la 3b. Solo dati inventati.
 
-const OGGI = "2027-01-21";
+const OGGI = `${ANNO}-01-21`;
 const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const ID_PAOLO = "00000000-0000-4000-8000-000000000302";
@@ -111,23 +111,23 @@ beforeAll(async () => {
        ('${ID_GIULIA}', '${ID_AGENZIA}', 'Giulia', 'Neri'),
        ('${ID_ANDREA}', '${ID_AGENZIA}', 'Andrea', 'Conti');
      insert into rappresentante (id, societa_id, persona_id, agenzia_id, dal, al, documento, documento_del) values
-       ('${ID_RAPPR_GIULIA}', '${ID_GLICINI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', '2027-01-14', 'visura-camerale', '2026-03-01'),
-       ('${ID_RAPPR_ANDREA}', '${ID_GLICINI}', '${ID_ANDREA}', '${ID_AGENZIA}', '2027-01-15', null, 'visura-camerale', '2027-01-18'),
+       ('${ID_RAPPR_GIULIA}', '${ID_GLICINI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', '${ANNO}-01-14', 'visura-camerale', '2026-03-01'),
+       ('${ID_RAPPR_ANDREA}', '${ID_GLICINI}', '${ID_ANDREA}', '${ID_AGENZIA}', '${ANNO}-01-15', null, 'visura-camerale', '${ANNO}-01-18'),
        ('${ID_RAPPR_GIULIA_MIMOSE}', '${ID_MIMOSE}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', null, 'visura-camerale', '2026-03-01');
      -- Paolo aggiunto dopo Marta, come nella scheda: le righe di firma seguono quest'ordine.
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale, creato_il) values
-       ('${ID_PRATELLO}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now() + interval '1 second'),
-       ('${ID_PRATELLO_16}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_PRATELLO_16}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now() + interval '1 second'),
-       ('${ID_PRATELLO_18}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now());
+       ('${ID_PRATELLO}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now() + interval '1 second'),
+       ('${ID_PRATELLO_16}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_PRATELLO_16}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now() + interval '1 second'),
+       ('${ID_PRATELLO_18}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now());
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values
-       ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
-       ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
-       ('${ID_CILIEGI_3}', null, '${ID_CILIEGI}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+       ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa'),
+       ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa'),
+       ('${ID_CILIEGI_3}', null, '${ID_CILIEGI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa');
      -- La locazione con i dati del canone: dalla sessione 4a servono per attivare la casa.
      insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
-       select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where attiva_dal is null;`,
+       select id, agenzia_id, '${ANNO}-02-01', 5, 85000, 6000 from casa where attiva_dal is null;`,
   );
   sara = await operatore(ID_SARA);
   paola = await operatore(ID_PAOLA);
@@ -221,7 +221,7 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
       "incarico_bloccato_dalla_prima_firma",
     );
     expect(await rifiutata(`delete from incarico where casa_id = '${ID_PRATELLO}'`)).toBe("incarico_bloccato_dalla_prima_firma");
-    expect(await rifiutata(`update firma_dell_incarico set giorno = '2027-01-20'`)).toBe("firma_conservata");
+    expect(await rifiutata(`update firma_dell_incarico set giorno = '${ANNO}-01-20'`)).toBe("firma_conservata");
     expect(await rifiutata(`delete from firma_dell_incarico`)).toBe("firma_conservata");
     expect((await incaricoDellaCasa(prova.db, sara, ID_PRATELLO, OGGI))?.dati.termineGiorni).toBe(10);
   });
@@ -244,38 +244,38 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
 describe("Marta firma anche per Paolo con la delega scritta (proposta 1)", () => {
   test("la delega va controllata, con la data, e non dopo la firma", async () => {
     expect(await salvaIncarico(prova.db, sara, ID_PRATELLO_16, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
-    const senza = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: "18/01/2027", controllata: false }] });
+    const senza = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: `18/01/${ANNO}`, controllata: false }] });
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, senza, OGGI)).toEqual({ esito: "errori", errori: { delega: "non-controllata" } });
-    const dopo = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: "22/01/2027", controllata: true }] });
+    const dopo = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: `22/01/${ANNO}`, controllata: true }] });
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, dopo, OGGI)).toEqual({ esito: "errori", errori: { delega: "dopo-la-firma" } });
     // Luca non è un proprietario: nessuna delega per lui.
-    const diLuca = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_LUCA, del: "18/01/2027", controllata: true }] });
+    const diLuca = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_LUCA, del: `18/01/${ANNO}`, controllata: true }] });
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, diLuca, OGGI)).toEqual({ esito: "non-proprietario" });
     expect(await conta("firma_dell_incarico", `incarico_id in (select id from incarico where casa_id = '${ID_PRATELLO_16}')`)).toBe(0);
   });
 
   test("il foglio stampato prima della firma scrive già la delega", async () => {
-    const conDelega = { da: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: "18/01/2027" }] };
+    const conDelega = { da: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: `18/01/${ANNO}` }] };
     const foglio = await foglioDellIncarico(prova.db, sara, ID_PRATELLO_16, conDelega, OGGI);
     expect(foglio.esito === "foglio" ? foglio.righe.map((r) => r.nome) : []).toEqual([
       "Marta Ferri",
-      "Paolo Gentile, per delega a Marta Ferri del 18/01/2027",
+      `Paolo Gentile, per delega a Marta Ferri del 18/01/${ANNO}`,
     ]);
     expect(await foglioDellIncarico(prova.db, paola, ID_PRATELLO_16, conDelega, OGGI)).toEqual({ esito: "non-trovata" });
   });
   test("con la delega la firma di Marta vale per tutti e due, in un passo", async () => {
-    const modulo = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: "18/01/2027", controllata: true }] });
+    const modulo = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: `18/01/${ANNO}`, controllata: true }] });
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, modulo, OGGI)).toEqual({ esito: "firmato", nuove: 2, attivata: true });
     const stato = await incaricoDellaCasa(prova.db, sara, ID_PRATELLO_16, OGGI);
     expect(stato?.firmatari.map((f) => [f.firma?.firmataDa ?? null, f.firma?.delegaDel ?? null])).toEqual([
       ["Marta Ferri", null],
-      ["Marta Ferri", "2027-01-18"],
+      ["Marta Ferri", `${ANNO}-01-18`],
     ]);
     expect(await conta("fatto", `tipo = 'incarico-firmato' and casa_id = '${ID_PRATELLO_16}'`)).toBe(2);
     const foglio = await foglioDellIncarico(prova.db, sara, ID_PRATELLO_16, {}, OGGI);
     expect(foglio.esito === "foglio" ? foglio.righe.map((r) => r.nome) : []).toEqual([
       "Marta Ferri",
-      "Paolo Gentile, per delega a Marta Ferri del 18/01/2027",
+      `Paolo Gentile, per delega a Marta Ferri del 18/01/${ANNO}`,
     ]);
   });
 
@@ -308,7 +308,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
       esito: "non-rappresenta",
     });
     // Andrea, con un foglio firmato il 14 gennaio, quando non la rappresentava ancora.
-    const primaDiAndrea = await firma(ID_GLICINI_8, { personaId: ID_ANDREA, societaId: ID_GLICINI, riportato: true, giorno: "14/01/2027" });
+    const primaDiAndrea = await firma(ID_GLICINI_8, { personaId: ID_ANDREA, societaId: ID_GLICINI, riportato: true, giorno: `14/01/${ANNO}` });
     expect(await firmaIncarico(prova.db, sara, ID_GLICINI_8, primaDiAndrea, OGGI)).toEqual({ esito: "non-rappresenta" });
     const { rows } = await prova.pool.query<{ id: string }>(`select id from incarico where casa_id = '${ID_GLICINI_8}'`);
     expect(
@@ -343,7 +343,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
         prova.db,
         sara,
         ID_MIMOSE,
-        { chi: { personaId: ID_ANDREA }, dal: "15/01/2027", documento: "visura-camerale", nota: "", documentoDel: "18/01/2027" },
+        { chi: { personaId: ID_ANDREA }, dal: `15/01/${ANNO}`, documento: "visura-camerale", nota: "", documentoDel: `18/01/${ANNO}` },
         OGGI,
       ),
       firmaIncarico(prova.db, sara, ID_MIMOSE_2, diGiulia, OGGI),
@@ -375,7 +375,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
       `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values
          ('${ID_TULIPANI}', '${ID_AGENZIA}', 'Tulipani S.r.l.', '01234565032', 'Via dei Tulipani', '1', 'Bologna');
        insert into casa (id, agenzia_id, via, civico, comune) values ('${ID_TULIPANI_5}', '${ID_AGENZIA}', 'Via dei Tulipani', '5', 'Bologna');
-       insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ('${ID_TULIPANI_5}', '${ID_TULIPANI}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+       insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ('${ID_TULIPANI_5}', '${ID_TULIPANI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa');
        insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del)
          values ('${ID_TULIPANI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', 'visura-camerale', '2026-03-01');`,
     );
@@ -386,7 +386,7 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
       prova.db,
       sara,
       ID_TULIPANI,
-      { chi: { nuova: { id: ID_NUOVA, nome: "Luca", cognome: "Verdi", altra: true } }, dal: "21/01/2027", documento: "visura-camerale", nota: "", documentoDel: "21/01/2027" },
+      { chi: { nuova: { id: ID_NUOVA, nome: "Luca", cognome: "Verdi", altra: true } }, dal: `21/01/${ANNO}`, documento: "visura-camerale", nota: "", documentoDel: `21/01/${ANNO}` },
       OGGI,
     );
     expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI, cosa: "incarico" } });

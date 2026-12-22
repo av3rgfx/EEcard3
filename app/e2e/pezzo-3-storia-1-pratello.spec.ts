@@ -11,10 +11,12 @@ import {
   ultimoCodice,
   ultimoMessaggio,
 } from "./aiuto.ts";
+import { inLettere, PRIMO } from "./giorni.ts";
 
 // Storia 1 del pezzo 3 in docs/storie-di-prova.md, «Marta e Paolo firmano l'incarico di Via del Pratello 12», passi
 // 1–5 (sessione 3a), 6–7 (sessione 3b) e 8–9 (sessione 3c, Chiara al banco), nel browser, sull'app costruita
-// (build-prova). L'orologio è quello vero: giovedì 21 gennaio, lunedì 25 e venerdì 29 gennaio 2027 diventano oggi.
+// (build-prova). L'orologio è quello vero: giovedì 21 gennaio, lunedì 25 e venerdì 29 gennaio 2027 diventano oggi,
+// e il 1° febbraio il primo del mese prossimo (e2e/giorni.ts).
 // All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, non ancora attiva, di
 // Marta Ferri e Paolo Gentile, con Chiara Monti inquilina (senza account) e la locazione dal 1° febbraio 2027, 850 €
 // più 60 € di oneri, entro il giorno 5, come alla fine della storia 1 del pezzo 2.
@@ -90,13 +92,14 @@ async function preparaIlPratello() {
     );
     await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti')", [ID_CHIARA, agenzia]);
     await db.query(
-      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, '2027-02-01', '4+4', 85000, 6000, 5)",
-      [ID_LOCAZIONE, ID_CASA, agenzia],
+      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, '4+4', 85000, 6000, 5)",
+      [ID_LOCAZIONE, ID_CASA, agenzia, PRIMO],
     );
-    await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [
+    await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [
       ID_LOCAZIONE,
       ID_CHIARA,
       agenzia,
+      PRIMO,
     ]);
     await db.query("update persona set forma = 'femminile' where id = $1", [ID_MARTA]);
     await db.query("update persona set forma = 'maschile' where id = $1", [ID_PAOLO]);
@@ -282,7 +285,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
       await expect(sue.getByRole("link")).toHaveCount(2);
       await sue.getByRole("link", { name: /Via del Pratello 12/ }).click();
       // Fine del pezzo 3, Marta simulata: l'affitto di Chiara comincia il 1° febbraio, non è «in corso».
-      await expect(telefono.getByRole("heading", { level: 1 })).toHaveText("In affitto dal 1° febbraio 2027: Chiara Monti");
+      await expect(telefono.getByRole("heading", { level: 1 })).toHaveText(`In affitto dal ${inLettere(PRIMO)}: Chiara Monti`);
       // L'incarico firmato: a chi si consegna, entro quando, e il compenso.
       const chiFaCosa = telefono.getByRole("region", { name: "Chi fa cosa in questa casa" });
       await expect(chiFaCosa.getByRole("definition").filter({ hasText: "dall'incasso" })).toHaveText("Marta Ferri, entro 10 giorni dall'incasso");
@@ -395,7 +398,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, CHIARA_IN_RUBRICA));
     await telefono.getByRole("button", { name: "Entra" }).click();
     await passaIlBenvenuto(telefono);
-    await expect(telefono.getByText("Via del Pratello 12 la vedrai dal 1° febbraio 2027, il primo giorno del tuo affitto.", { exact: true })).toBeVisible();
+    await expect(telefono.getByText(`Via del Pratello 12 la vedrai dal ${inLettere(PRIMO)}, il primo giorno del tuo affitto.`, { exact: true })).toBeVisible();
     expect((await telefono.goto(`/casa/${ID_CASA}`))?.status()).toBe(404);
     await telefono.goto("/casa");
 

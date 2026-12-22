@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { chiediIlCodice, database, saraEntra, ultimoCodice } from "./aiuto.ts";
+import { PRIMO } from "./giorni.ts";
 
 // Difetti trovati nei controlli di fine pezzo 2-bis (sessione 2-bis d, 21/12/2026): tastiera sotto gli 860 px, dati
 // limite e fuoco nel cambio del rappresentante. Ognuna di queste prove è stata vista rossa prima della correzione.
@@ -65,11 +66,12 @@ test.beforeAll(async () => {
       `insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, '2026-02-01', 'societa')`,
       [CASA_ATTIVA, ID_SOCIETA, AGENZIA],
     );
-    await db.query("insert into locazione (id, casa_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [LOCAZIONE, CASA_DA_ATTIVARE, AGENZIA]);
-    await db.query("insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [
+    await db.query("insert into locazione (id, casa_id, agenzia_id, dal) values ($1, $2, $3, $4)", [LOCAZIONE, CASA_DA_ATTIVARE, AGENZIA, PRIMO]);
+    await db.query("insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ($1, $2, $3, $4)", [
       LOCAZIONE,
       ID_SOCIETA,
       AGENZIA,
+      PRIMO,
     ]);
     await db.query(
       `insert into rappresentante (id, societa_id, persona_id, agenzia_id, dal, documento, documento_del)

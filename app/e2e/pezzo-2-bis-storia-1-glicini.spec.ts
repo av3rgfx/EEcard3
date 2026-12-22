@@ -1,12 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { database, PIVA_DELLA_GLICINI, saraEntra, schermata, senzaErroriDiAccessibilita, togliLaGlicini, VIA_DEI_GLICINI } from "./aiuto.ts";
+import { PRIMO } from "./giorni.ts";
+import { giorno } from "../src/guardiano/parole.ts";
 
 // Storia 1 del pezzo 2-bis in docs/storie-di-prova.md, «Sara inserisce in ufficio le case della Glicini Immobiliare»,
 // passi 1–7, nel browser, sull'app costruita (build-prova): i passi 1–6 dalla 2-bis a, il 7 (la società nella ricerca)
 // dalla 2-bis b. In fondo una prova normale, non della storia: nel foglio la Glicini si sceglie dalla ricerca.
 // Via dei Glicini 8 e 10, la Glicini e Davide Russo li crea la prova stessa, senza toccare Via dei Tigli 14, e li toglie
 // prima e dopo. La partita IVA 01234565008 ha il codice d'ufficio «500», che non esiste. L'orologio è quello vero: la
-// decorrenza del 1° febbraio 2027 resta nel futuro. «Registrato oggi» cresce di 7: la casa 8, la società
+// decorrenza del 1° febbraio 2027 è il primo del mese prossimo (e2e/giorni.ts). «Registrato oggi» cresce di 7: la casa 8, la società
 // creata, la società e Davide aggiunti, la locazione salvata, la casa 10 e la società aggiunta; gli invii con un errore e
 // «è già in Connetto» non scrivono niente. Le altre prove possono aver registrato qualcosa oggi.
 const GLICINI = VIA_DEI_GLICINI;
@@ -97,14 +99,14 @@ test.describe("Pezzo 2-bis, storia 1. Sara inserisce in ufficio le case della Gl
     const foglio = sara.getByRole("dialog", { name: "Locazione in corso" });
     await expect(foglio.getByLabel(`Regime fiscale di ${SOCIETA}`)).toHaveCount(0);
     await expect(foglio.getByText("Per una società non si sceglie: la cedolare secca è solo delle persone.")).toBeVisible();
-    await foglio.getByLabel("Decorrenza").fill("2027-02-01");
+    await foglio.getByLabel("Decorrenza").fill(PRIMO);
     await foglio.getByLabel("Canone", { exact: true }).fill("800");
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "2bis-s1-4-locazione-senza-scelta");
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(sara.getByText("Locazione salvata.")).toBeVisible();
     const dato = (etichetta: string) => locazione.getByRole("term").filter({ hasText: new RegExp(`^${etichetta}$`) }).locator("xpath=following-sibling::dd");
-    await expect(dato("Decorrenza")).toHaveText("1 febbraio 2027");
+    await expect(dato("Decorrenza")).toHaveText(giorno(PRIMO));
     await expect(dato("Canone")).toHaveText("800,00 €");
     await expect(dato(`Regime di ${SOCIETA}`)).toHaveText("Società (senza cedolare)");
 

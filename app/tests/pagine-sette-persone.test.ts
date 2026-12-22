@@ -362,6 +362,11 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     expect(pagine.map((p) => p.percorso).sort()).toEqual(Object.keys(ATTESI).sort());
   });
 
+  test("ogni riga ha la risposta per ogni colonna: una che manca non passa per «pagina»", () => {
+    const corte = Object.values(ATTESI).flat().filter(([, esiti]) => esiti.length !== CHI.length);
+    expect(corte.map(([indirizzo]) => indirizzo)).toEqual([]);
+  });
+
   const righe = Object.entries(ATTESI).flatMap(([percorso, indirizzi]) =>
     indirizzi.map(([indirizzo, esiti]) => [percorso, indirizzo, esiti] as const),
   );
@@ -855,9 +860,14 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
   test("un cliente non cerca fra le persone e non svuota gli «Aperti di recente» di chi lavora", async () => {
     const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/cerca")?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della ricerca");
-    for (const chi of ["inquilino", "proprietario di un'altra casa", "nessuno"] as const) {
-      const cerca = richiesta("/lavoro/cerca", chi, { q: "Ferri" });
-      expect((await esitoDi(() => action({ request: cerca, params: {}, context: {} }))).esito, chi).toBe(EL);
+    // Con un nome, e con il codice di una tessera vera (pezzo 4): nessuno che non lavori in agenzia, neanche il suo titolare.
+    const { rows } = await prova.pool.query<{ codice: string }>("select codice from tessera order by codice limit 1");
+    expect(rows).toHaveLength(1);
+    for (const chi of CHI.filter((c) => !DI_LAVORO.includes(c))) {
+      for (const q of ["Ferri", rows[0]?.codice ?? ""]) {
+        const { esito, dati } = await esitoDi(() => action({ request: richiesta("/lavoro/cerca", chi, { q }), params: {}, context: {} }));
+        expect([esito, dati], `${chi}, ${q}`).toEqual([EL, "/lavoro/entra?torna=%2Flavoro%2Fcerca"]);
+      }
     }
     const richiestaSvuota = richiesta("/lavoro/cerca", "inquilino", { intento: "svuota" });
     expect((await esitoDi(() => action({ request: richiestaSvuota, params: {}, context: {} }))).esito).toBe(EL);

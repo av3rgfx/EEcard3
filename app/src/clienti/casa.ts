@@ -1,5 +1,5 @@
 import type { CasaDelCliente, LeCaseDelCliente, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
-import { affittoFinito, alGiorno, dalGiorno, giornoConIlPrimo } from "../guardiano/parole.ts";
+import { affittoFinito, alGiorno, dalGiorno, delGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { euro } from "../lavoro/importi.ts";
 import { inElenco, passaDaEE } from "../lavoro/incarico.ts";
@@ -150,8 +150,9 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
     ...(aChi && diretto ? [{ nome: "Il bonifico va a", righe: [aChi.nome] }] : []),
     ...(aChi && !diretto
       ? [
-          { nome: "Il canone si consegna a", righe: [`${aChi.nome}${giorni}`] },
-          { nome: "Chi conferma di averlo ricevuto", righe: [aChi.nome] },
+          // Il soggetto è ƎE: con «Il canone si consegna a» Chiara simulata credeva di dover pagare Marta (sessione 4e).
+          { nome: "ƎE consegna il canone a", righe: [`${aChi.nome}${giorni}`] },
+          { nome: "Chi conferma a ƎE di averlo ricevuto", righe: [aChi.nome] },
         ]
       : []),
     ...(consegna ? [{ nome: "Compenso di ƎE", righe: [consegna.trattenuto ? "Si trattiene dal canone" : "Non si trattiene dal canone"] }] : []),
@@ -236,7 +237,7 @@ export function leCaseInPagina(viste: LeCaseDelCliente, oggi: string): LeCaseInP
       rappresentanti: s.rappresentanti.map((r) => ({
         nome: r.nome,
         quando: `${dalGiorno(r.dal)}${r.al ? ` ${alGiorno(r.al)}` : ""}`,
-        documento: `controllata su ${r.documento} del ${giornoConIlPrimo(r.documentoDel)}`,
+        documento: `controllata su ${r.documento} ${delGiorno(r.documentoDel)}`,
       })),
     })),
     telefono: viste.agenzia.telefono,

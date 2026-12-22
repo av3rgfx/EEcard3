@@ -80,5 +80,7 @@ describe("chi è e dove", () => {
     expect(chiAbita(["Giorgio Valli"], [])).toBe("di Giorgio Valli · nessuno in affitto");
     expect(chiAbita(["A B", "C D", "E F"], ["G H"])).toBe("di A B, C D e E F · ci abita G H");
     expect(chiAbita([], [])).toBe("nessun proprietario ancora · nessuno in affitto");
+    expect(chiAbita(["Giorgio Valli"], [], "2027-02-01")).toBe("di Giorgio Valli · in affitto dal 01/02/2027");
+    expect(chiAbita(["Giorgio Valli"], ["G H"], "2027-02-01")).toBe("di Giorgio Valli · ci abita G H");
   });
 });

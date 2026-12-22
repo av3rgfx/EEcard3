@@ -93,12 +93,12 @@ export function Telaio({
           </div>
         </aside>
 
-        <header className="flex items-center justify-between gap-3 px-4 pt-4 laterale:hidden">
+        <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 laterale:hidden">
           <Marchio />
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="grid size-9 place-items-center rounded-full bg-accento-fondo text-occhiello text-accento"
+              className="grid size-[2.25rem] shrink-0 place-items-center rounded-full bg-accento-fondo text-occhiello text-accento"
             >
               {iniziali}
             </span>

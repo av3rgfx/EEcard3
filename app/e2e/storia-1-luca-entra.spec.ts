@@ -234,7 +234,10 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     await page.getByRole("button", { name: "Entra" }).click();
     await expect(page).toHaveURL(/\/casa$/);
 
-    // Passano 30 giorni: la sessione è scaduta.
+    // Passano 30 giorni: la sessione è scaduta, e il dispositivo ricorda quando è entrato.
+    const dentro = (await context.cookies()).filter((c) => c.name === "connetto.era_dentro");
+    expect(dentro).toHaveLength(1);
+    await context.addCookies(dentro.map((c) => ({ ...c, value: String(Number(c.value) - 30 * 86_400_000) })));
     await database((db) =>
       db.query(
         "update sessione set scade_il = now() - interval '1 second' where account_id = (select a.id from account a join persona p on p.id = a.persona_id where p.nome = 'Luca' and p.cognome = 'Benassi')",

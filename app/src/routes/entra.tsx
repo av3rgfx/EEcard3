@@ -1,10 +1,11 @@
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { chiediCodice, entra, type EsitoChiedi, type EsitoEntra } from "../accesso/entrata.server.ts";
 import { leggiRecapito, mostraRecapito } from "../accesso/recapiti.ts";
+import { GIORNI_DELLA_SESSIONE } from "../accesso/auth.server.ts";
 import { cancellaCookie, ERA_DENTRO, leggiCookie, PASSO, PRIMO_ACCESSO, scriviCookie } from "../accesso/cookie.server.ts";
 import { primoAccesso, type PrimoAccesso } from "../accesso/primo-accesso.server.ts";
 import { clienteEntrato, percorsoSicuro, stessaOrigine } from "../accesso/sessione.server.ts";
-import { alle, giornoEMese } from "../accesso/testi.server.ts";
+import { alle, ilGiornoEMese } from "../accesso/testi.server.ts";
 import { campoDiTesto, pulsantePrincipale, pulsanteTesto, Riquadro } from "../componenti.tsx";
 import { accesso } from "../servizi.server.ts";
 import type { Route } from "./+types/entra";
@@ -78,15 +79,17 @@ export async function loader({ request }: Route.LoaderArgs) {
   // senza dire perché, e il cookie sparisce. Una richiesta al database, solo per chi ha quel cookie.
   const collegamento = leggiCookie(request, PRIMO_ACCESSO);
   const primo = collegamento === null ? null : await primoAccesso(accesso().db, collegamento);
-  const scaduta = !primo && leggiCookie(request, ERA_DENTRO) === "1";
+  const entratoIl = primo ? null : leggiCookie(request, ERA_DENTRO);
+  const scaduta = entratoIl !== null && Date.now() - Number(entratoIl) >= GIORNI_DELLA_SESSIONE * 24 * 60 * 60 * 1000;
   // Appena dopo «Esci» o «Esci da tutti i dispositivi» (routes/profilo.tsx): la frase in cima, al posto di quella dei 30
-  // giorni.
+  // giorni. La prima vale anche per un dispositivo chiuso da altrove prima dei 30 giorni.
+  const uscita = q.get("uscita") ?? (entratoIl === null ? "" : "1");
   const pagina = {
     torna,
     passo: leggiPasso(request, primo),
     primo: primo && { nome: primo.nome, tipo: primo.tipo, verso: primo.verso },
     scaduta,
-    uscita: scaduta || primo ? null : (USCITE.get(q.get("uscita") ?? "") ?? null),
+    uscita: scaduta || primo ? null : (USCITE.get(uscita) ?? null),
   };
   return data(pagina, collegamento !== null && !primo ? { headers: { "set-cookie": cancellaCookie(request, PRIMO_ACCESSO) } } : undefined);
 }
@@ -149,14 +152,14 @@ export async function action({ request }: Route.ActionArgs) {
       // Accesso fermato da ƎE: il passo del codice finisce qui, e la pagina lo dice con il giorno (messaggio 8).
       if (esito.esito === "fermato") {
         return data<{ errore: Errore }>(
-          { errore: { esito: "fermato", il: giornoEMese(esito.il) } },
+          { errore: { esito: "fermato", il: ilGiornoEMese(esito.il) } },
           { status: 403, headers: { "set-cookie": cancellaCookie(request, PASSO) } },
         );
       }
       if (esito.esito !== "entrato") return data<{ errore: Errore }>({ errore: perLaPagina(esito) }, { status: 400 });
       const intestazioni = esito.intestazioni;
       for (const nome of [PASSO, PRIMO_ACCESSO]) intestazioni.append("set-cookie", cancellaCookie(request, nome));
-      intestazioni.append("set-cookie", scriviCookie(request, ERA_DENTRO, "1", 365 * 24 * 60 * 60));
+      intestazioni.append("set-cookie", scriviCookie(request, ERA_DENTRO, String(Date.now()), 365 * 24 * 60 * 60));
       return redirect(torna, { headers: intestazioni });
     }
     default:
@@ -192,7 +195,7 @@ function testoDellErrore(errore: Errore): string {
     case "fermo":
       return FERMO;
     case "fermato":
-      return `L'ha fermato ƎE il ${errore.il}. Per riaprirlo chiama ƎE o passa in agenzia.`;
+      return `L'ha fermato ƎE ${errore.il}. Per riaprirlo chiama ƎE o passa in agenzia.`;
     case "troppi-codici":
       return `Hai già chiesto 3 codici. Puoi chiederne un altro alle ${errore.alle}. Intanto guarda l'ultimo messaggio arrivato, anche fra la posta indesiderata.`;
     case "troppi-oggi":
@@ -372,8 +375,8 @@ export default function Entra() {
               <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-testo-secondario">
                 <li>
                   {passo.recapito === null
-                    ? "Controlla l'indirizzo qui sopra: se non è più il tuo, chiama ƎE."
-                    : "Controlla l'indirizzo qui sopra: se non è quello lasciato in agenzia, cambialo."}
+                    ? `Controlla ${passo.tipo === "email" ? "l'indirizzo" : "il numero"} qui sopra: se non è più il tuo, chiama ƎE.`
+                    : `Controlla ${passo.tipo === "email" ? "l'indirizzo" : "il numero"} qui sopra: se non è quello lasciato in agenzia, cambialo.`}
                 </li>
                 <li>
                   <Form method="post" className="inline">

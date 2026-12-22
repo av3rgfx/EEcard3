@@ -54,8 +54,11 @@ export default function Profilo() {
   // La conferma si apre qui: il fuoco va alla domanda, e con «Annulla» torna a chi l'ha aperta.
   const prima = useRef(daTutti);
   useEffect(() => {
-    if (daTutti) domanda.current?.focus();
-    else if (prima.current) apre.current?.focus();
+    if (daTutti) {
+      // In cima allo schermo: con il testo ingrandito i pulsanti finivano sotto le schede in basso.
+      domanda.current?.focus({ preventScroll: true });
+      domanda.current?.scrollIntoView({ block: "start" });
+    } else if (prima.current) apre.current?.focus();
     prima.current = daTutti;
   }, [daTutti]);
   return (
@@ -78,7 +81,8 @@ export default function Profilo() {
           <Recapito nome="Cellulare">{recapiti.cellulare ?? "nessuno"}</Recapito>
         </dl>
         <p className="text-secondario text-testo-secondario">
-          Si cambiano in agenzia. <ConIlNumero testo="Se perdi il telefono, chiama ƎE." telefono={telefono} />
+          Si cambiano in agenzia. <ConIlNumero testo="Se perdi il telefono, chiama ƎE." telefono={telefono} /> Se perdi un tablet o un
+          computer, usa «Esci da tutti i dispositivi», in fondo a questa pagina.
         </p>
       </Parte>
       {adesioni.length > 0 && (
@@ -96,7 +100,7 @@ export default function Profilo() {
       )}
       <Parte id="informativa" titolo="Informativa sui tuoi dati">
         <p className="text-base">
-          {informativa ? `L'hai ricevuta in agenzia il ${informativa}. Per averne un'altra copia, chiedila lì.` : "Non risulta ancora consegnata: chiedila in agenzia."}
+          {informativa ? `L'hai ricevuta in agenzia ${informativa}. Per averne un'altra copia, chiedila lì.` : "Non risulta ancora consegnata: chiedila in agenzia."}
         </p>
       </Parte>
       <Parte id="forma" titolo="Come ti chiama Connetto">
@@ -116,7 +120,8 @@ export default function Profilo() {
       </Parte>
       {daTutti ? (
         <section aria-labelledby="esci" className="flex max-w-md flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
-          <h2 ref={domanda} id="esci" tabIndex={-1} className="scroll-mt-4 text-sezione outline-offset-4">
+          {/* Sotto gli 860 px lo spazio in cima (tema.css) serve alla ricerca del lavoro, che qui non c'è: si riprende. */}
+          <h2 ref={domanda} id="esci" tabIndex={-1} className="scroll-mt-4 text-sezione outline-offset-4 max-laterale:-scroll-mt-[4rem]">
             Uscire da tutti i dispositivi?
           </h2>
           <p className="text-base">
@@ -124,7 +129,7 @@ export default function Profilo() {
             ciascuno.
           </p>
           <p className="text-base">
-            <ConIlNumero testo="Se hai perso il telefono non basta, perché i codici arrivano lì: chiama ƎE, che ferma l'accesso." telefono={telefono} />
+            <ConIlNumero testo="Se hai perso un dispositivo che riceve i codici, per SMS o email, non basta: chiama ƎE, che ferma l'accesso." telefono={telefono} />
           </p>
           <Form method="post" className={filaDelFoglio}>
             <button type="submit" name="intento" value="esci-da-tutti" disabled={occupato} className={principaleNelFoglio}>

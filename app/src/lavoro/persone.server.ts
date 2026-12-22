@@ -118,7 +118,7 @@ const comincia = sql`r.parola ~>=~ s.w and r.parola ~<~ (s.w || '{')`;
 // per la partita IVA intera, e quelle delle prime 10 case trovate (come le persone: scelta dell'agente). Una partita IVA
 // non cerca né case né persone per nome. Dalla sessione 4b il codice di una tessera, con o senza trattini, trova solo di
 // chi è: la persona o la società.
-type RigaCasa = Indirizzo & { id: string; proprietari: string[] | null; inquilini: string[] | null };
+type RigaCasa = Indirizzo & { id: string; proprietari: string[] | null; inquilini: string[] | null; dalProssimo: string | null };
 
 // La persona o la società di un rapporto (una proprietà, un inquilino o un fatto, con le colonne persona_id e
 // societa_id), solo se è dell'agenzia: una riga o nessuna (seconda difesa: il database non lega due agenzie). Va dopo
@@ -143,6 +143,10 @@ const inquiliniDiOggi = (casaId: SQL, operatore: Operatore, oggi: string) => sql
   select array_agg(parte.chi order by x.dal, ${inOrdineDiNome}, x.id)
   from inquilino x join locazione l on l.id = x.locazione_id cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where l.casa_id = ${casaId} and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date))`;
+
+const dalProssimoInquilino = (casaId: SQL, operatore: Operatore, oggi: string) => sql`(
+  select min(x.dal)::text from inquilino x join locazione l on l.id = x.locazione_id
+  where l.casa_id = ${casaId} and x.agenzia_id = ${operatore.agenziaId} and x.dal > ${oggi}::date)`;
 
 export async function cerca(db: Database, operatore: Operatore, scritto: string, oggi = oggiARoma()): Promise<Ricerca> {
   const testo = senzaControlli(scritto).trim().replace(/\s+/g, " ").slice(0, 100);
@@ -233,7 +237,7 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
         (select coalesce(json_agg(json_build_object('id', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno,
             'comune', c.comune,
             'proprietari', ${proprietariDiOggi(sql`c.id`, operatore, oggi)},
-            'inquilini', ${inquiliniDiOggi(sql`c.id`, operatore, oggi)}
+            'inquilini', ${inquiliniDiOggi(sql`c.id`, operatore, oggi)}, 'dalProssimo', ${dalProssimoInquilino(sql`c.id`, operatore, oggi)}
           ) order by c.n), '[]') from case_trovate c) as "case",
         (select coalesce(json_agg(p order by p.n), '[]') from persone p) as "persone",
         (select coalesce(json_agg(x order by x.n), '[]') from societa_in_elenco x) as "societa"`)
@@ -246,7 +250,7 @@ export async function cerca(db: Database, operatore: Operatore, scritto: string,
     altrePersone: persone.length > RISULTATI,
     societa: societa.slice(0, RISULTATI).map((r) => societaInElenco(r, oggi)),
     altreSocieta: societa.length > RISULTATI,
-    case: case_.slice(0, RISULTATI).map((c) => ({ id: c.id, indirizzo: indirizzoBreve(c), chi: chiAbita(c.proprietari ?? [], c.inquilini ?? []) })),
+    case: case_.slice(0, RISULTATI).map((c) => ({ id: c.id, indirizzo: indirizzoBreve(c), chi: chiAbita(c.proprietari ?? [], c.inquilini ?? [], c.dalProssimo) })),
     altreCase: case_.length > RISULTATI,
   };
 }
@@ -269,7 +273,8 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
           from societa where societa.id = a.id and ${filtroDelleSocieta(comeChi(operatore))}) as societa,
         c.id as "casaId", c.via, c.civico, c.interno, c.comune,
         case when c.id is not null then ${proprietariDiOggi(sql`c.id`, operatore, oggi)} end as proprietari,
-        case when c.id is not null then ${inquiliniDiOggi(sql`c.id`, operatore, oggi)} end as inquilini
+        case when c.id is not null then ${inquiliniDiOggi(sql`c.id`, operatore, oggi)} end as inquilini,
+        case when c.id is not null then ${dalProssimoInquilino(sql`c.id`, operatore, oggi)} end as "dalProssimo"
       from account_di_lavoro l
       cross join lateral unnest(l.aperti_di_recente) with ordinality as a(id, n)
       left join persona on persona.id = a.id and ${filtroDellePersone(comeChi(operatore), "accesso")}
@@ -285,7 +290,7 @@ export async function apertiDiRecente(db: Database, operatore: Operatore, oggi =
     if (r.societa) return [{ tipo: "societa", ...societaInElenco(r.societa, oggi) }];
     if (r.casaId && r.via !== undefined && r.civico !== undefined && r.comune !== undefined) {
       const indirizzo = { via: r.via, civico: r.civico, interno: r.interno ?? null, comune: r.comune };
-      return [{ tipo: "casa", id: r.casaId, indirizzo: indirizzoBreve(indirizzo), chi: chiAbita(r.proprietari ?? [], r.inquilini ?? []) }];
+      return [{ tipo: "casa", id: r.casaId, indirizzo: indirizzoBreve(indirizzo), chi: chiAbita(r.proprietari ?? [], r.inquilini ?? [], r.dalProssimo) }];
     }
     return [];
   });

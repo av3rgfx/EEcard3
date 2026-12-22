@@ -319,7 +319,8 @@ export type SchedaDellaCasa = Indirizzo & {
 };
 
 // I dati di §10.2 che mancano, nell'ordine della scheda: sono anche quelli che si completano a casa attiva (sessione 4d).
-// L'assicurazione è «eventuale» e non manca mai; il suo mese sì, quando c'è l'importo.
+// L'assicurazione è «eventuale» e non manca mai, anche se a casa attiva si può ancora aggiungere; il suo mese sì, quando
+// c'è l'importo.
 export function mancanti(scheda: Pick<SchedaDellaCasa, "proprietari" | "locazione" | "inquilini">): Mancante[] {
   const l = scheda.locazione;
   const vuoti: [Mancante, boolean][] = [
@@ -513,8 +514,8 @@ const locazioneSalvata = (tx: Esecutore, operatore: Operatore, locazioneId: stri
     insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id)
     values ('contratto', 'locazione-salvata', 'banco', ${operatore.accountDiLavoroId}, ${locazioneId})`);
 
-// La locazione di una casa attiva (sessione 4d; PRODUCT.md §12, 21/12/2026): si riempie solo ciò che la scheda dice «da
-// inserire» (mancanti, qui sopra); ciò che è già scritto resta, chiunque l'abbia scritto. La riga della casa, bloccata,
+// La locazione di una casa attiva (sessione 4d; PRODUCT.md §12, 21/12/2026): si riempie solo ciò che è vuoto (mancanti, qui
+// sopra, e l'eventuale rimborso dell'assicurazione); ciò che è già scritto resta, chiunque l'abbia scritto. La riga della casa, bloccata,
 // mette in fila due operatori insieme; le istruzioni riempiono solo dove è vuoto, anche senza contare su questo. Gli
 // errori valgono solo per i campi che si possono scrivere: gli altri nel modulo non ci sono.
 async function completaLaLocazione(
@@ -538,9 +539,7 @@ async function completaLaLocazione(
     ).rows;
     if (!ora) return { esito: "casa-attiva" } as const;
 
-    // Si può scrivere: vuoto e «da inserire». «Nessuno» per l'assicurazione è una risposta, e il suo mese aspetta l'importo.
-    const libero = (nome: keyof DatiDellaLocazione) =>
-      ora[nome] === null && nome !== "assicurazione" && (nome !== "assicurazioneMese" || ora.assicurazione !== null);
+    const libero = (nome: keyof DatiDellaLocazione) => ora[nome] === null;
     const fatto = { scritto: false, giaScritto: false };
     const tiene = <T>(puo: boolean, adesso: T, nuovo: T): T => {
       if (nuovo === null || nuovo === adesso) return adesso;
@@ -571,7 +570,7 @@ async function completaLaLocazione(
         oneri = coalesce(oneri, ${dopo.oneri}), giorno_di_scadenza = coalesce(giorno_di_scadenza, ${dopo.giornoDiScadenza}),
         registro = coalesce(registro, ${dopo.registro}), registrazione = coalesce(registrazione, ${dopo.registrazione}), istat = coalesce(istat, ${dopo.istat}),
         deposito = coalesce(deposito, ${dopo.deposito}), deposito_presso = coalesce(deposito_presso, ${dopo.depositoPresso}),
-        assicurazione_mese = coalesce(assicurazione_mese, ${dopo.assicurazioneMese})
+        assicurazione = coalesce(assicurazione, ${dopo.assicurazione}), assicurazione_mese = coalesce(assicurazione_mese, ${dopo.assicurazioneMese})
       where id = ${ora.id} and agenzia_id = ${operatore.agenziaId}`);
     for (const [personaId, regime] of regimiNuovi) {
       await tx.execute(sql`

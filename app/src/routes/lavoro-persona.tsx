@@ -863,7 +863,7 @@ export default function Persona() {
             <h2 id="cosa-vede" className="text-sezione">
               Cosa vede {pagina.nome} in Connetto
             </h2>
-            <ul className="flex flex-col">
+            <ul className="flex flex-col wrap-anywhere">
               {pagina.cosaVede.case.map((c) => (
                 <li key={`${c.casaId}-${c.titolo}`} className="flex flex-col gap-1 border-b border-linea-leggera py-3">
                   <span className="text-base font-forte wrap-anywhere">{c.titolo}</span>
@@ -873,7 +873,7 @@ export default function Persona() {
               ))}
               {pagina.cosaVede.societa.map((s) => (
                 <li key={s.societaId} className="flex flex-col gap-1 border-b border-linea-leggera py-3">
-                  <Link to={`/lavoro/societa/${s.societaId}`} className="self-start text-base font-forte wrap-anywhere text-rame underline underline-offset-4">
+                  <Link to={`/lavoro/societa/${s.societaId}`} className="flex min-h-11 items-center self-start text-base font-forte wrap-anywhere text-rame underline underline-offset-4">
                     {s.titolo}
                   </Link>
                   <span className="text-base">{s.vede}</span>
