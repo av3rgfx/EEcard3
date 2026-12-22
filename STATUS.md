@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4c)
-Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita; **manca la risposta dell'utente sul limite di velocità della pagina «Casa»**, poi si apre la proposta. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
+Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita; la proposta aspetta l'utente. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 4b, [#148](https://github.com/av3rgfx/EEcard3/pull/148), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; `npm run ambiente -- --senza-app` parte in 18 secondi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -20,9 +20,10 @@ Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tess
 - le prove chieste scritte prima e viste rosse una per una; in più undici guasti messi apposta nel codice, tutti trovati;
 - **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
 - **revisione OCR** delegata: 25 file su 25, nessun difetto critico o alto; tre bassi corretti;
-- **velocità:** le altre pagine nei loro limiti (la coda dell'operatore ci va vicino, 22–29 ms su 30, come già nel ramo principale); `/casa` misura 15,6–20,6 ms con il limite a 18, quindi **aspetta la risposta dell'utente** sul limite nuovo (ARCHITECTURE.md, «Esiti della sessione 4c»).
+- **velocità:** `/casa` misura 16–23 ms, con il limite alzato da 18 a 36 per scelta dell'utente del 22/12/2026 (ARCHITECTURE.md, «Esiti della sessione 4c»); le altre pagine nei loro limiti, tranne la coda dell'operatore (sotto, «Da sapere»).
 
 *Da sapere:*
+- **la coda dell'operatore (`/lavoro/coda`) è al limite di 30 ms, e lo era già prima:** a giri alternati sulla stessa macchina lo supera 3 volte su 5 nel ramo principale (25–40 ms) e 1 su 5 in questo ramo (24–30 ms). Su GitHub finora è passata. Se il controllo diventa rosso solo per lei, non dipende da questa sessione; il limite non è stato toccato: alleggerirla o alzarlo lo decide l'utente;
 - finché i pagamenti non arrivano (pezzo 5), un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia;
 - il telefono e gli orari di ƎE hanno il loro posto nei dati, vuoto, e non c'è ancora una pagina per scriverli;
 - **alcune storie nel browser usano il 1° febbraio 2027 come giorno futuro con l'orologio vero** (fra cui la storia 1 del pezzo 3 e la storia 1, passo 3, del pezzo 4): da quel giorno diventerebbero rosse. Si sistemano nella 4e con l'orologio spostato, già pronto (`accendiAllOra`);
