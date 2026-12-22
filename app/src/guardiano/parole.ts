@@ -21,11 +21,17 @@ export function risposta(permesso: Permesso | null) {
   return permesso.finoAl ? `${lettura} fino al ${giorno(permesso.finoAl)}` : lettura;
 }
 
-// «dal 1° marzo 2026», «dall'11 dicembre 2026»; «al 10 dicembre 2026», «all'8 marzo 2027».
-const conArticolo = (preposizione: string, data: string) => {
-  const detto = giornoConIlPrimo(data);
-  return /^(8|11) /.test(detto) ? `${preposizione}l'${detto}` : `${preposizione} ${detto}`;
-};
+// Un giorno già in parole con la sua preposizione, che si elide solo davanti a «8» e «11».
+export function articolato(preposizione: string, detto: string) {
+  if (!/^(8|11) /.test(detto)) return `${preposizione} ${detto}`;
+  return preposizione === "il" ? `l'${detto}` : `${preposizione}l'${detto}`;
+}
+
+// «dal 1° marzo 2026», «dall'11 dicembre 2026»; «al 10 dicembre 2026», «all'8 marzo 2027»; «il 18 dicembre 2026»,
+// «l'11 dicembre 2026».
+const conArticolo = (preposizione: string, data: string) => articolato(preposizione, giornoConIlPrimo(data));
+export const ilGiorno = (data: string) => conArticolo("il", data);
+export const delGiorno = (data: string) => conArticolo("del", data);
 export const dalGiorno = (data: string) => conArticolo("dal", data);
 export const alGiorno = (data: string) => conArticolo("al", data);
 

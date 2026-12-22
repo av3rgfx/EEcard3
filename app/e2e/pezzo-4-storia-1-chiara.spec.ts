@@ -10,15 +10,17 @@ import {
   ultimoCodice,
   ultimoMessaggio,
 } from "./aiuto.ts";
+import { ilGiorno, inLettere, meseEAnno, OGGI, piuGiorni, PRIMO } from "./giorni.ts";
 import { AGENZIA, CASA, CHIARA, ID_SARA, laNotte, LOCAZIONE, MARTA, preparaIlPratello, togliIlPratello } from "./pratello.ts";
+import { giorno as inPagina } from "../src/guardiano/parole.ts";
 
 // Storia 1 del pezzo 4 in docs/storie-di-prova.md, «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo
-// mese». Nella sessione 4a il passo 5, con il lavoro notturno vero (npm run notte -- --prova --oggi 2027-02-01), e ciò che
+// mese». Nella sessione 4a il passo 5, con il lavoro notturno vero (npm run notte -- --prova --oggi AAAA-MM-GG), e ciò che
 // viene prima: la casa con tutte le firme che si attiva solo quando Sara copia dal contratto i dati del canone che mancano.
 // Nella sessione 4b i passi 1–4 e 7: il collegamento «manca un passo», il benvenuto, la tessera e la ricerca di Sara; dalla
 // 4c il passo 3 con la riga della casa che ancora non vede. I passi 6 e 8 sono in pezzo-4-la-casa-a-inizio-mese.spec.ts.
-// L'orologio è quello vero: l'attivazione è oggi, e per il passo 5 la prova la sposta al 25 gennaio 2027. All'inizio c'è solo la casa di
-// e2e/pratello.ts.
+// L'orologio è quello vero: il 1° febbraio 2027 è il primo del mese prossimo (e2e/giorni.ts); l'attivazione del 25
+// gennaio, l'adesione e l'account del 29 sono oggi. All'inizio c'è solo la casa di e2e/pratello.ts.
 const LA_CASA = "Via del Pratello 12, int. 2";
 const CELLULARE = "347 555 0182";
 const IN_RUBRICA = "+393475550182";
@@ -115,7 +117,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await page.goto(`/lavoro/case/${CASA}`);
     const locazione = page.getByRole("region", { name: "Locazione" });
     const completa = locazione.getByRole("link", { name: "Completa la locazione" });
-    await expect(locazione.getByText("Casa attiva: si scrive quello che è ancora da inserire. Il resto per ora non si cambia da qui.")).toBeVisible();
+    await expect(locazione.getByText("Casa attiva: si scrive quello che è ancora da inserire e, se c'è, il rimborso dell'assicurazione. Il resto per ora non si cambia da qui.")).toBeVisible();
     await expect(locazione.getByRole("link", { name: "Modifica" })).toHaveCount(0);
     await guarda(page, "p4-4d-casa-attiva-da-completare");
 
@@ -135,11 +137,11 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     const ingresso = foglio.getByLabel("Ingresso di Chiara Monti");
     await expect(ingresso).toHaveAccessibleDescription("Da questo giorno vede la casa in Connetto, se ha già l'account.");
     // Un giorno prima della decorrenza: il foglio resta aperto e dice perché.
-    await ingresso.fill("2027-01-31");
+    await ingresso.fill(piuGiorni(PRIMO, -1));
     await foglio.getByRole("button", { name: "Salva" }).press("Enter");
     await expect(foglio.getByRole("alert")).toHaveText("C'è un campo da correggere: è segnato qui sotto.");
     await guarda(page, "p4-4d-foglio-da-correggere");
-    await ingresso.fill("2027-02-01");
+    await ingresso.fill(PRIMO);
     await foglio.getByLabel("Estremi della registrazione").fill("n. 1234 serie 3T");
 
     // Intanto da un altro computer qualcuno ha già scritto la registrazione: resta la sua, e la pagina lo dice.
@@ -149,7 +151,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(page.getByRole("status")).toContainText("già scritt");
     await expect(locazione.getByText("n. 9876 serie 3T")).toBeVisible();
     await expect(page.getByText("n. 1234 serie 3T")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Persone" }).getByText("Ingresso: 1 febbraio 2027")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Persone" }).getByText(`Ingresso: ${inPagina(PRIMO)}`)).toBeVisible();
     await guarda(page, "p4-4d-completata-in-parte");
   });
 
@@ -158,11 +160,11 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     // cellulare: è lì che parte l'SMS «Adesione attiva».
     await database(async (db) => {
       await db.query("update persona set forma = 'femminile' where id = $1", [CHIARA]);
-      await db.query("insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ($1, $2, '2027-01-29', $3)", [CHIARA, AGENZIA, ID_SARA]);
+      await db.query("insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ($1, $2, $4, $3)", [CHIARA, AGENZIA, ID_SARA, OGGI]);
       await db.query(
         `insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
-         values ($1, $2, 'inquilino', '2027-01-29', $1, $3)`,
-        [CHIARA, AGENZIA, ID_SARA],
+         values ($1, $2, 'inquilino', $4, $1, $3)`,
+        [CHIARA, AGENZIA, ID_SARA, OGGI],
       );
     });
     const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
@@ -181,7 +183,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
 
     // 1. L'SMS con il collegamento: nell'indirizzo niente nome né numero, e il codice sta dopo «#». Lo apre sul telefono.
     const sms = await ultimoMessaggio(posta, IN_RUBRICA, "adesione-attiva");
-    expect(sms).toContain("da gennaio 2027 la tua adesione a ƎE è attiva");
+    expect(sms).toContain(`da ${meseEAnno(OGGI)} la tua adesione a ƎE è attiva`);
     const collegamento = /http\S+\/passo#[\w-]{22}/.exec(sms)?.[0] ?? "";
     expect(new URL(collegamento).hash).not.toBe("");
     expect(collegamento).not.toMatch(/chiara|monti|347|0182/i);
@@ -208,7 +210,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(telefono).toHaveURL(/\/benvenuto$/);
     await expect(telefono.getByRole("heading", { level: 1, name: "Benvenuta in Connetto" })).toBeFocused();
     await expect(telefono.getByText("Ciao Chiara, ecco la tua tessera")).toBeVisible();
-    const riga = telefono.getByText(/^Chiara Monti · inquilina · EE-\d{4}-\d{2} · da gennaio 2027$/);
+    const riga = telefono.getByText(new RegExp(`^Chiara Monti · inquilina · EE-\\d{4}-\\d{2} · da ${meseEAnno(OGGI)}$`));
     await expect(riga).toBeVisible();
     const codice = /EE-\d{4}-\d{2}/.exec((await riga.textContent()) ?? "")?.[0] ?? "";
     await expect(telefono.getByRole("button", { name: "Entra nella tua casa" })).toBeVisible();
@@ -219,7 +221,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await telefono.getByRole("button", { name: "Entra nella tua casa" }).click();
     await expect(telefono).toHaveURL(/\/casa$/);
     // 3. In cima, la casa che ancora non vede e il giorno; di quella casa nient'altro, nemmeno nel codice della pagina.
-    const daVedere = "Via del Pratello 12 la vedrai dal 1° febbraio 2027, il primo giorno del tuo affitto.";
+    const daVedere = `Via del Pratello 12 la vedrai dal ${inLettere(PRIMO)}, il primo giorno del tuo affitto.`;
     await expect(telefono.getByText(daVedere, { exact: true })).toBeVisible();
     expect((await telefono.content()).replaceAll(daVedere, "")).not.toMatch(new RegExp(`Pratello|int\\. 2|850|Marta|Paolo|Gentile|${CASA}|${LOCAZIONE}`));
     // Una volta sola: la riga della schermata Home. Porta alla guida nel profilo.
@@ -246,12 +248,14 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await schede.getByRole("link", { name: "Tessera" }).click();
     await expect(telefono.getByRole("heading", { level: 1, name: "La tua tessera" })).toBeVisible();
     await expect(schede.getByRole("link", { name: "Tessera" })).toHaveAttribute("aria-current", "page");
-    await expect(telefono.getByText(`Chiara Monti · inquilina · ${codice} · da gennaio 2027`)).toBeVisible();
-    await expect(telefono.getByText("La tua adesione, firmata il 29 gennaio 2027.")).toBeVisible();
+    await expect(telefono.getByText(`Chiara Monti · inquilina · ${codice} · da ${meseEAnno(OGGI)}`)).toBeVisible();
+    await expect(telefono.getByText(`La tua adesione, firmata ${ilGiorno(OGGI)}.`)).toBeVisible();
     await senzaErroriDiAccessibilita(telefono);
     await schermata(telefono, "p4-s1-3-tessera");
     await schede.getByRole("link", { name: "Ricevute" }).click();
-    await expect(telefono.getByText("Prima di febbraio 2027 le ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha.")).toBeVisible();
+    await expect(telefono.getByText(`Si comincia con il canone di ${meseEAnno(PRIMO)}.`)).toBeVisible();
+    // Non ha ancora abitato lì: niente ricevute di carta da cercare (Chiara simulata, sessione 4e).
+    await expect(telefono.getByText(/di carta/)).toHaveCount(0);
     await senzaErroriDiAccessibilita(telefono);
     await schermata(telefono, "p4-s1-3-ricevute");
     await schede.getByRole("link", { name: "Documenti" }).click();
@@ -288,7 +292,6 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
   });
 
   test("passo 5: il 1° febbraio il lavoro notturno apre febbraio; ripartito subito, non ne apre un secondo", async ({ page }) => {
-    await database((db) => db.query("update casa set attiva_dal = '2027-01-25' where id = $1", [CASA]));
     const mesi = () =>
       database(async (db) =>
         (
@@ -300,15 +303,15 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
         ).rows,
       );
     // La notte prima non c'è ancora niente da aprire per questa casa.
-    laNotte("2027-01-31");
+    laNotte(piuGiorni(PRIMO, -1));
     expect(await mesi()).toEqual([]);
     const febbraio = [
-      { mese: "2027-02-01", scadenza: "2027-02-05", voce: "canone", importo: 85_000 },
-      { mese: "2027-02-01", scadenza: "2027-02-05", voce: "oneri", importo: 6_000 },
+      { mese: PRIMO, scadenza: piuGiorni(PRIMO, 4), voce: "canone", importo: 85_000 },
+      { mese: PRIMO, scadenza: piuGiorni(PRIMO, 4), voce: "oneri", importo: 6_000 },
     ];
-    expect(laNotte("2027-02-01")).toMatch(/canoni-del-mese: fatto, 2$/m); // con Via dei Tigli 14
+    expect(laNotte(PRIMO)).toMatch(/canoni-del-mese: fatto, 2$/m); // con Via dei Tigli 14
     expect(await mesi()).toEqual(febbraio);
-    expect(laNotte("2027-02-01")).toMatch(/canoni-del-mese: niente da fare$/m);
+    expect(laNotte(PRIMO)).toMatch(/canoni-del-mese: niente da fare$/m);
     expect(await mesi()).toEqual(febbraio);
 
     // Il lavoro notturno è appena arrivato in fondo: la pagina «salute», aperta a tutti, dice sì e nient'altro.

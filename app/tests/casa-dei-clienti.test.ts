@@ -312,7 +312,7 @@ describe("la casa dell'inquilino", () => {
     });
     expect(testo).not.toMatch(/compenso|trattien|giorni|Andrea|Giulia|01234565008|Riva di Reno/i);
     expect(dati.societa).toEqual([]);
-    expect(dati.casa?.chiFaCosa.map((f) => f.nome)).toEqual(["Proprietà", "In affitto", "Il canone si consegna a", "Chi conferma di averlo ricevuto"]);
+    expect(dati.casa?.chiFaCosa.map((f) => f.nome)).toEqual(["Proprietà", "In affitto", "ƎE consegna il canone a", "Chi conferma a ƎE di averlo ricevuto"]);
     // Le stesse parole, nella stessa casa, arrivano a chi rappresenta la proprietà.
     const andrea = await (await dispositivo(ANDREA))(`/casa/${ID_GLICINI_8}`);
     expect(andrea.testo).toMatch(/compenso/);
@@ -354,22 +354,25 @@ describe("la casa del proprietario", () => {
       calma: "Per ora non devi fare nulla.",
       totale: null,
       importi: ["canone 850,00 €", "spese 60,00 €"],
-      consegna: "Dopo il pagamento ti arriva il canone meno il compenso di ƎE.",
+      consegna: "Dopo il pagamento ti arrivano 910,00 €, meno il compenso di ƎE.",
       dove: null,
     });
     expect(casa?.chiFaCosa).toEqual([
       { nome: "Proprietà", righe: ["Marta Ferri", "Paolo Gentile"] },
       { nome: "In affitto", righe: ["Chiara Monti"] },
-      { nome: "Il canone si consegna a", righe: ["Marta Ferri, entro 10 giorni dall'incasso"] },
-      { nome: "Chi conferma di averlo ricevuto", righe: ["Marta Ferri"] },
+      { nome: "ƎE consegna il canone a", righe: ["Marta Ferri, entro 10 giorni dall'incasso"] },
+      { nome: "Chi conferma a ƎE di averlo ricevuto", righe: ["Marta Ferri"] },
       { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone"] },
     ]);
+    // La cifra comprende le spese (1.180,00 + 95,00): Marta simulata contava solo il canone (scelta dell'utente, 22/12/2026).
+    const tigli = (await marta(dati.gruppi[0]?.case[0]?.href ?? "")).dati.casa;
+    expect(tigli?.consegna).toBe("Dopo il pagamento ti arrivano 1.275,00 €, meno il compenso di ƎE.");
   });
 
   test("Paolo legge che il canone si consegna a Marta Ferri", async () => {
     const { casa } = (await (await dispositivo(PAOLO))(`/casa/${ID_PRATELLO}`)).dati;
     expect(casa?.titolo).toBe("Febbraio: Chiara Monti paga entro venerdì 5");
-    expect(casa?.consegna).toBe("Dopo il pagamento il canone, meno il compenso di ƎE, si consegna a Marta Ferri.");
+    expect(casa?.consegna).toBe("Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri.");
   });
 
   test("dopo la scadenza «Non ancora pagato», e non deve fare nulla", async () => {
@@ -408,7 +411,7 @@ describe("la casa del proprietario", () => {
         orari: null,
         inAgenzia: false,
       });
-      expect(fatto(teresa ?? null, "Il canone si consegna a")).toBeUndefined();
+      expect(fatto(teresa ?? null, "ƎE consegna il canone a")).toBeUndefined();
     } finally {
       await togli(id);
     }
@@ -435,7 +438,7 @@ describe("la casa del proprietario", () => {
 
   test("la consegna a una società: la frase finisce con un punto solo", async () => {
     for (const [trattenuto, frase] of [
-      [true, "Dopo il pagamento il canone, meno il compenso di ƎE, si consegna a Glicini Immobiliare S.r.l."],
+      [true, "Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Glicini Immobiliare S.r.l."],
       [false, "Dopo il pagamento 910,00 € interi si consegnano a Glicini Immobiliare S.r.l."],
     ] as const) {
       const { id } = await nuovaCasa({
@@ -468,6 +471,21 @@ describe("la casa del proprietario", () => {
 });
 
 describe("la casa di una società (scelta P)", () => {
+  test("il giorno del documento con l'articolo giusto: «dell'11 dicembre», «del 14 dicembre»", async () => {
+    const documento = async (giorno: string) => {
+      await prova.pool.query(`
+        begin;
+        alter table rappresentante disable trigger rappresentanza_conservata;
+        update rappresentante set documento_del = '${giorno}' where persona_id = '${idDella("rappresentante di oggi")}';
+        alter table rappresentante enable trigger rappresentanza_conservata;
+        commit;
+      `);
+      return (await (await dispositivo(ANDREA))("/casa")).dati.societa[0]?.rappresentanti[0]?.documento;
+    };
+    expect(await documento("2026-12-11")).toBe("controllata su visura camerale dell'11 dicembre 2026");
+    expect(await documento("2026-12-14")).toBe("controllata su visura camerale del 14 dicembre 2026");
+  });
+
   test("Andrea trova la casa della Glicini sotto il suo nome, e la sua sotto «Le tue case»", async () => {
     const andrea = await dispositivo(ANDREA);
     const { dati } = await andrea("/casa");
@@ -491,7 +509,7 @@ describe("la casa di una società (scelta P)", () => {
     expect(casa).toMatchObject({
       perLa: "Glicini Immobiliare S.r.l.",
       titolo: "Febbraio: Davide Russo paga entro venerdì 5",
-      consegna: "Dopo il pagamento a Glicini Immobiliare S.r.l. arriva il canone meno il compenso di ƎE.",
+      consegna: "Dopo il pagamento a Glicini Immobiliare S.r.l. arrivano 800,00 €, meno il compenso di ƎE.",
     });
     expect(fatto(casa, "Proprietà")).toEqual(["Glicini Immobiliare S.r.l."]);
   });

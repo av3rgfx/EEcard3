@@ -567,6 +567,9 @@ describe("la società nella ricerca (proposta 4, sessione 2-bis b)", () => {
     await prova.pool.query(`update ${ingresso}`);
     try {
       expect(await case_("glicini 14")).toEqual(["nessun proprietario ancora · ci abita Uffici Russo S.n.c."]);
+      // Chi entra più avanti: la casa e la persona dicono la stessa cosa (Sara simulata, sessione 4e).
+      await prova.pool.query(`update ${ingresso.replace("2027-01-10", "2027-03-01")}`);
+      expect(await case_("glicini 14")).toEqual(["nessun proprietario ancora · in affitto dal 01/03/2027"]);
     } finally {
       await prova.pool.query(`update ${ingresso.replace("'2027-01-10'", "null")}`);
     }

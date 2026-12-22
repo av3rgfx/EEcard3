@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
+import { PRIMO, piuGiorni } from "./giorni.ts";
+import { giorno } from "../src/guardiano/parole.ts";
 
 // Storia 1 del pezzo 2 in docs/storie-di-prova.md, «Sara inserisce in ufficio l'altra casa di Marta», nel browser,
 // sull'app costruita (build-prova). Via del Pratello 12 e Chiara Monti le crea la prova stessa, senza toccare Via dei
-// Tigli 14; prima toglie quelle di un giro precedente. L'orologio è quello vero: la decorrenza del 1° febbraio 2027 e
-// l'ingresso sbagliato del 1° gennaio restano nel futuro. I numeri in cima alla coda arrivano con la sessione 2c:
+// Tigli 14; prima toglie quelle di un giro precedente. L'orologio è quello vero: la decorrenza del 1° febbraio 2027
+// è il primo del mese prossimo, e l'ingresso sbagliato del 1° gennaio il giorno prima (e2e/giorni.ts). I numeri in cima alla coda arrivano con la sessione 2c:
 // «voci in coda» da 0 a 1 (passo 7); «registrato oggi» cresce di 5 (la casa, Marta, Paolo, Chiara e la locazione salvata
 // una volta: il salvataggio con l'errore non scrive niente). Le altre prove possono aver registrato qualcosa oggi.
 const MARTA = "marta.ferri@esempio.it";
@@ -129,18 +131,18 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(sara.getByText("Chiara Monti è fra gli inquilini.")).toBeVisible();
 
     // 6. La locazione: decorrenza, canone «850», oneri «60,00», i due regimi; la registrazione resta «da inserire».
-    // L'ingresso di Chiara il 1° gennaio è prima della decorrenza: il modulo lo dice, e lei corregge.
+    // L'ingresso di Chiara il giorno prima è prima della decorrenza: il modulo lo dice, e lei corregge.
     const locazione = sara.getByRole("region", { name: "Locazione" });
     await locazione.getByRole("link", { name: "Modifica" }).click();
     const foglio = sara.getByRole("dialog", { name: "Locazione in corso" });
-    await foglio.getByLabel("Decorrenza").fill("2027-02-01");
+    await foglio.getByLabel("Decorrenza").fill(PRIMO);
     await foglio.getByLabel("Canone", { exact: true }).fill("850");
     await foglio.getByLabel("Oneri accessori in acconto").fill("60,00");
     // Dalla sessione 4a anche il giorno entro cui si paga: come decorrenza, canone e oneri, serve per attivare la casa.
     await foglio.getByLabel("Si paga entro il giorno").fill("5");
     await foglio.getByLabel("Regime fiscale di Marta Ferri").selectOption({ label: "Cedolare secca" });
     await foglio.getByLabel("Regime fiscale di Paolo Gentile").selectOption({ label: "Ordinario" });
-    await foglio.getByLabel("Ingresso di Chiara Monti").fill("2027-01-01");
+    await foglio.getByLabel("Ingresso di Chiara Monti").fill(piuGiorni(PRIMO, -1));
     await senzaErroriDiAccessibilita(sara);
     // Mancano ancora le firme: salvare non attiva la casa, e il foglio non lo dice.
     await expect(foglio.getByText(/^Appena ci sono, la casa si attiva/)).toHaveCount(0);
@@ -152,11 +154,11 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(foglio.getByLabel("Canone", { exact: true })).toHaveValue("850");
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "s1-6-ingresso-prima");
-    await foglio.getByLabel("Ingresso di Chiara Monti").fill("2027-02-01");
+    await foglio.getByLabel("Ingresso di Chiara Monti").fill(PRIMO);
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(sara.getByText("Locazione salvata.")).toBeVisible();
     const dato = (etichetta: string) => locazione.getByRole("term").filter({ hasText: new RegExp(`^${etichetta}$`) }).locator("xpath=following-sibling::dd");
-    await expect(dato("Decorrenza")).toHaveText("1 febbraio 2027");
+    await expect(dato("Decorrenza")).toHaveText(giorno(PRIMO));
     await expect(dato("Canone")).toHaveText("850,00 €");
     await expect(dato("Oneri accessori in acconto")).toHaveText("60,00 €");
     await expect(dato("Si paga entro il giorno")).toHaveText("5 del mese");
@@ -164,7 +166,7 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(dato("Regime di Paolo Gentile")).toHaveText("Ordinario");
     await expect(dato("Estremi della registrazione")).toHaveText("da inserire");
     await expect(dato("Estremi della registrazione").locator("span")).toHaveClass(/text-ambra/);
-    await expect(persone.getByText("Ingresso: 1 febbraio 2027")).toBeVisible();
+    await expect(persone.getByText(`Ingresso: ${giorno(PRIMO)}`)).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "s1-6-locazione-salvata");
     // Un collegamento «Completa la locazione» rimasto aperto, con i dati ormai scritti: chiuso il foglio il fuoco va a «Modifica».

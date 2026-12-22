@@ -1,6 +1,8 @@
 // La tessera digitale com'è detta nelle pagine (PRODUCT.md §10.2, «Tessera»; DESIGN.md, «Accesso, tessera e situazioni
 // comuni»). Niente database: va anche nel browser. Chi la vede lo decide il guardiano (funzione «cliente»).
 
+import { ilGiorno } from "../guardiano/parole.ts";
+
 // Come arriva dal database: l'adesione, il suo codice e, per una società, quando la persona la rappresenta.
 export type TesseraLetta = {
   codice: string;
@@ -19,13 +21,13 @@ export type Tessera = {
   ruolo: string;
   // Il mese della firma dell'adesione, «ottobre 2026», e il giorno, «22 gennaio 2027».
   da: string;
+  // Con l'articolo: «il 18 dicembre 2026», «l'11 dicembre 2026».
   firmataIl: string;
   // Di chi è: della persona, o di una società che rappresenta.
   societa: boolean;
 };
 
 const mese = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", month: "long", year: "numeric" });
-const giornoLungo = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 const data = (giorno: string) => new Date(`${giorno}T12:00:00Z`);
 export const meseEAnno = (giorno: string) => mese.format(data(giorno));
 
@@ -40,7 +42,7 @@ export const inPagina = (t: TesseraLetta, chi: { nome: string; cognome: string; 
   nome: t.ragioneSociale ?? `${chi.nome} ${chi.cognome}`,
   ruolo: RUOLI[t.ruolo][t.ragioneSociale ? "femminile" : (chi.forma ?? "nessuna")],
   da: meseEAnno(t.giorno),
-  firmataIl: giornoLungo.format(data(t.giorno)).replace(/^1 /, "1° "),
+  firmataIl: ilGiorno(t.giorno),
   societa: t.ragioneSociale !== null,
 });
 

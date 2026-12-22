@@ -102,10 +102,10 @@ function leCase(rapporti: readonly RapportoConLaCasa[], oggi: string): string | 
 const elenco = (nomi: readonly string[]) =>
   nomi.length <= 1 ? (nomi[0] ?? "") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1) ?? ""}`;
 
-// Sotto l'indirizzo di una casa trovata: chi la possiede e chi ci abita oggi.
-export function chiAbita(proprietari: readonly string[], inquilini: readonly string[]): string {
+// Sotto l'indirizzo di una casa trovata: chi la possiede e chi ci abita oggi. Senza nessuno oggi, da quando comincia il
+// prossimo affitto, se il giorno c'è: la persona, nella stessa ricerca, dice «in affitto dal …».
+export function chiAbita(proprietari: readonly string[], inquilini: readonly string[], dalProssimo: string | null = null): string {
   const di = proprietari.length > 0 ? `di ${elenco(proprietari)}` : "nessun proprietario ancora";
-  const abita =
-    inquilini.length === 0 ? "nessuno in affitto" : `${inquilini.length === 1 ? "ci abita" : "ci abitano"} ${elenco(inquilini)}`;
-  return `${di} · ${abita}`;
+  if (inquilini.length === 0) return `${di} · ${dalProssimo ? `in affitto${dalGiorno(dalProssimo)}` : "nessuno in affitto"}`;
+  return `${di} · ${inquilini.length === 1 ? "ci abita" : "ci abitano"} ${elenco(inquilini)}`;
 }

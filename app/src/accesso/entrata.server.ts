@@ -159,7 +159,11 @@ async function mandaIlCodice(accesso: Accesso, richiesta: Request, recapito: Rec
   const raccolto: { codice?: string } = {};
   const [percorso, corpo] = percorsoPerChiedere(canale, a);
   try {
-    const risposta = await codiceCreato.run(raccolto, () => allaLibreria(accesso, richiesta, percorso, corpo));
+    const chiedi = () => codiceCreato.run(raccolto, () => allaLibreria(accesso, richiesta, percorso, corpo));
+    let risposta = await chiedi();
+    // Più richieste della stessa persona nello stesso istante si contendono la riga del codice, e la libreria a volte ne
+    // perde una (errore 500, o «fatto» senza codice; circa una volta su dieci con 10 insieme): si richiede, al massimo due volte.
+    for (let giro = 0; giro < 2 && (risposta.status === 500 || (risposta.ok && cliente && !raccolto.codice)); giro += 1) risposta = await chiedi();
     if (risposta.status === 429) {
       if (numeroSms !== null) await restituisciUnSms(db);
       return { esito: "connessione", alle: dopoIlFreno(risposta) };
@@ -311,8 +315,13 @@ export async function entra(
   return { esito: "sbagliato", restano };
 }
 
+// Se la libreria non chiude la sessione (il suo freno per connessione, 60 uscite al minuto) non si dice «si è chiuso».
 export async function esci(accesso: Accesso, richiesta: Request) {
   const risposta = await allaLibreria(accesso, richiesta, "/sign-out", {});
+  if (!risposta.ok) throw new Response(null, { status: 503 });
+  return cookieDi(risposta);
+}
+function cookieDi(risposta: Response) {
   const intestazioni = new Headers();
   for (const cookie of risposta.headers.getSetCookie()) intestazioni.append("set-cookie", cookie);
   return intestazioni;
@@ -329,5 +338,5 @@ export async function esciDaTutti(accesso: Accesso, richiesta: Request, chi: { a
     if ((chiuse.rowCount ?? 0) === 0) return;
     await tx.insert(quaderno).values({ voce: "accesso", tipo: "uscita-da-tutti", fonte: "piattaforma", personaId: chi.personaId });
   });
-  return esci(accesso, richiesta);
+  return cookieDi(await allaLibreria(accesso, richiesta, "/sign-out", {}));
 }

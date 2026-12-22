@@ -11,7 +11,7 @@ import { firmaIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma,
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
 import { paginaDellaSocieta } from "../src/lavoro/societa.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
-import { databaseVuoto } from "./aiuto";
+import { ANNO, databaseVuoto } from "./aiuto";
 
 // Adesione, informativa e attivazione al banco (pezzo 3, sessione 3b; PRODUCT.md §10.2, punto 3, §10.5 e §12,
 // 21/12/2026; DESIGN.md, «Al banco»; scelte dell'agente B, E, F, G, I e K del ticket
@@ -19,8 +19,8 @@ import { databaseVuoto } from "./aiuto";
 // ruolo; l'informativa una volta per persona; la casa si attiva nella stessa transazione dell'ultima cosa che manca
 // (una firma, l'adesione o, dalla sessione 4a, un dato del canone), con la casa bloccata, e mai con un proprietario che non ha firmato. Solo dati inventati.
 
-const OGGI = "2027-01-21";
-const DOMANI = "2027-01-22";
+const OGGI = `${ANNO}-01-21`;
+const DOMANI = `${ANNO}-01-22`;
 const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const ID_PAOLO = "00000000-0000-4000-8000-000000000302";
@@ -176,26 +176,26 @@ beforeAll(async () => {
      insert into account (tipo, persona_id, email, email_verificata, cellulare, cellulare_verificato)
        values ('cliente', '${ID_ROBERTA}', 'roberta-sala@cellulare.invalid', false, '+393475550199', true);
      insert into rappresentante (id, societa_id, persona_id, agenzia_id, dal, al, documento, documento_del) values
-       ('${ID_RAPPR_GIULIA}', '${ID_GLICINI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', '2027-01-14', 'visura-camerale', '2026-03-01'),
-       ('${ID_RAPPR_ANDREA}', '${ID_GLICINI}', '${ID_ANDREA}', '${ID_AGENZIA}', '2027-01-15', null, 'visura-camerale', '2027-01-18'),
+       ('${ID_RAPPR_GIULIA}', '${ID_GLICINI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', '${ANNO}-01-14', 'visura-camerale', '2026-03-01'),
+       ('${ID_RAPPR_ANDREA}', '${ID_GLICINI}', '${ID_ANDREA}', '${ID_AGENZIA}', '${ANNO}-01-15', null, 'visura-camerale', '${ANNO}-01-18'),
        ('${ID_RAPPR_GIULIA_MIMOSE}', '${ID_MIMOSE}', '${ID_GIULIA}', '${ID_AGENZIA}', '2026-03-01', null, 'visura-camerale', '2026-03-01');
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale, creato_il) values
-       ('${ID_PRATELLO}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now() + interval '1 second'),
-       ('${ID_PRATELLO_16}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_PRATELLO_16}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now() + interval '1 second'),
-       ('${ID_PRATELLO_18}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_PRATELLO_20}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_SAVENA_5}', '${ID_CHIARA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_BELLE_ARTI_3}', '${ID_LUCA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_CASTIGLIONE_7}', '${ID_ROBERTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_LONTANA_1}', '${ID_ESTERNA}', null, '${ID_ALTRA_AGENZIA}', '2027-01-18', 'cedolare', now());
+       ('${ID_PRATELLO}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now() + interval '1 second'),
+       ('${ID_PRATELLO_16}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_PRATELLO_16}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now() + interval '1 second'),
+       ('${ID_PRATELLO_18}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_PRATELLO_20}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_SAVENA_5}', '${ID_CHIARA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_BELLE_ARTI_3}', '${ID_LUCA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_CASTIGLIONE_7}', '${ID_ROBERTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_LONTANA_1}', '${ID_ESTERNA}', null, '${ID_ALTRA_AGENZIA}', '${ANNO}-01-18', 'cedolare', now());
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values
-       ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
-       ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+       ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa'),
+       ('${ID_MIMOSE_2}', null, '${ID_MIMOSE}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa');
      -- La locazione con i dati del canone: dalla sessione 4a servono per attivare la casa.
      insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
-       select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where id in (${CASE_DELLA_PROVA.map((id) => `'${id}'`).join(", ")});`,
+       select id, agenzia_id, '${ANNO}-02-01', 5, 85000, 6000 from casa where id in (${CASE_DELLA_PROVA.map((id) => `'${id}'`).join(", ")});`,
   );
   sara = await operatore(ID_SARA);
   paola = await operatore(ID_PAOLA);
@@ -256,7 +256,7 @@ describe("Via del Pratello 12 si attiva con l'ultima firma (storia 1; scelta E)"
 
   test("Marta firma anche per Paolo con la delega scritta, e la casa si attiva", async () => {
     expect(await salvaIncarico(prova.db, sara, ID_PRATELLO_16, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
-    const conDelega = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: "18/01/2027", controllata: true }] });
+    const conDelega = await firma(ID_PRATELLO_16, { personaId: ID_MARTA, deleghe: [{ personaId: ID_PAOLO, del: `18/01/${ANNO}`, controllata: true }] });
     expect(await firmaIncarico(prova.db, sara, ID_PRATELLO_16, conDelega, OGGI)).toEqual({ esito: "firmato", nuove: 2, attivata: true });
     expect(await attivaDal(ID_PRATELLO_16)).toBe(OGGI);
     expect(await attiveConUnaFirmaMancante()).toBe(0);
@@ -355,12 +355,12 @@ describe("l'adesione della società la firma il rappresentante di oggi (storia 2
   test("la pagina della società: «Adesione: attiva dal … · firmata da …», anche dopo il cambio di rappresentante", async () => {
     const prima = await paginaDellaSocieta(prova.db, sara, ID_GLICINI, OGGI);
     expect(prima?.adesione).toEqual({ giorno: OGGI, firmataDa: "Andrea Conti" });
-    const DOPO = "2027-01-22";
+    const DOPO = `${ANNO}-01-22`;
     const cambio = await cambiaRappresentante(
       prova.db,
       sara,
       ID_GLICINI,
-      { chi: { personaId: ID_GIULIA }, dal: "22/01/2027", documento: "visura-camerale", nota: "", documentoDel: "22/01/2027" },
+      { chi: { personaId: ID_GIULIA }, dal: `22/01/${ANNO}`, documento: "visura-camerale", nota: "", documentoDel: `22/01/${ANNO}` },
       DOPO,
     );
     expect(cambio).toEqual({ esito: "salvato" });
@@ -375,11 +375,11 @@ describe("l'adesione della società la firma il rappresentante di oggi (storia 2
       prova.db,
       sara,
       ID_MIMOSE,
-      { chi: { personaId: ID_ANDREA }, dal: "15/01/2027", documento: "visura-camerale", nota: "", documentoDel: "18/01/2027" },
+      { chi: { personaId: ID_ANDREA }, dal: `15/01/${ANNO}`, documento: "visura-camerale", nota: "", documentoDel: `18/01/${ANNO}` },
       OGGI,
     );
     expect(cambio).toEqual({ esito: "errori", errori: { dal: "prima-di-una-firma" }, firma: { nome: "Giulia Neri", giorno: OGGI, cosa: "adesione" } });
-    expect(await rifiutata(`update rappresentante set al = '2027-01-14' where id = '${ID_RAPPR_GIULIA_MIMOSE}'`)).toBe("firme_dentro_la_rappresentanza");
+    expect(await rifiutata(`update rappresentante set al = '${ANNO}-01-14' where id = '${ID_RAPPR_GIULIA_MIMOSE}'`)).toBe("firme_dentro_la_rappresentanza");
   });
 });
 
@@ -418,9 +418,9 @@ describe("una adesione per persona e per ruolo, conservata (scelta F)", () => {
   });
 
   test("un'adesione e un'informativa non cambiano e non si cancellano", async () => {
-    expect(await rifiutata(`update adesione set giorno = '2027-01-20' where persona_id = '${ID_CHIARA}'`)).toBe("adesione_conservata");
+    expect(await rifiutata(`update adesione set giorno = '${ANNO}-01-20' where persona_id = '${ID_CHIARA}'`)).toBe("adesione_conservata");
     expect(await rifiutata(`delete from adesione where persona_id = '${ID_CHIARA}'`)).toBe("adesione_conservata");
-    expect(await rifiutata(`update informativa set giorno = '2027-01-20' where persona_id = '${ID_MARTA}'`)).toBe("informativa_conservata");
+    expect(await rifiutata(`update informativa set giorno = '${ANNO}-01-20' where persona_id = '${ID_MARTA}'`)).toBe("informativa_conservata");
     expect(await rifiutata(`delete from informativa where persona_id = '${ID_MARTA}'`)).toBe("informativa_conservata");
   });
 });
@@ -449,7 +449,7 @@ describe("«Adesione attiva» al finto servizio (scelta I; PRODUCT.md §10.5)", 
     expect(luca).toHaveLength(1);
     expect(luca[0]?.canale).toBe("email");
     expect(luca[0]?.oggetto).toBe("Adesione attiva");
-    expect(luca[0]?.testo).toContain("gennaio 2027");
+    expect(luca[0]?.testo).toContain(`gennaio ${ANNO}`);
     expect(luca[0]?.testo).toContain("Via delle Belle Arti 3, Bologna");
     expect(luca[0]?.testo).not.toMatch(/€|\d+,\d{2}/);
   });
@@ -473,7 +473,7 @@ describe("«Adesione attiva» al finto servizio (scelta I; PRODUCT.md §10.5)", 
        insert into persona (id, agenzia_id, nome, cognome) values ($2, $3, 'Rita', 'Fermi');
        insert into account (tipo, persona_id, email, email_verificata, cellulare, cellulare_verificato, fermato_il)
          values ('cliente', $2, 'rita.fermi@esempio.it', true, '+393475550198', true, now());
-       insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, '2027-01-18', 'cedolare');`.replace(
+       insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, '${ANNO}-01-18', 'cedolare');`.replace(
         /\$(\d)/g,
         (_, n: string) => `'${[ID_CASTIGLIONE_9, ID_RITA, ID_AGENZIA][Number(n) - 1] ?? ""}'`,
       ),
@@ -488,7 +488,7 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
   const MANCA_IL_GIORNO = "manca il giorno entro cui si paga";
   const nellaCoda = async (casaId: string) => (await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === casaId)?.manca;
   const alBancoDiMarta = async (casaId: string) => (await schedaDiAccesso(prova.db, sara, ID_MARTA, { oggi: OGGI }))?.alBanco.find((c) => c.casaId === casaId);
-  const LOCAZIONE = { decorrenza: "01/02/2027", canone: "850", oneri: "60" };
+  const LOCAZIONE = { decorrenza: `01/02/${ANNO}`, canone: "850", oneri: "60" };
   beforeAll(async () => {
     await prova.pool.query(
       `insert into casa (id, agenzia_id, via, civico, comune) values
@@ -497,8 +497,8 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
          ('${ID_SAN_FELICE_13}', '${ID_AGENZIA}', 'Via San Felice', '13', 'Bologna'),
          ('${ID_SAN_FELICE_15}', '${ID_AGENZIA}', 'Via San Felice', '15', 'Bologna');
        insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale)
-         select id, '${ID_MARTA}', agenzia_id, '2027-01-18', 'cedolare' from casa where via = 'Via San Felice';
-       insert into locazione (casa_id, agenzia_id, dal, canone, oneri) values ('${ID_SAN_FELICE_9}', '${ID_AGENZIA}', '2027-02-01', 85000, 6000)`,
+         select id, '${ID_MARTA}', agenzia_id, '${ANNO}-01-18', 'cedolare' from casa where via = 'Via San Felice';
+       insert into locazione (casa_id, agenzia_id, dal, canone, oneri) values ('${ID_SAN_FELICE_9}', '${ID_AGENZIA}', '${ANNO}-02-01', 85000, 6000)`,
     );
   });
 
@@ -578,7 +578,7 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
       `insert into casa (id, agenzia_id, via, civico, comune) values
          ('${DUE_AFFITTI}', '${ID_AGENZIA}', 'Via San Felice', '17', 'Bologna'), ('${SENZA_INIZIO}', '${ID_AGENZIA}', 'Via San Felice', '19', 'Bologna');
        insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale)
-         select id, '${ID_MARTA}', agenzia_id, '2027-01-18', 'cedolare' from casa where id in ('${DUE_AFFITTI}', '${SENZA_INIZIO}');
+         select id, '${ID_MARTA}', agenzia_id, '${ANNO}-01-18', 'cedolare' from casa where id in ('${DUE_AFFITTI}', '${SENZA_INIZIO}');
        insert into locazione (casa_id, agenzia_id, dal, al, canone, oneri, giorno_di_scadenza) values
          ('${DUE_AFFITTI}', '${ID_AGENZIA}', '2025-01-01', '${OGGI}', 85000, 6000, 5),
          ('${DUE_AFFITTI}', '${ID_AGENZIA}', '${DOMANI}', null, 90000, null, null),
@@ -640,15 +640,15 @@ describe("un'adesione sola attiva tutte le case già pronte di chi l'ha firmata"
        insert into casa (id, agenzia_id, via, civico, comune)
          select ('00000000-0000-4000-8000-00000000078' || n)::uuid, '${ID_AGENZIA}', 'Via Saragozza', (n * 10)::text, 'Bologna' from generate_series(1, 7) n;
        insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values
-         ('${MIRTA_1}', '${MIRTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
-         ('${MIRTA_2}', '${MIRTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
-         ('${MIRTA_SENZA_FIRMA}', '${MIRTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
-         ('${NADIA_1}', '${NADIA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
-         ('${NADIA_2}', '${NADIA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare'),
-         ('${TULIPANI_1}', null, '${TULIPANI}', '${ID_AGENZIA}', '2027-01-18', 'societa'),
-         ('${TULIPANI_2}', null, '${TULIPANI}', '${ID_AGENZIA}', '2027-01-18', 'societa');
+         ('${MIRTA_1}', '${MIRTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare'),
+         ('${MIRTA_2}', '${MIRTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare'),
+         ('${MIRTA_SENZA_FIRMA}', '${MIRTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare'),
+         ('${NADIA_1}', '${NADIA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare'),
+         ('${NADIA_2}', '${NADIA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare'),
+         ('${TULIPANI_1}', null, '${TULIPANI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa'),
+         ('${TULIPANI_2}', null, '${TULIPANI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa');
        insert into locazione (casa_id, agenzia_id, dal, giorno_di_scadenza, canone, oneri)
-         select id, agenzia_id, '2027-02-01', 5, 85000, 6000 from casa where via = 'Via Saragozza';`,
+         select id, agenzia_id, '${ANNO}-02-01', 5, 85000, 6000 from casa where via = 'Via Saragozza';`,
     );
   });
 

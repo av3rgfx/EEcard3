@@ -14,11 +14,14 @@ import {
   togliLaGlicini,
   VIA_DEI_GLICINI,
 } from "./aiuto.ts";
+import { alleOre, conIlNome, giorniFa, ilGiorno, ilMese, meseEAnno, OGGI, piuGiorni, PRIMO } from "./giorni.ts";
 import { AGENZIA, CASA, CHIARA, ID_SARA, laNotte, preparaIlPratello, togliIlPratello } from "./pratello.ts";
+import { alGiorno } from "../src/guardiano/parole.ts";
 
 // Il pezzo 4 in docs/storie-di-prova.md, sessione 4c, «la casa a inizio mese»: della storia 1 i passi 6 e 8, della storia 2
-// i passi 1–3 e 5, della storia 3 i passi 2, 4 e 5; nella sessione 4d il profilo, storia 2 passo 4 e storia 3 passo 3. L'app è accesa con l'orologio dei giorni delle storie (lunedì 1° e
-// sabato 6 febbraio 2027), e febbraio lo apre il lavoro notturno vero. Differenze con le storie: Via dei Tigli 14 è quella
+// i passi 1–3 e 5, della storia 3 i passi 2, 4 e 5; nella sessione 4d il profilo, storia 2 passo 4 e storia 3 passo 3. L'app è accesa con l'orologio dei giorni delle storie, il
+// 1° e il 6 del mese prossimo al posto di lunedì 1° e sabato 6 febbraio 2027 (e2e/giorni.ts), e quel mese lo apre il
+// lavoro notturno vero. Ciò che nelle storie è di fine gennaio (attivazione, adesioni, cambio del rappresentante) è di oggi. Differenze con le storie: Via dei Tigli 14 è quella
 // dell'ambiente di prova, dove con Luca abita Anna Galli; Marta e Paolo hanno l'adesione del 1° marzo 2016.
 const MARTA = "marta.ferri@esempio.it";
 const PAOLO = "paolo.gentile@esempio.it";
@@ -30,8 +33,11 @@ const IN_RUBRICA = "+393475550182";
 const SOCIETA = "Glicini Immobiliare S.r.l.";
 const PRATELLO = "Via del Pratello 12, int. 2, Bologna";
 const TIGLI = "Via dei Tigli 14, int. 3, Bologna";
-const LUNEDI = "http://localhost:3101";
-const SABATO = "http://localhost:3102";
+const IL_PRIMO = "http://localhost:3101";
+const IL_SEI = "http://localhost:3102";
+// «Febbraio» e «venerdì 5» delle storie.
+const MESE = ilMese(PRIMO);
+const VENERDI = conIlNome(piuGiorni(PRIMO, 4));
 let casaDellaGlicini = "";
 
 // Marta entra più di tre volte in 15 minuti. Il database conta i codici con l'orologio vero e l'app con quello della storia.
@@ -39,7 +45,7 @@ const senzaLimiti = () => database((db) => db.query("delete from limite_di_acces
 
 async function entra(browser: Browser, scritto: string, a = scritto) {
   await senzaLimiti();
-  const pagina = await (await browser.newContext({ baseURL: LUNEDI, viewport: TELEFONO })).newPage();
+  const pagina = await (await browser.newContext({ baseURL: IL_PRIMO, viewport: TELEFONO })).newPage();
   await clienteEntra(pagina, scritto, a);
   return pagina;
 }
@@ -51,16 +57,17 @@ const statiVisti = () =>
     (
       await db.query<{ chi: string; dove: string; giorno: string }>(
         `select coalesce(p.nome, s.ragione_sociale) as chi, c.via as dove, v.giorno::text as giorno from stato_visto v join casa c on c.id = v.casa_id
-           left join persona p on p.id = v.persona_id left join societa s on s.id = v.societa_id where v.mese = '2027-02-01' order by 1, 2`,
+           left join persona p on p.id = v.persona_id left join societa s on s.id = v.societa_id where v.mese = $1 order by 1, 2`,
+        [PRIMO],
       )
     ).rows.map((r) => `${r.chi}, ${r.dove}, ${r.giorno}`),
   );
 
-// Chiara entra con il cellulare, ha già visto il benvenuto il 29 gennaio e ha la sua tessera.
+// Chiara entra con il cellulare, ha già visto il benvenuto e ha la sua tessera.
 const preparaChiara = () =>
   database(async (db) => {
     await db.query("update locazione set oneri = 6000, giorno_di_scadenza = 5 where casa_id = $1", [CASA]);
-    await db.query("update casa set attiva_dal = '2027-01-25' where id = $1", [CASA]);
+    await db.query("update casa set attiva_dal = $2 where id = $1", [CASA, OGGI]);
     await db.query("update persona set forma = 'femminile' where id = $1", [CHIARA]);
     await db.query(
       `insert into account (tipo, persona_id, email, cellulare, cellulare_verificato, benvenuto_visto_il)
@@ -69,29 +76,29 @@ const preparaChiara = () =>
     );
     await db.query(
       `insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
-       values ($1, $2, 'inquilino', '2027-01-29', $1, $3)`,
-      [CHIARA, AGENZIA, ID_SARA],
+       values ($1, $2, 'inquilino', $4, $1, $3)`,
+      [CHIARA, AGENZIA, ID_SARA, OGGI],
     );
   });
 
-// Storia 3, all'inizio: Via dei Glicini 8 della Glicini, di Andrea dal 15 gennaio e prima di Giulia; l'adesione della
-// società e l'incarico firmati da Andrea; Davide inquilino dal 1° febbraio.
+// Storia 3, all'inizio: Via dei Glicini 8 della Glicini, di Andrea da sei giorni e prima di Giulia; l'adesione della
+// società e l'incarico firmati da Andrea oggi; Davide inquilino dal primo del mese prossimo.
 async function preparaLaGlicini() {
   await togliLaGlicini();
   casaDellaGlicini = await database(async (db) => {
     const { rows } = await db.query<{ casa: string }>(
       `with s as (insert into societa (agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
           values ('${AGENZIA}', '${SOCIETA}', '${PIVA_DELLA_GLICINI}', 'Via Riva di Reno', '40', 'Bologna') returning id),
-        c as (insert into casa (agenzia_id, via, civico, comune, attiva_dal) values ('${AGENZIA}', '${VIA_DEI_GLICINI}', '8', 'Bologna', '2027-01-22') returning id),
+        c as (insert into casa (agenzia_id, via, civico, comune, attiva_dal) values ('${AGENZIA}', '${VIA_DEI_GLICINI}', '8', 'Bologna', '${OGGI}') returning id),
         p as (insert into persona (agenzia_id, nome, cognome) values ('${AGENZIA}', 'Andrea', 'Conti'), ('${AGENZIA}', 'Giulia', 'Neri'), ('${AGENZIA}', 'Davide', 'Russo') returning id, nome),
         k as (insert into account (tipo, persona_id, email, email_verificata)
           select 'cliente', id, case nome when 'Andrea' then '${ANDREA}' when 'Giulia' then '${GIULIA}' else '${DAVIDE}' end, true from p),
         r as (insert into rappresentante (societa_id, persona_id, agenzia_id, dal, al, documento, documento_del)
-          select s.id, p.id, '${AGENZIA}', case p.nome when 'Andrea' then '2027-01-15'::date else '2026-03-01' end,
-            case p.nome when 'Andrea' then null else '2027-01-14'::date end, 'visura-camerale', '2027-01-15' from s, p where p.nome <> 'Davide'),
+          select s.id, p.id, '${AGENZIA}', case p.nome when 'Andrea' then '${giorniFa(6)}'::date else '2026-03-01' end,
+            case p.nome when 'Andrea' then null else '${giorniFa(7)}'::date end, 'visura-camerale', '${giorniFa(6)}' from s, p where p.nome <> 'Davide'),
         l as (insert into locazione (casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri, giorno_di_scadenza)
-          select c.id, '${AGENZIA}', '2027-02-01', '4+4', 80000, 0, 5 from c returning id),
-        q as (insert into inquilino (locazione_id, persona_id, agenzia_id, dal) select l.id, p.id, '${AGENZIA}', '2027-02-01' from l, p where p.nome = 'Davide'),
+          select c.id, '${AGENZIA}', '${PRIMO}', '4+4', 80000, 0, 5 from c returning id),
+        q as (insert into inquilino (locazione_id, persona_id, agenzia_id, dal) select l.id, p.id, '${AGENZIA}', '${PRIMO}' from l, p where p.nome = 'Davide'),
         i as (insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) select c.id, s.id, '${AGENZIA}', '2026-03-01', 'societa' from c, s)
        select id as casa from c`,
     );
@@ -101,9 +108,9 @@ async function preparaLaGlicini() {
         i as (insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_societa_id, salvato_da_lavoro_id)
           select '${casa}', agenzia_id, 1, 10, false, true, 'bonifico-ee', societa_id, '${ID_SARA}' from r),
         a as (insert into adesione (societa_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, rappresentante_id, da_lavoro_id)
-          select societa_id, agenzia_id, 'proprietario', '2027-01-22', persona_id, id, '${ID_SARA}' from r)
+          select societa_id, agenzia_id, 'proprietario', '${OGGI}', persona_id, id, '${ID_SARA}' from r)
        insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
-       select id, agenzia_id, 'inquilino', '2027-01-29', id, '${ID_SARA}' from persona where nome = 'Davide' and cognome = 'Russo'`,
+       select id, agenzia_id, 'inquilino', '${OGGI}', id, '${ID_SARA}' from persona where nome = 'Davide' and cognome = 'Russo'`,
     );
     return casa;
   });
@@ -123,9 +130,9 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await preparaLaGlicini();
     await benvenutoVisto([PAOLO], false);
     await formaDiMarta("femminile");
-    // Lunedì 1° febbraio, ore 3:00: il lavoro notturno apre febbraio per le tre case (storia 1, passo 5).
-    laNotte("2027-02-01");
-    spegni.push(...(await Promise.all([accendiAllOra("2027-02-01T08:15:00+01:00", 3101), accendiAllOra("2027-02-06T10:00:00+01:00", 3102)])));
+    // Il primo del mese, ore 3:00: il lavoro notturno apre il mese per le tre case (storia 1, passo 5).
+    laNotte(PRIMO);
+    spegni.push(...(await Promise.all([accendiAllOra(alleOre(PRIMO, "08:15"), 3101), accendiAllOra(alleOre(piuGiorni(PRIMO, 5), "10:00"), 3102)])));
   });
   test.afterAll(async () => {
     for (const app of spegni) await app();
@@ -138,7 +145,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
   test("storia 1, passi 6 e 8: Chiara trova quanto, entro quando e dove; sabato 6 «era da pagare», senza allarmi", async ({ browser }) => {
     const chiara = await entra(browser, CELLULARE_DI_CHIARA, IN_RUBRICA);
     await expect(chiara).toHaveURL(/\/casa$/);
-    await titolo(chiara, "Febbraio: paghi entro venerdì 5");
+    await titolo(chiara, `${MESE}: paghi entro ${VENERDI}`);
     const pagina = chiara.getByRole("main");
     await expect(pagina.getByText(PRATELLO, { exact: true })).toBeVisible();
     await expect(pagina.getByText("910,00 €", { exact: true })).toBeVisible();
@@ -146,16 +153,16 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     const dove = chiara.getByRole("region", { name: "Dove pagare" });
     await expect(dove.getByText("In agenzia, Via dell'Indipendenza 21, Bologna, solo contanti")).toBeVisible();
     await expect(dove.getByText("Mostra la tessera: ti trovano subito.")).toBeVisible();
-    await expect(fatti(chiara).getByRole("term")).toHaveText(["Proprietà", "In affitto", "Il canone si consegna a", "Chi conferma di averlo ricevuto"]);
+    await expect(fatti(chiara).getByRole("term")).toHaveText(["Proprietà", "In affitto", "ƎE consegna il canone a", "Chi conferma a ƎE di averlo ricevuto"]);
     await expect(fatti(chiara).getByRole("definition")).toHaveText(["Marta FerriPaolo Gentile", "Chiara Monti", "Marta Ferri", "Marta Ferri"]);
     expect(await chiara.content()).not.toMatch(/ompenso|incasso|10 giorni|@esempio/);
     await guarda(chiara, "p4-s1-6-chiara");
     await dove.getByRole("link", { name: "Apri la tessera" }).click();
     await titolo(chiara, "La tua tessera");
 
-    // 8. Sabato 6 febbraio, senza un pagamento registrato: dallo stesso telefono.
-    await chiara.goto(`${SABATO}/casa`);
-    await titolo(chiara, "Febbraio: era da pagare entro il 5");
+    // 8. Il giorno 6, senza un pagamento registrato: dallo stesso telefono.
+    await chiara.goto(`${IL_SEI}/casa`);
+    await titolo(chiara, `${MESE}: era da pagare entro il 5`);
     await expect(dove.getByText("In agenzia, Via dell'Indipendenza 21, Bologna, solo contanti")).toBeVisible();
     await expect(chiara.getByRole("region", { name: "Hai già pagato?" })).toContainText(
       "Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te.",
@@ -171,8 +178,8 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await titolo(marta, "Le mie case");
     const sue = marta.getByRole("region", { name: "Le tue case" });
     await expect(sue.getByRole("link")).toHaveText([
-      `${TIGLI}Luca Benassi e Anna Galli pagano entro venerdì 5`,
-      `${PRATELLO}Chiara Monti paga entro venerdì 5`,
+      `${TIGLI}Luca Benassi e Anna Galli pagano entro ${VENERDI}`,
+      `${PRATELLO}Chiara Monti paga entro ${VENERDI}`,
     ]);
     await expect(marta.getByText("Per ora non devi fare nulla.", { exact: true })).toBeVisible();
     await expect(marta.getByRole("main")).not.toContainText("€");
@@ -189,14 +196,14 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await marta.keyboard.press("Tab");
     await expect(sue.getByRole("link", { name: /Pratello/ })).toBeFocused();
     await marta.keyboard.press("Enter");
-    await titolo(marta, "Febbraio: Chiara Monti paga entro venerdì 5");
+    await titolo(marta, `${MESE}: Chiara Monti paga entro ${VENERDI}`);
     expect(new URL(marta.url()).pathname).toBe(`/casa/${CASA}`);
-    for (const testo of ["Per ora non devi fare nulla.", "canone 850,00 € e spese 60,00 €", "Dopo il pagamento ti arriva il canone meno il compenso di ƎE."]) {
+    for (const testo of ["Per ora non devi fare nulla.", "canone 850,00 € e spese 60,00 €", "Dopo il pagamento ti arrivano 910,00 €, meno il compenso di ƎE."]) {
       await expect(marta.getByText(testo, { exact: true })).toBeVisible();
     }
 
     // 3. Chi fa cosa: nessuna email e nessun telefono.
-    await expect(fatti(marta).getByRole("term")).toHaveText(["Proprietà", "In affitto", "Il canone si consegna a", "Chi conferma di averlo ricevuto", "Compenso di ƎE"]);
+    await expect(fatti(marta).getByRole("term")).toHaveText(["Proprietà", "In affitto", "ƎE consegna il canone a", "Chi conferma a ƎE di averlo ricevuto", "Compenso di ƎE"]);
     await expect(fatti(marta).getByRole("definition")).toHaveText([
       "Marta FerriPaolo Gentile",
       "Chiara Monti",
@@ -215,14 +222,14 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await passaIlBenvenuto(paolo);
     await titolo(paolo, "Le mie case");
     await paolo.getByRole("region", { name: "Le tue case" }).getByRole("link", { name: /Pratello/ }).click();
-    await titolo(paolo, "Febbraio: Chiara Monti paga entro venerdì 5");
-    await expect(paolo.getByText("Dopo il pagamento il canone, meno il compenso di ƎE, si consegna a Marta Ferri.", { exact: true })).toBeVisible();
+    await titolo(paolo, `${MESE}: Chiara Monti paga entro ${VENERDI}`);
+    await expect(paolo.getByText("Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri.", { exact: true })).toBeVisible();
     await senzaErroriDiAccessibilita(paolo);
     await schermata(paolo, "p4-s2-5-paolo-pratello");
 
-    // Sabato 6 febbraio a Marta: «non ancora pagato», e non deve fare nulla.
-    await marta.goto(`${SABATO}/casa/${CASA}`);
-    await titolo(marta, "Febbraio: non ancora pagato");
+    // Il giorno 6 a Marta: «non ancora pagato», e non deve fare nulla.
+    await marta.goto(`${IL_SEI}/casa/${CASA}`);
+    await titolo(marta, `${MESE}: non ancora pagato`);
     await expect(marta.getByText("Era da pagare entro il 5.", { exact: false })).toContainText("Non devi fare nulla.");
     await guarda(marta, "p4-s2-marta-non-ancora-pagato");
   });
@@ -231,18 +238,18 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     // 2. Una casa sola: Andrea ci entra diretto, per la società.
     const andrea = await entra(browser, ANDREA);
     await passaIlBenvenuto(andrea);
-    await titolo(andrea, "Febbraio: Davide Russo paga entro venerdì 5");
+    await titolo(andrea, `${MESE}: Davide Russo paga entro ${VENERDI}`);
     for (const testo of [`${VIA_DEI_GLICINI} 8, Bologna`, `per ${SOCIETA}`, "Per ora non devi fare nulla.", "canone 800,00 €"]) {
       await expect(andrea.getByRole("main").getByText(testo, { exact: true })).toBeVisible();
     }
-    await expect(andrea.getByText(`Dopo il pagamento a ${SOCIETA} arriva il canone meno il compenso di ƎE.`)).toBeVisible();
+    await expect(andrea.getByText(`Dopo il pagamento a ${SOCIETA} arrivano 800,00 €, meno il compenso di ƎE.`)).toBeVisible();
     await expect(andrea.getByRole("region", { name: SOCIETA })).toContainText("La rappresenti tu: vedi i suoi dati.");
     await guarda(andrea, "p4-s3-2-andrea");
 
     // 4. Giulia: il nome della società e il giorno; l'indirizzo della casa dà «Casa non trovata».
     const giulia = await entra(browser, GIULIA);
     await titolo(giulia, "Ciao Giulia");
-    const riga = `Fino al 14 gennaio 2027 rappresentavi ${SOCIETA}: da allora le sue case non le vedi più. Se non è giusto, chiama ƎE.`;
+    const riga = `Fino ${alGiorno(giorniFa(7))} rappresentavi ${SOCIETA}: da allora le sue case non le vedi più. Se non è giusto, chiama ƎE.`;
     await expect(giulia.getByText(riga, { exact: true })).toBeVisible();
     expect((await giulia.content()).replaceAll(riga, "")).not.toMatch(/Glicini|Davide|Russo|Andrea|Conti|01234565008|EE-\d/);
     await guarda(giulia, "p4-s3-4-giulia");
@@ -254,7 +261,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     // 5. Davide paga con bonifico, e non vede chi rappresenta la Glicini.
     const davide = await entra(browser, DAVIDE);
     await passaIlBenvenuto(davide);
-    await titolo(davide, "Febbraio: paghi entro venerdì 5");
+    await titolo(davide, `${MESE}: paghi entro ${VENERDI}`);
     await expect(davide.getByText("800,00 €", { exact: true })).toBeVisible();
     await expect(davide.getByRole("region", { name: "Dove pagare" })).toContainText(
       "Con bonifico sul conto di ƎE: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.",
@@ -322,7 +329,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
   test("senza JavaScript, «Esci da tutti i dispositivi» chiede conferma e chiude lo stesso", async ({ browser }) => {
     const con = await entra(browser, DAVIDE);
     await expect(con).toHaveURL(/\/casa$/);
-    const senza = await (await browser.newContext({ baseURL: LUNEDI, viewport: TELEFONO, javaScriptEnabled: false, storageState: await con.context().storageState() })).newPage();
+    const senza = await (await browser.newContext({ baseURL: IL_PRIMO, viewport: TELEFONO, javaScriptEnabled: false, storageState: await con.context().storageState() })).newPage();
     await senza.goto("/profilo");
     await senza.getByRole("link", { name: "Esci da tutti i dispositivi" }).click();
     await expect(senza.getByRole("heading", { level: 2, name: "Uscire da tutti i dispositivi?" })).toBeInViewport();
@@ -337,9 +344,9 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await expect(andrea).toHaveURL(/\/casa$/);
     await andrea.goto("/profilo");
     await titolo(andrea, "Andrea Conti");
-    await expect(andrea.getByText(new RegExp(`^${SOCIETA} · proprietaria · EE-\\d{4}-\\d{2} · da gennaio 2027$`))).toBeVisible();
+    await expect(andrea.getByText(new RegExp(`^${SOCIETA} · proprietaria · EE-\\d{4}-\\d{2} · da ${meseEAnno(OGGI)}$`))).toBeVisible();
     const adesione = andrea.getByRole("region", { name: "Adesione", exact: true });
-    await expect(adesione.getByText(`Adesione di ${SOCIETA}, firmata da te il 22 gennaio 2027.`, { exact: true })).toBeVisible();
+    await expect(adesione.getByText(`Adesione di ${SOCIETA}, firmata da te ${ilGiorno(OGGI)}.`, { exact: true })).toBeVisible();
     await guarda(andrea, "p4-s3-3-andrea-profilo");
 
     const giulia = await entra(browser, GIULIA);
@@ -354,11 +361,11 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
   test("la riga delle misure: una volta per chi possiede, lunedì; mai per chi abita o non vede la casa", async () => {
     // Dalle storie qui sopra, che hanno aperto le pagine più volte: Marta e Paolo per le due case, la Glicini per la sua.
     expect(await statiVisti()).toEqual([
-      `${SOCIETA}, ${VIA_DEI_GLICINI}, 2027-02-01`,
-      "Marta, Via dei Tigli, 2027-02-01",
-      "Marta, Via del Pratello, 2027-02-01",
-      "Paolo, Via dei Tigli, 2027-02-01",
-      "Paolo, Via del Pratello, 2027-02-01",
+      `${SOCIETA}, ${VIA_DEI_GLICINI}, ${PRIMO}`,
+      `Marta, Via dei Tigli, ${PRIMO}`,
+      `Marta, Via del Pratello, ${PRIMO}`,
+      `Paolo, Via dei Tigli, ${PRIMO}`,
+      `Paolo, Via del Pratello, ${PRIMO}`,
     ]);
   });
 
@@ -382,7 +389,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     const marta = await entra(browser, MARTA);
     await titolo(marta, "Le mie case");
     await guarda(marta, "p4-limiti-marta-le-mie-case");
-    await marta.goto(`${LUNEDI}/casa/${CASA}`);
+    await marta.goto(`${IL_PRIMO}/casa/${CASA}`);
     await guarda(marta, "p4-limiti-marta-la-casa");
     // Il riquadro taglia ciò che esce: niente deve uscire, a nessuna misura e con il testo al 200%.
     for (const pagina of [chiara, marta]) {

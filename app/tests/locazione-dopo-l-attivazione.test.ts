@@ -203,10 +203,21 @@ describe("a casa attiva si riempie solo ciò che manca", () => {
     expect(await salva({ canone: "tanto", durata: "4" })).toMatchObject({ esito: "completata", scritto: true });
   });
 
-  test("il rimborso dell'assicurazione: «nessuno» è una risposta e resta; il suo mese, se manca, si scrive", async () => {
-    expect(await salva({ assicurazione: "120", assicurazioneMese: "3" })).toEqual({ esito: "completata", scritto: false, giaScritto: true });
-    expect(await locazione()).toMatchObject({ assicurazione: null, mese: null });
-    await prova.pool.query("update locazione set assicurazione = 12000 where id = $1", [LOCAZIONE]);
+  // Fino alla 4d a casa attiva «nessuno» restava per sempre: Sara simulata aveva il contratto con 96 € all'anno e non
+  // trovava dove scriverli (sessione 4e).
+  test("il rimborso dell'assicurazione si aggiunge anche a casa attiva, senza mancare a chi non ce l'ha; poi resta", async () => {
+    expect((await schedaDellaCasa(prova.db, sara, CASA, OGGI))?.mancanti).not.toContain("assicurazione");
+    // Il mese vuole il suo importo, e un importo a zero non è un rimborso.
+    expect(await salva({ assicurazioneMese: "3" })).toEqual({ esito: "errori", errori: { assicurazioneMese: "senza-importo" } });
+    expect(await salva({ assicurazione: "0" })).toEqual({ esito: "errori", errori: { assicurazione: "non-valido" } });
+    expect(await salva({ assicurazione: "96", assicurazioneMese: "3" })).toEqual({ esito: "completata", scritto: true, giaScritto: false });
+    expect(await locazione()).toMatchObject({ assicurazione: 9_600, mese: 3 });
+    expect(await salva({ assicurazione: "120", assicurazioneMese: "4" })).toEqual({ esito: "completata", scritto: false, giaScritto: true });
+    expect(await locazione()).toMatchObject({ assicurazione: 9_600, mese: 3 });
+  });
+
+  test("del rimborso dell'assicurazione scritto senza il mese, il mese manca e si scrive", async () => {
+    expect(await salva({ assicurazione: "120" })).toMatchObject({ scritto: true });
     expect((await schedaDellaCasa(prova.db, sara, CASA, OGGI))?.mancanti).toContain("assicurazioneMese");
     expect(await salva({ assicurazioneMese: "3" })).toMatchObject({ scritto: true, giaScritto: false });
     expect(await locazione()).toMatchObject({ assicurazione: 12_000, mese: 3 });

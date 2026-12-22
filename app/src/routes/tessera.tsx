@@ -34,7 +34,7 @@ export default function PaginaDellaTessera() {
               <li key={t.codice} className="flex flex-col gap-1">
                 <TesseraCheSiGira tessera={t} />
                 <p className="text-secondario text-testo-secondario wrap-anywhere">
-                  {t.societa ? `Adesione di ${t.nome}` : "La tua adesione"}, firmata il {t.firmataIl}.
+                  {t.societa ? `Adesione di ${t.nome}` : "La tua adesione"}, firmata {t.firmataIl}.
                 </p>
               </li>
             ))}

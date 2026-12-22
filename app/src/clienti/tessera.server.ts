@@ -33,28 +33,33 @@ export async function apriIlBenvenuto(db: Database, accountId: string): Promise<
 // Il mese da cui le ricevute stanno in Connetto (DESIGN.md, «Prima di novembre 2026 le ricevute sono quelle di carta…»,
 // con il mese d'inizio della casa): il primo canone del mese, con la regola del lavoro notturno
 // (src/notte/canoni.server.ts), delle locazioni che oggi riguardano la persona o una società che rappresenta oggi, anche
-// quelle che cominciano fra poco. Solo il mese: niente della casa, che può non vedere ancora. Null se non ce n'è.
-export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: string): Promise<string | null> {
+// quelle che cominciano fra poco. Conta dal giorno del suo rapporto: chi entra in un affitto già in corso, e la casa non la
+// vede ancora, non legge da quando ƎE la segue (§10.7); con l'ingresso ancora da scrivere, niente mese. Null se non ce n'è.
+// «primaDiCarta»: il suo rapporto è cominciato prima di quel mese, quindi può avere ricevute di carta.
+export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: string): Promise<{ mese: string; primaDiCarta: boolean } | null> {
   const inCorso = sql`(r.al is null or r.al >= ${oggi}::date)`;
   // Gli elenchi con «any(array(…))»: il database li legge prima e poi va per indice (prova/velocita.ts).
   const societa = sql`any(array(select rp.societa_id from rappresentante rp
     where rp.persona_id = ${personaId} and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date)))`;
-  const { rows } = await db.execute<{ mese: string | null }>(sql`
-    with sue as (
-      select l.dal, l.al, l.giorno_di_scadenza, (select c.attiva_dal from casa c where c.id = l.casa_id) as attiva_dal from locazione l
-      where l.casa_id = any(array(
-          select r.casa_id from proprieta r where r.persona_id = ${personaId} and ${inCorso}
-          union all select r.casa_id from proprieta r where r.societa_id = ${societa} and ${inCorso}))
-        or l.id = any(array(
-          select r.locazione_id from inquilino r where r.persona_id = ${personaId} and ${inCorso}
-          union all select r.locazione_id from inquilino r where r.societa_id = ${societa} and ${inCorso}))
+  const { rows } = await db.execute<{ mese: string | null; primaDiCarta: boolean | null }>(sql`
+    with suoi as (
+      select r.casa_id, null::uuid as locazione_id, r.dal from proprieta r where r.persona_id = ${personaId} and ${inCorso}
+      union all select r.casa_id, null, r.dal from proprieta r where r.societa_id = ${societa} and ${inCorso}
+      union all select null, r.locazione_id, r.dal from inquilino r where r.persona_id = ${personaId} and r.dal is not null and ${inCorso}
+      union all select null, r.locazione_id, r.dal from inquilino r where r.societa_id = ${societa} and r.dal is not null and ${inCorso}
+    ), sue as (
+      select x.dal as suo_dal, greatest(l.dal, x.dal) as dal, l.al, l.giorno_di_scadenza, (select c.attiva_dal from casa c where c.id = l.casa_id) as attiva_dal
+      from suoi x cross join lateral (
+        select * from locazione l where l.casa_id = x.casa_id
+        union all select * from locazione l where l.id = x.locazione_id) l
     ), inizi as (
-      select l.al, l.attiva_dal, l.dal, date_trunc('month', greatest(l.dal, l.attiva_dal)::timestamp) as mese, l.giorno_di_scadenza as giorno
+      select l.suo_dal, l.al, l.attiva_dal, l.dal, date_trunc('month', greatest(l.dal, l.attiva_dal)::timestamp) as mese, l.giorno_di_scadenza as giorno
       from sue l where l.attiva_dal is not null and (l.al is null or l.al >= l.attiva_dal)
     ), primi as (
-      select al, case when s.scadenza > attiva_dal and (dal is null or s.scadenza >= dal) then mese else mese + interval '1 month' end::date as mese
+      select suo_dal, al, case when s.scadenza > attiva_dal and (dal is null or s.scadenza >= dal) then mese else mese + interval '1 month' end::date as mese
       from inizi cross join lateral (
         select least(mese::date + coalesce(giorno, 1) - 1, (mese + interval '1 month')::date - 1) as scadenza) s)
-    select min(mese)::text as mese from primi where al is null or al >= mese`);
-  return rows[0]?.mese ?? null;
+    select min(mese)::text as mese, min(suo_dal) < min(mese) as "primaDiCarta" from primi where al is null or al >= mese`);
+  const [riga] = rows;
+  return riga?.mese ? { mese: riga.mese, primaDiCarta: riga.primaDiCarta === true } : null;
 }

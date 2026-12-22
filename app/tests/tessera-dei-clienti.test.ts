@@ -195,12 +195,37 @@ describe("«Ricevute» dice da quando si riempie", () => {
   test("il mese del primo canone in Connetto: il primo che scade dopo l'attivazione della casa", async () => {
     // Via dei Tigli 14 è attiva dal 1° marzo 2016, con il primo affitto dal 2019; per Luca conta il suo, dal febbraio 2024.
     const luca = await dispositivo("luca.benassi@esempio.it");
-    expect((await luca("/ricevute")).dati.daQuando).toBe("febbraio 2024");
+    // È anche il primo mese del suo affitto: prima non ha ricevute, nemmeno di carta.
+    expect((await luca("/ricevute")).dati).toMatchObject({ daQuando: "febbraio 2024", primaDiCarta: false });
     // La casa attivata a metà mese, dopo la scadenza del giorno 5: il primo canone è quello del mese dopo.
     await prova.pool.query("update casa set attiva_dal = '2026-11-20' where id = (select casa_id from proprieta where persona_id = $1)", [ID_MARTA]);
-    expect((await luca("/ricevute")).dati.daQuando).toBe("dicembre 2026");
+    expect((await luca("/ricevute")).dati).toMatchObject({ daQuando: "dicembre 2026", primaDiCarta: true });
     expect((await (await dispositivo(MARTA))("/ricevute")).dati.daQuando).toBe("dicembre 2026");
     // Giulia non rappresenta più la Glicini e non ha case: nessun mese, e niente della società.
     expect((await (await dispositivo(GIULIA))("/ricevute")).dati.daQuando).toBeNull();
+  });
+
+  test("chi entrerà più avanti in un affitto già in corso non legge da quando la casa è in Connetto (§10.7)", async () => {
+    // Teresa è scritta nella locazione di Luca, che comincia nel 2024: prima senza giorno d'ingresso, poi dal 1° marzo 2027.
+    const teresa = await dispositivo("teresa.bassi@esempio.it");
+    await prova.pool.query(
+      `insert into inquilino (locazione_id, persona_id, agenzia_id)
+       select r.locazione_id, $1, r.agenzia_id from inquilino r join persona p on p.id = r.persona_id where p.nome = 'Luca' and p.cognome = 'Benassi'`,
+      [idDella("senza rapporti")],
+    );
+    expect((await teresa("/ricevute")).dati.daQuando).toBeNull();
+    await prova.pool.query("update inquilino set dal = '2027-03-01' where persona_id = $1", [idDella("senza rapporti")]);
+    expect((await teresa("/ricevute")).dati).toMatchObject({ daQuando: "marzo 2027", primaDiCarta: false });
+    await prova.pool.query("delete from inquilino where persona_id = $1", [idDella("senza rapporti")]);
+  });
+
+  test("chi compra una casa già in Connetto parte dal suo primo giorno, non da quello della casa", async () => {
+    const teresa = await dispositivo("teresa.bassi@esempio.it");
+    await prova.pool.query(
+      "insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale) select casa_id, $1, agenzia_id, '2027-02-10', 'cedolare' from proprieta where persona_id = $2",
+      [idDella("senza rapporti"), ID_MARTA],
+    );
+    expect((await teresa("/ricevute")).dati.daQuando).toBe("marzo 2027");
+    await prova.pool.query("delete from proprieta where persona_id = $1", [idDella("senza rapporti")]);
   });
 });

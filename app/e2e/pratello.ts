@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { database, togliAdesioniEInformative, togliGliIncarichi } from "./aiuto.ts";
+import { PRIMO } from "./giorni.ts";
 
 // Via del Pratello 12, int. 2, delle storie 1 e 2 del pezzo 4: la prova la crea e la toglie, senza toccare Via dei Tigli
 // 14. Di Marta Ferri e Paolo Gentile, con l'incarico firmato da tutti e due, l'adesione di Via dei Tigli 14 e la
-// locazione di Chiara Monti dal 1° febbraio 2027 a 850 €, ancora senza gli oneri (60 €) e senza il giorno entro cui si
-// paga.
+// locazione di Chiara Monti dal 1° febbraio 2027 (qui il primo del mese prossimo) a 850 €, ancora senza gli oneri (60 €) e
+// senza il giorno entro cui si paga.
 export const AGENZIA = "00000000-0000-4000-8000-000000000001";
 export const MARTA = "00000000-0000-4000-8000-000000000301";
 export const PAOLO = "00000000-0000-4000-8000-000000000302";
@@ -24,8 +25,8 @@ export async function togliIlPratello() {
     await db.query("begin");
     // I mesi e i numeri non si cancellano: solo qui, nel database di prova e in una transazione.
     for (const tabella of ["riga_del_canone", "canone_del_mese", "numero_del_mese"]) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
-    // Lo stato visto da chi possiede (la riga delle misure): nelle storie, da febbraio 2027.
-    await db.query("delete from stato_visto where casa_id = $1 or mese >= '2027-01-01'", [CASA]);
+    // Lo stato visto da chi possiede (la riga delle misure): nelle storie, dal primo del mese prossimo.
+    await db.query("delete from stato_visto where casa_id = $1 or mese >= $2", [CASA, PRIMO]);
     const mesi = "select id from canone_del_mese where locazione_id = $1 or creato_il >= $2::timestamptz";
     await db.query(`delete from riga_del_canone where canone_del_mese_id in (${mesi})`, [LOCAZIONE, inizio]);
     await db.query(`delete from canone_del_mese where id in (${mesi})`, [LOCAZIONE, inizio]);
@@ -71,10 +72,10 @@ export async function preparaIlPratello() {
     );
     await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti')", [CHIARA, AGENZIA]);
     await db.query(
-      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone) values ($1, $2, $3, '2027-02-01', '4+4', 85000)",
-      [LOCAZIONE, CASA, AGENZIA],
+      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone) values ($1, $2, $3, $4, '4+4', 85000)",
+      [LOCAZIONE, CASA, AGENZIA, PRIMO],
     );
-    await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [LOCAZIONE, CHIARA, AGENZIA]);
+    await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [LOCAZIONE, CHIARA, AGENZIA, PRIMO]);
     await db.query(
       `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, salvato_da_lavoro_id)
        values ($1, $2, $3, 1, 10, false, true, 'agenzia', $4, $5)`,

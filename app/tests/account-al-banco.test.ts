@@ -11,7 +11,7 @@ import { laCoda } from "../src/lavoro/coda.server";
 import { firmaIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
 import { consegnaDoveSiPaga, firmaAdesioneDaInquilino, foglioDellAdesioneDaInquilino, foglioDoveSiPaga } from "../src/lavoro/inquilino.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
-import { databaseVuoto } from "./aiuto";
+import { ANNO, databaseVuoto } from "./aiuto";
 
 // «Crea l'account» al banco e l'inquilino al banco (pezzo 3, sessione 3c; PRODUCT.md §10.2, punto 2, §10.5 e §12,
 // 21/12/2026; DESIGN.md, «Al banco»; scelte dell'agente B, F, G, H, I, K del ticket
@@ -21,8 +21,8 @@ import { databaseVuoto } from "./aiuto";
 // con l'account per chi aveva firmato prima, una volta sola. «Dove si paga» viene dall'incarico firmato da tutti; la casa
 // resta attiva anche se l'inquilino non aderisce. Solo dati inventati; i messaggi arrivano al finto servizio.
 
-const OGGI = "2027-01-29";
-const DOMANI = "2027-01-30";
+const OGGI = `${ANNO}-01-29`;
+const DOMANI = `${ANNO}-01-30`;
 const ORIGINE = "http://localhost:5173";
 const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
@@ -131,20 +131,20 @@ beforeAll(async () => {
        ('${ID_FRANCO}', '${ID_AGENZIA}', 'Franco', 'Sole'),
        ('${ID_ESTERNA}', '${ID_ALTRA_AGENZIA}', 'Elisa', 'Moro');
      insert into rappresentante (id, societa_id, persona_id, agenzia_id, dal, documento, documento_del) values
-       ('${ID_RAPPR_ANDREA}', '${ID_GLICINI}', '${ID_ANDREA}', '${ID_AGENZIA}', '2027-01-15', 'visura-camerale', '2027-01-18');
+       ('${ID_RAPPR_ANDREA}', '${ID_GLICINI}', '${ID_ANDREA}', '${ID_AGENZIA}', '${ANNO}-01-15', 'visura-camerale', '${ANNO}-01-18');
      insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale, creato_il) values
-       ('${ID_PRATELLO}', '${ID_MARTA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now()),
-       ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now() + interval '1 second'),
-       ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '2027-01-18', 'societa', now()),
-       ('${ID_SAVENA_5}', '${ID_ELENA}', null, '${ID_AGENZIA}', '2027-01-18', 'cedolare', now());
+       ('${ID_PRATELLO}', '${ID_MARTA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now()),
+       ('${ID_PRATELLO}', '${ID_PAOLO}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now() + interval '1 second'),
+       ('${ID_GLICINI_8}', null, '${ID_GLICINI}', '${ID_AGENZIA}', '${ANNO}-01-18', 'societa', now()),
+       ('${ID_SAVENA_5}', '${ID_ELENA}', null, '${ID_AGENZIA}', '${ANNO}-01-18', 'cedolare', now());
      insert into locazione (id, casa_id, agenzia_id, dal, giorno_di_scadenza, tipo_di_contratto, canone, oneri) values
-       ('${ID_LOC_PRATELLO}', '${ID_PRATELLO}', '${ID_AGENZIA}', '2027-02-01', 5, '4+4', 85000, 6000),
-       ('${ID_LOC_GLICINI}', '${ID_GLICINI_8}', '${ID_AGENZIA}', '2027-02-01', 5, '4+4', 80000, 0),
-       ('${ID_LOC_SAVENA}', '${ID_SAVENA_5}', '${ID_AGENZIA}', '2027-02-01', 5, '4+4', 70000, 0);
+       ('${ID_LOC_PRATELLO}', '${ID_PRATELLO}', '${ID_AGENZIA}', '${ANNO}-02-01', 5, '4+4', 85000, 6000),
+       ('${ID_LOC_GLICINI}', '${ID_GLICINI_8}', '${ID_AGENZIA}', '${ANNO}-02-01', 5, '4+4', 80000, 0),
+       ('${ID_LOC_SAVENA}', '${ID_SAVENA_5}', '${ID_AGENZIA}', '${ANNO}-02-01', 5, '4+4', 70000, 0);
      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values
-       ('${ID_LOC_PRATELLO}', '${ID_CHIARA}', '${ID_AGENZIA}', '2027-02-01'),
-       ('${ID_LOC_GLICINI}', '${ID_DAVIDE}', '${ID_AGENZIA}', '2027-02-01'),
-       ('${ID_LOC_SAVENA}', '${ID_FRANCO}', '${ID_AGENZIA}', '2027-02-01');`,
+       ('${ID_LOC_PRATELLO}', '${ID_CHIARA}', '${ID_AGENZIA}', '${ANNO}-02-01'),
+       ('${ID_LOC_GLICINI}', '${ID_DAVIDE}', '${ID_AGENZIA}', '${ANNO}-02-01'),
+       ('${ID_LOC_SAVENA}', '${ID_FRANCO}', '${ID_AGENZIA}', '${ANNO}-02-01');`,
   );
   accesso = creaAccesso(prova.db);
   sara = await operatore(ID_SARA);
@@ -288,9 +288,10 @@ describe("Chiara al banco dopo l'attivazione (storia 1, passi 8–9)", () => {
     const adesione = messaggiFinti().filter((m) => m.tipo === "adesione-attiva");
     expect(adesione).toHaveLength(1);
     expect(adesione[0]).toMatchObject({ canale: "sms", a: CELLULARE_CHIARA });
+    expect(adesione[0]?.testo).toContain(`da gennaio ${ANNO} la tua adesione`);
     // Dalla sessione 4b in fondo c'è il collegamento per il primo ingresso (tests/manca-un-passo.test.ts).
     expect(adesione[0]?.testo).toMatch(
-      /^Connetto: da gennaio 2027 la tua adesione a ƎE è attiva, per Via del Pratello 12, int\. 2, Bologna\. Se non l'hai firmata tu, chiama ƎE\. Manca un passo: http:\/\/\S+\/passo#[\w-]{22}$/,
+      /^Connetto: da gennaio \d{4} la tua adesione a ƎE è attiva, per Via del Pratello 12, int\. 2, Bologna\. Se non l'hai firmata tu, chiama ƎE\. Manca un passo: http:\/\/\S+\/passo#[\w-]{22}$/,
     );
     // Un altro «Crea l'account» dopo: non c'è più un codice, e nessun messaggio in più.
     expect(await creaLAccount(prova.db, sara, ID_CHIARA, { codice }, OGGI)).toEqual({ esito: "con-account" });
@@ -357,15 +358,15 @@ describe("«Adesione attiva» di una società che la persona non rappresenta pi�
          ('${ID_MASCARELLA}', '${ID_AGENZIA}', 'Mascarella S.r.l.', '01234565016', 'Via Mascarella', '3', 'Bologna');
        insert into persona (id, agenzia_id, nome, cognome) values ('${ID_GIULIA}', '${ID_AGENZIA}', 'Giulia', 'Neri');
        insert into rappresentante (id, societa_id, persona_id, agenzia_id, dal, al, documento, documento_del) values
-         ('${ID_RAPPR_GIULIA}', '${ID_MASCARELLA}', '${ID_GIULIA}', '${ID_AGENZIA}', '2027-01-01', '2027-01-20', 'visura-camerale', '2027-01-02');
+         ('${ID_RAPPR_GIULIA}', '${ID_MASCARELLA}', '${ID_GIULIA}', '${ID_AGENZIA}', '${ANNO}-01-01', '${ANNO}-01-20', 'visura-camerale', '${ANNO}-01-02');
        insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale, creato_il) values
-         ('${ID_MASCARELLA_3}', null, '${ID_MASCARELLA}', '${ID_AGENZIA}', '2027-01-01', 'societa', now());
+         ('${ID_MASCARELLA_3}', null, '${ID_MASCARELLA}', '${ID_AGENZIA}', '${ANNO}-01-01', 'societa', now());
        insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone, oneri) values
-         ('${ID_LOC_BELLE_ARTI}', '${ID_BELLE_ARTI_9}', '${ID_AGENZIA}', '2027-01-01', '4+4', 75000, null);
-       insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${ID_LOC_BELLE_ARTI}', '${ID_GIULIA}', '${ID_AGENZIA}', '2027-01-01');
+         ('${ID_LOC_BELLE_ARTI}', '${ID_BELLE_ARTI_9}', '${ID_AGENZIA}', '${ANNO}-01-01', '4+4', 75000, null);
+       insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${ID_LOC_BELLE_ARTI}', '${ID_GIULIA}', '${ID_AGENZIA}', '${ANNO}-01-01');
        insert into adesione (persona_id, societa_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, rappresentante_id, da_lavoro_id) values
-         (null, '${ID_MASCARELLA}', '${ID_AGENZIA}', 'proprietario', '2027-01-10', '${ID_GIULIA}', '${ID_RAPPR_GIULIA}', '${ID_SARA}'),
-         ('${ID_GIULIA}', null, '${ID_AGENZIA}', 'inquilino', '2027-01-12', '${ID_GIULIA}', null, '${ID_SARA}');`,
+         (null, '${ID_MASCARELLA}', '${ID_AGENZIA}', 'proprietario', '${ANNO}-01-10', '${ID_GIULIA}', '${ID_RAPPR_GIULIA}', '${ID_SARA}'),
+         ('${ID_GIULIA}', null, '${ID_AGENZIA}', 'inquilino', '${ANNO}-01-12', '${ID_GIULIA}', null, '${ID_SARA}');`,
     );
     const codice = await codiceDellAccount(ID_GIULIA, "giulia.neri@esempio.it", "giulia.neri@esempio.it");
     expect(await creaLAccount(prova.db, sara, ID_GIULIA, { codice }, OGGI)).toMatchObject({ esito: "creato", avviso: "email" });

@@ -102,7 +102,7 @@ test.describe("Storia 3. Il telefono rubato di Marta", () => {
     await rubato.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, VECCHIO));
     await rubato.getByRole("button", { name: "Entra" }).click();
     await expect(rubato.getByRole("heading", { level: 1, name: "Il tuo accesso è fermo" })).toBeVisible();
-    await expect(rubato.getByText(/^L'ha fermato ƎE il \d{1,2} \w+\. Per riaprirlo chiama ƎE o passa in agenzia\.$/)).toBeVisible();
+    await expect(rubato.getByText(/^L'ha fermato ƎE (il |l')\d{1,2} \w+\. Per riaprirlo chiama ƎE o passa in agenzia\.$/)).toBeVisible();
     await expect(rubato.locator("main")).not.toContainText(/rubat|motivo/i);
     await senzaErroriDiAccessibilita(rubato);
     await rubato.goto("/casa");

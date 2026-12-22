@@ -123,7 +123,7 @@ export async function accendiAllOra(ora: string, porta: number) {
   return async () => {
     app.kill();
     await database((db) =>
-      db.query("delete from sessione where scade_il > now() + interval '31 days'; delete from limite_richieste; delete from limite_di_accesso; delete from sms_del_giorno"),
+      db.query("delete from sessione where scade_il > now() + interval '30 days'; delete from limite_richieste; delete from limite_di_accesso; delete from sms_del_giorno"),
     );
   };
 }

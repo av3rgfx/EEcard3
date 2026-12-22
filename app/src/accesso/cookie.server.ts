@@ -1,7 +1,9 @@
 // I piccoli cookie della pagina d'accesso, a parte da quelli della libreria. Nessuno fa entrare.
 // - «passo»: per 10 minuti, tornando dalla posta si ritrova il passo del codice con l'indirizzo (scelta dell'agente A).
 //   Percorso «/», non «/entra»: il browser non manderebbe il cookie alle richieste dei dati di React Router (/entra.data).
-// - «era dentro»: dopo i 30 giorni la pagina dice perché serve un codice nuovo (storia 1, passo 9).
+// - «era dentro»: quando si è entrati, in millisecondi. Dopo i 30 giorni la pagina dice perché serve un codice nuovo
+//   (storia 1, passo 9); prima, che Connetto si è chiuso su questo dispositivo («Esci da tutti i dispositivi» fatto
+//   altrove, o l'accesso cambiato in agenzia).
 // - «primo accesso»: per un'ora, il codice del collegamento «manca un passo» (src/accesso/primo-accesso.server.ts).
 // - «dal benvenuto»: per un minuto, chi arriva alla casa dal benvenuto, per la riga «Metti Connetto sulla schermata Home»
 //   (src/routes/casa.tsx).
