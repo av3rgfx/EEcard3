@@ -160,11 +160,11 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4d «Il profilo e i dati della locazione»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4c «La casa a inizio mese»**: la casa di chi abita e di chi possiede, «Le mie case», «Chi fa cosa in questa casa», le righe per chi non vede la casa e la riga delle misure (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4c»). La sua proposta, [#149](https://github.com/av3rgfx/EEcard3/pull/149), la unisci tu. La 4d completa il profilo e fa riempire i dati della locazione ancora vuoti anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12). Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **4c «La casa a inizio mese»**: la casa di chi abita e di chi possiede, «Le mie case», «Chi fa cosa in questa casa», le righe per chi non vede la casa e la riga delle misure (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4c»). La sua proposta, [#149](https://github.com/av3rgfx/EEcard3/pull/149), è unita dal 22/12/2026. La 4d completa il profilo e fa riempire i dati della locazione ancora vuoti anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12). Poi:
 - **4e:** la fine del pezzo, con il resoconto.
 
 **A cura dell'utente:**
-- unire la proposta della 4c dopo averla guardata; aprire la sessione sull'ambiente «EECard3». Anche la proposta della 4d la unisci tu, perché tocca le sessioni e decide da quando un inquilino vede la casa;
+- aprire la sessione sull'ambiente «EECard3». La proposta della 4d la unisci tu, perché tocca le sessioni e decide da quando un inquilino vede la casa;
 - se vuoi, provare la tessera, il benvenuto e la casa su un iPhone vero, quando ci sarà un indirizzo di prova: qui si prova solo con Chromium;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.

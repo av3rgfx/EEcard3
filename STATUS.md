@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4c)
-Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita; la proposta aspetta l'utente. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
+Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita e unita. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 4b, [#148](https://github.com/av3rgfx/EEcard3/pull/148), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; `npm run ambiente -- --senza-app` parte in 18 secondi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -31,7 +31,7 @@ Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tess
 
 *Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
 
-*Proposta:* [#149](https://github.com/av3rgfx/EEcard3/pull/149), **senza unione automatica**, perché tocca il guardiano già finito. **Da guardare prima di unirla:**
+*Proposta:* [#149](https://github.com/av3rgfx/EEcard3/pull/149), senza unione automatica perché tocca il guardiano già finito; unita il 22/12/2026 su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
 - **chi vede i nomi** (PRODUCT.md §10.7, riga nuova «Chi fa cosa nella casa»): proprietari e inquilini della stessa casa si leggono i nomi a vicenda;
 - **la lettura delle case** (`app/src/guardiano/case-del-cliente.server.ts`): è il punto che decide che cosa vede un cliente;
 - **i dati della società** (partita IVA, sede, chi l'ha rappresentata) stanno ora in fondo alla pagina «Casa» di chi la rappresenta oggi;
