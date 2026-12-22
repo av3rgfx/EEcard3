@@ -99,6 +99,7 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 ## Collocazioni nel piano (proposte dell'agente, presentate con le storie)
 
 - **Messaggio «canone pagato»** a inquilino e proprietario (§10.5): **pezzo 6**, insieme a «consegna fatta», perché la regola dice che sono un messaggio solo se accadono lo stesso giorno.
+- **Il mese «da prima di Connetto» nelle pagine dei clienti:** nel pezzo 5 lo vede solo l'operatore; i clienti leggono l'elenco dei mesi aperti con il pezzo 9.
 - **Annullare o sostituire una ricevuta sbagliata:** resta al pezzo 8. Fino ad allora un incasso registrato non si toglie; non è un rischio per i clienti, perché il pilota comincia dopo.
 
 ## Prove da scrivere prima del codice (viste rosse)
@@ -110,6 +111,47 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 - **Ricevuta:** PDF/A-2a e PDF/UA-1 con veraPDF, e una ricevuta sbagliata apposta che veraPDF boccia; nomi lunghi, due proprietari, tre mesi, un acconto, una società inquilina; il file salvato resta identico, byte per byte, dopo un cambio del modello, del canone o del nome della persona.
 - **Typst con il tetto di 256 MB:** 30 incassi insieme mentre 30 clienti aprono le pagine; Typst che non risponde si ferma al tempo massimo e non lascia incassi a metà.
 - **Permessi:** le righe nuove della prova delle sette persone per la pagina della ricevuta e per il suo file, compresa la persona di un'altra casa, l'inquilino di prima, il nuovo inquilino e l'operatrice di un'altra agenzia.
+
+## Storie di prova (bozza, in attesa dell'approvazione dell'utente)
+
+### Storia 1. Luca paga gennaio e trova la ricevuta
+*All'inizio* (lo crea la prova): Via dei Tigli 14, int. 3, Bologna, attiva da ottobre 2026, di Marta Ferri e Paolo Gentile; inquilini Luca Benassi e Anna Galli, 1.180 € più 95 € di oneri, entro il giorno 5. Incarico firmato: si paga in agenzia, niente pagamenti parziali, compenso di ƎE trattenuto, il canone si consegna a Marta entro 10 giorni; Marta lo ritira in agenzia. Nel 2027 nessuna ricevuta ancora.
+1. Martedì 12 gennaio 2027, ore 8:30. Luca apre Connetto: «Gennaio: era da pagare entro il 5», 1.275,00 €, e «In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui».
+2. Alle 10:40, al banco, mostra la tessera. Sara Bianchi scrive il codice, apre Luca e preme «Registra l'incasso»: gennaio è già spuntato, 1.275,00 € già scritto, in contanti. Preme «Registra e prepara la ricevuta».
+3. «Incasso registrato · ricevuta n. 1/2027», con i passi sul foglio: stampa, firma per ƎE, marca da bollo da 2,00 €, consegna a Luca.
+4. Alle 10:45 Luca legge «Gennaio è pagato. Ricevuto da ƎE in agenzia martedì 12 gennaio, in contanti. Ricevuta n. 1/2027», e sotto «Febbraio, entro il 5». Preme «Vedi la ricevuta»: «Pagamento registrato da Sara Bianchi per ƎE il 12 gennaio 2027. L'originale è il foglio firmato, con la marca da bollo, che ti dà l'agenzia». La scarica in PDF. È anche in «Ricevute».
+5. Anna, l'altra inquilina, vede lo stesso mese pagato e la stessa ricevuta.
+6. Marta legge «Gennaio: Luca Benassi ha pagato il 12 gennaio, in agenzia», «1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio», e apre la stessa ricevuta.
+7. In cima alla coda Sara legge gli incassi di oggi: uno, 1.275,00 €.
+
+### Storia 2. Il canone di Chiara scritto male, e la rete che cade
+*All'inizio* (lo crea la prova): Via del Pratello 12, int. 2, Bologna, attiva dal 25 gennaio 2027, di Marta e Paolo; inquilina Chiara Monti dal 1° febbraio 2027. In Connetto 850 € più 60 € di oneri, ma il contratto dice 880 €. Febbraio è aperto a 910,00 €. L'ultima ricevuta data è la n. 1/2027.
+1. Mercoledì 3 febbraio 2027, ore 9:30. Chiara è al banco con 940 € e il contratto. Connetto chiede 910,00 €.
+2. Sara apre la casa e preme «Correggi il canone»: scrive 880. Senza motivo non si salva; scrive «copiato male dal contratto» e salva.
+3. Febbraio è di 940,00 €. Chiara e Marta leggono «Corretto da ƎE il 3 febbraio: prima era 910,00 €». Nello storico della casa restano la cifra di prima, chi, quando e perché.
+4. Sara apre «Registra l'incasso», 940,00 €, preme due volte e in quel momento cade la rete. La pagina dice «Controllo se l'incasso è registrato…»; tornata la rete, «Incasso registrato · ricevuta n. 2/2027».
+5. Elena Riva, all'altro computer, aveva aperto lo stesso incasso e preme anche lei: «Febbraio è già pagato: l'ha registrato Sara Bianchi alle 9:42, ricevuta n. 2/2027», con «Apri la ricevuta».
+6. Alla fine c'è un incasso solo, di 940,00 €, e una ricevuta sola; la prossima sarà la n. 3/2027.
+
+### Storia 3. Connetto si ferma e Karim paga con la ricevuta di carta
+*All'inizio* (lo crea la prova): Via San Felice 22, Bologna, di Marta Ferri, attiva da lunedì 4 gennaio 2027; inquilino Karim Haddad, 700 € più 50 € di oneri, entro il giorno 5, paga in agenzia, con l'account. Dicembre 2026 non è ancora pagato.
+1. Lunedì 4 gennaio 2027. Sara aggiunge dicembre 2026, 750,00 €, «da prima di Connetto». Un mese già pagato prima non si aggiunge.
+2. Giovedì 7 gennaio Connetto è fermo da un'ora. Karim paga dicembre e gennaio, 1.500 € in contanti; Elena gli dà la ricevuta di carta n. 12 del blocchetto.
+3. Connetto riparte. Elena apre Karim, spunta dicembre e gennaio, sceglie «Pagato con una ricevuta di carta» e scrive il giorno, 7 gennaio, e il numero, 12.
+4. Karim legge «Gennaio è pagato · ricevuta di carta n. 12»; la copia in PDF dice «Copia della ricevuta di carta n. 12 del blocchetto, data in agenzia il 7 gennaio 2027. L'originale è il foglio firmato.» e porta tutti e due i mesi.
+5. Sara, che non lo sa, prova a segnare di nuovo la n. 12: «La ricevuta di carta n. 12 è già registrata», con chi e quando.
+6. La prossima ricevuta di Connetto è la n. 1/2027: quella di carta non ha usato un numero.
+
+*Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice», più: una casa che entra in Connetto con il mese già pagato su carta; la ricevuta per la casa di una società (Via dei Glicini 10, in contanti; Davide, in Via dei Glicini 8, paga con bonifico: pezzo 7), con «in nome e per conto di» e «Questa ricevuta non è una fattura»; una somma più bassa con l'incarico che non ammette acconti; la correzione del canone con un mese già pagato, che non cambia; due correzioni insieme; la correzione mentre un altro incassa.
+
+## Divisione in sessioni (proposta dell'agente)
+
+- **5a «Il canone giusto»:** «Correggi il canone» (canone, oneri, giorno) per i mesi non pagati, con motivo e storico; ciò che leggono Luca, Chiara e Marta. `sentry-security-review`.
+- **5b «Un incasso solo»:** il modulo dell'incasso, le parti per mese, il numero, i contanti da 5.000 €, acconti e anticipo, e il modulo riusabile contro il doppio pagamento. `sentry-security-review`.
+- **5c «La ricevuta»:** Typst, il foglio e il PDF salvati una volta, la casa di una società, veraPDF nei controlli, tempo e memoria con 256 MB. `sentry-security-review`. La unisce l'utente (cambia i controlli).
+- **5d «Gennaio è pagato»:** le pagine di Luca e Marta, «Ricevute», scarica e condividi, il guardiano sulla ricevuta e sul file, incassi di oggi e il numero accanto a «Coda». `sentry-security-review`. La unisce l'utente (tocca il guardiano).
+- **5e «La ricevuta di carta»:** «Pagato con una ricevuta di carta», la copia in PDF, il mese «da prima di Connetto». `sentry-security-review`.
+- **5f fine del pezzo** e resoconto.
 
 ## Fatti da verificare e dati mancanti
 
