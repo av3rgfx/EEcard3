@@ -105,7 +105,11 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/ricevute": [["/ricevute", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/tessera": [["/tessera", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/documenti": [["/documenti", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
-  "/profilo": [["/profilo", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  "/profilo": [
+    ["/profilo", [E, P, P, P, P, P, P, E, E, P, P, P, P]],
+    // La conferma di «Esci da tutti i dispositivi» (sessione 4d).
+    ["/profilo?esci=tutti", [E, P, P, P, P, P, P, E, E, P, P, P, P]],
+  ],
   // Il collegamento «manca un passo» (sessione 4b): si apre a tutti e non legge niente; cosa fa con il codice lo prova
   // tests/manca-un-passo.test.ts.
   "/passo": [["/passo", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
@@ -140,6 +144,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/lavoro/case": [["/lavoro/case", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
   "/lavoro/case/:casa": [
     [`/lavoro/case/${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Una casa attiva con dati da completare (sessione 4d).
+    [`/lavoro/case/${ID_TIGLI}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -512,6 +518,35 @@ describe("la tessera di ognuno (sessione 4b)", () => {
   });
 });
 
+describe("il profilo di ognuno (sessione 4d)", () => {
+  test("ognuno trova la sua email e il suo cellulare, e mai quelli di un altro, né un nome o un codice degli altri", async () => {
+    const { rows } = await prova.pool.query<{ id: string; persona: string | null; cognome: string; email: string; cellulare: string | null }>(
+      `select a.id, a.persona_id as persona, coalesce(p.cognome, l.cognome) as cognome, a.email, a.cellulare
+       from account a left join persona p on p.id = a.persona_id left join account_di_lavoro l on l.id = a.account_di_lavoro_id`,
+    );
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/profilo")?.file ?? "")?.loader;
+    for (const chi of CHI) {
+      if (chi === "nessuno" || DI_LAVORO.includes(chi)) continue;
+      const { dati } = await esitoDi(() => loader?.({ request: richiesta("/profilo?esci=tutti", chi), params: {}, context: {} }));
+      const testo = JSON.stringify(dati);
+      const io = rows.find((r) => r.email === emailDi(chi));
+      expect(testo, chi).toContain(emailDi(chi));
+      for (const altro of rows.filter((r) => r.id !== io?.id)) {
+        // Giulia e Paola, di un'altra agenzia, hanno lo stesso cognome.
+        for (const suo of [altro.id, altro.persona, altro.cognome === io?.cognome ? null : altro.cognome, altro.email, altro.cellulare, altro.cellulare?.slice(-6)]) {
+          if (suo) expect(testo, `${chi} legge ${suo}`).not.toContain(suo);
+        }
+      }
+    }
+  });
+
+  test.each(["constructor", "toString", "__proto__", "boh", "2"])("l'entrata ignora uscita=%s", async (uscita) => {
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/entra")?.file ?? "")?.loader;
+    const { dati } = await esitoDi(() => loader?.({ request: richiesta(`/entra?uscita=${uscita}`, "nessuno"), params: {}, context: {} }));
+    expect((dati as { data: { uscita: unknown } }).data.uscita).toBeNull();
+  });
+});
+
 describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", () => {
   const fatti = async () => Number((await prova.pool.query<{ n: string }>("select count(*) as n from fatto")).rows[0]?.n);
   const fermi = async () =>
@@ -560,20 +595,31 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         )
       ).rows[0]?.n,
     );
-  const canoni = async () => (await prova.pool.query<{ c: string }>("select string_agg(coalesce(canone::text, '-'), ',' order by id) as c from locazione")).rows[0]?.c;
-  test.each([
+  // Ogni dato della locazione, con gli ingressi e i regimi: anche quelli vuoti, che a casa attiva si completano (4d).
+  const locazioni = async () =>
+    (
+      await prova.pool.query<{ r: string }>(
+        `select (select string_agg(l::text, ',' order by id) from locazione l) || (select string_agg(i::text, ',' order by id) from inquilino i)
+           || (select string_agg(p::text, ',' order by id) from proprieta p) as r`,
+      )
+    ).rows[0]?.r;
+  test.each<[string, Chi, Esito]>([
     ["Giorgio, cliente di un'altra casa", "proprietario di un'altra casa" as const, "entra al lavoro" as const],
     ["Marta, proprietaria della casa", "proprietario" as const, "entra al lavoro" as const],
     ["nessuno", "nessuno" as const, "entra al lavoro" as const],
     ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, "non trovata" as const],
-  ])("%s non aggiunge persone a Via dei Tigli 14 e non ne cambia la locazione", async (_chi, chi, atteso) => {
+    ["Luca, che ci abita", "inquilino" as const, "entra al lavoro" as const],
+    ["Andrea, che rappresenta la Glicini", "rappresentante di oggi" as const, "entra al lavoro" as const],
+    ...ALTRI_CLIENTI.filter((c) => c !== "proprietario di un'altra casa").map((c): [string, Chi, Esito] => [c, c, EL]),
+  ])("%s non aggiunge persone a Via dei Tigli 14 e non ne cambia né completa la locazione", async (_chi, chi, atteso) => {
     const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa")?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della scheda della casa");
-    const prima = { rapporti: await rapporti(), canoni: await canoni() };
+    const prima = { rapporti: await rapporti(), locazioni: await locazioni(), fatti: await fatti() };
     const moduliInviati: Record<string, string>[] = [
       { intento: "scegli", ruolo: "proprietario", persona: ID_SENZA_ACCOUNT },
       { intento: "nuova", ruolo: "inquilino", id: crypto.randomUUID(), nome: "Altra", cognome: "Persona", altra: "1" },
       { intento: "locazione", canone: "1", decorrenza: "2020-01-01" },
+      { intento: "locazione", registrazione: "MIA", istat: "100", [`regime-${MARTA}`]: "ordinario" },
     ];
     for (const modulo of moduliInviati) {
       const { esito } = await esitoDi(() =>
@@ -581,7 +627,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       );
       expect(esito, modulo.intento).toBe(atteso);
     }
-    expect({ rapporti: await rapporti(), canoni: await canoni() }).toEqual(prima);
+    expect({ rapporti: await rapporti(), locazioni: await locazioni(), fatti: await fatti() }).toEqual(prima);
   });
 
   // Sessione 3a: i dati e le firme dell'incarico li scrive solo l'operatore della sua agenzia, dall'«Al banco» di chi
@@ -823,7 +869,10 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const oggi = moduli.get(pagine.find((p) => p.percorso === "/lavoro")?.file ?? "")?.action;
     const sessioni = async () => Number((await prova.pool.query<{ n: string }>("select count(*) as n from sessione")).rows[0]?.n);
     const prima = await sessioni();
-    expect((await esitoDi(() => profilo?.({ request: richiesta("/profilo", "operatore", {}), params: {}, context: {} }))).esito).toBe(E);
+    for (const intento of ["esci", "esci-da-tutti"]) {
+      expect((await esitoDi(() => profilo?.({ request: richiesta("/profilo", "operatore", { intento }), params: {}, context: {} }))).esito).toBe(E);
+      expect((await esitoDi(() => profilo?.({ request: richiesta("/profilo", "nessuno", { intento }), params: {}, context: {} }))).esito).toBe(E);
+    }
     expect((await esitoDi(() => benvenuto?.({ request: richiesta("/benvenuto", "operatore", {}), params: {}, context: {} }))).esito).toBe(E);
     expect((await esitoDi(() => oggi?.({ request: richiesta("/lavoro", "inquilino", {}), params: {}, context: {} }))).esito).toBe(EL);
     expect(await sessioni()).toBe(prima);

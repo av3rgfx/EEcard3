@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   clienteEntra,
   database,
+  guarda,
   nonEsceDiLato,
   saraEntra,
   schermata,
@@ -56,8 +57,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(perAttivarla.getByText("Mancano gli oneri accessori e il giorno entro cui si paga: si copiano dal contratto.")).toBeVisible();
     // Le firme ci sono tutte: «Al banco» non ha altro da chiudere.
     await expect(perAttivarla.getByRole("link", { name: /Al banco/ })).toHaveCount(0);
-    // Salvando la casa si attiva e la locazione non si cambia più da qui: la carta non promette il contrario, il foglio lo dice.
-    await expect(perAttivarla.getByText("Il resto si completa anche dopo l'attivazione.")).toHaveCount(0);
+    await expect(perAttivarla.getByText("Il resto si completa anche dopo l'attivazione.")).toBeVisible();
     await senzaErroriDiAccessibilita(page);
     await schermata(page, "p4-s1-0-mancano-i-dati");
     // Al telefono con il testo al 200% non scorre di lato.
@@ -73,7 +73,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(oneri).toBeFocused();
     await expect(oneri).toBeInViewport();
     await expect(
-      foglio.getByText("Appena ci sono, la casa si attiva e per ora la locazione non si cambia più da qui: scrivi adesso tutto quello che hai."),
+      foglio.getByText("Appena ci sono, la casa si attiva: da lì quello che è scritto per ora non si cambia più, e si aggiunge solo quello che manca."),
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(completa).toBeFocused();
@@ -105,6 +105,52 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(page.getByRole("region", { name: "Locazione" }).getByText("5 del mese")).toBeVisible();
     await senzaErroriDiAccessibilita(page);
     await schermata(page, "p4-s1-0-attiva");
+  });
+
+  // Prova normale della 4d (PRODUCT.md §12, 21/12/2026): i dati ancora vuoti si aggiungono a casa attiva. Qui manca anche
+  // l'ingresso di Chiara, che la prova toglie e Sara riscrive.
+  test("a casa attiva Sara completa la locazione: solo i campi vuoti, e chi arriva dopo non cambia quello che è scritto", async ({ page, context }) => {
+    await database((db) => db.query("update inquilino set dal = null where locazione_id = $1", [LOCAZIONE]));
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/case/${CASA}`);
+    const locazione = page.getByRole("region", { name: "Locazione" });
+    const completa = locazione.getByRole("link", { name: "Completa la locazione" });
+    await expect(locazione.getByText("Casa attiva: si scrive quello che è ancora da inserire. Il resto per ora non si cambia da qui.")).toBeVisible();
+    await expect(locazione.getByRole("link", { name: "Modifica" })).toHaveCount(0);
+    await guarda(page, "p4-4d-casa-attiva-da-completare");
+
+    // Con la sola tastiera: si apre, si chiude rendendo il fuoco, si riapre.
+    const foglio = page.getByRole("dialog", { name: "Completa la locazione" });
+    await completa.press("Enter");
+    await expect(foglio).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(new RegExp(`/lavoro/case/${CASA}$`));
+    await expect(completa).toBeFocused();
+    await completa.press("Enter");
+    await expect(foglio.getByText("Ricontrolla prima di salvare: a casa attiva quello che scrivi, per ora, non si cambia più da qui.")).toBeVisible();
+    for (const scritto of ["Tipo di contratto", "Decorrenza", "Canone", "Oneri accessori in acconto", "Si paga entro il giorno"]) {
+      await expect(foglio.getByLabel(scritto, { exact: true })).toHaveCount(0);
+    }
+    await guarda(page, "p4-4d-foglio-completa");
+    const ingresso = foglio.getByLabel("Ingresso di Chiara Monti");
+    await expect(ingresso).toHaveAccessibleDescription("Da questo giorno vede la casa in Connetto, se ha già l'account.");
+    // Un giorno prima della decorrenza: il foglio resta aperto e dice perché.
+    await ingresso.fill("2027-01-31");
+    await foglio.getByRole("button", { name: "Salva" }).press("Enter");
+    await expect(foglio.getByRole("alert")).toHaveText("C'è un campo da correggere: è segnato qui sotto.");
+    await guarda(page, "p4-4d-foglio-da-correggere");
+    await ingresso.fill("2027-02-01");
+    await foglio.getByLabel("Estremi della registrazione").fill("n. 1234 serie 3T");
+
+    // Intanto da un altro computer qualcuno ha già scritto la registrazione: resta la sua, e la pagina lo dice.
+    await database((db) => db.query("update locazione set registrazione = 'n. 9876 serie 3T' where id = $1", [LOCAZIONE]));
+    await foglio.getByRole("button", { name: "Salva" }).press("Enter");
+    await expect(foglio).toHaveCount(0);
+    await expect(page.getByRole("status")).toContainText("già scritt");
+    await expect(locazione.getByText("n. 9876 serie 3T")).toBeVisible();
+    await expect(page.getByText("n. 1234 serie 3T")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Persone" }).getByText("Ingresso: 1 febbraio 2027")).toBeVisible();
+    await guarda(page, "p4-4d-completata-in-parte");
   });
 
   test("passi 1–4 e 7: Chiara apre il collegamento dell'SMS, entra, trova il benvenuto e la tessera; Sara la trova dal codice", async ({ browser }) => {

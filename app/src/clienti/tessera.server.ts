@@ -8,14 +8,15 @@ import type { TesseraLetta } from "./tessera.ts";
 // ogni pagina, e così non serve una richiesta in più. La ragione sociale si cerca per codice (velocità, come nel guardiano).
 export const tessereInSql = (personaId: SQLWrapper): SQL<TesseraLetta[]> => sql<TesseraLetta[]>`(
   select coalesce(json_agg(json_build_object('codice', x.codice, 'ruolo', x.ruolo, 'giorno', x.giorno,
-    'ragioneSociale', x.ragione_sociale, 'rappresenta', x.rappresenta) order by x.giorno, x.creata_il, x.id), '[]')
+    'societaId', x.societa_id, 'ragioneSociale', x.ragione_sociale, 'firmataDaTe', x.firmata_da_persona_id = ${personaId},
+    'rappresenta', x.rappresenta) order by x.giorno, x.creata_il, x.id), '[]')
   from (
     select ad.id, ad.creata_il, ad.ruolo, ad.giorno, (select t.codice from tessera t where t.adesione_id = ad.id) as codice,
-      null::text as ragione_sociale, null::json as rappresenta
+      ad.societa_id, ad.firmata_da_persona_id, null::text as ragione_sociale, null::json as rappresenta
     from adesione ad where ad.persona_id = ${personaId}
     union all
     select ad.id, ad.creata_il, ad.ruolo, ad.giorno, (select t.codice from tessera t where t.adesione_id = ad.id),
-      (select s.ragione_sociale from societa s where s.id = ad.societa_id),
+      ad.societa_id, ad.firmata_da_persona_id, (select s.ragione_sociale from societa s where s.id = ad.societa_id),
       (select json_agg(json_build_object('dal', rp.dal, 'al', rp.al)) from rappresentante rp
         where rp.societa_id = ad.societa_id and rp.persona_id = ${personaId})
     from adesione ad where ad.societa_id in (select rp.societa_id from rappresentante rp where rp.persona_id = ${personaId})

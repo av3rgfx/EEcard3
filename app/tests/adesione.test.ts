@@ -536,7 +536,7 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
     expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: true, datiMancanti: [] });
     expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_SAN_FELICE_9}'`)).toBe(1);
     expect(await conta("fatto", `tipo = 'locazione-salvata' and locazione_id = (select id from locazione where casa_id = '${ID_SAN_FELICE_9}')`)).toBe(2);
-    expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: "7" }, OGGI)).toEqual({ esito: "casa-attiva" });
+    expect(await salvaLocazione(prova.db, sara, ID_SAN_FELICE_9, { ...LOCAZIONE, giornoDiScadenza: "7" }, OGGI)).toEqual({ esito: "completata", scritto: false, giaScritto: true });
   });
 
   // Scelta A dell'utente, 21/12/2026: servono tutti e quattro, perché senza il mese non si apre mai.

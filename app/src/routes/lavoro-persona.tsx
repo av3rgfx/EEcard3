@@ -108,6 +108,8 @@ function cosaDice(fatto: {
       return `Informativa consegnata al banco da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
     case "account-creato":
       return `Account creato al banco da ${fatto.da} il ${giornoEMese(fatto.il)}, con ${fatto.canale === "email" ? "l'email verificata" : "il cellulare verificato"}.`;
+    case "uscita-da-tutti":
+      return `Connetto chiuso su tutti i dispositivi, dal profilo di ${fatto.da}, ${quando}.`;
     default: {
       const nome = fatto.canale === "email" ? "Email" : "Cellulare";
       const cambiato = fatto.canale === "email" ? "cambiata" : "cambiato";

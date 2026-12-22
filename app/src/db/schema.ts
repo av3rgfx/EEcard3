@@ -994,6 +994,8 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // con la sua riga («adesione_id»), della persona nella voce «adesione-e-documento» o della società nella voce
 // «dati-della-societa»; «informativa-consegnata» della persona nella voce «adesione-e-documento»; «casa-attivata» della
 // casa nella voce «incarico-di-gestione».
+// Dalla sessione 4d il primo fatto di un cliente (ARCHITECTURE.md, «Esiti della sessione 4d»): «uscita-da-tutti», quando
+// chiude Connetto su tutti i suoi dispositivi dal profilo. L'ha fatto la persona del contenitore: «da_lavoro_id» è vuoto.
 export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
@@ -1017,6 +1019,7 @@ export const TIPI_DEI_FATTI = [
   "casa-attivata",
   "account-creato",
   "dove-si-paga-consegnato",
+  "uscita-da-tutti",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -1029,9 +1032,8 @@ export const fatto = pgTable(
     tipo: text("tipo", { enum: TIPI_DEI_FATTI }).notNull(),
     // Da dove arriva: piattaforma, banco, telefono, email, piano carta.
     fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta"] }).notNull(),
-    daLavoroId: uuid("da_lavoro_id")
-      .notNull()
-      .references(() => accountDiLavoro.id),
+    // Chi l'ha fatto in agenzia. Vuoto solo per ciò che fa la persona da sé (controllo «fatto_chi_lo_fa»).
+    daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
     // Il contenitore, secondo la voce: la persona (accesso), la casa (incarico di gestione) o la locazione (contratto).
     // Nei fatti della casa e della locazione «persona_id» è la persona aggiunta.
     personaId: uuid("persona_id").references(() => persona.id),
@@ -1070,7 +1072,7 @@ export const fatto = pgTable(
       "fatto_voce_e_tipo",
       sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato')
         and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata') and (
-        (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato')
+        (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
             and ((${t.tipo} in ('casa-creata', 'casa-attivata') and ${t.personaId} is null and ${t.societaId} is null)
@@ -1092,6 +1094,7 @@ export const fatto = pgTable(
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null))`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
+    check("fatto_chi_lo_fa", sql`(${t.daLavoroId} is null) = (${t.tipo} = 'uscita-da-tutti')`),
     check(
       "fatto_accesso_completo",
       sql`${t.voce} <> 'accesso'
@@ -1101,7 +1104,9 @@ export const fatto = pgTable(
         or (${t.tipo} = 'recapito-cambiato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.motivo} is null)
         or (${t.tipo} = 'nome-cambiato' and ${t.prima} is not null and ${t.dopo} is not null and ${t.motivo} is null and ${t.canale} is null)
         or (${t.tipo} = 'forma-cambiata' and ${t.prima} is distinct from ${t.dopo} and ${t.motivo} is null and ${t.canale} is null)
-        or (${t.tipo} = 'account-creato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.prima} is null and ${t.motivo} is null)`,
+        or (${t.tipo} = 'account-creato' and ${t.canale} is not null and ${t.dopo} is not null and ${t.prima} is null and ${t.motivo} is null)
+        or (${t.tipo} = 'uscita-da-tutti' and ${t.fonte} = 'piattaforma' and ${t.motivo} is null and ${t.nota} is null and ${t.canale} is null
+            and ${t.prima} is null and ${t.dopo} is null and ${t.passkeyCancellate} is null)`,
     ),
     check(
       "fatto_della_casa_senza_dettagli",

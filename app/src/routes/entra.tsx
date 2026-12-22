@@ -57,6 +57,11 @@ function leggiPasso(richiesta: Request, primo: PrimoAccesso | null): Passo | nul
   return primo ? passoDelPrimo(primo, smsFiniti === true) : null;
 }
 
+const USCITE = new Map([
+  ["1", "Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice."],
+  ["tutti", "Connetto si è chiuso su tutti i tuoi dispositivi. Per rientrare serve un codice."],
+]);
+
 const scriviPasso = (richiesta: Request, passo: Passo | null) =>
   scriviCookie(
     richiesta,
@@ -74,13 +79,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const collegamento = leggiCookie(request, PRIMO_ACCESSO);
   const primo = collegamento === null ? null : await primoAccesso(accesso().db, collegamento);
   const scaduta = !primo && leggiCookie(request, ERA_DENTRO) === "1";
-  // Appena dopo «Esci» (routes/casa.tsx): la frase in cima, al posto di quella dei 30 giorni.
+  // Appena dopo «Esci» o «Esci da tutti i dispositivi» (routes/profilo.tsx): la frase in cima, al posto di quella dei 30
+  // giorni.
   const pagina = {
     torna,
     passo: leggiPasso(request, primo),
     primo: primo && { nome: primo.nome, tipo: primo.tipo, verso: primo.verso },
     scaduta,
-    uscita: !scaduta && !primo && q.get("uscita") === "1",
+    uscita: scaduta || primo ? null : (USCITE.get(q.get("uscita") ?? "") ?? null),
   };
   return data(pagina, collegamento !== null && !primo ? { headers: { "set-cookie": cancellaCookie(request, PRIMO_ACCESSO) } } : undefined);
 }
@@ -258,7 +264,7 @@ export default function Entra() {
           {/* Dopo «Esci», senza «Sei uscito», che ha un genere (DESIGN.md, «Accesso», 19/12/2026). */}
           {uscita && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-secondario text-testo-secondario">
-              Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.
+              {uscita}
             </p>
           )}
           <Form method="post" className="flex flex-col gap-4">

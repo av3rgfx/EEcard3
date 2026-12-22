@@ -83,6 +83,33 @@ export async function nonEsceDiLato(pagina: Page) {
   expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pagina.viewportSize()?.width ?? 0);
 }
 
+export const TELEFONO = { width: 390, height: 844 };
+export const COMPUTER = { width: 1440, height: 900 };
+
+// La pagina com'è: al telefono e al computer, in chiaro e in scuro, senza errori di accessibilità e senza uscire di lato;
+// poi con il testo al 200% sul telefono piccolo.
+export async function guarda(pagina: Page, nome: string) {
+  for (const [dove, misure] of [["telefono", TELEFONO], ["computer", COMPUTER]] as const) {
+    await pagina.setViewportSize(misure);
+    for (const tema of ["light", "dark"] as const) {
+      await pagina.emulateMedia({ colorScheme: tema });
+      await senzaErroriDiAccessibilita(pagina);
+      await nonEsceDiLato(pagina);
+      await schermata(pagina, `${nome}-${dove}-${tema === "light" ? "chiaro" : "scuro"}`);
+    }
+  }
+  await pagina.emulateMedia({ colorScheme: "light" });
+  await pagina.setViewportSize({ width: 360, height: 780 });
+  const grande = await pagina.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await nonEsceDiLato(pagina);
+  await senzaErroriDiAccessibilita(pagina);
+  await schermata(pagina, `${nome}-testo-200`);
+  await grande.evaluate((stile) => {
+    (stile as HTMLStyleElement).remove();
+  });
+  await pagina.setViewportSize(TELEFONO);
+}
+
 // La stessa app di prova accesa a parte, con l'orologio fermato all'ora di una storia («2027-02-01T08:15:00+01:00») che poi
 // va avanti da sé (e2e/orologio.ts): stesso database, un'altra porta. Restituisce come spegnerla. I limiti degli ingressi
 // e le sessioni nate con quell'ora stanno nel futuro: allo spegnimento se ne vanno, per non fermare le prove dopo.
