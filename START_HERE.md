@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo 5 «Luca paga in agenzia»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4e, fine del pezzo 4** «Benvenuto, tessera e casa a inizio mese»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, PROPOSTA, è l'ultima del pezzo e **aspetta l'utente**: la revisione del pezzo 5 parte dopo che è unita.
+**Prossima sessione.** Il 22/12/2026 è fatta la **4e, fine del pezzo 4** «Benvenuto, tessera e casa a inizio mese»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#151](https://github.com/av3rgfx/EEcard3/pull/151), è l'ultima del pezzo e **aspetta l'utente**: la revisione del pezzo 5 parte dopo che è unita.
 
 **A cura dell'utente:**
 - unire la proposta della 4e, dopo il resoconto; aprire la sessione sull'ambiente «EECard3»;

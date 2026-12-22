@@ -61,7 +61,7 @@ Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a in
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 4a, 4b, 4c, 4d e 4e, oltre a quelle dei pezzi prima): aspettano la conferma insieme a quelli del pezzo 13.
 
-*Proposta:* PROPOSTA, **senza unione automatica**: è l'ultima del pezzo, cambia dei controlli e tocca l'accesso. La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
+*Proposta:* [#151](https://github.com/av3rgfx/EEcard3/pull/151), **senza unione automatica**: è l'ultima del pezzo, cambia dei controlli e tocca l'accesso. La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
 1. **il rimborso dell'assicurazione a casa attiva** (`app/src/lavoro/case.server.ts`, `completaLaLocazione`), con la sua prova cambiata;
 2. **l'accesso** (`app/src/accesso/entrata.server.ts`, `app/src/routes/entra.tsx`): il codice richiesto di nuovo se la libreria lo perde, «Esci» che non mente, la frase sul dispositivo chiuso;
 3. **le date delle storie** (`app/e2e/giorni.ts`, `ANNO` in `app/tests/aiuto.ts`): nessuna regola tolta;
