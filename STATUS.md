@@ -27,7 +27,7 @@ Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia
 - in tutta l'app «€» può andare a capo da solo, staccato dalla cifra, nelle righe strette: c'era già prima, si può sistemare nel pezzo 13;
 - non provato: telefoni veri, lettori di schermo, persone.
 
-*Proposta:* quella di questa sessione, **senza unione automatica**: tocca la lettura del mese nella cartella del guardiano, cambia prove del pezzo 4 e i dati su cui si misura la velocità. **Da guardare prima di unirla:**
+*Proposta:* [#154](https://github.com/av3rgfx/EEcard3/pull/154), **senza unione automatica**: tocca la lettura del mese nella cartella del guardiano, cambia prove del pezzo 4 e i dati su cui si misura la velocità. **Da guardare prima di unirla:**
 - **che cosa leggono i clienti** (`app/src/guardiano/case-del-cliente.server.ts`): in più il giorno e la cifra di prima; chi vede una casa, e da quando, non cambia;
 - **la migrazione `0023`**: due tabelle nuove, e a casa attiva il database rifiuta di riscrivere canone, oneri e giorno di partenza;
 - **il lavoro notturno** (`app/src/notte/canoni.server.ts`): prima blocca le case, poi apre i mesi;

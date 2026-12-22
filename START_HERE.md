@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5b «Un incasso solo»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **5a «Il canone giusto»**: canone, oneri e giorno scritti male si correggono a casa attiva, con motivo e storico (STATUS.md, primo punto di ripresa). **La sua proposta va unita da te prima di aprire la 5b**: che cosa guardare è nello stesso punto. La 5b costruisce l'incasso al banco, che si registra una volta sola anche se si preme due volte, cade la rete o ci provano in due. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **5a «Il canone giusto»**: canone, oneri e giorno scritti male si correggono a casa attiva, con motivo e storico (STATUS.md, primo punto di ripresa). **La sua proposta, [#154](https://github.com/av3rgfx/EEcard3/pull/154), va unita da te prima di aprire la 5b**: che cosa guardare è nello stesso punto. La 5b costruisce l'incasso al banco, che si registra una volta sola anche se si preme due volte, cade la rete o ci provano in due. Poi:
 - **5c:** la ricevuta; la sua proposta la unisci tu;
 - **5d:** gennaio è pagato; la sua proposta la unisci tu;
 - **5e:** la ricevuta di carta;
@@ -185,7 +185,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5a sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5a ([#154](https://github.com/av3rgfx/EEcard3/pull/154)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Scegli la forma nel database di incasso, parti per mese e numero (scelte A e C): incassi e parti non cambiano e non si cancellano; «pagato», «parziale» e «da pagare» si ricavano. Il dovuto di un mese si legge **solo** da `versioni_del_mese`. Le migrazioni solo aggiungono. Lascia il posto alla ricevuta della 5c, nella stessa transazione. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci:
   - «Registra l'incasso» dal «Al banco» dell'inquilino, solo dove l'incarico dice «in agenzia»: i mesi aperti spuntati dal più vecchio, l'importo, i contanti; poi «Incasso registrato» con il numero. La stampa e il PDF arrivano con la 5c: fino ad allora la pagina non li promette;
