@@ -45,6 +45,10 @@ export const agenzia = pgTable("agenzia", {
   // L'indirizzo dell'agenzia, per «Dove si paga» quando l'inquilino paga in agenzia (sessione 3c): «Via
   // dell'Indipendenza 21, Bologna». Vuoto, il foglio dice solo «in agenzia».
   indirizzo: text("indirizzo"),
+  // Il telefono e gli orari del banco (sessione 4c, scelta dell'agente D del pezzo 4): vuoti finché ƎE non li dà; da quel
+  // giorno le pagine della casa li dicono dove dicono «chiama ƎE» e «Dove pagare».
+  telefono: text("telefono"),
+  orari: text("orari"),
   creataIl: creatoIl("creata_il"),
 });
 

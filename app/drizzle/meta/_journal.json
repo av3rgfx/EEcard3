@@ -148,6 +148,13 @@
       "when": 1797895279614,
       "tag": "0020_tessera_e_primo_accesso",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797900610121,
+      "tag": "0021_telefono_e_orari",
+      "breakpoints": true
     }
   ]
 }

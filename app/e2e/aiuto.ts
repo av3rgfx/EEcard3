@@ -1,8 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import pg from "pg";
+import { AMBIENTE_DELLA_PROVA } from "../prova/ambiente-app.ts";
 
 // Aiuti comuni delle storie nel browser che arrivano dopo la 1.4c. Dati inventati di Via dei Tigli 14; i messaggi
 // arrivano al finto servizio e si leggono nella pagina della prova.
@@ -80,6 +81,24 @@ export const benvenutoVisto = (email: string[], visto: boolean) =>
 // La pagina non scorre di lato: al telefono e con il testo ingrandito.
 export async function nonEsceDiLato(pagina: Page) {
   expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pagina.viewportSize()?.width ?? 0);
+}
+
+// La stessa app di prova accesa a parte, con l'orologio fermato all'ora di una storia («2027-02-01T08:15:00+01:00») che poi
+// va avanti da sé (e2e/orologio.ts): stesso database, un'altra porta. Restituisce come spegnerla. I limiti degli ingressi
+// e le sessioni nate con quell'ora stanno nel futuro: allo spegnimento se ne vanno, per non fermare le prove dopo.
+export async function accendiAllOra(ora: string, porta: number) {
+  const indirizzo = `http://localhost:${String(porta)}`;
+  const app = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", "--import", "./e2e/orologio.ts", "server.js", "./build-prova/server/index.js"], {
+    env: { ...process.env, ...AMBIENTE_DELLA_PROVA, HOST: "127.0.0.1", PORT: String(porta), CONNETTO_INDIRIZZO: indirizzo, OROLOGIO: ora },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  await expect.poll(() => fetch(`http://127.0.0.1:${String(porta)}/entra`).then((r) => r.status, () => 0), { timeout: 20_000 }).toBe(200);
+  return async () => {
+    app.kill();
+    await database((db) =>
+      db.query("delete from sessione where scade_il > now() + interval '31 days'; delete from limite_richieste; delete from limite_di_accesso; delete from sms_del_giorno"),
+    );
+  };
 }
 
 // Sara entra nello spazio di lavoro sul computer del banco: un invito nuovo dal comando di chi gestisce Connetto e la

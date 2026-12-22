@@ -75,7 +75,8 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     await page.getByLabel("Codice di 6 cifre").fill(codice);
     await page.getByRole("button", { name: "Entra" }).click();
     await expect(page).toHaveURL(/\/casa$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Ciao Luca" })).toBeVisible();
+    // La sua casa, subito; il titolo è il fatto del mese, che cambia con il giorno vero.
+    await expect(page.getByRole("main").getByText("Via dei Tigli 14, int. 3, Bologna", { exact: true })).toBeVisible();
 
     // L'avviso dopo l'accesso è arrivato all'email di Luca.
     expect(await ultimoMessaggio(posta, LUCA, "avviso-accesso")).toContain("Non sei tu? Chiama ƎE.");

@@ -219,12 +219,9 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, MARTA));
     await telefono.getByRole("button", { name: "Entra" }).click();
     await expect(telefono).toHaveURL(/\/casa$/);
-    await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
-    const sue = telefono.getByRole("region", { name: "Le tue case" });
-    await expect(sue.getByRole("link")).toHaveCount(1);
-    await expect(sue.getByRole("link")).toContainText("Via dei Tigli 14");
-    await expect(telefono.getByText(/Pratello/)).toHaveCount(0);
-    expect((await telefono.goto(`/cosa-vedi/${ID_CASA}`))?.status()).toBe(404);
+    await expect(telefono.getByRole("main").getByText("Via dei Tigli 14, int. 3, Bologna", { exact: true })).toBeVisible();
+    expect(await telefono.content()).not.toContain("Pratello");
+    expect((await telefono.goto(`/casa/${ID_CASA}`))?.status()).toBe(404);
     await schermata(telefono, "p3-s1-5-marta-non-la-vede");
   });
 
@@ -281,15 +278,15 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
       await telefono.getByRole("button", { name: "Entra" }).click();
       if (chi === "paolo") await passaIlBenvenuto(telefono);
       await expect(telefono).toHaveURL(/\/casa$/);
-      await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
       const sue = telefono.getByRole("region", { name: "Le tue case" });
       await expect(sue.getByRole("link")).toHaveCount(2);
       await sue.getByRole("link", { name: /Via del Pratello 12/ }).click();
-      const risposta = (titolo: string) => telefono.getByRole("term").filter({ hasText: new RegExp(`^${titolo}$`) }).locator("xpath=following-sibling::dd");
-      await expect(risposta("Incarico di gestione")).not.toHaveText("No");
-      await expect(risposta("Contratto e ricevuta della registrazione")).not.toHaveText("No");
       // Fine del pezzo 3, Marta simulata: l'affitto di Chiara comincia il 1° febbraio, non è «in corso».
-      await expect(telefono.getByRole("heading", { level: 2, name: /^Affitto dal / })).toHaveText("Affitto dal 1 febbraio 2027, non ancora cominciato");
+      await expect(telefono.getByRole("heading", { level: 1 })).toHaveText("In affitto dal 1° febbraio 2027: Chiara Monti");
+      // L'incarico firmato: a chi si consegna, entro quando, e il compenso.
+      const chiFaCosa = telefono.getByRole("region", { name: "Chi fa cosa in questa casa" });
+      await expect(chiFaCosa.getByRole("definition").filter({ hasText: "dall'incasso" })).toHaveText("Marta Ferri, entro 10 giorni dall'incasso");
+      await expect(chiFaCosa.getByText("Si trattiene dal canone", { exact: true })).toBeVisible();
       await senzaErroriDiAccessibilita(telefono);
       await schermata(telefono, `p3-s1-7-${chi}-la-vede`);
     }
@@ -398,9 +395,9 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, CHIARA_IN_RUBRICA));
     await telefono.getByRole("button", { name: "Entra" }).click();
     await passaIlBenvenuto(telefono);
-    await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
-    const sue = telefono.getByRole("region", { name: "Le tue case" });
-    await expect(sue.getByText("Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.")).toBeVisible();
+    await expect(telefono.getByText("Via del Pratello 12 la vedrai dal 1° febbraio 2027, il primo giorno del tuo affitto.", { exact: true })).toBeVisible();
+    expect((await telefono.goto(`/casa/${ID_CASA}`))?.status()).toBe(404);
+    await telefono.goto("/casa");
 
     // Dal 1° febbraio (la prova sposta a oggi l'inizio della locazione) vede la sua casa, senza l'incarico.
     await database(async (db) => {
@@ -408,11 +405,10 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
       await db.query("update inquilino set dal = (now() at time zone 'Europe/Rome')::date where locazione_id = $1", [ID_LOCAZIONE]);
     });
     await telefono.reload();
-    await expect(sue.getByRole("link")).toHaveCount(1);
-    await sue.getByRole("link", { name: /Via del Pratello 12/ }).click();
-    const risposta = (titolo: string) => telefono.getByRole("term").filter({ hasText: new RegExp(`^${titolo}$`) }).locator("xpath=following-sibling::dd");
-    await expect(risposta("Incarico di gestione")).toHaveText("No");
-    await expect(risposta("Contratto e ricevuta della registrazione")).not.toHaveText("No");
+    await expect(telefono.getByRole("main").getByText("Via del Pratello 12, int. 2, Bologna", { exact: true })).toBeVisible();
+    const chiFaCosa = telefono.getByRole("region", { name: "Chi fa cosa in questa casa" });
+    await expect(chiFaCosa.getByRole("definition")).toHaveText(["Marta FerriPaolo Gentile", "Chiara Monti", "Marta Ferri", "Marta Ferri"]);
+    expect(await telefono.content()).not.toMatch(/ompenso|dall'incasso/);
     await senzaErroriDiAccessibilita(telefono);
     await schermata(telefono, "p3-s1-9-chiara-la-vede");
   });

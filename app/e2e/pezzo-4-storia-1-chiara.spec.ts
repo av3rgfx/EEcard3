@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import {
   clienteEntra,
@@ -8,101 +6,21 @@ import {
   saraEntra,
   schermata,
   senzaErroriDiAccessibilita,
-  togliAdesioniEInformative,
-  togliGliIncarichi,
   ultimoCodice,
   ultimoMessaggio,
 } from "./aiuto.ts";
+import { AGENZIA, CASA, CHIARA, ID_SARA, laNotte, LOCAZIONE, MARTA, preparaIlPratello, togliIlPratello } from "./pratello.ts";
 
 // Storia 1 del pezzo 4 in docs/storie-di-prova.md, «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo
 // mese». Nella sessione 4a il passo 5, con il lavoro notturno vero (npm run notte -- --prova --oggi 2027-02-01), e ciò che
 // viene prima: la casa con tutte le firme che si attiva solo quando Sara copia dal contratto i dati del canone che mancano.
-// Nella sessione 4b i passi 1–4 e 7: il collegamento «manca un passo», il benvenuto, la tessera e la ricerca di Sara. Gli
-// altri (3 per la casa che ancora non vede, 6 e 8) arrivano con la 4c. L'orologio è quello vero: l'attivazione è oggi, e la prova la sposta al
-// 25 gennaio 2027. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, di Marta
-// Ferri e Paolo Gentile, con l'incarico firmato da tutti e due, l'adesione di Via dei Tigli 14 e la locazione di Chiara
-// Monti dal 1° febbraio 2027 a 850 €, ancora senza gli oneri (60 €) e senza il giorno entro cui si paga.
-const AGENZIA = "00000000-0000-4000-8000-000000000001";
-const MARTA = "00000000-0000-4000-8000-000000000301";
-const PAOLO = "00000000-0000-4000-8000-000000000302";
-const ID_SARA = "00000000-0000-4000-8000-000000000307";
-const CASA = "00000000-0000-4000-8000-0000000004a1";
-const LOCAZIONE = "00000000-0000-4000-8000-0000000004b1";
-const CHIARA = "00000000-0000-4000-8000-0000000004c1";
-const INCARICO = "00000000-0000-4000-8000-0000000004d1";
+// Nella sessione 4b i passi 1–4 e 7: il collegamento «manca un passo», il benvenuto, la tessera e la ricerca di Sara; dalla
+// 4c il passo 3 con la riga della casa che ancora non vede. I passi 6 e 8 sono in pezzo-4-la-casa-a-inizio-mese.spec.ts.
+// L'orologio è quello vero: l'attivazione è oggi, e per il passo 5 la prova la sposta al 25 gennaio 2027. All'inizio c'è solo la casa di
+// e2e/pratello.ts.
 const LA_CASA = "Via del Pratello 12, int. 2";
 const CELLULARE = "347 555 0182";
 const IN_RUBRICA = "+393475550182";
-const NOTTE = fileURLToPath(new URL("../comandi/notte.ts", import.meta.url));
-
-// Quando comincia la prova: i mesi, i numeri e i giri nati dopo sono i suoi, anche quelli di Via dei Tigli 14.
-let inizio = "";
-
-async function togliIlPratello() {
-  await database(async (db) => {
-    await db.query("begin");
-    // I mesi e i numeri non si cancellano: solo qui, nel database di prova e in una transazione.
-    for (const tabella of ["riga_del_canone", "canone_del_mese", "numero_del_mese"]) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
-    const mesi = "select id from canone_del_mese where locazione_id = $1 or creato_il >= $2::timestamptz";
-    await db.query(`delete from riga_del_canone where canone_del_mese_id in (${mesi})`, [LOCAZIONE, inizio]);
-    await db.query(`delete from canone_del_mese where id in (${mesi})`, [LOCAZIONE, inizio]);
-    await db.query("delete from numero_del_mese where contato_il >= $1::timestamptz", [inizio]);
-    await db.query("delete from esito_del_compito where giro_id in (select id from giro_della_notte where iniziato_il >= $1::timestamptz)", [inizio]);
-    await db.query("delete from giro_della_notte where iniziato_il >= $1::timestamptz", [inizio]);
-    for (const tabella of ["riga_del_canone", "canone_del_mese", "numero_del_mese"]) await db.query(`alter table ${tabella} enable trigger ${tabella}_conservata`);
-    await db.query("commit");
-    await togliGliIncarichi(db, `select '${CASA}'::uuid`);
-    await db.query("begin");
-    await db.query("alter table fatto disable trigger quaderno_fisso");
-    await db.query("delete from fatto where casa_id = $1 or locazione_id = $2 or persona_id = $3", [CASA, LOCAZIONE, CHIARA]);
-    await togliAdesioniEInformative(db, `select '${CHIARA}'::uuid`, "select null::uuid where false");
-    await db.query("alter table fatto enable trigger quaderno_fisso");
-    await db.query("delete from creazione_di_account where persona_id = $1", [CHIARA]);
-    await db.query("delete from account where persona_id = $1", [CHIARA]);
-    await db.query("delete from sms_del_giorno; delete from limite_richieste");
-    await db.query("delete from inquilino where locazione_id = $1", [LOCAZIONE]);
-    await db.query("delete from locazione where id = $1", [LOCAZIONE]);
-    await db.query("delete from proprieta where casa_id = $1", [CASA]);
-    await db.query("delete from casa where id = $1", [CASA]);
-    await db.query("delete from persona where id = $1", [CHIARA]);
-    await db.query("commit");
-  });
-}
-
-async function preparaIlPratello() {
-  inizio = await database(async (db) => (await db.query<{ ora: string }>("select now()::text as ora")).rows[0]?.ora ?? "");
-  await togliIlPratello();
-  await database(async (db) => {
-    await db.query("begin");
-    await db.query("insert into casa (id, agenzia_id, via, civico, interno, comune) values ($1, $2, 'Via del Pratello', '12', '2', 'Bologna')", [CASA, AGENZIA]);
-    await db.query(
-      `insert into proprieta (casa_id, persona_id, agenzia_id, dal, regime_fiscale, creato_il)
-       values ($1, $3, $2, (now() at time zone 'Europe/Rome')::date, 'cedolare', now()),
-         ($1, $4, $2, (now() at time zone 'Europe/Rome')::date, 'ordinario', now() + interval '1 second')`,
-      [CASA, AGENZIA, MARTA, PAOLO],
-    );
-    await db.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti')", [CHIARA, AGENZIA]);
-    await db.query(
-      "insert into locazione (id, casa_id, agenzia_id, dal, tipo_di_contratto, canone) values ($1, $2, $3, '2027-02-01', '4+4', 85000)",
-      [LOCAZIONE, CASA, AGENZIA],
-    );
-    await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-01')", [LOCAZIONE, CHIARA, AGENZIA]);
-    await db.query(
-      `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, salvato_da_lavoro_id)
-       values ($1, $2, $3, 1, 10, false, true, 'agenzia', $4, $5)`,
-      [INCARICO, CASA, AGENZIA, MARTA, ID_SARA],
-    );
-    await db.query(
-      `insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
-       select $1, $2, p, p, (now() at time zone 'Europe/Rome')::date, 'banco', $4 from unnest($3::uuid[]) p`,
-      [INCARICO, AGENZIA, [MARTA, PAOLO], ID_SARA],
-    );
-    await db.query("commit");
-  });
-}
-
-const laNotte = (oggi: string) =>
-  execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", NOTTE, "--prova", "--oggi", oggi], { encoding: "utf8" });
 
 test.use({ baseURL: "http://localhost:3100" });
 
@@ -193,7 +111,6 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     // Venerdì 29 gennaio: l'adesione gratuita firmata, la forma al femminile. L'account lo crea Sara al banco, con il solo
     // cellulare: è lì che parte l'SMS «Adesione attiva».
     await database(async (db) => {
-      await db.query("update casa set attiva_dal = '2027-01-25' where id = $1", [CASA]);
       await db.query("update persona set forma = 'femminile' where id = $1", [CHIARA]);
       await db.query("insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ($1, $2, '2027-01-29', $3)", [CHIARA, AGENZIA, ID_SARA]);
       await db.query(
@@ -255,6 +172,10 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await schermata(telefono, "p4-s1-2-benvenuto");
     await telefono.getByRole("button", { name: "Entra nella tua casa" }).click();
     await expect(telefono).toHaveURL(/\/casa$/);
+    // 3. In cima, la casa che ancora non vede e il giorno; di quella casa nient'altro, nemmeno nel codice della pagina.
+    const daVedere = "Via del Pratello 12 la vedrai dal 1° febbraio 2027, il primo giorno del tuo affitto.";
+    await expect(telefono.getByText(daVedere, { exact: true })).toBeVisible();
+    expect((await telefono.content()).replaceAll(daVedere, "")).not.toMatch(new RegExp(`Pratello|int\\. 2|850|Marta|Paolo|Gentile|${CASA}|${LOCAZIONE}`));
     // Una volta sola: la riga della schermata Home. Porta alla guida nel profilo.
     const home = telefono.getByRole("link", { name: "Metti Connetto sulla schermata Home" });
     await expect(home).toBeVisible();
@@ -265,7 +186,15 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(telefono.getByRole("heading", { level: 2, name: "Connetto sulla schermata Home" })).toBeInViewport();
     await senzaErroriDiAccessibilita(telefono);
 
-    // 3. Le schede: la tessera, e «Ricevute» che dice da quando arriveranno.
+    // Con l'indirizzo della casa, «Casa non trovata».
+    expect((await telefono.goto(`/casa/${CASA}`))?.status()).toBe(404);
+    await expect(telefono.getByRole("heading", { level: 1, name: "Casa non trovata" })).toBeVisible();
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p4-s1-3-casa-non-trovata");
+    await telefono.getByRole("link", { name: "La tua casa" }).click();
+    await expect(telefono.getByText(daVedere, { exact: true })).toBeVisible();
+
+    // Le schede: la tessera, e «Ricevute» che dice da quando arriveranno.
     const schede = telefono.getByRole("navigation", { name: "Le tue pagine" });
     await expect(schede.getByRole("link")).toHaveText(["Casa", "Ricevute", "Tessera", "Documenti", "Profilo"]);
     await schede.getByRole("link", { name: "Tessera" }).click();

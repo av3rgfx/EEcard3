@@ -1,14 +1,15 @@
-import { account, casa, inquilino, locazione, persona, proprieta, rappresentante, societa } from "../src/db/schema.ts";
+import { account, casa, incarico, inquilino, locazione, persona, proprieta, rappresentante, societa } from "../src/db/schema.ts";
 import type { Database } from "../src/db.server.ts";
-import { ID_AGENZIA } from "./via-dei-tigli.ts";
+import { canoniDelMese } from "../src/notte/canoni.server.ts";
+import { ID_AGENZIA, idDi, OGGI } from "./via-dei-tigli.ts";
 
 // Le società delle prove del guardiano (pezzo 2-bis, sessione 2-bis c; docs/storie-di-prova.md, storia 2 del pezzo
 // 2-bis, e le prove automatiche normali): da caricare dopo Via dei Tigli 14, nella stessa agenzia, con il giorno delle
 // prove (OGGI, 15/12/2026). Solo dati inventati: le partite IVA hanno il codice d'ufficio «500», che non esiste.
 //
 // - Via dei Glicini 8, Bologna, attiva dal 1/6/2020, della **Glicini Immobiliare S.r.l.** dal 1/2/2026: la locazione in
-//   corso dal 1/4/2026 con Davide Russo; una locazione finita il 31/12/2025 con la società **Studio Verdi S.a.s.**
-//   inquilina.
+//   corso dal 1/4/2026 con Davide Russo, 800 € senza oneri entro il giorno 5, con bonifico sul conto di ƎE (sessione 4c,
+//   scelta dell'agente M del pezzo 4); una locazione finita il 31/12/2025 con la società **Studio Verdi S.a.s.** inquilina.
 // - La Glicini: Giulia Neri la rappresentava dal 1/3/2026 al 10/12/2026 (visura camerale); Andrea Conti la rappresenta
 //   dall'11/12/2026 (visura camerale). Andrea possiede anche, per conto suo, Via dei Glicini 10 (scelta L: più ruoli).
 // - Lo Studio Verdi, ex inquilino: Franco Gallo lo rappresentava fino al 31/5/2025, Elena Fabbri lo rappresenta dal
@@ -71,7 +72,7 @@ export async function caricaLeSocieta(db: Database) {
     ]);
     await tx.insert(locazione).values([
       { id: ID_LOCAZIONE_GLICINI_FINITA, casaId: ID_GLICINI_8, agenziaId, dal: "2021-01-01", al: "2025-12-31" },
-      { id: ID_LOCAZIONE_GLICINI, casaId: ID_GLICINI_8, agenziaId, dal: "2026-04-01" },
+      { id: ID_LOCAZIONE_GLICINI, casaId: ID_GLICINI_8, agenziaId, dal: "2026-04-01", canone: 80_000, oneri: 0, giornoDiScadenza: 5 },
     ]);
     await tx.insert(inquilino).values([
       { locazioneId: ID_LOCAZIONE_GLICINI_FINITA, societaId: ID_STUDIO_VERDI, agenziaId, dal: "2021-01-01", al: "2025-12-31" },
@@ -99,5 +100,18 @@ export async function caricaLeSocieta(db: Database) {
         documentoDel: "2025-06-03",
       },
     ]);
+    await tx.insert(incarico).values({
+      casaId: ID_GLICINI_8,
+      agenziaId,
+      versione: 1,
+      termineGiorni: 10,
+      parziali: false,
+      compensoTrattenuto: true,
+      dovePaga: "bonifico-ee",
+      indicataSocietaId: ID_GLICINI,
+      salvatoDaLavoroId: idDi("operatore"),
+    });
+    // I canoni da aprile a dicembre 2026, dal compito vero del lavoro notturno, come per Via dei Tigli 14.
+    await canoniDelMese.fai(tx, OGGI);
   });
 }

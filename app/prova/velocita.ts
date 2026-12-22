@@ -15,6 +15,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «nonTrovata»: l'indirizzo è quello di una pagina che non c'è («/lavoro/*», sessione 2c): risponde 404, non 200, e si
 // misura con «/lavoro/non-esiste».
 // «daVedere»: il benvenuto (sessione 4b), che si apre una volta sola: prima di ogni giro torna da vedere, fuori dal conto.
+// «statoDaVedere»: la prima apertura del mese (sessione 4c), che scrive la riga delle misure: prima di ogni giro si
+// toglie, fuori dal conto.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -24,6 +26,7 @@ export type Tetto = {
   invio?: boolean;
   nonTrovata?: boolean;
   daVedere?: boolean;
+  statoDaVedere?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
@@ -118,6 +121,7 @@ const percorsi = (voci: RouteConfigEntry[], sopra = ""): string[] =>
   });
 
 // Ogni pagina nasce con il suo tetto: una pagina senza tetto fa diventare rosso il controllo. Una pagina di ricerca si
-// misura con una ricerca vera, scritta dopo «?» nel suo tetto e mandata con l'invio («/lavoro/cerca?q=Colombo»).
-const coperte = new Set(Object.keys(TETTI).map((percorso) => percorso.split("?")[0]));
+// misura con una ricerca vera, scritta dopo «?» nel suo tetto e mandata con l'invio («/lavoro/cerca?q=Colombo»). Un «?» in
+// fondo, invece, è della pagina: «/cosa-vedi/:casa?» si apre anche senza la casa.
+const coperte = new Set(Object.keys(TETTI).map((percorso) => percorso.replace(/\?.+$/, "")));
 export const pagineSenzaTetto = (pagine: RouteConfigEntry[]) => percorsi(pagine).filter((p) => !coperte.has(p));

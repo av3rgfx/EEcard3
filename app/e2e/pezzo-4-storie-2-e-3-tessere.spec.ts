@@ -13,8 +13,8 @@ import {
 } from "./aiuto.ts";
 
 // Il pezzo 4 in docs/storie-di-prova.md, sessione 4b: la storia 2, passo 5 (Paolo entra per la prima volta), e la storia 3,
-// passi 1 e 6 (Andrea entra per la Glicini, e Sara trova la società dal codice della tessera). Gli altri passi arrivano con
-// la 4c e la 4d. L'orologio è quello vero: Andrea rappresenta la Glicini da sei giorni invece che dal 15 gennaio 2027, e
+// passi 1 e 6 (Andrea entra per la Glicini, e Sara trova la società dal codice della tessera). Gli altri passi: quelli
+// della casa in pezzo-4-la-casa-a-inizio-mese.spec.ts, quelli del profilo con la 4d. L'orologio è quello vero: Andrea rappresenta la Glicini da sei giorni invece che dal 15 gennaio 2027, e
 // firma l'adesione oggi invece che il 22; Giulia l'ha rappresentata fino al giorno prima. Paolo ha l'adesione di Via dei
 // Tigli 14 (1° marzo 2016), non quella di ottobre 2026 della storia.
 const PAOLO = "paolo.gentile@esempio.it";
@@ -68,8 +68,7 @@ test.describe("Pezzo 4, storia 2, passo 5. Paolo entra per la prima volta", () =
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Vai al contenuto" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Cosa vedi in Connetto" })).toBeFocused();
+    await expect(page.getByRole("main")).toBeFocused();
     await barra.getByRole("link", { name: /^La tua tessera, / }).press("Enter");
     await expect(page.getByRole("heading", { level: 1, name: "La tua tessera" })).toBeVisible();
   });

@@ -175,6 +175,8 @@ function inParole(v: { voce: Voce; come?: string }, nome: string): string {
       return come === "le sue ricevute" ? "le sue ricevute" : come === "sì" ? "i canoni, con stati e ricevute" : "i suoi canoni, con stati e ricevute";
     case "consegna":
       return "le consegne e i riepiloghi";
+    case "chi-fa-cosa":
+      return "chi fa cosa nella casa";
     case "scadenze":
       return come === "sì" ? "le scadenze della locazione" : `le scadenze che riguardano ${nome}`;
     case "contestazioni":
