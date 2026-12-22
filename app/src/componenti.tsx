@@ -27,8 +27,8 @@ export function Riquadro({ id, testo, annuncio = "alert" }: { id: string; testo:
 // Dopo un invio con un errore il fuoco va al primo riquadro dell'errore o al primo campo segnato del modulo, nell'ordine
 // della pagina: il riepilogo in cima a un modulo con più dati, il campo in un modulo con un campo solo (fine del pezzo 3:
 // il pulsante spento durante l'invio perdeva il fuoco, e con la tastiera si ripartiva dalla cima della pagina).
-export function useFuocoSullErrore(risposta: unknown) {
-  const modulo = useRef<HTMLFormElement>(null);
+export function useFuocoSullErrore<Elemento extends HTMLElement = HTMLFormElement>(risposta: unknown) {
+  const modulo = useRef<Elemento>(null);
   useEffect(() => {
     if (risposta) modulo.current?.querySelector<HTMLElement>("[data-fuoco-errore], input[aria-invalid='true']")?.focus();
   }, [risposta]);
@@ -53,9 +53,10 @@ export function CampiDaCorreggere({ quanti, risposta }: { quanti: number; rispos
 // I pulsanti dei fogli (DESIGN.md, «Componenti e token», «Pulsanti nei fogli»): sul telefono uno sotto l'altro, a tutta
 // larghezza e alti 52 px, il principale sopra; sul computer affiancati, larghi e alti uguali (48 px), il principale a
 // sinistra (decisione dell'utente del 13/12/2026): l'ordine della pagina è quello degli occhi, di Tab e dello screen reader.
-const nelFoglio = "min-h-13 w-full whitespace-nowrap rounded-full px-5 py-3 text-base font-forte laterale:min-h-12 laterale:flex-1";
+// Sul telefono, dove è largo quanto il foglio, il testo ingrandito va a capo invece di uscire dal pulsante.
+const nelFoglio = "min-h-13 w-full rounded-full px-5 py-3 text-center text-base font-forte laterale:min-h-12 laterale:flex-1 laterale:whitespace-nowrap";
 export const principaleNelFoglio = `${nelFoglio} bg-principale text-su-principale transition-transform duration-(--durata-pressione) active:scale-97 disabled:opacity-60 motion-reduce:active:scale-100`;
-export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-center text-testo`;
+export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-testo`;
 // Il pulsante spento «con il perché» (DESIGN.md, «Interazioni e stati (percorso 1)»): leggibile, raggiungibile con Tab,
 // la pressione non lo abbassa.
 export const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-secondario text-testo-secondario`;
@@ -104,8 +105,18 @@ export function AnnullaNelFoglio({ testo = "Annulla" }: { testo?: string }) {
   );
 }
 
+// L'attesa: un cerchio che gira, fermo con il movimento ridotto (DESIGN.md, «Attesa dopo la pressione»).
+export function Rotella({ className }: { className: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 shrink-0 fill-none stroke-current stroke-[2.6] motion-safe:animate-spin ${className}`}>
+      <circle cx="12" cy="12" r="9" className="opacity-25" />
+      <path d="M21 12a9 9 0 0 0-9-9" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 // Il pulsante che resta spento finché manca qualcosa, con il motivo sotto: se lo si tocca, il motivo si rilegge.
-// Durante l'invio è spento davvero: un secondo tocco non conta.
+// Durante l'invio è spento davvero: un secondo tocco non conta; dopo 300 ms compare l'attesa, senza cambiare larghezza.
 export function PulsanteConPerche({
   testo,
   perche,
@@ -132,7 +143,12 @@ export function PulsanteConPerche({
         }}
         className={perche ? spentoNelFoglio : principaleNelFoglio}
       >
-        {testo}
+        <span className="relative">
+          {testo}
+          {occupato && (
+            <Rotella className="absolute top-1/2 left-full ml-2 -translate-y-1/2 opacity-100 transition-opacity duration-0 delay-(--durata-prima-dell-attesa) starting:opacity-0" />
+          )}
+        </span>
       </button>
       {perche && (
         <p id={id} key={annuncio} role={annuncio > 0 ? "status" : undefined} className="text-secondario text-testo-secondario">

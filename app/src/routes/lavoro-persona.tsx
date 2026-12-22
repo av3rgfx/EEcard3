@@ -35,6 +35,7 @@ import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts"
 import {
   DaChiudere,
   DaChiudereDaInquilino,
+  RegistraLIncasso,
   type CampiDellaFirma,
   type CasaAlBanco,
   type CasaDellInquilinoAlBanco,
@@ -275,6 +276,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       adesioneDaInquilino: scheda.adesioneDaInquilino,
     } satisfies PersonaAlBanco,
     perLInquilino,
+    perIncassare: scheda.perIncassare,
     puoAvereAccount: scheda.puoAvereAccount,
     // Il codice di «Crea l'account» in attesa, come i cambi: chi torna sulla pagina riprende da lì.
     creazione: scheda.creazione ? { partito: oraDi(scheda.creazione.partitoIl), scade: oraDi(scheda.creazione.scadeIl) } : null,
@@ -590,6 +592,8 @@ export default function Persona() {
   const qui = `/lavoro/persone/${pagina.id}`;
   const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
   const { stato } = pagina;
+  // Un solo pulsante arancione: il primo mese da incassare, se c'è.
+  const daIncassare = pagina.perIncassare.find((c) => c.mese);
 
   // Il foglio si chiude con «Annulla» o con Esc: la pagina torna senza, e il fuoco torna sul collegamento che l'ha
   // aperto (chi usa la tastiera riparte da lì, non dall'inizio della pagina). Il cambio aperto da «Riaprire» riporta
@@ -653,6 +657,9 @@ export default function Persona() {
       )}
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
 
+      {pagina.perIncassare.map((c) => (
+        <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} oggi={pagina.oggi} principale={c === daIncassare} />
+      ))}
       {pagina.daChiudere.map((c) => (
         <DaChiudere
           key={`${c.casaId}-${c.perLaSocieta?.societaId ?? ""}`}
@@ -671,6 +678,7 @@ export default function Persona() {
           oggi={pagina.oggi}
           risposta={risposta?.incarico ?? null}
           occupato={occupato}
+          principale={!daIncassare}
         />
       ))}
 

@@ -53,12 +53,12 @@ export async function correggiIlCanone(
         returning id, locazione_id)
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, versione_del_canone_id)
       select 'canone', 'canone-corretto', 'banco', ${operatore.accountDiLavoroId}, locazione_id, id from nuova`);
-    // Tutti i mesi aperti. Con le parti dell'incasso (sessione 5b) qui restano fuori quelli già pagati, e il trigger
-    // mese_corretto_valido li rifiuta comunque.
+    // I mesi aperti che si correggono: uno già pagato resta com'era (sessione 5b), e il trigger mese_corretto_valido lo
+    // rifiuta comunque.
     await tx.execute(sql`
       insert into mese_corretto (canone_del_mese_id, versione_id)
       select k.id, v.id from canone_del_mese k join versione_del_canone v on v.locazione_id = k.locazione_id and v.versione = ${ora.versione + 1}
-      where k.locazione_id = ${ora.id}`);
+      where k.locazione_id = ${ora.id} and mese_si_corregge(k.id, ${nuovo.canone + nuovo.oneri})`);
     return { esito: "corretta" } as const;
   });
 }

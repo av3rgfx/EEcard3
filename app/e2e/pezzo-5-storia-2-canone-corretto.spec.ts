@@ -13,10 +13,11 @@ import {
   TELEFONO,
 } from "./aiuto.ts";
 import { alleOre, ilMese, meseEAnno, OGGI, piuGiorni, PRIMO } from "./giorni.ts";
+import { togliElena, preparaElena, ELENA, ultimaRicevuta } from "./incassi.ts";
 import { AGENZIA, CASA, CHIARA, ID_SARA, laNotte, LOCAZIONE, preparaIlPratello, togliIlPratello } from "./pratello.ts";
 
 // Storia 2 del pezzo 5 in docs/storie-di-prova.md, «Il canone di Chiara scritto male, e la rete che cade»: nella sessione
-// 5a i passi 2 e 3, e del passo 1 la cifra sbagliata che Chiara legge; l'incasso (passi 1 e 4–6) arriva con la 5b. L'app è
+// 5a i passi 2 e 3; nella 5b l'incasso, passi 1 e 4–6, con la rete che cade e Elena Riva all'altro computer. L'app è
 // accesa con l'orologio di mercoledì 3 febbraio 2027, qui il 3 del mese prossimo (e2e/giorni.ts); febbraio l'ha aperto il
 // lavoro notturno vero.
 const IL_TRE = piuGiorni(PRIMO, 2);
@@ -59,6 +60,7 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
         [CHIARA, AGENZIA, ID_SARA, OGGI],
       );
     });
+    await preparaElena();
     await benvenutoVisto([MARTA], true);
     laNotte(PRIMO);
     spegni = await accendiAllOra(alleOre(IL_TRE, "09:30"), 3103);
@@ -66,9 +68,19 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
   test.afterAll(async () => {
     await spegni();
     await togliIlPratello();
+    await togliElena();
   });
 
-  test("1. Chiara legge 910,00 €, la cifra sbagliata", async ({ browser }) => {
+  test("1. Al banco Connetto chiede 910,00 €, la cifra sbagliata; la legge anche Chiara", async ({ page, context, browser }) => {
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/persone/${CHIARA}`);
+    const carta = page.getByRole("region", { name: /^Via del Pratello 12, int. 2/ });
+    await expect(carta).toContainText(`910,00 €${meseConAnno(PRIMO)}, entro il 5`);
+    await guarda(page, "p5-s2-1-al-banco");
+    await page.setViewportSize(COMPUTER);
+    await carta.getByRole("link", { name: "Registra l'incasso" }).click();
+    await expect(page.getByLabel("Quanto ricevi in contanti")).toHaveValue("910,00");
+
     const chiara = await cliente(browser, CELLULARE, IN_RUBRICA);
     await expect(chiara.getByText("910,00 €", { exact: true })).toBeVisible();
     await expect(chiara.getByText(/^Corretto da/)).toHaveCount(0);
@@ -197,6 +209,141 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
     await expect(foglioDi(altra).getByLabel("Si paga entro il giorno")).toHaveValue("10");
     await guarda(altra, "p5-s2-secondo");
     expect(await database(async (db) => (await db.query("select 1 from versione_del_canone where locazione_id = $1", [LOCAZIONE])).rowCount)).toBe(2);
+  });
+
+  // La rete del banco: «cade» finché non torna. L'invio in corso arriva al server o no, ma la sua risposta si perde.
+  const laRete = async (pagina: Page) => {
+    const rete = { ceLa: true, linvioArriva: true, invii: 0 };
+    await pagina.route("**/incasso*", async (route) => {
+      if (route.request().method() === "POST") {
+        rete.invii += 1;
+        if (!rete.ceLa && rete.linvioArriva) await route.fetch();
+      }
+      await (rete.ceLa ? route.continue() : route.abort("internetdisconnected"));
+    });
+    return rete;
+  };
+  const quantiIncassi = () =>
+    database(async (db) => (await db.query<{ importo: number }>("select importo from incasso where locazione_id = $1 order by registrato_il", [LOCAZIONE])).rows.map((r) => r.importo));
+  const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra l'incasso" });
+  const ANNO = PRIMO.slice(0, 4);
+  let modulo = "";
+
+  test("4–6. Sara preme due volte e cade la rete: un incasso solo. Elena, all'altro computer, legge chi l'ha già registrato", async ({ page, context, browser }) => {
+    await ultimaRicevuta(ANNO, 1);
+    await saraEntra(page, context);
+    const altroComputer = await browser.newContext({ baseURL: APP, viewport: COMPUTER });
+    const elena = await altroComputer.newPage();
+    await saraEntra(elena, altroComputer, ELENA);
+    for (const pagina of [page, elena]) {
+      await pagina.goto(`/lavoro/persone/${CHIARA}`);
+      await pagina.getByRole("link", { name: "Registra l'incasso" }).click();
+      await expect(pagina.getByRole("checkbox", { name: new RegExp(`^${meseConAnno(PRIMO)}`) })).toBeChecked();
+      await expect(pagina.getByLabel("Quanto ricevi in contanti")).toHaveValue("940,00");
+    }
+    await guarda(page, "p5-s2-4-modulo");
+    await page.setViewportSize(COMPUTER);
+
+    const rete = await laRete(page);
+    rete.ceLa = false;
+    modulo = page.url();
+    await registra(page).dblclick();
+    const controllo = page.getByRole("status").filter({ hasText: "Controllo se l'incasso è registrato…" });
+    await expect(controllo).toBeFocused();
+    await expect(registra(page)).toHaveCount(0);
+    await guarda(page, "p5-s2-4-controllo");
+    await page.setViewportSize(COMPUTER);
+    rete.ceLa = true;
+    const titolo = page.getByRole("heading", { level: 1, name: `Incasso registrato · ricevuta n. 2/${ANNO}` });
+    await expect(titolo).toBeFocused();
+    expect(rete.invii).toBe(1);
+    expect(page.url()).toBe(modulo);
+    await expect(page.getByText("940,00 €", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Registrato da Sara Bianchi alle 9:\d\d\.$/)).toBeVisible();
+    await expect(page.getByText(/stampa|PDF/i)).toHaveCount(0);
+    await guarda(page, "p5-s2-4-registrato");
+
+    // 5. Elena aveva già la pagina aperta.
+    await registra(elena).click();
+    const avviso = elena.getByRole("alert");
+    await expect(avviso).toContainText(new RegExp(`^${MESE} è già pagato: l'ha registrato Sara Bianchi alle 9:\\d\\d, ricevuta n\\.\\s2/${ANNO}\\.`));
+    await expect(avviso).toBeFocused();
+    await guarda(elena, "p5-s2-5-gia-pagato");
+    await elena.setViewportSize(COMPUTER);
+    await avviso.getByRole("link", { name: /^Apri l'incasso/ }).click();
+    await expect(elena.getByRole("heading", { level: 1, name: `Incasso registrato · ricevuta n. 2/${ANNO}` })).toBeFocused();
+    await altroComputer.close();
+
+    // 6. Un incasso solo, anche ricaricando e tornando indietro.
+    await page.setViewportSize(COMPUTER);
+    await page.reload();
+    await expect(titolo).toBeVisible();
+    await page.getByRole("link", { name: "Torna alla persona" }).click();
+    await expect(page.getByText("Nessun mese da pagare")).toBeVisible();
+    await guarda(page, "p5-s2-6-tutto-pagato");
+    await page.goBack();
+    await expect(titolo).toBeVisible();
+    // «Registrato oggi» della coda conta con l'orologio del database, che qui non è quello della storia: tests/incasso.test.ts.
+    expect(await quantiIncassi()).toEqual([94000]);
+  });
+
+  test("la rete cade prima che l'invio arrivi: «Non è registrato: riprova», con lo stesso numero di modulo", async ({ page, context }) => {
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/persone/${CHIARA}`);
+    await page.getByRole("link", { name: "Incassa in anticipo" }).click();
+    // Il mese che viene non è già spuntato: il pulsante dice perché è spento, anche da tastiera.
+    const mese = page.getByRole("checkbox", { name: new RegExp(`^${meseConAnno(DOPO)}`) });
+    await expect(mese).not.toBeChecked();
+    await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(registra(page)).toHaveAccessibleDescription("Spunta il mese che paga.");
+    await guarda(page, "p5-s2-anticipo");
+    await page.setViewportSize(COMPUTER);
+    await registra(page).press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: "Spunta il mese che paga." })).toBeVisible();
+    await mese.press("Space");
+    await expect(page.getByLabel("Quanto ricevi in contanti")).toHaveValue("940,00");
+    // Stessa casa, stesso giorno, stessa cifra: un avviso, e si può registrare.
+    await expect(page.getByRole("status").filter({ hasText: `Oggi per questa casa c'è già un incasso di 940,00 €, ricevuta n. 2/${ANNO}.` })).toBeVisible();
+    await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
+    await guarda(page, "p5-s2-uguale");
+    await page.setViewportSize(COMPUTER);
+
+    const rete = await laRete(page);
+    rete.ceLa = false;
+    rete.linvioArriva = false;
+    const prima = page.url();
+    await registra(page).press("Enter");
+    await expect(page.getByText("Controllo se l'incasso è registrato…")).toBeVisible();
+    rete.ceLa = true;
+    const avviso = page.getByRole("alert");
+    await expect(avviso).toHaveText("Non è registrato: riprova. La rete si è interrotta prima che arrivasse.");
+    await expect(avviso).toBeFocused();
+    expect(await quantiIncassi()).toEqual([94000]);
+    await guarda(page, "p5-s2-riprova");
+    // Cade una seconda volta: si controlla di nuovo.
+    rete.ceLa = false;
+    await page.getByRole("button", { name: "Riprova" }).click();
+    await expect(page.getByText("Controllo se l'incasso è registrato…")).toBeVisible();
+    rete.ceLa = true;
+    await expect(avviso).toBeFocused();
+    expect(await quantiIncassi()).toEqual([94000]);
+    await page.getByRole("button", { name: "Riprova" }).click();
+    // Il numero 3: quello che non è arrivato non ne ha usato uno.
+    await expect(page.getByRole("heading", { level: 1, name: `Incasso registrato · ricevuta n. 3/${ANNO}` })).toBeFocused();
+    expect(page.url()).toBe(prima);
+    expect(await quantiIncassi()).toEqual([94000, 94000]);
+  });
+
+  test("con due mesi già pagati, «Correggi il canone» dice che restano com'erano", async ({ page, context }) => {
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/case/${CASA}?foglio=canone`);
+    const foglio = foglioDi(page);
+    await foglio.getByLabel("Canone", { exact: true }).fill("890");
+    const cambia = foglio.getByRole("region", { name: "Che cosa cambia" }).getByRole("listitem");
+    await expect(cambia.first()).toHaveText(new RegExp(`^${MESE} e ${ilMese(DOPO).toLowerCase()} ${DOPO.slice(0, 4)}: già pagati, restano di 940,00 € al mese $`));
+    await expect(cambia.nth(1)).toHaveText("I mesi dopo: 950,00 € entro il 10");
+    await expect(foglio.getByText(/^I clienti leggono/)).toHaveCount(0);
+    await guarda(page, "p5-s2-mesi-pagati");
   });
 
   test("il mese dopo si apre con la cifra e il giorno giusti", async () => {

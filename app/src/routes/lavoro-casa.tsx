@@ -53,7 +53,7 @@ import {
 } from "../lavoro/correzione.ts";
 import { correggiIlCanone } from "../lavoro/correzione.server.ts";
 import { Icona } from "../icone.tsx";
-import { euro } from "../lavoro/importi.ts";
+import { euro, importoScritto } from "../lavoro/importi.ts";
 import {
   adesioneDellaProprieta,
   DATI_DEL_CANONE,
@@ -301,7 +301,6 @@ function comeSiCambia(scheda: SchedaDellaCasa) {
   const assicurazione = senzaAssicurazione(scheda) ? " Si aggiunge il rimborso dell'assicurazione, se il contratto lo prevede." : "";
   return `Casa attiva.${assicurazione} ${ilResto}`;
 }
-const importoScritto = (centesimi: number | null) => (centesimi === null ? "" : euro(centesimi).replace(" €", ""));
 
 function DaInserire() {
   return <span className="font-forte text-ambra">da inserire</span>;

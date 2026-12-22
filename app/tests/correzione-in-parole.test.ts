@@ -15,7 +15,7 @@ import {
 // ciò che leggono i clienti, l'anteprima prima di salvare e lo storico. Solo dati inventati.
 
 const ADESSO = { canone: 85000, oneri: 6000, giornoDiScadenza: 5 };
-const mese = (quale: string, giorno = "05", canone = 85000, oneri = 6000): MeseAperto => ({ mese: `${quale}-01`, scadenza: `${quale}-${giorno}`, canone, oneri });
+const mese = (quale: string, giorno = "05", canone = 85000, oneri = 6000, pagato = 0): MeseAperto => ({ mese: `${quale}-01`, scadenza: `${quale}-${giorno}`, canone, oneri, pagato });
 
 describe("ciò che leggono i clienti", () => {
   const febbraio = mese("2027-02");
@@ -47,6 +47,30 @@ describe("che cosa cambia, prima di salvare", () => {
       { quando: "Febbraio 2027", importo: "da 910,00 € a 940,00 €", entro: null },
       { quando: "I mesi dopo", importo: "940,00 €", entro: "entro il 5" },
     ]);
+  });
+
+  test("un mese già pagato resta com'era, e lo dice; più mesi pagati uguali stanno in una riga (sessione 5b)", () => {
+    const pagato = (quale: string) => mese(quale, "05", 85000, 6000, 91000);
+    expect(cambia([pagato("2027-02"), mese("2027-03")], { canone: 88000 }, { oggi: "2027-03-03" })).toEqual([
+      { quando: "Febbraio 2027", importo: "già pagato, resta di 910,00 €", entro: null },
+      { quando: "Marzo 2027", importo: "da 910,00 € a 940,00 €", entro: null },
+      { quando: "I mesi dopo", importo: "940,00 €", entro: "entro il 5" },
+    ]);
+    // Anche se cambia solo il giorno.
+    expect(cambia([pagato("2027-02"), pagato("2027-03")], { giornoDiScadenza: 10 }, { oggi: "2027-03-03" })[0]).toEqual({
+      quando: "Febbraio e marzo 2027",
+      importo: "già pagati, restano di 910,00 € al mese",
+      entro: null,
+    });
+    expect(fraseNelMese([pagato("2027-02")], { ...ADESSO, canone: 88000 }, "2027-02-03")).toBeNull();
+  });
+
+  test("un mese pagato in parte si corregge, salvo che la cifra giusta sia più bassa di quanto è già arrivato (sessione 5b)", () => {
+    const acconto = mese("2027-02", "05", 85000, 6000, 50000);
+    expect(cambia([acconto], { canone: 88000 })[0]).toEqual({ quando: "Febbraio 2027", importo: "da 910,00 € a 940,00 €, di cui 500,00 € già arrivati", entro: null });
+    expect(cambia([acconto], { canone: 42000 })[0]).toEqual({ quando: "Febbraio 2027", importo: "resta di 910,00 €, perché sono già arrivati 500,00 €", entro: null });
+    expect(fraseNelMese([acconto], { ...ADESSO, canone: 88000 }, "2027-02-03")).toBe("Corretto da ƎE il 3 febbraio: prima era 910,00 €.");
+    expect(fraseNelMese([acconto], { ...ADESSO, canone: 42000 }, "2027-02-03")).toBeNull();
   });
 
   test("solo il giorno, o solo come si divide; un mese che resta uguale lo dice", () => {

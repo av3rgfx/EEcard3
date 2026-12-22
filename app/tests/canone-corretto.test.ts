@@ -87,7 +87,7 @@ type Partenza = { attivaDal?: string | null; oneri?: number | null; dal?: string
 const testo = (valore: string | null) => (valore ? `'${valore}'` : "null");
 const daCapo = ({ attivaDal = "2027-01-25", oneri = 6000, dal = "2027-02-01", al = null, giorno = 5 }: Partenza = {}) =>
   prova.pool.query(
-    `truncate fatto, mese_corretto, versione_del_canone, riga_del_canone, canone_del_mese;
+    `truncate fatto, mese_corretto, versione_del_canone, riga_del_canone, canone_del_mese cascade;
      delete from locazione where casa_id = '${CASA}';
      delete from proprieta where casa_id = '${CASA}';
      delete from casa where id = '${CASA}';

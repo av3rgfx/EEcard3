@@ -211,7 +211,7 @@ describe("«Ricevute» dice da quando si riempie", () => {
   test("con il giorno corretto (sessione 5a) segue quello giusto, e un mese già aperto resta il primo", async () => {
     // Attivata il 20 novembre, senza mesi aperti (quelli della casa di prova partono dal 2024): entro il 5 era già passato,
     // entro il 25 no.
-    await prova.pool.query("truncate mese_corretto, riga_del_canone, canone_del_mese");
+    await prova.pool.query("truncate mese_corretto, riga_del_canone, canone_del_mese cascade");
     await prova.pool.query("update casa set attiva_dal = '2026-11-20' where id = (select casa_id from proprieta where persona_id = $1)", [ID_MARTA]);
     const luca = await dispositivo("luca.benassi@esempio.it");
     expect((await luca("/ricevute")).dati.daQuando).toBe("dicembre 2026");
@@ -228,7 +228,7 @@ describe("«Ricevute» dice da quando si riempie", () => {
     await prova.db.transaction((tx) => canoniDelMese.fai(tx, "2026-12-15"));
     expect(await correggi("5", "2")).toEqual({ esito: "corretta" });
     expect((await luca("/ricevute")).dati.daQuando).toBe("novembre 2026");
-    await prova.pool.query("truncate fatto, mese_corretto, versione_del_canone, riga_del_canone, canone_del_mese");
+    await prova.pool.query("truncate fatto, mese_corretto, versione_del_canone, riga_del_canone, canone_del_mese cascade");
   });
 
   test("chi entrerà più avanti in un affitto già in corso non legge da quando la casa è in Connetto (§10.7)", async () => {
