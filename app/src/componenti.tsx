@@ -3,10 +3,14 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState 
 // Pezzi comuni delle pagine d'accesso (DESIGN.md, «Componenti e token»): pulsanti, campo di testo e il riquadro
 // ambra dell'errore al suo posto.
 export const pulsantePrincipale =
-  "min-h-11 w-full rounded-interno bg-principale px-5 py-3 text-base font-forte text-su-principale transition-transform duration-(--durata-pressione) active:scale-97 disabled:opacity-60 motion-reduce:active:scale-100";
+  "min-h-12 w-full rounded-full bg-principale px-5 py-3 text-base font-forte text-su-principale transition-transform duration-(--durata-pressione) active:scale-97 disabled:opacity-60 motion-reduce:active:scale-100";
 export const pulsanteSecondario =
-  "min-h-11 w-full rounded-interno bg-pulsante-secondario px-5 py-3 text-center text-base font-forte text-testo";
-export const pulsanteTesto = "min-h-11 rounded-interno px-1 text-base font-forte text-rame underline underline-offset-4";
+  "min-h-12 w-full rounded-full bg-pulsante-secondario px-5 py-3 text-center text-base font-forte text-testo";
+// Un'azione secondaria appoggiata sul fondo della pagina: col contorno si vede sul grigio del telefono e sul bianco del
+// computer (il grigio di «pulsanteSecondario» lì sparirebbe).
+export const pulsanteSulFondo =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-contorno bg-carta px-5 py-2 text-center text-base font-forte text-testo hover:bg-tenue";
+export const pulsanteTesto = "min-h-11 rounded-full px-1 text-base font-forte text-rame underline underline-offset-4";
 export const campoDiTesto =
   "min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base text-testo aria-invalid:border-ambra";
 
@@ -49,7 +53,7 @@ export function CampiDaCorreggere({ quanti, risposta }: { quanti: number; rispos
 // I pulsanti dei fogli (DESIGN.md, «Componenti e token», «Pulsanti nei fogli»): sul telefono uno sotto l'altro, a tutta
 // larghezza e alti 52 px, il principale sopra; sul computer affiancati, larghi e alti uguali (48 px), il principale a
 // sinistra (decisione dell'utente del 13/12/2026): l'ordine della pagina è quello degli occhi, di Tab e dello screen reader.
-const nelFoglio = "min-h-13 w-full whitespace-nowrap rounded-interno px-5 py-3 text-base font-forte laterale:min-h-12 laterale:flex-1";
+const nelFoglio = "min-h-13 w-full whitespace-nowrap rounded-full px-5 py-3 text-base font-forte laterale:min-h-12 laterale:flex-1";
 export const principaleNelFoglio = `${nelFoglio} bg-principale text-su-principale transition-transform duration-(--durata-pressione) active:scale-97 disabled:opacity-60 motion-reduce:active:scale-100`;
 export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-center text-testo`;
 // Il pulsante spento «con il perché» (DESIGN.md, «Interazioni e stati (percorso 1)»): leggibile, raggiungibile con Tab,

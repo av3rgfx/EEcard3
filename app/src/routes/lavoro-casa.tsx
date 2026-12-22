@@ -276,12 +276,38 @@ function Dato({ etichetta, children }: { etichetta: string; children: ReactNode 
 
 function Gruppo({ titolo, children }: { titolo: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-occhiello uppercase tracking-wide text-testo-secondario">{titolo}</h3>
+    <div className="flex min-w-0 flex-col gap-1">
+      <h3 className="border-b border-linea pb-2 text-occhiello uppercase tracking-wide text-testo-secondario">{titolo}</h3>
       <dl className="flex flex-col">{children}</dl>
     </div>
   );
 }
+
+// Una delle cose che servono per attivare la casa: fatta o no (icona e parole), e accanto il suo passo.
+function Passo({ titolo, fatto = false, testo, children }: { titolo: string; fatto?: boolean; testo: string; children?: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-linea-leggera py-4 last:border-b-0">
+      <span className="flex min-w-0 flex-[1_1_15rem] gap-3">
+        <span className={`grid size-7 shrink-0 place-items-center rounded-full ${fatto ? "bg-verde-fondo text-verde" : "bg-ambra-fondo text-ambra"}`}>
+          <Icona nome={fatto ? "spunta" : "orologio"} spessa className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-base font-forte">{titolo}</span>
+          <span className="text-secondario text-testo-secondario wrap-anywhere">{testo}</span>
+        </span>
+      </span>
+      {children}
+    </li>
+  );
+}
+
+const pillola = "flex min-h-12 items-center justify-center rounded-full px-5 py-2 text-center text-base font-forte wrap-anywhere";
+const ASPETTO = {
+  principale: `${pillola} bg-principale text-su-principale`,
+  secondario: `${pillola} bg-pulsante-secondario text-testo`,
+  // Un'aggiunta possibile, non il passo da fare: più leggera, in fondo al suo elenco.
+  leggero: "-ml-1 inline-flex min-h-11 items-center gap-2 self-start rounded-full px-1 text-base font-forte text-rame underline-offset-4 hover:underline",
+} as const;
 
 export default function Casa() {
   const pagina = useLoaderData<typeof loader>();
@@ -318,132 +344,139 @@ export default function Casa() {
     daRiprendere.current = null;
   }, [pagina.foglio]);
 
-  const apri = (foglio: NomeDelFoglio, testo: string, dato?: DatoDelCanone, principale = false) => (
-    <Link
-      to={`${qui}?foglio=${dato ? alCampo(dato) : foglio}`}
-      preventScrollReset
-      data-apre={dato ? "dati" : foglio}
-      className={`flex min-h-11 items-center justify-center rounded-interno px-5 text-base font-forte ${
-        principale ? "bg-principale text-su-principale" : "bg-pulsante-secondario text-testo"
-      }`}
-    >
+  const apri = (foglio: NomeDelFoglio, testo: string, aspetto: keyof typeof ASPETTO, dato?: DatoDelCanone) => (
+    <Link to={`${qui}?foglio=${dato ? alCampo(dato) : foglio}`} preventScrollReset data-apre={dato ? "dati" : foglio} className={ASPETTO[aspetto]}>
+      {aspetto === "leggero" && <Icona nome="piu" spessa className="size-4" />}
       {testo}
     </Link>
   );
 
+  // Un «Apri «Al banco» di …» per ciascuno che deve ancora firmare (DESIGN.md, «Al banco», 21/12/2026); per una società
+  // quello del suo rappresentante di oggi. Con l'incarico firmato da tutti, quello del primo, per l'adesione. Sta nella riga
+  // della cosa che risolve.
+  const alBanco = (
+    <div className="flex min-w-0 flex-[1_1_15rem] flex-col gap-2 laterale:max-w-sm laterale:flex-[0_1_auto]">
+      {(incaricoFirmato ? firmatari.slice(0, 1) : daFirmare).map((f, n) => {
+        const classi = ASPETTO[n === 0 ? "principale" : "secondario"];
+        if (f.tipo === "persona")
+          return (
+            <Link key={f.personaId} to={`/lavoro/persone/${f.personaId}`} className={classi}>
+              Apri «Al banco» di {f.nome}
+            </Link>
+          );
+        if (f.rappresentante)
+          return (
+            <Link key={f.societaId} to={`/lavoro/persone/${f.rappresentante.personaId}`} className={classi}>
+              Apri «Al banco» di {f.rappresentante.nome} · per {f.ragioneSociale}
+            </Link>
+          );
+        return (
+          <p key={f.societaId} className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
+            {f.ragioneSociale} non ha un rappresentante oggi:{" "}
+            <Link to={`/lavoro/societa/${f.societaId}`} className="font-forte underline underline-offset-4">
+              aggiungilo nella sua pagina
+            </Link>
+            .
+          </p>
+        );
+      })}
+    </div>
+  );
+  const riquadroDaLeggere = "flex min-w-0 flex-col rounded-carta border border-linea bg-carta p-5 laterale:p-6";
+
   return (
     <Telaio operatore={pagina.operatore} scheda="case">
-      {/* Con il testo grande il testo va sotto il disegno: accanto, «dall'attivazione» non ci starebbe (fine del pezzo 2). */}
-      <section aria-labelledby="indirizzo" className="flex flex-wrap items-center gap-5 rounded-carta bg-carta p-5 shadow-carta laterale:p-6">
-        <DisegnoDellaCasa className="size-20 shrink-0 due-colonne:size-24" />
-        <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1 wrap-anywhere">
-          <h1 id="indirizzo" className="text-titolo wrap-anywhere">
-            {scheda.via} {scheda.civico}
-            {scheda.interno ? `, int. ${scheda.interno}` : ""}
-          </h1>
-          <p className="text-base text-testo-secondario">{scheda.comune}</p>
-          {scheda.attiva ? (
-            <p className="text-base font-forte text-verde">Attiva</p>
-          ) : (
-            <p className="text-base">
-              <span className="font-forte">Non ancora attiva.</span> I clienti la vedono dall&apos;attivazione.
+      {/* Un solo riquadro in cima: a sinistra quale casa è e in che stato, a destra cosa manca e il passo da fare. */}
+      <div className={`grid gap-x-3 rounded-riquadro bg-carta p-3 shadow-carta ${scheda.attiva ? "" : "due-colonne:grid-cols-[19rem_minmax(0,1fr)]"}`}>
+        {/* Con il testo grande il testo va sotto il disegno: accanto, «dall'attivazione» non ci starebbe (fine del pezzo 2). */}
+        <section
+          aria-labelledby="indirizzo"
+          className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-interno bg-accento-fondo p-4 ${
+            scheda.attiva ? "" : "due-colonne:flex-col due-colonne:flex-nowrap due-colonne:items-start due-colonne:justify-between due-colonne:p-5"
+          }`}
+        >
+          <DisegnoDellaCasa className={`-m-2 size-24 shrink-0 ${scheda.attiva ? "" : "due-colonne:m-0 due-colonne:-mt-3 due-colonne:size-40 due-colonne:self-center"}`} />
+          <div className={`flex min-w-0 flex-[1_1_11rem] flex-col gap-1 wrap-anywhere ${scheda.attiva ? "" : "due-colonne:flex-none"}`}>
+            <h1 id="indirizzo" className="text-titolo wrap-anywhere">
+              {scheda.via} {scheda.civico}
+              {scheda.interno ? `, int. ${scheda.interno}` : ""}
+            </h1>
+            <p className="text-base text-testo-secondario">{scheda.comune}</p>
+            <p className="mt-1 flex gap-2 text-base">
+              <Icona nome={scheda.attiva ? "spunta" : "orologio"} spessa className={`mt-1 size-4 ${scheda.attiva ? "text-verde" : "text-ambra"}`} />
+              {scheda.attiva ? (
+                <span className="font-forte text-verde">Attiva</span>
+              ) : (
+                <span className="min-w-0">
+                  <span className="font-forte text-ambra">Non ancora attiva.</span> I clienti la vedono dall&apos;attivazione.
+                </span>
+              )}
             </p>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+
+        {!scheda.attiva && (
+          <section aria-labelledby="per-attivarla" className="flex min-w-0 flex-col px-2 pt-5 pb-2 laterale:px-5 laterale:pb-3 due-colonne:pt-4">
+            <h2 id="per-attivarla" className="text-sezione">
+              {mancano === 1 ? "Per attivarla manca 1 cosa" : `Per attivarla mancano ${String(mancano)} cose`}
+            </h2>
+            <ul className="flex flex-col">
+              {!incaricoFirmato && (
+                <Passo
+                  titolo="Incarico di gestione"
+                  testo={
+                    firmatari.length === 0
+                      ? "Si firma al banco con la proprietà."
+                      : scheda.incarico.bloccato
+                        ? `Manca la firma di ${inElenco(daFirmare.map(nomeDelFirmatario))}.`
+                        : `Si firma al banco: da firmare da ${inElenco(firmatari.map(nomeDelFirmatario))}.`
+                  }
+                >
+                  {firmatari.length > 0 && alBanco}
+                </Passo>
+              )}
+              <Passo
+                titolo="Adesione della proprietà"
+                fatto={adesione !== null}
+                testo={
+                  adesione?.adesione
+                    ? `C'è già: quella di ${nomeDelFirmatario(adesione)}, attiva dal ${giornoConIlPrimo(adesione.adesione.giorno)}.`
+                    : "Si firma al banco, su un foglio separato dall'incarico."
+                }
+              >
+                {incaricoFirmato && !adesione && alBanco}
+              </Passo>
+              {primoDato && (
+                <Passo titolo="Dati del canone" testo={`${datiDelCanoneInParole(datiMancanti).replace(/^m/, "M")}: ${siCopianoDalContratto(datiMancanti)}.`}>
+                  {/* Se mancano solo loro, sono il passo da fare: «Al banco» non ha altro da chiudere. */}
+                  {apri("locazione", "Completa la locazione", mancano === 1 ? "principale" : "secondario", primoDato)}
+                </Passo>
+              )}
+            </ul>
+            {firmatari.length === 0 && (
+              <p className="py-2 text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
+            )}
+            <p className="mt-auto border-t border-linea-leggera pt-3 text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
+          </section>
+        )}
+      </div>
 
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
 
-      {!scheda.attiva && (
-        <section aria-labelledby="per-attivarla" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
-          <h2 id="per-attivarla" className="text-sezione">
-            {mancano === 1 ? "Per attivarla manca 1 cosa" : `Per attivarla mancano ${String(mancano)} cose`}
-          </h2>
-          <ul className="flex flex-col">
-            {!incaricoFirmato && (
-              <li className="flex flex-col border-b border-linea-leggera py-3">
-                <span className="text-base font-forte">Incarico di gestione</span>
-                <span className="text-secondario text-testo-secondario wrap-anywhere">
-                  {firmatari.length === 0
-                    ? "Si firma al banco con la proprietà."
-                    : scheda.incarico.bloccato
-                      ? `Manca la firma di ${inElenco(daFirmare.map(nomeDelFirmatario))}.`
-                      : `Si firma al banco: da firmare da ${inElenco(firmatari.map(nomeDelFirmatario))}.`}
-                </span>
-              </li>
-            )}
-            <li className={`flex flex-col py-3 ${primoDato ? "border-b border-linea-leggera" : ""}`}>
-              <span className="text-base font-forte">Adesione della proprietà</span>
-              <span className="text-secondario text-testo-secondario wrap-anywhere">
-                {adesione?.adesione
-                  ? `C'è già: quella di ${nomeDelFirmatario(adesione)}, attiva dal ${giornoConIlPrimo(adesione.adesione.giorno)}.`
-                  : "Si firma al banco, su un foglio separato dall'incarico."}
-              </span>
-            </li>
-            {primoDato && (
-              <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-                <span className="flex min-w-0 flex-[1_1_14rem] flex-col">
-                  <span className="text-base font-forte">Dati del canone</span>
-                  <span className="text-secondario text-testo-secondario wrap-anywhere">
-                    {`${datiDelCanoneInParole(datiMancanti).replace(/^m/, "M")}: ${siCopianoDalContratto(datiMancanti)}.`}
-                  </span>
-                </span>
-                {/* Se mancano solo loro, sono il passo da fare: «Al banco» non ha altro da chiudere. */}
-                {apri("locazione", "Completa la locazione", primoDato, mancano === 1)}
-              </li>
-            )}
-          </ul>
-          <p className="text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
-          {firmatari.length === 0 ? (
-            <p className="text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
-          ) : incaricoFirmato && adesione ? null : (
-            // Un «Apri «Al banco» di …» per ciascuno che deve ancora firmare (DESIGN.md, «Al banco», 21/12/2026); per una
-            // società quello del suo rappresentante di oggi. Con l'incarico firmato da tutti, quello del primo, per l'adesione.
-            <div className="flex flex-col gap-3">
-              {(incaricoFirmato ? firmatari.slice(0, 1) : daFirmare).map((f, n) => {
-                const classi = `flex min-h-12 items-center justify-center rounded-interno px-5 py-2 text-center text-base font-forte wrap-anywhere ${
-                  n === 0 ? "bg-principale text-su-principale" : "bg-pulsante-secondario text-testo"
-                }`;
-                if (f.tipo === "persona")
-                  return (
-                    <Link key={f.personaId} to={`/lavoro/persone/${f.personaId}`} className={classi}>
-                      Apri «Al banco» di {f.nome}
-                    </Link>
-                  );
-                if (f.rappresentante)
-                  return (
-                    <Link key={f.societaId} to={`/lavoro/persone/${f.rappresentante.personaId}`} className={classi}>
-                      Apri «Al banco» di {f.rappresentante.nome} · per {f.ragioneSociale}
-                    </Link>
-                  );
-                return (
-                  <p key={f.societaId} className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
-                    {f.ragioneSociale} non ha un rappresentante oggi:{" "}
-                    <Link to={`/lavoro/societa/${f.societaId}`} className="font-forte underline underline-offset-4">
-                      aggiungilo nella sua pagina
-                    </Link>
-                    .
-                  </p>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      <div className="grid items-start gap-6 due-colonne:grid-cols-2">
-        <section aria-labelledby="persone-della-casa" className="flex min-w-0 flex-col gap-5 rounded-carta bg-carta p-6 shadow-carta">
+      {/* Schede da leggere: un contorno, senza l'ombra di ciò che si tocca. */}
+      <div className="grid gap-6 due-colonne:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <section aria-labelledby="persone-della-casa" className={`${riquadroDaLeggere} gap-5`}>
           <h2 id="persone-della-casa" className="text-sezione">
             Persone
           </h2>
-          <div className="flex flex-col gap-2">
-            <h3 className="text-occhiello uppercase tracking-wide text-testo-secondario">Proprietari</h3>
+          <div className="flex flex-col gap-1">
+            <h3 className="border-b border-linea pb-2 text-occhiello uppercase tracking-wide text-testo-secondario">Proprietari</h3>
             {scheda.proprietari.length === 0 ? (
-              <p className="text-base text-testo-secondario">Nessun proprietario ancora.</p>
+              <p className="py-2 text-base text-testo-secondario">Nessun proprietario ancora.</p>
             ) : (
               <ul className="flex flex-col">
                 {scheda.proprietari.map((p) => (
-                  <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+                  <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-1 last:border-b-0">
                     <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 wrap-anywhere">
                       {nomeDellaParte(p)}
                     </Link>
@@ -455,16 +488,16 @@ export default function Casa() {
                 ))}
               </ul>
             )}
-            {!scheda.attiva && apri("proprietario", "Aggiungi un proprietario")}
+            {!scheda.attiva && apri("proprietario", "Aggiungi un proprietario", "leggero")}
           </div>
-          <div className="flex flex-col gap-2">
-            <h3 className="text-occhiello uppercase tracking-wide text-testo-secondario">Inquilini</h3>
+          <div className="flex flex-col gap-1">
+            <h3 className="border-b border-linea pb-2 text-occhiello uppercase tracking-wide text-testo-secondario">Inquilini</h3>
             {scheda.inquilini.length === 0 ? (
-              <p className="text-base text-testo-secondario">Nessun inquilino ancora.</p>
+              <p className="py-2 text-base text-testo-secondario">Nessun inquilino ancora.</p>
             ) : (
               <ul className="flex flex-col">
                 {scheda.inquilini.map((p) => (
-                  <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+                  <li key={idDellaParte(p)} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-1 last:border-b-0">
                     <Link to={paginaDi(p)} className="flex min-h-11 items-center text-base font-forte text-rame underline underline-offset-4 wrap-anywhere">
                       {nomeDellaParte(p)}
                     </Link>
@@ -476,82 +509,85 @@ export default function Casa() {
                 ))}
               </ul>
             )}
-            {!scheda.attiva && apri("inquilino", "Aggiungi un inquilino")}
+            {!scheda.attiva && apri("inquilino", "Aggiungi un inquilino", "leggero")}
           </div>
           {scheda.attiva && (
             <p className="text-secondario text-testo-secondario">Casa attiva: per ora le persone non si cambiano da qui.</p>
           )}
         </section>
 
-        <section aria-labelledby="locazione" className="flex min-w-0 flex-col gap-5 rounded-carta bg-carta p-6 shadow-carta">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section aria-labelledby="locazione" className={`${riquadroDaLeggere} gap-5`}>
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-3">
             <h2 id="locazione" className="text-sezione">
               Locazione
             </h2>
-            {!scheda.attiva && apri("locazione", "Modifica")}
-            {(daCompletare(scheda) || senzaAssicurazione(scheda)) && apri("locazione", nomeDelFoglio(scheda))}
+            {!scheda.attiva && apri("locazione", "Modifica", "secondario")}
+            {(daCompletare(scheda) || senzaAssicurazione(scheda)) && apri("locazione", nomeDelFoglio(scheda), "secondario")}
           </div>
           {scheda.attiva && (
             <p className="text-secondario text-testo-secondario">
               {comeSiCambia(scheda)}
             </p>
           )}
-          <Gruppo titolo="Contratto">
-            <Dato etichetta="Tipo">{l?.tipo ? TIPI[l.tipo] : <DaInserire />}</Dato>
-            <Dato etichetta="Stipula">{l?.stipula ? giorno(l.stipula) : <DaInserire />}</Dato>
-            <Dato etichetta="Decorrenza">{l?.dal ? giorno(l.dal) : <DaInserire />}</Dato>
-            <Dato etichetta="Durata">{l?.durataMesi ? durata(l.durataMesi) : <DaInserire />}</Dato>
-          </Gruppo>
-          <Gruppo titolo="Canone del mese">
-            <Dato etichetta="Canone">{l?.canone != null ? euro(l.canone) : <DaInserire />}</Dato>
-            <Dato etichetta="Oneri accessori in acconto">{l?.oneri != null ? euro(l.oneri) : <DaInserire />}</Dato>
-            <Dato etichetta="Si paga entro il giorno">{l?.giornoDiScadenza != null ? `${String(l.giornoDiScadenza)} del mese` : <DaInserire />}</Dato>
-            <Dato etichetta="Rimborso dell'assicurazione">
-              {l?.assicurazione == null ? (
-                "nessuno"
-              ) : (
-                <>
-                  {euro(l.assicurazione)}, {l.assicurazioneMese ? `a ${MESI[l.assicurazioneMese - 1] ?? ""}` : <>mese <DaInserire /></>}
-                </>
-              )}
-            </Dato>
-          </Gruppo>
-          <Gruppo titolo="Fisco e registro">
-            {scheda.proprietari.map((p) => (
-              <Dato key={idDellaParte(p)} etichetta={`Regime di ${nomeDellaParte(p)}`}>
-                {regimeDi(p) ?? <DaInserire />}
+          <div className="grid items-start gap-x-10 gap-y-6 stanza:grid-cols-2">
+            <Gruppo titolo="Contratto">
+              <Dato etichetta="Tipo">{l?.tipo ? TIPI[l.tipo] : <DaInserire />}</Dato>
+              <Dato etichetta="Stipula">{l?.stipula ? giorno(l.stipula) : <DaInserire />}</Dato>
+              <Dato etichetta="Decorrenza">{l?.dal ? giorno(l.dal) : <DaInserire />}</Dato>
+              <Dato etichetta="Durata">{l?.durataMesi ? durata(l.durataMesi) : <DaInserire />}</Dato>
+            </Gruppo>
+            <Gruppo titolo="Canone del mese">
+              <Dato etichetta="Canone">{l?.canone != null ? euro(l.canone) : <DaInserire />}</Dato>
+              <Dato etichetta="Oneri accessori in acconto">{l?.oneri != null ? euro(l.oneri) : <DaInserire />}</Dato>
+              <Dato etichetta="Si paga entro il giorno">{l?.giornoDiScadenza != null ? `${String(l.giornoDiScadenza)} del mese` : <DaInserire />}</Dato>
+              <Dato etichetta="Rimborso dell'assicurazione">
+                {l?.assicurazione == null ? (
+                  "nessuno"
+                ) : (
+                  <>
+                    {euro(l.assicurazione)}, {l.assicurazioneMese ? `a ${MESI[l.assicurazioneMese - 1] ?? ""}` : <>mese <DaInserire /></>}
+                  </>
+                )}
               </Dato>
-            ))}
-            <Dato etichetta="Registro">{l?.registro ? REGISTRI[l.registro] : <DaInserire />}</Dato>
-            <Dato etichetta="Estremi della registrazione">{l?.registrazione ?? <DaInserire />}</Dato>
-            <Dato etichetta="Clausola ISTAT">{l?.istat == null ? <DaInserire /> : l.istat === 0 ? "Nessuna" : `${String(l.istat)}%`}</Dato>
-          </Gruppo>
-          <Gruppo titolo="Deposito">
-            <Dato etichetta="Importo">{l?.deposito == null ? <DaInserire /> : l.deposito === 0 ? "Nessun deposito" : euro(l.deposito)}</Dato>
-            {(l?.deposito ?? 0) > 0 && <Dato etichetta="Presso">{l?.depositoPresso ? PRESSO[l.depositoPresso] : <DaInserire />}</Dato>}
-          </Gruppo>
-          {/* Dalla prima firma i dati dell'incarico non cambiano più: la scheda li mostra (fine del pezzo 3, Sara simulata). */}
-          <div role="group" aria-labelledby="dall-incarico" className="flex flex-col gap-1 rounded-interno bg-tenue px-4 py-3">
-            <p id="dall-incarico" className="text-base font-forte">
-              Dall&apos;incarico
-            </p>
-            {scheda.incarico.bloccato ? (
-              <dl className="flex flex-col">
-                {datiInParole(scheda.incarico.dati, scheda.incarico.firmatari).map((r) => (
-                  <div key={r.etichetta} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-2 last:border-b-0">
-                    <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
-                    <dd className="text-base wrap-anywhere">{r.valore}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-secondario text-testo-secondario">
-                Data, termine di consegna del canone, pagamenti parziali, compenso, dove paga l&apos;inquilino e a chi si consegna il canone si
-                scrivono alla firma dell&apos;incarico, al banco.
-              </p>
-            )}
+            </Gruppo>
+            <Gruppo titolo="Fisco e registro">
+              {scheda.proprietari.map((p) => (
+                <Dato key={idDellaParte(p)} etichetta={`Regime di ${nomeDellaParte(p)}`}>
+                  {regimeDi(p) ?? <DaInserire />}
+                </Dato>
+              ))}
+              <Dato etichetta="Registro">{l?.registro ? REGISTRI[l.registro] : <DaInserire />}</Dato>
+              <Dato etichetta="Estremi della registrazione">{l?.registrazione ?? <DaInserire />}</Dato>
+              <Dato etichetta="Clausola ISTAT">{l?.istat == null ? <DaInserire /> : l.istat === 0 ? "Nessuna" : `${String(l.istat)}%`}</Dato>
+            </Gruppo>
+            <Gruppo titolo="Deposito">
+              <Dato etichetta="Importo">{l?.deposito == null ? <DaInserire /> : l.deposito === 0 ? "Nessun deposito" : euro(l.deposito)}</Dato>
+              {(l?.deposito ?? 0) > 0 && <Dato etichetta="Presso">{l?.depositoPresso ? PRESSO[l.depositoPresso] : <DaInserire />}</Dato>}
+            </Gruppo>
           </div>
         </section>
+
+        {/* Dalla prima firma i dati dell'incarico non cambiano più: la scheda li mostra (fine del pezzo 3, Sara simulata). */}
+        <div role="group" aria-labelledby="dall-incarico" className={`${riquadroDaLeggere} gap-3 due-colonne:col-span-2`}>
+          <p id="dall-incarico" className="text-sezione">
+            Dall&apos;incarico
+          </p>
+          {scheda.incarico.bloccato ? (
+            <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-6">
+              {datiInParole(scheda.incarico.dati, scheda.incarico.firmatari).map((r) => (
+                <div key={r.etichetta} className="flex flex-col border-t border-linea-leggera py-2">
+                  <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
+                  <dd className="text-base wrap-anywhere">{r.valore}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="text-secondario text-testo-secondario">
+              Data, termine di consegna del canone, pagamenti parziali, compenso, dove paga l&apos;inquilino e a chi si consegna il canone si
+              scrivono alla firma dell&apos;incarico, al banco.
+            </p>
+          )}
+        </div>
       </div>
 
       {(pagina.foglio === "proprietario" || pagina.foglio === "inquilino") && (
@@ -734,7 +770,7 @@ function FoglioPersona({
                 }}
                 className={campoDiTesto}
               />
-              <button type="submit" className="min-h-12 shrink-0 rounded-interno bg-pulsante-secondario px-4 text-base font-forte">
+              <button type="submit" className="min-h-12 shrink-0 rounded-full bg-pulsante-secondario px-5 text-base font-forte">
                 Cerca
               </button>
             </div>
@@ -765,7 +801,7 @@ function FoglioPersona({
                       disabled={occupato}
                       aria-label={`Scegli ${p.nome} ${p.cognome}`}
                       aria-describedby={`riga-${p.id}`}
-                      className="min-h-11 rounded-interno bg-pulsante-secondario px-4 text-base font-forte"
+                      className="min-h-11 rounded-full bg-pulsante-secondario px-5 text-base font-forte"
                     >
                       Scegli
                     </button>
@@ -800,7 +836,7 @@ function FoglioPersona({
                         disabled={occupato}
                         aria-label={`Scegli ${x.ragioneSociale}`}
                         aria-describedby={`riga-${x.id}`}
-                        className="min-h-11 rounded-interno bg-pulsante-secondario px-4 text-base font-forte"
+                        className="min-h-11 rounded-full bg-pulsante-secondario px-5 text-base font-forte"
                       >
                         Scegli
                       </button>

@@ -1,5 +1,30 @@
 # Stato del progetto
 
+## Punto di ripresa (22 dicembre 2026, redesign di cinque schermate)
+Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la skill **`ui-ux-breccia`** e il **redesign di Casa, Tessera, Profilo, Coda e scheda della casa**, preparato e provato in una copia isolata e approvato dall'utente dal confronto «prima e dopo». Scelte, motivi e ciò che era prima: DESIGN.md, «Redesign di cinque schermate (percorso 1)». Testi, dati, permessi e richieste al database non cambiano. **A che pezzo siamo:** come prima, pezzo 5, revisione fatta; la **5a non è cominciata**.
+
+*Ambiente:* computer dell'utente, Node 22.24.0. PostgreSQL 17 acceso come programma e **non con Docker**: `npm run ambiente` non è stato usato, e i controlli sono stati lanciati a gruppi, ognuno con il suo database. Il giro completo nel modo del progetto lo fanno i controlli di GitHub. Punto di partenza: `cb150d1` ([#152](https://github.com/av3rgfx/EEcard3/pull/152)). **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Deciso dall'utente:* la **foto bassa** in cima alla casa sul telefono, al posto del 4:3 (DESIGN.md, «Foto e illustrazione della casa», «Come appaiono»). Per ora è solo la regola: le foto arrivano con il pezzo 12.
+
+*Confermato dall'utente il 22/12/2026*, sulle proposte dell'agente:
+1. «Registrato oggi» visibile anche con la coda piena;
+2. la guida per la schermata Home chiusa di partenza nel Profilo.
+
+*Verifiche sulla versione finale* (dati inventati):
+- tipi, regole di scrittura e costruzione a posto; **923 prove** su PostgreSQL 17 e **89 prove nel browser** con axe, tutte verdi. Due prove del browser aggiornate: «Registrato oggi» con la coda piena, la guida aperta dal collegamento e chiusa entrando da sé;
+- **velocità:** 34 controlli su 34 in tre giri, nessun limite cambiato e nessuna richiesta in più. Il redesign rallentava la coda: ora il disegno della casa è scritto una volta sola nella pagina e richiamato dalle righe (20,3 ms prima, 20,6 dopo, a giri alternati);
+- **accessibilità e misure:** axe senza violazioni a 390 e 1440 px, in chiaro e in scuro; nessuno scorrimento di lato da 320 a 1920 px;
+- **revisione OCR** delegata: 12 file rivedibili, tutti rivisti, più le due prove; **nessun difetto critico o alto**, tre bassi corretti (un commento non più vero, un titolo dentro un elemento che non lo ammette, una prova che mancava).
+
+*Non provato:* telefoni veri, lettori di schermo, persone; la prova con i clienti simulati non è stata rifatta su queste schermate.
+
+*Punti aperti:* alcune altre pagine dell'operatore hanno ancora i pulsanti di prima; la scheda della casa a 320 px resta lunga (3228 px); con il testo al 200% su 360 px «dell'Indipendenza» va a capo dentro la parola, come prima.
+
+*Proposta:* [#153](https://github.com/av3rgfx/EEcard3/pull/153), tenuta ferma finché l'utente non ha avuto i confronti; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi.
+
+*Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md): tocca la scheda della casa e la casa dei clienti, quindi parte dalle schermate nuove.
+
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md), con sei schede, cinque proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–N. **A che pezzo siamo:** pezzo 5, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
 

@@ -41,18 +41,22 @@ function Importo({ testo }: { testo: string }) {
   );
 }
 
+// «canone 850,00 €» → «canone» e «850,00 €», per incolonnare gli importi.
+const VOCE = /^(.*?)\s(\d.*)$/;
+
 export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; telefono: string | null; conLaTessera: boolean }) {
   return (
     <>
-      <div className="flex flex-col overflow-hidden rounded-riquadro bg-carta shadow-carta due-colonne:flex-row">
-        <div className="grid shrink-0 place-items-center bg-accento-fondo p-4 due-colonne:w-60">
-          <DisegnoDellaCasa className="size-28 due-colonne:size-44" />
+      <div className="flex flex-col rounded-riquadro bg-carta p-3 shadow-carta due-colonne:flex-row">
+        {/* L'immagine come la foto di un annuncio, con l'indirizzo in un'etichetta. Sul telefono è una fascia bassa: il fatto
+            del mese viene prima. L'etichetta sta nel flusso: col testo ingrandito cresce invece di coprire il disegno. */}
+        <div className="flex shrink-0 flex-row-reverse items-end justify-between gap-2 rounded-interno bg-accento-fondo p-3 due-colonne:w-60 due-colonne:flex-col due-colonne:items-center">
+          <DisegnoDellaCasa className="-my-2 size-22 shrink-0 due-colonne:my-auto due-colonne:size-48" />
+          <p className="min-w-0 self-end rounded-carta bg-carta px-3 py-1 text-secondario font-forte wrap-anywhere due-colonne:self-start">{casa.indirizzo}</p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-4 p-5 laterale:p-6">
-          <p className="flex flex-col text-secondario text-testo-secondario">
-            <span className="font-forte text-testo wrap-anywhere">{casa.indirizzo}</span>
-            {casa.perLa && <span className="wrap-anywhere">per {casa.perLa}</span>}
-          </p>
+        <div className="flex min-w-0 flex-1 flex-col gap-4 px-2 pt-4 pb-2 laterale:p-5">
+          {casa.perLa && <p className="text-secondario text-testo-secondario wrap-anywhere">per {casa.perLa}</p>}
+          {/* Il fatto del mese e quanto: una cosa sola, letta insieme. */}
           <div className="flex flex-col gap-2">
             {casa.occhiello && (
               <p className="flex items-center gap-2 text-secondario font-forte text-rame">
@@ -60,25 +64,30 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
                 {casa.occhiello}
               </p>
             )}
-            <h1 className="text-titolo wrap-anywhere">{casa.titolo}</h1>
+            <h1 className="text-titolo text-balance wrap-anywhere">{casa.titolo}</h1>
             {casa.calma && (
               <p className="text-base">
                 <ConIlNumero testo={casa.calma} telefono={telefono} />
               </p>
             )}
+            {casa.totale && <Importo testo={casa.totale} />}
           </div>
-          {casa.totale && <Importo testo={casa.totale} />}
           {casa.importi.length > 0 &&
-            (casa.totale ? (
-              <ul className="flex flex-wrap gap-2">
-                {casa.importi.map((voce) => (
-                  <li key={voce} className="rounded-interno bg-accento-fondo px-3 py-1 text-secondario tabular-nums">
-                    {voce}
-                  </li>
-                ))}
+            (casa.totale && casa.importi.length > 1 ? (
+              // Righe, non pastiglie: non si toccano, e in colonna si vede come si arriva al totale. Con una voce sola
+              // l'importo è lo stesso del totale: resta la frase, senza ripetere la cifra in colonna.
+              <ul className="flex flex-col border-y border-linea">
+                {casa.importi.map((voce) => {
+                  const [, nome = voce, quanto = ""] = VOCE.exec(voce) ?? [];
+                  return (
+                    <li key={voce} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-linea-leggera py-2 text-base last:border-b-0">
+                      <span className="text-testo-secondario">{nome}</span> <span className="whitespace-nowrap tabular-nums">{quanto}</span>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
-              <p className="text-base tabular-nums">{casa.importi.join(" e ")}</p>
+              <p className={`text-base tabular-nums ${casa.totale ? "text-testo-secondario" : ""}`}>{casa.importi.join(" e ")}</p>
             ))}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
           {casa.consegna && <p className="text-base wrap-anywhere">{casa.consegna}</p>}
@@ -92,7 +101,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
               {casa.dove.inAgenzia && conLaTessera && (
                 <>
                   <p className="text-base">Mostra la tessera: ti trovano subito.</p>
-                  <Link to="/tessera" className={`${pulsantePrincipale} text-center laterale:w-auto laterale:self-start`}>
+                  <Link to="/tessera" className={`${pulsantePrincipale} text-center laterale:w-auto laterale:self-start laterale:px-8`}>
                     Apri la tessera
                   </Link>
                 </>
@@ -115,22 +124,17 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
         <Sezione id="chi-fa-cosa" titolo="Chi fa cosa in questa casa">
           <dl className="flex flex-col">
             {casa.chiFaCosa.map((f) => (
-              <div key={f.nome} className="flex flex-col gap-1 border-b border-linea py-3 last:border-b-0 laterale:flex-row laterale:gap-6">
-                <dt className="text-secondario text-testo-secondario laterale:w-60 laterale:shrink-0">{f.nome}</dt>
+              <Dato key={f.nome} nome={f.nome}>
                 {f.righe.length === 1 ? (
-                  <dd className="min-w-0 text-base wrap-anywhere">{f.righe[0]}</dd>
+                  f.righe[0]
                 ) : (
-                  <dd className="min-w-0 text-base">
-                    <ul>
-                      {f.righe.map((riga, n) => (
-                        <li key={`${String(n)}-${riga}`} className="wrap-anywhere">
-                          {riga}
-                        </li>
-                      ))}
-                    </ul>
-                  </dd>
+                  <ul>
+                    {f.righe.map((riga, n) => (
+                      <li key={`${String(n)}-${riga}`}>{riga}</li>
+                    ))}
+                  </ul>
                 )}
-              </div>
+              </Dato>
             ))}
           </dl>
         </Sezione>
@@ -143,7 +147,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
 function Sezione({ id, titolo, children }: { id: string; titolo: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col">
-      <h2 id={id} className="border-b border-linea pb-2 text-sezione wrap-anywhere">
+      <h2 id={id} className="border-b border-linea pb-2 text-sezione max-laterale:border-contorno/35 wrap-anywhere">
         {titolo}
       </h2>
       {children}
@@ -161,11 +165,11 @@ export function LeMieCase({ gruppi }: { gruppi: GruppoDiCase[] }) {
       <ul className="grid gap-3 due-colonne:grid-cols-2">
         {g.case.map((c) => (
           <li key={c.href}>
-            <Link to={c.href} className="flex h-full flex-col overflow-hidden rounded-carta bg-carta shadow-carta hover:bg-tenue">
-              <span className="grid place-items-center bg-accento-fondo p-2">
+            <Link to={c.href} className="flex h-full flex-col rounded-carta bg-carta p-3 shadow-carta hover:bg-tenue">
+              <span className="grid place-items-center rounded-interno bg-accento-fondo p-2">
                 <DisegnoDellaCasa className="size-24" />
               </span>
-              <span className="flex flex-1 items-center gap-4 p-4">
+              <span className="flex flex-1 items-center gap-4 p-1 pt-3">
                 <span className="flex min-w-0 flex-1 flex-col gap-1 self-start">
                   <span className="text-base font-forte wrap-anywhere">{c.indirizzo}</span>
                   <span className="text-secondario text-testo-secondario wrap-anywhere">{c.stato}</span>
@@ -231,10 +235,12 @@ export function DatiDellaSocieta({ societa }: { societa: SocietaInPagina }) {
   );
 }
 
+// Nome a sinistra e risposta a destra già sul telefono: si scorre una colonna sola. Con il testo ingrandito, o se non ci
+// stanno, vanno una sotto l'altra.
 const Dato = ({ nome, children }: { nome: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-1 border-b border-linea py-3 last:border-b-0 laterale:flex-row laterale:gap-6">
-    <dt className="text-secondario text-testo-secondario laterale:w-60 laterale:shrink-0">{nome}</dt>
-    <dd className="min-w-0 text-base wrap-anywhere">{children}</dd>
+  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-linea py-3 last:border-b-0 max-laterale:border-contorno/35 laterale:gap-x-6">
+    <dt className="flex-[1_1_8rem] text-secondario text-testo-secondario laterale:max-w-60">{nome}</dt>
+    <dd className="min-w-0 flex-[1_1_8rem] text-base wrap-anywhere">{children}</dd>
   </div>
 );
 

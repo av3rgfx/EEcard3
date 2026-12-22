@@ -9,7 +9,7 @@ import { datiDelCanoneMancanti, firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 
 // La coda dello spazio di lavoro (DESIGN.md, «Spazio dell'operatore», «Lavoro in coda»; scelta dell'agente H del pezzo 2):
-// i numeri in cima, le voci nell'ordine fisso e, con la coda vuota, il registrato di oggi. Una richiesta sola, che tocca
+// i numeri in cima, le voci nell'ordine fisso e accanto il registrato di oggi. Una richiesta sola, che tocca
 // solo case, persone e fatti dell'agenzia dell'operatore (la regola del guardiano «stessaAgenzia», scritta dentro).
 // - «voci in coda»: tutte le voci, anche oltre quelle mostrate. Dal pezzo 2 ci sono solo le «Attivazioni da completare»:
 //   le case non ancora attive, dalla più vecchia, con il primo proprietario aggiunto e cosa manca (incarico, firme,

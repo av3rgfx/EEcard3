@@ -71,3 +71,8 @@ Non applicate al kit originale; utili per una versione successiva.
 - **Copiati 28 file**, identici all'originale, in `.agents/skills/logo-design/` e `.claude/skills/logo-design/`, con le impronte in `skills.lock.json`.
 - **Esclusi**, scelta dell'utente del 13/11/2026 («tutto tranne i loghi», perché non servono al funzionamento): i 1.432 loghi di aziende vere in `assets/library/svg/` (marchi altrui, fuori dalla licenza MIT), la galleria che li mostra e `build_catalog.py`, che ricostruisce il catalogo dai loghi. Restano catalogo e statistiche, solo testo: `search_library.py` funziona per riassunti e ricerche, ma i percorsi dei file indicati non esistono; `preview_sheet.py --refs-industry` non funziona. Per togliere tutto basta cancellare le due cartelle, la licenza e le righe nel lock.
 - **Uso in EECard3** (riga in `AGENTS.md`): niente «via veloce» che presume le risposte; il simbolo C–Legame si critica e si prova, non si ridisegna; colori, Manrope e logo di ƎE cambiano solo con una decisione dell'utente; per l'icona dell'app iPhone prevalgono le regole Apple; gli script scrivono solo nella cartella di prova, mai in `assets/marchio/`.
+
+### `ui-ux-breccia` (22/12/2026, richiesta dell'utente)
+- **Fonte:** skill fatta preparare dall'utente, versione 1.0; provenienza in `THIRD_PARTY.md`. Copre 50 video pubblici; ciò che manca è nel suo `references/copertura.md`.
+- **Copiati 9 file** di solo testo, senza script, in `.agents/skills/ui-ux-breccia/` e `.claude/skills/ui-ux-breccia/`, con le impronte in `skills.lock.json`.
+- **Uso in EECard3** (riga in `AGENTS.md`): progettare o rivedere una schermata; le decisioni di DESIGN.md prevalgono. Provata sul redesign di cinque schermate (DESIGN.md, «Redesign di cinque schermate»).

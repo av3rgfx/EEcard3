@@ -21,6 +21,8 @@ Le sole differenze di trasporto possono riguardare le terminazioni di riga.
 - microsoft/playwright-cli — b85c7a736bb473bf55b584e54a09ffa698d6d871
   https://github.com/microsoft/playwright-cli/tree/b85c7a736bb473bf55b584e54a09ffa698d6d871
 - user-provided Ponytail skill — MIT as declared in its SKILL.md
+- user-provided `ui-ux-breccia` skill — versione 1.0 del 22/12/2026, nessuna licenza dichiarata: è dell'utente
+  Principi UI/UX rielaborati dai video pubblici del canale YouTube BRECCIA, con il collegamento a video e minuto; non ufficiale, senza trascrizioni né affiliazione con l'autore.
 
 Ponytail è la copia fornita dall’utente nel suo ambiente, con licenza MIT dichiarata nel manifesto. Non è stata attribuita a un repository pubblico non verificato.
 

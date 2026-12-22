@@ -127,12 +127,13 @@ export function TelaioDeiClienti({
               <Link
                 to={`/${s.nome}`}
                 aria-current={attuale(s.nome)}
-                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-occhiello ${
+                className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 text-occhiello ${
                   s.nome === sezione ? "text-accento" : "text-testo-secondario"
                 } ${dalBenvenuto && s.nome === "tessera" ? "lampeggia" : ""}`}
               >
                 <Arrivo qui={dalBenvenuto && s.nome === "tessera" && laterale === false}>
-                  <span>
+                  {/* La scheda aperta si riconosce dalla forma, non solo dal colore. */}
+                  <span className={`grid h-7 w-12 place-items-center rounded-full ${s.nome === sezione ? "bg-accento-fondo" : ""}`}>
                     <Icona nome={s.icona} />
                   </span>
                 </Arrivo>
