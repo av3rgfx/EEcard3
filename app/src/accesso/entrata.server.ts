@@ -1,5 +1,5 @@
 import { eq, lt } from "drizzle-orm";
-import { account, verifica } from "../db/schema.ts";
+import { account, fatto as quaderno, sessione, verifica } from "../db/schema.ts";
 import { invia } from "../messaggi.server.ts";
 import {
   ACCESSO_FERMO,
@@ -316,4 +316,18 @@ export async function esci(accesso: Accesso, richiesta: Request) {
   const intestazioni = new Headers();
   for (const cookie of risposta.headers.getSetCookie()) intestazioni.append("set-cookie", cookie);
   return intestazioni;
+}
+
+// «Esci da tutti i dispositivi» (sessione 4d): chiude tutte le sessioni dell'account, e solo le sue. «chi» viene dalla
+// sessione, mai dal modulo. Prima la riga dell'account: un'entrata a metà (il database le fa leggere quella riga, migrazione
+// 0005) finisce prima e si chiude anche lei. Il fatto resta nel quaderno solo se si è chiuso qualcosa, così due invii
+// insieme ne scrivono uno. Alla fine la libreria cancella il cookie di questo dispositivo, come in «Esci».
+export async function esciDaTutti(accesso: Accesso, richiesta: Request, chi: { accountId: string; personaId: string }) {
+  await accesso.db.transaction(async (tx) => {
+    await tx.select({ id: account.id }).from(account).where(eq(account.id, chi.accountId)).for("no key update");
+    const chiuse = await tx.delete(sessione).where(eq(sessione.accountId, chi.accountId));
+    if ((chiuse.rowCount ?? 0) === 0) return;
+    await tx.insert(quaderno).values({ voce: "accesso", tipo: "uscita-da-tutti", fonte: "piattaforma", personaId: chi.personaId });
+  });
+  return esci(accesso, richiesta);
 }

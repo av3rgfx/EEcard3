@@ -4,9 +4,9 @@ import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente, type ClienteLetto } from "../accesso/sessione.server.ts";
 import { inPagina, type Forma, type Tessera, type TesseraLetta } from "../clienti/tessera.ts";
 import type { Database } from "../db.server.ts";
-import { persona, societa } from "../db/schema.ts";
+import { account, persona, societa } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
-import { leCaseDelCliente, leCaseInSql, type LeCaseDelCliente } from "./case-del-cliente.server.ts";
+import { leCaseDelCliente, leCaseInSql, type LeCaseDelCliente, type LeCaseLette } from "./case-del-cliente.server.ts";
 import { decidi, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Periodo, type PerLaSocieta, type Rapporto, type Voce } from "./tabella.ts";
 
 // Il guardiano (ARCHITECTURE.md, «Dati e autorizzazioni» e «Dati e permessi», «Guardiano»; ADR 0003): un solo punto
@@ -67,6 +67,46 @@ export async function cliente(richiesta: Request, oggi = oggiARoma()): Promise<C
 export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro & { oggi: string; viste: LeCaseDelCliente }> {
   const letto = await richiediCliente(richiesta, leCaseInSql(oggi));
   return { ...dentro(letto, oggi), oggi, viste: leCaseDelCliente(letto.inPiu, letto.personaId, oggi) };
+}
+
+// Con il suo profilo (sessione 4d): come entra, l'informativa e per quante case vale ogni adesione che vede oggi. Anche
+// questo con la stessa richiesta: il profilo è una scheda che si apre spesso solo per uscire.
+export type ProfiloDelCliente = {
+  email: string | null;
+  cellulare: string | null;
+  informativa: string | null;
+  adesioni: { tessera: Tessera; ruolo: TesseraLetta["ruolo"]; firmataDaTe: boolean; case: number }[];
+  // Il numero di ƎE, per «chiama ƎE».
+  telefono: string | null;
+};
+export async function clienteConIlProfilo(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro & { profilo: ProfiloDelCliente }> {
+  const letto = await richiediCliente(
+    richiesta,
+    sql<{ lette: LeCaseLette; email: string; cellulare: string | null; informativa: string | null }>`json_build_object(
+      'lette', ${leCaseInSql(oggi)}, 'email', ${account.email}, 'cellulare', ${account.cellulare},
+      'informativa', (select i.giorno from informativa i where i.persona_id = ${persona.id}))`,
+  );
+  const { lette, email, cellulare, informativa } = letto.inPiu;
+  const { nome, cognome, forma, personaId } = letto;
+  // Le voci della persona, come le dice la tabella a lei.
+  const puo = (voce: Voce) => decidi(voce, { ...NESSUNA_FONTE, laPersona: true }, oggi) !== null;
+  const viste = leCaseDelCliente(lette, personaId, oggi);
+  const adesioni = tessereDiOggi(letto.tessere, oggi).map((t) => ({
+    tessera: inPagina(t, { nome, cognome, forma }),
+    ruolo: t.ruolo,
+    firmataDaTe: t.firmataDaTe,
+    // Una casa conta una volta; per una società contano le sue, non quelle di chi la rappresenta.
+    case: new Set(viste.case.filter((c) => c.ruolo === t.ruolo && (c.perLa?.id ?? null) === t.societaId).map((c) => c.casaId)).size,
+  }));
+  return {
+    ...dentro(letto, oggi),
+    profilo: {
+      ...(puo("accesso") ? { email, cellulare } : { email: null, cellulare: null }),
+      informativa: puo("adesione-e-documento") ? informativa : null,
+      adesioni,
+      telefono: lette.agenzia.telefono,
+    },
+  };
 }
 
 function dentro({ accountId, personaId, nome, cognome, forma, tessere: lette, benvenutoVistoIl }: ClienteLetto<unknown>, oggi: string): ClienteDentro {

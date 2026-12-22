@@ -1,5 +1,44 @@
 # Stato del progetto
 
+## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4d)
+Fatta la sessione **4d «Il profilo e i dati della locazione»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4d». **A che pezzo siamo:** pezzo 4, quarta di cinque sessioni, costruita e unita. La prossima è la **4e, fine del pezzo e resoconto** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 4c, [#149](https://github.com/av3rgfx/EEcard3/pull/149), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; Node 22.24.0; `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Che cosa c'è di nuovo:*
+- **Il profilo completo:** la tessera (o le tessere), come entri con email e cellulare che «si cambiano in agenzia», l'adesione con le case per cui vale, prezzo e periodo «da definire», l'informativa, «Come ti chiama Connetto», la guida per la schermata Home, «Esci». L'adesione di una società la vede solo chi la rappresenta oggi.
+- **«Esci da tutti i dispositivi»:** dopo una conferma chiude Connetto su ogni dispositivo della persona, e di nessun altro. L'operatore lo legge nella scheda della persona.
+- **I dati della locazione dopo l'attivazione:** «Completa la locazione» nella scheda di una casa attiva, con i soli campi vuoti. Quello che è già scritto non cambia. L'ingresso di un inquilino scritto così gli apre la casa da quel giorno.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **913 prove** su PostgreSQL 17; costruzione;
+- **84 prove nel browser**, con axe. Le storie della sessione su telefono e computer, in chiaro e in scuro, con la tastiera, con il testo al 200% e senza JavaScript;
+- le prove chieste scritte prima e viste rosse; in più dodici guasti messi apposta nel codice, tutti trovati dopo aver rafforzato una prova;
+- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
+- **revisione OCR** delegata: 16 file rivisti su 17 (saltata la fotografia dei dati), nessun difetto critico o alto;
+- **velocità:** 34 controlli su 34; `/profilo` 8–16 ms, la scheda della casa 10–13; nessuna richiesta in più e nessun limite cambiato.
+
+*Da sapere:*
+- **«Esci da tutti i dispositivi» fatto dall'operatore** per la persona è deciso dal 31/10/2026 (PRODUCT.md §12) e **non è costruito**: non era fra le richieste della sessione. Oggi l'operatore ha «Ferma l'accesso», che chiude tutto ma va poi riaperto. In quale sessione farlo lo decide l'utente;
+- **il rimborso dell'assicurazione** lasciato vuoto vuol dire «nessuno», quindi a casa attiva non si aggiunge più. Se ƎE se ne dimentica, serve la correzione di una casa attiva, che ancora non c'è;
+- su un altro dispositivo chiuso, la pagina d'accesso dice «Per sicurezza ogni 30 giorni serve un codice nuovo», non che la persona è uscita da tutti;
+- chi scrive a casa attiva un dato sbagliato non lo corregge dalla scheda: il foglio lo dice prima di salvare;
+- finché i pagamenti non arrivano (pezzo 5), un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia;
+- **alcune storie nel browser usano il 1° febbraio 2027 come giorno futuro con l'orologio vero:** da quel giorno diventerebbero rosse. Si sistemano nella 4e;
+- con l'orologio spostato, chi entra più di tre volte in 15 minuti trova un errore nel limite dei codici (l'app è a febbraio 2027, il database a oggi). Succede solo nelle prove: la storia azzera i limiti prima di ogni entrata;
+- la prova su un iPhone vero non è stata fatta: qui c'è solo Chromium, con le misure di un telefono.
+
+*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
+
+*Proposta:* [#150](https://github.com/av3rgfx/EEcard3/pull/150), senza unione automatica perché tocca le sessioni e decide da quando un inquilino vede la casa; unita il 22/12/2026 su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
+- **«Esci da tutti i dispositivi»** (`app/src/accesso/entrata.server.ts`, `esciDaTutti`);
+- **i dati della locazione a casa attiva** (`app/src/lavoro/case.server.ts`, `completaLaLocazione`), con il rimborso dell'assicurazione che resta «nessuno»;
+- **la migrazione `0022`**: per la prima volta un fatto del quaderno può essere scritto da un cliente, solo per «Esci da tutti i dispositivi»;
+- **le prove cambiate:** dove si diceva che la locazione di una casa attiva non si tocca, ora si dice che resta ciò che è scritto;
+- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+*Prossimo passo:* **sessione 4e, fine del pezzo 4 e resoconto** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4c)
 Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita e unita. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
 

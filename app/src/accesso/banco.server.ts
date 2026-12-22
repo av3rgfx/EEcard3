@@ -122,8 +122,10 @@ export type Fatto = {
     | "forma-cambiata"
     | "adesione-firmata"
     | "informativa-consegnata"
-    | "account-creato";
+    | "account-creato"
+    | "uscita-da-tutti";
   il: Date;
+  // Chi l'ha fatto in agenzia, o la persona stessa («uscita-da-tutti», sessione 4d).
   da: string;
   motivo: Motivo | "fermo-da-solo" | null;
   nota: string | null;
@@ -173,10 +175,11 @@ export type Scheda = {
 // segnarla fra gli aperti di recente, e resta nel suo tetto (prova/tetti-velocita.json). I cambi in corso si leggono
 // sempre, nella stessa richiesta: la carta «Accesso» dice quando il codice è partito (sessione 2c).
 const modificheInJson = (voci: string[]) => sql`(
-  select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il, 'da', l.nome || ' ' || l.cognome,
+  select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il,
+    'da', coalesce(l.nome || ' ' || l.cognome, persona.nome || ' ' || persona.cognome),
     'motivo', f.motivo, 'nota', f.nota, 'canale', f.canale, 'prima', f.prima, 'dopo', f.dopo,
     'passkeyCancellate', f.passkey_cancellate) order by f.il desc, f.id desc), '[]')
-  from fatto f join account_di_lavoro l on l.id = f.da_lavoro_id
+  from fatto f left join account_di_lavoro l on l.id = f.da_lavoro_id
   -- Il quaderno della persona, solo per le voci che il guardiano lascia leggere a chi chiede.
   where f.persona_id = persona.id and f.voce = any(${`{${voci.join(",")}}`}::text[]))`;
 

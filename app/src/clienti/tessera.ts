@@ -6,7 +6,10 @@ export type TesseraLetta = {
   codice: string;
   ruolo: "proprietario" | "inquilino";
   giorno: string;
+  // Di una società: quale, con che nome, e se l'adesione l'ha firmata la persona che chiede.
+  societaId: string | null;
   ragioneSociale: string | null;
+  firmataDaTe: boolean;
   rappresenta: { dal: string | null; al: string | null }[] | null;
 };
 export type Forma = "femminile" | "maschile" | null;

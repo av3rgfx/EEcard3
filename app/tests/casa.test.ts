@@ -373,7 +373,7 @@ describe("la locazione in corso: importi e date", () => {
 // Revisione OCR della 2b: senza versioni né fatti nel quaderno (PRODUCT.md §7), un cambio sulla casa attiva cancellava
 // il dato di prima, e un proprietario aggiunto per sbaglio vedeva subito la casa. Finché non ci sono, la scheda di una
 // casa attiva non cambia persone né locazione (ARCHITECTURE.md, «Esiti della sessione 2b»).
-describe("una casa attiva non si cambia ancora dalla scheda", () => {
+describe("una casa attiva non si cambia ancora dalla scheda: persone, e ciò che è già scritto", () => {
   test("Via dei Tigli: nessun proprietario o inquilino in più, la locazione resta com'è", async () => {
     const prima = {
       proprieta: await conta("proprieta", `casa_id = '${ID_TIGLI}'`),
@@ -393,7 +393,8 @@ describe("una casa attiva non si cambia ancora dalla scheda", () => {
         OGGI,
       ),
     ).toEqual({ esito: "casa-attiva" });
-    expect(await salvaLocazione(prova.db, sara, ID_TIGLI, { canone: "1", decorrenza: "" }, OGGI)).toEqual({ esito: "casa-attiva" });
+    // Della locazione si riempie solo ciò che manca (4d, tests/locazione-dopo-l-attivazione.test.ts): il canone c'è già.
+    expect(await salvaLocazione(prova.db, sara, ID_TIGLI, { canone: "1", decorrenza: "" }, OGGI)).toEqual({ esito: "completata", scritto: false, giaScritto: true });
     expect({
       proprieta: await conta("proprieta", `casa_id = '${ID_TIGLI}'`),
       inquilini: await conta("inquilino", `locazione_id = '${ID_LOCAZIONE_IN_CORSO}'`),

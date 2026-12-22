@@ -128,7 +128,8 @@ const comeChi = (operatore: Operatore) => ({ tipo: "lavoro" as const, agenziaId:
 
 // La casa dell'agenzia, e se è già attiva: si legge con bloccaLaCasa (attivazione.server.ts) all'inizio della transazione
 // che la cambia, mai prima (scelta E del pezzo 3, sessione 3b). Persone e locazione di una casa attiva non si cambiano
-// ancora dalla scheda: senza versioni né fatti nel quaderno un cambio cancellerebbe il dato di prima (PRODUCT.md §7), e
+// ancora dalla scheda (della locazione si riempie solo ciò che manca, sessione 4d: completaLaLocazione, più sotto): senza
+// versioni né fatti nel quaderno un cambio cancellerebbe il dato di prima (PRODUCT.md §7), e
 // un proprietario aggiunto per sbaglio vedrebbe subito la casa (revisione OCR della 2b; ARCHITECTURE.md, «Esiti della
 // sessione 2b»); un proprietario aggiunto mentre l'ultima firma la attiva aspetta, e la trova attiva.
 
@@ -303,7 +304,8 @@ export type Mancante =
   | "registrazione"
   | "istat"
   | "deposito"
-  | "depositoPresso";
+  | "depositoPresso"
+  | "assicurazioneMese";
 export type SchedaDellaCasa = Indirizzo & {
   id: string;
   indirizzo: string;
@@ -316,7 +318,8 @@ export type SchedaDellaCasa = Indirizzo & {
   incarico: StatoDellIncarico;
 };
 
-// I dati di §10.2 che mancano, nell'ordine della scheda. L'assicurazione è «eventuale»: non manca mai.
+// I dati di §10.2 che mancano, nell'ordine della scheda: sono anche quelli che si completano a casa attiva (sessione 4d).
+// L'assicurazione è «eventuale» e non manca mai; il suo mese sì, quando c'è l'importo.
 export function mancanti(scheda: Pick<SchedaDellaCasa, "proprietari" | "locazione" | "inquilini">): Mancante[] {
   const l = scheda.locazione;
   const vuoti: [Mancante, boolean][] = [
@@ -334,6 +337,7 @@ export function mancanti(scheda: Pick<SchedaDellaCasa, "proprietari" | "locazion
     ["istat", l?.istat == null],
     ["deposito", l?.deposito == null],
     ["depositoPresso", (l?.deposito ?? 0) > 0 && !l?.depositoPresso],
+    ["assicurazioneMese", l?.assicurazione != null && l.assicurazioneMese == null],
   ];
   return vuoti.filter(([, manca]) => manca).map(([campo]) => campo);
 }
@@ -393,8 +397,11 @@ export type ErroreDelCampo =
 export type EsitoLocazione =
   // «attivata»: i dati del canone erano l'ultima cosa che mancava, e la casa è attiva da oggi (sessione 4a).
   | { esito: "salvata"; attivata: boolean }
+  // A casa già attiva (sessione 4d): se qualcosa di vuoto si è riempito, e se qualcosa era già scritto ed è rimasto.
+  | { esito: "completata"; scritto: boolean; giaScritto: boolean }
   | { esito: "errori"; errori: Record<string, ErroreDelCampo> }
   | { esito: "non-trovata" }
+  // Una casa attiva senza una locazione in corso: una locazione nuova non nasce da qui.
   | { esito: "casa-attiva" };
 
 const TIPI: readonly string[] = ["4+4", "3+2", "transitorio", "studenti"];
@@ -403,17 +410,32 @@ const vincoloDi = (e: unknown): string | undefined => {
   return errore.constraint ?? errore.cause?.constraint;
 };
 
-export async function salvaLocazione(
-  db: Database,
-  operatore: Operatore,
-  casaId: string,
-  campi: Record<string, string>,
-  oggi = oggiARoma(),
-): Promise<EsitoLocazione> {
-  // Una prima risposta veloce, senza blocco; la casa si rilegge bloccata dentro la transazione che la cambia.
-  const casa = await leggiLaCasa(db, operatore, casaId, oggi);
-  if (!casa) return { esito: "non-trovata" };
-  if (casa === "attiva") return { esito: "casa-attiva" };
+// Il modulo della locazione, letto campo per campo: un valore, vuoto («null») o un errore.
+type DatiDellaLocazione = {
+  decorrenza: string | null;
+  tipo: string | null;
+  stipula: string | null;
+  durata: number | null;
+  canone: number | null;
+  oneri: number | null;
+  giornoDiScadenza: number | null;
+  registro: string | null;
+  registrazione: string | null;
+  istat: number | null;
+  deposito: number | null;
+  depositoPresso: string | null;
+  assicurazione: number | null;
+  assicurazioneMese: number | null;
+};
+type ModuloLetto = {
+  dati: DatiDellaLocazione;
+  // Per persona, e per persona o società.
+  regimi: [string, Regime | null][];
+  ingressi: [string, string | null][];
+  errori: Record<string, ErroreDelCampo>;
+};
+
+function leggiIlModulo(campi: Record<string, string>): ModuloLetto {
   const errori: Record<string, ErroreDelCampo> = {};
   const campo = (nome: string) => (campi[nome] ?? "").slice(0, 200);
   const importo = (nome: string) => {
@@ -432,50 +454,159 @@ export async function salvaLocazione(
     if (!valori.includes(scritto as T)) errori[nome] = "non-valido";
     return valori.includes(scritto as T) ? (scritto as T) : null;
   };
-
-  const tipo = fra("tipo", TIPI);
-  const stipula = giorno("stipula");
-  const decorrenza = giorno("decorrenza");
-  const durataLetta = leggiDurata(campo("durata"));
-  if ("errore" in durataLetta) errori.durata = "non-valida";
+  const intero = (nome: string, da: number, a: number, scritto = campo(nome).trim()) => {
+    if (scritto === "") return null;
+    if (/^\d{1,3}$/.test(scritto) && Number(scritto) >= da && Number(scritto) <= a) return Number(scritto);
+    errori[nome] = "non-valido";
+    return null;
+  };
+  const durata = leggiDurata(campo("durata"));
+  if ("errore" in durata) errori.durata = "non-valida";
   const canone = importo("canone");
   if (canone === 0) errori.canone = "non-valido";
-  const oneri = importo("oneri");
-  // «Si paga entro il giorno … del mese», dal contratto (sessione 4a): da 1 a 31, o vuoto, «da inserire».
-  const giornoScritto = campo("giornoDiScadenza").trim();
-  const giornoDiScadenza = /^\d{1,2}$/.test(giornoScritto) && Number(giornoScritto) >= 1 && Number(giornoScritto) <= 31 ? Number(giornoScritto) : null;
-  if (giornoScritto !== "" && giornoDiScadenza === null) errori.giornoDiScadenza = "non-valido";
-  const registro = fra("registro", ["annuale", "intera-durata"] as const);
-  const registrazione = riga(campo("registrazione"), 120) || null;
-  const istatScritta = campo("istat").replace(/[%\s]/g, "");
-  const istat = istatScritta === "" ? null : /^\d{1,3}$/.test(istatScritta) && Number(istatScritta) <= 100 ? Number(istatScritta) : null;
-  if (istatScritta !== "" && istat === null) errori.istat = "non-valido";
-  const deposito = importo("deposito");
-  const depositoPresso = fra("depositoPresso", ["proprietario", "agenzia"] as const);
-  if (depositoPresso && !deposito) errori.depositoPresso = "senza-importo";
   const assicurazione = importo("assicurazione");
   if (assicurazione === 0) errori.assicurazione = "non-valido";
-  const meseScritto = campo("assicurazioneMese").trim();
-  const assicurazioneMese = meseScritto === "" ? null : /^\d{1,2}$/.test(meseScritto) && Number(meseScritto) >= 1 && Number(meseScritto) <= 12 ? Number(meseScritto) : null;
-  if (meseScritto !== "" && assicurazioneMese === null) errori.assicurazioneMese = "non-valido";
-  if (assicurazioneMese !== null && !assicurazione) errori.assicurazioneMese = "senza-importo";
-
-  const regimi: [string, Regime | null][] = [];
-  const ingressi: [string, string | null][] = [];
+  const dati: DatiDellaLocazione = {
+    decorrenza: giorno("decorrenza"),
+    tipo: fra("tipo", TIPI),
+    stipula: giorno("stipula"),
+    durata: "mesi" in durata ? durata.mesi : null,
+    canone,
+    oneri: importo("oneri"),
+    // «Si paga entro il giorno … del mese», dal contratto (sessione 4a): da 1 a 31, o vuoto, «da inserire».
+    giornoDiScadenza: intero("giornoDiScadenza", 1, 31),
+    registro: fra("registro", ["annuale", "intera-durata"] as const),
+    registrazione: riga(campo("registrazione"), 120) || null,
+    istat: intero("istat", 0, 100, campo("istat").replace(/[%\s]/g, "")),
+    deposito: importo("deposito"),
+    depositoPresso: fra("depositoPresso", ["proprietario", "agenzia"] as const),
+    assicurazione,
+    assicurazioneMese: intero("assicurazioneMese", 1, 12),
+  };
+  const regimi: ModuloLetto["regimi"] = [];
+  const ingressi: ModuloLetto["ingressi"] = [];
   for (const nome of Object.keys(campi)) {
     const regime = /^regime-(.+)$/.exec(nome)?.[1];
     if (regime && UUID.test(regime)) regimi.push([regime, fra(nome, ["cedolare", "ordinario"] as const)]);
     const ingresso = /^ingresso-(.+)$/.exec(nome)?.[1];
-    if (ingresso && UUID.test(ingresso)) {
-      const dal = giorno(nome);
-      // L'ingresso prima della decorrenza: la frase chiara nel modulo (scelta G); il database lo rifiuta comunque.
-      if (dal && decorrenza && dal < decorrenza) errori[nome] = "prima-della-decorrenza";
-      ingressi.push([ingresso, dal]);
-    }
+    if (ingresso && UUID.test(ingresso)) ingressi.push([ingresso, giorno(nome)]);
   }
-  if (Object.keys(errori).length > 0) return { esito: "errori", errori };
+  return { dati, regimi, ingressi, errori };
+}
 
+// I controlli fra un campo e l'altro, sui dati come saranno: l'ingresso prima della decorrenza con la frase chiara nel
+// modulo (scelta G; il database lo rifiuta comunque), e «presso» e il mese solo con il loro importo.
+function controllaInsieme(
+  { decorrenza, deposito, depositoPresso, assicurazione, assicurazioneMese }: DatiDellaLocazione,
+  ingressi: ModuloLetto["ingressi"],
+  errori: Record<string, ErroreDelCampo>,
+) {
+  if (depositoPresso && !deposito) errori.depositoPresso = "senza-importo";
+  if (assicurazioneMese !== null && !assicurazione) errori.assicurazioneMese = "senza-importo";
+  for (const [parteId, dal] of ingressi) {
+    if (dal && decorrenza && dal < decorrenza) errori[`ingresso-${parteId}`] = "prima-della-decorrenza";
+  }
+}
+
+const locazioneSalvata = (tx: Esecutore, operatore: Operatore, locazioneId: string) =>
+  tx.execute(sql`
+    insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id)
+    values ('contratto', 'locazione-salvata', 'banco', ${operatore.accountDiLavoroId}, ${locazioneId})`);
+
+// La locazione di una casa attiva (sessione 4d; PRODUCT.md §12, 21/12/2026): si riempie solo ciò che la scheda dice «da
+// inserire» (mancanti, qui sopra); ciò che è già scritto resta, chiunque l'abbia scritto. La riga della casa, bloccata,
+// mette in fila due operatori insieme; le istruzioni riempiono solo dove è vuoto, anche senza contare su questo. Gli
+// errori valgono solo per i campi che si possono scrivere: gli altri nel modulo non ci sono.
+async function completaLaLocazione(
+  db: Database,
+  operatore: Operatore,
+  casaId: string,
+  { dati, regimi, ingressi, errori: lette }: ModuloLetto,
+  oggi: string,
+): Promise<EsitoLocazione> {
+  return db.transaction(async (tx) => {
+    if (!(await bloccaLaCasa(tx, operatore, casaId, oggi))) return { esito: "non-trovata" } as const;
+    const [ora] = (
+      await tx.execute<DatiDellaLocazione & { id: string; regimi: Record<string, string | null>; ingressi: Record<string, string | null> }>(sql`
+        select l.id, l.dal::text as decorrenza, l.tipo_di_contratto as tipo, l.stipula::text as stipula, l.durata_mesi as durata,
+          l.canone, l.oneri, l.giorno_di_scadenza as "giornoDiScadenza", l.registro, l.registrazione, l.istat, l.deposito,
+          l.deposito_presso as "depositoPresso", l.assicurazione, l.assicurazione_mese as "assicurazioneMese",
+          (select coalesce(json_object_agg(p.persona_id, p.regime_fiscale), '{}') from proprieta p
+            where p.casa_id = l.casa_id and p.persona_id is not null and (p.al is null or p.al >= ${oggi}::date)) as regimi,
+          (select coalesce(json_object_agg(coalesce(i.persona_id, i.societa_id), i.dal), '{}') from inquilino i where i.locazione_id = l.id) as ingressi
+        from (${IN_CORSO(casaId, operatore, oggi)}) l`)
+    ).rows;
+    if (!ora) return { esito: "casa-attiva" } as const;
+
+    // Si può scrivere: vuoto e «da inserire». «Nessuno» per l'assicurazione è una risposta, e il suo mese aspetta l'importo.
+    const libero = (nome: keyof DatiDellaLocazione) =>
+      ora[nome] === null && nome !== "assicurazione" && (nome !== "assicurazioneMese" || ora.assicurazione !== null);
+    const fatto = { scritto: false, giaScritto: false };
+    const tiene = <T>(puo: boolean, adesso: T, nuovo: T): T => {
+      if (nuovo === null || nuovo === adesso) return adesso;
+      fatto[puo ? "scritto" : "giaScritto"] = true;
+      return puo ? nuovo : adesso;
+    };
+    const campi = Object.keys(dati) as (keyof DatiDellaLocazione)[];
+    const dopo = Object.fromEntries(campi.map((nome) => [nome, tiene<unknown>(libero(nome), ora[nome], dati[nome])])) as DatiDellaLocazione;
+    // Solo chi è già fra i proprietari o gli inquilini di questa casa.
+    const nuovi = <T>(scritti: [string, T][], adesso: Record<string, string | null>) =>
+      scritti.filter(([id, valore]) => id in adesso && tiene<unknown>(adesso[id] === null, adesso[id], valore) !== adesso[id]);
+    const regimiNuovi = nuovi(regimi, ora.regimi);
+    const ingressiNuovi = nuovi(ingressi, ora.ingressi);
+
+    const errori = Object.fromEntries(
+      Object.entries(lette).filter(([nome]) => {
+        const [, tipo, id] = /^(regime|ingresso)-(.+)$/.exec(nome) ?? [];
+        return id ? (tipo === "regime" ? ora.regimi : ora.ingressi)[id] === null : libero(nome as keyof DatiDellaLocazione);
+      }),
+    );
+    controllaInsieme(dopo, ingressiNuovi, errori);
+    if (Object.keys(errori).length > 0) return { esito: "errori", errori } as const;
+    if (!fatto.scritto) return { esito: "completata", ...fatto } as const;
+
+    await tx.execute(sql`
+      update locazione set dal = coalesce(dal, ${dopo.decorrenza}::date), tipo_di_contratto = coalesce(tipo_di_contratto, ${dopo.tipo}),
+        stipula = coalesce(stipula, ${dopo.stipula}::date), durata_mesi = coalesce(durata_mesi, ${dopo.durata}), canone = coalesce(canone, ${dopo.canone}),
+        oneri = coalesce(oneri, ${dopo.oneri}), giorno_di_scadenza = coalesce(giorno_di_scadenza, ${dopo.giornoDiScadenza}),
+        registro = coalesce(registro, ${dopo.registro}), registrazione = coalesce(registrazione, ${dopo.registrazione}), istat = coalesce(istat, ${dopo.istat}),
+        deposito = coalesce(deposito, ${dopo.deposito}), deposito_presso = coalesce(deposito_presso, ${dopo.depositoPresso}),
+        assicurazione_mese = coalesce(assicurazione_mese, ${dopo.assicurazioneMese})
+      where id = ${ora.id} and agenzia_id = ${operatore.agenziaId}`);
+    for (const [personaId, regime] of regimiNuovi) {
+      await tx.execute(sql`
+        update proprieta set regime_fiscale = ${regime}
+        where casa_id = ${casaId} and persona_id = ${personaId} and agenzia_id = ${operatore.agenziaId}
+          and (al is null or al >= ${oggi}::date) and regime_fiscale is null`);
+    }
+    for (const [parteId, dal] of ingressiNuovi) {
+      await tx.execute(sql`
+        update inquilino set dal = ${dal}::date
+        where locazione_id = ${ora.id} and (persona_id = ${parteId} or societa_id = ${parteId}) and agenzia_id = ${operatore.agenziaId} and dal is null`);
+    }
+    await locazioneSalvata(tx, operatore, ora.id);
+    return { esito: "completata", ...fatto } as const;
+  });
+}
+
+export async function salvaLocazione(
+  db: Database,
+  operatore: Operatore,
+  casaId: string,
+  campi: Record<string, string>,
+  oggi = oggiARoma(),
+): Promise<EsitoLocazione> {
+  // Una prima risposta veloce, senza blocco; la casa si rilegge bloccata dentro la transazione che la cambia.
+  const casa = await leggiLaCasa(db, operatore, casaId, oggi);
+  if (!casa) return { esito: "non-trovata" };
+  const modulo = leggiIlModulo(campi);
   try {
+    if (casa === "attiva") return await completaLaLocazione(db, operatore, casaId, modulo, oggi);
+    const { dati: d, regimi, ingressi } = modulo;
+    const errori = { ...modulo.errori };
+    controllaInsieme(d, ingressi, errori);
+    if (Object.keys(errori).length > 0) return { esito: "errori", errori };
+
     const salvata = await db.transaction(async (tx) => {
       const adesso = await bloccaLaCasa(tx, operatore, casaId, oggi);
       if (adesso !== "da-attivare") return adesso;
@@ -483,23 +614,22 @@ export async function salvaLocazione(
       if (!locazione) throw new Error("La locazione in corso non si trova");
       // Ogni istruzione cambia solo ciò che è diverso: il fatto «locazione salvata» nel quaderno si scrive se qualcosa
       // è cambiato davvero (sessione 2c), come per «Modifica» della persona.
-      const durata = "mesi" in durataLetta ? durataLetta.mesi : null;
       let cambiate = 0;
       const conta = (fatta: { rowCount: number | null }) => {
         cambiate += fatta.rowCount ?? 0;
       };
       conta(
         await tx.execute(sql`
-          update locazione set dal = ${decorrenza}::date, tipo_di_contratto = ${tipo}, stipula = ${stipula}::date,
-            durata_mesi = ${durata}, canone = ${canone}, oneri = ${oneri}, giorno_di_scadenza = ${giornoDiScadenza},
-            registro = ${registro}, registrazione = ${registrazione}, istat = ${istat}, deposito = ${deposito},
-            deposito_presso = ${depositoPresso}, assicurazione = ${assicurazione}, assicurazione_mese = ${assicurazioneMese}
+          update locazione set dal = ${d.decorrenza}::date, tipo_di_contratto = ${d.tipo}, stipula = ${d.stipula}::date,
+            durata_mesi = ${d.durata}, canone = ${d.canone}, oneri = ${d.oneri}, giorno_di_scadenza = ${d.giornoDiScadenza},
+            registro = ${d.registro}, registrazione = ${d.registrazione}, istat = ${d.istat}, deposito = ${d.deposito},
+            deposito_presso = ${d.depositoPresso}, assicurazione = ${d.assicurazione}, assicurazione_mese = ${d.assicurazioneMese}
           where id = ${locazione.id} and agenzia_id = ${operatore.agenziaId}
             and (dal, tipo_di_contratto, stipula, durata_mesi, canone, oneri, giorno_di_scadenza, registro, registrazione, istat, deposito,
                  deposito_presso, assicurazione, assicurazione_mese)
-              is distinct from (${decorrenza}::date, ${tipo}::text, ${stipula}::date, ${durata}::integer, ${canone}::integer,
-                 ${oneri}::integer, ${giornoDiScadenza}::integer, ${registro}::text, ${registrazione}::text, ${istat}::integer, ${deposito}::integer,
-                 ${depositoPresso}::text, ${assicurazione}::integer, ${assicurazioneMese}::integer)`),
+              is distinct from (${d.decorrenza}::date, ${d.tipo}::text, ${d.stipula}::date, ${d.durata}::integer, ${d.canone}::integer,
+                 ${d.oneri}::integer, ${d.giornoDiScadenza}::integer, ${d.registro}::text, ${d.registrazione}::text, ${d.istat}::integer, ${d.deposito}::integer,
+                 ${d.depositoPresso}::text, ${d.assicurazione}::integer, ${d.assicurazioneMese}::integer)`),
       );
       // Solo le persone: per una società il regime è «società» e non si sceglie (un «cedolare» inviato a mano non
       // trova la riga, e il database lo rifiuterebbe comunque: proprieta_regime_fiscale).
@@ -522,14 +652,13 @@ export async function salvaLocazione(
         );
       }
       if (cambiate > 0) {
-        await tx.execute(sql`
-          insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id)
-          values ('contratto', 'locazione-salvata', 'banco', ${operatore.accountDiLavoroId}, ${locazione.id})`);
+        await locazioneSalvata(tx, operatore, locazione.id);
       }
       return { attivata: await attivaSeCompleta(tx, operatore, casaId, oggi) };
     });
     if (!salvata) return { esito: "non-trovata" };
-    if (salvata === "attiva") return { esito: "casa-attiva" };
+    // Attivata nel frattempo, dall'ultima firma: quello che si è scritto riempie solo ciò che manca ancora.
+    if (salvata === "attiva") return await completaLaLocazione(db, operatore, casaId, modulo, oggi);
     return { esito: "salvata", attivata: salvata.attivata };
   } catch (e) {
     const vincolo = vincoloDi(e);

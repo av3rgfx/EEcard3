@@ -37,7 +37,12 @@ export async function togliIlPratello() {
     await togliGliIncarichi(db, `select '${CASA}'::uuid`);
     await db.query("begin");
     await db.query("alter table fatto disable trigger quaderno_fisso");
-    await db.query("delete from fatto where casa_id = $1 or locazione_id = $2 or persona_id = $3", [CASA, LOCAZIONE, CHIARA]);
+    await db.query("delete from fatto where casa_id = $1 or locazione_id = $2 or persona_id = $3 or (tipo = 'uscita-da-tutti' and il >= $4::timestamptz)", [
+      CASA,
+      LOCAZIONE,
+      CHIARA,
+      inizio,
+    ]);
     await togliAdesioniEInformative(db, `select '${CHIARA}'::uuid`, "select null::uuid where false");
     await db.query("alter table fatto enable trigger quaderno_fisso");
     await db.query("delete from creazione_di_account where persona_id = $1", [CHIARA]);

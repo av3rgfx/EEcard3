@@ -3,21 +3,23 @@ import {
   accendiAllOra,
   benvenutoVisto,
   clienteEntra,
+  COMPUTER,
   database,
-  nonEsceDiLato,
+  guarda,
   passaIlBenvenuto,
   PIVA_DELLA_GLICINI,
   schermata,
   senzaErroriDiAccessibilita,
+  TELEFONO,
   togliLaGlicini,
   VIA_DEI_GLICINI,
 } from "./aiuto.ts";
 import { AGENZIA, CASA, CHIARA, ID_SARA, laNotte, preparaIlPratello, togliIlPratello } from "./pratello.ts";
 
 // Il pezzo 4 in docs/storie-di-prova.md, sessione 4c, «la casa a inizio mese»: della storia 1 i passi 6 e 8, della storia 2
-// i passi 1–3 e 5, della storia 3 i passi 2, 4 e 5. L'app è accesa con l'orologio dei giorni delle storie (lunedì 1° e
+// i passi 1–3 e 5, della storia 3 i passi 2, 4 e 5; nella sessione 4d il profilo, storia 2 passo 4 e storia 3 passo 3. L'app è accesa con l'orologio dei giorni delle storie (lunedì 1° e
 // sabato 6 febbraio 2027), e febbraio lo apre il lavoro notturno vero. Differenze con le storie: Via dei Tigli 14 è quella
-// dell'ambiente di prova, dove con Luca abita Anna Galli; Paolo ha l'adesione del 1° marzo 2016.
+// dell'ambiente di prova, dove con Luca abita Anna Galli; Marta e Paolo hanno l'adesione del 1° marzo 2016.
 const MARTA = "marta.ferri@esempio.it";
 const PAOLO = "paolo.gentile@esempio.it";
 const ANDREA = "andrea.conti@esempio.it";
@@ -32,34 +34,11 @@ const LUNEDI = "http://localhost:3101";
 const SABATO = "http://localhost:3102";
 let casaDellaGlicini = "";
 
-const TELEFONO = { width: 390, height: 844 };
-const COMPUTER = { width: 1440, height: 900 };
-
-// La pagina com'è: al telefono e al computer, in chiaro e in scuro, senza errori di accessibilità e senza uscire di lato;
-// poi con il testo al 200% sul telefono piccolo.
-async function guarda(pagina: Page, nome: string) {
-  for (const [dove, misure] of [["telefono", TELEFONO], ["computer", COMPUTER]] as const) {
-    await pagina.setViewportSize(misure);
-    for (const tema of ["light", "dark"] as const) {
-      await pagina.emulateMedia({ colorScheme: tema });
-      await senzaErroriDiAccessibilita(pagina);
-      await nonEsceDiLato(pagina);
-      await schermata(pagina, `${nome}-${dove}-${tema === "light" ? "chiaro" : "scuro"}`);
-    }
-  }
-  await pagina.emulateMedia({ colorScheme: "light" });
-  await pagina.setViewportSize({ width: 360, height: 780 });
-  const grande = await pagina.addStyleTag({ content: "html { font-size: 200% !important; }" });
-  await nonEsceDiLato(pagina);
-  await senzaErroriDiAccessibilita(pagina);
-  await schermata(pagina, `${nome}-testo-200`);
-  await grande.evaluate((stile) => {
-    (stile as HTMLStyleElement).remove();
-  });
-  await pagina.setViewportSize(TELEFONO);
-}
+// Marta entra più di tre volte in 15 minuti. Il database conta i codici con l'orologio vero e l'app con quello della storia.
+const senzaLimiti = () => database((db) => db.query("delete from limite_di_accesso; delete from limite_richieste"));
 
 async function entra(browser: Browser, scritto: string, a = scritto) {
+  await senzaLimiti();
   const pagina = await (await browser.newContext({ baseURL: LUNEDI, viewport: TELEFONO })).newPage();
   await clienteEntra(pagina, scritto, a);
   return pagina;
@@ -130,6 +109,9 @@ async function preparaLaGlicini() {
   });
 }
 
+const formaDiMarta = (forma: string | null) =>
+  database((db) => db.query("update persona set forma = $1 where id = (select persona_id from account where email = $2)", [forma, MARTA]));
+
 const spegni: (() => Promise<void>)[] = [];
 
 test.describe("Pezzo 4, la casa a inizio mese", () => {
@@ -140,6 +122,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await preparaChiara();
     await preparaLaGlicini();
     await benvenutoVisto([PAOLO], false);
+    await formaDiMarta("femminile");
     // Lunedì 1° febbraio, ore 3:00: il lavoro notturno apre febbraio per le tre case (storia 1, passo 5).
     laNotte("2027-02-01");
     spegni.push(...(await Promise.all([accendiAllOra("2027-02-01T08:15:00+01:00", 3101), accendiAllOra("2027-02-06T10:00:00+01:00", 3102)])));
@@ -147,6 +130,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
   test.afterAll(async () => {
     for (const app of spegni) await app();
     await benvenutoVisto([PAOLO], false);
+    await formaDiMarta(null);
     await togliIlPratello();
     await togliLaGlicini();
   });
@@ -277,6 +261,94 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     );
     expect(await davide.content()).not.toMatch(/Andrea|Conti|Giulia|Neri|01234565008|ompenso/);
     await guarda(davide, "p4-s3-5-davide");
+  });
+
+  test("storia 2, passo 4: il profilo di Marta, ed «Esci da tutti i dispositivi» chiude telefono e computer, non quello di Paolo", async ({ browser }) => {
+    const marta = await entra(browser, MARTA);
+    await expect(marta).toHaveURL(/\/casa$/);
+    const computer = await entra(browser, MARTA);
+    await expect(computer).toHaveURL(/\/casa$/);
+    const paolo = await entra(browser, PAOLO);
+    await expect(paolo).toHaveURL(/\/casa$/);
+
+    await marta.getByRole("navigation", { name: "Le tue pagine" }).getByRole("link", { name: "Profilo" }).click();
+    await titolo(marta, "Marta Ferri");
+    const parte = (nome: string) => marta.getByRole("region", { name: nome, exact: true });
+    await expect(parte("La tua tessera").getByText(/^Marta Ferri · proprietaria · EE-\d{4}-\d{2} · da marzo 2016$/)).toBeVisible();
+    await expect(parte("Adesione").getByText("Vale per le tue 2 case · una tessera sola", { exact: true })).toBeVisible();
+    await expect(parte("Adesione").getByText("Prezzo e periodo: da definire.", { exact: true })).toBeVisible();
+    await expect(parte("Come entri").getByRole("definition")).toHaveText([MARTA, "347 555 0101"]);
+    await expect(parte("Come entri")).toContainText("Si cambiano in agenzia.");
+    await expect(parte("Come ti chiama Connetto")).toContainText("Al femminile.");
+    await expect(parte("Informativa sui tuoi dati")).toBeVisible();
+    expect(await marta.content()).not.toMatch(/paolo\.gentile|Gentile|chiara\.monti|Disdici|impronta/);
+    await guarda(marta, "p4-s2-4-marta-profilo");
+
+    // La conferma, con la sola tastiera: si apre sulla domanda, «Annulla» rende il fuoco, e niente si è chiuso.
+    const apre = marta.getByRole("link", { name: "Esci da tutti i dispositivi" });
+    const domanda = marta.getByRole("heading", { level: 2, name: "Uscire da tutti i dispositivi?" });
+    await apre.press("Enter");
+    await expect(domanda).toBeFocused();
+    await expect(domanda).toBeInViewport();
+    await expect(marta.getByRole("button", { name: "Esci", exact: true })).toHaveCount(0);
+    await guarda(marta, "p4-s2-4-marta-esci-da-tutti");
+    await marta.getByRole("link", { name: "Annulla" }).press("Enter");
+    await expect(apre).toBeFocused();
+    await computer.goto("/tessera");
+    await titolo(computer, "La tua tessera");
+
+    // Confermato dal telefono: il computer non apre più niente, nemmeno la casa; Paolo resta dentro.
+    await apre.press("Enter");
+    await expect(domanda).toBeFocused();
+    await marta.keyboard.press("Tab");
+    await expect(marta.getByRole("button", { name: "Esci da tutti" })).toBeFocused();
+    await marta.keyboard.press("Enter");
+    await expect(marta).toHaveURL(/\/entra\?uscita=tutti$/);
+    await expect(marta.getByText("Connetto si è chiuso su tutti i tuoi dispositivi. Per rientrare serve un codice.", { exact: true })).toBeVisible();
+    await guarda(marta, "p4-s2-4-marta-chiuso-su-tutti");
+    for (const percorso of ["/casa", `/casa/${CASA}`, "/profilo", "/tessera"]) {
+      await computer.goto(percorso);
+      await expect(computer).toHaveURL(/\/entra/);
+      expect(await computer.content()).not.toMatch(/Marta|Ferri|Pratello|EE-\d/);
+    }
+    await paolo.goto("/profilo");
+    await titolo(paolo, "Paolo Gentile");
+    // Marta rientra con un codice nuovo.
+    await senzaLimiti();
+    await clienteEntra(marta, MARTA);
+    await expect(marta).toHaveURL(/\/casa$/);
+  });
+
+  test("senza JavaScript, «Esci da tutti i dispositivi» chiede conferma e chiude lo stesso", async ({ browser }) => {
+    const con = await entra(browser, DAVIDE);
+    await expect(con).toHaveURL(/\/casa$/);
+    const senza = await (await browser.newContext({ baseURL: LUNEDI, viewport: TELEFONO, javaScriptEnabled: false, storageState: await con.context().storageState() })).newPage();
+    await senza.goto("/profilo");
+    await senza.getByRole("link", { name: "Esci da tutti i dispositivi" }).click();
+    await expect(senza.getByRole("heading", { level: 2, name: "Uscire da tutti i dispositivi?" })).toBeInViewport();
+    await senza.getByRole("button", { name: "Esci da tutti" }).click();
+    await expect(senza.getByText("Connetto si è chiuso su tutti i tuoi dispositivi. Per rientrare serve un codice.", { exact: true })).toBeVisible();
+    await con.goto("/casa");
+    await expect(con).toHaveURL(/\/entra/);
+  });
+
+  test("storia 3, passo 3: nel profilo di Andrea la tessera e l'adesione della Glicini; in quello di Giulia niente", async ({ browser }) => {
+    const andrea = await entra(browser, ANDREA);
+    await expect(andrea).toHaveURL(/\/casa$/);
+    await andrea.goto("/profilo");
+    await titolo(andrea, "Andrea Conti");
+    await expect(andrea.getByText(new RegExp(`^${SOCIETA} · proprietaria · EE-\\d{4}-\\d{2} · da gennaio 2027$`))).toBeVisible();
+    const adesione = andrea.getByRole("region", { name: "Adesione", exact: true });
+    await expect(adesione.getByText(`Adesione di ${SOCIETA}, firmata da te il 22 gennaio 2027.`, { exact: true })).toBeVisible();
+    await guarda(andrea, "p4-s3-3-andrea-profilo");
+
+    const giulia = await entra(browser, GIULIA);
+    await expect(giulia).toHaveURL(/\/casa$/);
+    await giulia.goto("/profilo");
+    await titolo(giulia, "Giulia Neri");
+    await expect(giulia.getByRole("region", { name: "Adesione", exact: true })).toHaveCount(0);
+    expect(await giulia.content()).not.toMatch(/Glicini|Andrea|Conti|01234565008|EE-\d/);
+    await guarda(giulia, "p4-s3-3-giulia-profilo");
   });
 
   test("la riga delle misure: una volta per chi possiede, lunedì; mai per chi abita o non vede la casa", async () => {
