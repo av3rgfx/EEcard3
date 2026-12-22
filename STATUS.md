@@ -7,7 +7,7 @@ Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la
 
 *Deciso dall'utente:* la **foto bassa** in cima alla casa sul telefono, al posto del 4:3 (DESIGN.md, «Foto e illustrazione della casa», «Come appaiono»). Per ora è solo la regola: le foto arrivano con il pezzo 12.
 
-*Da confermare dall'utente, prima di unire:*
+*Confermato dall'utente il 22/12/2026*, sulle proposte dell'agente:
 1. «Registrato oggi» visibile anche con la coda piena;
 2. la guida per la schermata Home chiusa di partenza nel Profilo.
 
