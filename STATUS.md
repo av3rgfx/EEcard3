@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md), con sei schede, cinque proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–N. **A che pezzo siamo:** pezzo 5, **revisione fatta e storie approvate**. La prossima è la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
+Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md), con sei schede, cinque proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–N. **A che pezzo siamo:** pezzo 5, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 4e, [#151](https://github.com/av3rgfx/EEcard3/pull/151), è nel ramo principale, punto di partenza del ramo della sessione. Node 22.24.0, librerie presenti, `npm run ambiente -- --senza-app` parte. Nessun controllo dell'app eseguito in sessione, perché nessun file di `app/` è cambiato: li fanno girare i controlli di GitHub. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -29,7 +29,7 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in
 
 *Rete dell'ambiente «EECard3»:* oggi rifiuta `software.verapdf.org`, che serve alla 5c per provare la ricevuta in locale, e i siti ufficiali (`www.normattiva.it`, `www.agenziaentrate.gov.it`, `www.gazzettaufficiale.it`), che servono per rileggere le fonti sulla casa di una società. Li propone all'utente la sessione che ne ha bisogno.
 
-*Proposta:* [#152](https://github.com/av3rgfx/EEcard3/pull/152), senza unione automatica: cambia il piano e decisioni già registrate, la unisce l'utente.
+*Proposta:* [#152](https://github.com/av3rgfx/EEcard3/pull/152), senza unione automatica perché cambia il piano e decisioni già registrate; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi.
 
 *Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
 
