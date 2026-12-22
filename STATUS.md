@@ -31,7 +31,7 @@ Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tess
 
 *Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
 
-*Proposta:* da aprire dopo la risposta sul limite, **senza unione automatica**, perché tocca il guardiano già finito. **Da guardare prima di unirla:**
+*Proposta:* [#149](https://github.com/av3rgfx/EEcard3/pull/149), **senza unione automatica**, perché tocca il guardiano già finito. **Da guardare prima di unirla:**
 - **chi vede i nomi** (PRODUCT.md §10.7, riga nuova «Chi fa cosa nella casa»): proprietari e inquilini della stessa casa si leggono i nomi a vicenda;
 - **la lettura delle case** (`app/src/guardiano/case-del-cliente.server.ts`): è il punto che decide che cosa vede un cliente;
 - **i dati della società** (partita IVA, sede, chi l'ha rappresentata) stanno ora in fondo alla pagina «Casa» di chi la rappresenta oggi;

@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4d «Il profilo e i dati della locazione»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4c «La casa a inizio mese»**: la casa di chi abita e di chi possiede, «Le mie case», «Chi fa cosa in questa casa», le righe per chi non vede la casa e la riga delle misure (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4c»). La sua proposta la unisci tu. La 4d completa il profilo e fa riempire i dati della locazione ancora vuoti anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12). Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **4c «La casa a inizio mese»**: la casa di chi abita e di chi possiede, «Le mie case», «Chi fa cosa in questa casa», le righe per chi non vede la casa e la riga delle misure (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4c»). La sua proposta, [#149](https://github.com/av3rgfx/EEcard3/pull/149), la unisci tu. La 4d completa il profilo e fa riempire i dati della locazione ancora vuoti anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12). Poi:
 - **4e:** la fine del pezzo, con il resoconto.
 
 **A cura dell'utente:**
