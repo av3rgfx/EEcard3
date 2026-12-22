@@ -56,12 +56,15 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 
 - **Passi oggi:** il primo mese in Connetto è il primo che scade dopo l'attivazione; «Prima di dicembre 2026 le ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha».
 - **Già deciso** (ARCHITECTURE.md, «Mesi», 31/10/2026): all'attivazione l'operatore scrive solo ciò che è ancora aperto, «da prima di Connetto»; mai i mesi già pagati. Per un guasto c'è il **piano carta**: la ricevuta del blocchetto si registra dopo, con data vera e numero, e Connetto ne fa una copia.
-- **Cosa manca:** nessuna delle due cose ha un pezzo nel piano.
+- **Cosa manca:** «da prima di Connetto» era lasciato al pezzo 5 (ARCHITECTURE.md, «Esiti della sessione 4a»), ma non è nella riga del piano; il piano carta non ha nessun pezzo.
 - **Dove può sbagliare:** (3) la casa entra in Connetto il 3 novembre e Luca ha già pagato novembre il 2, con la ricevuta di carta: Connetto apre novembre, e dal 6 gli dice «era da pagare entro il 5». Registrarlo come un incasso nuovo darebbe due ricevute per gli stessi soldi. → **Proposta 4.**
 
 ## Scheda 6. La casa di una società
 
-- **Già deciso** (PRODUCT.md §12, 20/12/2026): quale documento serve per il canone di una società (la ricevuta di ƎE o la fattura della società) si legge sulle fonti ufficiali e si chiede a un commercialista **prima del pezzo della ricevuta**. La ricerca non era ancora fatta: è in [docs/ricerca/canone-di-una-societa.md](../../docs/ricerca/canone-di-una-societa.md). Il parere non c'è.
+- **Già deciso** (PRODUCT.md §12, 20/12/2026): quale documento serve per il canone di una società (la ricevuta di ƎE o la fattura della società) si legge sulle fonti ufficiali e si chiede a un commercialista **prima del pezzo della ricevuta**. La ricerca non era ancora fatta: è in [docs/ricerca/canone-di-una-societa.md](../../docs/ricerca/canone-di-una-societa.md) (22/12/2026). Il parere non c'è.
+- **Cosa dice la ricerca:** per un'abitazione affittata senza IVA la fattura non è obbligatoria, se l'inquilino non la chiede entro il pagamento; la ricevuta di ƎE resta ammessa accanto, «in nome e per conto» della società e con scritto che non è una fattura; se la società fa anche la fattura, le marche da 2 € diventano due; con il canone soggetto a IVA la fattura serve e la marca no. Corregge l'ipotesi del 20/12/2026.
+- **Limite:** nessuna pagina ufficiale è stata aperta per intero (la rete della sessione non le ammette): leggi su una copia non ufficiale, documenti dell'Agenzia delle Entrate solo in estratto. Dal 1° gennaio 2027 cambiano i numeri degli articoli: da rileggere.
+- **Dove può sbagliare:** (3) la ricevuta di una casa di società dice una cosa che il commercialista poi corregge, e quelle già date vanno rifatte a mano.
 - → **Proposta 5.**
 
 ## Proposte (una alla volta, come «prima e dopo»)
@@ -116,3 +119,4 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 ## Commenti (Comments)
 
 - 22/12/2026, agente: schede scritte; ricerca sul canone di una società avviata sulle fonti ufficiali; proposte da portare all'utente una alla volta, in chat.
+- 22/12/2026, agente: ricerca finita, scheda 6 completata; corretta la scheda 5 (dove era già segnato «da prima di Connetto»). Proposta 1 posta all'utente in chat: in attesa di risposta.
