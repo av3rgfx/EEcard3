@@ -83,6 +83,9 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       return diSocieta("Rappresentante tolto");
     case "locazione-salvata":
       return diCasa("Locazione salvata");
+    // Canone, oneri o giorno copiati male, corretti a casa attiva (sessione 5a).
+    case "canone-corretto":
+      return diCasa("Canone corretto");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
     case "incarico-firmato":
       return diCasa("Incarico firmato");

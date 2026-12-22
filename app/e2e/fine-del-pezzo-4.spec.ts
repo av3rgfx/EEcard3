@@ -126,7 +126,7 @@ test.describe("Via del Pratello 12, attiva", () => {
     await page.goto(`/lavoro/case/${CASA}`);
     const locazione = page.getByRole("region", { name: "Locazione" });
     await expect(locazione.getByText("da inserire")).toHaveCount(0);
-    await expect(locazione.getByText("Casa attiva: per ora la locazione non si cambia da qui. Si aggiunge solo il rimborso dell'assicurazione, se il contratto lo prevede.")).toBeVisible();
+    await expect(locazione.getByText("Casa attiva. Si aggiunge il rimborso dell'assicurazione, se il contratto lo prevede. Canone, oneri e giorno si correggono; il resto per ora non si cambia da qui.")).toBeVisible();
     await locazione.getByRole("link", { name: "Aggiungi il rimborso dell'assicurazione" }).click();
     const foglio = page.getByRole("dialog", { name: "Aggiungi il rimborso dell'assicurazione" });
     await expect(foglio.getByText("resta «da inserire»")).toHaveCount(0);
@@ -148,7 +148,7 @@ test.describe("Via del Pratello 12, attiva", () => {
     await salva.click();
     await expect(foglio).toHaveCount(0);
     await expect(locazione.getByText("96,00 €, a marzo")).toBeVisible();
-    await expect(locazione.getByText("Casa attiva: per ora la locazione non si cambia da qui.", { exact: true })).toBeVisible();
+    await expect(locazione.getByText("Casa attiva. Canone, oneri e giorno si correggono; il resto per ora non si cambia da qui.", { exact: true })).toBeVisible();
     await expect(locazione.getByRole("link", { name: /Aggiungi il rimborso|Completa la locazione/ })).toHaveCount(0);
   });
 });

@@ -1,6 +1,7 @@
 import type { CasaDelCliente, LeCaseDelCliente, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
 import { affittoFinito, alGiorno, dalGiorno, delGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
+import { fraseDellaCorrezione } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
 import { inElenco, passaDaEE } from "../lavoro/incarico.ts";
 
@@ -22,6 +23,8 @@ export type CasaInPagina = {
   // Solo per chi paga: il totale in grande.
   totale: string | null;
   importi: string[];
+  // «Corretto da ƎE il 3 febbraio: prima era 910,00 €.» (sessione 5a).
+  corretto: string | null;
   nota: string | null;
   // «Hai già pagato?», dopo la scadenza.
   giaPagato: string | null;
@@ -176,6 +179,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     calma: calmaDi(casa, stato),
     totale: mese && inquilino ? totale : null,
     importi: mese ? [`canone ${euro(mese.canone)}`, ...(mese.oneri > 0 ? [`spese ${euro(mese.oneri)}`] : [])] : [],
+    corretto: mese?.corretto ? fraseDellaCorrezione(mese.corretto.il, mese.corretto.prima, mese) : null,
     nota: mese && inquilino && (casa.affitto?.inquilini.length ?? 0) > 1 ? "È l'importo per tutta la casa, non a testa." : null,
     giaPagato: inquilino && stato === "non-pagato" ? giaPagatoDi(dove?.inAgenzia ?? true) : null,
     dove,

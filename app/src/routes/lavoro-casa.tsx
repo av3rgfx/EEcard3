@@ -37,6 +37,21 @@ import {
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
+import {
+  cambiDellaCorrezione,
+  cheCosaCambia,
+  confermaDellaCorrezione,
+  fraseNelMese,
+  giaCorretto,
+  leggiLaCorrezione,
+  LUNGHEZZA_DEL_MOTIVO,
+  stessiDati,
+  type DatiDelCanone,
+  type ErroriDellaCorrezione,
+  type LocazioneAttiva,
+  type MeseAperto,
+} from "../lavoro/correzione.ts";
+import { correggiIlCanone } from "../lavoro/correzione.server.ts";
 import { Icona } from "../icone.tsx";
 import { euro } from "../lavoro/importi.ts";
 import {
@@ -68,12 +83,14 @@ import type { Route } from "./+types/lavoro-casa";
 // src/lavoro/case.server.ts: qui solo la forma.
 // Dalla sessione 4d la locazione di una casa attiva si completa: «Completa la locazione» apre lo stesso foglio con i soli
 // campi ancora «da inserire».
+// Dalla sessione 5a canone, oneri e giorno copiati male si correggono a casa attiva: «Correggi il canone», con che cosa
+// cambia prima di salvare, e lo «Storico» con com'era prima. Le regole sono in src/lavoro/correzione.server.ts.
 // Dal pezzo 2-bis (DESIGN.md, «La casa di una società»; sessione 2-bis a) fra i proprietari e gli inquilini ci sono anche
 // le società, con il collegamento alla loro pagina; una società proprietaria ha «Regime: Società (senza cedolare)», fisso.
 // Nei fogli delle persone, sotto «Aggiungi una persona nuova», «Aggiungi una società nuova»: con una partita IVA che c'è
 // già, «… è già in Connetto» e si usa quella. Le regole della società sono in src/lavoro/societa.server.ts.
 
-const FOGLI = ["proprietario", "inquilino", "locazione"] as const;
+const FOGLI = ["proprietario", "inquilino", "locazione", "canone"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 // Il foglio della locazione aperto sul primo dato del canone che manca: «Completa la locazione», anche da «Al banco».
 const alCampo = (dato: DatoDelCanone) => `locazione&campo=${dato}`;
@@ -93,14 +110,17 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso } = await lavoro(request);
   const oggi = oggiARoma();
-  const scheda = await schedaDellaCasa(accesso.db, chi, params.casa, oggi);
-  if (!scheda) nonTrovata();
-  await segnaAperta(accesso.db, chi, scheda.id, "casa");
   const q = new URL(request.url).searchParams;
   const chiesto = q.get("foglio") ?? "";
+  const scheda = await schedaDellaCasa(accesso.db, chi, params.casa, oggi, { conIMesi: chiesto === "canone" });
+  if (!scheda) nonTrovata();
+  await segnaAperta(accesso.db, chi, scheda.id, "casa");
   // Le persone di una casa attiva non si cambiano ancora da qui (ARCHITECTURE.md, «Esiti della sessione 2b»); della sua
-  // locazione si scrive solo quello che manca (sessione 4d).
-  const siApre = !scheda.attiva || (chiesto === "locazione" && (daCompletare(scheda) || senzaAssicurazione(scheda)));
+  // locazione si scrive solo quello che manca (sessione 4d) e si corregge il canone (sessione 5a).
+  const siApre =
+    chiesto === "canone"
+      ? canoneDaCorreggere(scheda) !== null
+      : !scheda.attiva || (chiesto === "locazione" && (daCompletare(scheda) || senzaAssicurazione(scheda)));
   const foglio = siApre && (FOGLI as readonly string[]).includes(chiesto) ? (chiesto as NomeDelFoglio) : null;
 
   let conferma: string | null = null;
@@ -116,14 +136,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // A casa attiva, un dato che intanto qualcuno aveva già scritto (4d).
   if (fatto === "locazione-in-parte") conferma = "Locazione salvata. Quello che era già scritto è rimasto com'era.";
   if (fatto === "locazione-gia-scritta") conferma = "Non è cambiato niente: quello che è già scritto, a casa attiva, non si cambia da qui.";
+  const ultima = scheda.correzioni.at(-1);
+  if (fatto === "canone" && ultima) conferma = confermaDellaCorrezione(ultima.prima, ultima.dopo);
 
   return data(
     {
       operatore: { nome: chi.nome, cognome: chi.cognome },
+      oggi,
       scheda,
       foglio,
       campo: foglio === "locazione" ? (DATI_DEL_CANONE.find((d) => d === q.get("campo")) ?? null) : null,
       conferma,
+      // Un altro ha corretto il canone mentre questa pagina era aperta: il foglio si riapre con i dati nuovi, e lo dice.
+      cambiata: foglio === "canone" && q.has("cambiata") && ultima ? giaCorretto(ultima.chi, ultima.giorno, ultima.dopo) : null,
       // L'identificativo della persona nuova nasce con il foglio: il secondo invio dello stesso modulo non la raddoppia.
       nuovoId: foglio === "proprietario" || foglio === "inquilino" ? crypto.randomUUID() : null,
       // Lo stesso per la società nuova, con un identificativo suo: persone, società e case non ne condividono mai uno.
@@ -143,7 +168,8 @@ type Risposta =
   | { tipo: "nome"; ruolo: Ruolo; manca: "nome" | "cognome"; modulo: { id: string; nome: string; cognome: string } }
   | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; altre: boolean; modulo: { id: string; nome: string; cognome: string } }
   | { tipo: "societa"; ruolo: Ruolo; errori: ErroriDellaSocieta; gia: SocietaGiaInConnetto | null; modulo: ModuloDellaSocieta }
-  | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> };
+  | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> }
+  | { tipo: "canone"; errori: ErroriDellaCorrezione; campi: Record<string, string> };
 
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
@@ -219,6 +245,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (!esito.giaScritto) return redirect(esito.scritto ? `${qui}?fatto=locazione` : qui);
       return redirect(`${qui}?fatto=${esito.scritto ? "locazione-in-parte" : "locazione-gia-scritta"}`);
     }
+    case "canone": {
+      const campi = Object.fromEntries(["canone", "oneri", "giornoDiScadenza", "motivo", "versione"].map((nome) => [nome, campo(nome).slice(0, LUNGHEZZA_DEL_MOTIVO)]));
+      const esito = await correggiIlCanone(accesso.db, chi, params.casa, campi);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "non-si-corregge") return redirect(qui);
+      if (esito.esito === "errori") return risposta({ tipo: "canone", errori: esito.errori, campi }, 400);
+      return redirect(esito.esito === "corretta" ? `${qui}?fatto=canone` : `${qui}?foglio=canone&cambiata=1`);
+    }
     default:
       throw new Response(null, { status: 400 });
   }
@@ -248,16 +282,24 @@ const daCompletare = (scheda: SchedaDellaCasa) => scheda.attiva && scheda.locazi
 // Con tutto il resto già scritto, l'eventuale rimborso dell'assicurazione si può ancora aggiungere (sessione 4e): lo stesso
 // foglio, con il suo nome.
 const senzaAssicurazione = (scheda: SchedaDellaCasa) => scheda.attiva && scheda.locazione !== null && scheda.locazione.assicurazione === null;
+// Canone, oneri e giorno che si possono correggere: a casa attiva, quando ci sono tutti e tre (sessione 5a).
+function canoneDaCorreggere(scheda: SchedaDellaCasa): DatiDelCanone | null {
+  const { canone, oneri, giornoDiScadenza } = scheda.locazione ?? {};
+  return scheda.attiva && canone != null && oneri != null && giornoDiScadenza != null ? { canone, oneri, giornoDiScadenza } : null;
+}
 function nomeDelFoglio(scheda: SchedaDellaCasa) {
   if (!scheda.attiva) return "Locazione in corso";
   return daCompletare(scheda) ? "Completa la locazione" : "Aggiungi il rimborso dell'assicurazione";
 }
 function comeSiCambia(scheda: SchedaDellaCasa) {
+  const ilResto = canoneDaCorreggere(scheda)
+    ? "Canone, oneri e giorno si correggono; il resto per ora non si cambia da qui."
+    : "Il resto per ora non si cambia da qui.";
   if (daCompletare(scheda)) {
-    return `Casa attiva: si scrive quello che è ancora da inserire${senzaAssicurazione(scheda) ? " e, se c'è, il rimborso dell'assicurazione" : ""}. Il resto per ora non si cambia da qui.`;
+    return `Casa attiva: si scrive quello che è ancora da inserire${senzaAssicurazione(scheda) ? " e, se c'è, il rimborso dell'assicurazione" : ""}. ${ilResto}`;
   }
-  const ferma = "Casa attiva: per ora la locazione non si cambia da qui.";
-  return senzaAssicurazione(scheda) ? `${ferma} Si aggiunge solo il rimborso dell'assicurazione, se il contratto lo prevede.` : ferma;
+  const assicurazione = senzaAssicurazione(scheda) ? " Si aggiunge il rimborso dell'assicurazione, se il contratto lo prevede." : "";
+  return `Casa attiva.${assicurazione} ${ilResto}`;
 }
 const importoScritto = (centesimi: number | null) => (centesimi === null ? "" : euro(centesimi).replace(" €", ""));
 
@@ -274,11 +316,12 @@ function Dato({ etichetta, children }: { etichetta: string; children: ReactNode 
   );
 }
 
-function Gruppo({ titolo, children }: { titolo: string; children: ReactNode }) {
+function Gruppo({ titolo, azione, children }: { titolo: string; azione?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <h3 className="border-b border-linea pb-2 text-occhiello uppercase tracking-wide text-testo-secondario">{titolo}</h3>
       <dl className="flex flex-col">{children}</dl>
+      {azione}
     </div>
   );
 }
@@ -317,6 +360,7 @@ export default function Casa() {
   const { scheda } = pagina;
   const qui = `/lavoro/case/${scheda.id}`;
   const l = scheda.locazione;
+  const daCorreggere = canoneDaCorreggere(scheda);
   // Chi firma l'incarico: i proprietari di oggi (per una società il suo rappresentante di oggi), e chi deve ancora firmare.
   const firmatari = scheda.incarico.firmatari;
   const daFirmare = firmatari.filter((f) => !f.firma);
@@ -346,7 +390,7 @@ export default function Casa() {
 
   const apri = (foglio: NomeDelFoglio, testo: string, aspetto: keyof typeof ASPETTO, dato?: DatoDelCanone) => (
     <Link to={`${qui}?foglio=${dato ? alCampo(dato) : foglio}`} preventScrollReset data-apre={dato ? "dati" : foglio} className={ASPETTO[aspetto]}>
-      {aspetto === "leggero" && <Icona nome="piu" spessa className="size-4" />}
+      {aspetto === "leggero" && <Icona nome={foglio === "canone" ? "matita" : "piu"} spessa className="size-4" />}
       {testo}
     </Link>
   );
@@ -536,7 +580,7 @@ export default function Casa() {
               <Dato etichetta="Decorrenza">{l?.dal ? giorno(l.dal) : <DaInserire />}</Dato>
               <Dato etichetta="Durata">{l?.durataMesi ? durata(l.durataMesi) : <DaInserire />}</Dato>
             </Gruppo>
-            <Gruppo titolo="Canone del mese">
+            <Gruppo titolo="Canone del mese" azione={daCorreggere && apri("canone", "Correggi il canone", "leggero")}>
               <Dato etichetta="Canone">{l?.canone != null ? euro(l.canone) : <DaInserire />}</Dato>
               <Dato etichetta="Oneri accessori in acconto">{l?.oneri != null ? euro(l.oneri) : <DaInserire />}</Dato>
               <Dato etichetta="Si paga entro il giorno">{l?.giornoDiScadenza != null ? `${String(l.giornoDiScadenza)} del mese` : <DaInserire />}</Dato>
@@ -588,6 +632,35 @@ export default function Casa() {
             </p>
           )}
         </div>
+
+        {/* Com'era prima, chi l'ha corretto e perché: le versioni restano (PRODUCT.md §7). La più recente in cima. */}
+        {scheda.correzioni.length > 0 && (
+          <section aria-labelledby="storico" className={`${riquadroDaLeggere} gap-3 due-colonne:col-span-2`}>
+            <h2 id="storico" className="text-sezione">
+              Storico
+            </h2>
+            <ul className="flex flex-col">
+              {scheda.correzioni.toReversed().map((c) => (
+                <li key={c.versione} className="grid gap-x-6 gap-y-1 border-t border-linea-leggera py-3 laterale:grid-cols-[13rem_minmax(0,1fr)]">
+                  <p className="flex flex-col">
+                    <span className="text-base font-forte">Canone corretto</span>
+                    <span className="text-secondario text-testo-secondario wrap-anywhere">
+                      {giorno(c.giorno)}, {c.chi}
+                    </span>
+                  </p>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <ul className="flex flex-col text-base tabular-nums">
+                      {cambiDellaCorrezione(c.prima, c.dopo).map((cambio) => (
+                        <li key={cambio}>{cambio}</li>
+                      ))}
+                    </ul>
+                    <p className="text-secondario text-testo-secondario wrap-anywhere">Motivo: {c.motivo}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
 
       {(pagina.foglio === "proprietario" || pagina.foglio === "inquilino") && (
@@ -610,6 +683,22 @@ export default function Casa() {
           campoDaScrivere={pagina.campo}
           siAttivaSalvando={siAttivaSalvando}
           risposta={risposta?.tipo === "locazione" ? risposta : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.foglio === "canone" && l && daCorreggere && (
+        <FoglioCanone
+          // Con una versione nuova il foglio riparte dai dati nuovi.
+          key={l.versione}
+          adesso={daCorreggere}
+          versione={l.versione}
+          mesi={scheda.perCorreggere?.mesi ?? []}
+          affitto={{ dal: l.dal ?? pagina.oggi, al: l.al, attivaDal: scheda.perCorreggere?.attivaDal ?? pagina.oggi }}
+          oggi={pagina.oggi}
+          qui={qui}
+          cambiata={pagina.cambiata}
+          risposta={risposta?.tipo === "canone" ? risposta : null}
           chiudi={chiudi}
           occupato={occupato}
         />
@@ -1176,7 +1265,7 @@ function FoglioLocazione({
       </p>
       {siAttivaSalvando && (
         <p className="text-base font-forte">
-          Appena ci sono, la casa si attiva: da lì quello che è scritto per ora non si cambia più, e si aggiunge solo quello che manca.
+          Appena ci sono, la casa si attiva: da lì si aggiunge quello che manca e si correggono solo canone, oneri e giorno.
         </p>
       )}
       <CampiDaCorreggere quanti={quanti} risposta={risposta} />
@@ -1241,7 +1330,12 @@ function FoglioLocazione({
           {manca("depositoPresso") && scelta("depositoPresso", "Presso", Object.entries(PRESSO))}
         </Campi>
         {/* Accanto a «Salva»: in cima a un foglio lungo non si vedeva più (Sara simulata, sessione 4e). */}
-        {scheda.attiva && <p className="text-base font-forte">Ricontrolla prima di salvare: a casa attiva quello che scrivi, per ora, non si cambia più da qui.</p>}
+        {scheda.attiva && (
+          <p className="text-base font-forte">
+            Ricontrolla prima di salvare: a casa attiva quello che scrivi, per ora, non si cambia più da qui.
+            {DATI_DEL_CANONE.some((d) => d !== "decorrenza" && manca(d)) && " Solo canone, oneri e giorno si correggono."}
+          </p>
+        )}
         <div className={filaDelFoglio}>
           <button type="submit" disabled={occupato} className={principaleNelFoglio}>
             Salva
@@ -1261,5 +1355,159 @@ function Campi({ titolo, children }: { titolo: string; children: ReactNode }) {
       <legend className="mb-1 text-occhiello uppercase tracking-wide text-testo-secondario">{titolo}</legend>
       {children}
     </fieldset>
+  );
+}
+
+// --- «Correggi il canone» (sessione 5a; DESIGN.md, «Dal pezzo 5»): i tre dati già scritti, il motivo e, accanto al
+// pulsante, che cosa cambia mese per mese mentre si scrive. Il calcolo è lo stesso del server (src/lavoro/correzione.ts).
+const ERRORI_DEL_CANONE = {
+  canone: "Scrivi il canone in euro, per esempio 880 o 880,00.",
+  oneri: "Scrivi gli oneri in euro, per esempio 60 o 60,00. Se non ci sono, scrivi 0.",
+  giornoDiScadenza: "Scrivi un giorno del mese, da 1 a 31.",
+  motivo: "Scrivi perché lo correggi, per esempio «copiato male dal contratto».",
+} as const;
+
+// La tastiera del telefono: con la virgola per gli importi, solo cifre per il giorno.
+const TASTIERA = { canone: "decimal", oneri: "decimal", giornoDiScadenza: "numeric", motivo: undefined } as const;
+
+function FoglioCanone({
+  adesso,
+  versione,
+  mesi,
+  affitto,
+  oggi,
+  qui,
+  cambiata,
+  risposta,
+  chiudi,
+  occupato,
+}: {
+  adesso: DatiDelCanone;
+  versione: number;
+  mesi: readonly MeseAperto[];
+  affitto: LocazioneAttiva;
+  oggi: string;
+  qui: string;
+  cambiata: string | null;
+  risposta: Extract<Risposta, { tipo: "canone" }> | null;
+  chiudi: () => void;
+  occupato: boolean;
+}) {
+  const errori = risposta?.errori ?? {};
+  const [scritto, setScritto] = useState<Record<string, string>>(
+    risposta?.campi ?? {
+      canone: importoScritto(adesso.canone),
+      oneri: importoScritto(adesso.oneri),
+      giornoDiScadenza: String(adesso.giornoDiScadenza),
+      motivo: "",
+    },
+  );
+  const { dati: nuovo } = leggiLaCorrezione(scritto);
+  const uguale = nuovo !== null && stessiDati(nuovo, adesso);
+  // Ciò che i clienti leggeranno nel mese di oggi, l'unico che vedono.
+  const leggono = nuovo && fraseNelMese(mesi, nuovo, oggi);
+  const campo = (nome: keyof typeof ERRORI_DEL_CANONE, etichetta: string, dopo: string | null, aiuto?: string) => {
+    const errore = errori[nome];
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <label htmlFor={`correzione-${nome}`} className="text-base font-forte wrap-anywhere">
+          {etichetta}
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            id={`correzione-${nome}`}
+            name={nome}
+            inputMode={TASTIERA[nome]}
+            value={scritto[nome] ?? ""}
+            onChange={(evento) => {
+              const { value } = evento.target;
+              setScritto((prima) => ({ ...prima, [nome]: value }));
+            }}
+            autoComplete="off"
+            maxLength={nome === "motivo" ? LUNGHEZZA_DEL_MOTIVO : 30}
+            aria-invalid={errore ? true : undefined}
+            aria-describedby={[aiuto && `correzione-${nome}-aiuto`, errore && `correzione-${nome}-errore`].filter(Boolean).join(" ") || undefined}
+            className={campoDiTesto}
+          />
+          {dopo && <span className="shrink-0 text-base text-testo-secondario">{dopo}</span>}
+        </div>
+        {aiuto && (
+          <p id={`correzione-${nome}-aiuto`} className="text-secondario text-testo-secondario">
+            {aiuto}
+          </p>
+        )}
+        {errore && (
+          <p id={`correzione-${nome}-errore`} className="text-secondario font-forte text-ambra wrap-anywhere">
+            {ERRORI_DEL_CANONE[nome]}
+          </p>
+        )}
+      </div>
+    );
+  };
+  return (
+    <Foglio id="foglio-canone" titolo="Correggi il canone" chiudi={chiudi}>
+      <p className="text-base text-testo-secondario">
+        Solo per un dato copiato male dal contratto. Un aumento (ISTAT o nuovo accordo) non si scrive da qui.
+      </p>
+      {cambiata && <Avviso testo={cambiata} />}
+      <Form method="post" action={qui} className="flex flex-col gap-5">
+        <input type="hidden" name="intento" value="canone" />
+        <input type="hidden" name="versione" value={versione} />
+        {errori.niente ? (
+          // Appena un dato cambia non è più vero, e sparisce.
+          uguale && <Avviso testo="Non hai cambiato niente: canone, oneri e giorno sono quelli di prima." risposta={risposta} />
+        ) : (
+          <CampiDaCorreggere quanti={Object.keys(errori).length} risposta={risposta} />
+        )}
+        {/* Al computer a due a due: con uno o due mesi aperti «Che cosa cambia» e il pulsante si vedono senza scorrere. */}
+        <div className="grid gap-x-4 gap-y-5 laterale:grid-cols-2">
+          {campo("canone", "Canone", "€")}
+          {campo("oneri", "Oneri accessori in acconto", "€", "0 se non ci sono.")}
+          {campo("giornoDiScadenza", "Si paga entro il giorno", "del mese")}
+        </div>
+        {campo("motivo", "Motivo", null, "Resta nello storico della casa: i clienti non lo leggono.")}
+        <section aria-labelledby="che-cosa-cambia-titolo" className="flex flex-col gap-2 rounded-interno border border-linea bg-tenue p-4">
+          <h3 id="che-cosa-cambia-titolo" className="text-base font-forte">
+            Che cosa cambia
+          </h3>
+          <div id="che-cosa-cambia" className="flex flex-col gap-2 text-base">
+            {!nuovo && <p>Scrivi canone, oneri e giorno: qui vedi che cosa cambia.</p>}
+            {uguale && <p>Ancora niente: canone, oneri e giorno sono quelli di prima.</p>}
+            {nuovo && !uguale && (
+              <ul className="flex flex-col">
+                {cheCosaCambia({ ...affitto, mesi, nuovo, oggi }).map((r) => (
+                  <li key={r.quando} className="flex flex-wrap justify-between gap-x-4 border-t border-linea-leggera py-2 first:border-t-0">
+                    <span className="font-forte">{r.quando}: </span>
+                    <span className="flex min-w-0 flex-col tabular-nums laterale:text-right">
+                      <span>{r.importo}</span> {r.entro && <span className="text-secondario text-testo-secondario">{r.entro}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {leggono && <p className="border-t border-linea-leggera pt-2 text-secondario text-testo-secondario">I clienti leggono: «{leggono}»</p>}
+          </div>
+        </section>
+        <div className={filaDelFoglio}>
+          <button type="submit" disabled={occupato} aria-describedby="che-cosa-cambia" className={principaleNelFoglio}>
+            Salva la correzione
+          </button>
+          <AnnullaNelFoglio />
+        </div>
+      </Form>
+    </Foglio>
+  );
+}
+
+// I due avvisi in cima al foglio: chi arriva secondo, e chi salva senza aver cambiato niente. Il fuoco va lì.
+function Avviso({ testo, risposta }: { testo: string; risposta?: unknown }) {
+  const avviso = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    avviso.current?.querySelector<HTMLElement>("[data-fuoco-errore]")?.focus();
+  }, [testo, risposta]);
+  return (
+    <div ref={avviso}>
+      <Riquadro id="canone-cambiato" testo={testo} />
+    </div>
   );
 }

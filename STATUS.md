@@ -1,5 +1,41 @@
 # Stato del progetto
 
+## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5a)
+Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita; la proposta aspetta l'utente (sotto). La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
+
+*Ambiente:* [#152](https://github.com/av3rgfx/EEcard3/pull/152) e [#153](https://github.com/av3rgfx/EEcard3/pull/153) sono nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Che cosa c'è di nuovo:*
+- **«Correggi il canone»** nella scheda di una casa attiva: canone, oneri e giorno, con il motivo obbligatorio. Prima di salvare si legge che cosa cambia, mese per mese, e la frase che leggeranno i clienti.
+- **La correzione vale** per tutti i mesi aperti e per quelli che la notte aprirà. Quello che c'era prima resta nello «Storico» della casa, con chi, quando e perché; il quaderno ha il fatto.
+- **I clienti leggono** «Corretto da ƎE il 3 febbraio: prima era 910,00 €.», mai il motivo né chi.
+- **Due operatori insieme:** ne resta una, e chi arriva secondo rilegge i dati nuovi. **La notte** aspetta una correzione in corso e apre il mese con la cifra giusta.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **966 prove** su PostgreSQL 17; costruzione;
+- **94 prove nel browser**, con axe: nuova la storia 2, passi 1–3, con chi arriva secondo, la tastiera, 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%. Dopo un ultimo ritocco all'anteprima rifatte le due storie che la toccano, verdi;
+- le prove chieste scritte prima e viste rosse, una per una;
+- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
+- **revisione OCR** delegata: 17 file rivedibili, 16 rivisti e uno saltato (la fotografia dei dati di drizzle-kit, che confronta già un controllo); **nessun difetto critico o alto**. Corretti con una prova due difetti bassi: «I mesi dopo» promesso anche con l'affitto che finisce, e «Non hai cambiato niente» che restava dopo un cambio;
+- **revisione delle schermate** (`ui-ux-breccia`, procedura A) a 360, 390, 768 e 1440 px, in chiaro e in scuro e con il testo al 200%: corretto l'unico rilievo alto, il pulsante e «Che cosa cambia» fuori vista al computer;
+- **velocità:** nessuna richiesta in più e nessun limite cambiato. Nella sessione 33 controlli su 34: rosso solo `/lavoro/coda`, come sul codice di prima (sotto, «Da sapere»).
+
+*Da sapere:*
+- **la coda è lenta anche senza queste modifiche:** in questa sessione `/lavoro/coda` misura 31–33 ms su un limite di 30: rosso in tutti i giri di oggi, e in due su tre sul codice di prima, che a giri alternati misura gli stessi 31–33 ms. Il limite non è stato toccato; se il controllo di GitHub diventa rosso, decide l'utente;
+- un mese aperto che col giorno corretto **all'indietro** non era dovuto resta aperto (solo nel mese dell'attivazione o d'inizio dell'affitto): per ora un mese non si toglie;
+- un mese pagato **in parte** si corregge o no? Non è deciso: lo chiede la 5b;
+- in tutta l'app «€» può andare a capo da solo, staccato dalla cifra, nelle righe strette: c'era già prima, si può sistemare nel pezzo 13;
+- non provato: telefoni veri, lettori di schermo, persone.
+
+*Proposta:* quella di questa sessione, **senza unione automatica**: tocca la lettura del mese nella cartella del guardiano, cambia prove del pezzo 4 e i dati su cui si misura la velocità. **Da guardare prima di unirla:**
+- **che cosa leggono i clienti** (`app/src/guardiano/case-del-cliente.server.ts`): in più il giorno e la cifra di prima; chi vede una casa, e da quando, non cambia;
+- **la migrazione `0023`**: due tabelle nuove, e a casa attiva il database rifiuta di riscrivere canone, oneri e giorno di partenza;
+- **il lavoro notturno** (`app/src/notte/canoni.server.ts`): prima blocca le case, poi apre i mesi;
+- **le prove cambiate:** due testi della scheda nel browser e la preparazione di `app/tests/notte.test.ts`; nessuna prova tolta;
+- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+*Prossimo passo:* la **sessione 5b «Un incasso solo»** (messaggio in START_HERE.md), dopo l'unione di questa proposta.
+
 ## Punto di ripresa (22 dicembre 2026, redesign di cinque schermate)
 Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la skill **`ui-ux-breccia`** e il **redesign di Casa, Tessera, Profilo, Coda e scheda della casa**, preparato e provato in una copia isolata e approvato dall'utente dal confronto «prima e dopo». Scelte, motivi e ciò che era prima: DESIGN.md, «Redesign di cinque schermate (percorso 1)». Testi, dati, permessi e richieste al database non cambiano. **A che pezzo siamo:** come prima, pezzo 5, revisione fatta; la **5a non è cominciata**.
 

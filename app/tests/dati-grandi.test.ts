@@ -271,6 +271,15 @@ describe("dati grandi nel database", () => {
     expect(m?.ultimo).toBe("2026-11-01");
     expect(m?.numeri).toBeGreaterThanOrEqual(59);
     expect(m?.giri).toBeGreaterThan(1_800);
+    // Sessione 5a: circa 400 canoni corretti di 2.000, uno su due anche una seconda volta, ciascuno con il suo fatto.
+    const corretti = await prova.pool.query<{ versioni: number; fatti: number; mesi: number }>(
+      `select (select count(*)::int from versione_del_canone) as versioni, (select count(*)::int from mese_corretto) as mesi,
+              (select count(*)::int from fatto where tipo = 'canone-corretto') as fatti`,
+    );
+    const { versioni = 0, fatti = 0, mesi: mesiCorretti = 0 } = corretti.rows[0] ?? {};
+    expect(versioni).toBeGreaterThan(500);
+    expect(fatti).toBe(versioni);
+    expect(mesiCorretti).toBeGreaterThan(versioni);
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
   }, 60_000);

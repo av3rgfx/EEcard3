@@ -260,8 +260,9 @@ export const proprieta = pgTable(
 );
 
 // La locazione con i dati del contratto (PRODUCT.md §10.2). All'attivazione si inserisce solo quella in corso (scelta
-// dell'agente L del pezzo 2). Importi in centesimi esatti; un dato vuoto è «da inserire». Il canone di partenza sta qui:
-// le versioni con decorrenza nascono con il primo cambio dopo l'attivazione (ARCHITECTURE.md, «Esiti della sessione 2b»).
+// dell'agente L del pezzo 2). Importi in centesimi esatti; un dato vuoto è «da inserire». Canone, oneri e giorno qui sono
+// quelli di partenza: a casa attiva non si riscrivono più (trigger canone_di_partenza_conservato, migrazione 0023), e una
+// correzione aggiunge una riga a «versione_del_canone». Quelli che valgono li dà la funzione canone_in_vigore.
 // Le date le controlla il database (scelta G, migrazione 0011): locazioni della stessa casa separate, inquilini dentro.
 export const locazione = pgTable(
   "locazione",
@@ -672,6 +673,58 @@ export const rigaDelCanone = pgTable(
   ],
 );
 
+// --- Il canone corretto (pezzo 5, sessione 5a; PRODUCT.md §10.3, «Canone scritto male»; ARCHITECTURE.md, «Esiti della
+// sessione 5a»).
+
+// Una correzione di canone, oneri o giorno, copiati male dal contratto: la versione nuova intera, con chi, quando e il
+// motivo, che leggono solo gli operatori. La versione 1 sono i dati della locazione; da 2 in poi stanno qui e non cambiano
+// (trigger versione_del_canone_conservata). L'indice unico lascia una sola fra due correzioni della stessa versione.
+export const versioneDelCanone = pgTable(
+  "versione_del_canone",
+  {
+    id: id(),
+    locazioneId: uuid("locazione_id")
+      .notNull()
+      .references(() => locazione.id),
+    versione: integer("versione").notNull(),
+    canone: integer("canone").notNull(),
+    oneri: integer("oneri").notNull(),
+    giornoDiScadenza: integer("giorno_di_scadenza").notNull(),
+    motivo: text("motivo").notNull(),
+    // Il giorno della correzione, a Roma: lo leggono anche i clienti.
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    uniqueIndex("versione_del_canone_una_per_numero").on(t.locazioneId, t.versione),
+    indice("versione_del_canone", t.daLavoroId),
+    check("versione_del_canone_numero", sql`${t.versione} >= 2`),
+    check("versione_del_canone_importi", sql`${t.canone} > 0 and ${t.oneri} >= 0`),
+    check("versione_del_canone_giorno_di_scadenza", sql`${t.giornoDiScadenza} between 1 and 31`),
+    check("versione_del_canone_motivo", sql`length(btrim(${t.motivo})) between 1 and 200`),
+  ],
+);
+
+// Quale versione vale per un mese già aperto: canone, oneri e scadenza si ricavano dalla versione, e il mese di partenza
+// resta com'era. Vale l'ultima. Un mese pagato non prende righe: il posto dove dirlo, con le parti dell'incasso della
+// sessione 5b, è il trigger mese_corretto_valido. La storia intera di un mese la dà la funzione versioni_del_mese.
+export const meseCorretto = pgTable(
+  "mese_corretto",
+  {
+    id: id(),
+    canoneDelMeseId: uuid("canone_del_mese_id")
+      .notNull()
+      .references(() => canoneDelMese.id),
+    versioneId: uuid("versione_id")
+      .notNull()
+      .references(() => versioneDelCanone.id),
+  },
+  (t) => [uniqueIndex("mese_corretto_una_volta").on(t.canoneDelMeseId, t.versioneId), indice("mese_corretto", t.versioneId)],
+);
+
 // Un giro del lavoro notturno, con l'esito di ogni compito. «finito_il» vuoto: il giro si è fermato a metà, e per la pagina
 // «salute» non ha girato. Il nome del compito è testo libero: un compito nuovo non chiede una migrazione (vincolo 5 del
 // percorso 3). Solo conteggi, mai nomi né messaggi d'errore (ARCHITECTURE.md, «Registri»).
@@ -996,7 +1049,9 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // casa nella voce «incarico-di-gestione».
 // Dalla sessione 4d il primo fatto di un cliente (ARCHITECTURE.md, «Esiti della sessione 4d»): «uscita-da-tutti», quando
 // chiude Connetto su tutti i suoi dispositivi dal profilo. L'ha fatto la persona del contenitore: «da_lavoro_id» è vuoto.
-export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento"] as const;
+// Dalla sessione 5a (scelta dell'agente L del pezzo 5): «canone-corretto» della locazione nella voce «canone», con la sua
+// riga («versione_del_canone_id»), dove stanno le cifre e il motivo.
+export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento", "canone"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
   "riaperto",
@@ -1020,6 +1075,7 @@ export const TIPI_DEI_FATTI = [
   "account-creato",
   "dove-si-paga-consegnato",
   "uscita-da-tutti",
+  "canone-corretto",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -1049,6 +1105,8 @@ export const fatto = pgTable(
     firmaId: uuid("firma_id").references(() => firmaDellIncarico.id),
     // L'adesione firmata (sessione 3b): chi, per chi, il ruolo e il giorno stanno nella sua riga, che non cambia mai.
     adesioneId: uuid("adesione_id").references(() => adesione.id),
+    // Il canone corretto (sessione 5a): cifre, giorno e motivo stanno nella sua riga, che non cambia mai.
+    versioneDelCanoneId: uuid("versione_del_canone_id").references(() => versioneDelCanone.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -1066,12 +1124,14 @@ export const fatto = pgTable(
     indice("fatto", t.rappresentanteId),
     indice("fatto", t.firmaId),
     indice("fatto", t.adesioneId),
+    indice("fatto", t.versioneDelCanoneId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
       sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato')
-        and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata') and (
+        and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata')
+        and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto') and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
@@ -1080,6 +1140,8 @@ export const fatto = pgTable(
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
+        or (${t.voce} = 'canone' and ${t.tipo} = 'canone-corretto' and ${t.locazioneId} is not null
+            and ${t.casaId} is null and ${t.personaId} is null and ${t.societaId} is null)
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
             and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null

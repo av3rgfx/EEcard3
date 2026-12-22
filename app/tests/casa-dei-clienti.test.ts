@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { caricaLeSocieta, ID_GLICINI, ID_GLICINI_10, ID_GLICINI_8, ID_LOCAZIONE_GLICINI, idDella } from "../prova/societa-di-prova";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_SAN_VITALE, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import { applicaMigrazioni } from "../src/db.server";
+import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { messaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
@@ -467,6 +468,79 @@ describe("la casa del proprietario", () => {
     } finally {
       await togli(id);
     }
+  });
+});
+
+// Pezzo 5, sessione 5a (storia 2, passo 3; PRODUCT.md §10.3): il mese aperto dice che cosa è cambiato e com'era prima.
+describe("il canone corretto dopo l'apertura del mese", () => {
+  const MOTIVO = "copiato male dal contratto";
+  const correggi = async (campi: Record<string, string>, oggi = "2027-02-03") => {
+    const [sara] = await righe<{ accountId: string }>("select id as \"accountId\" from account where account_di_lavoro_id = $1", [ID_SARA]);
+    const operatore = { accountId: sara?.accountId ?? "", accountDiLavoroId: ID_SARA, agenziaId: ID_AGENZIA, nome: "Sara", cognome: "Conti" };
+    const dati = { canone: "880", oneri: "60", giornoDiScadenza: "5", motivo: MOTIVO, versione: "1", ...campi };
+    expect(await correggiIlCanone(prova.db, operatore, ID_PRATELLO, dati, oggi)).toEqual({ esito: "corretta" });
+  };
+  beforeEach(() => {
+    il("2027-02-03");
+  });
+  afterEach(async () => {
+    await prova.pool.query("truncate fatto, mese_corretto, versione_del_canone");
+  });
+
+  test("Chiara legge la cifra giusta e «Corretto da ƎE il 3 febbraio: prima era 910,00 €»; prima, niente", async () => {
+    expect((await apre(CHIARA)).dati.casa?.corretto).toBeNull();
+    await correggi({});
+    expect((await apre(CHIARA)).dati.casa).toMatchObject({
+      titolo: "Febbraio: paghi entro venerdì 5",
+      totale: "940,00 €",
+      importi: ["canone 880,00 €", "spese 60,00 €"],
+      corretto: "Corretto da ƎE il 3 febbraio: prima era 910,00 €.",
+    });
+  });
+
+  test("Marta e Paolo leggono la stessa riga, e la consegna con la cifra nuova", async () => {
+    await correggi({});
+    for (const [email, consegna] of [
+      [MARTA, "Dopo il pagamento ti arrivano 940,00 €, meno il compenso di ƎE."],
+      [PAOLO, "Dopo il pagamento 940,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri."],
+    ] as const) {
+      const { casa } = (await (await dispositivo(email))(`/casa/${ID_PRATELLO}`)).dati;
+      expect(casa).toMatchObject({ importi: ["canone 880,00 €", "spese 60,00 €"], corretto: "Corretto da ƎE il 3 febbraio: prima era 910,00 €.", consegna });
+    }
+  });
+
+  test("il motivo e chi ha corretto non arrivano al browser di nessun cliente", async () => {
+    await correggi({});
+    for (const email of [CHIARA, MARTA, PAOLO]) {
+      const { testo } = await (await dispositivo(email))(`/casa/${ID_PRATELLO}`);
+      expect(testo).toContain("Corretto da ƎE");
+      expect(testo).not.toMatch(/copiato male|motivo|Sara|Conti/);
+    }
+  });
+
+  test("il giorno da 5 a 10: il titolo dice il giorno nuovo, la riga quello di prima", async () => {
+    await correggi({ canone: "850", giornoDiScadenza: "10" });
+    expect((await apre(CHIARA)).dati.casa).toMatchObject({
+      titolo: "Febbraio: paghi entro mercoledì 10",
+      totale: "910,00 €",
+      corretto: "Corretto da ƎE il 3 febbraio: prima era da pagare entro il 5.",
+    });
+  });
+
+  test("una seconda correzione dice la cifra appena prima; una che in questo mese non cambia niente lascia la riga di prima", async () => {
+    await correggi({ giornoDiScadenza: "30" });
+    await correggi({ canone: "890", giornoDiScadenza: "30", versione: "2" }, "2027-02-04");
+    expect((await apre(CHIARA)).dati.casa?.corretto).toBe("Corretto da ƎE il 4 febbraio: prima era 940,00 €.");
+    // Dal 30 al 31: a febbraio è sempre il 28.
+    await correggi({ canone: "890", giornoDiScadenza: "31", versione: "3" }, "2027-02-05");
+    expect((await apre(CHIARA)).dati.casa).toMatchObject({ totale: "950,00 €", corretto: "Corretto da ƎE il 4 febbraio: prima era 940,00 €." });
+  });
+
+  test("il mese che si apre dopo è già giusto, e non dice niente", async () => {
+    await correggi({});
+    await apriIMesi("2027-03-01");
+    il("2027-03-01");
+    expect((await apre(CHIARA)).dati.casa).toMatchObject({ titolo: "Marzo: paghi entro venerdì 5", totale: "940,00 €", corretto: null });
   });
 });
 

@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { caricaLeSocieta, ID_GLICINI, idDella } from "../prova/societa-di-prova";
-import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
+import type { Operatore } from "../src/accesso/banco.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { applicaMigrazioni } from "../src/db.server";
+import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { cerca } from "../src/lavoro/persone.server";
 import { messaggiFinti } from "../src/messaggi.server";
+import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
 
 // La tessera e il benvenuto nelle pagine dei clienti (pezzo 4, sessione 4b; scelte dell'agente E, H e I del ticket
@@ -203,6 +206,29 @@ describe("«Ricevute» dice da quando si riempie", () => {
     expect((await (await dispositivo(MARTA))("/ricevute")).dati.daQuando).toBe("dicembre 2026");
     // Giulia non rappresenta più la Glicini e non ha case: nessun mese, e niente della società.
     expect((await (await dispositivo(GIULIA))("/ricevute")).dati.daQuando).toBeNull();
+  });
+
+  test("con il giorno corretto (sessione 5a) segue quello giusto, e un mese già aperto resta il primo", async () => {
+    // Attivata il 20 novembre, senza mesi aperti (quelli della casa di prova partono dal 2024): entro il 5 era già passato,
+    // entro il 25 no.
+    await prova.pool.query("truncate mese_corretto, riga_del_canone, canone_del_mese");
+    await prova.pool.query("update casa set attiva_dal = '2026-11-20' where id = (select casa_id from proprieta where persona_id = $1)", [ID_MARTA]);
+    const luca = await dispositivo("luca.benassi@esempio.it");
+    expect((await luca("/ricevute")).dati.daQuando).toBe("dicembre 2026");
+    const [sara] = await righe<Operatore>(
+      `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome
+       from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
+      [ID_SARA],
+    );
+    if (!sara) throw new Error("manca Sara");
+    const correggi = (giornoDiScadenza: string, versione: string) =>
+      correggiIlCanone(prova.db, sara, ID_TIGLI, { canone: "1.180", oneri: "95", giornoDiScadenza, motivo: "copiato male", versione });
+    expect(await correggi("25", "1")).toEqual({ esito: "corretta" });
+    expect((await luca("/ricevute")).dati.daQuando).toBe("novembre 2026");
+    await prova.db.transaction((tx) => canoniDelMese.fai(tx, "2026-12-15"));
+    expect(await correggi("5", "2")).toEqual({ esito: "corretta" });
+    expect((await luca("/ricevute")).dati.daQuando).toBe("novembre 2026");
+    await prova.pool.query("truncate fatto, mese_corretto, versione_del_canone, riga_del_canone, canone_del_mese");
   });
 
   test("chi entrerà più avanti in un affitto già in corso non legge da quando la casa è in Connetto (§10.7)", async () => {
