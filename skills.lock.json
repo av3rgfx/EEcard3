@@ -1732,6 +1732,78 @@
     {
       "path": "third_party/licenses/getsentry__skills/LICENSE",
       "sha256": "96e78a9ce85795b117c8929887bdb78f88bf23f7b85a31f0872cde4dff7e92cd"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/SKILL.md",
+      "sha256": "b32bcee1c66f1ba0fab3b421ce3cffedb62c3eb4f29b881d39627faf43d7a169"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/checklist-revisione.md",
+      "sha256": "a1032eef8f6dc94197af2804f844aebee094a6db9ecf6dfa75a6e34055a5452d"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/copertura.md",
+      "sha256": "f996d1f35f4155c59ddac38d2caf8d6786a985897ac95cf2544d9f0c8d165912"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/esempi.md",
+      "sha256": "da8688bfd5a6c4af8d893e78aed590c8ac82dc004c9fdc4f73898fc443164592"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/prove-contenuti-dati-sistema-brand.md",
+      "sha256": "be4aeeb3f6ad880d09b63bc311f54dddecc85e06a87ddf76aae4ab72154b10b7"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/prove-controlli-affordance-feedback.md",
+      "sha256": "8d0c85e5516544136100b109353cb52c023c369a6fc103101d6a8f57d5dae0d7"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/prove-gerarchia-layout-leggibilita.md",
+      "sha256": "2eec8528b965f7df986988144e5426a191bed0b271f6ed563d207ad174140ef4"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/prove-navigazione-flussi.md",
+      "sha256": "b5e28a138b30453467bc8f26800710544e98824e3a9f2309af8e154ab78e25df"
+    },
+    {
+      "path": ".agents/skills/ui-ux-breccia/references/prove-processo-ai-hardware.md",
+      "sha256": "272c983c261e4f14908585bcb493f4f62395d6cd820e462e6eec306dda5fe546"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/SKILL.md",
+      "sha256": "b32bcee1c66f1ba0fab3b421ce3cffedb62c3eb4f29b881d39627faf43d7a169"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/checklist-revisione.md",
+      "sha256": "a1032eef8f6dc94197af2804f844aebee094a6db9ecf6dfa75a6e34055a5452d"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/copertura.md",
+      "sha256": "f996d1f35f4155c59ddac38d2caf8d6786a985897ac95cf2544d9f0c8d165912"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/esempi.md",
+      "sha256": "da8688bfd5a6c4af8d893e78aed590c8ac82dc004c9fdc4f73898fc443164592"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/prove-contenuti-dati-sistema-brand.md",
+      "sha256": "be4aeeb3f6ad880d09b63bc311f54dddecc85e06a87ddf76aae4ab72154b10b7"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/prove-controlli-affordance-feedback.md",
+      "sha256": "8d0c85e5516544136100b109353cb52c023c369a6fc103101d6a8f57d5dae0d7"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/prove-gerarchia-layout-leggibilita.md",
+      "sha256": "2eec8528b965f7df986988144e5426a191bed0b271f6ed563d207ad174140ef4"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/prove-navigazione-flussi.md",
+      "sha256": "b5e28a138b30453467bc8f26800710544e98824e3a9f2309af8e154ab78e25df"
+    },
+    {
+      "path": ".claude/skills/ui-ux-breccia/references/prove-processo-ai-hardware.md",
+      "sha256": "272c983c261e4f14908585bcb493f4f62395d6cd820e462e6eec306dda5fe546"
     }
   ]
 }

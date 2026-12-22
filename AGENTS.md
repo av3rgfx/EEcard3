@@ -76,6 +76,8 @@ Se una decisione confermata presenta un problema concreto, spiegare il conflitto
 - Seguire docs/rules/WORKFLOW.md e docs/rules/APPLE_DESIGN.md.
 - Usare ux-research / ux-strategy per le domande e decisioni UX; i loro benchmark richiedono verifica contestuale.
 - Usare ux-writing per contenuti e accessibility-audit per la revisione pertinente.
+- Usare ui-ux-breccia per progettare (procedura B) o rivedere (procedura A) una schermata: le decisioni già
+  approvate in DESIGN.md prevalgono sui suoi principi, che sono ipotesi e non prove con persone.
 - Usare Emil per interazioni e rifinitura; mobile-native sul web mobile; break-ui per dati limite.
 - apple-design di Emil è una lettura esterna dei materiali Apple, non una fonte ufficiale.
 - Una sola direzione visiva per ciascun intervento, registrata in DESIGN.md.
