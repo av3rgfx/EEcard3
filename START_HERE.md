@@ -160,11 +160,11 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4e, fine del pezzo e resoconto
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4d «Il profilo e i dati della locazione»**: il profilo completo, «Esci da tutti i dispositivi» e «Completa la locazione» a casa attiva (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4d»). La sua proposta, [#150](https://github.com/av3rgfx/EEcard3/pull/150), la unisci tu. La 4e fa i controlli di fine pezzo, sistema le storie che dipendono dal 1° febbraio 2027 e scrive il resoconto. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **4d «Il profilo e i dati della locazione»**: il profilo completo, «Esci da tutti i dispositivi» e «Completa la locazione» a casa attiva (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4d»). La sua proposta, [#150](https://github.com/av3rgfx/EEcard3/pull/150), è unita dal 22/12/2026. La 4e fa i controlli di fine pezzo, sistema le storie che dipendono dal 1° febbraio 2027 e scrive il resoconto. Poi:
 - **pezzo 5:** la sua revisione con le storie di prova.
 
 **A cura dell'utente:**
-- unire la proposta della 4d prima di aprire la 4e, sull'ambiente «EECard3». Anche l'ultima proposta del pezzo la unisci tu, dopo il resoconto;
+- aprire la sessione sull'ambiente «EECard3». L'ultima proposta del pezzo la unisci tu, dopo il resoconto;
 - dire, quando vuoi, in quale sessione fare «Esci da tutti i dispositivi» dell'operatore per la persona, deciso il 31/10/2026 e non ancora costruito;
 - se vuoi, provare la tessera, il benvenuto, la casa e il profilo su un iPhone vero, quando ci sarà un indirizzo di prova: qui si prova solo con Chromium;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);

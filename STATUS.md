@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4d)
-Fatta la sessione **4d «Il profilo e i dati della locazione»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4d». **A che pezzo siamo:** pezzo 4, quarta di cinque sessioni, costruita; la proposta la unisce l'utente. La prossima è la **4e, fine del pezzo e resoconto** (messaggio in START_HERE.md).
+Fatta la sessione **4d «Il profilo e i dati della locazione»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4d». **A che pezzo siamo:** pezzo 4, quarta di cinque sessioni, costruita e unita. La prossima è la **4e, fine del pezzo e resoconto** (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 4c, [#149](https://github.com/av3rgfx/EEcard3/pull/149), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; Node 22.24.0; `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -30,14 +30,14 @@ Fatta la sessione **4d «Il profilo e i dati della locazione»** del pezzo 4 «B
 
 *Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
 
-*Proposta:* [#150](https://github.com/av3rgfx/EEcard3/pull/150), **senza unione automatica: la unisce l'utente**, perché tocca le sessioni e decide da quando un inquilino vede la casa. Da guardare prima di unirla:
+*Proposta:* [#150](https://github.com/av3rgfx/EEcard3/pull/150), senza unione automatica perché tocca le sessioni e decide da quando un inquilino vede la casa; unita il 22/12/2026 su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
 - **«Esci da tutti i dispositivi»** (`app/src/accesso/entrata.server.ts`, `esciDaTutti`);
 - **i dati della locazione a casa attiva** (`app/src/lavoro/case.server.ts`, `completaLaLocazione`), con il rimborso dell'assicurazione che resta «nessuno»;
 - **la migrazione `0022`**: per la prima volta un fatto del quaderno può essere scritto da un cliente, solo per «Esci da tutti i dispositivi»;
 - **le prove cambiate:** dove si diceva che la locazione di una casa attiva non si tocca, ora si dice che resta ciò che è scritto;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
 
-*Prossimo passo:* **sessione 4e, fine del pezzo 4 e resoconto** (messaggio in START_HERE.md), dopo l'unione.
+*Prossimo passo:* **sessione 4e, fine del pezzo 4 e resoconto** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4c)
 Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita e unita. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
