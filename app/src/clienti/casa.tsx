@@ -89,6 +89,8 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
             ) : (
               <p className={`text-base tabular-nums ${casa.totale ? "text-testo-secondario" : ""}`}>{casa.importi.join(" e ")}</p>
             ))}
+          {/* Subito sotto le cifre che ha cambiato (sessione 5a). */}
+          {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
           {casa.consegna && <p className="text-base wrap-anywhere">{casa.consegna}</p>}
           {casa.dove && (

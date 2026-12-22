@@ -75,7 +75,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(oneri).toBeFocused();
     await expect(oneri).toBeInViewport();
     await expect(
-      foglio.getByText("Appena ci sono, la casa si attiva: da lì quello che è scritto per ora non si cambia più, e si aggiunge solo quello che manca."),
+      foglio.getByText("Appena ci sono, la casa si attiva: da lì si aggiunge quello che manca e si correggono solo canone, oneri e giorno."),
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(completa).toBeFocused();
@@ -117,7 +117,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await page.goto(`/lavoro/case/${CASA}`);
     const locazione = page.getByRole("region", { name: "Locazione" });
     const completa = locazione.getByRole("link", { name: "Completa la locazione" });
-    await expect(locazione.getByText("Casa attiva: si scrive quello che è ancora da inserire e, se c'è, il rimborso dell'assicurazione. Il resto per ora non si cambia da qui.")).toBeVisible();
+    await expect(locazione.getByText("Casa attiva: si scrive quello che è ancora da inserire e, se c'è, il rimborso dell'assicurazione. Canone, oneri e giorno si correggono; il resto per ora non si cambia da qui.")).toBeVisible();
     await expect(locazione.getByRole("link", { name: "Modifica" })).toHaveCount(0);
     await guarda(page, "p4-4d-casa-attiva-da-completare");
 

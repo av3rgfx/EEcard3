@@ -146,6 +146,9 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/case/${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     // Una casa attiva con dati da completare (sessione 4d).
     [`/lavoro/case/${ID_TIGLI}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // «Correggi il canone» a casa attiva (sessione 5a), anche tornando dal foglio di chi è arrivato secondo.
+    [`/lavoro/case/${ID_TIGLI}?foglio=canone`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_TIGLI}?foglio=canone&cambiata=1`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -605,7 +608,8 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     (
       await prova.pool.query<{ r: string }>(
         `select (select string_agg(l::text, ',' order by id) from locazione l) || (select string_agg(i::text, ',' order by id) from inquilino i)
-           || (select string_agg(p::text, ',' order by id) from proprieta p) as r`,
+           || (select string_agg(p::text, ',' order by id) from proprieta p)
+           || (select count(*) from versione_del_canone) || '/' || (select count(*) from mese_corretto) as r`,
       )
     ).rows[0]?.r;
   test.each<[string, Chi, Esito]>([
@@ -616,7 +620,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     ["Luca, che ci abita", "inquilino" as const, "entra al lavoro" as const],
     ["Andrea, che rappresenta la Glicini", "rappresentante di oggi" as const, "entra al lavoro" as const],
     ...ALTRI_CLIENTI.filter((c) => c !== "proprietario di un'altra casa").map((c): [string, Chi, Esito] => [c, c, EL]),
-  ])("%s non aggiunge persone a Via dei Tigli 14 e non ne cambia né completa la locazione", async (_chi, chi, atteso) => {
+  ])("%s non aggiunge persone a Via dei Tigli 14 e non ne cambia, completa o corregge la locazione", async (_chi, chi, atteso) => {
     const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa")?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della scheda della casa");
     const prima = { rapporti: await rapporti(), locazioni: await locazioni(), fatti: await fatti() };
@@ -625,6 +629,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       { intento: "nuova", ruolo: "inquilino", id: crypto.randomUUID(), nome: "Altra", cognome: "Persona", altra: "1" },
       { intento: "locazione", canone: "1", decorrenza: "2020-01-01" },
       { intento: "locazione", registrazione: "MIA", istat: "100", [`regime-${MARTA}`]: "ordinario" },
+      { intento: "canone", canone: "1", oneri: "0", giornoDiScadenza: "31", motivo: "mi va così", versione: "1" },
     ];
     for (const modulo of moduliInviati) {
       const { esito } = await esitoDi(() =>

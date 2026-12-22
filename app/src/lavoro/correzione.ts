@@ -1,0 +1,171 @@
+import { articolato } from "../guardiano/parole.ts";
+import { euro, leggiImporto } from "./importi.ts";
+
+// La correzione di canone, oneri e giorno copiati male (pezzo 5, sessione 5a; PRODUCT.md §10.3, «Canone scritto male»):
+// come si legge il modulo e come si dice che cosa cambia, le stesse parole per l'operatore e per i clienti. Niente
+// database: va anche nel browser, per l'anteprima mentre si scrive.
+
+export type DatiDelCanone = { canone: number; oneri: number; giornoDiScadenza: number };
+export type MeseAperto = { mese: string; scadenza: string; canone: number; oneri: number };
+export type ErroreDellaCorrezione = "non-valido" | "manca" | "uguale";
+export type ErroriDellaCorrezione = Partial<Record<"canone" | "oneri" | "giornoDiScadenza" | "motivo" | "niente", ErroreDellaCorrezione>>;
+export const LUNGHEZZA_DEL_MOTIVO = 200;
+
+// Tutti e tre i dati servono: qui un campo vuoto non è «da inserire». Gli oneri a 0 sono un dato.
+export function leggiLaCorrezione(campi: Record<string, string>): { dati: DatiDelCanone | null; errori: ErroriDellaCorrezione } {
+  const importo = (nome: string) => {
+    const letto = leggiImporto((campi[nome] ?? "").slice(0, 200));
+    return "centesimi" in letto ? letto.centesimi : null;
+  };
+  const scritto = (campi.giornoDiScadenza ?? "").trim();
+  const giorno = /^\d{1,2}$/.test(scritto) ? Number(scritto) : 0;
+  const canone = importo("canone");
+  const oneri = importo("oneri");
+  const errori: ErroriDellaCorrezione = {
+    ...(canone ? {} : { canone: "non-valido" }),
+    ...(oneri === null ? { oneri: "non-valido" } : {}),
+    ...(giorno >= 1 && giorno <= 31 ? {} : { giornoDiScadenza: "non-valido" }),
+  };
+  return { dati: canone && oneri !== null && Object.keys(errori).length === 0 ? { canone, oneri, giornoDiScadenza: giorno } : null, errori };
+}
+
+export const stessiDati = (a: DatiDelCanone, b: DatiDelCanone) =>
+  a.canone === b.canone && a.oneri === b.oneri && a.giornoDiScadenza === b.giornoDiScadenza;
+
+// --- Le parole.
+type Importi = Pick<DatiDelCanone, "canone" | "oneri">;
+const totale = (d: Importi) => euro(d.canone + d.oneri);
+const conParola = (oneri: string) => (d: Importi) => `canone ${euro(d.canone)}${d.oneri > 0 ? ` e ${oneri} ${euro(d.oneri)}` : ""}`;
+const nomeDelMese = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", month: "long" });
+const meseDi = (giorno: string) => nomeDelMese.format(new Date(`${giorno}T00:00:00Z`));
+const giornoDi = (data: string) => Number(data.slice(8));
+// «il 5», «il 1°», «l'8», «l'11»; con «dal» e «al» lo stesso. Lo spazio serve ad «articolato», che legge «8 febbraio».
+const conArticolo = (preposizione: string, giorno: number) => articolato(preposizione, `${giorno === 1 ? "1°" : String(giorno)} `).trim();
+const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
+
+// Ciò che i clienti leggono nel mese (PRODUCT.md §10.3): il giorno e com'era prima. Mai il motivo, né chi.
+type Cifre = Omit<MeseAperto, "mese">;
+export function fraseDellaCorrezione(il: string, prima: Cifre, ora: Cifre): string {
+  const entro = prima.scadenza === ora.scadenza ? "" : `da pagare entro ${conArticolo("il", giornoDi(prima.scadenza))}`;
+  // Se il totale è lo stesso si dice com'era diviso; se non sono cambiate le cifre, solo il giorno.
+  const divisione = prima.canone === ora.canone && prima.oneri === ora.oneri ? "" : conParola("spese")(prima);
+  const cifra = totale(prima) === totale(ora) ? divisione : totale(prima);
+  return `Corretto da ƎE ${conArticolo("il", giornoDi(il))} ${meseDi(il)}: prima era ${[cifra, entro].filter(Boolean).join(", ")}.`;
+}
+
+// La stessa frase prima di salvare, per il mese di oggi: è quello che i clienti vedono. Niente se non è aperto o non cambia.
+export function fraseNelMese(mesi: readonly MeseAperto[], nuovo: DatiDelCanone, oggi: string): string | null {
+  const prima = mesi.find((m) => m.mese.slice(0, 7) === oggi.slice(0, 7));
+  if (!prima) return null;
+  const ora = { ...nuovo, scadenza: scadenzaDelMese(prima.mese, nuovo.giornoDiScadenza) };
+  if (prima.canone === ora.canone && prima.oneri === ora.oneri && prima.scadenza === ora.scadenza) return null;
+  return fraseDellaCorrezione(oggi, prima, ora);
+}
+
+// La scadenza di un mese con quel giorno: nei mesi più corti l'ultimo. La stessa regola del lavoro notturno.
+const scadenzaDelMese = (mese: string, giorno: number) => {
+  const ultimo = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0)).getUTCDate();
+  return `${mese.slice(0, 8)}${String(Math.min(giorno, ultimo)).padStart(2, "0")}`;
+};
+const meseDopo = (mese: string) => new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 1)).toISOString().slice(0, 10);
+
+export type LocazioneAttiva = { dal: string; al: string | null; attivaDal: string };
+
+// I mesi dovuti fino a oggi che non sono ancora aperti: li apre il lavoro notturno, con la stessa regola
+// (src/notte/canoni.server.ts; le confronta tests/canone-corretto.test.ts). Corretto il giorno possono essere mesi passati.
+export function mesiDaAprire({ dal, al, attivaDal }: LocazioneAttiva, giorno: number, aperti: readonly string[], oggi: string): Pick<MeseAperto, "mese" | "scadenza">[] {
+  const mesi: Pick<MeseAperto, "mese" | "scadenza">[] = [];
+  for (let mese = `${(dal > attivaDal ? dal : attivaDal).slice(0, 7)}-01`; mese <= oggi; mese = meseDopo(mese)) {
+    const scadenza = scadenzaDelMese(mese, giorno);
+    if (!aperti.includes(mese) && scadenza > attivaDal && scadenza >= dal && (al === null || scadenza <= al)) mesi.push({ mese, scadenza });
+  }
+  return mesi;
+}
+
+// L'anteprima prima di salvare, una riga per gruppo di mesi vicini che cambiano allo stesso modo.
+export type RigaDellAnteprima = { quando: string; importo: string; entro: string | null };
+export function cheCosaCambia({
+  mesi,
+  nuovo,
+  oggi,
+  ...locazione
+}: LocazioneAttiva & { mesi: readonly MeseAperto[]; nuovo: DatiDelCanone; oggi: string }): RigaDellAnteprima[] {
+  const entroIl = (scadenza: string) => `entro ${conArticolo("il", giornoDi(scadenza))}`;
+  const righe: (Omit<RigaDellAnteprima, "quando"> & { mesi: string[]; apre: boolean })[] = [];
+  const daAprire = mesiDaAprire(locazione, nuovo.giornoDiScadenza, mesi.map((m) => m.mese), oggi);
+  const tutti = [...mesi.map((m) => ({ ...m, apre: false })), ...daAprire.map((m) => ({ ...m, ...nuovo, apre: true }))];
+  for (const m of tutti.sort((a, b) => a.mese.localeCompare(b.mese))) {
+    const scadenza = scadenzaDelMese(m.mese, nuovo.giornoDiScadenza);
+    const altraCifra = totale(m) !== totale(nuovo);
+    const altraDivisione = m.canone !== nuovo.canone;
+    const altroGiorno = scadenza !== m.scadenza;
+    const importo = altraCifra
+      ? `da ${totale(m)} a ${totale(nuovo)}`
+      : altraDivisione
+        ? `${totale(m)} come prima: ${conParola("oneri")(nuovo)}`
+        : altroGiorno || m.apre
+          ? totale(m)
+          : "non cambia";
+    const entro = m.apre ? entroIl(scadenza) : altroGiorno ? `${entroIl(scadenza)}, non più ${conArticolo("il", giornoDi(m.scadenza))}` : null;
+    const vicina = righe.at(-1);
+    if (vicina && vicina.importo === importo && vicina.entro === entro && vicina.apre === m.apre && meseDopo(vicina.mesi.at(-1) ?? "") === m.mese) vicina.mesi.push(m.mese);
+    else righe.push({ mesi: [m.mese], importo, entro, apre: m.apre });
+  }
+  // Con un affitto che finisce prima della prossima scadenza non ci sono mesi dopo.
+  const prossimo = scadenzaDelMese(meseDopo(oggi), nuovo.giornoDiScadenza);
+  const altriMesi = locazione.al === null || prossimo <= locazione.al;
+  return [
+    ...righe.map(({ mesi: quali, importo, entro, apre }) => ({
+      quando: nomeDeiMesi(quali),
+      importo: `${apre ? (quali.length > 1 ? "si aprono stanotte, " : "si apre stanotte, ") : ""}${importo}${quali.length > 1 && importo.endsWith("€") ? " al mese" : ""}`,
+      entro,
+    })),
+    ...(altriMesi
+      ? [
+          {
+            quando: "I mesi dopo",
+            importo: totale(nuovo),
+            entro: nuovo.giornoDiScadenza === 31 ? "entro la fine del mese" : `entro ${conArticolo("il", nuovo.giornoDiScadenza)}`,
+          },
+        ]
+      : []),
+  ];
+}
+
+// «Febbraio 2027», «Novembre e dicembre 2026», «Da novembre 2026 a febbraio 2027», «Da febbraio ad aprile 2027».
+function nomeDeiMesi(mesi: readonly string[]): string {
+  const [primo = ""] = mesi;
+  const ultimo = mesi.at(-1) ?? primo;
+  const anno = (m: string) => m.slice(0, 4);
+  const conAnno = (m: string) => `${meseDi(m)} ${anno(m)}`;
+  if (mesi.length === 1) return maiuscola(conAnno(primo));
+  const inizio = anno(primo) === anno(ultimo) ? meseDi(primo) : conAnno(primo);
+  if (mesi.length === 2) return maiuscola(`${inizio} e ${conAnno(ultimo)}`);
+  return `Da ${inizio} ${/^a/.test(meseDi(ultimo)) ? "ad" : "a"} ${conAnno(ultimo)}`;
+}
+
+// Lo storico della casa: solo ciò che una correzione ha cambiato, con il totale che leggono i clienti.
+export function cambiDellaCorrezione(prima: DatiDelCanone, dopo: DatiDelCanone): string[] {
+  const conOneri = prima.oneri > 0 || dopo.oneri > 0;
+  return [
+    ...(prima.canone === dopo.canone ? [] : [`Canone da ${euro(prima.canone)} a ${euro(dopo.canone)}`]),
+    ...(prima.oneri === dopo.oneri ? [] : [`Oneri accessori da ${euro(prima.oneri)} a ${euro(dopo.oneri)}`]),
+    ...(conOneri && totale(prima) !== totale(dopo) ? [`In tutto da ${totale(prima)} a ${totale(dopo)} al mese`] : []),
+    ...(prima.giornoDiScadenza === dopo.giornoDiScadenza
+      ? []
+      : [`Giorno entro cui si paga ${conArticolo("dal", prima.giornoDiScadenza)} ${conArticolo("al", dopo.giornoDiScadenza)}`]),
+  ];
+}
+
+// La conferma dopo aver salvato: che cosa è diverso adesso, con le cifre che leggono i clienti.
+export function confermaDellaCorrezione(prima: DatiDelCanone, dopo: DatiDelCanone): string {
+  const giorno = `${conArticolo("il", dopo.giornoDiScadenza)}, non più ${conArticolo("il", prima.giornoDiScadenza)}`;
+  const altroGiorno = prima.giornoDiScadenza !== dopo.giornoDiScadenza;
+  if (prima.canone === dopo.canone && prima.oneri === dopo.oneri) return `Giorno corretto: si paga entro ${giorno}.`;
+  const cifra = totale(prima) === totale(dopo) ? `${conParola("oneri")(dopo)}, in tutto ${totale(dopo)} come prima` : `da ${totale(prima)} a ${totale(dopo)} al mese`;
+  return `Canone corretto: ${cifra}.${altroGiorno ? ` Si paga entro ${giorno}.` : ""}`;
+}
+
+// A chi arriva secondo: chi l'ha appena corretto, e quanto vale adesso.
+export const giaCorretto = (chi: string, il: string, ora: DatiDelCanone) =>
+  `Intanto ${chi} ha corretto il canone ${conArticolo("il", giornoDi(il))} ${meseDi(il)}: ora è ${totale(ora)} al mese, entro ${conArticolo("il", ora.giornoDiScadenza)}. Qui sotto ci sono i dati nuovi: se non sono ancora giusti, correggili.`;

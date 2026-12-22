@@ -29,7 +29,8 @@ type CasaLetta = Indirizzo & {
     dal: string | null;
     al: string | null;
     inquilini: { nome: string; dal: string | null }[];
-    mese: { mese: string; scadenza: string; canone: number; oneri: number } | null;
+    // Il mese com'è stato aperto e dopo ogni correzione, in ordine: vale l'ultima (sessione 5a).
+    mese: { mese: string; versioni: (Omit<MeseDellaCasa, "mese" | "corretto"> & { il: string | null })[] } | null;
   }[];
   // Chi possiede e ha già visto lo stato del canone questo mese (scelta K).
   visti: string[];
@@ -57,8 +58,6 @@ export type LeCaseLette = {
 const nomeDi = (personaId: SQL, societaId: SQL) => sql`coalesce(
   (select n.nome || ' ' || n.cognome from persona n where n.id = ${personaId}),
   (select s.ragione_sociale from societa s where s.id = ${societaId}))`;
-const importoDi = (voce: "canone" | "oneri") =>
-  sql`coalesce((select r.importo from riga_del_canone r where r.canone_del_mese_id = k.id and r.voce = ${voce}), 0)`;
 const rappresentanza = sql`json_build_object('dal', rp.dal, 'al', rp.al)`;
 // La persona che legge la richiesta di fuori, scritta per intero: qui dentro ci sono altre colonne «id».
 const me = sql`persona.id`;
@@ -98,7 +97,8 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
                 from inquilino q where q.locazione_id = l.id and (q.al is null or q.al >= ${oggi}::date)),
-              'mese', (select json_build_object('mese', k.mese, 'scadenza', k.scadenza, 'canone', ${importoDi("canone")}, 'oneri', ${importoDi("oneri")})
+              'mese', (select json_build_object('mese', k.mese, 'versioni', (select json_agg(json_build_object('il', v.corretto_il,
+                  'scadenza', v.scadenza, 'canone', v.canone, 'oneri', v.oneri) order by v.posto) from versioni_del_mese(k.id) v))
                 from canone_del_mese k where k.locazione_id = l.id and k.mese = ${mese}::date)) order by l.dal), '[]')
             from locazione l where l.casa_id = c.id and (l.al is null or l.al >= ${oggi}::date)),
           'visti', (select coalesce(json_agg(coalesce(v.persona_id, v.societa_id)), '[]') from stato_visto v
@@ -116,7 +116,10 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
 }
 
 // --- Ciò che il cliente vede oggi.
-export type MeseDellaCasa = { mese: string; scadenza: string; canone: number; oneri: number };
+// «corretto»: il giorno dell'ultima correzione che in questo mese ha cambiato qualcosa, e com'era prima (PRODUCT.md §10.3).
+// Chi ha corretto e il motivo restano dell'operatore: la richiesta non li legge nemmeno.
+type CifreDelMese = { scadenza: string; canone: number; oneri: number };
+export type MeseDellaCasa = CifreDelMese & { mese: string; corretto: { il: string; prima: CifreDelMese } | null };
 export type CasaDelCliente = {
   casaId: string;
   indirizzo: Indirizzo;
@@ -155,6 +158,19 @@ export type LeCaseDelCliente = {
 const documentoDi = (r: { documento: "visura-camerale" | "altro"; nota: string | null }) =>
   r.documento === "visura-camerale" ? "visura camerale" : (r.nota ?? "altro documento");
 const periodo = (r: Periodo): Periodo => ({ dal: r.dal, al: r.al });
+
+function meseDellaCasa(letto: CasaLetta["locazioni"][number]["mese"]): MeseDellaCasa | null {
+  const ora = letto?.versioni.at(-1);
+  if (!letto || !ora) return null;
+  const cambiata = letto.versioni.findLastIndex((v, n) => {
+    const prima = letto.versioni[n - 1];
+    return prima && (v.scadenza !== prima.scadenza || v.canone !== prima.canone || v.oneri !== prima.oneri);
+  });
+  const il = letto.versioni[cambiata]?.il;
+  const prima = letto.versioni[cambiata - 1];
+  const cifre = ({ scadenza, canone, oneri }: CifreDelMese): CifreDelMese => ({ scadenza, canone, oneri });
+  return { mese: letto.mese, ...cifre(ora), corretto: il && prima ? { il, prima: cifre(prima) } : null };
+}
 
 export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: string): LeCaseDelCliente {
   const vista: LeCaseDelCliente = { agenzia: lette.agenzia, case: [], nonAncora: [], nonPiu: [], diPrima: [], societa: [] };
@@ -196,7 +212,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
                   dal: affitto.dal,
                   cominciato,
                   inquilini: affitto.inquilini.filter((q) => !cominciato || (q.dal !== null && q.dal <= oggi)).map((q) => q.nome),
-                  mese: cominciato ? affitto.mese : null,
+                  mese: cominciato ? meseDellaCasa(affitto.mese) : null,
                 }
               : null,
           dove: puo("verbale-e-luogo-del-pagamento") ? (incarico?.dove ?? null) : null,

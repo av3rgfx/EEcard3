@@ -662,6 +662,24 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
         join proprieta p on p.casa_id = l.casa_id and p.dal <= k.mese and (p.al is null or p.al >= ${OGGI}::date)
       where k.mese = date_trunc('month', ${OGGI}::date) and abs(hashtext(p.id::text)) % 5 < 3
       on conflict do nothing`);
+    // Sessione 5a: a una locazione su cinque il canone è stato corretto a dicembre, per gli ultimi tre mesi aperti; a una su
+    // dieci due volte. Più del vero, per misurare il caso peggiore.
+    await tx.execute(sql`
+      with corrette as (
+        insert into versione_del_canone (locazione_id, versione, canone, oneri, giorno_di_scadenza, motivo, giorno, da_lavoro_id)
+        select l.id, n, l.canone + 1000 * n, l.oneri, l.giorno_di_scadenza, 'copiato male dal contratto', ${OGGI}::date - 10 + n,
+          (select d.id from account_di_lavoro d where d.agenzia_id = l.agenzia_id order by d.id limit 1)
+        from locazione l cross join generate_series(2, 3) n
+        where abs(hashtext(l.id::text)) % (5 * (n - 1)) = 0 and exists (select 1 from canone_del_mese k where k.locazione_id = l.id)
+        returning id, locazione_id, giorno, da_lavoro_id
+      ), scritte as (
+        insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, versione_del_canone_id, il)
+        select 'canone', 'canone-corretto', 'banco', da_lavoro_id, locazione_id, id, giorno from corrette)
+      select 1 from corrette`);
+    await tx.execute(sql`
+      insert into mese_corretto (canone_del_mese_id, versione_id)
+      select k.id, v.id from versione_del_canone v join canone_del_mese k on k.locazione_id = v.locazione_id
+      where k.mese > ${OGGI}::date - interval '3 months'`);
     await misureDelPilota.fai(tx, OGGI);
     await tx.execute(sql`
       with giri as (

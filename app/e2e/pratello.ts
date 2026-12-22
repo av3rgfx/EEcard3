@@ -20,20 +20,29 @@ const NOTTE = fileURLToPath(new URL("../comandi/notte.ts", import.meta.url));
 // Quando comincia la prova: i mesi, i numeri e i giri nati dopo sono i suoi, anche quelli di Via dei Tigli 14.
 let inizio = "";
 
+const CONSERVATE = ["mese_corretto", "versione_del_canone", "riga_del_canone", "canone_del_mese", "numero_del_mese"];
+
 export async function togliIlPratello() {
   await database(async (db) => {
     await db.query("begin");
     // I mesi e i numeri non si cancellano: solo qui, nel database di prova e in una transazione.
-    for (const tabella of ["riga_del_canone", "canone_del_mese", "numero_del_mese"]) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
+    for (const tabella of CONSERVATE) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
     // Lo stato visto da chi possiede (la riga delle misure): nelle storie, dal primo del mese prossimo.
     await db.query("delete from stato_visto where casa_id = $1 or mese >= $2", [CASA, PRIMO]);
+    // Le correzioni del canone (sessione 5a), con il loro fatto nel quaderno.
+    const versioni = "select id from versione_del_canone where locazione_id = $1";
+    await db.query(`delete from mese_corretto where versione_id in (${versioni})`, [LOCAZIONE]);
+    await db.query("alter table fatto disable trigger quaderno_fisso");
+    await db.query(`delete from fatto where versione_del_canone_id in (${versioni})`, [LOCAZIONE]);
+    await db.query("alter table fatto enable trigger quaderno_fisso");
+    await db.query("delete from versione_del_canone where locazione_id = $1", [LOCAZIONE]);
     const mesi = "select id from canone_del_mese where locazione_id = $1 or creato_il >= $2::timestamptz";
     await db.query(`delete from riga_del_canone where canone_del_mese_id in (${mesi})`, [LOCAZIONE, inizio]);
     await db.query(`delete from canone_del_mese where id in (${mesi})`, [LOCAZIONE, inizio]);
     await db.query("delete from numero_del_mese where contato_il >= $1::timestamptz", [inizio]);
     await db.query("delete from esito_del_compito where giro_id in (select id from giro_della_notte where iniziato_il >= $1::timestamptz)", [inizio]);
     await db.query("delete from giro_della_notte where iniziato_il >= $1::timestamptz", [inizio]);
-    for (const tabella of ["riga_del_canone", "canone_del_mese", "numero_del_mese"]) await db.query(`alter table ${tabella} enable trigger ${tabella}_conservata`);
+    for (const tabella of CONSERVATE) await db.query(`alter table ${tabella} enable trigger ${tabella}_conservata`);
     await db.query("commit");
     await togliGliIncarichi(db, `select '${CASA}'::uuid`);
     await db.query("begin");

@@ -70,8 +70,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   await caricaViaDeiTigli(prova.db);
   await prova.pool.query(`
-    truncate canone_del_mese, riga_del_canone;
+    truncate canone_del_mese, riga_del_canone, mese_corretto;
+    alter table locazione disable trigger canone_di_partenza_conservato;
     update locazione set giorno_di_scadenza = null;
+    alter table locazione enable trigger canone_di_partenza_conservato;
     insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune)
       values ('${ID_GLICINI}', '${ID_AGENZIA}', 'Glicini Immobiliare S.r.l.', '01234565008', 'Via Riva di Reno', '40', 'Bologna')`);
 });

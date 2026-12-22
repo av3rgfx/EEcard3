@@ -35,6 +35,8 @@ export async function apriIlBenvenuto(db: Database, accountId: string): Promise<
 // (src/notte/canoni.server.ts), delle locazioni che oggi riguardano la persona o una società che rappresenta oggi, anche
 // quelle che cominciano fra poco. Conta dal giorno del suo rapporto: chi entra in un affitto già in corso, e la casa non la
 // vede ancora, non legge da quando ƎE la segue (§10.7); con l'ingresso ancora da scrivere, niente mese. Null se non ce n'è.
+// Il giorno è quello che vale oggi (canone_in_vigore); un mese già aperto conta con la scadenza più tarda fra quella con
+// cui si è aperto e quella corretta: non si chiude più, e le sue ricevute staranno qui (sessione 5a).
 // «primaDiCarta»: il suo rapporto è cominciato prima di quel mese, quindi può avere ricevute di carta.
 export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: string): Promise<{ mese: string; primaDiCarta: boolean } | null> {
   const inCorso = sql`(r.al is null or r.al >= ${oggi}::date)`;
@@ -48,17 +50,19 @@ export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: 
       union all select null, r.locazione_id, r.dal from inquilino r where r.persona_id = ${personaId} and r.dal is not null and ${inCorso}
       union all select null, r.locazione_id, r.dal from inquilino r where r.societa_id = ${societa} and r.dal is not null and ${inCorso}
     ), sue as (
-      select x.dal as suo_dal, greatest(l.dal, x.dal) as dal, l.al, l.giorno_di_scadenza, (select c.attiva_dal from casa c where c.id = l.casa_id) as attiva_dal
+      select l.id, x.dal as suo_dal, greatest(l.dal, x.dal) as dal, l.al, v.giorno_di_scadenza, (select c.attiva_dal from casa c where c.id = l.casa_id) as attiva_dal
       from suoi x cross join lateral (
         select * from locazione l where l.casa_id = x.casa_id
         union all select * from locazione l where l.id = x.locazione_id) l
+        cross join lateral canone_in_vigore(l.id) v
     ), inizi as (
-      select l.suo_dal, l.al, l.attiva_dal, l.dal, date_trunc('month', greatest(l.dal, l.attiva_dal)::timestamp) as mese, l.giorno_di_scadenza as giorno
+      select l.id, l.suo_dal, l.al, l.attiva_dal, l.dal, date_trunc('month', greatest(l.dal, l.attiva_dal)::timestamp) as mese, l.giorno_di_scadenza as giorno
       from sue l where l.attiva_dal is not null and (l.al is null or l.al >= l.attiva_dal)
     ), primi as (
       select suo_dal, al, case when s.scadenza > attiva_dal and (dal is null or s.scadenza >= dal) then mese else mese + interval '1 month' end::date as mese
       from inizi cross join lateral (
-        select least(mese::date + coalesce(giorno, 1) - 1, (mese + interval '1 month')::date - 1) as scadenza) s)
+        select greatest(least(mese::date + coalesce(giorno, 1) - 1, (mese + interval '1 month')::date - 1),
+          (select k.scadenza from canone_del_mese k where k.locazione_id = inizi.id and k.mese = inizi.mese::date)) as scadenza) s)
     select min(mese)::text as mese, min(suo_dal) < min(mese) as "primaDiCarta" from primi where al is null or al >= mese`);
   const [riga] = rows;
   return riga?.mese ? { mese: riga.mese, primaDiCarta: riga.primaDiCarta === true } : null;

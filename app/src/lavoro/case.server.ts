@@ -3,6 +3,7 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
+import type { DatiDelCanone, MeseAperto } from "./correzione.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
 import type { Firmatario, Preferenza, StatoDellIncarico } from "./incarico.ts";
@@ -73,7 +74,7 @@ export type Esecutore = Pick<Database, "execute"> | Pick<Transazione, "execute">
 
 // La locazione in corso della casa (scelta L): quella ancora senza decorrenza, se c'è, altrimenti la prima non ancora
 // finita, anche con la decorrenza nei prossimi giorni. La stessa per la scheda e per il foglio che la salva.
-const IN_CORSO = (casaId: string, operatore: Operatore, oggi: string) => sql`
+export const IN_CORSO = (casaId: string, operatore: Operatore, oggi: string) => sql`
   select * from locazione
   where casa_id = ${casaId} and agenzia_id = ${operatore.agenziaId} and (al is null or al >= ${oggi}::date)
   order by dal nulls first
@@ -279,9 +280,11 @@ export type LocazioneDellaCasa = {
   tipo: TipoDiContratto | null;
   stipula: string | null;
   durataMesi: number | null;
+  // Quelli che valgono oggi: di partenza, o dell'ultima correzione (sessione 5a), con il numero della versione.
   canone: number | null;
   oneri: number | null;
   giornoDiScadenza: number | null;
+  versione: number;
   registro: "annuale" | "intera-durata" | null;
   registrazione: string | null;
   istat: number | null;
@@ -290,6 +293,8 @@ export type LocazioneDellaCasa = {
   assicurazione: number | null;
   assicurazioneMese: number | null;
 };
+// Una correzione del canone nello storico della casa: chi, quando, perché, e i dati prima e dopo.
+export type CorrezioneDelCanone = { versione: number; giorno: string; chi: string; motivo: string; prima: DatiDelCanone; dopo: DatiDelCanone };
 export type Mancante =
   | "tipo"
   | "stipula"
@@ -316,6 +321,10 @@ export type SchedaDellaCasa = Indirizzo & {
   mancanti: Mancante[];
   // L'incarico in vigore, con chi deve firmare (sessione 3a).
   incarico: StatoDellIncarico;
+  // Le correzioni del canone della locazione in corso, dalla prima (sessione 5a).
+  correzioni: CorrezioneDelCanone[];
+  // Solo per il foglio «Correggi il canone»: da quando la casa è attiva e i mesi aperti come sono adesso.
+  perCorreggere: { attivaDal: string; mesi: MeseAperto[] } | null;
 };
 
 // I dati di §10.2 che mancano, nell'ordine della scheda: sono anche quelli che si completano a casa attiva (sessione 4d).
@@ -348,7 +357,16 @@ const parte = sql`(case when parte.persona_id is not null
   then jsonb_build_object('tipo', 'persona', 'personaId', parte.persona_id, 'nome', parte.nome, 'cognome', parte.cognome)
   else jsonb_build_object('tipo', 'societa', 'societaId', parte.societa_id, 'ragioneSociale', parte.ragione_sociale) end)`;
 
-export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId: string, oggi = oggiARoma()): Promise<SchedaDellaCasa | null> {
+// I dati di una versione del canone, dalla riga «x», come li legge la scheda.
+const datiDelCanone = sql`'canone', x.canone, 'oneri', x.oneri, 'giornoDiScadenza', x.giorno_di_scadenza`;
+
+export async function schedaDellaCasa(
+  db: Database,
+  operatore: Operatore,
+  casaId: string,
+  oggi = oggiARoma(),
+  { conIMesi = false } = {},
+): Promise<SchedaDellaCasa | null> {
   if (!UUID.test(casaId)) return null;
   const [casa] = (
     await db.execute<
@@ -361,6 +379,8 @@ export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId
         preferenza: Preferenza | null;
         incarico: RigaDellIncarico | null;
         firmatari: Firmatario[];
+        correzioni: Omit<CorrezioneDelCanone, "prima">[];
+        perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
     >(sql`
       with l as (${IN_CORSO(casaId, operatore, oggi)})
@@ -371,19 +391,43 @@ export async function schedaDellaCasa(db: Database, operatore: Operatore, casaId
           from proprieta x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
           where x.casa_id = c.id and (x.al is null or x.al >= ${oggi}::date)) as proprietari,
         (select json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'tipo', l.tipo_di_contratto, 'stipula', l.stipula,
-            'durataMesi', l.durata_mesi, 'canone', l.canone, 'oneri', l.oneri, 'giornoDiScadenza', l.giorno_di_scadenza, 'registro', l.registro,
-            'registrazione', l.registrazione, 'istat', l.istat, 'deposito', l.deposito, 'depositoPresso', l.deposito_presso,
+            'durataMesi', l.durata_mesi, 'versione', 1, 'canone', l.canone, 'oneri', l.oneri, 'giornoDiScadenza', l.giorno_di_scadenza,
+            'registro', l.registro, 'registrazione', l.registrazione, 'istat', l.istat, 'deposito', l.deposito, 'depositoPresso', l.deposito_presso,
             'assicurazione', l.assicurazione, 'assicurazioneMese', l.assicurazione_mese) from l) as locazione,
         (select coalesce(json_agg(${parte} || json_build_object('dal', x.dal, 'al', x.al)::jsonb order by x.creato_il, x.id), '[]')
           from inquilino x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
           where x.locazione_id = (select id from l)) as inquilini,
+        (select coalesce(json_agg(json_build_object('versione', x.versione, 'giorno', x.giorno, 'chi', d.nome || ' ' || d.cognome,
+            'motivo', x.motivo, 'dopo', json_build_object(${datiDelCanone})) order by x.versione), '[]')
+          from versione_del_canone x join account_di_lavoro d on d.id = x.da_lavoro_id where x.locazione_id = (select id from l)) as correzioni,
+        ${
+          conIMesi
+            ? sql`json_build_object('attivaDal', c.attiva_dal, 'mesi', (
+                select coalesce(json_agg(json_build_object('mese', k.mese, 'scadenza', m.scadenza, 'canone', m.canone, 'oneri', m.oneri) order by k.mese), '[]')
+                from canone_del_mese k cross join lateral (select * from versioni_del_mese(k.id) order by posto desc limit 1) m
+                where k.locazione_id = (select id from l)))`
+            : sql`null::json`
+        } as "perCorreggere",
         c.consegna_preferita as preferenza, ${incaricoInJson(sql`c.id`)} as incarico, ${firmatariInJson(sql`c.id`, oggi)} as firmatari
       from casa c
       where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`)
   ).rows;
   if (!casa) return null;
   const { preferenza, incarico, firmatari, ...resto } = casa;
-  return { ...resto, indirizzo: indirizzoBreve(casa), mancanti: mancanti(casa), incarico: statoDellIncarico(incarico, firmatari, preferenza) };
+  // Una correzione si scrive solo con i tre dati di partenza già presenti, che da lì non cambiano più. Vale l'ultima, come
+  // per la funzione canone_in_vigore.
+  const l = casa.locazione;
+  const diPartenza = { canone: l?.canone, oneri: l?.oneri, giornoDiScadenza: l?.giornoDiScadenza } as DatiDelCanone;
+  const correzioni = casa.correzioni.map((c, n) => ({ ...c, prima: casa.correzioni[n - 1]?.dopo ?? diPartenza }));
+  const ultima = correzioni.at(-1);
+  return {
+    ...resto,
+    locazione: l && ultima ? { ...l, ...ultima.dopo, versione: ultima.versione } : l,
+    correzioni,
+    indirizzo: indirizzoBreve(casa),
+    mancanti: mancanti(casa),
+    incarico: statoDellIncarico(incarico, firmatari, preferenza),
+  };
 }
 
 // --- La locazione in corso (scelta L), scritta come capita (scelta F) e con le date controllate dal database (scelta
