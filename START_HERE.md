@@ -158,34 +158,55 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: revisione del pezzo 5 «Luca paga in agenzia»
+## Costruzione: pezzo 5, sessione 5a «Il canone giusto»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4e, fine del pezzo 4** «Benvenuto, tessera e casa a inizio mese»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#151](https://github.com/av3rgfx/EEcard3/pull/151), l'ultima del pezzo, è **unita il 22/12/2026** su richiesta dell'utente dopo il resoconto, con i controlli verdi: il **pezzo 4 è finito**. La revisione del pezzo 5 parte dal ramo principale con la 4e dentro.
+**Prossima sessione.** Il 22/12/2026 è fatta la **revisione del pezzo 5** «Luca paga in agenzia». L'utente ha deciso cinque proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). La proposta della revisione, [#152](https://github.com/av3rgfx/EEcard3/pull/152), è **unita il 22/12/2026** su richiesta dell'utente. La 5a costruisce la correzione di canone, oneri e giorno scritti male. Poi:
+- **5b:** un incasso solo;
+- **5c:** la ricevuta; la sua proposta la unisci tu;
+- **5d:** gennaio è pagato; la sua proposta la unisci tu;
+- **5e:** la ricevuta di carta;
+- **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
-- quando vuoi: le cinque voci di «Ciò che resta fuori dal pezzo 4» che spettano a te (STATUS.md). La prima, correggere un dato sbagliato a casa attiva, conviene deciderla nella revisione del pezzo 5, perché da lì canone e spese diventano soldi registrati;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* se al banco si accettano pagamenti parziali e com'è fatta oggi la ricevuta di carta. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
-- quando vuoi (non blocca): provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* com'è la ricevuta di carta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; ragione sociale, partita IVA e sede di ƎE. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
+- prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8);
+- quando vuoi (non blocca): le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (STATUS.md); provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia» (tappa 5): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
+Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5a: il canone giusto ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 4») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 4, 5, 6, 7 e 8. In PRODUCT.md leggi §7 (i passaggi del denaro) e, della specifica del percorso 1, le parti su incasso al banco, ricevute, contanti, pagamenti parziali, più mesi e correzioni (§10.3, §10.4), chi vede che cosa (§10.7) e i dati attesi da ƎE (§10.10). In DESIGN.md «Al banco», «Incasso al banco», le ricevute dell'inquilino e la ricevuta in PDF; in ARCHITECTURE.md «Documenti, foto e ricevute» (Typst, il PDF che non si rifà mai), «Dati e permessi», «Esiti del pezzo 0» per Typst, e «Esiti della sessione 4a» per il canone del mese; poi le ricerche `docs/ricerca/incasso-canoni.md` e `docs/ricerca/pdf-ricevute.md` solo dove serve. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5. Poi:
+- il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: scheda 1, la risposta alla proposta 1, scelte dell'agente A, L e N;
+- in docs/storie-di-prova.md, «Pezzo 5»: la **storia 2, passi 1–3**, e le prove automatiche normali sulla correzione;
+- in PRODUCT.md §7, §10.3 («Canone scritto male»), §10.4 («Cambi del canone»), §10.7 e, in §12, le righe del 20/12 e del 21/12/2026 sulla casa già attiva e quella del 22/12/2026 «Luca paga in agenzia»;
+- in DESIGN.md «Spazio dell'operatore», «Dal pezzo 5», e i testi delle sessioni 4c e 4d per il mese dei clienti e «Completa la locazione»;
+- in ARCHITECTURE.md «Dati e permessi» («Versioni e quaderno», «Mesi», «Stati ricavati») e gli «Esiti» delle sessioni 4a e 4d.
 
-- Controlla l'ambiente e che la proposta della 4e ([#151](https://github.com/av3rgfx/EEcard3/pull/151)) sia nel ramo principale. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Luca che paga gennaio in contanti al banco e trova la ricevuta in Connetto, o Sara che preme due volte «Registra» mentre cade la rete.
-- Da riprendere nella revisione, dalla fine del pezzo 4 (STATUS.md, «Ciò che resta fuori dal pezzo 4»):
-  - oggi un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia: che cosa leggono Luca e Marta appena Sara registra l'incasso;
-  - **per prima cosa:** un canone o delle spese scritti male a casa attiva non si correggono; se la correzione va anticipata, prima di registrare i primi soldi (oggi è nel pezzo 17-bis);
-  - chi paga chiede se la ricevuta arriva subito e se al banco danno anche un foglio;
-  - i mesi prima di Connetto, con le ricevute di carta.
-- Da preparare per il pezzo 5, con prove scritte prima: **nessun doppio pagamento** (doppio invio, rete che cade, due operatori insieme), da riusare poi in ogni modulo del denaro; il numero delle ricevute senza buchi né doppioni; i contanti da 5.000 € in su bloccati; la ricevuta PDF/A-2a e PDF/UA-1 controllata con veraPDF, salvata una volta e mai rifatta; il tempo e la memoria di Typst con il tetto di 256 MB.
-- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Le sessioni che toccano denaro, file o il guardiano hanno `sentry-security-review`.
+Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della revisione del pezzo 5 ([#152](https://github.com/av3rgfx/EEcard3/pull/152)) sia nel ramo principale; se non c'è, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Scegli la forma nel database delle versioni di canone, oneri e giorno e del mese corretto. Oggi il mese aperto non cambia mai (`canone_del_mese_conservata`, `riga_del_canone_conservata`): la correzione deve aggiungere una versione, non riscrivere quella di prima. Le migrazioni solo aggiungono. Lascia il posto alle parti dell'incasso della 5b, che dirà quali mesi sono pagati. Scrivi la scelta in ARCHITECTURE.md con il motivo.
+- Costruisci:
+  - «Correggi il canone» nella scheda di una casa attiva: canone, oneri e giorno entro cui si paga, con il motivo obbligatorio e, prima di salvare, che cosa cambia nei mesi aperti (da 910,00 € a 940,00 €);
+  - la correzione dei mesi aperti e non pagati e dei mesi che il lavoro notturno aprirà dopo; un mese già pagato non cambia;
+  - lo storico nella scheda della casa e il fatto nel quaderno, con chi, quando, il motivo e la cifra di prima;
+  - ciò che leggono i clienti: «Corretto da ƎE il 3 febbraio: prima era 910,00 €». Il motivo scritto dall'operatore non lo vedono.
+  Un aumento vero (ISTAT, nuovo accordo) non passa da qui: la pagina lo dice (pezzo 11).
+- Prove scritte prima e viste fallire, una per una:
+  - la correzione senza motivo, o uguale a prima, che non si salva;
+  - due correzioni insieme da due computer: ne resta una, e chi arriva secondo rilegge i dati nuovi;
+  - la correzione mentre gira il lavoro notturno, che non apre il mese con la cifra vecchia;
+  - il giorno corretto da 5 a 10, con la scadenza del mese aperto che cambia;
+  - una scrittura diretta nel database che cambia la versione di prima, rifiutata;
+  - l'operatrice di un'altra agenzia e i clienti, che non possono correggere;
+  - le righe nuove nella prova delle sette persone, se ce ne sono.
+- `sentry-security-review` su ciò che è cambiato. Browser a 360, 390, 768 e 1440 px. Misura la velocità delle pagine toccate: alzare un limite o aggiungere una richiesta aspetta me, con i numeri.
+- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta non cambia i controlli e non tocca regole d'accesso e permessi già finite (ARCHITECTURE.md, «Unione delle proposte»), attivane l'unione automatica e verifica che entri da sola; altrimenti dimmi che cosa guardare prima di unirla.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 5b), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

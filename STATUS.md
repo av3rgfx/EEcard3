@@ -1,5 +1,38 @@
 # Stato del progetto
 
+## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, revisione e storie di prova)
+Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md), con sei schede, cinque proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–N. **A che pezzo siamo:** pezzo 5, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 4e, [#151](https://github.com/av3rgfx/EEcard3/pull/151), è nel ramo principale, punto di partenza del ramo della sessione. Node 22.24.0, librerie presenti, `npm run ambiente -- --senza-app` parte. Nessun controllo dell'app eseguito in sessione, perché nessun file di `app/` è cambiato: li fanno girare i controlli di GitHub. **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Le cinque scelte dell'utente*, tutte sulla raccomandazione (PRODUCT.md §10.3 e §12, 22/12/2026; testi in DESIGN.md):
+1. **Il canone scritto male** (canone, oneri, giorno entro cui si paga) si corregge subito, a casa attiva, per i mesi non ancora pagati, con motivo e storico. È la prima cosa del pezzo 5. Un mese già pagato si sistema con il pezzo 8.
+2. **La ricevuta** compare in Connetto appena l'incasso è registrato e dice solo ciò che è già vero: chi l'ha registrato, e che l'originale è il foglio firmato. Cambia le frasi del PDF decise il 26/10.
+3. **Marta** legge che Luca ha pagato e, distinto, dove sono i soldi: da ritirare in agenzia, o in arrivo con bonifico.
+4. **La carta:** un mese pagato con il blocchetto si segna con il giorno e il numero veri, senza una ricevuta nuova; un mese ancora aperto si aggiunge «da prima di Connetto».
+5. **La casa di una società:** la ricevuta si costruisce ora con dati inventati. Il parere del commercialista resta obbligatorio, **prima dei clienti veri** e non più prima del pezzo della ricevuta.
+
+*Ricerca nuova:* [Il canone di una casa di una società](docs/ricerca/canone-di-una-societa.md), con nove domande per il commercialista. **Limite:** nessuna pagina ufficiale è stata aperta per intero, perché la rete della sessione non le ammette; leggi lette su una copia non ufficiale, documenti dell'Agenzia delle Entrate in estratto. Dal 1° gennaio 2027 cambiano i numeri degli articoli: da ricontrollare.
+
+*Storie di prova approvate* il 22/12 così come proposte (docs/storie-di-prova.md, «Pezzo 5»): «Luca paga gennaio e trova la ricevuta», «Il canone di Chiara scritto male, e la rete che cade», «Connetto si ferma e Karim paga con la ricevuta di carta»; più le prove automatiche normali e, nel ticket, l'elenco delle prove da scrivere prima del codice (doppio pagamento, numeri, contanti, ricevuta, Typst a 256 MB, permessi).
+
+*Piano* (docs/PIANO.md), proposte dell'agente presentate con le storie:
+- la riga del pezzo 5 in sei sessioni: **5a** il canone giusto; **5b** un incasso solo; **5c** la ricevuta; **5d** gennaio è pagato; **5e** la ricevuta di carta; **5f** fine del pezzo. `sentry-security-review` dalla 5a alla 5e. Le proposte della 5c (cambia i controlli) e della 5d (tocca il guardiano) le unisce l'utente;
+- **pezzo 6:** in più i messaggi «canone pagato» e «canone consegnato»;
+- **pezzo 8:** in più il canone scritto male di un mese già pagato;
+- **pezzo 9:** in più, per i clienti, i mesi «da prima di Connetto»;
+- **pezzo 17-bis:** la correzione di canone, oneri e giorno non è più lì.
+
+*Ancora da decidere, senza bloccare il pezzo 5:* le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (sotto): «Esci da tutti» fatto dall'operatore, la riga in più per chi non vede ancora la casa, il menu laterale fermo, la coda vicina al suo limite. La voce 1 è chiusa dalla scelta 1. La coda si riguarda nella 5d, che le aggiunge gli incassi di oggi.
+
+*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): com'è la ricevuta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; quanto spesso qualcuno paga due mesi insieme; ragione sociale, partita IVA e sede da scrivere in testa.
+
+*Rete dell'ambiente «EECard3»:* oggi rifiuta `software.verapdf.org`, che serve alla 5c per provare la ricevuta in locale, e i siti ufficiali (`www.normattiva.it`, `www.agenziaentrate.gov.it`, `www.gazzettaufficiale.it`), che servono per rileggere le fonti sulla casa di una società. Li propone all'utente la sessione che ne ha bisogno.
+
+*Proposta:* [#152](https://github.com/av3rgfx/EEcard3/pull/152), senza unione automatica perché cambia il piano e decisioni già registrate; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi.
+
+*Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (22 dicembre 2026, costruzione: fine del pezzo 4, sessione 4e)
 Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 4»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4e». **A che pezzo siamo:** **pezzo 4 finito e unito** (sotto, «Proposta»). Il prossimo è la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
 
