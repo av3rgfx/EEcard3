@@ -158,57 +158,51 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 4, sessione 4c «La casa a inizio mese»
+## Costruzione: pezzo 4, sessione 4d «Il profilo e i dati della locazione»
 
-**Prossima sessione.** Il 21/12/2026 è fatta la **4b «La tessera e il benvenuto»**: il telaio dei clienti, la tessera digitale con il codice, il benvenuto, «Adesione attiva» con «manca un passo» e il codice nella ricerca (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4b»). La sua proposta, [#148](https://github.com/av3rgfx/EEcard3/pull/148), è unita dal 22/12/2026. La 4c mette la casa vera al posto della pagina provvisoria. Poi:
-- **4d:** il profilo, e i dati della locazione ancora vuoti che si completano anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12); la sua proposta la unisci tu;
-- **4e:** la fine del pezzo.
+**Prossima sessione.** Il 22/12/2026 è fatta la **4c «La casa a inizio mese»**: la casa di chi abita e di chi possiede, «Le mie case», «Chi fa cosa in questa casa», le righe per chi non vede la casa e la riga delle misure (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4c»). La sua proposta la unisci tu. La 4d completa il profilo e fa riempire i dati della locazione ancora vuoti anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12). Poi:
+- **4e:** la fine del pezzo, con il resoconto.
 
 **A cura dell'utente:**
-- aprire la sessione sull'ambiente «EECard3»; la proposta della 4c la unisci tu, perché tocca il guardiano già finito;
-- se vuoi, provare la tessera e il benvenuto su un iPhone vero, quando ci sarà un indirizzo di prova: qui si prova solo con Chromium;
+- unire la proposta della 4c dopo averla guardata; aprire la sessione sull'ambiente «EECard3». Anche la proposta della 4d la unisci tu, perché tocca le sessioni e decide da quando un inquilino vede la casa;
+- se vuoi, provare la tessera, il benvenuto e la casa su un iPhone vero, quando ci sarà un indirizzo di prova: qui si prova solo con Chromium;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese», sessione 4c: la casa a inizio mese ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4).
+Costruzione del percorso 1, pezzo 4 «Benvenuto, tessera e casa a inizio mese», sessione 4d: il profilo e i dati della locazione dopo l'attivazione ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4).
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 4. Poi:
-- il ticket `.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md`: schede 2 e 3, il commento con la risposta alla proposta 2, scelte dell'agente B, C, D, F, G, K, M, N, O e P;
-- in docs/storie-di-prova.md, «Pezzo 4»: la **storia 1, passi 3, 6 e 8**, la **storia 2, passi 1–3 e 5**, la **storia 3, passi 2, 4 e 5**, e le prove automatiche normali su misure, bonifico, compenso non trattenuto e chi ha due ruoli;
-- in PRODUCT.md §10.2, §10.6, §10.7 (la tabella e il paragrafo su chi non vede la casa), §13 per le misure e, in §12, le righe del 21/12/2026;
-- in DESIGN.md, «Schermate del proprietario», «Schermate dell'inquilino», «Direzione del percorso 1» («Mese: il fatto»), «Dati limite e accessibilità»;
-- in ARCHITECTURE.md, «Dati e permessi», «Misure del pilota», «Verifica operativa» («Unione delle proposte»), e gli «Esiti» delle sessioni 2-bis c, 3a, 4a e 4b.
+- il ticket `.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md`: scheda 4, scelte dell'agente E, H, N e O, la voce «4d» della divisione e il commento del 21/12/2026 sui dati della locazione dopo l'attivazione;
+- in docs/storie-di-prova.md, «Pezzo 4»: la **storia 2, passo 4**, la **storia 3, passo 3**, e nelle prove automatiche normali il dato della locazione ancora vuoto che si aggiunge a casa attiva;
+- in PRODUCT.md §10.2, §10.7 e, in §12, le righe «Una casa già attiva, per ora, non si cambia dalla scheda» (20/12/2026) e «I dati della locazione che mancano si completano anche dopo l'attivazione» (21/12/2026);
+- in DESIGN.md, «Accesso, tessera e situazioni comuni» per il profilo, e i testi delle sessioni 4a, 4b e 4c;
+- in ARCHITECTURE.md, «Sessioni» («Esci da tutti i dispositivi»), «Verifica operativa» («Unione delle proposte»), e gli «Esiti» delle sessioni 2b, 4a, 4b e 4c.
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 4b sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
-- Costruisci, con le decisioni del 21/12, dentro il telaio dei clienti della 4b:
-  - **«Le mie case»**, per chi ne ha più di una: divise per ruolo, e quelle di una società sotto «Per Glicini Immobiliare S.r.l. · la rappresenti tu» (scelta P); nessuna somma fra le case. Con una casa sola si entra diretti;
-  - **la casa del proprietario** e **dell'inquilino** a inizio mese: lo stato del canone (scelta B: «entro venerdì 5», poi «Era da pagare entro il 5» all'inquilino e «Non ancora pagato» al proprietario, senza messaggi né allarmi), canone e spese separati, la consegna senza l'importo del compenso (scelta C), dove pagare (scelta D, con «Apri la tessera»);
-  - **«Chi fa cosa in questa casa»** (scelta G), senza email, telefoni o documenti;
-  - **le righe per chi non vede la casa** (proposta 2): Chiara prima del 1° febbraio, Giulia dopo la fine della rappresentanza, con la casa o la società e la data, nient'altro;
-  - **la riga delle misure** (scelta K), alla prima apertura del mese, mai per inquilini e operatori;
-  - **via le pagine provvisorie** (scelta F): «Cosa vedi» dei clienti porta alla casa; «Cosa vede … in Connetto» resta all'operatore;
-  - i dati: Via dei Glicini 8 con canone, oneri e giorno (scelta M).
+- Controlla l'ambiente: le librerie di `app/` (con `npm ci` se mancano), Node, e che `npm run ambiente -- --senza-app` parta. Controlla che la proposta della 4c sia nel ramo principale; se non c'è, dimmelo prima di cominciare.
+- Costruisci:
+  - **il profilo**: la riga di ogni tessera; come entri, con email e cellulare che «si cambiano in agenzia»; l'adesione con «vale per le tue N case · una tessera sola», prezzo e periodo «da definire», e quella di una società firmata dal suo rappresentante; l'informativa; «Come ti chiama Connetto»; la guida per la schermata Home e «Esci», che ci sono già;
+  - **«Esci da tutti i dispositivi»**, da disegnare: chiude tutte le sessioni della persona, solo le sue, con una conferma chiara;
+  - **i dati della locazione dopo l'attivazione**: dalla scheda di una casa attiva l'operatore riempie i campi ancora vuoti, con il fatto nel quaderno; quello che è già scritto non si cambia da lì.
 
-  Il profilo completo e i dati della locazione dopo l'attivazione arrivano con la 4d.
+  «Disdici l'adesione» è del pezzo 15.
 - Prove scritte prima e viste fallire, una per una:
-  - chi l'ha rappresentata prima legge solo il nome della società e la data, e l'indirizzo della casa dà «Casa non trovata»;
-  - Chiara prima dell'affitto legge solo la casa e la data;
-  - un inquilino non vede il compenso, il termine di consegna né chi rappresenta la società;
-  - la riga delle misure una volta sola, anche con due aperture insieme, e mai per inquilini e operatori;
-  - una casa o una locazione di altri, con l'indirizzo cambiato a mano: non trovata;
-  - il bonifico al proprietario (nessuna riga della consegna) e il compenso non trattenuto;
+  - «Esci da tutti i dispositivi» chiude le sessioni della persona su ogni dispositivo e nessuna di altri; un dispositivo chiuso non apre più niente;
+  - il profilo mostra solo i dati di chi è entrato; la tessera e l'adesione di una società solo a chi la rappresenta oggi;
+  - un campo vuoto si riempie a casa attiva e resta nel quaderno; uno già scritto non cambia, nemmeno con un invio fatto a mano o da due operatori insieme;
+  - l'ingresso di un inquilino scritto dopo gli apre la casa dal giorno giusto, e non prima;
+  - un operatore di un'altra agenzia non trova la casa;
   - le pagine nuove nella prova delle sette persone e nel controllo delle pagine senza guardiano.
-- Storie nel browser per i passi di questa sessione, con axe, sul telefono e sul computer, in chiaro e in scuro, con la tastiera e con il testo al 200%. Completa anche il passo 3 della storia 1 in `app/e2e/pezzo-4-storia-1-chiara.spec.ts`.
-- Misura la velocità delle pagine nuove e di quelle toccate. `/casa` cambia del tutto: oggi ha 3 richieste e il limite a 18 ms, e ne misura 10–12,5. Se le serve una richiesta in più o un tetto più alto, dimmelo prima, con i numeri: decide l'utente.
-- Fai `sentry-security-review`, perché si tocca il guardiano già finito, e la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`); correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano.
+- Storie nel browser per i passi di questa sessione, con axe, sul telefono e sul computer, in chiaro e in scuro, con la tastiera e con il testo al 200%. Per i giorni di febbraio 2027 c'è l'app con l'orologio spostato (`accendiAllOra` in `app/e2e/aiuto.ts`).
+- Misura la velocità delle pagine nuove e di quelle toccate. Se a una pagina che c'è serve una richiesta in più o un limite più alto, dimmelo prima, con i numeri: decide l'utente.
+- Fai `sentry-security-review` («Esci da tutti i dispositivi» chiude sessioni, e l'ingresso scritto dopo apre una casa) e la revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`); correggi i difetti critici e alti con una prova. Se OCR non parte, dichiaralo e fai la revisione a mano.
 - La proposta la unisco io: **niente unione automatica**; dimmi che cosa guardare prima di unirla.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 4d), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 4e, fine del pezzo: ci entra anche sistemare le storie che usano il 1° febbraio 2027 con l'orologio vero), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

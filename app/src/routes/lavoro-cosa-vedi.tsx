@@ -19,7 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     righe: cosaVedeLOperatore().map((r) => ({
       voce: r.voce,
       titolo: r.titolo,
-      risposta: r.mai ? "No, mai: è solo di chi lo usa" : risposta(r.permesso, { tu: false }),
+      risposta: r.mai ? "No, mai: è solo di chi lo usa" : risposta(r.permesso),
     })),
   };
 }

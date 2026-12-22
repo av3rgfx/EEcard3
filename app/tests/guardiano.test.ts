@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   caricaViaDeiTigli,
@@ -24,7 +25,9 @@ import {
   type ChiDellaSocieta,
 } from "../prova/societa-di-prova";
 import { applicaMigrazioni } from "../src/db.server";
-import { casaDaVicino, cosaVedeIlCliente, permesso, type Chi } from "../src/guardiano/guardiano.server";
+import { persona as tabellaDellePersone } from "../src/db/schema";
+import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
+import { permesso, type Chi } from "../src/guardiano/guardiano.server";
 import { TABELLA, VOCI, type Voce } from "../src/guardiano/tabella";
 import { databaseVuoto } from "./aiuto";
 
@@ -70,6 +73,15 @@ async function chiDi(tipo: Tipo | ChiDellaSocieta | "operatrice di un'altra agen
     };
   }
   return { tipo: "cliente", accountId: riga.id, personaId: id, nome: persona(tipo as Tipo).nome, cognome: persona(tipo as Tipo).cognome };
+}
+
+// Le case di un cliente come le leggono le sue pagine (funzione clienteConLeCase del guardiano), senza la sessione.
+async function caseDi(chi: Chi, oggi: string) {
+  if (chi.tipo !== "cliente") throw new Error("solo un cliente ha le sue case");
+  const [letta] = await prova.db.select({ lette: leCaseInSql(oggi) }).from(tabellaDellePersone).where(eq(tabellaDellePersone.id, chi.personaId));
+  if (!letta) throw new Error(`manca ${chi.nome}`);
+  const viste = leCaseDelCliente(letta.lette, chi.personaId, oggi);
+  return { ...viste, case: viste.case.map((c) => ({ ...c, dove: `${c.indirizzo.via} ${c.indirizzo.civico}`, perLa: c.perLa?.ragioneSociale ?? null })) };
 }
 
 const comeVede = (dato: Awaited<ReturnType<typeof permesso>>): Atteso =>
@@ -129,6 +141,8 @@ const TABELLA_DELLE_SETTE: [Voce, string, string, Atteso[]][] = [
   ["canone", "locazione in corso", ID_LOCAZIONE_IN_CORSO, [S, S, S, S, N, N, S, N]],
   ["canone", "locazione finita", ID_LOCAZIONE_FINITA, [L, L, N, N, L, N, S, N]],
   ["consegna", "Via dei Tigli 14", ID_TIGLI, [S, S, N, N, N, N, S, N]],
+  // Riga aggiunta a §10.7 con la sessione 4c (scelta G, approvata il 21/12/2026): solo nomi, durante la locazione.
+  ["chi-fa-cosa", "Via dei Tigli 14", ID_TIGLI, [S, S, S, S, N, N, S, N]],
   ["scadenze", "locazione in corso", ID_LOCAZIONE_IN_CORSO, [S, S, S, S, N, N, S, N]],
   ["scadenze", "locazione finita", ID_LOCAZIONE_FINITA, [L, L, N, N, N, N, S, N]],
   ["contestazioni", "locazione in corso", ID_LOCAZIONE_IN_CORSO, [S, S, S, S, N, N, S, N]],
@@ -298,13 +312,13 @@ describe("una casa non ancora attiva la vede solo ƎE", () => {
   });
 
   test("nelle pagine dei clienti: Marta trova solo Via dei Tigli 14, e la casa nuova non si apre", async () => {
-    const marta = await chiDi("proprietario");
-    if (marta.tipo !== "cliente") throw new Error("Marta è una cliente");
-    expect((await cosaVedeIlCliente(prova.db, marta, MESE_DOPO)).case.map((c) => c.indirizzo)).toEqual(["Via dei Tigli 14, interno 3, Bologna"]);
-    expect(await casaDaVicino(prova.db, marta, ID_PRATELLO, MESE_DOPO)).toBeNull();
-    const luca = await chiDi("inquilino");
-    if (luca.tipo !== "cliente") throw new Error("Luca è un cliente");
-    expect((await cosaVedeIlCliente(prova.db, luca, MESE_DOPO)).case.map((c) => c.indirizzo)).toEqual(["Via dei Tigli 14, interno 3, Bologna"]);
+    // Nemmeno la riga «la vedrai dal …»: di una casa non ancora attiva non si dice niente, prima e dopo l'inizio.
+    for (const giorno of ["2027-01-15", MESE_DOPO]) {
+      for (const tipo of ["proprietario", "inquilino"] as const) {
+        const viste = await caseDi(await chiDi(tipo), giorno);
+        expect([viste.case.map((c) => c.casaId), viste.nonAncora], `${tipo} ${giorno}`).toEqual([[ID_TIGLI], []]);
+      }
+    }
   });
 });
 
@@ -330,6 +344,7 @@ const TABELLA_DELLE_SOCIETA: [Voce, string, string, Atteso[]][] = [
   ["dati-per-le-utenze", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, S, N, S, N]],
   ["incarico-di-gestione", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, N, N, S, N]],
   ["consegna", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, N, N, S, N]],
+  ["chi-fa-cosa", "Via dei Glicini 8", ID_GLICINI_8, [S, N, N, N, S, N, S, N]],
   // La locazione in corso: Andrea vede anche quella cominciata prima di lui (storia 2, passo 7).
   ["contratto", "locazione in corso dei Glicini", ID_LOCAZIONE_GLICINI, [S, N, N, N, S, N, S, N]],
   ["canone", "locazione in corso dei Glicini", ID_LOCAZIONE_GLICINI, [S, N, N, N, S, N, S, N]],
@@ -408,13 +423,19 @@ describe("il rappresentante vede ciò che vedrebbe la società, finché la rappr
   });
 
   test("nelle pagine dei clienti: Andrea trova la casa «per Glicini Immobiliare S.r.l.», la sua e i dati della società", async () => {
-    const andrea = (await chiDi("rappresentante di oggi")) as Extract<Chi, { tipo: "cliente" }>;
-    const visto = await cosaVedeIlCliente(prova.db, andrea, OGGI);
-    expect(visto.case.map((c) => [c.indirizzo, c.rapporti.map((r) => [r.rapporto, r.perLa])])).toEqual([
-      ["Via dei Glicini 10, Bologna", [["proprietario", null]]],
-      ["Via dei Glicini 8, Bologna", [["proprietario", "Glicini Immobiliare S.r.l."]]],
+    const viste = await caseDi(await chiDi("rappresentante di oggi"), OGGI);
+    expect(viste.case.map((c) => [c.dove, c.ruolo, c.perLa])).toEqual([
+      ["Via dei Glicini 10", "proprietario", null],
+      ["Via dei Glicini 8", "proprietario", "Glicini Immobiliare S.r.l."],
     ]);
-    expect(visto.societa).toEqual([
+    // La locazione cominciata prima di lui, con la consegna: come la vedrebbe la società.
+    expect(viste.case[1]).toMatchObject({
+      affitto: { dal: "2026-04-01", inquilini: ["Davide Russo"], mese: { mese: "2026-12-01", canone: 80_000, oneri: 0 } },
+      aChi: { nome: "Glicini Immobiliare S.r.l.", lui: true },
+      consegna: { termine: 10, trattenuto: true },
+    });
+    expect([viste.nonAncora, viste.nonPiu, viste.diPrima]).toEqual([[], [], []]);
+    expect(viste.societa).toEqual([
       {
         id: ID_GLICINI,
         ragioneSociale: "Glicini Immobiliare S.r.l.",
@@ -426,25 +447,25 @@ describe("il rappresentante vede ciò che vedrebbe la società, finché la rappr
         ],
       },
     ]);
-    const daVicino = await casaDaVicino(prova.db, andrea, ID_GLICINI_8, OGGI);
-    expect(daVicino?.rapporti.map((r) => [r.rapporto, r.perLa])).toEqual([["proprietario", "Glicini Immobiliare S.r.l."]]);
-    expect(daVicino?.locazioni.map((l) => l.id)).toEqual([ID_LOCAZIONE_GLICINI, ID_LOCAZIONE_GLICINI_FINITA]);
   });
 
-  test("nelle pagine dei clienti: Giulia non trova più né la casa né la società; Davide non vede chi la rappresenta", async () => {
-    const giulia = (await chiDi("ex rappresentante")) as Extract<Chi, { tipo: "cliente" }>;
-    const vistoDaGiulia = await cosaVedeIlCliente(prova.db, giulia, OGGI);
-    expect([vistoDaGiulia.case, vistoDaGiulia.societa]).toEqual([[], []]);
-    expect(await casaDaVicino(prova.db, giulia, ID_GLICINI_8, OGGI)).toBeNull();
-    const davide = (await chiDi("inquilino della società")) as Extract<Chi, { tipo: "cliente" }>;
-    const vistoDaDavide = await cosaVedeIlCliente(prova.db, davide, OGGI);
-    expect(vistoDaDavide.societa).toEqual([]);
-    expect(JSON.stringify(vistoDaDavide)).not.toMatch(/Andrea|Giulia|01234565008|Riva di Reno/);
-    const elena = (await chiDi("rappresentante della società ex inquilina")) as Extract<Chi, { tipo: "cliente" }>;
-    const vistoDaElena = await cosaVedeIlCliente(prova.db, elena, OGGI);
-    expect(vistoDaElena.case.map((c) => [c.indirizzo, c.rapporti.map((r) => [r.rapporto, r.perLa])])).toEqual([
-      ["Via dei Glicini 8, Bologna", [["ex-inquilino", "Studio Verdi S.a.s."]]],
+  test("nelle pagine dei clienti: Giulia trova solo il nome della società e il giorno; Davide non vede chi la rappresenta", async () => {
+    const giulia = await caseDi(await chiDi("ex rappresentante"), OGGI);
+    expect([giulia.case, giulia.societa, giulia.nonAncora, giulia.diPrima]).toEqual([[], [], [], []]);
+    expect(giulia.nonPiu).toEqual([{ ragioneSociale: "Glicini Immobiliare S.r.l.", al: "2026-12-10" }]);
+    const davide = await caseDi(await chiDi("inquilino della società"), OGGI);
+    expect(davide.societa).toEqual([]);
+    expect(davide.case).toMatchObject([{ ruolo: "inquilino", consegna: null, visto: false }]);
+    expect(JSON.stringify(davide)).not.toMatch(/Andrea|Giulia|01234565008|Riva di Reno/);
+    const elena = await caseDi(await chiDi("rappresentante della società ex inquilina"), OGGI);
+    expect(elena.case).toEqual([]);
+    expect(elena.diPrima).toEqual([
+      { indirizzo: { via: "Via dei Glicini", civico: "8", interno: null, comune: "Bologna" }, al: "2025-12-31", finoAl: "2030-12-31", perLa: "Studio Verdi S.a.s." },
     ]);
-    expect(vistoDaElena.societa.map((x) => x.ragioneSociale)).toEqual(["Studio Verdi S.a.s."]);
+    expect(elena.societa.map((x) => x.ragioneSociale)).toEqual(["Studio Verdi S.a.s."]);
+    // Franco la rappresentava quando abitava lì: della casa niente, nemmeno le ricevute.
+    const franco = await caseDi(await chiDi("ex rappresentante della società ex inquilina"), OGGI);
+    expect([franco.case, franco.diPrima, franco.societa]).toEqual([[], [], []]);
+    expect(franco.nonPiu).toEqual([{ ragioneSociale: "Studio Verdi S.a.s.", al: "2025-05-31" }]);
   });
 });

@@ -196,14 +196,11 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, MARTA));
     await telefono.getByRole("button", { name: "Entra" }).click();
     await expect(telefono).toHaveURL(/\/casa$/);
-    await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
-    const sue = telefono.getByRole("region", { name: "Le tue case" });
-    await expect(sue.getByRole("link")).toHaveCount(1);
-    await expect(sue.getByRole("link")).toContainText("Via dei Tigli 14");
-    await expect(telefono.getByText(/Pratello/)).toHaveCount(0);
-    await schermata(telefono, "s1-8-marta-cosa-vedi");
+    await expect(telefono.getByRole("main").getByText("Via dei Tigli 14, int. 3, Bologna", { exact: true })).toBeVisible();
+    expect(await telefono.content()).not.toContain("Pratello");
+    await schermata(telefono, "s1-8-marta-la-casa");
     const idPratello = casa.split("/").at(-1) ?? "";
-    expect((await telefono.goto(`/cosa-vedi/${idPratello}`))?.status()).toBe(404);
+    expect((await telefono.goto(`/casa/${idPratello}`))?.status()).toBe(404);
     await expect(telefono.getByRole("heading", { level: 1, name: "Casa non trovata" })).toBeVisible();
 
     await sara.goto(`/lavoro/persone/${ID_MARTA}`);

@@ -123,7 +123,7 @@ test("sotto gli 860 px, con la sola tastiera, il Tab dopo la ricerca entra nella
 });
 
 // Dati limite (break-ui): una ragione sociale di 120 lettere senza spazi non andava a capo nella scheda della casa,
-// nel titolo dei fogli, nella locazione, in «… è già in Connetto», nella pagina della persona e in «Cosa vedi».
+// nel titolo dei fogli, nella locazione, in «… è già in Connetto», nella pagina della persona e nella casa di chi la rappresenta.
 for (const larghezza of [360, 1440]) {
   test(`a ${String(larghezza)} px una ragione sociale lunga senza spazi va a capo nelle pagine di lavoro`, async ({ page, context }) => {
     await saraEntra(page, context);
@@ -163,7 +163,7 @@ for (const larghezza of [360, 1440]) {
   });
 }
 
-test("al telefono una ragione sociale lunga senza spazi va a capo in «Cosa vedi» del rappresentante", async ({ browser }) => {
+test("al telefono una ragione sociale lunga senza spazi va a capo nella casa del rappresentante", async ({ browser }) => {
   const contesto = await browser.newContext({ baseURL: "http://localhost:3100", viewport: { width: 360, height: 780 } });
   const pagina = await contesto.newPage();
   const posta = await contesto.newPage();
@@ -172,11 +172,11 @@ test("al telefono una ragione sociale lunga senza spazi va a capo in «Cosa vedi
   await pagina.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, OTTAVIA.email));
   await pagina.getByRole("button", { name: "Entra" }).click();
   await expect(pagina).toHaveURL(/\/casa$/);
-  await pagina.goto("/cosa-vedi");
-  await expect(pagina.getByRole("heading", { level: 1, name: "Cosa vedi" })).toBeVisible();
+  await expect(pagina.getByRole("region", { name: SOCIETA })).toContainText("La rappresenti tu: vedi i suoi dati.");
   await nonEsceDiLato(pagina);
-  await pagina.goto(`/cosa-vedi/${CASA_ATTIVA}`);
-  await expect(pagina.getByRole("heading", { level: 1 })).toContainText("Via del Limite 1");
+  await pagina.goto(`/casa/${CASA_ATTIVA}`);
+  await expect(pagina.getByRole("main").getByText("Via del Limite 1, Bologna", { exact: true })).toBeVisible();
+  await expect(pagina.getByText(`per ${SOCIETA}`, { exact: true })).toBeVisible();
   await nonEsceDiLato(pagina);
   await contesto.close();
 });

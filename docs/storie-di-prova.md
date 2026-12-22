@@ -77,7 +77,7 @@ Approvate dall'utente il 20/12/2026, dopo la [revisione della casa di una societ
 
 ### Storia 2. Giulia Neri non rappresenta più la Glicini e non vede più la casa
 *All'inizio* (lo crea la prova): Via dei Glicini 8 attiva, della Glicini Immobiliare S.r.l., rappresentata da Giulia Neri dal 1° marzo 2026, controllata su una visura camerale; inquilino Davide Russo. Giulia, Davide e Andrea Conti hanno un account, creato dalla prova: l'account al banco arriva con il pezzo 3.
-1. Martedì 19 gennaio 2027, ore 10:00. Giulia entra con il codice: in «Cosa vedi» trova Via dei Glicini 8, «per Glicini Immobiliare S.r.l.».
+1. Martedì 19 gennaio 2027, ore 10:00. Giulia entra con il codice: in «Cosa vedi» (*dal pezzo 4* nella pagina «Casa») trova Via dei Glicini 8, «per Glicini Immobiliare S.r.l.».
 2. Alle 11:30 Andrea Conti passa in agenzia con una visura camerale del 18 gennaio: dal 15 gennaio l'amministratore è lui. Sara scrive «glicini» e apre la pagina della società dal gruppo «Società».
 3. Preme «Cambia rappresentante», sceglie Andrea Conti e scrive la data 15/01/2027. Prova a salvare senza il documento: Connetto le chiede su quale documento l'ha controllato. Sceglie «Visura camerale» del 18/01/2027 e salva.
 4. La pagina dice «Andrea Conti · dal 15 gennaio 2027»; nelle modifiche resta «Giulia Neri, dal 1° marzo 2026 al 14 gennaio 2027», con chi e quando.

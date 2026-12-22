@@ -232,10 +232,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, EMAIL_DI_ANDREA));
     await telefono.getByRole("button", { name: "Entra" }).click();
     await passaIlBenvenuto(telefono);
-    await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
-    const sue = telefono.getByRole("region", { name: "Le tue case" });
-    await expect(sue.getByRole("link")).toHaveCount(1);
-    await expect(sue.getByRole("link")).toContainText(`per ${SOCIETA}`);
+    await expect(telefono.getByRole("main").getByText(`per ${SOCIETA}`, { exact: true })).toBeVisible();
     const datiDellaGlicini = telefono.getByRole("region", { name: SOCIETA });
     await expect(datiDellaGlicini.getByText("La rappresenti tu: vedi i suoi dati.")).toBeVisible();
     await expect(datiDellaGlicini.getByRole("definition").first()).toHaveText(PIVA_DELLA_GLICINI);

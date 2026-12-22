@@ -86,6 +86,11 @@ async function cookieDiLavoro() {
 // Il benvenuto di nuovo da vedere per il cliente del controllo.
 const daVedere = () => pool.query(`update account set benvenuto_visto_il = null where email = ${CLIENTE}`);
 
+// Lo stato del canone di questo mese di nuovo da vedere (la riga delle misure, scelta K del pezzo 4).
+const statoDaVedere = () =>
+  pool.query(`delete from stato_visto where mese = date_trunc('month', current_date)
+    and persona_id = (select persona_id from account where email = ${CLIENTE})`);
+
 describe("velocità delle pagine sui dati grandi", () => {
   afterAll(chiudi);
 
@@ -165,7 +170,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       : undefined;
     const indirizzo = percorso
       .replace(":persona", persona ?? ":persona")
-      .replace(":casa", casa ?? ":casa")
+      .replace(/:casa\??/, casa ?? ":casa")
       .replace(":societa", societa ?? ":societa")
       .replace(":codice", codice ?? ":codice")
       .replace("*", "non-esiste");
@@ -183,7 +188,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       const risposta = await rispondi(richiesta());
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);
       await risposta.text();
-    }, 5, tetto.daVedere ? daVedere : undefined);
+    }, 5, tetto.daVedere ? daVedere : tetto.statoDaVedere ? statoDaVedere : undefined);
     console.info(
       `${percorso}: ${String(Math.max(...esito.richiestePerGiro))} richieste, ${esito.medianaMs.toFixed(1)} ms ` +
         `(tetto ${String(tetto.richieste)} richieste, riferimento ${String(tetto.riferimentoMs)} ms)`,

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { redirect } from "react-router";
 import type { Forma, TesseraLetta } from "../clienti/tessera.ts";
 import { tessereInSql } from "../clienti/tessera.server.ts";
@@ -12,9 +12,14 @@ import { accesso } from "../servizi.server.ts";
 export type Cliente = { accountId: string; personaId: string; nome: string; cognome: string };
 // Con la stessa richiesta anche ciò che serve al telaio dei clienti in ogni pagina (sessione 4b): la forma, le tessere
 // ancora da decidere dal guardiano e se il benvenuto è già stato visto.
-export type ClienteLetto = Cliente & { forma: Forma; tessere: TesseraLetta[]; benvenutoVistoIl: Date | null };
+// «inPiu»: ciò che serve a una sola pagina e riguarda la stessa persona (le sue case, sessione 4c), per non chiederlo a
+// parte; lo decide il guardiano, che lo scrive e lo filtra.
+export type ClienteLetto<T = null> = Cliente & { forma: Forma; tessere: TesseraLetta[]; benvenutoVistoIl: Date | null; inPiu: T };
+const NIENTE_IN_PIU = sql<null>`null`;
 
-export async function clienteEntrato(richiesta: Request): Promise<ClienteLetto | null> {
+export async function clienteEntrato(richiesta: Request): Promise<ClienteLetto | null>;
+export async function clienteEntrato<T>(richiesta: Request, inPiu: SQL<T>): Promise<ClienteLetto<T> | null>;
+export async function clienteEntrato(richiesta: Request, inPiu: SQL = NIENTE_IN_PIU): Promise<ClienteLetto<unknown> | null> {
   const { auth, db } = accesso();
   const letta = await auth.api.getSession({ headers: richiesta.headers });
   if (letta?.user.tipo !== "cliente" || !letta.user.personaId) return null;
@@ -25,6 +30,7 @@ export async function clienteEntrato(richiesta: Request): Promise<ClienteLetto |
       forma: persona.forma,
       benvenutoVistoIl: account.benvenutoVistoIl,
       tessere: tessereInSql(persona.id),
+      inPiu,
     })
     .from(persona)
     .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.id, letta.user.id), isNull(account.fermatoIl)))
@@ -42,8 +48,10 @@ export function paginaDellaRichiesta(richiesta: Request) {
 }
 
 // Senza sessione si va all'accesso, che dopo il codice riporta alla pagina di prima.
-export async function richiediCliente(richiesta: Request): Promise<ClienteLetto> {
-  const cliente = await clienteEntrato(richiesta);
+export async function richiediCliente(richiesta: Request): Promise<ClienteLetto>;
+export async function richiediCliente<T>(richiesta: Request, inPiu: SQL<T>): Promise<ClienteLetto<T>>;
+export async function richiediCliente(richiesta: Request, inPiu: SQL = NIENTE_IN_PIU): Promise<ClienteLetto<unknown>> {
+  const cliente = await clienteEntrato(richiesta, inPiu);
   if (cliente) return cliente;
   throw redirect(`/entra?torna=${encodeURIComponent(paginaDellaRichiesta(richiesta))}`);
 }

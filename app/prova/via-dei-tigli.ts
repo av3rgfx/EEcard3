@@ -142,7 +142,7 @@ export const PERSONE: readonly PersonaDellaProva[] = [
 ];
 
 const persone = (tipi: Tipo[]) => PERSONE.filter((p) => tipi.includes(p.tipo));
-const idDi = (tipo: Tipo) => {
+export const idDi = (tipo: Tipo) => {
   const trovata = PERSONE.find((p) => p.tipo === tipo);
   if (!trovata) throw new Error(`Manca la persona di tipo ${tipo}`);
   return trovata.id;

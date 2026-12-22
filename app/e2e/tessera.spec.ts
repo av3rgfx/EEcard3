@@ -178,6 +178,6 @@ test.describe("la tessera e il telaio ai limiti", () => {
     const ferma = await senza.newPage();
     await ferma.goto("/casa");
     await passaIlBenvenuto(ferma);
-    await expect(ferma.getByRole("heading", { level: 1, name: "Ciao Paolo" })).toBeVisible();
+    await expect(ferma.getByRole("main").getByText("Via dei Tigli 14, int. 3, Bologna", { exact: true })).toBeVisible();
   });
 });

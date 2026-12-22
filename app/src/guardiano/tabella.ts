@@ -34,6 +34,7 @@ export const VOCI = [
   "adesione-e-documento",
   "canone",
   "consegna",
+  "chi-fa-cosa",
   "scadenze",
   "contestazioni",
   "dati-per-le-utenze",
@@ -119,6 +120,14 @@ export const TABELLA: Readonly<Record<Voce, Riga>> = {
     riga: "Consegna e riepilogo",
     contenitore: "incarico",
     vede: { proprietario: "sì", ...OPERATORE },
+  },
+  // «Chi fa cosa in questa casa» (sessione 4c; scelta dell'agente G del pezzo 4, approvata dall'utente il 21/12/2026):
+  // solo nomi. Il termine della consegna e il compenso sono della riga «Consegna e riepilogo», che l'inquilino non vede.
+  "chi-fa-cosa": {
+    titolo: "Chi fa cosa nella casa",
+    riga: "Chi fa cosa nella casa: i nomi di proprietari e inquilini, a chi si consegna il canone e chi conferma (dal 21/12/2026)",
+    contenitore: "casa",
+    vede: { proprietario: "sì", inquilino: "sì, durante la sua locazione", ...OPERATORE },
   },
   scadenze: {
     titolo: "Scadenze della locazione",

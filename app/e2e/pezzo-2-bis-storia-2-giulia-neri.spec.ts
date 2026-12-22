@@ -11,6 +11,7 @@ import {
   ultimoCodice,
   VIA_DEI_GLICINI,
 } from "./aiuto.ts";
+import { alGiorno, dalGiorno, giornoConIlPrimo } from "../src/guardiano/parole.ts";
 
 // Storia 2 del pezzo 2-bis in docs/storie-di-prova.md, «Giulia Neri non rappresenta più la Glicini e non vede più la
 // casa», passi 1–8, nel browser, sull'app costruita (build-prova), dalla sessione 2-bis c. L'orologio è quello vero: le
@@ -18,8 +19,8 @@ import {
 // fa e ieri. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via dei Glicini 8 attiva, della Glicini
 // Immobiliare S.r.l. dal 1° febbraio 2026, rappresentata da Giulia Neri dal 1° marzo 2026 (visura camerale); la
 // locazione in corso dal 1° aprile 2026 con Davide Russo. Giulia, Davide e Andrea Conti hanno un account.
-// La pagina «Cosa vedi» è ancora quella provvisoria della 1.5: non mostra i nomi dei proprietari, quindi al passo 8 la
-// prova guarda che per Davide la pagina resti uguale e non nomini mai chi rappresenta la società.
+// Dalla sessione 4c «Cosa vedi» è diventata la casa vera: Giulia, Andrea e Davide ne hanno una sola e ci entrano diretti,
+// e al passo 5 Giulia legge fino a quando ha rappresentato la società. La locazione è senza canone: qui non conta.
 const SOCIETA = "Glicini Immobiliare S.r.l.";
 const ID_GLICINI = "00000000-0000-4000-8000-0000000007a1";
 const ID_CASA = "00000000-0000-4000-8000-0000000007b1";
@@ -97,8 +98,8 @@ async function preparaLaGlicini() {
   });
 }
 
-// Un cliente entra con il codice, dalla pagina d'accesso, e apre «Cosa vedi».
-async function entraEApreCosaVedi(browser: Browser, email: string) {
+// Un cliente entra con il codice, dalla pagina d'accesso, e trova la sua casa.
+async function entraNellaCasa(browser: Browser, email: string) {
   const contesto = await browser.newContext({ baseURL: "http://localhost:3100" });
   const pagina = await contesto.newPage();
   const posta = await contesto.newPage();
@@ -107,14 +108,13 @@ async function entraEApreCosaVedi(browser: Browser, email: string) {
   await pagina.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, email));
   await pagina.getByRole("button", { name: "Entra" }).click();
   await expect(pagina).toHaveURL(/\/casa$/);
-  await pagina.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
-  await expect(pagina.getByRole("heading", { level: 1, name: "Cosa vedi" })).toBeVisible();
+  await expect(laCasa(pagina)).toBeVisible();
   return { contesto, pagina };
 }
 
-// Tutto il testo di «Cosa vedi» e della casa da vicino, per confrontare due momenti o due persone.
+// Tutto il testo della casa, per confrontare due momenti o due persone.
 const testoDi = async (pagina: Page) => (await pagina.getByRole("main").innerText()).replace(/\s+/g, " ").trim();
-const laCasa = (pagina: Page) => pagina.getByRole("link", { name: new RegExp(`^${VIA_DEI_GLICINI} 8`) });
+const laCasa = (pagina: Page) => pagina.getByRole("main").getByText(`${VIA_DEI_GLICINI} 8, Bologna`, { exact: true });
 
 test.use({ baseURL: "http://localhost:3100" });
 
@@ -127,31 +127,28 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
   test("passi 1–8: il cambio in un passo solo, con il documento; Giulia non vede più niente, Andrea vede quello che vedeva lei", async ({
     browser,
   }) => {
-    // 1. Giulia entra con il codice: in «Cosa vedi» trova Via dei Glicini 8, «per Glicini Immobiliare S.r.l.», e i dati
-    // della società che rappresenta.
-    const giulia = await entraEApreCosaVedi(browser, GIULIA.email);
-    await expect(laCasa(giulia.pagina)).toHaveAccessibleName(
-      `${VIA_DEI_GLICINI} 8, Bologna Proprietà dal 1 febbraio 2026, per ${SOCIETA}`,
-    );
+    // 1. Giulia entra con il codice: trova Via dei Glicini 8, «per Glicini Immobiliare S.r.l.», e i dati della società che
+    // rappresenta.
+    const giulia = await entraNellaCasa(browser, GIULIA.email);
+    await expect(giulia.pagina.getByText(`per ${SOCIETA}`, { exact: true })).toBeVisible();
     const datiDellaGlicini = giulia.pagina.getByRole("region", { name: SOCIETA });
     await expect(datiDellaGlicini.getByText("La rappresenti tu: vedi i suoi dati.")).toBeVisible();
     await expect(datiDellaGlicini.getByRole("definition")).toHaveText([
       PIVA_DELLA_GLICINI,
       "Via Riva di Reno 40, Bologna",
-      "Giulia Neri, dal 1 marzo 2026controllata su visura camerale del 1 marzo 2026",
+      "Giulia Neri, dal 1° marzo 2026controllata su visura camerale del 1° marzo 2026",
     ]);
     await senzaErroriDiAccessibilita(giulia.pagina);
-    await schermata(giulia.pagina, "2bis-s2-1-giulia-cosa-vedi");
-    await laCasa(giulia.pagina).click();
-    await expect(giulia.pagina.getByRole("heading", { level: 1, name: `${VIA_DEI_GLICINI} 8, Bologna` })).toBeVisible();
+    await schermata(giulia.pagina, "2bis-s2-1-giulia-la-casa");
+    // La casa da sola, senza i dati della società sotto.
+    await giulia.pagina.goto(`/casa/${ID_CASA}`);
     const casaVistaDaGiulia = await testoDi(giulia.pagina);
-    await giulia.pagina.goto("/cosa-vedi");
+    expect(casaVistaDaGiulia).toMatch(/Davide Russo/);
+    await giulia.pagina.goto("/casa");
 
     // Davide prima del cambio, per il passo 8.
-    const davide = await entraEApreCosaVedi(browser, DAVIDE.email);
+    const davide = await entraNellaCasa(browser, DAVIDE.email);
     const davidePrima = await testoDi(davide.pagina);
-    await laCasa(davide.pagina).click();
-    const casaDiDavidePrima = await testoDi(davide.pagina);
 
     // 2. Sara scrive «glicini» e apre la pagina della società dal gruppo «Società»: sotto, «rappresentata da Giulia Neri».
     const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
@@ -224,11 +221,16 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
     // trovata».
     await giulia.pagina.reload();
     await expect(laCasa(giulia.pagina)).toHaveCount(0);
-    await expect(giulia.pagina.getByText("Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.")).toBeVisible();
+    await expect(
+      giulia.pagina.getByText(
+        `Fino ${alGiorno(FINE_DI_GIULIA)} rappresentavi ${SOCIETA}: da allora le sue case non le vedi più. Se non è giusto, chiama ƎE.`,
+        { exact: true },
+      ),
+    ).toBeVisible();
     await expect(giulia.pagina.getByRole("region", { name: SOCIETA })).toHaveCount(0);
     await senzaErroriDiAccessibilita(giulia.pagina);
     await schermata(giulia.pagina, "2bis-s2-5-giulia-senza-la-casa");
-    const risposta = await giulia.pagina.goto(`/cosa-vedi/${ID_CASA}`);
+    const risposta = await giulia.pagina.goto(`/casa/${ID_CASA}`);
     expect(risposta?.status()).toBe(404);
     await expect(giulia.pagina.getByRole("heading", { level: 1, name: "Casa non trovata" })).toBeVisible();
     await giulia.contesto.close();
@@ -248,31 +250,28 @@ test.describe("Pezzo 2-bis, storia 2. Giulia Neri non rappresenta più la Glicin
 
     // 7. Andrea entra con il codice: vede Via dei Glicini 8 come la vedeva Giulia, anche la locazione cominciata nel 2026,
     // e i dati della Glicini, con Giulia fra chi l'ha rappresentata prima.
-    const andrea = await entraEApreCosaVedi(browser, ANDREA.email);
-    await expect(laCasa(andrea.pagina)).toHaveAccessibleName(
-      `${VIA_DEI_GLICINI} 8, Bologna Proprietà dal 1 febbraio 2026, per ${SOCIETA}`,
-    );
+    const andrea = await entraNellaCasa(browser, ANDREA.email);
+    await expect(andrea.pagina.getByText(`per ${SOCIETA}`, { exact: true })).toBeVisible();
     await expect(andrea.pagina.getByRole("region", { name: SOCIETA }).getByRole("definition")).toHaveText([
       PIVA_DELLA_GLICINI,
       "Via Riva di Reno 40, Bologna",
-      `Andrea Conti, dal ${perIlCliente(CAMBIO)}controllata su visura camerale del ${perIlCliente(VISURA)}`,
-      `Giulia Neri, dal 1 marzo 2026 al ${perIlCliente(FINE_DI_GIULIA)}controllata su visura camerale del 1 marzo 2026`,
+      /^Andrea Conti/,
+    ]);
+    await expect(andrea.pagina.getByRole("region", { name: SOCIETA }).getByRole("listitem")).toHaveText([
+      `Andrea Conti, ${dalGiorno(CAMBIO)}controllata su visura camerale del ${giornoConIlPrimo(VISURA)}`,
+      `Giulia Neri, dal 1° marzo 2026 ${alGiorno(FINE_DI_GIULIA)}controllata su visura camerale del 1° marzo 2026`,
     ]);
     await senzaErroriDiAccessibilita(andrea.pagina);
-    await schermata(andrea.pagina, "2bis-s2-7-andrea-cosa-vedi");
-    await laCasa(andrea.pagina).click();
-    await expect(andrea.pagina.getByRole("region", { name: "Affitto dal 1 aprile 2026, in corso" })).toBeVisible();
+    await schermata(andrea.pagina, "2bis-s2-7-andrea-la-casa");
+    await andrea.pagina.goto(`/casa/${ID_CASA}`);
     expect(await testoDi(andrea.pagina)).toBe(casaVistaDaGiulia);
     await senzaErroriDiAccessibilita(andrea.pagina);
-    await schermata(andrea.pagina, "2bis-s2-7-andrea-la-casa");
     await andrea.contesto.close();
 
     // 8. Davide: per lui non cambia niente, e non vede chi rappresenta la società.
-    await davide.pagina.goto("/cosa-vedi");
+    await davide.pagina.reload();
     expect(await testoDi(davide.pagina)).toBe(davidePrima);
-    await laCasa(davide.pagina).click();
-    expect(await testoDi(davide.pagina)).toBe(casaDiDavidePrima);
-    for (const testo of [davidePrima, casaDiDavidePrima]) expect(testo).not.toMatch(/Giulia|Neri|Andrea|Conti|rappresent/);
+    expect(await davide.pagina.content()).not.toMatch(/Giulia|Neri|Andrea|Conti|rappresent/);
     await senzaErroriDiAccessibilita(davide.pagina);
     await schermata(davide.pagina, "2bis-s2-8-davide-la-casa");
     await davide.contesto.close();

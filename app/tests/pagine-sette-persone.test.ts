@@ -10,7 +10,7 @@ import {
   PERSONE_DELLE_SOCIETA,
   type ChiDellaSocieta,
 } from "../prova/societa-di-prova";
-import { caricaViaDeiTigli, ID_AGENZIA, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
@@ -109,18 +109,27 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // Il collegamento «manca un passo» (sessione 4b): si apre a tutti e non legge niente; cosa fa con il codice lo prova
   // tests/manca-un-passo.test.ts.
   "/passo": [["/passo", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
-  "/cosa-vedi": [["/cosa-vedi", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
-  "/cosa-vedi/:casa": [
-    [`/cosa-vedi/${ID_TIGLI}`, [E, P, P, P, P, P, NT, E, E, NT, NT, NT, NT]],
-    [`/cosa-vedi/${ID_SAN_VITALE}`, [E, NT, NT, NT, NT, NT, P, E, E, NT, NT, NT, NT]],
-    [`/cosa-vedi/${ID_CHE_NON_ESISTE}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
-    ["/cosa-vedi/1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
-    [`/cosa-vedi/${ID_DA_ATTIVARE}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
-    // La casa della Glicini: Andrea la vede per la società, Elena per la locazione finita di Studio Verdi (5 anni);
-    // Giulia, che non la rappresenta più, e Teresa no.
-    [`/cosa-vedi/${ID_GLICINI_8}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, P, NT]],
+  // Una casa da vicino (sessione 4c): chi la possiede, chi ci abita oggi e chi rappresenta oggi la società che la possiede.
+  // Chi ci abitava (Marco, ed Elena per Studio Verdi) la ritrova solo in «/casa», senza poterci entrare.
+  "/casa/:casa": [
+    [`/casa/${ID_TIGLI}`, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]],
+    [`/casa/${ID_SAN_VITALE}`, [E, NT, NT, NT, NT, NT, P, E, E, NT, NT, NT, NT]],
+    [`/casa/${ID_CHE_NON_ESISTE}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    ["/casa/1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    [`/casa/${ID_DA_ATTIVARE}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    // Il codice di una locazione non apre niente, nemmeno a chi ci abita.
+    [`/casa/${ID_LOCAZIONE_IN_CORSO}`, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    // La casa della Glicini: Andrea la vede per la società; Giulia, che non la rappresenta più, e Teresa no.
+    [`/casa/${ID_GLICINI_8}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, NT, NT]],
     // Via dei Glicini 10, di Andrea per conto suo.
-    [`/cosa-vedi/${ID_GLICINI_10}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, NT, NT]],
+    [`/casa/${ID_GLICINI_10}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, NT, NT]],
+    // Chiedere di vederla in un altro modo non apre niente a chi non la vede.
+    [`/casa/${ID_TIGLI}?come=proprietario`, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]],
+  ],
+  // «Cosa vedi» dei clienti non c'è più (sessione 4c, scelta F): porta alla casa, che decide che cosa mostrare.
+  "/cosa-vedi/:casa?": [
+    ["/cosa-vedi", [E, A, A, A, A, A, A, E, E, A, A, A, A]],
+    [`/cosa-vedi/${ID_TIGLI}`, [E, A, A, A, A, A, A, E, E, A, A, A, A]],
   ],
   "/lavoro": [["/lavoro", [EL, EL, EL, EL, EL, EL, EL, P, P, EL, EL, EL, EL]]],
   "/lavoro/entra": [["/lavoro/entra", [P, P, P, P, P, P, P, A, A, P, P, P, P]]],
@@ -387,10 +396,10 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     }
   });
 
-  // Revisione di sicurezza della 2-bis d (bassa): dalla 2-bis c «Cosa vedi» mostra al rappresentante partita IVA, sede e
+  // Revisione di sicurezza della 2-bis d (bassa): la casa mostra al rappresentante partita IVA, sede e
   // chi ha rappresentato la società prima; su un telefono condiviso, dopo «Esci», «Indietro» non deve ridarle dalla cache.
   test("le pagine dei clienti con le case e i dati della società non restano nella cache del browser", () => {
-    for (const percorso of ["/casa", "/cosa-vedi", "/cosa-vedi/:casa", "/benvenuto", "/tessera", "/ricevute", "/documenti", "/profilo", "/entra"]) {
+    for (const percorso of ["/casa", "/casa/:casa", "/benvenuto", "/tessera", "/ricevute", "/documenti", "/profilo", "/entra"]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
@@ -415,8 +424,8 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     expect(visti).toEqual(Object.fromEntries(CHI.map((chi) => [chi, DI_LAVORO.includes(chi) ? lavoro : clienti])));
   });
 
-  test("ognuno vede nell'elenco «Cosa vedi» solo le case con cui ha un rapporto", async () => {
-    const modulo = moduli.get(pagine.find((p) => p.percorso === "/cosa-vedi")?.file ?? "");
+  test("ognuno trova in «/casa» solo le case con cui ha un rapporto", async () => {
+    const modulo = moduli.get(pagine.find((p) => p.percorso === "/casa")?.file ?? "");
     const attese: [Chi, string[]][] = [
       ["proprietario", ["Via dei Tigli"]],
       ["coproprietario", ["Via dei Tigli"]],
@@ -430,7 +439,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       ["senza rapporti", []],
     ];
     for (const [chi, vie] of attese) {
-      const testo = JSON.stringify(await modulo?.loader?.({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
+      const testo = JSON.stringify(await modulo?.loader?.({ request: richiesta("/casa", chi), params: {}, context: {} }));
       // Via del Pratello 12 non è ancora attiva: nessuno dei clienti la trova, anche se ha già un rapporto con lei.
       for (const via of ["Via dei Tigli", "Via San Vitale", "Via del Pratello", "Via dei Glicini 8", "Via dei Glicini 10"]) {
         if (vie.includes(via)) expect(testo, chi).toContain(via);
@@ -442,45 +451,29 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   // Sessione 2-bis c (DESIGN.md, «La casa di una società»; PRODUCT.md §10.7): il rappresentante di oggi trova la casa
   // «per Glicini Immobiliare S.r.l.» e i dati della società; chi la rappresentava, gli altri clienti e chi abita la casa
   // non vedono né la partita IVA né chi la rappresenta.
-  test("le persone delle società in «Cosa vedi»: la casa per la società, i dati solo al rappresentante di oggi", async () => {
-    const elenco = moduli.get(pagine.find((p) => p.percorso === "/cosa-vedi")?.file ?? "")?.loader;
-    const vicino = moduli.get(pagine.find((p) => p.percorso === "/cosa-vedi/:casa")?.file ?? "")?.loader;
-    if (!elenco || !vicino) throw new Error("mancano le pagine «Cosa vedi»");
-    const vedi = async (chi: Chi) => JSON.stringify(await elenco({ request: richiesta("/cosa-vedi", chi), params: {}, context: {} }));
+  test("le persone delle società in «/casa»: la casa per la società, i dati solo al rappresentante di oggi", async () => {
+    const elenco = moduli.get(pagine.find((p) => p.percorso === "/casa")?.file ?? "")?.loader;
+    const vicino = moduli.get(pagine.find((p) => p.percorso === "/casa/:casa")?.file ?? "")?.loader;
+    if (!elenco || !vicino) throw new Error("mancano le pagine della casa");
+    const vedi = async (chi: Chi) => JSON.stringify(await elenco({ request: richiesta("/casa", chi), params: {}, context: {} }));
     const andrea = await vedi("rappresentante di oggi");
-    expect(andrea).toContain("per Glicini Immobiliare S.r.l.");
+    expect(andrea).toContain("Per Glicini Immobiliare S.r.l. · la rappresenti tu");
     for (const dato of ["01234565008", "Via Riva di Reno 40, Bologna", "Giulia Neri"]) expect(andrea).toContain(dato);
     // Sotto «Partita IVA» il numero solo (prova con i clienti simulati della 2-bis d: «Partita IVA: P. IVA …» si ripeteva).
     expect(andrea).not.toContain("P. IVA");
     const elena = await vedi("rappresentante della società ex inquilina");
     expect(elena).toContain("07654325005");
     expect(elena).not.toContain("01234565008");
-    for (const chi of ["ex rappresentante", "senza rapporti", "proprietario", "inquilino", "proprietario di un'altra casa"] as const) {
+    // Giulia legge solo il nome della società che rappresentava e il giorno (proposta 2 del 21/12/2026).
+    const giulia = await vedi("ex rappresentante");
+    expect(giulia).toContain("Fino al 10 dicembre 2026 rappresentavi Glicini Immobiliare S.r.l.");
+    for (const dato of ["01234565008", "Via dei Glicini", "Riva di Reno", "Andrea Conti", "Davide Russo", ID_GLICINI, ID_GLICINI_8]) expect(giulia, dato).not.toContain(dato);
+    for (const chi of ["senza rapporti", "proprietario", "inquilino", "proprietario di un'altra casa"] as const) {
       const testo = await vedi(chi);
       for (const dato of ["01234565008", "07654325005", "Glicini Immobiliare", "Andrea Conti"]) expect(testo, `${chi}: ${dato}`).not.toContain(dato);
     }
-
-    type DaVicino = { rapporti: string[]; dellaCasa: { voce: string; risposta: string }[]; locazioni: { titolo: string; righe: { voce: string; risposta: string }[] }[] };
-    const casa = async (chi: Chi) =>
-      (await vicino({ request: richiesta(`/cosa-vedi/${ID_GLICINI_8}`, chi), params: { casa: ID_GLICINI_8 }, context: {} })) as DaVicino;
-    const risposta = (righe: { voce: string; risposta: string }[], voce: string) => righe.find((r) => r.voce === voce)?.risposta;
-    const perAndrea = await casa("rappresentante di oggi");
-    expect(perAndrea.rapporti).toEqual(["Proprietà dal 1 febbraio 2026, per Glicini Immobiliare S.r.l."]);
-    expect([risposta(perAndrea.dellaCasa, "planimetria-e-visura"), risposta(perAndrea.dellaCasa, "incarico-di-gestione")]).toEqual(["Sì", "Sì"]);
-    // Anche la locazione cominciata prima di lui, e quella finita di Studio Verdi: come la vedrebbe la società.
-    expect(perAndrea.locazioni.map((l) => [l.titolo, risposta(l.righe, "contratto")])).toEqual([
-      ["Affitto dal 1 aprile 2026, in corso", "Sì"],
-      // Una locazione finita si legge soltanto, per tutti (PRODUCT.md §10.7).
-      ["Affitto dal 1 gennaio 2021 al 31 dicembre 2025", "Sì, in sola lettura"],
-    ]);
-    const perElena = await casa("rappresentante della società ex inquilina");
-    expect(perElena.rapporti).toEqual([
-      "In affitto fino al 31 dicembre 2025, per Studio Verdi S.a.s.: il contratto e le ricevute restano da leggere fino al 31 dicembre 2030",
-    ]);
-    expect(perElena.dellaCasa.every((r) => r.risposta === "No")).toBe(true);
-    expect(perElena.locazioni.map((l) => [l.titolo, risposta(l.righe, "contratto"), risposta(l.righe, "canone")])).toEqual([
-      ["Affitto dal 1 gennaio 2021 al 31 dicembre 2025", "Il tuo contratto, in sola lettura fino al 31 dicembre 2030", "Le tue ricevute, in sola lettura fino al 31 dicembre 2030"],
-    ]);
+    const perAndrea = (await vicino({ request: richiesta(`/casa/${ID_GLICINI_8}`, "rappresentante di oggi"), params: { casa: ID_GLICINI_8 }, context: {} })) as { casa: object };
+    expect(perAndrea.casa).toMatchObject({ perLa: "Glicini Immobiliare S.r.l.", ruolo: "proprietario" });
   });
 
   test("l'operatrice di un'altra agenzia non trova le persone e le case di ƎE", async () => {

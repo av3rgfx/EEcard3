@@ -170,7 +170,7 @@ test.describe("Storia 3. Il telefono rubato di Marta", () => {
     await nuovo.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, NUOVO));
     await nuovo.getByRole("button", { name: "Entra" }).click();
     await expect(nuovo).toHaveURL(/\/casa$/);
-    await expect(nuovo.getByRole("heading", { level: 1, name: "Ciao Marta" })).toBeVisible();
+    await expect(nuovo.getByRole("main").getByText("Via dei Tigli 14, int. 3, Bologna", { exact: true })).toBeVisible();
   });
 
   test("dopo la storia: un cliente di un'altra casa, entrato, non apre le pagine di lavoro e non ferma l'accesso di Marta", async ({
