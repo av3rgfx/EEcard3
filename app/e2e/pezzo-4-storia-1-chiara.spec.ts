@@ -232,7 +232,14 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await home.click();
     await expect(telefono).toHaveURL(/\/profilo#schermata-home$/);
     await expect(telefono.getByRole("heading", { level: 2, name: "Connetto sulla schermata Home" })).toBeInViewport();
+    // Dal collegamento la guida è già aperta; entrando nel profilo da sé resta chiusa (redesign del 22/12/2026).
+    const passi = telefono.getByRole("heading", { level: 3, name: "Con un iPhone, in Safari" });
+    await expect(passi).toBeVisible();
     await senzaErroriDiAccessibilita(telefono);
+    await telefono.goto("/profilo");
+    await expect(passi).toBeHidden();
+    await telefono.getByText("Connetto sulla schermata Home").click();
+    await expect(passi).toBeVisible();
 
     // Con l'indirizzo della casa, «Casa non trovata».
     expect((await telefono.goto(`/casa/${CASA}`))?.status()).toBe(404);

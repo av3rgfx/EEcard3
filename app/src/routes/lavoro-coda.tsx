@@ -1,7 +1,7 @@
 import { Link, useLoaderData } from "react-router";
 import { lavoro } from "../guardiano/guardiano.server.ts";
 import { laCoda } from "../lavoro/coda.server.ts";
-import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
+import { DisegnoCondiviso, RichiamoDelDisegno } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../icone.tsx";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-coda";
@@ -25,91 +25,111 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { operatore: { nome: chi.nome, cognome: chi.cognome }, ...(await laCoda(accesso.db, chi)) };
 }
 
+type DatiDellaCoda = ReturnType<typeof useLoaderData<typeof loader>>;
+
+// Il numero e la sua parola su una riga: si legge «5 voci in coda».
 function Numero({ testo, valore }: { testo: string; valore: number }) {
   return (
-    <div className="flex flex-col-reverse">
-      <dt className="text-secondario text-testo-secondario">{testo}</dt>
+    <div className="flex flex-row-reverse items-baseline justify-end gap-2">
+      <dt className="text-base text-testo-secondario">{testo}</dt>
       <dd className="text-titolo font-forte tabular-nums">{valore}</dd>
     </div>
   );
 }
 
-const riga = "flex min-h-11 items-center gap-4 rounded-carta bg-carta p-4 shadow-carta hover:bg-tenue";
-
 export default function Coda() {
   const { operatore, vociInCoda, registratoOggi, attivazioni, registrati, altriRegistrati } = useLoaderData<typeof loader>();
   return (
     <Telaio operatore={operatore} scheda="coda">
-      <h1 className="text-titolo">Coda</h1>
-      <dl className="flex flex-wrap gap-x-10 gap-y-3">
-        <Numero testo="voci in coda" valore={vociInCoda} />
-        <Numero testo="registrato oggi" valore={registratoOggi} />
-      </dl>
-      {vociInCoda === 0 ? (
-        <>
-          <p className="text-sezione">Niente in coda</p>
-          <p className="max-w-2xl text-base text-testo-secondario">
-            Qui arriveranno le attivazioni da completare, gli incassi da registrare, le consegne da fare e le scadenze,
-            nell&apos;ordine in cui farli.
-          </p>
-          {registrati.length > 0 && (
-            <section aria-labelledby="registrato" className="flex max-w-2xl flex-col gap-3">
-              <h2 id="registrato" className="text-sezione">
-                Registrato oggi
-              </h2>
-              <ul className="flex flex-col gap-2">
-                {registrati.map((r) => (
-                  <li key={r.id}>
-                    <Link to={r.a} className={riga}>
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-base font-forte wrap-anywhere">{r.cosa}</span>
-                        <span className="text-secondario wrap-anywhere text-testo-secondario">{r.dove}</span>
-                        <span className="text-secondario text-testo-secondario">
-                          alle {r.ora} · {r.chi}
-                        </span>
-                      </span>
-                      <Icona nome="avanti" className="size-4 text-testo-secondario" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {altriRegistrati > 0 && (
-                <p className="text-secondario text-testo-secondario">
-                  E {altriRegistrati === 1 ? "un altro, più vecchio" : `altri ${String(altriRegistrati)}, più vecchi`}.
-                </p>
-              )}
-            </section>
-          )}
-        </>
-      ) : (
-        <section aria-labelledby="attivazioni" className="flex flex-col gap-3">
-          <h2 className="flex flex-wrap items-baseline gap-x-3 text-sezione">
-            <span id="attivazioni">Attivazioni da completare</span>
-            <span className="text-base font-forte text-testo-secondario tabular-nums">{vociInCoda}</span>
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {attivazioni.map((a) => (
-              <li key={a.id}>
-                <Link to={`/lavoro/case/${a.id}`} className={riga}>
-                  <DisegnoDellaCasa className="size-12" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-base font-forte wrap-anywhere">{a.indirizzo}</span>
-                    <span className="text-secondario wrap-anywhere text-testo-secondario">
-                      {a.chi ?? "nessun proprietario ancora"} · {a.manca}
-                    </span>
-                  </span>
-                  <Icona nome="avanti" className="size-4 text-testo-secondario" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {vociInCoda > attivazioni.length && (
-            <p className="text-secondario text-testo-secondario">
-              E altre {String(vociInCoda - attivazioni.length)}, più recenti: le trovi cercando l&apos;indirizzo.
+      <div className="flex flex-col gap-x-10 gap-y-2 laterale:flex-row laterale:flex-wrap laterale:items-baseline">
+        <h1 className="text-titolo">Coda</h1>
+        <dl className="flex flex-wrap gap-x-8 gap-y-1">
+          <Numero testo="voci in coda" valore={vociInCoda} />
+          <Numero testo="registrato oggi" valore={registratoOggi} />
+        </dl>
+      </div>
+      {/* Da 1120 px il lavoro da fare a sinistra e quello fatto oggi a destra; più stretto, uno sotto l'altro. */}
+      <div className="grid gap-8 due-colonne:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] due-colonne:gap-10">
+        {vociInCoda === 0 ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sezione">Niente in coda</p>
+            <p className="max-w-2xl text-base text-testo-secondario">
+              Qui arriveranno le attivazioni da completare, gli incassi da registrare, le consegne da fare e le scadenze,
+              nell&apos;ordine in cui farli.
             </p>
-          )}
-        </section>
-      )}
+          </div>
+        ) : (
+          <section aria-labelledby="attivazioni" className="flex flex-col gap-3">
+            <h2 id="attivazioni" className="text-sezione">
+              Attivazioni da completare
+            </h2>
+            <DisegnoCondiviso id="disegno-della-casa" />
+            <ul className="flex flex-col gap-2">
+              {attivazioni.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    to={`/lavoro/case/${a.id}`}
+                    className="flex min-h-18 items-center gap-4 rounded-carta bg-carta p-3 pr-4 shadow-carta hover:bg-tenue laterale:border laterale:border-linea"
+                  >
+                    <RichiamoDelDisegno id="disegno-della-casa" className="size-14" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      {/* La persona a destra dell'indirizzo, se ci sta: così ciò che manca parte sempre dallo stesso punto. */}
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <span className="text-base font-forte wrap-anywhere">{a.indirizzo}</span>
+                        <span className="text-secondario wrap-anywhere text-testo-secondario">{a.chi ?? "nessun proprietario ancora"}</span>
+                      </span>
+                      <span className="sr-only"> · </span>
+                      <span className="flex min-w-0 gap-1.5 text-secondario font-forte text-ambra">
+                        <Icona nome="orologio" spessa className="mt-0.75 size-3.5" />
+                        <span className="min-w-0 wrap-anywhere">{a.manca}</span>
+                      </span>
+                    </span>
+                    <Icona nome="avanti" className="size-4 text-testo-secondario" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {vociInCoda > attivazioni.length && (
+              <p className="text-secondario text-testo-secondario">
+                E altre {String(vociInCoda - attivazioni.length)}, più recenti: le trovi cercando l&apos;indirizzo.
+              </p>
+            )}
+          </section>
+        )}
+        {registrati.length > 0 && <RegistratoOggi registrati={registrati} altri={altriRegistrati} />}
+      </div>
     </Telaio>
+  );
+}
+
+// Il lavoro già fatto oggi, dal più recente: un elenco pulito, più leggero delle voci da fare.
+function RegistratoOggi({ registrati, altri }: { registrati: DatiDellaCoda["registrati"]; altri: number }) {
+  return (
+    <section aria-labelledby="registrato" className="flex flex-col">
+      <h2 id="registrato" className="border-b border-linea pb-2 text-sezione max-laterale:border-contorno/35">
+        Registrato oggi
+      </h2>
+      <ul className="flex flex-col">
+        {registrati.map((r) => (
+          <li key={r.id} className="border-b border-linea last:border-b-0 max-laterale:border-contorno/35">
+            <Link to={r.a} className="-mx-2 flex min-h-12 items-center gap-3 rounded-interno px-2 py-2 hover:bg-tenue">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-base wrap-anywhere">{r.cosa}</span>
+                <span className="text-secondario wrap-anywhere text-testo-secondario">{r.dove}</span>
+                <span className="text-secondario text-testo-secondario tabular-nums">
+                  alle {r.ora} · {r.chi}
+                </span>
+              </span>
+              <Icona nome="avanti" className="size-4 text-testo-secondario" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {altri > 0 && (
+        <p className="pt-2 text-secondario text-testo-secondario">
+          E {altri === 1 ? "un altro, più vecchio" : `altri ${String(altri)}, più vecchi`}.
+        </p>
+      )}
+    </section>
   );
 }

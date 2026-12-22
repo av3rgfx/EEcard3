@@ -133,11 +133,14 @@ export function Telaio({
               <Link
                 to={s.a}
                 aria-current={attuale(s)}
-                className={`flex min-h-14 flex-col items-center justify-center gap-1 text-occhiello ${
+                className={`flex min-h-15 flex-col items-center justify-center gap-0.5 text-occhiello ${
                   scheda === s.nome ? "text-accento" : "text-testo-secondario"
                 }`}
               >
-                <Icona nome={s.icona} />
+                {/* La scheda aperta si riconosce dalla forma, non solo dal colore. */}
+                <span className={`grid h-7 w-12 place-items-center rounded-full ${scheda === s.nome ? "bg-accento-fondo" : ""}`}>
+                  <Icona nome={s.icona} />
+                </span>
                 {s.testo}
               </Link>
             </li>

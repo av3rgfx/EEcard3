@@ -82,6 +82,29 @@ const TRATTI = {
     </>
   ),
   avanti: <path d="m9 18 6-6-6-6" />,
+  giu: <path d="m6 9 6 6 6-6" />,
+  piu: (
+    <>
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </>
+  ),
+  // I due stati, sempre accanto alla loro parola: fatto e manca (DESIGN.md: «mai solo il colore»).
+  spunta: <path d="M20 6 9 17l-5-5" />,
+  orologio: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </>
+  ),
+  gira: (
+    <>
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+    </>
+  ),
   lucchetto: (
     <>
       <rect width="18" height="11" x="3" y="11" rx="2" />
@@ -92,12 +115,13 @@ const TRATTI = {
 
 export type NomeIcona = keyof typeof TRATTI;
 
-export function Icona({ nome, className = "size-5" }: { nome: NomeIcona; className?: string }) {
+// «spessa»: tratto 2,2 sui pulsanti e negli stati, dove l'icona è piccola accanto a un testo forte.
+export function Icona({ nome, className = "size-5", spessa = false }: { nome: NomeIcona; className?: string; spessa?: boolean }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className={`shrink-0 fill-none stroke-current stroke-[1.6] ${className}`}
+      className={`shrink-0 fill-none stroke-current ${spessa ? "stroke-[2.2]" : "stroke-[1.6]"} ${className}`}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5a «Il canone giusto»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **revisione del pezzo 5** «Luca paga in agenzia». L'utente ha deciso cinque proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, primo punto di ripresa, e nel ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). La proposta della revisione, [#152](https://github.com/av3rgfx/EEcard3/pull/152), è **unita il 22/12/2026** su richiesta dell'utente. La 5a costruisce la correzione di canone, oneri e giorno scritti male. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **revisione del pezzo 5** «Luca paga in agenzia». L'utente ha deciso cinque proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, secondo punto di ripresa, e nel ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). La proposta della revisione, [#152](https://github.com/av3rgfx/EEcard3/pull/152), è **unita il 22/12/2026** su richiesta dell'utente. La 5a costruisce la correzione di canone, oneri e giorno scritti male. Lo stesso giorno è preparato il **redesign di cinque schermate** (STATUS.md, primo punto di ripresa; DESIGN.md, «Redesign di cinque schermate»): la 5a parte dopo la sua unione, perché tocca la scheda della casa e la casa dei clienti. Poi:
 - **5b:** un incasso solo;
 - **5c:** la ricevuta; la sua proposta la unisci tu;
 - **5d:** gennaio è pagato; la sua proposta la unisci tu;
@@ -177,16 +177,16 @@ Messaggio:
 
 Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5a: il canone giusto ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5. Poi:
+Leggi AGENTS.md, STATUS.md (solo i primi due punti di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5. Poi:
 - il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: scheda 1, la risposta alla proposta 1, scelte dell'agente A, L e N;
 - in docs/storie-di-prova.md, «Pezzo 5»: la **storia 2, passi 1–3**, e le prove automatiche normali sulla correzione;
 - in PRODUCT.md §7, §10.3 («Canone scritto male»), §10.4 («Cambi del canone»), §10.7 e, in §12, le righe del 20/12 e del 21/12/2026 sulla casa già attiva e quella del 22/12/2026 «Luca paga in agenzia»;
-- in DESIGN.md «Spazio dell'operatore», «Dal pezzo 5», e i testi delle sessioni 4c e 4d per il mese dei clienti e «Completa la locazione»;
+- in DESIGN.md «Spazio dell'operatore», «Dal pezzo 5», «Redesign di cinque schermate», e i testi delle sessioni 4c e 4d per il mese dei clienti e «Completa la locazione»;
 - in ARCHITECTURE.md «Dati e permessi» («Versioni e quaderno», «Mesi», «Stati ricavati») e gli «Esiti» delle sessioni 4a e 4d.
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della revisione del pezzo 5 ([#152](https://github.com/av3rgfx/EEcard3/pull/152)) sia nel ramo principale; se non c'è, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della revisione del pezzo 5 ([#152](https://github.com/av3rgfx/EEcard3/pull/152)) e quella del redesign di cinque schermate siano nel ramo principale; se ne manca una, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Scegli la forma nel database delle versioni di canone, oneri e giorno e del mese corretto. Oggi il mese aperto non cambia mai (`canone_del_mese_conservata`, `riga_del_canone_conservata`): la correzione deve aggiungere una versione, non riscrivere quella di prima. Le migrazioni solo aggiungono. Lascia il posto alle parti dell'incasso della 5b, che dirà quali mesi sono pagati. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci:
   - «Correggi il canone» nella scheda di una casa attiva: canone, oneri e giorno entro cui si paga, con il motivo obbligatorio e, prima di salvare, che cosa cambia nei mesi aperti (da 910,00 € a 940,00 €);

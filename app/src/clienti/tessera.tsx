@@ -1,5 +1,6 @@
-import { useId, type CSSProperties } from "react";
-import { pulsanteTesto } from "../componenti.tsx";
+import { useId, type CSSProperties, type ReactNode } from "react";
+import { pulsanteSulFondo } from "../componenti.tsx";
+import { Icona } from "../icone.tsx";
 import { misuraDelNome, type Tessera } from "./tessera.ts";
 
 // La tessera di rame, disegnata dalla pagina (DESIGN.md, «Tessera digitale»; stile in src/tema.css, «.tessera»). È
@@ -93,8 +94,20 @@ function Retro({ tessera }: { tessera: Tessera }) {
 }
 
 // La riga sotto la tessera: «Marta Ferri · proprietaria · EE-7730-15 · da ottobre 2026». La tessera è decorativa: chi usa
-// uno screen reader, e chi non legge bene sul rame, legge questa. Il codice non va a capo sul trattino.
-export function RigaDellaTessera({ tessera, className = "" }: { tessera: Tessera; className?: string }) {
+// uno screen reader, e chi non legge bene sul rame, legge questa. Il codice non va a capo sul trattino. «grande»: il codice
+// sopra e grande, perché al banco si legge da lontano o si detta; le parole e il loro ordine nella pagina non cambiano.
+export function RigaDellaTessera({ tessera, grande = false, className = "" }: { tessera: Tessera; grande?: boolean; className?: string }) {
+  if (grande)
+    return (
+      <p className={`flex flex-wrap items-baseline gap-x-[0.25em] text-base ${className}`}>
+        <span className="min-w-0 wrap-anywhere">
+          {tessera.nome} · {tessera.ruolo} ·{" "}
+        </span>
+        <span className="order-first w-full text-titolo whitespace-nowrap tabular-nums">{tessera.codice}</span>
+        <span className="sr-only"> · </span>
+        <span>da {tessera.da}</span>
+      </p>
+    );
   return (
     <p className={`text-base wrap-anywhere ${className}`}>
       {tessera.nome} · {tessera.ruolo} · <span className="whitespace-nowrap tabular-nums">{tessera.codice}</span> · da {tessera.da}
@@ -103,7 +116,8 @@ export function RigaDellaTessera({ tessera, className = "" }: { tessera: Tessera
 }
 
 // Fronte e retro: si gira toccandola, o con «Gira la tessera». È una casella vera, quindi va anche senza JavaScript.
-export function TesseraCheSiGira({ tessera }: { tessera: Tessera }) {
+// «children»: ciò che va letto con i dati della tessera, prima del pulsante.
+export function TesseraCheSiGira({ tessera, children }: { tessera: Tessera; children?: ReactNode }) {
   const id = useId();
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
@@ -118,12 +132,16 @@ export function TesseraCheSiGira({ tessera }: { tessera: Tessera }) {
           </span>
         </span>
       </label>
-      <RigaDellaTessera tessera={tessera} />
+      <div className="flex flex-col gap-1 pb-1">
+        <RigaDellaTessera tessera={tessera} grande />
+        {children}
+      </div>
       <label
         htmlFor={id}
         aria-hidden="true"
-        className={`${pulsanteTesto} flex cursor-pointer items-center self-start peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-rame`}
+        className={`${pulsanteSulFondo} cursor-pointer select-none laterale:self-start laterale:px-6 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-rame`}
       >
+        <Icona nome="gira" spessa className="size-4.5" />
         Gira la tessera
       </label>
     </div>

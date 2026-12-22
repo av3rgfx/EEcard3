@@ -31,28 +31,31 @@ export default function PaginaDellaTessera() {
         <>
           <ul className="flex flex-col gap-10">
             {tessere.map((t) => (
-              <li key={t.codice} className="flex flex-col gap-1">
-                <TesseraCheSiGira tessera={t} />
-                <p className="text-secondario text-testo-secondario wrap-anywhere">
-                  {t.societa ? `Adesione di ${t.nome}` : "La tua adesione"}, firmata {t.firmataIl}.
-                </p>
+              <li key={t.codice}>
+                <TesseraCheSiGira tessera={t}>
+                  <p className="text-secondario text-testo-secondario wrap-anywhere">
+                    {t.societa ? `Adesione di ${t.nome}` : "La tua adesione"}, firmata {t.firmataIl}.
+                  </p>
+                </TesseraCheSiGira>
               </li>
             ))}
           </ul>
-          <section aria-labelledby="serve" className="flex max-w-md flex-col gap-2">
-            <h2 id="serve" className="text-sezione">
-              A cosa serve
-            </h2>
-            <p className="text-base">In agenzia la mostri, o dici il codice: ti trovano subito, senza cercare il nome.</p>
-          </section>
-          <section aria-labelledby="non-fa" className="flex max-w-md flex-col gap-2">
-            <h2 id="non-fa" className="text-sezione">
-              Cosa non fa
-            </h2>
-            <p className="text-base">
-              Non apre Connetto e non è una carta di pagamento. Chi vede il codice non entra e non vede i tuoi dati.
-            </p>
-          </section>
+          <div className="grid gap-x-8 gap-y-5 border-t border-linea pt-4 max-laterale:border-contorno/35 laterale:grid-cols-2">
+            <section aria-labelledby="serve" className="flex max-w-md flex-col gap-1">
+              <h2 id="serve" className="text-sezione">
+                A cosa serve
+              </h2>
+              <p className="text-base">In agenzia la mostri, o dici il codice: ti trovano subito, senza cercare il nome.</p>
+            </section>
+            <section aria-labelledby="non-fa" className="flex max-w-md flex-col gap-1">
+              <h2 id="non-fa" className="text-sezione">
+                Cosa non fa
+              </h2>
+              <p className="text-base">
+                Non apre Connetto e non è una carta di pagamento. Chi vede il codice non entra e non vede i tuoi dati.
+              </p>
+            </section>
+          </div>
         </>
       )}
     </TelaioDeiClienti>
