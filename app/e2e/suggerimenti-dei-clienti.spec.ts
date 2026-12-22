@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   apriLaPersona,
+  benvenutoVisto,
   chiediIlCodice,
   database,
   saraEntra,
@@ -43,9 +44,14 @@ test.beforeAll(async () => {
     ]);
   });
   await martaComePrima();
+  // Paolo il benvenuto lo trova nella storia 2 del pezzo 4: qui è già passato.
+  await benvenutoVisto([PAOLO], true);
 });
 
-test.afterAll(martaComePrima);
+test.afterAll(async () => {
+  await martaComePrima();
+  await benvenutoVisto([PAOLO], false);
+});
 
 // Un cliente entra con il codice; la posta è un'altra pagina, come il telefono accanto.
 async function entra(pagina: Page, email: string) {
@@ -61,6 +67,7 @@ async function entra(pagina: Page, email: string) {
 test.describe("I suggerimenti dei clienti simulati", () => {
   test("1. dopo «Esci» la pagina d'entrata dice che Connetto si è chiuso e che per rientrare serve un codice", async ({ page }) => {
     await entra(page, PAOLO);
+    await page.getByRole("link", { name: "Profilo" }).click();
     await page.getByRole("button", { name: "Esci" }).click();
     await expect(page).toHaveURL(/\/entra\?uscita=1$/);
     await expect(page.getByText("Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.")).toBeVisible();

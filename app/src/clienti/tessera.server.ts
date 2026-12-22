@@ -1,0 +1,59 @@
+import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import type { Database } from "../db.server.ts";
+import type { TesseraLetta } from "./tessera.ts";
+
+// Le tessere della persona, dalla prima adesione: le sue, e quelle delle società che rappresenta o ha rappresentato, con
+// le date. Quali vede oggi lo decide il guardiano (funzione «cliente» di src/guardiano/guardiano.server.ts). È un pezzo
+// della richiesta che legge chi è entrato (src/accesso/sessione.server.ts): il telaio dei clienti mostra la tessera in
+// ogni pagina, e così non serve una richiesta in più. La ragione sociale si cerca per codice (velocità, come nel guardiano).
+export const tessereInSql = (personaId: SQLWrapper): SQL<TesseraLetta[]> => sql<TesseraLetta[]>`(
+  select coalesce(json_agg(json_build_object('codice', x.codice, 'ruolo', x.ruolo, 'giorno', x.giorno,
+    'ragioneSociale', x.ragione_sociale, 'rappresenta', x.rappresenta) order by x.giorno, x.creata_il, x.id), '[]')
+  from (
+    select ad.id, ad.creata_il, ad.ruolo, ad.giorno, (select t.codice from tessera t where t.adesione_id = ad.id) as codice,
+      null::text as ragione_sociale, null::json as rappresenta
+    from adesione ad where ad.persona_id = ${personaId}
+    union all
+    select ad.id, ad.creata_il, ad.ruolo, ad.giorno, (select t.codice from tessera t where t.adesione_id = ad.id),
+      (select s.ragione_sociale from societa s where s.id = ad.societa_id),
+      (select json_agg(json_build_object('dal', rp.dal, 'al', rp.al)) from rappresentante rp
+        where rp.societa_id = ad.societa_id and rp.persona_id = ${personaId})
+    from adesione ad where ad.societa_id in (select rp.societa_id from rappresentante rp where rp.persona_id = ${personaId})
+  ) x)`;
+
+// Il benvenuto una volta per account (scelta I): una sola istruzione che lo cerca non visto e lo segna, così di due
+// aperture insieme, o da due dispositivi, una sola lo mostra. Dice se tocca a questa.
+export async function apriIlBenvenuto(db: Database, accountId: string): Promise<boolean> {
+  const preso = await db.execute(sql`
+    update account set benvenuto_visto_il = now() where id = ${accountId} and benvenuto_visto_il is null returning id`);
+  return (preso.rowCount ?? 0) > 0;
+}
+
+// Il mese da cui le ricevute stanno in Connetto (DESIGN.md, «Prima di novembre 2026 le ricevute sono quelle di carta…»,
+// con il mese d'inizio della casa): il primo canone del mese, con la regola del lavoro notturno
+// (src/notte/canoni.server.ts), delle locazioni che oggi riguardano la persona o una società che rappresenta oggi, anche
+// quelle che cominciano fra poco. Solo il mese: niente della casa, che può non vedere ancora. Null se non ce n'è.
+export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: string): Promise<string | null> {
+  const inCorso = sql`(r.al is null or r.al >= ${oggi}::date)`;
+  // Gli elenchi con «any(array(…))»: il database li legge prima e poi va per indice (prova/velocita.ts).
+  const societa = sql`any(array(select rp.societa_id from rappresentante rp
+    where rp.persona_id = ${personaId} and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date)))`;
+  const { rows } = await db.execute<{ mese: string | null }>(sql`
+    with sue as (
+      select l.dal, l.al, l.giorno_di_scadenza, (select c.attiva_dal from casa c where c.id = l.casa_id) as attiva_dal from locazione l
+      where l.casa_id = any(array(
+          select r.casa_id from proprieta r where r.persona_id = ${personaId} and ${inCorso}
+          union all select r.casa_id from proprieta r where r.societa_id = ${societa} and ${inCorso}))
+        or l.id = any(array(
+          select r.locazione_id from inquilino r where r.persona_id = ${personaId} and ${inCorso}
+          union all select r.locazione_id from inquilino r where r.societa_id = ${societa} and ${inCorso}))
+    ), inizi as (
+      select l.al, l.attiva_dal, l.dal, date_trunc('month', greatest(l.dal, l.attiva_dal)::timestamp) as mese, l.giorno_di_scadenza as giorno
+      from sue l where l.attiva_dal is not null and (l.al is null or l.al >= l.attiva_dal)
+    ), primi as (
+      select al, case when s.scadenza > attiva_dal and (dal is null or s.scadenza >= dal) then mese else mese + interval '1 month' end::date as mese
+      from inizi cross join lateral (
+        select least(mese::date + coalesce(giorno, 1) - 1, (mese + interval '1 month')::date - 1) as scadenza) s)
+    select min(mese)::text as mese from primi where al is null or al >= mese`);
+  return rows[0]?.mese ?? null;
+}

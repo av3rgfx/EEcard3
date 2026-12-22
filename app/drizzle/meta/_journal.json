@@ -141,6 +141,13 @@
       "when": 1797886375801,
       "tag": "0019_il_mese_e_la_notte",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797895279614,
+      "tag": "0020_tessera_e_primo_accesso",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@ import { Link, useLoaderData } from "react-router";
 import { lavoro } from "../guardiano/guardiano.server.ts";
 import { laCoda } from "../lavoro/coda.server.ts";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
-import { Icona } from "../lavoro/icone.tsx";
+import { Icona } from "../icone.tsx";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-coda";
 

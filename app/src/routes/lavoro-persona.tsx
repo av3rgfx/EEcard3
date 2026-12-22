@@ -46,7 +46,7 @@ import { consegnaInformativa, firmaAdesione, type Avviso } from "../lavoro/adesi
 import { chiNonHaFirmato, cosaMancaAllIncarico, cosaMancaPerAttivare, DOVE_PAGA_IN_PAROLE, inElenco } from "../lavoro/incarico.ts";
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
 import { consegnaDoveSiPaga, firmaAdesioneDaInquilino } from "../lavoro/inquilino.server.ts";
-import { Icona } from "../lavoro/icone.tsx";
+import { Icona } from "../icone.tsx";
 import { LUNGHEZZA_DEL_NOME, modificaLaPersona, segnaAperta, type EsitoModifica } from "../lavoro/persone.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-persona";

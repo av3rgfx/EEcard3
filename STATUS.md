@@ -1,5 +1,47 @@
 # Stato del progetto
 
+## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4b)
+Fatta la sessione **4b «La tessera e il benvenuto»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4b». **A che pezzo siamo:** pezzo 4, seconda di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4c «La casa a inizio mese»** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 4a, [#147](https://github.com/av3rgfx/EEcard3/pull/147), è nel ramo principale, punto di partenza del ramo della sessione; `npm run ambiente -- --senza-app` parte in 15 secondi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Che cosa c'è di nuovo:*
+- **Il telaio dei clienti:** cinque schede in basso sul telefono (Casa, Ricevute, Tessera, Documenti, Profilo) e la barra laterale sul computer. «Ricevute» e «Documenti» dicono perché sono vuote.
+- **La tessera digitale:** una per adesione, nata con la firma, con un codice «EE-1234-56» a caso che non cambia e non torna libero; anche le adesioni già firmate hanno la loro. Quella di una società la vede chi la rappresenta oggi, sempre con lo stesso codice.
+- **La scheda «Tessera»:** la tessera di rame disegnata dalla pagina, fronte e retro, con i dati ripetuti in testo.
+- **Il benvenuto**, una volta per account; poi, una volta, «Metti Connetto sulla schermata Home».
+- **«Adesione attiva» con «manca un passo»:** il collegamento porta all'accesso con il nome di battesimo e il recapito coperto; il codice serve comunque.
+- **«Trova cliente o casa»** trova una persona o una società dal codice della tessera, con o senza trattini.
+- **Il profilo, per ora il minimo:** tessera, guida per la schermata Home ed «Esci», che stava nella pagina provvisoria della casa.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **841 prove** su PostgreSQL 17; costruzione;
+- **75 prove nel browser** con axe: 74 in un giro completo, poi una nuova e di nuovo le 6 della tessera dopo l'ultima correzione. Telefono e computer, chiaro e scuro, tastiera, movimento ridotto, senza JavaScript, testo al 200%, nomi lunghi e senza spazi, società;
+- le prove chieste scritte prima e viste rosse una per una; in più, togliendo dal codice la condizione del benvenuto, il controllo sul rappresentante di oggi, il filtro dell'agenzia nella ricerca o il guardiano da una pagina, le prove tornano rosse;
+- **velocità:** 33 controlli su 33; **nessun tetto esistente cambiato e nessuna richiesta in più**, nemmeno nella ricerca dell'operatore. `/casa` è salita da circa 9 a 10–12,5 ms (limite 18);
+- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
+- **revisione OCR** delegata: 38 file, 37 rivisti (saltata la fotografia dei dati generata), nessun difetto critico o alto; un medio corretto con una prova.
+
+*Da sapere:*
+- l'SMS «Adesione attiva» con il collegamento passa di solito da 2 a 3 parti: circa 0,10 € in più, una volta per persona e solo per chi non ha l'email;
+- il benvenuto conta come visto appena la pagina si apre, anche se la rete cade subito dopo; la tessera resta nella sua scheda;
+- Chiara, prima del 1° febbraio, nella casa legge ancora la frase provvisoria: la riga con la data arriva con la 4c;
+- la prova su un iPhone vero non è stata fatta: qui c'è solo Chromium, con le misure di un telefono.
+
+*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
+
+*Proposta:* [#148](https://github.com/av3rgfx/EEcard3/pull/148), **senza unione automatica**, perché tocca l'accesso già finito. **Da guardare prima di unirla:**
+- **l'accesso** (`app/src/routes/entra.tsx`, `app/src/routes/passo.tsx`, `app/src/accesso/primo-accesso.server.ts`): che cosa mostra il collegamento dell'SMS, e che il codice serva sempre;
+- **`/passo` fra le pagine che si aprono senza accesso**: non dice niente di nessuno;
+- **la migrazione `0020`**: dà una tessera anche alle adesioni già firmate, e da lì il codice non si cambia e non si cancella;
+- **chi vede la tessera di una società** (`app/src/guardiano/guardiano.server.ts`, `tessereDiOggi`);
+- **le prove cambiate**: chi entra la prima volta passa dal benvenuto, ed «Esci» sta nel profilo; nessuna prova tolta. Nel controllo di velocità il cliente misurato ora ha sempre una tessera;
+- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+**Unita il 22/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità e tutte le 75 prove nel browser in un giro solo).
+
+*Prossimo passo:* **sessione 4c, «La casa a inizio mese»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4a)
 Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4a». **A che pezzo siamo:** pezzo 4, prima di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4b «La tessera e il benvenuto»** (messaggio in START_HERE.md).
 

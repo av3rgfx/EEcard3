@@ -174,3 +174,23 @@ export function Risposte({ righe }: { righe: { voce: string; titolo: string; ris
     </dl>
   );
 }
+
+// Il primo Tab salta marchio, schede e comandi del telaio (WCAG 2.4.1; Sara simulata con la sola tastiera, fine del pezzo
+// 2). Con JavaScript sposta il fuoco senza cambiare l'indirizzo, così «Indietro» non si ferma qui. Vuole un elemento con
+// id «contenuto» e tabIndex -1.
+export function VaiAlContenuto() {
+  return (
+    <a
+      href="#contenuto"
+      onClick={(evento) => {
+        const contenuto = document.getElementById("contenuto");
+        if (!contenuto) return;
+        evento.preventDefault();
+        contenuto.focus();
+      }}
+      className="sr-only z-50 rounded-interno bg-pannello px-4 py-3 text-base font-forte text-rame underline underline-offset-4 shadow-carta focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+    >
+      Vai al contenuto
+    </a>
+  );
+}

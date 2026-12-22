@@ -542,6 +542,30 @@ export const adesione = pgTable(
   ],
 );
 
+// La tessera digitale (PRODUCT.md §10.2, «Tessera», e §12, 21/12/2026; scelta dell'agente H del pezzo 4; ARCHITECTURE.md,
+// «Esiti della sessione 4b»): **una per adesione**, nata con lei nella stessa istruzione (trigger adesione_con_la_tessera,
+// migrazione 0020), quindi da ogni strada e anche nei dati di prova; per le adesioni già firmate l'ha creata la
+// migrazione. Porta solo il codice, «EE-1234-56» con cifre casuali: di chi è, il ruolo e «da» stanno nell'adesione, che
+// non cambia. Per questo la tessera di una società resta la stessa quando cambia il rappresentante. Il codice è unico fra
+// tutte le agenzie, e non torna mai libero: la riga non cambia e non si cancella (trigger tessera_conservata). Il codice
+// non apre niente: serve all'operatore per trovare la persona o la società.
+export const tessera = pgTable(
+  "tessera",
+  {
+    id: id(),
+    adesioneId: uuid("adesione_id")
+      .notNull()
+      .references(() => adesione.id),
+    codice: text("codice").notNull(),
+    creataIl: creatoIl("creata_il"),
+  },
+  (t) => [
+    uniqueIndex("tessera_una_per_adesione").on(t.adesioneId),
+    uniqueIndex("tessera_codice_unico").on(t.codice),
+    check("tessera_codice_forma", sql`${t.codice} ~ '^EE-[0-9]{4}-[0-9]{2}$'`),
+  ],
+);
+
 // L'informativa sul trattamento dei dati consegnata al banco (PRODUCT.md §10.2; scelta dell'agente G del pezzo 3): una
 // volta per persona, con il giorno; il testo aspetta il parere sulla privacy. Non cambia e non si cancella.
 export const informativa = pgTable(
@@ -760,6 +784,10 @@ export const account = pgTable(
     // «Ferma l'accesso» (1.4d): da quando ƎE ha fermato ogni modo di entrare. Chi, perché e quando stanno nei fatti
     // dell'accesso; vuoto vuol dire che l'accesso è aperto. Il database rifiuta una sessione nuova se è pieno.
     fermatoIl: timestamp("fermato_il", { withTimezone: true }),
+    // Quando la persona ha visto il benvenuto con la sua tessera (pezzo 4, sessione 4b; scelta dell'agente I): una volta
+    // per account, non per dispositivo. Vuoto finché non l'ha visto; lo riempie una sola istruzione che lo cerca vuoto
+    // (src/clienti/tessera.server.ts), così di due aperture insieme una sola lo mostra.
+    benvenutoVistoIl: timestamp("benvenuto_visto_il", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("account_email_unica").on(t.email),
@@ -774,6 +802,25 @@ export const account = pgTable(
         or (${t.tipo} = 'lavoro' and ${t.accountDiLavoroId} is not null and ${t.personaId} is null)`,
     ),
   ],
+);
+
+// I collegamenti «manca un passo» del messaggio «Adesione attiva» (pezzo 4, sessione 4b; scelta dell'agente J;
+// ARCHITECTURE.md, «Esiti della sessione 4b»): portano all'accesso con il solo nome e il recapito coperto; il codice
+// d'accesso serve comunque. Qui solo l'impronta del codice casuale, mai il codice né il recapito. Un account ne può avere
+// più di uno (un messaggio per adesione). Valgono 30 giorni e fino al primo accesso riuscito: li cancella il database
+// quando l'account entra, viene fermato o cambia recapito (trigger account_spegne_i_collegamenti, migrazione 0020).
+export const collegamentoDiPrimoAccesso = pgTable(
+  "collegamento_di_primo_accesso",
+  {
+    id: id(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "cascade" }),
+    impronta: text("impronta").notNull(),
+    scadeIl: timestamp("scade_il", { withTimezone: true }).notNull(),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [indice("collegamento_di_primo_accesso", t.accountId), uniqueIndex("collegamento_di_primo_accesso_impronta_unica").on(t.impronta)],
 );
 
 // Una sessione per dispositivo; scade alla data scritta quando nasce (30 giorni fissi per i clienti).

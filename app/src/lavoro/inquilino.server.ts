@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { avvisaDellAdesione, avvisoDellAdesione, meseDi, type Avviso } from "./adesione.server.ts";
+import { avvisaDellAdesione, meseDi, type Avviso } from "./adesione.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { firmatariInJson, incaricoInJson, statoDellIncarico, type RigaDellIncarico } from "./incarico.server.ts";
 import {
@@ -226,8 +226,8 @@ export async function firmaAdesioneDaInquilino(
     return { esito: "firmata", casa: indirizzoBreve(riga), agenzia: riga.agenzia } as const;
   });
   if (firmata.esito !== "firmata") return firmata;
-  const testo = avvisoDellAdesione({ casa: firmata.casa, agenzia: firmata.agenzia, mese: meseDi(oggi), ragioneSociale: null });
-  return { esito: "firmata", avviso: await avvisaDellAdesione(db, personaId, testo) };
+  const adesione = { casa: firmata.casa, agenzia: firmata.agenzia, mese: meseDi(oggi), ragioneSociale: null };
+  return { esito: "firmata", avviso: await avvisaDellAdesione(db, personaId, adesione) };
 }
 
 // --- Il foglio dell'adesione da inquilino da stampare (scelta B): come quello da proprietario, gratuita, con le case

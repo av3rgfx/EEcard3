@@ -1,7 +1,8 @@
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { chiediCodice, entra, type EsitoChiedi, type EsitoEntra } from "../accesso/entrata.server.ts";
 import { leggiRecapito, mostraRecapito } from "../accesso/recapiti.ts";
-import { cancellaCookie, ERA_DENTRO, leggiCookie, PASSO, scriviCookie } from "../accesso/cookie.server.ts";
+import { cancellaCookie, ERA_DENTRO, leggiCookie, PASSO, PRIMO_ACCESSO, scriviCookie } from "../accesso/cookie.server.ts";
+import { primoAccesso, type PrimoAccesso } from "../accesso/primo-accesso.server.ts";
 import { clienteEntrato, percorsoSicuro, stessaOrigine } from "../accesso/sessione.server.ts";
 import { alle, giornoEMese } from "../accesso/testi.server.ts";
 import { campoDiTesto, pulsantePrincipale, pulsanteTesto, Riquadro } from "../componenti.tsx";
@@ -17,8 +18,13 @@ export function meta() {
 
 const MINUTI_DEL_PASSO = 10;
 
+// Nome, recapito coperto o scritto: mai nella cache del browser.
+export const headers = () => ({ "Cache-Control": "no-store" });
+
 // Il passo del codice: l'indirizzo scritto e, se gli SMS del giorno erano finiti, il segno per dirlo (messaggio 7).
-type Passo = { recapito: string; tipo: "email" | "cellulare"; verso: string; smsFiniti: boolean };
+// «recapito» vuoto: si arriva dal collegamento «manca un passo» (sessione 4b), e il recapito, coperto in «verso», resta
+// sul server: non sta nella pagina, nei suoi moduli né nei cookie.
+type Passo = { recapito: string | null; tipo: "email" | "cellulare"; verso: string; smsFiniti: boolean };
 
 function passoDi(scritto: string, smsFiniti: boolean): Passo | null {
   const letto = leggiRecapito(scritto);
@@ -31,7 +37,14 @@ function passoDi(scritto: string, smsFiniti: boolean): Passo | null {
   };
 }
 
-function leggiPasso(richiesta: Request): Passo | null {
+const passoDelPrimo = (primo: PrimoAccesso, smsFiniti: boolean): Passo => ({
+  recapito: null,
+  tipo: primo.tipo,
+  verso: primo.verso,
+  smsFiniti: smsFiniti && primo.tipo === "cellulare",
+});
+
+function leggiPasso(richiesta: Request, primo: PrimoAccesso | null): Passo | null {
   let salvato: unknown;
   try {
     salvato = JSON.parse(leggiCookie(richiesta, PASSO) ?? "");
@@ -40,14 +53,15 @@ function leggiPasso(richiesta: Request): Passo | null {
   }
   if (typeof salvato !== "object" || salvato === null) return null;
   const { recapito, smsFiniti } = salvato as { recapito?: unknown; smsFiniti?: unknown };
-  return typeof recapito === "string" ? passoDi(recapito, smsFiniti === true) : null;
+  if (typeof recapito === "string") return passoDi(recapito, smsFiniti === true);
+  return primo ? passoDelPrimo(primo, smsFiniti === true) : null;
 }
 
 const scriviPasso = (richiesta: Request, passo: Passo | null) =>
   scriviCookie(
     richiesta,
     PASSO,
-    JSON.stringify({ recapito: passo?.recapito ?? "", smsFiniti: passo?.smsFiniti ?? false }),
+    JSON.stringify({ recapito: passo ? passo.recapito : "", smsFiniti: passo?.smsFiniti ?? false }),
     MINUTI_DEL_PASSO * 60,
   );
 
@@ -55,9 +69,20 @@ export async function loader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const torna = percorsoSicuro(q.get("torna"));
   if (await clienteEntrato(request)) throw redirect(torna);
-  const scaduta = leggiCookie(request, ERA_DENTRO) === "1";
+  // Dal collegamento «manca un passo»: il nome e il recapito coperto, se vale ancora. Se no la pagina è quella di sempre,
+  // senza dire perché, e il cookie sparisce. Una richiesta al database, solo per chi ha quel cookie.
+  const collegamento = leggiCookie(request, PRIMO_ACCESSO);
+  const primo = collegamento === null ? null : await primoAccesso(accesso().db, collegamento);
+  const scaduta = !primo && leggiCookie(request, ERA_DENTRO) === "1";
   // Appena dopo «Esci» (routes/casa.tsx): la frase in cima, al posto di quella dei 30 giorni.
-  return { torna, passo: leggiPasso(request), scaduta, uscita: !scaduta && q.get("uscita") === "1" };
+  const pagina = {
+    torna,
+    passo: leggiPasso(request, primo),
+    primo: primo && { nome: primo.nome, tipo: primo.tipo, verso: primo.verso },
+    scaduta,
+    uscita: !scaduta && !primo && q.get("uscita") === "1",
+  };
+  return data(pagina, collegamento !== null && !primo ? { headers: { "set-cookie": cancellaCookie(request, PRIMO_ACCESSO) } } : undefined);
 }
 
 // Quello che la pagina mostra sotto il pulsante: le ore già scritte come le legge la persona («10:57»).
@@ -80,19 +105,33 @@ export async function action({ request }: Route.ActionArgs) {
   };
   const torna = percorsoSicuro(new URL(request.url).searchParams.get("torna"));
   const qui = `/entra?torna=${encodeURIComponent(torna)}`;
+  const lasciaIlCollegamento = () => {
+    const intestazioni = new Headers();
+    for (const nome of [PASSO, PRIMO_ACCESSO]) intestazioni.append("set-cookie", cancellaCookie(request, nome));
+    return redirect(qui, { headers: intestazioni });
+  };
+  const intento = campo("intento");
+  if (intento === "cambia") return lasciaIlCollegamento();
 
-  switch (campo("intento")) {
+  // I moduli del collegamento «manca un passo» non portano il recapito: si rilegge dal collegamento, che intanto può
+  // essere scaduto o già usato. Allora si torna all'accesso normale.
+  const primo = modulo.has("recapito") ? null : await primoAccesso(accesso().db, leggiCookie(request, PRIMO_ACCESSO));
+  if (!modulo.has("recapito") && !primo) return lasciaIlCollegamento();
+  const recapito = primo?.recapito ?? campo("recapito");
+  const passoDopo = (smsFiniti: boolean) => (primo ? passoDelPrimo(primo, smsFiniti) : passoDi(recapito, smsFiniti));
+
+  switch (intento) {
     case "chiedi": {
-      const esito = await chiediCodice(accesso(), request, campo("recapito"));
+      const esito = await chiediCodice(accesso(), request, recapito);
       switch (esito.esito) {
         case "non-valido":
-          return data<{ errore: Errore }>({ errore: { esito: "recapito-non-valido", scritto: campo("recapito") } }, { status: 400 });
+          return data<{ errore: Errore }>({ errore: { esito: "recapito-non-valido", scritto: primo ? "" : recapito } }, { status: 400 });
         case "inviato":
-          return redirect(qui, { headers: { "set-cookie": scriviPasso(request, passoDi(campo("recapito"), esito.smsFiniti)) } });
+          return redirect(qui, { headers: { "set-cookie": scriviPasso(request, passoDopo(esito.smsFiniti)) } });
         // Troppi codici chiesti: il passo del codice resta, per scrivere l'ultimo arrivato.
         case "troppi-codici":
         case "troppi-oggi": {
-          const passo = passoDi(campo("recapito"), false);
+          const passo = passoDopo(false);
           return data({ errore: perLaPagina(esito), passo }, { status: 429, headers: { "set-cookie": scriviPasso(request, passo) } });
         }
         default:
@@ -100,7 +139,7 @@ export async function action({ request }: Route.ActionArgs) {
       }
     }
     case "entra": {
-      const esito = await entra(accesso(), request, campo("recapito"), campo("codice"));
+      const esito = await entra(accesso(), request, recapito, campo("codice"));
       // Accesso fermato da ƎE: il passo del codice finisce qui, e la pagina lo dice con il giorno (messaggio 8).
       if (esito.esito === "fermato") {
         return data<{ errore: Errore }>(
@@ -110,12 +149,10 @@ export async function action({ request }: Route.ActionArgs) {
       }
       if (esito.esito !== "entrato") return data<{ errore: Errore }>({ errore: perLaPagina(esito) }, { status: 400 });
       const intestazioni = esito.intestazioni;
-      intestazioni.append("set-cookie", cancellaCookie(request, PASSO));
+      for (const nome of [PASSO, PRIMO_ACCESSO]) intestazioni.append("set-cookie", cancellaCookie(request, nome));
       intestazioni.append("set-cookie", scriviCookie(request, ERA_DENTRO, "1", 365 * 24 * 60 * 60));
       return redirect(torna, { headers: intestazioni });
     }
-    case "cambia":
-      return redirect(qui, { headers: { "set-cookie": cancellaCookie(request, PASSO) } });
     default:
       throw new Response(null, { status: 400 });
   }
@@ -166,7 +203,7 @@ export default function Entra() {
   const risposta = useActionData<typeof action>();
   const errore: Errore | undefined = risposta?.errore;
   const passo: Passo | null = (risposta && "passo" in risposta ? (risposta.passo as Passo | null) : null) ?? caricato.passo;
-  const { scaduta, uscita } = caricato;
+  const { scaduta, uscita, primo } = caricato;
   const navigazione = useNavigation();
   const inViaggio = navigazione.state !== "idle";
   // Codice scaduto o esaurito: al posto di «Entra» c'è «Chiedi un codice nuovo».
@@ -189,9 +226,29 @@ export default function Entra() {
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
       <p className="text-occhiello uppercase tracking-wide text-rame">Connetto</p>
-      <h1 className="text-titolo">La tua casa, a portata di mano</h1>
+      <h1 className="text-titolo wrap-anywhere">{primo ? `Ciao ${primo.nome}, manca un passo` : "La tua casa, a portata di mano"}</h1>
 
-      {!passo ? (
+      {!passo && primo ? (
+        <>
+          <p className="text-base">
+            Il codice parte verso <strong className="font-forte break-all">{primo.verso}</strong>: {primo.tipo === "email" ? "l'email" : "il numero"} che
+            hai lasciato in agenzia. Lo scrivi qui e sei dentro, senza password.
+          </p>
+          <Form method="post" className="flex flex-col gap-4">
+            <input type="hidden" name="intento" value="chiedi" />
+            <button type="submit" disabled={inViaggio} className={pulsantePrincipale}>
+              Chiedi il codice
+            </button>
+            {errore && <Riquadro id="errore-recapito" testo={testoDellErrore(errore)} />}
+          </Form>
+          <Form method="post">
+            <input type="hidden" name="intento" value="cambia" />
+            <button type="submit" className={pulsanteTesto}>
+              Cambia email o cellulare
+            </button>
+          </Form>
+        </>
+      ) : !passo ? (
         <>
           {scaduta && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-secondario text-testo-secondario">
@@ -243,12 +300,13 @@ export default function Entra() {
             <Riquadro id="sms-finiti" testo={SMS_FINITI} annuncio="status" />
           ) : (
             <p className="text-base">
-              Il codice di 6 cifre parte verso <strong className="font-forte break-all">{passo.verso}</strong> se è{" "}
-              {passo.tipo === "email" ? "l'email" : "il numero"} che hai lasciato in agenzia. Di solito arriva entro un minuto.
+              Il codice di 6 cifre parte verso <strong className="font-forte break-all">{passo.verso}</strong>
+              {passo.recapito !== null && ` se è ${passo.tipo === "email" ? "l'email" : "il numero"} che hai lasciato in agenzia`}. Di solito arriva entro un
+              minuto.
             </p>
           )}
           <Form method="post" className="flex flex-col gap-4">
-            <input type="hidden" name="recapito" value={passo.recapito} />
+            {passo.recapito !== null && <input type="hidden" name="recapito" value={passo.recapito} />}
             {fermo && <Riquadro id="errore-codice" testo={FERMO} />}
             {!fermo && codiceMorto && (
               <>
@@ -306,11 +364,15 @@ export default function Entra() {
             <details className="text-secondario">
               <summary className="flex min-h-11 cursor-pointer items-center font-forte text-rame">Il codice non arriva?</summary>
               <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-testo-secondario">
-                <li>Controlla l'indirizzo qui sopra: se non è quello lasciato in agenzia, cambialo.</li>
+                <li>
+                  {passo.recapito === null
+                    ? "Controlla l'indirizzo qui sopra: se non è più il tuo, chiama ƎE."
+                    : "Controlla l'indirizzo qui sopra: se non è quello lasciato in agenzia, cambialo."}
+                </li>
                 <li>
                   <Form method="post" className="inline">
                     <input type="hidden" name="intento" value="chiedi" />
-                    <input type="hidden" name="recapito" value={passo.recapito} />
+                    {passo.recapito !== null && <input type="hidden" name="recapito" value={passo.recapito} />}
                     <button type="submit" className={pulsanteTesto}>
                       Chiedi un codice nuovo
                     </button>

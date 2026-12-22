@@ -14,6 +14,7 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // ricerca dell'operatore, che non mette mai il testo nell'indirizzo), non la sua lettura.
 // «nonTrovata»: l'indirizzo è quello di una pagina che non c'è («/lavoro/*», sessione 2c): risponde 404, non 200, e si
 // misura con «/lavoro/non-esiste».
+// «daVedere»: il benvenuto (sessione 4b), che si apre una volta sola: prima di ogni giro torna da vedere, fuori dal conto.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -22,6 +23,7 @@ export type Tetto = {
   rimanda?: boolean;
   invio?: boolean;
   nonTrovata?: boolean;
+  daVedere?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
@@ -77,10 +79,15 @@ async function lettureIntere(pool: pg.Pool, richieste: Richiesta[]) {
   return [...trovate].sort();
 }
 
-export async function misura(pool: pg.Pool, pagina: () => Promise<unknown>, giri = 5): Promise<Misura> {
+// «prima» prepara ogni giro (per esempio il benvenuto di nuovo da vedere) e non conta, né richieste né tempo.
+export async function misura(pool: pg.Pool, pagina: () => Promise<unknown>, giri = 5, prima?: () => Promise<unknown>): Promise<Misura> {
+  await prima?.();
   await pagina(); // riscaldamento
   const misure = [];
-  for (let n = 0; n < giri; n += 1) misure.push(await conRichiesteContate(pagina));
+  for (let n = 0; n < giri; n += 1) {
+    await prima?.();
+    misure.push(await conRichiesteContate(pagina));
+  }
   const tempi = misure.map((m) => m.ms).sort((a, b) => a - b);
   return {
     richiestePerGiro: misure.map((m) => m.viste.length),

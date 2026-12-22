@@ -1,12 +1,24 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
-import { database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi } from "./aiuto.ts";
+import { expect, test } from "@playwright/test";
+import {
+  clienteEntra,
+  database,
+  nonEsceDiLato,
+  saraEntra,
+  schermata,
+  senzaErroriDiAccessibilita,
+  togliAdesioniEInformative,
+  togliGliIncarichi,
+  ultimoCodice,
+  ultimoMessaggio,
+} from "./aiuto.ts";
 
 // Storia 1 del pezzo 4 in docs/storie-di-prova.md, «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo
 // mese». Nella sessione 4a il passo 5, con il lavoro notturno vero (npm run notte -- --prova --oggi 2027-02-01), e ciò che
 // viene prima: la casa con tutte le firme che si attiva solo quando Sara copia dal contratto i dati del canone che mancano.
-// Gli altri passi arrivano con la 4b e la 4c. L'orologio è quello vero: l'attivazione è oggi, e la prova la sposta al
+// Nella sessione 4b i passi 1–4 e 7: il collegamento «manca un passo», il benvenuto, la tessera e la ricerca di Sara. Gli
+// altri (3 per la casa che ancora non vede, 6 e 8) arrivano con la 4c. L'orologio è quello vero: l'attivazione è oggi, e la prova la sposta al
 // 25 gennaio 2027. All'inizio, creati dalla prova senza toccare Via dei Tigli 14: Via del Pratello 12, int. 2, di Marta
 // Ferri e Paolo Gentile, con l'incarico firmato da tutti e due, l'adesione di Via dei Tigli 14 e la locazione di Chiara
 // Monti dal 1° febbraio 2027 a 850 €, ancora senza gli oneri (60 €) e senza il giorno entro cui si paga.
@@ -19,6 +31,8 @@ const LOCAZIONE = "00000000-0000-4000-8000-0000000004b1";
 const CHIARA = "00000000-0000-4000-8000-0000000004c1";
 const INCARICO = "00000000-0000-4000-8000-0000000004d1";
 const LA_CASA = "Via del Pratello 12, int. 2";
+const CELLULARE = "347 555 0182";
+const IN_RUBRICA = "+393475550182";
 const NOTTE = fileURLToPath(new URL("../comandi/notte.ts", import.meta.url));
 
 // Quando comincia la prova: i mesi, i numeri e i giri nati dopo sono i suoi, anche quelli di Via dei Tigli 14.
@@ -41,7 +55,11 @@ async function togliIlPratello() {
     await db.query("begin");
     await db.query("alter table fatto disable trigger quaderno_fisso");
     await db.query("delete from fatto where casa_id = $1 or locazione_id = $2 or persona_id = $3", [CASA, LOCAZIONE, CHIARA]);
+    await togliAdesioniEInformative(db, `select '${CHIARA}'::uuid`, "select null::uuid where false");
     await db.query("alter table fatto enable trigger quaderno_fisso");
+    await db.query("delete from creazione_di_account where persona_id = $1", [CHIARA]);
+    await db.query("delete from account where persona_id = $1", [CHIARA]);
+    await db.query("delete from sms_del_giorno; delete from limite_richieste");
     await db.query("delete from inquilino where locazione_id = $1", [LOCAZIONE]);
     await db.query("delete from locazione where id = $1", [LOCAZIONE]);
     await db.query("delete from proprieta where casa_id = $1", [CASA]);
@@ -85,10 +103,6 @@ async function preparaIlPratello() {
 
 const laNotte = (oggi: string) =>
   execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", NOTTE, "--prova", "--oggi", oggi], { encoding: "utf8" });
-
-async function nonEsceDiLato(pagina: Page) {
-  expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pagina.viewportSize()?.width ?? 0);
-}
 
 test.use({ baseURL: "http://localhost:3100" });
 
@@ -173,6 +187,129 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await expect(page.getByRole("region", { name: "Locazione" }).getByText("5 del mese")).toBeVisible();
     await senzaErroriDiAccessibilita(page);
     await schermata(page, "p4-s1-0-attiva");
+  });
+
+  test("passi 1–4 e 7: Chiara apre il collegamento dell'SMS, entra, trova il benvenuto e la tessera; Sara la trova dal codice", async ({ browser }) => {
+    // Venerdì 29 gennaio: l'adesione gratuita firmata, la forma al femminile. L'account lo crea Sara al banco, con il solo
+    // cellulare: è lì che parte l'SMS «Adesione attiva».
+    await database(async (db) => {
+      await db.query("update casa set attiva_dal = '2027-01-25' where id = $1", [CASA]);
+      await db.query("update persona set forma = 'femminile' where id = $1", [CHIARA]);
+      await db.query("insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ($1, $2, '2027-01-29', $3)", [CHIARA, AGENZIA, ID_SARA]);
+      await db.query(
+        `insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
+         values ($1, $2, 'inquilino', '2027-01-29', $1, $3)`,
+        [CHIARA, AGENZIA, ID_SARA],
+      );
+    });
+    const banco = await browser.newContext({ baseURL: "http://localhost:3100" });
+    const sara = await banco.newPage();
+    await saraEntra(sara, banco);
+    const posta = await banco.newPage();
+    await sara.goto(`/lavoro/persone/${CHIARA}?foglio=account`);
+    const crea = sara.getByRole("dialog", { name: "Crea l'account di Chiara Monti" });
+    await crea.getByLabel("Ho controllato il documento d'identità di Chiara Monti").check();
+    await crea.getByLabel("Email o cellulare").fill(CELLULARE);
+    await crea.getByRole("button", { name: "Manda il codice" }).click();
+    await expect(crea.getByText(/^Il codice è partito verso/)).toBeVisible();
+    await crea.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, IN_RUBRICA, "codice-account"));
+    await crea.getByRole("button", { name: "Crea l'account" }).click();
+    await expect(sara.getByText(/^Account creato: Chiara entra con un codice al /)).toBeVisible();
+
+    // 1. L'SMS con il collegamento: nell'indirizzo niente nome né numero, e il codice sta dopo «#». Lo apre sul telefono.
+    const sms = await ultimoMessaggio(posta, IN_RUBRICA, "adesione-attiva");
+    expect(sms).toContain("da gennaio 2027 la tua adesione a ƎE è attiva");
+    const collegamento = /http\S+\/passo#[\w-]{22}/.exec(sms)?.[0] ?? "";
+    expect(new URL(collegamento).hash).not.toBe("");
+    expect(collegamento).not.toMatch(/chiara|monti|347|0182/i);
+    const contesto = await browser.newContext({ baseURL: "http://localhost:3100", viewport: { width: 390, height: 844 }, hasTouch: true });
+    const telefono = await contesto.newPage();
+    const chieste: string[] = [];
+    telefono.on("request", (r) => chieste.push(r.url()));
+    await telefono.goto(collegamento);
+    await expect(telefono.getByRole("heading", { level: 1, name: "Ciao Chiara, manca un passo" })).toBeVisible();
+    // Il codice del collegamento non è rimasto nella barra dell'indirizzo, né è partito in un indirizzo.
+    expect(telefono.url()).toBe("http://localhost:3100/entra");
+    for (const url of chieste) expect(url).not.toContain(new URL(collegamento).hash.slice(1));
+    await expect(telefono.getByText("Il codice parte verso 347 •••• 182")).toBeVisible();
+    expect(await telefono.content()).not.toMatch(/Monti|555|0182/);
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p4-s1-1-manca-un-passo");
+    await telefono.getByRole("button", { name: "Chiedi il codice" }).click();
+    await expect(telefono.getByLabel("Codice di 6 cifre")).toBeFocused();
+    expect(await telefono.content()).not.toMatch(/Monti|555|0182/);
+    await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, IN_RUBRICA));
+    await telefono.getByRole("button", { name: "Entra" }).click();
+
+    // 2. Il benvenuto, con la tessera di rame.
+    await expect(telefono).toHaveURL(/\/benvenuto$/);
+    await expect(telefono.getByRole("heading", { level: 1, name: "Benvenuta in Connetto" })).toBeFocused();
+    await expect(telefono.getByText("Ciao Chiara, ecco la tua tessera")).toBeVisible();
+    const riga = telefono.getByText(/^Chiara Monti · inquilina · EE-\d{4}-\d{2} · da gennaio 2027$/);
+    await expect(riga).toBeVisible();
+    const codice = /EE-\d{4}-\d{2}/.exec((await riga.textContent()) ?? "")?.[0] ?? "";
+    await expect(telefono.getByRole("button", { name: "Entra nella tua casa" })).toBeVisible();
+    await telefono.waitForTimeout(2200); // le lettere e il riflesso finiscono: axe e la foto guardano la pagina ferma
+    await senzaErroriDiAccessibilita(telefono);
+    await nonEsceDiLato(telefono);
+    await schermata(telefono, "p4-s1-2-benvenuto");
+    await telefono.getByRole("button", { name: "Entra nella tua casa" }).click();
+    await expect(telefono).toHaveURL(/\/casa$/);
+    // Una volta sola: la riga della schermata Home. Porta alla guida nel profilo.
+    const home = telefono.getByRole("link", { name: "Metti Connetto sulla schermata Home" });
+    await expect(home).toBeVisible();
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p4-s1-3-casa");
+    await home.click();
+    await expect(telefono).toHaveURL(/\/profilo#schermata-home$/);
+    await expect(telefono.getByRole("heading", { level: 2, name: "Connetto sulla schermata Home" })).toBeInViewport();
+    await senzaErroriDiAccessibilita(telefono);
+
+    // 3. Le schede: la tessera, e «Ricevute» che dice da quando arriveranno.
+    const schede = telefono.getByRole("navigation", { name: "Le tue pagine" });
+    await expect(schede.getByRole("link")).toHaveText(["Casa", "Ricevute", "Tessera", "Documenti", "Profilo"]);
+    await schede.getByRole("link", { name: "Tessera" }).click();
+    await expect(telefono.getByRole("heading", { level: 1, name: "La tua tessera" })).toBeVisible();
+    await expect(schede.getByRole("link", { name: "Tessera" })).toHaveAttribute("aria-current", "page");
+    await expect(telefono.getByText(`Chiara Monti · inquilina · ${codice} · da gennaio 2027`)).toBeVisible();
+    await expect(telefono.getByText("La tua adesione, firmata il 29 gennaio 2027.")).toBeVisible();
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p4-s1-3-tessera");
+    await schede.getByRole("link", { name: "Ricevute" }).click();
+    await expect(telefono.getByText("Prima di febbraio 2027 le ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha.")).toBeVisible();
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p4-s1-3-ricevute");
+    await schede.getByRole("link", { name: "Documenti" }).click();
+    await expect(telefono.getByRole("heading", { level: 1, name: "Documenti" })).toBeVisible();
+    await senzaErroriDiAccessibilita(telefono);
+    await schermata(telefono, "p4-s1-3-documenti");
+
+    // 4. Esce e rientra con un codice nuovo: il benvenuto non torna, e nemmeno la riga della schermata Home. Il
+    // collegamento dell'SMS è finito con il primo ingresso: apre l'accesso normale e non dice più chi è.
+    await schede.getByRole("link", { name: "Profilo" }).click();
+    await telefono.getByRole("button", { name: "Esci" }).click();
+    await expect(telefono).toHaveURL(/\/entra\?uscita=1$/);
+    await telefono.goto("about:blank");
+    await telefono.goto(collegamento);
+    await expect(telefono.getByRole("heading", { level: 1, name: "La tua casa, a portata di mano" })).toBeVisible();
+    await expect(telefono.getByLabel("Email o numero di cellulare")).toHaveValue("");
+    expect(await telefono.content()).not.toMatch(/Chiara|Monti|347/);
+    await clienteEntra(telefono, CELLULARE, IN_RUBRICA);
+    await expect(telefono).toHaveURL(/\/casa$/);
+    await expect(telefono.getByRole("heading", { level: 1, name: "Ciao Chiara" })).toBeVisible();
+    await expect(home).toHaveCount(0);
+
+    // 7. Mercoledì 3 febbraio, al banco: Sara scrive il codice della tessera, senza trattini, e trova Chiara.
+    await sara.goto("/lavoro");
+    await sara.getByRole("searchbox", { name: "Trova cliente o casa" }).fill(codice.replaceAll("-", ""));
+    const trovata = sara.getByRole("region", { name: "Risultati della ricerca" }).getByRole("link");
+    await expect(trovata).toHaveCount(1);
+    await expect(trovata).toContainText("Chiara Monti");
+    await expect(trovata).toContainText("Via del Pratello 12, int. 2");
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "p4-s1-7-ricerca");
+    await trovata.click();
+    await expect(sara.getByRole("heading", { level: 1, name: "Chiara Monti" })).toBeVisible();
   });
 
   test("passo 5: il 1° febbraio il lavoro notturno apre febbraio; ripartito subito, non ne apre un secondo", async ({ page }) => {

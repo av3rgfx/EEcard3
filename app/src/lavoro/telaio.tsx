@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useLocation } from "react-router";
-import { Icona, type NomeIcona } from "./icone.tsx";
+import { VaiAlContenuto } from "../componenti.tsx";
+import { Icona, type NomeIcona } from "../icone.tsx";
 import {
   ALTRE_SOCIETA,
   conteggioDeiGruppi,
@@ -59,20 +60,7 @@ export function Telaio({
   const iniziali = `${operatore.nome.slice(0, 1)}${operatore.cognome.slice(0, 1)}`.toUpperCase();
   return (
     <div className="min-h-svh laterale:p-4">
-      {/* Il primo Tab salta marchio, schede, «Esci» e ricerca (WCAG 2.4.1; Sara simulata con la sola tastiera, fine del
-          pezzo 2). Con JavaScript sposta il fuoco senza cambiare l'indirizzo, così «Indietro» non si ferma qui. */}
-      <a
-        href="#contenuto"
-        onClick={(evento) => {
-          const contenuto = document.getElementById("contenuto");
-          if (!contenuto) return;
-          evento.preventDefault();
-          contenuto.focus();
-        }}
-        className="sr-only z-50 rounded-interno bg-pannello px-4 py-3 text-base font-forte text-rame underline underline-offset-4 shadow-carta focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
-      >
-        Vai al contenuto
-      </a>
+      <VaiAlContenuto />
       <div className="laterale:flex laterale:min-h-[calc(100svh-2rem)] laterale:rounded-riquadro laterale:bg-pannello laterale:shadow-carta">
         <aside className="hidden w-60 shrink-0 flex-col gap-8 border-r border-linea px-5 py-6 laterale:flex">
           <Marchio />
@@ -513,7 +501,7 @@ function Recenti({ dati, svuota }: { dati: DallaRicerca | undefined; svuota: () 
           ))}
         </ul>
       )}
-      <p className="text-secondario text-testo-secondario">Scrivi un nome, un indirizzo, un&apos;email, un cellulare o una partita IVA.</p>
+      <p className="text-secondario text-testo-secondario">Scrivi un nome, un indirizzo, il codice della tessera, un&apos;email, un cellulare o una partita IVA.</p>
     </section>
   );
 }

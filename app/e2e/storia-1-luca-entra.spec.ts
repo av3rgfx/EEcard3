@@ -71,7 +71,7 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     );
     await senzaErroriDiAccessibilita(page);
 
-    // 5. Quello giusto: entra. Il benvenuto con la tessera e la casa arrivano nella 1.5.
+    // 5. Quello giusto: entra. Il benvenuto l'ha già visto (pezzo 4, sessione 4b).
     await page.getByLabel("Codice di 6 cifre").fill(codice);
     await page.getByRole("button", { name: "Entra" }).click();
     await expect(page).toHaveURL(/\/casa$/);
@@ -250,6 +250,7 @@ test.describe("Storia 1. Luca entra con il codice, e qualcuno prova a indovinarl
     await expect(page).toHaveURL(/\/casa$/);
 
     // Chi esce da sé, la volta dopo non legge dei 30 giorni.
+    await page.getByRole("link", { name: "Profilo" }).click();
     await page.getByRole("button", { name: "Esci" }).click();
     await expect(page).toHaveURL(/\/entra\?uscita=1$/);
     await expect(page.getByText("Per sicurezza ogni 30 giorni serve un codice nuovo.")).toHaveCount(0);

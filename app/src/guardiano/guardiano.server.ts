@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Accesso } from "../accesso/auth.server.ts";
 import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente } from "../accesso/sessione.server.ts";
+import { inPagina, type Forma, type Tessera, type TesseraLetta } from "../clienti/tessera.ts";
 import type { Database } from "../db.server.ts";
 import { persona, societa } from "../db/schema.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
@@ -46,6 +47,7 @@ export type Chi = ChiCliente | ChiLavoro;
 export const PAGINE_APERTE: Readonly<Record<string, string>> = {
   "/": "l'indirizzo base: manda all'entrata, o chi è già entrato alla sua pagina, senza mostrare dati di nessuno",
   "/entra": "l'accesso dei clienti con il codice: chi non è ancora entrato deve poterla aprire",
+  "/passo": "il collegamento «manca un passo» di «Adesione attiva»: porta all'accesso chi non è ancora entrato, senza dire se vale",
   "/lavoro/entra": "l'entrata dello spazio di lavoro con la passkey o il codice d'invito, prima di essere dentro",
   "/salute": "dice solo sì o no al controllo dei guasti, che non ha un account: nessun dato, nemmeno che cosa non va",
   "/prova/codici": "solo nella costruzione di prova, con i messaggi del finto servizio; in produzione non esiste",
@@ -57,9 +59,39 @@ export const oggiARoma = (adesso = new Date()) => new Intl.DateTimeFormat("sv-SE
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // --- Chi è entrato, per le pagine. Senza sessione, o con l'accesso fermo, si va all'entrata giusta.
-export async function cliente(richiesta: Request): Promise<{ chi: ChiCliente; accesso: Accesso }> {
-  const chi = await richiediCliente(richiesta);
-  return { chi: { tipo: "cliente", ...chi }, accesso: accesso() };
+export type NelTelaio = { nome: string; cognome: string; tessera: Tessera | null };
+export type ClienteDentro = {
+  chi: ChiCliente;
+  accesso: Accesso;
+  forma: Forma;
+  // Le tessere che vede oggi, dalla prima adesione (sessione 4b).
+  tessere: Tessera[];
+  // Ha una tessera e non ha ancora visto il benvenuto.
+  daAccogliere: boolean;
+  // Quello che mostra il telaio dei clienti in ogni pagina (src/clienti/telaio.tsx).
+  telaio: NelTelaio;
+};
+export async function cliente(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro> {
+  const { accountId, personaId, nome, cognome, forma, tessere: lette, benvenutoVistoIl } = await richiediCliente(richiesta);
+  const tessere = tessereDiOggi(lette, oggi).map((t) => inPagina(t, { nome, cognome, forma }));
+  return {
+    chi: { tipo: "cliente", accountId, personaId, nome, cognome },
+    accesso: accesso(),
+    forma,
+    tessere,
+    daAccogliere: benvenutoVistoIl === null && tessere.length > 0,
+    telaio: { nome, cognome, tessera: tessere[0] ?? null },
+  };
+}
+
+// La tessera segue l'adesione: quella di una persona la vede lei (voce «adesione-e-documento»); quella di una società chi
+// la rappresenta oggi (riga «dati della società» di §10.7; PRODUCT.md §12, 21/12/2026).
+function tessereDiOggi(lette: TesseraLetta[], oggi: string) {
+  return lette.filter((t) =>
+    t.ragioneSociale === null
+      ? decidi("adesione-e-documento", { ...NESSUNA_FONTE, laPersona: true }, oggi)
+      : decidi(VOCE_DELLA_SOCIETA, { ...NESSUNA_FONTE, rappresenta: t.rappresenta ?? [] }, oggi),
+  );
 }
 
 // «uso: false» per le richieste che la pagina fa da sola (il rinnovo delle opzioni della passkey): non fanno ripartire

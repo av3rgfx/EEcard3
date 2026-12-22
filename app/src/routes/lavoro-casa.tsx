@@ -36,7 +36,7 @@ import {
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
-import { Icona } from "../lavoro/icone.tsx";
+import { Icona } from "../icone.tsx";
 import { euro } from "../lavoro/importi.ts";
 import {
   adesioneDellaProprieta,

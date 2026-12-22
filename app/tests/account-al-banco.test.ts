@@ -288,8 +288,9 @@ describe("Chiara al banco dopo l'attivazione (storia 1, passi 8–9)", () => {
     const adesione = messaggiFinti().filter((m) => m.tipo === "adesione-attiva");
     expect(adesione).toHaveLength(1);
     expect(adesione[0]).toMatchObject({ canale: "sms", a: CELLULARE_CHIARA });
-    expect(adesione[0]?.testo).toBe(
-      "Connetto: da gennaio 2027 la tua adesione a ƎE è attiva, per Via del Pratello 12, int. 2, Bologna. Se non l'hai firmata tu, chiama ƎE.",
+    // Dalla sessione 4b in fondo c'è il collegamento per il primo ingresso (tests/manca-un-passo.test.ts).
+    expect(adesione[0]?.testo).toMatch(
+      /^Connetto: da gennaio 2027 la tua adesione a ƎE è attiva, per Via del Pratello 12, int\. 2, Bologna\. Se non l'hai firmata tu, chiama ƎE\. Manca un passo: http:\/\/\S+\/passo#[\w-]{22}$/,
     );
     // Un altro «Crea l'account» dopo: non c'è più un codice, e nessun messaggio in più.
     expect(await creaLAccount(prova.db, sara, ID_CHIARA, { codice }, OGGI)).toEqual({ esito: "con-account" });

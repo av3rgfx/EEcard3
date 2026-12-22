@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   chiediIlCodice,
   database,
+  passaIlBenvenuto,
   saraEntra,
   schermata,
   senzaErroriDiAccessibilita,
@@ -65,6 +66,8 @@ async function togliIlPratello() {
     await db.query("delete from verifica where identificativo = $1", [`sign-in-otp-${PAOLO}`]);
     await db.query("delete from limite_di_accesso where account_id = (select id from account where persona_id = $1)", [ID_PAOLO]);
     await db.query("update persona set forma = null where id in ($1, $2)", [ID_MARTA, ID_PAOLO]);
+    // Paolo non ha ancora visto il benvenuto (sessione 4b): così lo trovano le storie dopo.
+    await db.query("update account set benvenuto_visto_il = null where persona_id = $1", [ID_PAOLO]);
   });
 }
 
@@ -276,6 +279,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
       await chiediIlCodice(telefono, email);
       await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, email));
       await telefono.getByRole("button", { name: "Entra" }).click();
+      if (chi === "paolo") await passaIlBenvenuto(telefono);
       await expect(telefono).toHaveURL(/\/casa$/);
       await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
       const sue = telefono.getByRole("region", { name: "Le tue case" });
@@ -393,7 +397,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await chiediIlCodice(telefono, CELLULARE_DI_CHIARA);
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, CHIARA_IN_RUBRICA));
     await telefono.getByRole("button", { name: "Entra" }).click();
-    await expect(telefono).toHaveURL(/\/casa$/);
+    await passaIlBenvenuto(telefono);
     await telefono.getByRole("link", { name: "Cosa vedi in Connetto" }).click();
     const sue = telefono.getByRole("region", { name: "Le tue case" });
     await expect(sue.getByText("Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.")).toBeVisible();
