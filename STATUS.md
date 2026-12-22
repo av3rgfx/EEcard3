@@ -27,6 +27,10 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): com'è la ricevuta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; quanto spesso qualcuno paga due mesi insieme; ragione sociale, partita IVA e sede da scrivere in testa.
 
+*Rete dell'ambiente «EECard3»:* oggi rifiuta `software.verapdf.org`, che serve alla 5c per provare la ricevuta in locale, e i siti ufficiali (`www.normattiva.it`, `www.agenziaentrate.gov.it`, `www.gazzettaufficiale.it`), che servono per rileggere le fonti sulla casa di una società. Li propone all'utente la sessione che ne ha bisogno.
+
+*Proposta:* [#152](https://github.com/av3rgfx/EEcard3/pull/152), senza unione automatica: cambia il piano e decisioni già registrate, la unisce l'utente.
+
 *Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: fine del pezzo 4, sessione 4e)

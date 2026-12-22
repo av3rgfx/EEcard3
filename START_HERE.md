@@ -168,7 +168,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 - **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
-- aprire la sessione sull'ambiente «EECard3», dopo aver unito la proposta della revisione;
+- aprire la sessione sull'ambiente «EECard3», dopo aver unito la proposta della revisione, [#152](https://github.com/av3rgfx/EEcard3/pull/152);
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* com'è la ricevuta di carta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; ragione sociale, partita IVA e sede di ƎE. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8);
 - quando vuoi (non blocca): le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (STATUS.md); provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
@@ -186,7 +186,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della revisione del pezzo 5 sia nel ramo principale; se non c'è, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della revisione del pezzo 5 ([#152](https://github.com/av3rgfx/EEcard3/pull/152)) sia nel ramo principale; se non c'è, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Scegli la forma nel database delle versioni di canone, oneri e giorno e del mese corretto. Oggi il mese aperto non cambia mai (`canone_del_mese_conservata`, `riga_del_canone_conservata`): la correzione deve aggiungere una versione, non riscrivere quella di prima. Le migrazioni solo aggiungono. Lascia il posto alle parti dell'incasso della 5b, che dirà quali mesi sono pagati. Scrivi la scelta in ARCHITECTURE.md con il motivo.
 - Costruisci:
   - «Correggi il canone» nella scheda di una casa attiva: canone, oneri e giorno entro cui si paga, con il motivo obbligatorio e, prima di salvare, che cosa cambia nei mesi aperti (da 910,00 € a 940,00 €);
