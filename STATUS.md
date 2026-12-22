@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: fine del pezzo 4, sessione 4e)
-Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 4»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4e». **A che pezzo siamo:** pezzo 4, quinta e ultima sessione; finito quando l'utente unisce la proposta (sotto). Il prossimo è la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
+Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 4»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4e». **A che pezzo siamo:** **pezzo 4 finito e unito** (sotto, «Proposta»). Il prossimo è la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 4d, [#150](https://github.com/av3rgfx/EEcard3/pull/150), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 22/12, prima del 28/12: il controllo non era dovuto.
 
@@ -62,7 +62,7 @@ Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a in
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 4a, 4b, 4c, 4d e 4e, oltre a quelle dei pezzi prima): aspettano la conferma insieme a quelli del pezzo 13.
 
-*Proposta:* [#151](https://github.com/av3rgfx/EEcard3/pull/151), **senza unione automatica**: è l'ultima del pezzo, cambia dei controlli e tocca l'accesso. La unisce l'utente dopo il resoconto. **Da guardare prima di unirla:**
+*Proposta:* [#151](https://github.com/av3rgfx/EEcard3/pull/151), senza unione automatica perché è l'ultima del pezzo, cambia dei controlli e tocca l'accesso; **unita il 22/12/2026** su richiesta dell'utente dopo il resoconto, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
 1. **il rimborso dell'assicurazione a casa attiva** (`app/src/lavoro/case.server.ts`, `completaLaLocazione`), con la sua prova cambiata;
 2. **l'accesso** (`app/src/accesso/entrata.server.ts`, `app/src/routes/entra.tsx`): il codice richiesto di nuovo se la libreria lo perde, «Esci» che non mente, la frase sul dispositivo chiuso;
 3. **le date delle storie** (`app/e2e/giorni.ts`, `ANNO` in `app/tests/aiuto.ts`): nessuna regola tolta;

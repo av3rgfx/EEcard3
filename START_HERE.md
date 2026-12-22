@@ -160,10 +160,10 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo 5 «Luca paga in agenzia»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **4e, fine del pezzo 4** «Benvenuto, tessera e casa a inizio mese»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#151](https://github.com/av3rgfx/EEcard3/pull/151), è l'ultima del pezzo e **aspetta l'utente**: la revisione del pezzo 5 parte dopo che è unita.
+**Prossima sessione.** Il 22/12/2026 è fatta la **4e, fine del pezzo 4** «Benvenuto, tessera e casa a inizio mese»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#151](https://github.com/av3rgfx/EEcard3/pull/151), l'ultima del pezzo, è **unita il 22/12/2026** su richiesta dell'utente dopo il resoconto, con i controlli verdi: il **pezzo 4 è finito**. La revisione del pezzo 5 parte dal ramo principale con la 4e dentro.
 
 **A cura dell'utente:**
-- unire la proposta della 4e, dopo il resoconto; aprire la sessione sull'ambiente «EECard3»;
+- aprire la sessione sull'ambiente «EECard3»;
 - quando vuoi: le cinque voci di «Ciò che resta fuori dal pezzo 4» che spettano a te (STATUS.md). La prima, correggere un dato sbagliato a casa attiva, conviene deciderla nella revisione del pezzo 5, perché da lì canone e spese diventano soldi registrati;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* se al banco si accettano pagamenti parziali e com'è fatta oggi la ricevuta di carta. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - quando vuoi (non blocca): provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
@@ -174,11 +174,11 @@ Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia» (tappa 5): sessione
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 4») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 4, 5, 6, 7 e 8. In PRODUCT.md leggi §7 (i passaggi del denaro) e, della specifica del percorso 1, le parti su incasso al banco, ricevute, contanti, pagamenti parziali, più mesi e correzioni (§10.3, §10.4), chi vede che cosa (§10.7) e i dati attesi da ƎE (§10.10). In DESIGN.md «Al banco», «Incasso al banco», le ricevute dell'inquilino e la ricevuta in PDF; in ARCHITECTURE.md «Documenti, foto e ricevute» (Typst, il PDF che non si rifà mai), «Dati e permessi», «Esiti del pezzo 0» per Typst, e «Esiti della sessione 4a» per il canone del mese; poi le ricerche `docs/ricerca/incasso-canoni.md` e `docs/ricerca/pdf-ricevute.md` solo dove serve. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della 4e sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente e che la proposta della 4e ([#151](https://github.com/av3rgfx/EEcard3/pull/151)) sia nel ramo principale. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Luca che paga gennaio in contanti al banco e trova la ricevuta in Connetto, o Sara che preme due volte «Registra» mentre cade la rete.
 - Da riprendere nella revisione, dalla fine del pezzo 4 (STATUS.md, «Ciò che resta fuori dal pezzo 4»):
   - oggi un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia: che cosa leggono Luca e Marta appena Sara registra l'incasso;
-  - un canone o delle spese scritti male a casa attiva non si correggono: se la correzione va anticipata prima di registrare i primi soldi;
+  - **per prima cosa:** un canone o delle spese scritti male a casa attiva non si correggono; se la correzione va anticipata, prima di registrare i primi soldi (oggi è nel pezzo 17-bis);
   - chi paga chiede se la ricevuta arriva subito e se al banco danno anche un foglio;
   - i mesi prima di Connetto, con le ricevute di carta.
 - Da preparare per il pezzo 5, con prove scritte prima: **nessun doppio pagamento** (doppio invio, rete che cade, due operatori insieme), da riusare poi in ogni modulo del denaro; il numero delle ricevute senza buchi né doppioni; i contanti da 5.000 € in su bloccati; la ricevuta PDF/A-2a e PDF/UA-1 controllata con veraPDF, salvata una volta e mai rifatta; il tempo e la memoria di Typst con il tetto di 256 MB.
