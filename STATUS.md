@@ -27,6 +27,8 @@ Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a in
   - **Sara** completa la locazione di una casa attiva. **Bloccava** il rimborso dell'assicurazione, che a casa attiva non si poteva più scrivere: ora si aggiunge. La seconda Sara ha scritto tutto, in due volte, senza errori.
 - **Revisione OCR** delegata: 24 file rivedibili, tutti rivisti; **nessun difetto critico o alto**, tre bassi corretti.
 
+**Deciso dall'utente dopo il resoconto** (PRODUCT.md §12, 22/12/2026): il proprietario legge «Dopo il pagamento ti arrivano 1.275,00 €, meno il compenso di ƎE.», canone e spese insieme. Prima leggeva «ti arriva il canone meno il compenso», e Marta simulata contava solo il canone. Costruito nella stessa proposta, con le prove viste rosse.
+
 *Cambi di comportamento:*
 - **a casa attiva il rimborso dell'assicurazione, se è vuoto, si può aggiungere** (una volta; poi resta). Nella 4d avevo scelto il contrario;
 - «Chi fa cosa in questa casa» dice «ƎE consegna il canone a» e «Chi conferma a ƎE di averlo ricevuto»;
@@ -40,12 +42,11 @@ Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a in
 
 ### Ciò che resta fuori dal pezzo 4 (chi lo decide, o in quale pezzo arriva)
 - **Decide l'utente:**
-  1. **«Dopo il pagamento ti arriva il canone meno il compenso di ƎE»** (testo approvato): con 1.180 € di canone e 95 € di spese, Marta simulata contava 1.180 €, non 1.275. *Raccomandazione:* «Dopo il pagamento ti arrivano 1.275,00 €, meno il compenso di ƎE.»;
-  2. **un dato sbagliato a casa attiva** non si corregge: arriva con il pezzo 17-bis. *Raccomandazione:* anticipare la correzione di canone, spese e giorno, che dal pezzo 5 diventano soldi registrati;
-  3. **«Esci da tutti i dispositivi» fatto dall'operatore**, deciso il 31/10/2026 e non costruito. *Raccomandazione:* nel pezzo 13, con «Chiama». Fino ad allora c'è «Ferma l'accesso»;
-  4. a chi non vede ancora la casa, una riga in più («Da quel giorno leggi qui quanto paghi, entro quando e dove.»): Chiara simulata non sapeva se doveva già pagare. *Raccomandazione:* sì;
-  5. sul computer, con molte case, il menu laterale scorre via con la pagina. *Raccomandazione:* fermarlo;
-  6. alzare o alleggerire la coda dell'operatore, vicina al suo limite. *Raccomandazione:* niente per ora.
+  1. **un dato sbagliato a casa attiva** non si corregge: arriva con il pezzo 17-bis. *Raccomandazione:* anticipare la correzione di canone, spese e giorno, che dal pezzo 5 diventano soldi registrati;
+  2. **«Esci da tutti i dispositivi» fatto dall'operatore**, deciso il 31/10/2026 e non costruito. *Raccomandazione:* nel pezzo 13, con «Chiama». Fino ad allora c'è «Ferma l'accesso»;
+  3. a chi non vede ancora la casa, una riga in più («Da quel giorno leggi qui quanto paghi, entro quando e dove.»): Chiara simulata non sapeva se doveva già pagare. *Raccomandazione:* sì;
+  4. sul computer, con molte case, il menu laterale scorre via con la pagina. *Raccomandazione:* fermarlo;
+  5. alzare o alleggerire la coda dell'operatore, vicina al suo limite. *Raccomandazione:* niente per ora.
 - **Dal collaboratore di ƎE** (nessun messaggio parte da qui): il telefono e gli orari del banco (il loro posto c'è; Chiara simulata li cercava); come si calcola il compenso (pezzo 6); il giorno più comune entro cui si paga; il termine di consegna e i pagamenti parziali.
 - **Con un altro pezzo:**
   - pezzo 5: finché i pagamenti non arrivano, un canone scaduto risulta «non ancora pagato» anche se è stato pagato;

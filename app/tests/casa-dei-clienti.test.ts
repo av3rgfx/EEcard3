@@ -354,7 +354,7 @@ describe("la casa del proprietario", () => {
       calma: "Per ora non devi fare nulla.",
       totale: null,
       importi: ["canone 850,00 €", "spese 60,00 €"],
-      consegna: "Dopo il pagamento ti arriva il canone meno il compenso di ƎE.",
+      consegna: "Dopo il pagamento ti arrivano 910,00 €, meno il compenso di ƎE.",
       dove: null,
     });
     expect(casa?.chiFaCosa).toEqual([
@@ -364,12 +364,15 @@ describe("la casa del proprietario", () => {
       { nome: "Chi conferma a ƎE di averlo ricevuto", righe: ["Marta Ferri"] },
       { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone"] },
     ]);
+    // La cifra comprende le spese (1.180,00 + 95,00): Marta simulata contava solo il canone (scelta dell'utente, 22/12/2026).
+    const tigli = (await marta(dati.gruppi[0]?.case[0]?.href ?? "")).dati.casa;
+    expect(tigli?.consegna).toBe("Dopo il pagamento ti arrivano 1.275,00 €, meno il compenso di ƎE.");
   });
 
   test("Paolo legge che il canone si consegna a Marta Ferri", async () => {
     const { casa } = (await (await dispositivo(PAOLO))(`/casa/${ID_PRATELLO}`)).dati;
     expect(casa?.titolo).toBe("Febbraio: Chiara Monti paga entro venerdì 5");
-    expect(casa?.consegna).toBe("Dopo il pagamento il canone, meno il compenso di ƎE, si consegna a Marta Ferri.");
+    expect(casa?.consegna).toBe("Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri.");
   });
 
   test("dopo la scadenza «Non ancora pagato», e non deve fare nulla", async () => {
@@ -435,7 +438,7 @@ describe("la casa del proprietario", () => {
 
   test("la consegna a una società: la frase finisce con un punto solo", async () => {
     for (const [trattenuto, frase] of [
-      [true, "Dopo il pagamento il canone, meno il compenso di ƎE, si consegna a Glicini Immobiliare S.r.l."],
+      [true, "Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Glicini Immobiliare S.r.l."],
       [false, "Dopo il pagamento 910,00 € interi si consegnano a Glicini Immobiliare S.r.l."],
     ] as const) {
       const { id } = await nuovaCasa({
@@ -506,7 +509,7 @@ describe("la casa di una società (scelta P)", () => {
     expect(casa).toMatchObject({
       perLa: "Glicini Immobiliare S.r.l.",
       titolo: "Febbraio: Davide Russo paga entro venerdì 5",
-      consegna: "Dopo il pagamento a Glicini Immobiliare S.r.l. arriva il canone meno il compenso di ƎE.",
+      consegna: "Dopo il pagamento a Glicini Immobiliare S.r.l. arrivano 800,00 €, meno il compenso di ƎE.",
     });
     expect(fatto(casa, "Proprietà")).toEqual(["Glicini Immobiliare S.r.l."]);
   });

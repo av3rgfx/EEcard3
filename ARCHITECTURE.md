@@ -851,7 +851,7 @@ Controlli di fine pezzo della sessione 4e ([docs/PIANO.md](docs/PIANO.md), «Reg
 - **Revisione OCR** (modo delegato): 24 file rivedibili, tutti rivisti (18 in un primo giro, poi quelli cambiati dopo la prova con i clienti simulati); le altre prove e i documenti, esclusi da OCR, riletti da chi ha scritto il codice. **Nessun difetto critico o alto.** Tre bassi corretti: l'articolo davanti alle date in un posto solo (`articolato`, `app/src/guardiano/parole.ts`), una condizione dentro l'altra nell'entrata, un commento.
 - **Cambi nei controlli:**
   - prova nuova nel browser `app/e2e/fine-del-pezzo-4.spec.ts` (5 prove, viste rosse sul codice di prima); 10 prove nuove in `app/tests/`;
-  - prove cambiate perché la regola o il testo è cambiato: il rimborso dell'assicurazione in `tests/locazione-dopo-l-attivazione.test.ts`; le voci di «Chi fa cosa in questa casa»; la riga di «Ricevute»; la frase dopo l'uscita da un altro dispositivo;
+  - prove cambiate perché la regola o il testo è cambiato: il rimborso dell'assicurazione in `tests/locazione-dopo-l-attivazione.test.ts`; le voci di «Chi fa cosa in questa casa»; la frase della consegna, con la cifra (PRODUCT.md §12, 22/12/2026); la riga di «Ricevute»; la frase dopo l'uscita da un altro dispositivo;
   - date relative nelle storie dei pezzi 2, 2-bis, 3 e 4; nessuna regola tolta.
 
 ## Verifica operativa

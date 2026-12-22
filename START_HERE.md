@@ -164,7 +164,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 **A cura dell'utente:**
 - unire la proposta della 4e, dopo il resoconto; aprire la sessione sull'ambiente «EECard3»;
-- quando vuoi: le sei voci di «Ciò che resta fuori dal pezzo 4» che spettano a te (STATUS.md). La seconda, correggere un dato sbagliato a casa attiva, conviene deciderla nella revisione del pezzo 5, perché da lì canone e spese diventano soldi registrati;
+- quando vuoi: le cinque voci di «Ciò che resta fuori dal pezzo 4» che spettano a te (STATUS.md). La prima, correggere un dato sbagliato a casa attiva, conviene deciderla nella revisione del pezzo 5, perché da lì canone e spese diventano soldi registrati;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* se al banco si accettano pagamenti parziali e com'è fatta oggi la ricevuta di carta. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - quando vuoi (non blocca): provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 

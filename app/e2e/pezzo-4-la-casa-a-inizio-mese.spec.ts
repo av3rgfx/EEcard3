@@ -198,7 +198,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await marta.keyboard.press("Enter");
     await titolo(marta, `${MESE}: Chiara Monti paga entro ${VENERDI}`);
     expect(new URL(marta.url()).pathname).toBe(`/casa/${CASA}`);
-    for (const testo of ["Per ora non devi fare nulla.", "canone 850,00 € e spese 60,00 €", "Dopo il pagamento ti arriva il canone meno il compenso di ƎE."]) {
+    for (const testo of ["Per ora non devi fare nulla.", "canone 850,00 € e spese 60,00 €", "Dopo il pagamento ti arrivano 910,00 €, meno il compenso di ƎE."]) {
       await expect(marta.getByText(testo, { exact: true })).toBeVisible();
     }
 
@@ -223,7 +223,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await titolo(paolo, "Le mie case");
     await paolo.getByRole("region", { name: "Le tue case" }).getByRole("link", { name: /Pratello/ }).click();
     await titolo(paolo, `${MESE}: Chiara Monti paga entro ${VENERDI}`);
-    await expect(paolo.getByText("Dopo il pagamento il canone, meno il compenso di ƎE, si consegna a Marta Ferri.", { exact: true })).toBeVisible();
+    await expect(paolo.getByText("Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri.", { exact: true })).toBeVisible();
     await senzaErroriDiAccessibilita(paolo);
     await schermata(paolo, "p4-s2-5-paolo-pratello");
 
@@ -242,7 +242,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     for (const testo of [`${VIA_DEI_GLICINI} 8, Bologna`, `per ${SOCIETA}`, "Per ora non devi fare nulla.", "canone 800,00 €"]) {
       await expect(andrea.getByRole("main").getByText(testo, { exact: true })).toBeVisible();
     }
-    await expect(andrea.getByText(`Dopo il pagamento a ${SOCIETA} arriva il canone meno il compenso di ƎE.`)).toBeVisible();
+    await expect(andrea.getByText(`Dopo il pagamento a ${SOCIETA} arrivano 800,00 €, meno il compenso di ƎE.`)).toBeVisible();
     await expect(andrea.getByRole("region", { name: SOCIETA })).toContainText("La rappresenti tu: vedi i suoi dati.");
     await guarda(andrea, "p4-s3-2-andrea");
 
