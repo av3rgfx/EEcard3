@@ -21,7 +21,7 @@ Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la
 
 *Punti aperti:* alcune altre pagine dell'operatore hanno ancora i pulsanti di prima; la scheda della casa a 320 px resta lunga (3228 px); con il testo al 200% su 360 px «dell'Indipendenza» va a capo dentro la parola, come prima.
 
-*Proposta:* senza unione automatica: la unisce l'utente dopo aver visto le schermate.
+*Proposta:* [#153](https://github.com/av3rgfx/EEcard3/pull/153), senza unione automatica: la unisce l'utente dopo aver visto le schermate.
 
 *Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md), dopo l'unione: tocca la scheda della casa e la casa dei clienti.
 
