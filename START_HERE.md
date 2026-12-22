@@ -160,14 +160,14 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5b «Un incasso solo»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **5a «Il canone giusto»**: canone, oneri e giorno scritti male si correggono a casa attiva, con motivo e storico (STATUS.md, primo punto di ripresa). **La sua proposta, [#154](https://github.com/av3rgfx/EEcard3/pull/154), va unita da te prima di aprire la 5b**: che cosa guardare è nello stesso punto. La 5b costruisce l'incasso al banco, che si registra una volta sola anche se si preme due volte, cade la rete o ci provano in due. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **5a «Il canone giusto»**: canone, oneri e giorno scritti male si correggono a casa attiva, con motivo e storico (STATUS.md, primo punto di ripresa). La sua proposta, [#154](https://github.com/av3rgfx/EEcard3/pull/154), è **unita il 22/12/2026** su richiesta dell'utente. La 5b costruisce l'incasso al banco, che si registra una volta sola anche se si preme due volte, cade la rete o ci provano in due. Poi:
 - **5c:** la ricevuta; la sua proposta la unisci tu;
 - **5d:** gennaio è pagato; la sua proposta la unisci tu;
 - **5e:** la ricevuta di carta;
 - **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della 5a e aprire la sessione sull'ambiente «EECard3»;
+- aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* com'è la ricevuta di carta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; ragione sociale, partita IVA e sede di ƎE. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8);
 - quando vuoi (non blocca): le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (STATUS.md); provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.

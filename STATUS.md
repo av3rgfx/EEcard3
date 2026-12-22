@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5a)
-Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita; la proposta aspetta l'utente (sotto). La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
+Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita e unita. La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
 
 *Ambiente:* [#152](https://github.com/av3rgfx/EEcard3/pull/152) e [#153](https://github.com/av3rgfx/EEcard3/pull/153) sono nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -21,20 +21,20 @@ Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia
 - **velocità:** nessuna richiesta in più e nessun limite cambiato. Nella sessione 33 controlli su 34: rosso solo `/lavoro/coda`, come sul codice di prima (sotto, «Da sapere»).
 
 *Da sapere:*
-- **la coda è lenta anche senza queste modifiche:** in questa sessione `/lavoro/coda` misura 31–33 ms su un limite di 30: rosso in tutti i giri di oggi, e in due su tre sul codice di prima, che a giri alternati misura gli stessi 31–33 ms. Il limite non è stato toccato; se il controllo di GitHub diventa rosso, decide l'utente;
+- **la coda è lenta anche senza queste modifiche:** in questa sessione `/lavoro/coda` misura 31–33 ms su un limite di 30: rosso in tutti i giri di oggi, e in due su tre sul codice di prima, che a giri alternati misura gli stessi 31–33 ms. Il limite non è stato toccato, e sui computer di GitHub il controllo è verde. Resta la pagina più vicina al suo limite: la 5d, che le aggiunge gli incassi di oggi, la misura per prima;
 - un mese aperto che col giorno corretto **all'indietro** non era dovuto resta aperto (solo nel mese dell'attivazione o d'inizio dell'affitto): per ora un mese non si toglie;
 - un mese pagato **in parte** si corregge o no? Non è deciso: lo chiede la 5b;
 - in tutta l'app «€» può andare a capo da solo, staccato dalla cifra, nelle righe strette: c'era già prima, si può sistemare nel pezzo 13;
 - non provato: telefoni veri, lettori di schermo, persone.
 
-*Proposta:* [#154](https://github.com/av3rgfx/EEcard3/pull/154), **senza unione automatica**: tocca la lettura del mese nella cartella del guardiano, cambia prove del pezzo 4 e i dati su cui si misura la velocità. **Da guardare prima di unirla:**
+*Proposta:* [#154](https://github.com/av3rgfx/EEcard3/pull/154), senza unione automatica perché tocca la lettura del mese nella cartella del guardiano, cambia prove del pezzo 4 e i dati su cui si misura la velocità; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
 - **che cosa leggono i clienti** (`app/src/guardiano/case-del-cliente.server.ts`): in più il giorno e la cifra di prima; chi vede una casa, e da quando, non cambia;
 - **la migrazione `0023`**: due tabelle nuove, e a casa attiva il database rifiuta di riscrivere canone, oneri e giorno di partenza;
 - **il lavoro notturno** (`app/src/notte/canoni.server.ts`): prima blocca le case, poi apre i mesi;
 - **le prove cambiate:** due testi della scheda nel browser e la preparazione di `app/tests/notte.test.ts`; nessuna prova tolta;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
 
-*Prossimo passo:* la **sessione 5b «Un incasso solo»** (messaggio in START_HERE.md), dopo l'unione di questa proposta.
+*Prossimo passo:* la **sessione 5b «Un incasso solo»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (22 dicembre 2026, redesign di cinque schermate)
 Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la skill **`ui-ux-breccia`** e il **redesign di Casa, Tessera, Profilo, Coda e scheda della casa**, preparato e provato in una copia isolata e approvato dall'utente dal confronto «prima e dopo». Scelte, motivi e ciò che era prima: DESIGN.md, «Redesign di cinque schermate (percorso 1)». Testi, dati, permessi e richieste al database non cambiano. **A che pezzo siamo:** come prima, pezzo 5, revisione fatta; la **5a non è cominciata**.
