@@ -160,12 +160,12 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 4, sessione 4c «La casa a inizio mese»
 
-**Prossima sessione**, dopo l'unione della proposta della 4b. Il 21/12/2026 è fatta la **4b «La tessera e il benvenuto»**: il telaio dei clienti, la tessera digitale con il codice, il benvenuto, «Adesione attiva» con «manca un passo» e il codice nella ricerca (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4b»). La 4c mette la casa vera al posto della pagina provvisoria. Poi:
+**Prossima sessione.** Il 21/12/2026 è fatta la **4b «La tessera e il benvenuto»**: il telaio dei clienti, la tessera digitale con il codice, il benvenuto, «Adesione attiva» con «manca un passo» e il codice nella ricerca (STATUS.md, primo punto di ripresa; ARCHITECTURE.md, «Esiti della sessione 4b»). La sua proposta, [#148](https://github.com/av3rgfx/EEcard3/pull/148), è unita dal 22/12/2026. La 4c mette la casa vera al posto della pagina provvisoria. Poi:
 - **4d:** il profilo, e i dati della locazione ancora vuoti che si completano anche a casa attiva (tua scelta del 21/12/2026, PRODUCT.md §12); la sua proposta la unisci tu;
 - **4e:** la fine del pezzo.
 
 **A cura dell'utente:**
-- **unire la proposta della 4b** ([#148](https://github.com/av3rgfx/EEcard3/pull/148); che cosa guardare è in STATUS.md, primo punto di ripresa) e aprire la sessione sull'ambiente «EECard3». La proposta della 4c la unisci tu, perché tocca il guardiano già finito;
+- aprire la sessione sull'ambiente «EECard3»; la proposta della 4c la unisci tu, perché tocca il guardiano già finito;
 - se vuoi, provare la tessera e il benvenuto su un iPhone vero, quando ci sarà un indirizzo di prova: qui si prova solo con Chromium;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui): come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il numero di telefono e gli orari del banco; se nei contratti il giorno entro cui si paga il canone è quasi sempre lo stesso. Restano da chiedere anche il termine di consegna del canone e se al banco si accettano pagamenti parziali (PRODUCT.md §10.10);
 - quando vuoi (non blocca): le voci di «Ciò che resta fuori dal pezzo 3» che spettano a te (STATUS.md, punto di ripresa della 3d), e cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.

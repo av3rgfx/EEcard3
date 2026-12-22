@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4b)
-Fatta la sessione **4b «La tessera e il benvenuto»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4b». **A che pezzo siamo:** pezzo 4, seconda di cinque sessioni, **finita; la proposta la unisce l'utente** (sotto, «Proposta»). La prossima è la **4c «La casa a inizio mese»** (messaggio in START_HERE.md).
+Fatta la sessione **4b «La tessera e il benvenuto»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4b». **A che pezzo siamo:** pezzo 4, seconda di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4c «La casa a inizio mese»** (messaggio in START_HERE.md).
 
 *Ambiente:* la proposta della 4a, [#147](https://github.com/av3rgfx/EEcard3/pull/147), è nel ramo principale, punto di partenza del ramo della sessione; `npm run ambiente -- --senza-app` parte in 15 secondi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -37,6 +37,8 @@ Fatta la sessione **4b «La tessera e il benvenuto»** del pezzo 4 «Benvenuto, 
 - **chi vede la tessera di una società** (`app/src/guardiano/guardiano.server.ts`, `tessereDiOggi`);
 - **le prove cambiate**: chi entra la prima volta passa dal benvenuto, ed «Esci» sta nel profilo; nessuna prova tolta. Nel controllo di velocità il cliente misurato ora ha sempre una tessera;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+**Unita il 22/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità e tutte le 75 prove nel browser in un giro solo).
 
 *Prossimo passo:* **sessione 4c, «La casa a inizio mese»** (messaggio in START_HERE.md).
 
