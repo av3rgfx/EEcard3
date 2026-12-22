@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5a «Il canone giusto»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **revisione del pezzo 5** «Luca paga in agenzia». L'utente ha deciso cinque proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, secondo punto di ripresa, e nel ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). La proposta della revisione, [#152](https://github.com/av3rgfx/EEcard3/pull/152), è **unita il 22/12/2026** su richiesta dell'utente. La 5a costruisce la correzione di canone, oneri e giorno scritti male. Lo stesso giorno è preparato il **redesign di cinque schermate**, proposta [#153](https://github.com/av3rgfx/EEcard3/pull/153) (STATUS.md, primo punto di ripresa; DESIGN.md, «Redesign di cinque schermate»): la 5a parte dopo la sua unione, perché tocca la scheda della casa e la casa dei clienti. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **revisione del pezzo 5** «Luca paga in agenzia». L'utente ha deciso cinque proposte e approvato tre storie di prova: i dettagli sono in STATUS.md, secondo punto di ripresa, e nel ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). La proposta della revisione, [#152](https://github.com/av3rgfx/EEcard3/pull/152), è **unita il 22/12/2026** su richiesta dell'utente. La 5a costruisce la correzione di canone, oneri e giorno scritti male. Lo stesso giorno è **unito** anche il **redesign di cinque schermate**, proposta [#153](https://github.com/av3rgfx/EEcard3/pull/153) (STATUS.md, primo punto di ripresa; DESIGN.md, «Redesign di cinque schermate»): la 5a tocca la scheda della casa e la casa dei clienti, quindi parte dalle schermate nuove. Poi:
 - **5b:** un incasso solo;
 - **5c:** la ricevuta; la sua proposta la unisci tu;
 - **5d:** gennaio è pagato; la sua proposta la unisci tu;
@@ -194,6 +194,7 @@ Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercar
   - lo storico nella scheda della casa e il fatto nel quaderno, con chi, quando, il motivo e la cifra di prima;
   - ciò che leggono i clienti: «Corretto da ƎE il 3 febbraio: prima era 910,00 €». Il motivo scritto dall'operatore non lo vedono.
   Un aumento vero (ISTAT, nuovo accordo) non passa da qui: la pagina lo dice (pezzo 11).
+- Le schermate nuove e quelle toccate seguono il redesign; per disegnarle e rivederle usa la skill `ui-ux-breccia` (procedure B e A), senza riaprire ciò che è già approvato.
 - Prove scritte prima e viste fallire, una per una:
   - la correzione senza motivo, o uguale a prima, che non si salva;
   - due correzioni insieme da due computer: ne resta una, e chi arriva secondo rilegge i dati nuovi;

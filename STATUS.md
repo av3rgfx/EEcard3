@@ -21,9 +21,9 @@ Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la
 
 *Punti aperti:* alcune altre pagine dell'operatore hanno ancora i pulsanti di prima; la scheda della casa a 320 px resta lunga (3228 px); con il testo al 200% su 360 px «dell'Indipendenza» va a capo dentro la parola, come prima.
 
-*Proposta:* [#153](https://github.com/av3rgfx/EEcard3/pull/153), senza unione automatica: la unisce l'utente dopo aver visto le schermate.
+*Proposta:* [#153](https://github.com/av3rgfx/EEcard3/pull/153), tenuta ferma finché l'utente non ha avuto i confronti; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi.
 
-*Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md), dopo l'unione: tocca la scheda della casa e la casa dei clienti.
+*Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md): tocca la scheda della casa e la casa dei clienti, quindi parte dalle schermate nuove.
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md), con sei schede, cinque proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–N. **A che pezzo siamo:** pezzo 5, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
