@@ -4,8 +4,8 @@ import { fileDellaRicevuta, foglioInPiccolo, rispostaConIlFile } from "../lavoro
 import type { Route } from "./+types/lavoro-ricevuta-file";
 
 // I file di una ricevuta per chi lavora in agenzia (pezzo 5, sessione 5c): il foglio da stampare e firmare, il PDF da
-// scaricare e il foglio in piccolo per la pagina. Si leggono come sono stati salvati, mai rifatti. Per i clienti la strada
-// arriva con la 5d.
+// scaricare e il foglio in piccolo per la pagina. Si leggono come sono stati salvati, mai rifatti. I clienti
+// hanno la loro strada, solo per il PDF: ricevuta-file.ts.
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso } = await lavoro(request);
   const nome = params.file;

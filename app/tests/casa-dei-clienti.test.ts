@@ -2,21 +2,18 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { caricaLeSocieta, ID_GLICINI, ID_GLICINI_10, ID_GLICINI_8, ID_LOCAZIONE_GLICINI, idDella } from "../prova/societa-di-prova";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_SAN_VITALE, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
-import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
-import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import { applicaMigrazioni } from "../src/db.server";
 import { correggiIlCanone } from "../src/lavoro/correzione.server";
-import { messaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
+import { iDispositivi, type RispostaDellaPagina } from "./pagine-dei-clienti";
 
 // La casa a inizio mese nelle pagine dei clienti (pezzo 4, sessione 4c; storie 1, 2 e 3 del pezzo 4 e le loro prove
 // automatiche normali; scelte dell'agente B, C, D, F, G, K e P e proposta 2 del ticket
 // .scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md). Si guarda ciò che la pagina riceve, tutto:
 // quello che uno non può vedere non deve nemmeno arrivare al suo browser. Solo l'orologio di JavaScript si sposta.
 
-const ORIGINE = "http://localhost:5173";
 const [MARTA, PAOLO, LUCA, MARCO, GIORGIO] = [
   "marta.ferri@esempio.it",
   "paolo.gentile@esempio.it",
@@ -39,44 +36,14 @@ const ID_PAOLO = idDi("coproprietario");
 const ID_GIORGIO = idDi("proprietario di un'altra casa");
 const ID_PRATELLO = "00000000-0000-4000-8000-0000000001c1";
 
-type Argomenti = { request: Request; params: Record<string, string>; context: unknown };
-type Pagina = { loader: (a: Argomenti) => Promise<unknown> };
-type Risposta = { stato: number; verso: string | null; dati: LeCaseInPagina & { casa: CasaInPagina | null }; testo: string };
+type Risposta = RispostaDellaPagina<LeCaseInPagina & { casa: CasaInPagina | null }>;
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
-let accesso: Accesso;
-const pagine: Record<string, Pagina> = {};
+let dispositivo: (email: string) => Promise<(indirizzo: string) => Promise<Risposta>>;
 
 const righe = async <T>(testo: string, valori: unknown[] = []) => (await prova.pool.query(testo, valori)).rows as T[];
 const il = (giorno: string) => vi.setSystemTime(new Date(`${giorno}T09:00:00Z`));
 
-async function dispositivo(email: string) {
-  await prova.pool.query("delete from limite_di_accesso; delete from limite_richieste");
-  const domanda = new Request(`${ORIGINE}/entra`, { method: "POST", headers: { origin: ORIGINE, "user-agent": "Prova" } });
-  expect((await chiediCodice(accesso, domanda, email)).esito).toBe("inviato");
-  const codice = /\b(\d{6})\b/.exec(messaggiFinti().findLast((m) => m.a === email && m.tipo === "codice")?.testo ?? "")?.[1] ?? "";
-  const esito = await entra(accesso, domanda, email, codice);
-  if (esito.esito !== "entrato") throw new Error(`${email}: ${esito.esito}`);
-  const cookie = esito.intestazioni.getSetCookie().map((c) => c.split(";")[0] ?? "").join("; ");
-  // «/casa», «/casa/<id>» o «/cosa-vedi/<id>»: che cosa risponde la pagina a questo dispositivo.
-  return async (indirizzo: string): Promise<Risposta> => {
-    const [, scheda = "", casa] = new URL(indirizzo, ORIGINE).pathname.split("/");
-    const pagina = pagine[casa ? `/${scheda}/:casa` : `/${scheda}`];
-    if (!pagina) throw new Error(`manca la pagina ${indirizzo}`);
-    try {
-      const tornato = await pagina.loader({
-        request: new Request(`${ORIGINE}${indirizzo}`, { headers: { cookie } }),
-        params: casa ? { casa: decodeURIComponent(casa) } : {},
-        context: {},
-      });
-      const dati = (tornato as { type?: string }).type === "DataWithResponseInit" ? (tornato as { data: unknown }).data : tornato;
-      return { stato: 200, verso: null, dati: dati as Risposta["dati"], testo: JSON.stringify(dati) };
-    } catch (lanciato) {
-      if (!(lanciato instanceof Response)) throw lanciato;
-      return { stato: lanciato.status, verso: lanciato.headers.get("location"), dati: {} as Risposta["dati"], testo: await lanciato.text() };
-    }
-  };
-}
 const apre = async (email: string, indirizzo = "/casa") => (await dispositivo(email))(indirizzo);
 
 // Una casa attiva con la sua locazione, l'incarico e il canone del mese, senza passare dal banco.
@@ -164,10 +131,7 @@ beforeAll(async () => {
   });
   await apriIMesi("2027-02-01");
   process.env.DATABASE_URL = prova.url;
-  accesso = creaAccesso(prova.db);
-  pagine["/casa"] = (await import("../src/routes/casa")) as unknown as Pagina;
-  pagine["/casa/:casa"] = (await import("../src/routes/casa-da-vicino")) as unknown as Pagina;
-  pagine["/cosa-vedi"] = pagine["/cosa-vedi/:casa"] = (await import("../src/routes/cosa-vedi")) as unknown as Pagina;
+  dispositivo = await iDispositivi(prova);
 });
 beforeEach(async () => {
   il("2027-02-01");
@@ -411,6 +375,7 @@ describe("la casa del proprietario", () => {
         testo: "Con bonifico sul conto di Giorgio Valli: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.",
         orari: null,
         inAgenzia: false,
+        ricevuta: null,
       });
       expect(fatto(teresa ?? null, "ƎE consegna il canone a")).toBeUndefined();
     } finally {

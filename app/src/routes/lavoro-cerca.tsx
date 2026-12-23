@@ -20,8 +20,7 @@ const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
-  const operatore = { nome: chi.nome, cognome: chi.cognome };
+  const { chi, accesso, operatore } = await lavoro(request);
   return data({ operatore, recenti: await apertiDiRecente(accesso.db, chi) }, { headers: NIENTE_CACHE });
 }
 

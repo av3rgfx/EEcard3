@@ -3,12 +3,13 @@ import { lavoro } from "../guardiano/guardiano.server.ts";
 import { laCoda } from "../lavoro/coda.server.ts";
 import { DisegnoCondiviso, RichiamoDelDisegno } from "../lavoro/disegno-della-casa.tsx";
 import { Icona } from "../icone.tsx";
+import { Incassi } from "../lavoro/incassi.tsx";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-coda";
 
 // «Coda», la prima scheda dello spazio di lavoro (DESIGN.md, «Spazio dell'operatore», «Lavoro in coda»; scelta
-// dell'agente H del pezzo 2). In cima i numeri del giorno che ci sono già: «voci in coda» e «registrato oggi»; «incassi
-// di oggi» arriva con il pezzo 5. Le voci stanno nell'ordine fisso dei punti fermi (DESIGN.md, «Punti fermi»,
+// dell'agente H del pezzo 2). In cima i tre numeri del giorno: «voci in coda», «incassi di oggi», con il totale
+// (sessione 5d), e «registrato oggi». Le voci stanno nell'ordine fisso dei punti fermi (DESIGN.md, «Punti fermi»,
 // «Operatore di ƎE»): consegne in ritardo, contestazioni aperte, canoni non pagati, consegne da fare, nuovi canoni da
 // controllare, attivazioni e documenti mancanti, scadenze della locazione, controllo annuale della Rete ƎE. Ogni gruppo
 // arriva con il pezzo che lo crea; dal pezzo 2 c'è il sesto, le «Attivazioni da completare». Con la coda vuota, «Niente
@@ -21,8 +22,8 @@ export function meta() {
 export const headers = () => ({ "Cache-Control": "no-store" });
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
-  return { operatore: { nome: chi.nome, cognome: chi.cognome }, ...(await laCoda(accesso.db, chi)) };
+  const { chi, accesso, operatore } = await lavoro(request);
+  return { operatore, ...(await laCoda(accesso.db, chi)) };
 }
 
 type DatiDellaCoda = ReturnType<typeof useLoaderData<typeof loader>>;
@@ -38,13 +39,17 @@ function Numero({ testo, valore }: { testo: string; valore: number }) {
 }
 
 export default function Coda() {
-  const { operatore, vociInCoda, registratoOggi, attivazioni, registrati, altriRegistrati } = useLoaderData<typeof loader>();
+  const { operatore, vociInCoda, incassiDiOggi, registratoOggi, attivazioni, registrati, altriRegistrati } = useLoaderData<typeof loader>();
   return (
     <Telaio operatore={operatore} scheda="coda">
       <div className="flex flex-col gap-x-10 gap-y-2 laterale:flex-row laterale:flex-wrap laterale:items-baseline">
         <h1 className="text-titolo">Coda</h1>
         <dl className="flex flex-wrap gap-x-8 gap-y-1">
-          <Numero testo="voci in coda" valore={vociInCoda} />
+          <Numero testo={vociInCoda === 1 ? "voce in coda" : "voci in coda"} valore={vociInCoda} />
+          <Numero
+            testo={`${incassiDiOggi.quanti === 1 ? "incasso" : "incassi"} di oggi${incassiDiOggi.quanti > 0 ? `, ${incassiDiOggi.totale}` : ""}`}
+            valore={incassiDiOggi.quanti}
+          />
           <Numero testo="registrato oggi" valore={registratoOggi} />
         </dl>
       </div>
@@ -96,18 +101,39 @@ export default function Coda() {
             )}
           </section>
         )}
-        {registrati.length > 0 && <RegistratoOggi registrati={registrati} altri={altriRegistrati} />}
+        {incassiDiOggi.quanti + registrati.length > 0 && (
+          <div className="flex min-w-0 flex-col gap-8">
+            {incassiDiOggi.quanti > 0 && (
+              <section aria-labelledby="incassi" className="flex flex-col">
+                <h2 id="incassi" className={titoloDellElenco}>
+                  Incassi di oggi
+                </h2>
+                <Incassi incassi={incassiDiOggi.elenco} />
+                <Altri quanti={incassiDiOggi.altri} />
+              </section>
+            )}
+            {registrati.length > 0 && <RegistratoOggi registrati={registrati} altri={altriRegistrati} conIncassi={incassiDiOggi.quanti > 0} />}
+          </div>
+        )}
       </div>
     </Telaio>
   );
 }
 
-// Il lavoro già fatto oggi, dal più recente: un elenco pulito, più leggero delle voci da fare.
-function RegistratoOggi({ registrati, altri }: { registrati: DatiDellaCoda["registrati"]; altri: number }) {
+const titoloDellElenco = "border-b border-linea pb-2 text-sezione max-laterale:border-contorno/35";
+
+const Altri = ({ quanti }: { quanti: number }) =>
+  quanti > 0 && (
+    <p className="pt-2 text-secondario text-testo-secondario">E {quanti === 1 ? "un altro, più vecchio" : `altri ${String(quanti)}, più vecchi`}.</p>
+  );
+
+// Il lavoro già fatto oggi, dal più recente: un elenco pulito, più leggero delle voci da fare. Gli incassi stanno sopra, una
+// volta sola: il titolo lo dice, perché il numero in cima conta anche loro.
+function RegistratoOggi({ registrati, altri, conIncassi }: { registrati: DatiDellaCoda["registrati"]; altri: number; conIncassi: boolean }) {
   return (
     <section aria-labelledby="registrato" className="flex flex-col">
-      <h2 id="registrato" className="border-b border-linea pb-2 text-sezione max-laterale:border-contorno/35">
-        Registrato oggi
+      <h2 id="registrato" className={titoloDellElenco}>
+        {conIncassi ? "Altro registrato oggi" : "Registrato oggi"}
       </h2>
       <ul className="flex flex-col">
         {registrati.map((r) => (
@@ -125,11 +151,7 @@ function RegistratoOggi({ registrati, altri }: { registrati: DatiDellaCoda["regi
           </li>
         ))}
       </ul>
-      {altri > 0 && (
-        <p className="pt-2 text-secondario text-testo-secondario">
-          E {altri === 1 ? "un altro, più vecchio" : `altri ${String(altri)}, più vecchi`}.
-        </p>
-      )}
+      <Altri quanti={altri} />
     </section>
   );
 }

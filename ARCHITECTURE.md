@@ -938,6 +938,31 @@ Terza sessione del pezzo 5: il foglio e il PDF della ricevuta (scelte H, I e M d
   - Nella storia 2 nel browser è tolta la verifica che «stampa» e «PDF» non compaiano: ora ci sono.
 - **Non ancora fatto:** ciò che leggono i clienti e gli incassi di oggi (5d); la ricevuta di carta e la sua copia (5e); annullata e sostituita (pezzo 8); la ricevuta della consegna (pezzo 6). Il CAP si scrive solo creando la casa: per una casa che c'è già manca ancora dove aggiungerlo. Il PDF con un lettore di schermo vero e con PAC resta da provare.
 
+## Esiti della sessione 5d (23/12/2026, scelte dell'agente)
+Quarta sessione del pezzo 5: ciò che leggono i clienti dopo il pagamento, le loro ricevute, gli incassi di oggi (proposte 2 e 3, scelte J e K del ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md)). Testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d»; verifiche in STATUS.md.
+- **Nessuna migrazione.** Stati e cifre si ricavano dagli incassi già salvati.
+- **Il guardiano ora guarda il mese** (`app/src/guardiano/tabella.ts`), per la riga «Canone» di PRODUCT.md §10.7:
+  - `leggeIlMese`: chi possiede oggi legge ogni mese, anche di prima che comprasse (scelta J); chi abita, dal mese in cui comincia il suo rapporto a quello in cui finisce; chi abitava lo stesso, per 5 anni dalla fine. Chi rappresenta oggi una società legge ciò che legge la società;
+  - `leggeLaRicevuta`: un foglio solo può dire più mesi, quindi si apre se sono **tutti** di chi guarda, oppure se l'ha pagata lui, o una società che rappresenta oggi. Una ricevuta senza mesi non si apre;
+  - chi vede un mese ma non la sua ricevuta (è entrato dopo) legge nella casa che è pagato e perché la ricevuta non c'è; in «Ricevute» quel mese non compare.
+- **Una lettura e una decisione sola** per l'elenco, la pagina e il file (`ricevute-del-cliente.server.ts`, dentro la richiesta che riconosce chi è entrato). Indirizzi nuovi: `/ricevute/:ricevuta` e `/ricevute/:ricevuta/ricevuta.pdf`, sempre con `no-store`. Il file è quello salvato nella 5c, mai rifatto; il foglio da firmare non ha un indirizzo per i clienti. Ciò che non c'è e ciò che non è suo danno la stessa risposta.
+- **«Invia»** prende il PDF quando si apre la ricevuta, dove il browser sa condividere: Safari apre «Condividi» solo mentre risponde al tocco. *Quanto costa:* una lettura del file in più per ogni ricevuta aperta su quei telefoni. Senza JavaScript i due pulsanti scaricano.
+- **La preferenza della consegna** (`consegna_preferita` della casa) ora la legge anche chi possiede. Si sceglie «Al banco» con i dati dell'incarico ed è **facoltativa**: può restare vuota, e dopo la prima firma nessuna pagina la cambia fino al pezzo 6 («Esiti della sessione 3a»).
+- **Incassi di oggi** e **numero accanto a «Coda»** stanno nelle richieste che c'erano: i primi in quella della coda, dai fatti di oggi; il secondo in quella che riconosce chi lavora, quindi in ogni pagina di lavoro, con l'indice delle case da attivare. **Ultimi pagamenti**: due letture, dalla persona e dalle società che rappresenta oggi, ognuna con il suo indice.
+- **Velocità** sui dati grandi: **nessun limite alzato e nessuna richiesta aggiunta** alle pagine che c'erano, 40 misure su 40 verdi in tre giri. Fra parentesi il limite.
+  - `/lavoro/coda` **16–19 ms** (30) nell'ultimo giro. La misura ora ha 80 incassi con la data di oggi, che prima non aveva; a confronto nello stesso momento, con la stessa giornata, 20–21 prima e 23 ora;
+  - pagina della persona 18–26 (33), «Oggi» 13–15 (36), le altre di lavoro sotto i 19; per il numero accanto a «Coda» si sono misurate tutte;
+  - `/casa` 17–18 (36), `/casa/:casa` 12–13 (36);
+  - `/ricevute` **29–30** (42): ora si misura chi ha più ricevute di tutti, circa 300 per una società, invece di un cliente qualsiasi;
+  - **due voci nuove**, per gli indirizzi nuovi, con il riferimento delle altre pagine dei clienti (12, limite 36): la ricevuta (3 richieste, 23–26 ms) e il suo PDF (4 richieste, 19–20 ms), sempre con il cliente più carico.
+- **Revisione di sicurezza** (`sentry-security-review`): **nessuna vulnerabilità certa.** Controllati: ricevuta e PDF di un'altra casa e di un'altra agenzia; chi è entrato dopo nello stesso affitto; chi abitava, chi possedeva, chi rappresentava la società; la persona ferma; i valori scritti a mano nell'indirizzo; il nome del file; che cosa arriva al browser oltre a ciò che si legge.
+- **Cambi nei controlli:** nessuna prova tolta e nessun limite alzato.
+  - Prova delle sette persone, solo aggiunte: la pagina e il file della ricevuta per ognuno, e chi è entrato dopo. Le ricevute di quella prova ora hanno i mesi.
+  - L'ingresso dei clienti nelle prove sta in `tests/pagine-dei-clienti.ts`, perché serve a due file.
+  - Velocità: la giornata piena e il cliente più carico, che rendono la misura **più severa**.
+  - Storia 1 del pezzo 2: «voce in coda» al singolare, e il numero accanto a «Coda».
+- **Non ancora fatto:** la ricevuta di carta (5e); la cifra del compenso, «Ricevuto», il messaggio «canone pagato» e il «Cambia» della preferenza (pezzo 6); più mesi aperti insieme, per i clienti (pezzo 9); «Scarica le ricevute» dell'anno.
+
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
 - Controlli del codice, aggiornamenti, migrazioni, lavori a orario, avvisi di guasto, piano carta e ambiente di prova: decisi il 1/11/2026 («Decisioni confermate», «Verifica operativa»).

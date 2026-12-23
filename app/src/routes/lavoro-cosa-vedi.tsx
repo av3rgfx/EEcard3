@@ -13,9 +13,9 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi } = await lavoro(request);
+  const { operatore } = await lavoro(request);
   return {
-    operatore: { nome: chi.nome, cognome: chi.cognome },
+    operatore,
     righe: cosaVedeLOperatore().map((r) => ({
       voce: r.voce,
       titolo: r.titolo,

@@ -109,6 +109,36 @@ export const daIncassareInJson = (persona: SQL, agenziaId: string, oggi: string)
       order by k.mese limit 1) m on true
   where incarico_firmato_da_tutti(c.id, ${oggi}::date))`;
 
+// «Ultimi pagamenti» nella pagina della persona (sessione 5d; DESIGN.md, «Al banco»): i suoi e quelli delle società che
+// rappresenta oggi, dal più recente, ciascuno con la sua ricevuta. Una sottorichiesta della stessa pagina; due letture,
+// ognuna con il suo indice.
+const ULTIMI = 5;
+export type UltimoPagamento = Indirizzo & {
+  // L'incasso, che apre la pagina della sua ricevuta (paginaDellaRicevuta).
+  modulo: string;
+  casaId: string;
+  giorno: string;
+  importo: number;
+  numero: number;
+  anno: number;
+  mesi: string[];
+  societa: string | null;
+};
+export const ultimiPagamentiInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
+  select coalesce(json_agg(json_build_object('modulo', u.id, 'casaId', c.id, 'giorno', u.giorno, 'importo', u.importo, 'numero', r.numero, 'anno', r.anno,
+    'mesi', (select json_agg(k.mese order by k.mese) from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = u.id),
+    'societa', (select s.ragione_sociale from societa s where s.id = u.societa_id),
+    'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune) order by u.giorno desc, u.registrato_il desc), '[]')
+  from (
+    select * from (
+      (select i.* from incasso i where i.persona_id = ${persona} and i.agenzia_id = ${agenziaId} order by i.giorno desc, i.registrato_il desc limit ${ULTIMI})
+      union all
+      (select i.* from rappresentante x join incasso i on i.societa_id = x.societa_id and i.agenzia_id = ${agenziaId}
+        where x.persona_id = ${persona} and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)
+        order by i.giorno desc, i.registrato_il desc limit ${ULTIMI})) tutti
+    order by giorno desc, registrato_il desc limit ${ULTIMI}) u
+    join ricevuta r on r.incasso_id = u.id join locazione l on l.id = u.locazione_id join casa c on c.id = l.casa_id)`;
+
 // L'incasso già registrato con quel numero di modulo, per questa casa e questa persona (o la società di cui è l'affitto).
 const registratoIn = (operatore: Operatore, { personaId, casaId, modulo }: DiChi) => sql`
   from incasso i join locazione l on l.id = i.locazione_id

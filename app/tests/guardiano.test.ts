@@ -28,7 +28,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { persona as tabellaDellePersone } from "../src/db/schema";
 import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
 import { permesso, type Chi } from "../src/guardiano/guardiano.server";
-import { TABELLA, VOCI, type Voce } from "../src/guardiano/tabella";
+import { leggeIlMese, leggeLaRicevuta, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Voce } from "../src/guardiano/tabella";
 import { databaseVuoto } from "./aiuto";
 
 // La tabella di PRODUCT.md §10.7 per le 7 persone di Via dei Tigli 14 (ARCHITECTURE.md, «Dati e permessi», «Chi vede
@@ -228,6 +228,49 @@ describe("le date dei rapporti decidono, nessuno toglie l'accesso a mano", () =>
   test("un rapporto che comincia domani oggi non dà niente", async () => {
     expect(await vede("inquilino", "canone", ID_LOCAZIONE_IN_CORSO, "2024-01-31")).toBe("no");
     expect(await vede("proprietario", "ape", ID_TIGLI, "2016-02-29")).toBe("no");
+  });
+});
+
+// La riga «Canone» mese per mese (sessione 5d; scelta J del pezzo 5): chi possiede oggi legge tutto; chi abita, dal mese in
+// cui è cominciato il suo rapporto; chi abitava, i suoi mesi per 5 anni. Oggi è il 15/12/2026.
+describe("i mesi e le ricevute che ciascuno legge", () => {
+  const con = (fonti: Partial<Fonti>): Fonti => ({ ...NESSUNA_FONTE, casaAttiva: true, ...fonti });
+  const rappresentata = (dal: string, al: string | null, fonti: Partial<Pick<Fonti, "proprieta" | "inquilino">>) =>
+    con({ perLeSocieta: [{ rappresentanza: { dal, al }, proprieta: [], inquilino: [], ...fonti }] });
+  const ANNA = con({ inquilino: [{ dal: "2025-09-15", al: null }] });
+  const MARCO = con({ inquilino: [{ dal: "2019-02-01", al: "2023-12-31" }], locazioneFinita: true });
+
+  test.each<[string, Fonti, Record<string, boolean>]>([
+    ["chi possiede oggi", con({ proprieta: [{ dal: "2026-03-01", al: null }] }), { "2024-02-01": true, "2027-01-01": true }],
+    ["chi ha venduto ieri", con({ proprieta: [{ dal: "2016-03-01", al: "2026-12-14" }] }), { "2024-02-01": false, "2026-12-01": false }],
+    ["chi abita, entrato il 15 settembre 2025", ANNA, { "2025-08-01": false, "2025-09-01": true, "2026-12-01": true, "2027-01-01": true }],
+    ["chi abita e va via a marzo", con({ inquilino: [{ dal: "2025-09-01", al: "2027-03-31" }] }), { "2027-03-01": true, "2027-04-01": false }],
+    ["chi abitava", MARCO, { "2019-01-01": false, "2019-02-01": true, "2023-12-01": true, "2024-01-01": false }],
+    ["chi abitava, dopo 5 anni", con({ inquilino: [{ dal: "2019-02-01", al: "2021-12-14" }] }), { "2021-12-01": false }],
+    ["chi comincia domani", con({ inquilino: [{ dal: "2026-12-16", al: null }] }), { "2026-12-01": false, "2027-01-01": false }],
+    ["chi ha l'ingresso da scrivere", con({ inquilino: [{ dal: null, al: null }] }), { "2026-12-01": false }],
+    ["chi rappresenta oggi la società che possiede", rappresentata("2026-12-11", null, { proprieta: [{ dal: "2026-02-01", al: null }] }), { "2026-04-01": true }],
+    ["chi la rappresentava", rappresentata("2020-01-01", "2026-12-14", { proprieta: [{ dal: "2026-02-01", al: null }] }), { "2026-04-01": false }],
+    ["una casa non ancora attiva", { ...ANNA, casaAttiva: false }, { "2026-12-01": false }],
+    ["chi lavora in agenzia, anche se non è attiva", { ...NESSUNA_FONTE, stessaAgenzia: true }, { "2024-02-01": true }],
+    ["nessuno", con({}), { "2026-12-01": false }],
+  ])("%s", (_chi, fonti, attesi) => {
+    expect(Object.fromEntries(Object.keys(attesi).map((mese) => [mese, leggeIlMese(fonti, mese, OGGI)]))).toEqual(attesi);
+  });
+
+  test("una ricevuta con più mesi si legge se sono tutti suoi, o se l'ha pagata chi guarda", () => {
+    const legge = (fonti: Fonti, mesi: string[], haPagato = false) => leggeLaRicevuta(fonti, { mesi, haPagato }, OGGI);
+    expect(legge(ANNA, ["2025-09-01", "2025-10-01"])).toBe(true);
+    expect(legge(ANNA, ["2025-08-01", "2025-09-01"])).toBe(false);
+    // Pagata in anticipo e poi l'affitto è finito prima: resta di chi l'ha pagata, non degli altri.
+    expect(legge(MARCO, ["2023-12-01", "2024-01-01"])).toBe(false);
+    expect(legge(MARCO, ["2023-12-01", "2024-01-01"], true)).toBe(true);
+    // Averla pagata non basta senza un rapporto che valga oggi.
+    expect(legge(con({ inquilino: [{ dal: "2019-02-01", al: "2021-12-14" }] }), ["2021-11-01"], true)).toBe(false);
+    expect(legge({ ...ANNA, casaAttiva: false }, ["2026-12-01"], true)).toBe(false);
+    // Una ricevuta che non dice i suoi mesi non è di nessun cliente.
+    expect(legge(ANNA, [], true)).toBe(false);
+    expect(legge(con({ proprieta: [{ dal: "2016-03-01", al: null }] }), [])).toBe(false);
   });
 });
 

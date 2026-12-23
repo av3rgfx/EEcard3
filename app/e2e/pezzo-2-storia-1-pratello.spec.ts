@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chiediIlCodice, database, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
+import { chiediIlCodice, COMPUTER, database, nonEsceDiLato, saraEntra, schermata, senzaErroriDiAccessibilita, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
 import { PRIMO, piuGiorni } from "./giorni.ts";
 import { giorno } from "../src/guardiano/parole.ts";
 
@@ -180,11 +180,21 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     const attivazioni = sara.getByRole("region", { name: "Attivazioni da completare" });
     // Dalla 3b Marta ha già l'adesione da proprietaria (dati di Via dei Tigli 14), che vale anche per questa casa.
     await expect(attivazioni.getByRole("link")).toHaveText([/^Via del Pratello 12, int\. 2.*Marta Ferri · manca l'incarico di gestione$/]);
-    expect(await numero(sara, "voci in coda")).toBe(1);
+    expect(await numero(sara, "voce in coda")).toBe(1);
     expect(await numero(sara, "registrato oggi")).toBe(registratoPrima + 5);
     await expect(sara.getByText("Niente in coda")).toHaveCount(0);
     await senzaErroriDiAccessibilita(sara);
+    // Lo stesso numero accanto a «Coda» (pezzo 5, sessione 5d), nella barra laterale e, sul telefono, nella scheda in basso.
+    const accanto = sara.getByRole("navigation", { name: "Spazio di lavoro" }).getByRole("link", { name: /^Coda ?1 voce$/ });
+    await expect(accanto).toBeVisible();
     await schermata(sara, "s1-7-coda-con-attivazione");
+    const schermo = sara.viewportSize() ?? COMPUTER;
+    await sara.setViewportSize({ width: 360, height: 800 });
+    await expect(accanto).toBeVisible();
+    await nonEsceDiLato(sara);
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-7-coda-con-attivazione-360");
+    await sara.setViewportSize(schermo);
     await attivazioni.getByRole("link").click();
     await expect(sara.getByRole("heading", { level: 1, name: "Via del Pratello 12, int. 2" })).toBeVisible();
     expect(new URL(sara.url()).pathname).toBe(casa);

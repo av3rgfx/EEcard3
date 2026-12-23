@@ -21,9 +21,9 @@ export function meta() {
 export const headers = () => ({ "Cache-Control": "no-store" });
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi } = await lavoro(request);
+  const { operatore } = await lavoro(request);
   const foglio = new URL(request.url).searchParams.get("foglio") === "nuova" ? ("nuova" as const) : null;
-  return { operatore: { nome: chi.nome, cognome: chi.cognome }, foglio };
+  return { operatore, foglio };
 }
 
 export async function action({ request }: Route.ActionArgs) {

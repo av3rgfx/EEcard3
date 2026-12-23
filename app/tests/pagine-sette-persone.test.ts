@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { creaAutenticatore } from "../prova/autenticatore";
 import { pagineDa, type Pagina } from "../prova/guardiano-pagine";
@@ -6,11 +8,12 @@ import {
   ID_GLICINI,
   ID_GLICINI_10,
   ID_GLICINI_8,
+  ID_LOCAZIONE_GLICINI_FINITA,
   ID_STUDIO_VERDI,
   PERSONE_DELLE_SOCIETA,
   type ChiDellaSocieta,
 } from "../prova/societa-di-prova";
-import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_FINITA, ID_LOCAZIONE_IN_CORSO, ID_SAN_VITALE, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
 import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
@@ -33,6 +36,11 @@ const ID_MODULO = "00000000-0000-4000-8000-00000000eeee";
 // ricevuta e il modulo con cui sono nati hanno lo stesso identificativo.
 const RICEVUTA_DI_LUCA = "00000000-0000-4000-8000-00000000ee01";
 const RICEVUTA_DI_MARCO = "00000000-0000-4000-8000-00000000ee02";
+// Altre tre per i clienti (sessione 5d), con i mesi: di Luca per ottobre 2025, quando Anna c'era già; di Luca per agosto e
+// settembre 2025, a cavallo dell'ingresso di Anna; di Studio Verdi, che ha affittato Via dei Glicini 8 fino a fine 2025.
+const RICEVUTA_CON_ANNA = "00000000-0000-4000-8000-00000000ee03";
+const RICEVUTA_A_CAVALLO = "00000000-0000-4000-8000-00000000ee04";
+const RICEVUTA_DI_STUDIO_VERDI = "00000000-0000-4000-8000-00000000ee05";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -96,6 +104,27 @@ const MARTA = persona("proprietario").id;
 // Luca, inquilino di Via dei Tigli 14 («Dove si paga» già consegnato) e della casa da attivare (incarico non firmato).
 const LUCA = persona("inquilino").id;
 
+// La pagina di una ricevuta e il suo file si aprono alle stesse persone, nello stesso ordine delle righe qui sotto.
+const RICEVUTE_DEI_CLIENTI = (file: string) =>
+  (
+    [
+      // Giugno 2025: Anna, entrata dopo Luca nello stesso affitto, non la legge.
+      [RICEVUTA_DI_LUCA, [E, P, P, P, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      // Dicembre 2023: Marco, che ci abitava, sì; Luca e Anna, entrati dopo di lui, no.
+      [RICEVUTA_DI_MARCO, [E, P, P, NT, NT, P, NT, E, E, NT, NT, NT, NT]],
+      [RICEVUTA_CON_ANNA, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]],
+      // Il PDF dice anche agosto, prima di Anna: resta a chi ha pagato e a chi possiede.
+      [RICEVUTA_A_CAVALLO, [E, P, P, P, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      // Una società ex inquilina: Elena, che la rappresenta oggi, e Andrea per la società che possiede la casa; Giulia, che
+      // non la rappresenta più, no.
+      [RICEVUTA_DI_STUDIO_VERDI, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, P, NT]],
+      [ID_CHE_NON_ESISTE, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      ["1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      // Il codice di una casa o di una locazione non apre niente, nemmeno a chi la vede.
+      [ID_TIGLI, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+    ] as [string, Esito[]][]
+  ).map(([id, esiti]): [string, Esito[]] => [`/ricevute/${id}${file}`, esiti]);
+
 // Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola,
 // Andrea (rappresentante di oggi della Glicini), Giulia (che la rappresentava fino al 10/12/2026), Elena (rappresentante
 // di Studio Verdi, ex inquilina di Via dei Glicini 8) e Teresa (dell'agenzia, senza rapporti).
@@ -109,6 +138,11 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/benvenuto": [["/benvenuto", [E, A, P, A, A, A, A, E, E, A, A, A, A]]],
   // Le schede del telaio dei clienti (sessione 4b): ognuno la sua tessera, che dicono «la tessera di ognuno» qui sotto.
   "/ricevute": [["/ricevute", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
+  // Una ricevuta e il suo PDF per i clienti (sessione 5d; PRODUCT.md §10.7, riga «Canone»; scelta J del pezzo 5): chi
+  // possiede la casa oggi e chi la rappresenta oggi; chi ci abita, dal mese in cui è entrato; chi ci abitava, i suoi mesi,
+  // per 5 anni. Chi lavora in agenzia non entra dalle pagine dei clienti: ha le sue.
+  "/ricevute/:ricevuta": RICEVUTE_DEI_CLIENTI(""),
+  "/ricevute/:ricevuta/ricevuta.pdf": RICEVUTE_DEI_CLIENTI("/ricevuta.pdf"),
   "/tessera": [["/tessera", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/documenti": [["/documenti", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/profilo": [
@@ -239,7 +273,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/societa/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   // La ricevuta e i suoi file (sessione 5c): solo l'operatore della sua agenzia. Nessun cliente, né chi paga né chi possiede
-  // la casa: la loro strada arriva con la 5d. L'operatrice di un'altra agenzia trova la stessa risposta di una che non c'è.
+  // la casa: la loro strada è «/ricevute/…» (sessione 5d). L'operatrice di un'altra agenzia trova la stessa risposta di una che non c'è.
   "/lavoro/ricevute/:ricevuta/:file": [
     ...[RICEVUTA_DI_LUCA, RICEVUTA_DI_MARCO].flatMap((ricevuta) =>
       ["foglio.pdf", "ricevuta.pdf", "anteprima.png"].map((file): [string, Esito[]] => [
@@ -390,16 +424,31 @@ beforeAll(async () => {
       (_, n: string) => ["", ID_SOCIETA, ID_AGENZIA, ID_SOCIETA_LONTANA, ID_ALTRA_AGENZIA, ID_DA_ATTIVARE].map((id) => `'${id}'`)[Number(n)] ?? "",
     ),
   );
-  // Le ricevute nascono a mano, senza le regole del database: qui conta chi le apre. Il PDF è vero, e piccolo.
-  const [luca, marco] = ["inquilino" as const, "ex inquilino" as const].map((tipo) => persona(tipo).id);
-  for (const [n, [id, chi]] of [[RICEVUTA_DI_LUCA, luca], [RICEVUTA_DI_MARCO, marco]].entries()) {
+  // Le ricevute nascono a mano, senza le regole del database: qui conta chi le apre. Il PDF è vero, e piccolo. I mesi sono
+  // quelli già aperti dal lavoro notturno; quelli delle locazioni finite, senza canone in Connetto, nascono qui.
+  const luca = persona("inquilino").id;
+  for (const [n, [id, chi, locazione, mesi]] of (
+    [
+      [RICEVUTA_DI_LUCA, luca, ID_LOCAZIONE_IN_CORSO, ["2025-06-01"]],
+      [RICEVUTA_DI_MARCO, persona("ex inquilino").id, ID_LOCAZIONE_FINITA, ["2023-12-01"]],
+      [RICEVUTA_CON_ANNA, luca, ID_LOCAZIONE_IN_CORSO, ["2025-10-01"]],
+      [RICEVUTA_A_CAVALLO, luca, ID_LOCAZIONE_IN_CORSO, ["2025-08-01", "2025-09-01"]],
+      [RICEVUTA_DI_STUDIO_VERDI, null, ID_LOCAZIONE_GLICINI_FINITA, ["2025-12-01"]],
+    ] as [string, string | null, string, string[]][]
+  ).entries()) {
+    const chiPaga = chi ? `'${chi}', null` : `null, '${ID_STUDIO_VERDI}'`;
+    const queiMesi = `array[${mesi.map((m) => `'${m}'`).join()}]::date[]`;
     await prova.pool.query(`begin; set local session_replication_role = replica;
-      insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
-        select '${String(id)}', locazione_id, agenzia_id, persona_id, dal, 90000, 'contanti', 'banco', '${persona("operatore").id}' from inquilino
-        where persona_id = '${String(chi)}' and locazione_id in (select id from locazione where casa_id = '${ID_TIGLI}');
-      insert into ricevuta (id, incasso_id, agenzia_id, anno, numero) values ('${String(id)}', '${String(id)}', '${ID_AGENZIA}', 2020, ${String(n + 1)});
+      insert into canone_del_mese (locazione_id, mese, scadenza) select '${locazione}', m, m + 4 from unnest(${queiMesi}) m on conflict (locazione_id, mese) do nothing;
+      insert into riga_del_canone (canone_del_mese_id, voce, importo) select k.id, 'canone', 90000 from canone_del_mese k
+        where k.locazione_id = '${locazione}' and k.mese = any(${queiMesi}) and not exists (select from riga_del_canone r where r.canone_del_mese_id = k.id);
+      insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id)
+        values ('${id}', '${locazione}', '${ID_AGENZIA}', ${chiPaga}, '${mesi[0] ?? ""}', ${String(90_000 * mesi.length)}, 'contanti', 'banco', '${persona("operatore").id}');
+      insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select '${id}', k.id, 90000 from canone_del_mese k
+        where k.locazione_id = '${locazione}' and k.mese = any(${queiMesi});
+      insert into ricevuta (id, incasso_id, agenzia_id, anno, numero) values ('${id}', '${id}', '${ID_AGENZIA}', 2020, ${String(n + 1)});
       insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
-        select '${String(id)}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo);
+        select '${id}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo);
       commit`);
   }
   process.env.DATABASE_URL = prova.url;
@@ -472,6 +521,22 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
     }
   });
 
+  // Sessione 5d (DESIGN.md, 27/10/2026): il numero accanto a «Coda» sta in ogni pagina di lavoro, e conta le voci in coda
+  // dell'agenzia di chi guarda: una casa da attivare per Sara, nessuna per Paola.
+  test("ogni pagina di lavoro con la barra dice quante voci ci sono in coda, solo della propria agenzia", async () => {
+    const conLaBarra = pagine.filter((p) => /<Telaio\b/.test(readFileSync(join(import.meta.dirname, "../src", p.file), "utf8")));
+    expect(conLaBarra.length).toBeGreaterThanOrEqual(10);
+    for (const { percorso, file } of conLaBarra) {
+      for (const [n, chi] of (["operatore", "operatrice di un'altra agenzia"] as const).entries()) {
+        const riga = ATTESI[percorso]?.find(([, esiti]) => esiti[CHI.indexOf(chi)] === P);
+        if (!riga) continue;
+        const { dati } = await esitoDi(() => moduli.get(file)?.loader?.({ request: richiesta(riga[0], chi), params: parametri(percorso, riga[0]), context: {} }));
+        const { operatore } = { ...(dati as { data?: object }), ...(dati as { data?: object }).data } as { operatore?: unknown };
+        expect(operatore, `${percorso} ${chi}`).toEqual([{ nome: "Sara", cognome: "Bianchi", inCoda: 1 }, { nome: "Paola", cognome: "Neri", inCoda: 0 }][n]);
+      }
+    }
+  });
+
   // Sessione 5c: i file sono risposte intere, senza la pagina intorno.
   test("i file della ricevuta e l'anteprima non restano nella cache, dicono che cosa sono e si aprono con il loro nome", async () => {
     const apri = async (percorso: string, indirizzo: string) => {
@@ -503,7 +568,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   // Revisione di sicurezza della 2-bis d (bassa): la casa mostra al rappresentante partita IVA, sede e
   // chi ha rappresentato la società prima; su un telefono condiviso, dopo «Esci», «Indietro» non deve ridarle dalla cache.
   test("le pagine dei clienti con le case e i dati della società non restano nella cache del browser", () => {
-    for (const percorso of ["/casa", "/casa/:casa", "/benvenuto", "/tessera", "/ricevute", "/documenti", "/profilo", "/entra"]) {
+    for (const percorso of ["/casa", "/casa/:casa", "/benvenuto", "/tessera", "/ricevute", "/ricevute/:ricevuta", "/documenti", "/profilo", "/entra"]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
@@ -613,6 +678,78 @@ describe("la tessera di ognuno (sessione 4b)", () => {
         expect([...new Set(JSON.stringify(dati).match(/EE-\d{4}-\d{2}/g))], `${percorso} ${chi}`).toEqual(suoi);
       }
     }
+  });
+});
+
+describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione 5d)", () => {
+  // La pagina, il file e l'elenco: tre strade, la stessa risposta.
+  type Strade = Record<"/ricevute/:ricevuta" | "/ricevute/:ricevuta/ricevuta.pdf" | "elenco", string>;
+  const apre = async (chi: Chi, ricevuta: string): Promise<Strade> => {
+    const esiti = { "/ricevute/:ricevuta": "", "/ricevute/:ricevuta/ricevuta.pdf": "" };
+    for (const [percorso, indirizzo] of [
+      ["/ricevute/:ricevuta", `/ricevute/${ricevuta}`],
+      ["/ricevute/:ricevuta/ricevuta.pdf", `/ricevute/${ricevuta}/ricevuta.pdf`],
+    ] as const) {
+      const loader = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "")?.loader;
+      if (!loader) throw new Error(`manca ${percorso}`);
+      esiti[percorso] = (await esitoDi(() => loader({ request: richiesta(indirizzo, chi), params: { ricevuta }, context: {} }))).esito;
+    }
+    const elenco = moduli.get(pagine.find((p) => p.percorso === "/ricevute")?.file ?? "")?.loader;
+    const { esito, dati } = await esitoDi(() => elenco?.({ request: richiesta("/ricevute?mese=2025-06", chi), params: {}, context: {} }));
+    return { ...esiti, elenco: esito === P ? (JSON.stringify(dati).includes(ricevuta) ? "c'è" : "non c'è") : esito };
+  };
+  const tutte = (esito: Esito, elenco: string): Strade => ({ "/ricevute/:ricevuta": esito, "/ricevute/:ricevuta/ricevuta.pdf": esito, elenco });
+
+  test("chi ha venduto la casa non legge più le ricevute dal giorno dopo; l'altro proprietario sì", async () => {
+    const vende = (al: string) => prova.pool.query("update proprieta set al = $1 where casa_id = $2 and persona_id = $3", [al, ID_TIGLI, MARTA]);
+    try {
+      await vende("2026-12-15");
+      expect(await apre("proprietario", RICEVUTA_DI_LUCA)).toEqual(tutte(P, "c'è"));
+      await vende("2026-12-14");
+      expect(await apre("proprietario", RICEVUTA_DI_LUCA)).toEqual(tutte(NT, "non c'è"));
+      expect(await apre("coproprietario", RICEVUTA_DI_LUCA)).toEqual(tutte(P, "c'è"));
+    } finally {
+      await prova.pool.query("update proprieta set al = null where casa_id = $1 and persona_id = $2", [ID_TIGLI, MARTA]);
+    }
+  });
+
+  test("chi ha l'accesso fermo torna all'entrata, anche per il file della sua ricevuta", async () => {
+    try {
+      await prova.pool.query("update account set fermato_il = now() where persona_id = $1", [LUCA]);
+      expect(await apre("inquilino", RICEVUTA_DI_LUCA)).toEqual(tutte(E, E));
+    } finally {
+      await prova.pool.query("update account set fermato_il = null where persona_id = $1", [LUCA]);
+    }
+    expect(await apre("inquilino", RICEVUTA_DI_LUCA)).toEqual(tutte(P, "c'è"));
+  });
+
+  test("Marco legge le sue ricevute fino a 5 anni dalla fine dell'affitto, non un giorno di più", async () => {
+    const fino = (al: string) => prova.pool.query("update inquilino set al = $1 where locazione_id = $2", [al, ID_LOCAZIONE_FINITA]);
+    try {
+      await fino("2021-12-15");
+      // Dicembre 2023 non è più un suo mese: la ricevuta resta sua perché l'ha pagata lui.
+      expect((await apre("ex inquilino", RICEVUTA_DI_MARCO))["/ricevute/:ricevuta"]).toBe(P);
+      await fino("2021-12-14");
+      expect((await apre("ex inquilino", RICEVUTA_DI_MARCO))["/ricevute/:ricevuta"]).toBe(NT);
+    } finally {
+      await fino("2023-12-31");
+    }
+  });
+
+  test("il file per i clienti è il PDF con il suo nome, mai nella cache; il foglio da firmare e l'anteprima non ci sono", async () => {
+    const pagina = pagine.find((p) => p.percorso === "/ricevute/:ricevuta/ricevuta.pdf");
+    const { dati } = await esitoDi(() =>
+      moduli.get(pagina?.file ?? "")?.loader?.({ request: richiesta(`/ricevute/${RICEVUTA_DI_LUCA}/ricevuta.pdf`, "inquilino"), params: { ricevuta: RICEVUTA_DI_LUCA }, context: {} }),
+    );
+    const risposta = dati as Response;
+    expect(Object.fromEntries(risposta.headers)).toEqual({
+      "cache-control": "no-store",
+      "content-type": "application/pdf",
+      "content-disposition": 'inline; filename="Ricevuta-1-2020.pdf"',
+      "x-content-type-options": "nosniff",
+    });
+    expect(Buffer.from(await risposta.arrayBuffer()).equals(PDF_PICCOLO)).toBe(true);
+    expect(pagine.filter((p) => p.percorso.startsWith("/ricevute")).map((p) => p.percorso)).toEqual(["/ricevute", "/ricevute/:ricevuta", "/ricevute/:ricevuta/ricevuta.pdf"]);
   });
 });
 
@@ -919,7 +1056,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const incassi = async () =>
       (
         await prova.pool.query<{ r: string }>(
-          `select (select count(*) from incasso where giorno >= '2026-12-01') || '/' || (select count(*) from parte_dell_incasso) || '/' || (select count(*) from ricevuta where anno >= 2026)
+          `select (select count(*) from incasso where giorno >= '2026-12-01') || '/' || (select count(*) from parte_dell_incasso p join incasso i on i.id = p.incasso_id where i.giorno >= '2026-12-01') || '/' || (select count(*) from ricevuta where anno >= 2026)
              || '/' || (select count(*) from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id where r.anno >= 2026)
              || '/' || (select count(*) from fatto where tipo = 'incasso-registrato') || '/' || (select count(*) from canone_del_mese where locazione_id = $1) as r`,
           [ID_LOCAZIONE_IN_CORSO],
@@ -949,9 +1086,9 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     } finally {
       await prova.pool.query(`begin; set local session_replication_role = replica;
         delete from fatto where tipo = 'incasso-registrato'; delete from file_della_ricevuta where ricevuta_id in (select id from ricevuta where anno >= 2026);
-        delete from ricevuta where anno >= 2026; delete from serie_delle_ricevute; delete from parte_dell_incasso;
-        delete from incasso where giorno >= '2026-12-01'; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}');
-        delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; commit`);
+        delete from ricevuta where anno >= 2026; delete from serie_delle_ricevute; delete from parte_dell_incasso where incasso_id in (select id from incasso where giorno >= '2026-12-01');
+        delete from incasso where giorno >= '2026-12-01'; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01');
+        delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01'; commit`);
     }
   });
 

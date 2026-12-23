@@ -1,17 +1,30 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { accendiAllOra, COMPUTER, database, guarda, nonEsceDiLato, saraEntra, schermata, togliGliIncassi } from "./aiuto.ts";
-import { alleOre, ilMese, meseEAnno, piuGiorni, PRIMO } from "./giorni.ts";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+  accendiAllOra,
+  benvenutoVisto,
+  clienteEntra,
+  COMPUTER,
+  database,
+  guarda,
+  nonEsceDiLato,
+  saraEntra,
+  schermata,
+  TELEFONO,
+  togliGliIncassi,
+} from "./aiuto.ts";
+import { alleOre, conIlNome, ilMese, inLettere, meseEAnno, piuGiorni, PRIMO } from "./giorni.ts";
 import { giaPagati, ultimaRicevuta } from "./incassi.ts";
 import { laNotte } from "./pratello.ts";
-import { ID_LOCAZIONE_IN_CORSO as LOCAZIONE, PERSONE } from "../prova/via-dei-tigli.ts";
+import { ID_LOCAZIONE_IN_CORSO as LOCAZIONE, ID_TIGLI, PERSONE } from "../prova/via-dei-tigli.ts";
 import { TYPST } from "../src/typst.server.ts";
 
-// Storia 1 del pezzo 5 in docs/storie-di-prova.md, «Luca paga gennaio e trova la ricevuta»: i passi 2 e 3, con il foglio da
-// stampare (sessione 5c) e senza ciò che leggono i clienti (5d). L'app è accesa con l'orologio di martedì 12
-// gennaio 2027, qui il 12 del mese prossimo; i mesi prima sono già pagati, e nell'anno della storia nessuna ricevuta ancora.
+// Storia 1 del pezzo 5 in docs/storie-di-prova.md, «Luca paga gennaio e trova la ricevuta»: al banco con il foglio da
+// stampare (sessione 5c, passi 2 e 3), poi ciò che leggono Luca, Anna, Marta e la coda di Sara (5d, passi 1 e 4–7). L'app è
+// accesa con l'orologio di martedì 12 gennaio 2027, qui il 12 del mese prossimo, dalle 10:40 anche per il passo 1, che nella
+// storia è alle 8:30; i mesi prima sono già pagati, e nell'anno della storia nessuna ricevuta ancora.
 const IL_DODICI = piuGiorni(PRIMO, 11);
 const ANNO = PRIMO.slice(0, 4);
 const MESE = ilMese(PRIMO);
@@ -19,7 +32,31 @@ const DOPO = `${piuGiorni(PRIMO, 31).slice(0, 7)}-01`;
 const APP = "http://localhost:3104";
 const LUCA = PERSONE.find((p) => p.nome === "Luca")?.id ?? "";
 const conAnno = (giorno: string) => meseEAnno(giorno).replace(/^./, (l) => l.toUpperCase());
+const MARTEDI = `${conIlNome(IL_DODICI)} ${ilMese(IL_DODICI).toLowerCase()}`;
+const DODICI = `12 ${ilMese(IL_DODICI).toLowerCase()}`;
+const RICEVUTA = `n. 501/${ANNO}`;
+const EMAIL = PERSONE.filter((p) => ["Luca", "Anna", "Marta"].includes(p.nome)).map((p) => p.email);
 let inizio = "";
+let benvenuti: string[] = [];
+
+// Un cliente nel suo telefono. I limiti si contano con l'orologio vero, e qui si entra più volte in pochi minuti.
+async function entra(browser: Browser, nome: string) {
+  await database((db) => db.query("delete from limite_di_accesso; delete from limite_richieste"));
+  const pagina = await (await browser.newContext({ baseURL: APP, viewport: TELEFONO })).newPage();
+  await clienteEntra(pagina, PERSONE.find((p) => p.nome === nome)?.email ?? "");
+  await expect(pagina).toHaveURL(/\/casa$/);
+  return pagina;
+}
+const titolo = (pagina: Page, nome: string) => expect(pagina.getByRole("heading", { level: 1, name: nome, exact: true })).toBeVisible();
+// Le larghezze che «guarda» non prova.
+async function ancheA(pagina: Page, nome: string) {
+  for (const width of [360, 768]) {
+    await pagina.setViewportSize({ width, height: 900 });
+    await nonEsceDiLato(pagina);
+    await schermata(pagina, `${nome}-${String(width)}`);
+  }
+  await pagina.setViewportSize(TELEFONO);
+}
 
 // Typst con un guasto a comando: finché c'è il file «guasto» esce subito, con un errore.
 const CARTELLA = mkdtempSync(join(tmpdir(), "eecard3-typst-"));
@@ -41,6 +78,12 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     // Se il mese prossimo non è gennaio, l'anno ha già le ricevute dei mesi prima: i numeri ripartono da qui.
     await database((db) => db.query("delete from serie_delle_ricevute where anno = $1", [ANNO]));
     await ultimaRicevuta(ANNO, 500);
+    // Marta ritira il canone in agenzia: lo chiederà una pagina del pezzo 6. Il benvenuto l'hanno già visto tutti.
+    await database((db) => db.query("update casa set consegna_preferita = 'agenzia' where id = $1", [ID_TIGLI]));
+    benvenuti = await database(async (db) =>
+      (await db.query<{ email: string }>("select email from account where email = any($1) and benvenuto_visto_il is null", [EMAIL])).rows.map((x) => x.email),
+    );
+    await benvenutoVisto(benvenuti, true);
     const programma = join(CARTELLA, "typst");
     writeFileSync(programma, `#!/bin/sh\n[ -e '${GUASTO}' ] && exit 1\nexec '${resolve(TYPST.programma)}' "$@"\n`);
     chmodSync(programma, 0o755);
@@ -51,7 +94,10 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     await spegni();
     delete process.env.CONNETTO_TYPST;
     rmSync(CARTELLA, { recursive: true, force: true });
+    await benvenutoVisto(benvenuti, false);
     await database(async (db) => {
+      await db.query("update casa set consegna_preferita = null where id = $1", [ID_TIGLI]);
+      await db.query("delete from stato_visto where casa_id = $1 and mese >= $2", [ID_TIGLI, PRIMO]);
       await togliGliIncassi(db, LOCAZIONE);
       await db.query("begin");
       for (const tabella of ["riga_del_canone", "canone_del_mese"]) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
@@ -62,6 +108,15 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
       await db.query("delete from giro_della_notte where iniziato_il >= $1::timestamptz", [inizio]);
       await db.query("commit");
     });
+  });
+
+  test("1. Luca legge quanto deve, e che in agenzia gli danno subito la ricevuta", async ({ browser }) => {
+    const luca = await entra(browser, "Luca");
+    await titolo(luca, `${MESE}: era da pagare entro il 5`);
+    await expect(luca.getByRole("main")).toContainText("1.275,00 €");
+    await expect(luca.getByText("In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.")).toBeVisible();
+    await guarda(luca, "p5-s1-1-luca");
+    await luca.context().close();
   });
 
   test("2–3. Gennaio è già spuntato, 1.275,00 € già scritto, in contanti: «Incasso registrato», con il suo numero e i passi sul foglio", async ({ page, context }) => {
@@ -143,6 +198,127 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     await page.setViewportSize(COMPUTER);
     await page.getByRole("link", { name: "Torna alla coda" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Coda" })).toBeVisible();
+  });
+
+  test("4–5. «Gennaio è pagato»: Luca apre la ricevuta, la scarica e la invia; Anna vede la stessa", async ({ browser }) => {
+    const luca = await entra(browser, "Luca");
+    await titolo(luca, `${MESE} è pagato`);
+    const main = luca.getByRole("main");
+    await expect(main).toContainText(`Ricevuto da ƎE in agenzia ${MARTEDI}, in contanti.`);
+    await expect(main).toContainText(`Prossimo pagamento${ilMese(DOPO)}, entro il 5`);
+    await expect(main).not.toContainText(/ritardo|era da pagare/);
+    await guarda(luca, "p5-s1-4-luca-pagato");
+    await ancheA(luca, "p5-s1-4-luca-pagato");
+
+    await luca.getByRole("link", { name: "Vedi la ricevuta" }).click();
+    await titolo(luca, `Ricevuta ${RICEVUTA}`);
+    await expect(main).toContainText(`Pagamento registrato da Sara Bianchi per ƎE il ${inLettere(IL_DODICI)}.`);
+    await expect(main).toContainText("L'originale è il foglio firmato, con la marca da bollo, che ti dà l'agenzia.");
+    await guarda(luca, "p5-s1-4-ricevuta");
+    await ancheA(luca, "p5-s1-4-ricevuta");
+
+    // «Scarica» dà il PDF salvato quando Sara ha registrato, tale e quale.
+    const salvato = await database(async (db) =>
+      (
+        await db.query<{ contenuto: Buffer }>(
+          `select f.contenuto from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id where r.anno = $1 and r.numero = 501 and f.tipo = 'pdf'`,
+          [ANNO],
+        )
+      ).rows[0]?.contenuto,
+    );
+    const [scaricata] = await Promise.all([luca.waitForEvent("download"), luca.getByRole("link", { name: "Scarica" }).click()]);
+    expect(scaricata.suggestedFilename()).toBe(`Ricevuta-501-${ANNO}.pdf`);
+    expect(readFileSync(await scaricata.path()).equals(salvato ?? Buffer.alloc(0))).toBe(true);
+
+    // «Invia» dove il browser non condivide: scarica, e dice dove trovarla.
+    const [inviata] = await Promise.all([luca.waitForEvent("download"), luca.getByRole("link", { name: "Invia" }).click()]);
+    expect(inviata.suggestedFilename()).toBe(`Ricevuta-501-${ANNO}.pdf`);
+    await expect(luca.getByRole("status").filter({ hasText: "Ricevuta scaricata." })).toHaveText(
+      "Ricevuta scaricata. La trovi nella cartella Download: allegala alla tua email o al messaggio.",
+    );
+    await guarda(luca, "p5-s1-4-scaricata");
+
+    // Dove condivide: il «Condividi» del telefono, finto, riceve il PDF; chi lo chiude senza scegliere non legge errori.
+    await luca.addInitScript(() => {
+      const inviati: unknown[] = [];
+      Object.assign(window, { inviati });
+      Object.assign(navigator, {
+        canShare: () => true,
+        share: ({ files, title }: { files: File[]; title: string }) => {
+          inviati.push([title, ...files.flatMap((f) => [f.name, f.type, f.size])]);
+          return inviati.length > 1 ? Promise.reject(new DOMException("chiuso", "AbortError")) : Promise.resolve();
+        },
+      });
+    });
+    const presa = luca.waitForResponse((r) => r.url().endsWith("/ricevuta.pdf"));
+    await luca.goto("/ricevute");
+    await (await presa).finished();
+    await expect(luca.getByRole("heading", { level: 2, name: `Ricevuta ${RICEVUTA}` })).toBeVisible();
+    const inviati = () => luca.evaluate(() => (window as unknown as { inviati: unknown[] }).inviati);
+    for (const volte of [1, 2]) {
+      await luca.getByRole("link", { name: "Invia" }).click();
+      await expect.poll(async () => (await inviati()).length).toBe(volte);
+      expect((await inviati()).at(-1)).toEqual([expect.stringMatching(new RegExp(`^Ricevuta n\\.\\s501/${ANNO}$`)), `Ricevuta-501-${ANNO}.pdf`, "application/pdf", salvato?.length]);
+      await expect(luca.getByText(/Ricevuta scaricata|non ha aperto/)).toHaveCount(0);
+    }
+
+    // «Ricevute»: i mesi pagati, il più recente aperto.
+    await expect(luca.getByRole("navigation", { name: "Mesi con una ricevuta" }).getByRole("link", { name: new RegExp(`^${MESE} ?, pagato$`) })).toHaveAttribute("aria-current", "true");
+    await guarda(luca, "p5-s1-4-ricevute");
+    await ancheA(luca, "p5-s1-4-ricevute");
+    await luca.context().close();
+
+    const anna = await entra(browser, "Anna");
+    await titolo(anna, `${MESE} è pagato`);
+    await anna.getByRole("link", { name: "Vedi la ricevuta" }).click();
+    await titolo(anna, `Ricevuta ${RICEVUTA}`);
+    await anna.context().close();
+  });
+
+  test("6. Marta legge chi ha pagato e quando, dove sono i soldi, e apre la stessa ricevuta", async ({ browser }) => {
+    const marta = await entra(browser, "Marta");
+    await titolo(marta, `${MESE}: Luca Benassi ha pagato il ${DODICI}, in agenzia`);
+    await expect(marta.getByRole("main")).toContainText(`1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal ${DODICI}`);
+    await guarda(marta, "p5-s1-6-marta");
+    await ancheA(marta, "p5-s1-6-marta");
+    await marta.getByRole("link", { name: "Vedi la ricevuta" }).click();
+    await titolo(marta, `Ricevuta ${RICEVUTA}`);
+    await marta.context().close();
+  });
+
+  test("7. In cima alla coda gli incassi di oggi: uno, 1.275,00 €; nella pagina di Luca gli ultimi pagamenti", async ({ page, context }) => {
+    // Il quaderno scrive l'ora del database, che non è quella della storia: qui il fatto di oggi si porta al 12.
+    await database(async (db) => {
+      await db.query("begin");
+      await db.query("alter table fatto disable trigger quaderno_fisso");
+      await db.query("update fatto set il = $2 where incasso_id in (select id from incasso where locazione_id = $1 and giorno = $3)", [
+        LOCAZIONE,
+        alleOre(IL_DODICI, "10:42"),
+        IL_DODICI,
+      ]);
+      await db.query("alter table fatto enable trigger quaderno_fisso");
+      await db.query("commit");
+    });
+    await saraEntra(page, context);
+    await page.goto("/lavoro/coda");
+    await expect(page.getByRole("term").filter({ hasText: "incasso di oggi" })).toHaveText("incasso di oggi, 1.275,00 €");
+    const incassi = page.getByRole("region", { name: "Incassi di oggi" });
+    await expect(incassi.getByRole("listitem")).toHaveCount(1);
+    await expect(incassi).toContainText(`alle 10:42 · ricevuta ${RICEVUTA}`);
+    await guarda(page, "p5-s1-7-coda");
+    await ancheA(page, "p5-s1-7-coda");
+    await page.setViewportSize(COMPUTER);
+    await incassi.getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: `Incasso registrato · ricevuta ${RICEVUTA}` })).toBeVisible();
+
+    await page.goto(`/lavoro/persone/${LUCA}`);
+    const ultimi = page.getByRole("region", { name: "Ultimi pagamenti" });
+    await expect(ultimi.getByRole("listitem")).toHaveCount(5);
+    await guarda(page, "p5-s1-7-persona");
+    await ancheA(page, "p5-s1-7-persona");
+    await page.setViewportSize(COMPUTER);
+    await ultimi.getByRole("link").first().click();
+    await expect(page.getByRole("heading", { level: 1, name: `Incasso registrato · ricevuta ${RICEVUTA}` })).toBeVisible();
   });
 
   test("senza JavaScript lo stesso modulo registra, e chi sbaglia la cifra legge perché", async ({ page, context, browser }) => {

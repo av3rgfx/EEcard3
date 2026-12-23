@@ -107,14 +107,14 @@ const CONFERME: Record<string, string> = {
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso, operatore } = await lavoro(request);
   const pagina = await paginaDellaSocieta(accesso.db, chi, params.societa, oggiARoma());
   if (!pagina) nonTrovata();
   await segnaAperta(accesso.db, chi, pagina.id, "societa");
   const q = new URL(request.url).searchParams;
   return data(
     {
-      operatore: { nome: chi.nome, cognome: chi.cognome },
+      operatore,
       id: pagina.id,
       ragioneSociale: pagina.ragioneSociale,
       partitaIva: pagina.partitaIva,
