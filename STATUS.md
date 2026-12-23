@@ -3,7 +3,7 @@
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5e)
 Fatta la sessione **5e «La ricevuta di carta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5e». **A che pezzo siamo:** pezzo 5, quinta di sei sessioni, costruita. Resta la **5f, la fine del pezzo** (messaggio in START_HERE.md).
 
-**Una domanda aperta per l'utente: come si misura la velocità.** Tre pagine sono al limite e su una macchina lenta il controllo diventa rosso anche senza codice nuovo. Numeri in ARCHITECTURE.md, «Esiti della sessione 5e»; raccomandazione: misurare con la versione di React che userà l'app vera.
+*Deciso dall'utente il 23/12/2026:* **la velocità si misura con la versione di React che gira sul server vero** (scelta A; ARCHITECTURE.md, «Velocità con molti utenti»). Fatto nella stessa proposta. Limiti uguali. Nessuna domanda aperta.
 
 *Ambiente:* [#157](https://github.com/av3rgfx/EEcard3/pull/157) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -23,7 +23,7 @@ Fatta la sessione **5e «La ricevuta di carta»** del pezzo 5 «Luca paga in age
 - **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
 - **revisione OCR** delegata: 27 file rivedibili su 27 rivisti; i 10 esclusi sono prove e il modello della ricevuta, letto a mano. Nessun difetto critico o alto; corretti due piccoli;
 - **revisione delle schermate** (`ui-ux-breccia`, procedure B e A): nessun problema bloccante o alto;
-- **velocità:** nessun limite alzato e nessuna richiesta in più, ma **qui il controllo è rosso in tre giri su cinque**: `/ricevute` fino a 45,1 ms su 42, la coda fino a 32,0 su 30, una ricevuta fino a 36,2 su 36. Con React di produzione è verde cinque volte su cinque. Prima di questa sessione, sulla stessa macchina, `/ricevute` e la coda superavano già il limite.
+- **velocità:** nessun limite alzato e nessuna richiesta in più, ma con la misura di prima il controllo qui era rosso in tre giri su cinque (`/ricevute` fino a 45,1 ms su 42, la coda fino a 32,0 su 30). Prima di questa sessione, sulla stessa macchina, `/ricevute` e la coda superavano già il limite. Con React di produzione: 41 prove su 41 verdi in tre giri, `/ricevute` 31–34 ms, coda 17–19.
 
 *Da sapere:*
 - **come numera ƎE il blocchetto non si sa ancora.** La regola accetta un numero che riparte ogni anno e, dicendo quale blocchetto, uno che riparte a ogni blocchetto. Se è diverso si cambia la regola, non i dati;
@@ -36,9 +36,10 @@ Fatta la sessione **5e «La ricevuta di carta»** del pezzo 5 «Luca paga in age
 - **il vincolo sul numero del foglio** (`app/drizzle/0026_ricevuta_di_carta.sql`): stessa agenzia, anno, numero e blocchetto;
 - **le regole cambiate nella stessa migrazione:** una ricevuta di carta non prende il numero di Connetto; i contanti contano nel giorno del foglio; un mese aggiunto è solo di prima dell'attivazione;
 - **le righe nuove della prova delle sette persone** (`app/tests/pagine-sette-persone.test.ts`). La tabella del guardiano (`tabella.ts`) non cambia;
+- **il controllo della velocità** (`app/vitest.velocita.config.ts`), che ora usa React di produzione;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
 
-*Prossimo passo:* la risposta sulla velocità, poi la **sessione 5f, fine del pezzo** (messaggio in START_HERE.md).
+*Prossimo passo:* la **sessione 5f, fine del pezzo** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
 Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
