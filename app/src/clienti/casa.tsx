@@ -59,7 +59,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
             {casa.totale && <Importo testo={casa.totale} />}
           </div>
           {casa.importi.length > 0 &&
-            (casa.totale && casa.importi.length > 1 ? (
+            (casa.ruolo === "inquilino" && casa.importi.length > 1 ? (
               // Righe, non pastiglie: non si toccano, e in colonna si vede come si arriva al totale. Con una voce sola
               // l'importo è lo stesso del totale: resta la frase, senza ripetere la cifra in colonna.
               <ul className="flex flex-col border-y border-linea">
@@ -79,6 +79,27 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
           {casa.consegna && <p className="text-base wrap-anywhere">{casa.consegna}</p>}
+          {/* Il canone è pagato; dove sono i soldi è un'altra cosa, e si legge a parte (PRODUCT.md §10.3). */}
+          {casa.soldi.length > 0 && (
+            <section aria-labelledby="soldi" className="flex flex-col gap-3 rounded-interno border border-linea bg-tenue p-4">
+              <h2 id="soldi" className="text-sezione">
+                Dove sono i soldi
+              </h2>
+              {casa.soldi.map((frase, n) => (
+                <p key={`${String(n)}-${frase}`} className="text-base wrap-anywhere">
+                  {frase}
+                </p>
+              ))}
+            </section>
+          )}
+          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove} />
+          <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} />
+          {casa.prossimo && (
+            <dl className="flex flex-col gap-1 border-t border-linea pt-4">
+              <dt className="text-secondario text-testo-secondario">Prossimo pagamento</dt>
+              <dd className="text-base font-forte">{casa.prossimo}</dd>
+            </dl>
+          )}
           {casa.dove && (
             <section aria-labelledby="dove" className="flex flex-col gap-3 rounded-interno border border-linea bg-tenue p-4">
               <h2 id="dove" className="text-sezione">
@@ -94,6 +115,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
                   </Link>
                 </>
               )}
+              {casa.dove.ricevuta && <p className="text-base">{casa.dove.ricevuta}</p>}
             </section>
           )}
           {casa.giaPagato && (
@@ -131,8 +153,29 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
   );
 }
 
+// I pagamenti arrivati (sessione 5d), ognuno con la sua ricevuta. Un pagamento solo, quando non c'è altro da fare, ha il
+// pulsante; se no restano collegamenti, e l'arancione è di «Apri la tessera».
+function Pagamenti({ pagamenti, soloQui }: { pagamenti: CasaInPagina["pagamenti"]; soloQui: boolean }) {
+  const pulsante = soloQui && pagamenti.length === 1;
+  return pagamenti.map(({ testo, ricevuta }, n) => (
+    <div key={`${String(n)}-${ricevuta?.href ?? ""}`} className={`flex flex-col ${pulsante ? "gap-4" : "gap-2"}`}>
+      {testo && (
+        <p className="flex gap-3 text-base">
+          <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
+          <span className="min-w-0 wrap-anywhere">{testo}</span>
+        </p>
+      )}
+      {ricevuta && (
+        <Link to={ricevuta.href} className={pulsante ? `${pulsantePrincipale} text-center laterale:w-auto laterale:self-start laterale:px-8` : `${collegamento} ml-8`}>
+          Vedi la ricevuta{pulsante ? "" : ` ${ricevuta.nome}`}
+        </Link>
+      )}
+    </div>
+  ));
+}
+
 // Un titolo con una riga sottile, poi righe semplici, senza riquadri.
-function Sezione({ id, titolo, children }: { id: string; titolo: string; children: ReactNode }) {
+export function Sezione({ id, titolo, children }: { id: string; titolo: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <h2 id={id} className="border-b border-linea pb-2 text-sezione max-laterale:border-contorno/35 wrap-anywhere">
@@ -225,16 +268,17 @@ export function DatiDellaSocieta({ societa }: { societa: SocietaInPagina }) {
 
 // Nome a sinistra e risposta a destra già sul telefono: si scorre una colonna sola. Con il testo ingrandito, o se non ci
 // stanno, vanno una sotto l'altra.
-const Dato = ({ nome, children }: { nome: string; children: ReactNode }) => (
+export const Dato = ({ nome, children }: { nome: string; children: ReactNode }) => (
   <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-linea py-3 last:border-b-0 max-laterale:border-contorno/35 laterale:gap-x-6">
     <dt className="flex-[1_1_8rem] text-secondario text-testo-secondario laterale:max-w-60">{nome}</dt>
     <dd className="min-w-0 flex-[1_1_8rem] text-base wrap-anywhere">{children}</dd>
   </div>
 );
 
-export const TornaAlleCase = () => (
-  <Link to="/casa" className={`${collegamento} gap-2`}>
+export const TornaIndietro = ({ a, testo }: { a: string; testo: string }) => (
+  <Link to={a} className={`${collegamento} gap-2`}>
     <Icona nome="avanti" className="size-4 rotate-180" />
-    Le mie case
+    {testo}
   </Link>
 );
+export const TornaAlleCase = () => <TornaIndietro a="/casa" testo="Le mie case" />;

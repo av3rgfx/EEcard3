@@ -49,6 +49,13 @@ const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;
 
 type Colonna = [string, (m: MeseInRicevuta) => number];
 
+// Chi ha registrato il pagamento e qual è l'originale: le stesse parole nel PDF e nelle pagine dei clienti (PRODUCT.md §12,
+// 22/12/2026).
+export const registrataEOriginale = ({ da, giorno, importo }: { da: string; giorno: string; importo: number }) => ({
+  registrato: `Pagamento registrato da ${da} per ƎE ${ilGiorno(giorno)}.`,
+  originale: `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che ti dà l'agenzia.`,
+});
+
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
 export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
   const pagato = somma(d.mesi, (m) => m.pagato);
@@ -90,8 +97,7 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
     nonEFattura: diUnaSocieta,
     bollo,
     firma: d.da,
-    registrato: `Pagamento registrato da ${d.da} per ƎE ${ilGiorno(d.giorno)}.`,
-    originale: `L'originale è il foglio firmato${bollo ? ", con la marca da bollo," : ""} che ti dà l'agenzia.`,
+    ...registrataEOriginale({ da: d.da, giorno: d.giorno, importo: pagato }),
     registrata: d.registrataIl && `Registrata da ${d.da} ${ilGiorno(d.giorno)} alle ${ora.format(new Date(d.registrataIl))}.`,
   };
 }

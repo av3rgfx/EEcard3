@@ -95,6 +95,9 @@ export function inParole(i: Impedimento, chi: string): string {
   }
 }
 
+// «Incasso registrato», che è anche la pagina della sua ricevuta per chi lavora in agenzia. «modulo»: l'incasso.
+export const paginaDellaRicevuta = ({ personaId, casaId, modulo }: { personaId: string; casaId: string; modulo: string }) =>
+  `/lavoro/persone/${encodeURIComponent(personaId)}/incasso?${new URLSearchParams({ casa: casaId, modulo }).toString()}`;
 export const numeroDellaRicevuta = (r: { numero: number; anno: number }) => `n.\u00a0${String(r.numero)}/${String(r.anno)}`;
 
 // Stessa casa, stesso giorno e stessa cifra: un avviso, non un blocco (ARCHITECTURE.md, «Nessun doppione»).

@@ -10,8 +10,8 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi } = await lavoro(request);
-  return { operatore: { nome: chi.nome, cognome: chi.cognome } };
+  const { operatore } = await lavoro(request);
+  return { operatore };
 }
 
 export default function Persone() {

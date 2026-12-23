@@ -46,7 +46,8 @@ export function Telaio({
   scheda,
   children,
 }: {
-  operatore: { nome: string; cognome: string };
+  // «inCoda»: le voci in coda, accanto a «Coda» in ogni pagina (DESIGN.md, 27/10/2026); con la coda vuota, niente.
+  operatore: { nome: string; cognome: string; inCoda: number };
   scheda: Scheda | null;
   children: ReactNode;
 }) {
@@ -77,6 +78,7 @@ export function Telaio({
                   >
                     <Icona nome={s.icona} />
                     {s.testo}
+                    {s.nome === "coda" && <InCoda quante={operatore.inCoda} className="ml-auto text-secondario" />}
                   </Link>
                 </li>
               ))}
@@ -141,13 +143,27 @@ export function Telaio({
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${scheda === s.nome ? "bg-accento-fondo" : ""}`}>
                   <Icona nome={s.icona} />
                 </span>
-                {s.testo}
+                <span className="flex gap-1">
+                  {s.testo}
+                  {s.nome === "coda" && <InCoda quante={operatore.inCoda} />}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
       </nav>
     </div>
+  );
+}
+
+// Un numero come il testo accanto, senza bollino: dice quanto lavoro c'è, non che qualcosa è urgente.
+function InCoda({ quante, className = "" }: { quante: number; className?: string }) {
+  if (quante === 0) return null;
+  return (
+    <span className={`tabular-nums ${className}`}>
+      {quante}
+      <span className="sr-only">{quante === 1 ? " voce" : " voci"}</span>
+    </span>
   );
 }
 

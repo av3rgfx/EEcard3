@@ -56,10 +56,11 @@ export const anteprimaDelFoglio = (dati: Omit<DatiDellaRicevuta, "numero" | "reg
 // E dopo: il foglio salvato, in piccolo. Non si rifà dai dati, che intanto possono essere cambiati.
 export const foglioInPiccolo = (foglio: Buffer) => comeImmagine(foglio, PPI_DELL_ANTEPRIMA);
 
-// Un file salvato, solo per chi lavora nella stessa agenzia. Null se non c'è o non è suo: la risposta è la stessa.
+// Un file salvato, solo della stessa agenzia: di chi ci lavora, o della ricevuta che il guardiano ha già dato a un cliente
+// (sessione 5d). Null se non c'è o non è sua: la risposta è la stessa.
 export async function fileDellaRicevuta(
   db: Database,
-  operatore: Operatore,
+  operatore: Pick<Operatore, "agenziaId">,
   ricevutaId: string,
   tipo: FileDellaRicevuta,
 ): Promise<{ contenuto: Buffer; numero: number; anno: number } | null> {

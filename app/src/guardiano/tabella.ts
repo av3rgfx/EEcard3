@@ -291,3 +291,27 @@ export function decidi(voce: Voce, fonti: Fonti, oggi: string): Permesso | null 
   });
   return possibili.find((p) => !p.solaLettura) ?? possibili[0] ?? null;
 }
+
+// --- La riga «Canone» mese per mese (sessione 5d; PRODUCT.md §10.7 e §10.8; scelta J del pezzo 5): la tabella dice «i suoi»
+// e «le sue ricevute», e in un affitto entrano ed escono persone. Chi possiede oggi legge ogni mese; chi abita, dal mese in
+// cui è cominciato il suo rapporto e fino a quello in cui finisce; chi abitava lo stesso, per 5 anni dalla fine.
+// «mese»: il suo primo giorno.
+export function leggeIlMese(fonti: Fonti, mese: string, oggi: string): boolean {
+  if (fonti.stessaAgenzia) return true;
+  if (!fonti.casaAttiva) return false;
+  const { proprieta, inquilino } = conLeSocieta(fonti, oggi);
+  if (proprieta.some((p) => vale(p, oggi))) return true;
+  return inquilino.some(
+    ({ dal, al }) =>
+      dal !== null &&
+      dal <= oggi &&
+      (al === null || oggi <= anniDopo(al, ANNI_DELL_EX_INQUILINO)) &&
+      dal.slice(0, 7) <= mese.slice(0, 7) &&
+      (al === null || mese <= al),
+  );
+}
+
+// Una ricevuta è un foglio solo e può dire più mesi: si apre se sono tutti di chi guarda, o se l'ha pagata lui, o una
+// società che rappresenta oggi («haPagato»). Senza mesi non si apre: non si sa di chi è.
+export const leggeLaRicevuta = (fonti: Fonti, { mesi, haPagato }: { mesi: readonly string[]; haPagato: boolean }, oggi: string) =>
+  mesi.length > 0 && decidi("canone", fonti, oggi) !== null && (haPagato || mesi.every((m) => leggeIlMese(fonti, m, oggi)));

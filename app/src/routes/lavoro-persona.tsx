@@ -48,6 +48,10 @@ import { chiNonHaFirmato, cosaMancaAllIncarico, cosaMancaPerAttivare, DOVE_PAGA_
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
 import { consegnaDoveSiPaga, firmaAdesioneDaInquilino } from "../lavoro/inquilino.server.ts";
 import { Icona } from "../icone.tsx";
+import { nomeDeiMesi } from "../lavoro/correzione.ts";
+import { euro } from "../lavoro/importi.ts";
+import { Incassi, type IncassoInElenco } from "../lavoro/incassi.tsx";
+import { numeroDellaRicevuta, paginaDellaRicevuta } from "../lavoro/incasso.ts";
 import { LUNGHEZZA_DEL_NOME, modificaLaPersona, segnaAperta, type EsitoModifica } from "../lavoro/persone.server.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro-persona";
@@ -126,7 +130,7 @@ function cosaDice(fatto: {
 export const headers = () => ({ "Cache-Control": "no-store" });
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso, operatore } = await lavoro(request);
   const q = new URL(request.url).searchParams;
   const oggi = oggiARoma();
   const scheda = await schedaDiAccesso(accesso.db, chi, params.persona, { oggi });
@@ -258,7 +262,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const avviso = avvisoDelFermoDaEE(new Date());
   const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi, scheda.perLeSocieta), scheda.nome);
   return {
-    operatore: { nome: chi.nome, cognome: chi.cognome },
+    operatore,
     id: scheda.personaId,
     nome: scheda.nome,
     cognome: scheda.cognome,
@@ -277,6 +281,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     } satisfies PersonaAlBanco,
     perLInquilino,
     perIncassare: scheda.perIncassare,
+    // La casa solo se serve a distinguerli: con una sola è già scritta in cima.
+    ultimiPagamenti: scheda.ultimiPagamenti.map((p, _n, tutti): IncassoInElenco => ({
+      id: p.modulo,
+      a: paginaDellaRicevuta({ personaId: scheda.personaId, casaId: p.casaId, modulo: p.modulo }),
+      importo: euro(p.importo),
+      cosa: nomeDeiMesi(p.mesi),
+      dove: tutti.some((x) => x.casaId !== p.casaId || x.societa) ? `${indirizzoBreve(p)}${p.societa ? ` · per ${p.societa}` : ""}` : null,
+      quando: `il ${giorno(p.giorno)}`,
+      ricevuta: numeroDellaRicevuta(p),
+    })),
     puoAvereAccount: scheda.puoAvereAccount,
     // Il codice di «Crea l'account» in attesa, come i cambi: chi torna sulla pagina riprende da lì.
     creazione: scheda.creazione ? { partito: oraDi(scheda.creazione.partitoIl), scade: oraDi(scheda.creazione.scadeIl) } : null,
@@ -684,6 +698,14 @@ export default function Persona() {
 
       <div className="grid items-start gap-6 due-colonne:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
+          {pagina.ultimiPagamenti.length > 0 && (
+            <section aria-labelledby="ultimi-pagamenti" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
+              <h2 id="ultimi-pagamenti" className="text-sezione">
+                Ultimi pagamenti
+              </h2>
+              <Incassi incassi={pagina.ultimiPagamenti} />
+            </section>
+          )}
           {pagina.conAccount ? (
           <section aria-labelledby="carta-accesso" className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
             <h2 id="carta-accesso" className="text-sezione">

@@ -108,7 +108,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso, operatore } = await lavoro(request);
   const oggi = oggiARoma();
   const q = new URL(request.url).searchParams;
   const chiesto = q.get("foglio") ?? "";
@@ -141,7 +141,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return data(
     {
-      operatore: { nome: chi.nome, cognome: chi.cognome },
+      operatore,
       oggi,
       scheda,
       foglio,

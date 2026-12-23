@@ -13,6 +13,9 @@ export default [
   route("casa", "routes/casa.tsx"),
   route("casa/:casa", "routes/casa-da-vicino.tsx"),
   route("ricevute", "routes/ricevute.tsx"),
+  route("ricevute/:ricevuta", "routes/ricevuta.tsx"),
+  // Solo il file, senza una pagina intorno (sessione 5d).
+  route("ricevute/:ricevuta/ricevuta.pdf", "routes/ricevuta-file.ts"),
   route("tessera", "routes/tessera.tsx"),
   route("documenti", "routes/documenti.tsx"),
   route("profilo", "routes/profilo.tsx"),

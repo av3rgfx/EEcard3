@@ -4,6 +4,9 @@ import { oraDi } from "../accesso/testi.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { euro } from "./importi.ts";
+import type { IncassoInElenco } from "./incassi.tsx";
+import { numeroDellaRicevuta, paginaDellaRicevuta } from "./incasso.ts";
 import { cosaMancaPerAttivare, type DatoDelCanone, type Firmatario } from "./incarico.ts";
 import { datiDelCanoneMancanti, firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
@@ -18,9 +21,12 @@ import { parteDellAgenzia } from "./persone.server.ts";
 //   nelle voci che la tabella dà all'operatore (decisione dell'utente del 20/12/2026). Dal pezzo 5 ci entrano da sé
 //   incassi e consegne. Dalla sessione 2-bis a anche i fatti dei dati delle società, nella voce che fino alla 2-bis c
 //   legge solo l'operatore (VOCE_DELLA_SOCIETA), e la società come proprietaria o inquilina aggiunta (scelte G e H).
+// - «incassi di oggi» (sessione 5d): quelli con la data di oggi, quanti e il totale, ciascuno con la sua ricevuta. Vengono
+//   dagli stessi fatti di oggi, senza un'altra lettura del quaderno; l'elenco del registrato di oggi dice solo il resto.
 export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
 export type Registrato = { id: string; ora: string; cosa: string; dove: string; chi: string; a: string };
 export type Coda = {
+  incassiDiOggi: { quanti: number; totale: string; elenco: IncassoInElenco[]; altri: number };
   vociInCoda: number;
   registratoOggi: number;
   attivazioni: AttivazioneDaCompletare[];
@@ -30,6 +36,7 @@ export type Coda = {
 
 const ATTIVAZIONI = 20;
 const REGISTRATI = 20;
+const INCASSI = 20;
 
 type RigaDelFatto = {
   id: string;
@@ -127,9 +134,11 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       attivazioni: (Indirizzo & { id: string; chi: string | null; firmatari: Firmatario[]; dati_mancanti: DatoDelCanone[] })[];
       registrato: number;
       registrati: RigaDelFatto[];
+      incassi: { quanti: number; totale: number };
+      elenco: (Indirizzo & { id: string; importo: number; numero: number; anno: number; chi: string; persona_id: string | null; casa_id: string; il: string })[];
     }>(sql`
       with di_oggi as (
-        select f.id, f.il, f.tipo, f.canale, f.prima, d.nome || ' ' || d.cognome as chi,
+        select f.id, f.il, f.tipo, f.canale, f.prima, f.incasso_id, d.nome || ' ' || d.cognome as chi,
           parte.persona_id, parte.nome, parte.cognome, parte.societa_id, parte.ragione_sociale,
           c.id as casa_id, c.via, c.civico, c.interno, c.comune
         from account_di_lavoro d
@@ -142,6 +151,9 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
         where d.agenzia_id = ${agenzia} and f.voce = any(${voci}::text[])
           and ((f.persona_id is null and f.societa_id is null) or parte.chi is not null)
           and (coalesce(f.casa_id, l.casa_id) is null or c.id is not null)
+      ), incassi as (
+        select i.id, i.importo, i.persona_id, i.societa_id, o.il, o.casa_id, o.via, o.civico, o.interno, o.comune
+        from di_oggi o join incasso i on i.id = o.incasso_id and i.giorno = ${oggi}::date
       )
       select
         (select count(*)::int from casa where agenzia_id = ${agenzia} and attiva_dal is null) as voci,
@@ -156,15 +168,37 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           limit ${ATTIVAZIONI}) a) as attivazioni,
         (select count(*)::int from di_oggi) as registrato,
         (select coalesce(json_agg(r order by r.il desc, r.id desc), '[]') from (
-          select * from di_oggi order by il desc, id desc limit ${REGISTRATI}) r) as registrati`)
+          select * from di_oggi o where not exists (select from incassi i where i.id = o.incasso_id)
+          order by il desc, id desc limit ${REGISTRATI}) r) as registrati,
+        (select json_build_object('quanti', count(*)::int, 'totale', coalesce(sum(importo), 0)::int) from incassi) as incassi,
+        -- La pagina di una ricevuta si apre dalla persona: per una società, da chi la rappresenta oggi.
+        (select coalesce(json_agg(x order by x.il desc, x.id desc), '[]') from (
+          select i.id, i.importo, i.il, i.casa_id, i.via, i.civico, i.interno, i.comune, r.numero, r.anno, parte.chi,
+            coalesce(i.persona_id, (select rp.persona_id from rappresentante rp where rp.societa_id = i.societa_id
+              and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date) order by rp.dal limit 1)) as persona_id
+          from incassi i join ricevuta r on r.incasso_id = i.id cross join lateral (
+            select p.nome || ' ' || p.cognome as chi from persona p where p.id = i.persona_id
+            union all select s.ragione_sociale from societa s where s.id = i.societa_id) parte
+          order by i.il desc, i.id desc limit ${INCASSI}) x) as elenco`)
   ).rows;
   if (!riga) throw new Error("La coda non si legge");
   const registrati = riga.registrati.map((r) => ({ id: r.id, ora: oraDi(new Date(r.il)), chi: r.chi, ...cosaDice(r) }));
+  const elenco = riga.elenco.map((i) => ({
+    id: i.id,
+    importo: euro(i.importo),
+    ricevuta: numeroDellaRicevuta(i),
+    cosa: i.chi,
+    dove: indirizzoBreve(i),
+    quando: `alle ${oraDi(new Date(i.il))}`,
+    a: i.persona_id ? paginaDellaRicevuta({ personaId: i.persona_id, casaId: i.casa_id, modulo: i.id }) : `/lavoro/case/${i.casa_id}`,
+  }));
+  const { quanti, totale } = riga.incassi;
   return {
+    incassiDiOggi: { quanti, totale: euro(totale), elenco, altri: quanti - elenco.length },
     vociInCoda: riga.voci,
     registratoOggi: riga.registrato,
     attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari, a.dati_mancanti) })),
     registrati,
-    altriRegistrati: riga.registrato - registrati.length,
+    altriRegistrati: riga.registrato - quanti - registrati.length,
   };
 }

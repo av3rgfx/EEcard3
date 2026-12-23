@@ -71,7 +71,7 @@ export function fraseNelMese(mesi: readonly MeseAperto[], nuovo: DatiDelCanone, 
 }
 
 // La scadenza di un mese con quel giorno: nei mesi più corti l'ultimo. La stessa regola del lavoro notturno.
-const scadenzaDelMese = (mese: string, giorno: number) => {
+export const scadenzaDelMese = (mese: string, giorno: number) => {
   const ultimo = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0)).getUTCDate();
   return `${mese.slice(0, 8)}${String(Math.min(giorno, ultimo)).padStart(2, "0")}`;
 };

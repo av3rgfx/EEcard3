@@ -17,6 +17,7 @@ import {
   numeroDellaRicevuta,
   quandoRegistrato,
   quantoManca,
+  paginaDellaRicevuta,
   restaDaPagare,
   ugualeDiOggi,
 } from "../lavoro/incasso.ts";
@@ -41,8 +42,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
   return [{ title: `${caricato.registrato ? "Incasso registrato" : "Registra l'incasso"} · Connetto` }];
 }
 
-const indirizzoDi = (personaId: string, casaId: string, modulo: string) =>
-  `/lavoro/persone/${encodeURIComponent(personaId)}/incasso?${new URLSearchParams({ casa: casaId, modulo }).toString()}`;
+const indirizzoDi = (personaId: string, casaId: string, modulo: string) => paginaDellaRicevuta({ personaId, casaId, modulo });
 
 function daIndirizzo(request: Request, personaId: string) {
   const q = new URL(request.url).searchParams;
@@ -50,13 +50,13 @@ function daIndirizzo(request: Request, personaId: string) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso, operatore } = await lavoro(request);
   const di = daIndirizzo(request, params.persona);
   if (di.modulo === "") throw redirect(indirizzoDi(di.personaId, di.casaId, crypto.randomUUID()), { headers: NIENTE_CACHE });
   const oggi = oggiARoma();
   const pagina = await paginaDellIncasso(accesso.db, chi, di, oggi);
   if (!pagina) nonTrovata();
-  return data({ ...pagina, personaId: di.personaId, operatore: { nome: chi.nome, cognome: chi.cognome }, oggi }, { headers: NIENTE_CACHE });
+  return data({ ...pagina, personaId: di.personaId, operatore, oggi }, { headers: NIENTE_CACHE });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {

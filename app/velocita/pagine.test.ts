@@ -21,9 +21,16 @@ const QUI = "http://127.0.0.1";
 const CLIENTE = `(select a.email from account a where a.tipo = 'cliente'
   and exists (select from adesione d where d.persona_id = a.persona_id) order by a.email limit 1)`;
 
+// Per le pagine delle ricevute (sessione 5d) chi oggi ne ha di più da leggere: rappresenta una società con molte case.
+const CON_PIU_RICEVUTE = `(select a.email from account a
+  join (select r.persona_id, count(*) as quante from rappresentante r join proprieta x on x.societa_id = r.societa_id and x.al is null
+          join locazione l on l.casa_id = x.casa_id join incasso i on i.locazione_id = l.id
+        where r.al is null group by r.persona_id) t on t.persona_id = a.persona_id
+  where a.tipo = 'cliente' order by t.quante desc, a.email limit 1)`;
+
 // Entra come un cliente dei dati grandi, dalla pagina d'accesso e con il codice del finto servizio dei messaggi.
-async function cookieDiUnCliente() {
-  const scelto = await pool.query<{ email: string }>(`select ${CLIENTE} as email`);
+async function cookieDiUnCliente(cliente: string) {
+  const scelto = await pool.query<{ email: string }>(`select ${cliente} as email`);
   const email = scelto.rows[0]?.email ?? "";
   // Il controllo entra a ogni giro con lo stesso cliente: i suoi limiti ripartono da capo (al massimo 3 codici ogni
   // 15 minuti), come se fosse un altro giorno.
@@ -93,8 +100,28 @@ const statoDaVedere = () =>
   pool.query(`delete from stato_visto where mese = date_trunc('month', current_date)
     and persona_id = (select persona_id from account where email = ${CLIENTE})`);
 
+// Una giornata piena al banco per la coda (sessione 5d): 80 incassi con la data di oggi. Nei dati grandi, che si fermano al
+// giorno delle storie, oggi non ce n'è nessuno, e il giorno più pieno di un mese ne ha 78.
+const INCASSI_DI_OGGI = 80;
+const unaGiornataPiena = () =>
+  pool.query(`begin; set local session_replication_role = replica;
+    create temp table di_oggi on commit drop as
+      select id from incasso where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+      order by id limit ${String(INCASSI_DI_OGGI)};
+    update incasso set giorno = (now() at time zone 'Europe/Rome')::date, registrato_il = now() where id in (select id from di_oggi);
+    update fatto set il = now() where incasso_id in (select id from di_oggi); commit`);
+
+// Una ricevuta che quel cliente può leggere.
+const laSuaRicevuta = async (cliente: string) =>
+  (
+    await pool.query<{ id: string }>(`select v.id from account a join rappresentante r on r.persona_id = a.persona_id and r.al is null
+      join proprieta x on x.societa_id = r.societa_id and x.al is null join casa c on c.id = x.casa_id and c.attiva_dal is not null
+      join locazione l on l.casa_id = c.id join incasso i on i.locazione_id = l.id join ricevuta v on v.incasso_id = i.id
+      where a.email = ${cliente} order by i.giorno, v.id limit 1`)
+  ).rows[0]?.id;
+
 // Una ricevuta dell'agenzia dell'operatore con i suoi due PDF veri (sessione 5c): nei dati grandi sono finti, e non pesano.
-async function unaRicevuta() {
+async function unaRicevuta(quale?: string) {
   const { foglio, pdf } = await preparaIFile(RICEVUTA_DI_LUCA, new Date());
   const collegamento = await pool.connect();
   try {
@@ -102,9 +129,9 @@ async function unaRicevuta() {
     await collegamento.query("set local session_replication_role = replica");
     const { rows } = await collegamento.query<{ id: string }>(
       `update file_della_ricevuta f set contenuto = case f.tipo when 'foglio' then $1::bytea else $2::bytea end
-       where f.ricevuta_id = (select id from ricevuta where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-         order by id limit 1) returning f.ricevuta_id as id`,
-      [foglio, pdf],
+       where f.ricevuta_id = coalesce($3, (select id from ricevuta where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+         order by id limit 1)) returning f.ricevuta_id as id`,
+      [foglio, pdf, quale ?? null],
     );
     await collegamento.query("commit");
     return rows[0]?.id;
@@ -125,8 +152,10 @@ describe("velocità delle pagine sui dati grandi", () => {
     // I dati grandi si fermano al giorno delle storie: la pagina «salute» dice sì solo con un giro finito da poco (4a).
     if (percorso === "/salute") await pool.query("insert into giro_della_notte (giorno, finito_il) values (current_date, now())");
     let cookie = "";
-    if (tetto.cliente) cookie = await cookieDiUnCliente();
+    const cliente = percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
+    if (tetto.cliente) cookie = await cookieDiUnCliente(cliente);
     if (tetto.lavoro) cookie = await cookieDiLavoro();
+    if (percorso === "/lavoro/coda") await unaGiornataPiena();
     // L'inquilino al banco (sessione 3c): il foglio «Dove si paga» e l'adesione da inquilino si misurano su un inquilino
     // di oggi dell'agenzia dell'operatore che ha già «Dove si paga», con la sua casa, non su una pagina che non si stampa.
     // «Registra l'incasso» (sessione 5b) su chi paga in agenzia e ha più mesi da pagare.
@@ -205,7 +234,7 @@ describe("velocità delle pagine sui dati grandi", () => {
           )
         ).rows
       : [];
-    const ricevuta = percorso.includes(":ricevuta") ? await unaRicevuta() : undefined;
+    const ricevuta = percorso.includes(":ricevuta") ? await unaRicevuta(tetto.cliente ? await laSuaRicevuta(cliente) : undefined) : undefined;
     // Di «:file» si dice quale dopo «?»: «?file=anteprima.png».
     const file = new URLSearchParams(percorso.split("?")[1]).get("file");
     const indirizzo = percorso

@@ -17,7 +17,7 @@ import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "../lavoro
 import { rappresentanzeConLeCaseInJson, rappresentanzeInJson, rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
 import { caseDaChiudere, daChiudereInJson, type CasaDaChiudere, type RigaDaChiudere } from "../lavoro/incarico.server.ts";
 import { conAdesioneInSql } from "../lavoro/adesione.server.ts";
-import { daIncassareInJson, type DaIncassare } from "../lavoro/incasso.server.ts";
+import { daIncassareInJson, ultimiPagamentiInJson, type DaIncassare, type UltimoPagamento } from "../lavoro/incasso.server.ts";
 import { caseDellInquilino, perLInquilinoInJson, type CasaDellInquilino, type RigaDellInquilino } from "../lavoro/inquilino.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
@@ -163,6 +163,7 @@ export type Scheda = {
   // L'inquilino al banco (sessione 3c): le case di cui è inquilino con «Dove si paga» da consegnare, o consegnato oggi.
   perLInquilino: CasaDellInquilino[];
   perIncassare: DaIncassare[];
+  ultimiPagamenti: UltimoPagamento[];
   // L'adesione da inquilino, una per persona (sessione 3c).
   adesioneDaInquilino: string | null;
   // L'account nasce solo con un'adesione: la sua o quella della società che rappresenta oggi (sessione 3c).
@@ -213,6 +214,7 @@ export async function schedaDiAccesso(
       perLInquilino: sql<RigaDellInquilino[]>`${perLInquilinoInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       // «Registra l'incasso» (sessione 5b).
       perIncassare: sql<DaIncassare[]>`${daIncassareInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
+      ultimiPagamenti: sql<UltimoPagamento[]>`${ultimiPagamentiInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       adesioneDaInquilino: sql<string | null>`(select a.giorno::text from adesione a where a.persona_id = ${persona.id} and a.ruolo = 'inquilino')`,
       puoAvereAccount: sql<boolean>`${conAdesioneInSql(sql`${persona.id}`, oggi)}`,
       creazione: sql<{ canale: Canale; nuovo: string; partitoIl: string; scadeIl: string } | null>`(
@@ -267,6 +269,7 @@ export async function schedaDiAccesso(
     informativa: chi.informativa,
     perLInquilino: caseDellInquilino(chi.perLInquilino),
     perIncassare: chi.perIncassare,
+    ultimiPagamenti: chi.ultimiPagamenti,
     adesioneDaInquilino: chi.adesioneDaInquilino,
     puoAvereAccount: chi.puoAvereAccount,
     accountCreatoIl: chi.accountCreatoIl,

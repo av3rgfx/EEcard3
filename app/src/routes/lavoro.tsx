@@ -17,10 +17,10 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso, operatore } = await lavoro(request);
   const { fermi, quanti } = await entrateFermeDaSole(accesso.db, chi);
   return {
-    operatore: { nome: chi.nome, cognome: chi.cognome },
+    operatore,
     passkey: chi.passkey,
     quanti,
     fermi: fermi.map((f) => ({

@@ -7,6 +7,7 @@ import type { Database } from "../db.server.ts";
 import { account, persona, societa } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
 import { leCaseDelCliente, leCaseInSql, type LeCaseDelCliente, type LeCaseLette } from "./case-del-cliente.server.ts";
+import { leRicevuteDelCliente, leRicevuteInSql, type RicevutaDelCliente } from "./ricevute-del-cliente.server.ts";
 import { decidi, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Periodo, type PerLaSocieta, type Rapporto, type Voce } from "./tabella.ts";
 
 // Il guardiano (ARCHITECTURE.md, «Dati e autorizzazioni» e «Dati e permessi», «Guardiano»; ADR 0003): un solo punto
@@ -67,6 +68,12 @@ export async function cliente(richiesta: Request, oggi = oggiARoma()): Promise<C
 export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro & { oggi: string; viste: LeCaseDelCliente }> {
   const letto = await richiediCliente(richiesta, leCaseInSql(oggi));
   return { ...dentro(letto, oggi), oggi, viste: leCaseDelCliente(letto.inPiu, letto.personaId, oggi) };
+}
+
+// Con le ricevute che legge oggi (sessione 5d): per la scheda «Ricevute», per una ricevuta aperta e per il suo PDF.
+export async function clienteConLeRicevute(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro & { oggi: string; ricevute: RicevutaDelCliente[] }> {
+  const letto = await richiediCliente(richiesta, leRicevuteInSql(oggi));
+  return { ...dentro(letto, oggi), oggi, ricevute: leRicevuteDelCliente(letto.inPiu, letto.personaId, oggi) };
 }
 
 // Con il suo profilo (sessione 4d): come entra, l'informativa e per quante case vale ogni adesione che vede oggi. Anche
@@ -133,10 +140,16 @@ function tessereDiOggi(lette: TesseraLetta[], oggi: string) {
 
 // «uso: false» per le richieste che la pagina fa da sola (il rinnovo delle opzioni della passkey): non fanno ripartire
 // l'ora senza uso dello spazio di lavoro.
-export async function lavoro(richiesta: Request, { uso = true } = {}): Promise<{ chi: ChiLavoro; accesso: Accesso }> {
+// «operatore»: quello che mostra il telaio dello spazio di lavoro in ogni pagina (src/lavoro/telaio.tsx).
+export type NelTelaioDiLavoro = { nome: string; cognome: string; inCoda: number };
+export async function lavoro(richiesta: Request, { uso = true } = {}): Promise<{ chi: ChiLavoro; accesso: Accesso; operatore: NelTelaioDiLavoro }> {
   const dentro = await richiediLavoro(accesso(), richiesta, { uso });
-  const { accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey } = dentro;
-  return { chi: { tipo: "lavoro", accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey }, accesso: accesso() };
+  const { accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey, inCoda } = dentro;
+  return {
+    chi: { tipo: "lavoro", accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey },
+    accesso: accesso(),
+    operatore: { nome, cognome, inCoda },
+  };
 }
 
 // Per un indirizzo /lavoro/… che non c'è: lo spazio di chi chiede, per la sua «Pagina non trovata». Chi ha una sessione

@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { redirect } from "react-router";
 import type { Database } from "../db.server.ts";
-import { account, accountDiLavoro, passkey, sessione } from "../db/schema.ts";
+import { account, accountDiLavoro, casa, passkey, sessione } from "../db/schema.ts";
 import { invia } from "../messaggi.server.ts";
 import { cerimonia, type Accesso, type Cerimonia } from "./auth.server.ts";
 import { allaLibreria, dopoIlFreno } from "./entrata.server.ts";
@@ -34,7 +34,7 @@ type Fuori = { esito: "non-permesso" } | { esito: "scaduta" };
 export type EsitoAggiunta = { esito: "creata"; intestazioni: Headers } | { esito: "non-creata" } | Fuori | Connessione;
 export type EsitoEntrata = { esito: "entrato"; intestazioni: Headers } | { esito: "non-riuscita" } | Connessione;
 export type Lavoro =
-  | { esito: "dentro"; accountId: string; accountDiLavoroId: string; agenziaId: string; nome: string; cognome: string; passkey: number }
+  | { esito: "dentro"; accountId: string; accountDiLavoroId: string; agenziaId: string; nome: string; cognome: string; passkey: number; inCoda: number }
   | { esito: "scaduta" }
   | { esito: "fuori" };
 
@@ -209,6 +209,9 @@ export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso 
       nome: accountDiLavoro.nome,
       cognome: accountDiLavoro.cognome,
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${letta.user.id})`,
+      // Il numero accanto a «Coda», in ogni pagina di lavoro: in questa stessa richiesta non ne aggiunge una (sessione
+      // 5d). Conta come laCoda (src/lavoro/coda.server.ts), con l'indice casa_da_attivare_indice.
+      inCoda: sql<number>`(select count(*)::int from ${casa} where ${casa.agenziaId} = ${accountDiLavoro.agenziaId} and ${casa.attivaDal} is null)`,
     })
     .from(accountDiLavoro)
     .innerJoin(account, and(eq(account.accountDiLavoroId, accountDiLavoro.id), eq(account.id, letta.user.id), isNull(account.fermatoIl)))
