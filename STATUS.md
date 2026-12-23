@@ -3,7 +3,7 @@
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5b)
 Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b». **A che pezzo siamo:** pezzo 5, seconda di sei sessioni, costruita. La prossima è la **5c «La ricevuta»** (messaggio in START_HERE.md).
 
-*Aspetta l'utente:* **un mese pagato in parte si corregge o no?** Esempio: febbraio di Chiara è 910 €, ne ha dati 500, e si scopre che il contratto dice 940. Oggi è costruita la strada consigliata: si corregge, e mancano 440 €; se la cifra giusta è più bassa di quanto ha già dato, quel mese resta com'era e la pagina lo dice. L'altra strada, «non si tocca più», cambia una riga nel database e una nell'anteprima. La decisione va scritta in PRODUCT.md §10.3 e §12.
+*Deciso dall'utente il 23/12/2026:* **un mese pagato in parte si corregge** (PRODUCT.md §10.3 e §12). È la strada già costruita nella sessione: il codice non cambia.
 
 *Ambiente:* [#154](https://github.com/av3rgfx/EEcard3/pull/154) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -31,14 +31,13 @@ Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia�
 - non provato: telefoni veri, lettori di schermo, persone.
 
 *Proposta:* [#155](https://github.com/av3rgfx/EEcard3/pull/155), **senza unione automatica**. Che cosa guardare prima di unirla:
-- **la risposta alla domanda qui sopra**;
 - **la migrazione `0024`** (`app/drizzle/0024_incasso.sql`): quattro tabelle nuove e solo aggiunte; riscrive la regola della 5a sui mesi che si correggono;
 - **il lavoro notturno** (`app/src/notte/canoni.server.ts`): stessa regola, ora usata anche dall'incasso per aprire il mese in anticipo;
 - **i controlli:** la voce nuova nei limiti di velocità, gli incassi aggiunti ai dati su cui si misura e `fast-check` fra gli strumenti di prova; nessuna prova tolta e nessun limite alzato;
 - **i pulsanti dei fogli** (`app/src/componenti.tsx`): sul telefono il testo ingrandito va a capo, in tutta l'app;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
 
-*Prossimo passo:* la risposta dell'utente, poi la **sessione 5c «La ricevuta»** (messaggio in START_HERE.md).
+*Prossimo passo:* l'utente unisce la proposta, poi la **sessione 5c «La ricevuta»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5a)
 Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita e unita. La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
@@ -63,7 +62,7 @@ Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia
 *Da sapere:*
 - **la coda è lenta anche senza queste modifiche:** in questa sessione `/lavoro/coda` misura 31–33 ms su un limite di 30: rosso in tutti i giri di oggi, e in due su tre sul codice di prima, che a giri alternati misura gli stessi 31–33 ms. Il limite non è stato toccato, e sui computer di GitHub il controllo è verde. Resta la pagina più vicina al suo limite: la 5d, che le aggiunge gli incassi di oggi, la misura per prima;
 - un mese aperto che col giorno corretto **all'indietro** non era dovuto resta aperto (solo nel mese dell'attivazione o d'inizio dell'affitto): per ora un mese non si toglie;
-- un mese pagato **in parte** si corregge o no? Chiesto nella 5b (sopra);
+- un mese pagato **in parte** si corregge o no? Deciso il 23/12/2026: sì (sopra);
 - in tutta l'app «€» può andare a capo da solo, staccato dalla cifra, nelle righe strette: c'era già prima, si può sistemare nel pezzo 13;
 - non provato: telefoni veri, lettori di schermo, persone.
 

@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5c «La ricevuta»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **5b «Un incasso solo»**: l'incasso al banco si registra una volta sola, con il suo numero (STATUS.md, primo punto di ripresa). La sua proposta, [#155](https://github.com/av3rgfx/EEcard3/pull/155), **la unisci tu**, dopo aver risposto alla domanda sul mese pagato in parte. La 5c fa la ricevuta: il foglio da stampare e il PDF. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **5b «Un incasso solo»**: l'incasso al banco si registra una volta sola, con il suo numero (STATUS.md, primo punto di ripresa). La sua proposta, [#155](https://github.com/av3rgfx/EEcard3/pull/155), **la unisci tu**. La 5c fa la ricevuta: il foglio da stampare e il PDF. Poi:
 - **5d:** gennaio è pagato; la sua proposta la unisci tu;
 - **5e:** la ricevuta di carta;
 - **5f:** la fine del pezzo.
@@ -184,7 +184,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5b ([#155](https://github.com/av3rgfx/EEcard3/pull/155)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Guarda se in PRODUCT.md §12 c'è la mia risposta sul mese pagato in parte; se manca, chiedimela per prima. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5b ([#155](https://github.com/av3rgfx/EEcard3/pull/155)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Typst 0.15.1 scaricato con il controllo dell'impronta, uguale nell'ambiente, nei controlli e su Scalingo; veraPDF solo nei controlli. Se la rete della sessione blocca uno dei due, dimmi quale indirizzo serve prima di cercare un'altra strada.
 - Costruisci:
   - il foglio da stampare e il PDF da scaricare, fatti da un modello solo **nella stessa transazione dell'incasso**, in una tabella loro con il rimando alla riga di `ricevuta` e con l'impronta; salvati una volta, nessuno li cambia. Se Typst fallisce o supera il tempo massimo, l'incasso non è registrato, il numero non è bruciato e Sara lo legge;
