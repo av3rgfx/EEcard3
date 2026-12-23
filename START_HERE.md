@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5d «Gennaio è pagato»
 
-**Prossima sessione.** Il 23/12/2026 è fatta la **5c «La ricevuta»**: insieme all'incasso nascono il foglio da stampare e il PDF, controllati con veraPDF (STATUS.md, primo punto di ripresa). La sua proposta cambia i controlli: **la unisci tu**, prima di aprire questa sessione. La 5d porta la ricevuta ai clienti. Poi:
+**Prossima sessione.** Il 23/12/2026 è fatta la **5c «La ricevuta»**: insieme all'incasso nascono il foglio da stampare e il PDF, controllati con veraPDF (STATUS.md, primo punto di ripresa). La sua proposta, [#156](https://github.com/av3rgfx/EEcard3/pull/156), cambia i controlli: **la unisci tu**, prima di aprire questa sessione. La 5d porta la ricevuta ai clienti. Poi:
 - **5e:** la ricevuta di carta;
 - **5f:** la fine del pezzo.
 
@@ -184,7 +184,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5c sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5c ([#156](https://github.com/av3rgfx/EEcard3/pull/156)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - **Misura per prima la coda** (`/lavoro/coda`), la pagina più vicina al suo limite: 25–27 ms su 30. Alzare un limite o aggiungere una richiesta aspetta me, con i numeri.
 - Costruisci:
   - ciò che legge **Luca** appena Sara registra: «Gennaio è pagato», ricevuto da ƎE, quando e come, il numero della ricevuta, «Vedi la ricevuta» e il prossimo pagamento, senza accenni al ritardo; prima di pagare, «In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui»;

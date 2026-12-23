@@ -33,7 +33,7 @@ Fatta la sessione **5c «La ricevuta»** del pezzo 5 «Luca paga in agenzia» ([
 - su Scalingo il comando definitivo che prende Typst non è ancora girato (nella 1.6 si è provato lo scarico);
 - non provato: stampanti vere, telefoni veri, lettori di schermo, persone.
 
-*Proposta:* la proposta della 5c, **senza unione automatica: la unisce l'utente**. Che cosa guardare:
+*Proposta:* [#156](https://github.com/av3rgfx/EEcard3/pull/156), **senza unione automatica: la unisce l'utente**. Che cosa guardare:
 - **i controlli** (`.github/workflows/controlli.yml`): un passo in più, «Ricevute controllate da veraPDF»; nessuno tolto;
 - **i programmi scaricati** (`app/comandi/typst.ts`, `app/prova/controlla-pdf.ts`): si usano solo con l'impronta scritta lì;
 - **la migrazione `0025`** (`app/drizzle/0025_ricevuta.sql`): una tabella nuova e quattro dati facoltativi; un incasso senza i suoi due file non si conferma;
