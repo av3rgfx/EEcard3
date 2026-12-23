@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5c «La ricevuta»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **5b «Un incasso solo»**: l'incasso al banco si registra una volta sola, con il suo numero (STATUS.md, primo punto di ripresa). La sua proposta, [#155](https://github.com/av3rgfx/EEcard3/pull/155), **la unisci tu**. La 5c fa la ricevuta: il foglio da stampare e il PDF. Poi:
+**Prossima sessione.** Il 22/12/2026 è fatta la **5b «Un incasso solo»**: l'incasso al banco si registra una volta sola, con il suo numero (STATUS.md, primo punto di ripresa). La sua proposta, [#155](https://github.com/av3rgfx/EEcard3/pull/155), è **unita il 23/12/2026** su richiesta dell'utente. La 5c fa la ricevuta: il foglio da stampare e il PDF. Poi:
 - **5d:** gennaio è pagato; la sua proposta la unisci tu;
 - **5e:** la ricevuta di carta;
 - **5f:** la fine del pezzo.

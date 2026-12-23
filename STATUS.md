@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5b)
-Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b». **A che pezzo siamo:** pezzo 5, seconda di sei sessioni, costruita. La prossima è la **5c «La ricevuta»** (messaggio in START_HERE.md).
+Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b». **A che pezzo siamo:** pezzo 5, seconda di sei sessioni, costruita e unita. La prossima è la **5c «La ricevuta»** (messaggio in START_HERE.md).
 
 *Deciso dall'utente il 23/12/2026:* **un mese pagato in parte si corregge** (PRODUCT.md §10.3 e §12). È la strada già costruita nella sessione: il codice non cambia.
 
@@ -30,14 +30,14 @@ Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia�
 - «€» può ancora andare a capo da solo nelle righe strette (pezzo 13);
 - non provato: telefoni veri, lettori di schermo, persone.
 
-*Proposta:* [#155](https://github.com/av3rgfx/EEcard3/pull/155), **senza unione automatica**. Che cosa guardare prima di unirla:
+*Proposta:* [#155](https://github.com/av3rgfx/EEcard3/pull/155), senza unione automatica; **unita il 23/12/2026** su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
 - **la migrazione `0024`** (`app/drizzle/0024_incasso.sql`): quattro tabelle nuove e solo aggiunte; riscrive la regola della 5a sui mesi che si correggono;
 - **il lavoro notturno** (`app/src/notte/canoni.server.ts`): stessa regola, ora usata anche dall'incasso per aprire il mese in anticipo;
 - **i controlli:** la voce nuova nei limiti di velocità, gli incassi aggiunti ai dati su cui si misura e `fast-check` fra gli strumenti di prova; nessuna prova tolta e nessun limite alzato;
 - **i pulsanti dei fogli** (`app/src/componenti.tsx`): sul telefono il testo ingrandito va a capo, in tutta l'app;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
 
-*Prossimo passo:* l'utente unisce la proposta, poi la **sessione 5c «La ricevuta»** (messaggio in START_HERE.md).
+*Prossimo passo:* la **sessione 5c «La ricevuta»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5a)
 Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita e unita. La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
