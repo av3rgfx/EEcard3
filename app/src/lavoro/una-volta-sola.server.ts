@@ -28,6 +28,9 @@ export async function unaVoltaSola<Esito>(
     giaArrivato: (db: Esecutore) => Promise<boolean>;
     // Rilegge, e registra o dice perché no. Un rifiuto si decide prima di scrivere.
     registra: (tx: Transazione) => Promise<Esito>;
+    // Due moduli insieme per la stessa cosa scritta fuori da Connetto (il foglio di carta, sessione 5e): il database ne
+    // accetta uno, e qui l'altro legge chi è arrivato prima.
+    arrivatoPrima?: (db: Esecutore) => Promise<Esito | null>;
   },
 ): Promise<Esito | typeof REGISTRATO | typeof NON_TROVATA> {
   try {
@@ -39,6 +42,7 @@ export async function unaVoltaSola<Esito>(
   } catch (errore) {
     // Lo stesso numero usato per un'altra cosa: il database lo rifiuta, e qui non si trova.
     if (codiceDi(errore) !== CHIAVE_DOPPIA) throw errore;
-    return (await passi.giaArrivato(db)) ? REGISTRATO : NON_TROVATA;
+    if (await passi.giaArrivato(db)) return REGISTRATO;
+    return (await passi.arrivatoPrima?.(db)) ?? NON_TROVATA;
   }
 }

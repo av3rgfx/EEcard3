@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { RICEVUTA_DI_LUCA } from "../prova/ricevute";
-import { inLettere, inParole, vuoleLaMarca, type DatiDellaRicevuta } from "../src/lavoro/ricevuta";
+import { RICEVUTA_DI_CARTA, RICEVUTA_DI_LUCA } from "../prova/ricevute";
+import { fileDi, inLettere, inParole, registrataEOriginale, vuoleLaMarca, type DatiDellaRicevuta } from "../src/lavoro/ricevuta";
 
 // Che cosa c'è scritto sulla ricevuta del canone (pezzo 5, sessione 5c; DESIGN.md, «Ricevute stampate (percorso 1)»; ticket
 // .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md, schede 3 e 6). Solo dati inventati.
@@ -209,5 +209,35 @@ describe("la casa di una società (proposta 5)", () => {
   test("una società che paga l'affitto non cambia di chi è la casa", () => {
     const inquilina = inParole({ ...LUCA, chiPaga: { chi: "Officine Reno S.r.l.", forma: null, societa: true } }, "foglio");
     expect(inquilina).toMatchObject({ chiPaga: "Officine Reno S.r.l., inquilina", inNomeDi: null, nonEFattura: false });
+  });
+});
+
+// La copia in PDF di una ricevuta di carta (sessione 5e; DESIGN.md, «Copia di una ricevuta di carta»; storia 3, passo 4).
+describe("la copia di una ricevuta di carta", () => {
+  const copia = inParole(RICEVUTA_DI_CARTA, "pdf");
+
+  test("la fascia decisa, il numero del foglio e il suo giorno; registrata il giorno dopo, e niente originale da ritirare", () => {
+    expect(copia).toMatchObject({
+      titolo: "Copia della ricevuta",
+      numero: "di carta n.\u00a012",
+      data: "7 gennaio 2027",
+      fascia: "Copia della ricevuta di carta n.\u00a012 del blocchetto, data in agenzia il 7 gennaio 2027. L'originale è il foglio firmato.",
+      registrato: "Pagamento registrato da Sara Bianchi per ƎE l'8 gennaio 2027.",
+      originale: null,
+      pagato: "2.550,00 €",
+    });
+    expect(copia.mesi.map((m) => m.mese)).toEqual(["Dicembre 2026", "Gennaio 2027"]);
+  });
+  test("con il nome del blocchetto, la fascia lo dice una volta sola", () => {
+    expect(inParole({ ...RICEVUTA_DI_CARTA, numero: { numero: null, anno: 2027, carta: 12, blocchetto: "B" } }, "pdf").fascia).toBe(
+      "Copia della ricevuta di carta n.\u00a012 del blocchetto B, data in agenzia il 7 gennaio 2027. L'originale è il foglio firmato.",
+    );
+  });
+  test("una ricevuta di Connetto non ha la fascia", () => {
+    expect([inParole(LUCA, "pdf").fascia, inParole(LUCA, "foglio").fascia]).toEqual([null, null]);
+  });
+  test("ha solo il PDF, e i clienti leggono che l'originale è il foglio firmato", () => {
+    expect([fileDi(RICEVUTA_DI_CARTA.numero), fileDi(LUCA.numero), fileDi(null)]).toEqual([["pdf"], ["foglio", "pdf"], ["foglio", "pdf"]]);
+    expect(registrataEOriginale({ da: "Elena Riva", giorno: "2027-01-08", importo: 150000, carta: 12 }).originale).toBe("L'originale è il foglio firmato.");
   });
 });

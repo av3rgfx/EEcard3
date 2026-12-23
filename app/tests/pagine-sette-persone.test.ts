@@ -41,6 +41,8 @@ const RICEVUTA_DI_MARCO = "00000000-0000-4000-8000-00000000ee02";
 const RICEVUTA_CON_ANNA = "00000000-0000-4000-8000-00000000ee03";
 const RICEVUTA_A_CAVALLO = "00000000-0000-4000-8000-00000000ee04";
 const RICEVUTA_DI_STUDIO_VERDI = "00000000-0000-4000-8000-00000000ee05";
+// La copia di una ricevuta di carta (sessione 5e): di Luca per luglio 2025, prima di Anna; ha solo il PDF.
+const RICEVUTA_DI_CARTA = "00000000-0000-4000-8000-00000000ee06";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -110,6 +112,8 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
     [
       // Giugno 2025: Anna, entrata dopo Luca nello stesso affitto, non la legge.
       [RICEVUTA_DI_LUCA, [E, P, P, P, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      // La copia di una ricevuta di carta segue le stesse regole (sessione 5e).
+      [RICEVUTA_DI_CARTA, [E, P, P, P, NT, NT, NT, E, E, NT, NT, NT, NT]],
       // Dicembre 2023: Marco, che ci abitava, sì; Luca e Anna, entrati dopo di lui, no.
       [RICEVUTA_DI_MARCO, [E, P, P, NT, NT, P, NT, E, E, NT, NT, NT, NT]],
       [RICEVUTA_CON_ANNA, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]],
@@ -253,6 +257,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     // La pagina della ricevuta, cioè dell'incasso già registrato con quel modulo (sessione 5c).
     [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_LUCA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${persona("ex inquilino").id}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_MARCO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_CARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     // Il modulo di Marco non è di Giorgio, che ha un'altra casa.
     [`/lavoro/persone/${persona("proprietario di un'altra casa").id}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_MARCO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/incasso?casa=${ID_DA_ATTIVARE}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -281,6 +286,10 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
         [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL],
       ]),
     ),
+    // Di una ricevuta di carta c'è la copia, non un foglio da firmare (sessione 5e).
+    [`/lavoro/ricevute/${RICEVUTA_DI_CARTA}/foglio.pdf`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/ricevute/${RICEVUTA_DI_CARTA}/ricevuta.pdf`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/ricevute/${RICEVUTA_DI_CARTA}/anteprima.png`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/ricevute/${RICEVUTA_DI_LUCA}/altro.pdf`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/ricevute/${RICEVUTA_DI_LUCA}/constructor`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/ricevute/${ID_CHE_NON_ESISTE}/foglio.pdf`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -289,6 +298,10 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // Il foglio prima di registrare (sessione 5c): dei mesi e dell'importo dell'indirizzo, ricontrollati.
   "/lavoro/persone/:persona/incasso/anteprima": [
     [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=12&blocchetto=`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Un giorno dopo oggi, o senza il numero: così non si registra.
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-16&numero=12`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -434,21 +447,23 @@ beforeAll(async () => {
       [RICEVUTA_CON_ANNA, luca, ID_LOCAZIONE_IN_CORSO, ["2025-10-01"]],
       [RICEVUTA_A_CAVALLO, luca, ID_LOCAZIONE_IN_CORSO, ["2025-08-01", "2025-09-01"]],
       [RICEVUTA_DI_STUDIO_VERDI, null, ID_LOCAZIONE_GLICINI_FINITA, ["2025-12-01"]],
+      [RICEVUTA_DI_CARTA, luca, ID_LOCAZIONE_IN_CORSO, ["2025-07-01"]],
     ] as [string, string | null, string, string[]][]
   ).entries()) {
     const chiPaga = chi ? `'${chi}', null` : `null, '${ID_STUDIO_VERDI}'`;
+    const diCarta = id === RICEVUTA_DI_CARTA;
     const queiMesi = `array[${mesi.map((m) => `'${m}'`).join()}]::date[]`;
     await prova.pool.query(`begin; set local session_replication_role = replica;
       insert into canone_del_mese (locazione_id, mese, scadenza) select '${locazione}', m, m + 4 from unnest(${queiMesi}) m on conflict (locazione_id, mese) do nothing;
       insert into riga_del_canone (canone_del_mese_id, voce, importo) select k.id, 'canone', 90000 from canone_del_mese k
         where k.locazione_id = '${locazione}' and k.mese = any(${queiMesi}) and not exists (select from riga_del_canone r where r.canone_del_mese_id = k.id);
       insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id)
-        values ('${id}', '${locazione}', '${ID_AGENZIA}', ${chiPaga}, '${mesi[0] ?? ""}', ${String(90_000 * mesi.length)}, 'contanti', 'banco', '${persona("operatore").id}');
+        values ('${id}', '${locazione}', '${ID_AGENZIA}', ${chiPaga}, '${mesi[0] ?? ""}', ${String(90_000 * mesi.length)}, 'contanti', '${diCarta ? "piano-carta" : "banco"}', '${persona("operatore").id}');
       insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select '${id}', k.id, 90000 from canone_del_mese k
         where k.locazione_id = '${locazione}' and k.mese = any(${queiMesi});
-      insert into ricevuta (id, incasso_id, agenzia_id, anno, numero) values ('${id}', '${id}', '${ID_AGENZIA}', 2020, ${String(n + 1)});
+      insert into ricevuta (id, incasso_id, agenzia_id, anno, ${diCarta ? "carta" : "numero"}) values ('${id}', '${id}', '${ID_AGENZIA}', 2020, ${String(n + 1)});
       insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
-        select '${id}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo);
+        select '${id}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ${diCarta ? "" : "('foglio'), "}('pdf')) t(tipo);
       commit`);
   }
   process.env.DATABASE_URL = prova.url;
@@ -836,7 +851,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       await prova.pool.query<{ r: string }>(
         `select (select string_agg(l::text, ',' order by id) from locazione l) || (select string_agg(i::text, ',' order by id) from inquilino i)
            || (select string_agg(p::text, ',' order by id) from proprieta p)
-           || (select count(*) from versione_del_canone) || '/' || (select count(*) from mese_corretto) as r`,
+           || (select count(*) from canone_del_mese) || '/' || (select count(*) from versione_del_canone) || '/' || (select count(*) from mese_corretto) as r`,
       )
     ).rows[0]?.r;
   test.each<[string, Chi, Esito]>([
@@ -857,6 +872,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       { intento: "locazione", canone: "1", decorrenza: "2020-01-01" },
       { intento: "locazione", registrazione: "MIA", istat: "100", [`regime-${MARTA}`]: "ordinario" },
       { intento: "canone", canone: "1", oneri: "0", giornoDiScadenza: "31", motivo: "mi va così", versione: "1" },
+      { intento: "mese", mese: "2024-01-01", canone: "1", oneri: "0" },
     ];
     for (const modulo of moduliInviati) {
       const { esito } = await esitoDi(() =>
@@ -1069,8 +1085,11 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const modulo = { mesi: `2026-12-01/${String(mese?.dovuto)}`, importo: String((mese?.dovuto ?? 0) / 100) };
     const manda = (r: Request) => esitoDi(() => action({ request: r, params: { persona: LUCA }, context: {} }));
     const prima = await incassi();
+    // Al banco e con una ricevuta di carta (sessione 5e): la risposta è la stessa.
     for (const chi of CHI.filter((c) => c !== "operatore")) {
-      expect((await manda(richiesta(indirizzo, chi, modulo))).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : EL);
+      for (const m of [modulo, { ...modulo, "di-carta": "si", giorno: "2026-12-14", numero: "12", blocchetto: "" }]) {
+        expect((await manda(richiesta(indirizzo, chi, m))).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : EL);
+      }
     }
     const daFuori = new Request(richiesta(indirizzo, "operatore", modulo), { headers: { cookie: cookie.get("operatore") ?? "", origin: "https://altrove.esempio" } });
     await expect(manda(daFuori)).rejects.toThrow("risposta 403");

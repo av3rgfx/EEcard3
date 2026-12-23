@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { indirizzoBreve, type Indirizzo } from "../lavoro/chi-e-dove.ts";
 import { meseDopo, scadenzaDelMese } from "../lavoro/correzione.ts";
 import type { DovePaga } from "../lavoro/incarico.ts";
+import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { decidi, leggeIlMese, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
@@ -21,11 +22,9 @@ export type RapportoLetto = {
   societaId: string | null;
   rappresentanza: Periodo | null;
 };
-type MeseLetto = { mese: string; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[] };
-type IncassoLetto = {
+type MeseLetto = { mese: string; aggiunto: string | null; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[] };
+type IncassoLetto = NumeroDellaRicevuta & {
   ricevutaId: string;
-  numero: number;
-  anno: number;
   personaId: string | null;
   societaId: string | null;
   chi: string;
@@ -123,14 +122,14 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
                 from inquilino q where q.locazione_id = l.id and (q.al is null or q.al >= ${oggi}::date)),
-              'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese,
+              'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il,
                   'versioni', (select json_agg(json_build_object('il', v.corretto_il,
                     'scadenza', v.scadenza, 'canone', v.canone, 'oneri', v.oneri) order by v.posto) from versioni_del_mese(k.id) v),
-                  'incassi', (select coalesce(json_agg(json_build_object('ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno,
+                  'incassi', (select coalesce(json_agg(json_build_object('ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
                       'personaId', i.persona_id, 'societaId', i.societa_id, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
                       'giorno', i.giorno, 'importo', p.importo,
                       'mesi', (select json_agg(km.mese order by km.mese) from parte_dell_incasso pm join canone_del_mese km on km.id = pm.canone_del_mese_id
-                        where pm.incasso_id = i.id)) order by i.giorno, r.anno, r.numero), '[]')
+                        where pm.incasso_id = i.id)) order by i.giorno, i.registrato_il, r.numero), '[]')
                     from parte_dell_incasso p join incasso i on i.id = p.incasso_id join ricevuta r on r.incasso_id = i.id
                     where p.canone_del_mese_id = k.id)) order by k.mese), '[]')
                 from canone_del_mese k where k.locazione_id = l.id and k.mese >= ${mese}::date)) order by l.dal), '[]')
@@ -156,8 +155,9 @@ type CifreDelMese = { scadenza: string; canone: number; oneri: number };
 // Un pagamento di un mese (sessione 5d), e quanto manca ancora: chi, quando, quanto è andato a quel mese. Per ora sempre contanti, in agenzia
 // (incasso_mezzo e incasso_fonte, migrazione 0024). «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
 // può mancare: dice anche mesi che chi guarda non può leggere (leggeLaRicevuta, nella tabella).
-export type PagamentoDelMese = { chi: string; lui: boolean; giorno: string; importo: number; numero: number; anno: number; ricevutaId: string | null };
-export type MeseDellaCasa = CifreDelMese & { mese: string; corretto: { il: string; prima: CifreDelMese } | null; pagamenti: PagamentoDelMese[]; manca: number };
+export type PagamentoDelMese = NumeroDellaRicevuta & { chi: string; lui: boolean; giorno: string; importo: number; ricevutaId: string | null };
+// «aggiunto»: il giorno in cui ƎE ha aggiunto un mese da prima di Connetto (sessione 5e); chi l'ha aggiunto resta dell'operatore.
+export type MeseDellaCasa = CifreDelMese & { mese: string; aggiunto: string | null; corretto: { il: string; prima: CifreDelMese } | null; pagamenti: PagamentoDelMese[]; manca: number };
 export type ConsegnaPreferita = "agenzia" | "bonifico" | null;
 export type CasaDelCliente = {
   casaId: string;
@@ -236,6 +236,7 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, chi: string, og
   const cifre = ({ scadenza, canone, oneri }: CifreDelMese): CifreDelMese => ({ scadenza, canone, oneri });
   return {
     mese: letto.mese,
+    aggiunto: letto.aggiunto,
     ...cifre(ora),
     corretto: il && prima ? { il, prima: cifre(prima) } : null,
     manca: ora.canone + ora.oneri - letto.incassi.reduce((somma, i) => somma + i.importo, 0),

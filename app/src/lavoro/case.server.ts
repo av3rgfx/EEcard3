@@ -326,9 +326,14 @@ export type SchedaDellaCasa = Indirizzo & {
   incarico: StatoDellIncarico;
   // Le correzioni del canone della locazione in corso, dalla prima (sessione 5a).
   correzioni: CorrezioneDelCanone[];
-  // Solo per il foglio «Correggi il canone»: da quando la casa è attiva e i mesi aperti come sono adesso.
-  perCorreggere: { attivaDal: string; mesi: MeseAperto[] } | null;
+  attivaDal: string | null;
+  // I mesi aggiunti da prima di Connetto, dal primo aggiunto (sessione 5e).
+  aggiunti: MeseAggiunto[];
+  // Solo per i fogli «Correggi il canone» e «Aggiungi un mese da prima di Connetto»: i mesi aperti come sono adesso.
+  // «daPrima»: aggiunto, e la correzione del canone non lo tocca.
+  perCorreggere: { mesi: (MeseAperto & { daPrima: boolean })[] } | null;
 };
+export type MeseAggiunto = { mese: string; importo: number; giorno: string; chi: string };
 
 // I dati di §10.2 che mancano, nell'ordine della scheda: sono anche quelli che si completano a casa attiva (sessione 4d).
 // L'assicurazione è «eventuale» e non manca mai, anche se a casa attiva si può ancora aggiungere; il suo mese sì, quando
@@ -383,6 +388,8 @@ export async function schedaDellaCasa(
         incarico: RigaDellIncarico | null;
         firmatari: Firmatario[];
         correzioni: Omit<CorrezioneDelCanone, "prima">[];
+        attivaDal: string | null;
+        aggiunti: MeseAggiunto[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
     >(sql`
@@ -403,10 +410,15 @@ export async function schedaDellaCasa(
         (select coalesce(json_agg(json_build_object('versione', x.versione, 'giorno', x.giorno, 'chi', d.nome || ' ' || d.cognome,
             'motivo', x.motivo, 'dopo', json_build_object(${datiDelCanone})) order by x.versione), '[]')
           from versione_del_canone x join account_di_lavoro d on d.id = x.da_lavoro_id where x.locazione_id = (select id from l)) as correzioni,
+        c.attiva_dal::text as "attivaDal",
+        (select coalesce(json_agg(json_build_object('mese', k.mese, 'importo', t.dovuto, 'giorno', k.aggiunto_il, 'chi', d.nome || ' ' || d.cognome) order by f.il), '[]')
+          from canone_del_mese k cross join lateral conto_del_mese(k.id) t
+            join fatto f on f.canone_del_mese_id = k.id join account_di_lavoro d on d.id = f.da_lavoro_id
+          where k.locazione_id = (select id from l) and k.aggiunto_il is not null) as aggiunti,
         ${
           conIMesi
-            ? sql`json_build_object('attivaDal', c.attiva_dal, 'mesi', (
-                select coalesce(json_agg(json_build_object('mese', k.mese, 'scadenza', m.scadenza, 'canone', m.canone, 'oneri', m.oneri, 'pagato', t.pagato) order by k.mese), '[]')
+            ? sql`json_build_object('mesi', (
+                select coalesce(json_agg(json_build_object('daPrima', k.aggiunto_il is not null, 'mese', k.mese, 'scadenza', m.scadenza, 'canone', m.canone, 'oneri', m.oneri, 'pagato', t.pagato) order by k.mese), '[]')
                 from canone_del_mese k cross join lateral (select * from versioni_del_mese(k.id) order by posto desc limit 1) m
                   cross join lateral conto_del_mese(k.id) t
                 where k.locazione_id = (select id from l)))`

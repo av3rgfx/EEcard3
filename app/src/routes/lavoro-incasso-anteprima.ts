@@ -1,4 +1,5 @@
 import { lavoro, nonTrovata } from "../guardiano/guardiano.server.ts";
+import { cartaDalModulo } from "../lavoro/incasso.ts";
 import { anteprimaDellIncasso } from "../lavoro/incasso.server.ts";
 import { rispostaConIlFile } from "../lavoro/ricevuta.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
@@ -14,7 +15,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       accesso.db,
       chi,
       { personaId: params.persona, casaId: q.get("casa") ?? "" },
-      { mesi: q.getAll("mesi"), importo: q.get("importo") ?? "" },
+      { mesi: q.getAll("mesi"), importo: q.get("importo") ?? "", carta: cartaDalModulo(q) },
     );
     return immagine ? rispostaConIlFile(immagine) : nonTrovata();
   } catch (errore) {

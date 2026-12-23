@@ -24,7 +24,7 @@ import {
   secondarioNelFoglio,
 } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { giorno, giornoConIlPrimo } from "../guardiano/parole.ts";
+import { giorno, giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import {
   aggiungiAllaCasa,
   aggiungiPersonaNuova,
@@ -34,6 +34,7 @@ import {
   type Mancante,
   type Omonimo,
   type Ruolo,
+  type MeseAggiunto,
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
@@ -43,15 +44,20 @@ import {
   confermaDellaCorrezione,
   fraseNelMese,
   giaCorretto,
+  leggiIlMeseDaPrima,
   leggiLaCorrezione,
   LUNGHEZZA_DEL_MOTIVO,
+  mesiDaPrima,
+  nomeDeiMesi,
   stessiDati,
   type DatiDelCanone,
   type ErroriDellaCorrezione,
+  type ErroriDelMese,
   type LocazioneAttiva,
   type MeseAperto,
 } from "../lavoro/correzione.ts";
 import { correggiIlCanone } from "../lavoro/correzione.server.ts";
+import { aggiungiIlMese } from "../lavoro/mese-da-prima.server.ts";
 import { Icona } from "../icone.tsx";
 import { euro, importoScritto } from "../lavoro/importi.ts";
 import {
@@ -85,12 +91,14 @@ import type { Route } from "./+types/lavoro-casa";
 // campi ancora «da inserire».
 // Dalla sessione 5a canone, oneri e giorno copiati male si correggono a casa attiva: «Correggi il canone», con che cosa
 // cambia prima di salvare, e lo «Storico» con com'era prima. Le regole sono in src/lavoro/correzione.server.ts.
+// Dalla sessione 5e, nello stesso gruppo, «Aggiungi un mese da prima di Connetto»: un mese ancora aperto di quando la casa
+// non c'era. Le regole sono in src/lavoro/mese-da-prima.server.ts.
 // Dal pezzo 2-bis (DESIGN.md, «La casa di una società»; sessione 2-bis a) fra i proprietari e gli inquilini ci sono anche
 // le società, con il collegamento alla loro pagina; una società proprietaria ha «Regime: Società (senza cedolare)», fisso.
 // Nei fogli delle persone, sotto «Aggiungi una persona nuova», «Aggiungi una società nuova»: con una partita IVA che c'è
 // già, «… è già in Connetto» e si usa quella. Le regole della società sono in src/lavoro/societa.server.ts.
 
-const FOGLI = ["proprietario", "inquilino", "locazione", "canone"] as const;
+const FOGLI = ["proprietario", "inquilino", "locazione", "canone", "mese"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 // Il foglio della locazione aperto sul primo dato del canone che manca: «Completa la locazione», anche da «Al banco».
 const alCampo = (dato: DatoDelCanone) => `locazione&campo=${dato}`;
@@ -120,6 +128,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const siApre =
     chiesto === "canone"
       ? canoneDaCorreggere(scheda) !== null
+      : chiesto === "mese"
+        ? daAggiungere(scheda).length > 0
       : !scheda.attiva || (chiesto === "locazione" && (daCompletare(scheda) || senzaAssicurazione(scheda)));
   const foglio = siApre && (FOGLI as readonly string[]).includes(chiesto) ? (chiesto as NomeDelFoglio) : null;
 
@@ -138,6 +148,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (fatto === "locazione-gia-scritta") conferma = "Non è cambiato niente: quello che è già scritto, a casa attiva, non si cambia da qui.";
   const ultima = scheda.correzioni.at(-1);
   if (fatto === "canone" && ultima) conferma = confermaDellaCorrezione(ultima.prima, ultima.dopo);
+  const aggiunto = scheda.aggiunti.find((m) => m.mese === q.get("mese"));
+  if (fatto === "mese" && aggiunto) conferma = `${nomeDeiMesi([aggiunto.mese])} aggiunto: ${euro(aggiunto.importo)} da pagare. Si incassa come gli altri mesi.`;
+  // Il mese che si voleva aggiungere c'era già: aggiunto da un altro computer, o con lo stesso modulo mandato due volte.
+  if (fatto === "mese-gia") {
+    conferma = aggiunto
+      ? `${nomeDeiMesi([aggiunto.mese])} c'è già: ${euro(aggiunto.importo)}, aggiunto da ${aggiunto.chi} ${ilGiorno(aggiunto.giorno)}. Non è cambiato niente.`
+      : "Quel mese c'è già. Non è cambiato niente.";
+  }
 
   return data(
     {
@@ -169,7 +187,8 @@ type Risposta =
   | { tipo: "stessa-persona"; ruolo: Ruolo; uguali: Omonimo[]; altre: boolean; modulo: { id: string; nome: string; cognome: string } }
   | { tipo: "societa"; ruolo: Ruolo; errori: ErroriDellaSocieta; gia: SocietaGiaInConnetto | null; modulo: ModuloDellaSocieta }
   | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> }
-  | { tipo: "canone"; errori: ErroriDellaCorrezione; campi: Record<string, string> };
+  | { tipo: "canone"; errori: ErroriDellaCorrezione; campi: Record<string, string> }
+  | { tipo: "mese"; errori: ErroriDelMese; campi: Record<string, string> };
 
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
@@ -253,6 +272,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "errori") return risposta({ tipo: "canone", errori: esito.errori, campi }, 400);
       return redirect(esito.esito === "corretta" ? `${qui}?fatto=canone` : `${qui}?foglio=canone&cambiata=1`);
     }
+    case "mese": {
+      const campi = Object.fromEntries(["mese", "canone", "oneri"].map((nome) => [nome, campo(nome).slice(0, 30)]));
+      const esito = await aggiungiIlMese(accesso.db, chi, params.casa, campi);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "non-si-aggiunge") return redirect(qui);
+      if (esito.esito === "errori") return risposta({ tipo: "mese", errori: esito.errori, campi }, 400);
+      return redirect(`${qui}?fatto=${esito.esito === "aggiunto" ? "mese" : "mese-gia"}&mese=${encodeURIComponent(campi.mese ?? "")}`);
+    }
     default:
       throw new Response(null, { status: 400 });
   }
@@ -287,6 +314,13 @@ function canoneDaCorreggere(scheda: SchedaDellaCasa): DatiDelCanone | null {
   const { canone, oneri, giornoDiScadenza } = scheda.locazione ?? {};
   return scheda.attiva && canone != null && oneri != null && giornoDiScadenza != null ? { canone, oneri, giornoDiScadenza } : null;
 }
+// I mesi di prima di Connetto che si possono ancora aggiungere, dal più recente (sessione 5e).
+function daAggiungere(scheda: SchedaDellaCasa) {
+  const canone = canoneDaCorreggere(scheda);
+  const { dal, al = null } = scheda.locazione ?? {};
+  if (!canone || !dal || !scheda.attivaDal) return [];
+  return mesiDaPrima({ dal, al, attivaDal: scheda.attivaDal }, canone.giornoDiScadenza, scheda.aggiunti.map((m) => m.mese));
+}
 function nomeDelFoglio(scheda: SchedaDellaCasa) {
   if (!scheda.attiva) return "Locazione in corso";
   return daCompletare(scheda) ? "Completa la locazione" : "Aggiungi il rimborso dell'assicurazione";
@@ -300,6 +334,27 @@ function comeSiCambia(scheda: SchedaDellaCasa) {
   }
   const assicurazione = senzaAssicurazione(scheda) ? " Si aggiunge il rimborso dell'assicurazione, se il contratto lo prevede." : "";
   return `Casa attiva.${assicurazione} ${ilResto}`;
+}
+
+// Le correzioni del canone e i mesi aggiunti, insieme: dal giorno più recente.
+function vociDelloStorico(scheda: SchedaDellaCasa) {
+  const correzioni = scheda.correzioni.map((c) => ({
+    chiave: String(c.versione),
+    giorno: c.giorno,
+    chi: c.chi,
+    titolo: "Canone corretto",
+    righe: cambiDellaCorrezione(c.prima, c.dopo),
+    nota: `Motivo: ${c.motivo}`,
+  }));
+  const aggiunti = scheda.aggiunti.map((m: MeseAggiunto) => ({
+    chiave: m.mese,
+    giorno: m.giorno,
+    chi: m.chi,
+    titolo: "Mese aggiunto",
+    righe: [`${nomeDeiMesi([m.mese])}: ${euro(m.importo)}`],
+    nota: "Da prima di Connetto.",
+  }));
+  return [...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno));
 }
 
 function DaInserire() {
@@ -360,6 +415,7 @@ export default function Casa() {
   const qui = `/lavoro/case/${scheda.id}`;
   const l = scheda.locazione;
   const daCorreggere = canoneDaCorreggere(scheda);
+  const mesiAggiungibili = daAggiungere(scheda);
   // Chi firma l'incarico: i proprietari di oggi (per una società il suo rappresentante di oggi), e chi deve ancora firmare.
   const firmatari = scheda.incarico.firmatari;
   const daFirmare = firmatari.filter((f) => !f.firma);
@@ -579,7 +635,15 @@ export default function Casa() {
               <Dato etichetta="Decorrenza">{l?.dal ? giorno(l.dal) : <DaInserire />}</Dato>
               <Dato etichetta="Durata">{l?.durataMesi ? durata(l.durataMesi) : <DaInserire />}</Dato>
             </Gruppo>
-            <Gruppo titolo="Canone del mese" azione={daCorreggere && apri("canone", "Correggi il canone", "leggero")}>
+            <Gruppo titolo="Canone del mese" azione={
+                daCorreggere && (
+                  <>
+                    {apri("canone", "Correggi il canone", "leggero")}
+                    {mesiAggiungibili.length > 0 && apri("mese", "Aggiungi un mese da prima di Connetto", "leggero")}
+                  </>
+                )
+              }
+            >
               <Dato etichetta="Canone">{l?.canone != null ? euro(l.canone) : <DaInserire />}</Dato>
               <Dato etichetta="Oneri accessori in acconto">{l?.oneri != null ? euro(l.oneri) : <DaInserire />}</Dato>
               <Dato etichetta="Si paga entro il giorno">{l?.giornoDiScadenza != null ? `${String(l.giornoDiScadenza)} del mese` : <DaInserire />}</Dato>
@@ -632,28 +696,29 @@ export default function Casa() {
           )}
         </div>
 
-        {/* Com'era prima, chi l'ha corretto e perché: le versioni restano (PRODUCT.md §7). La più recente in cima. */}
-        {scheda.correzioni.length > 0 && (
+        {/* Com'era prima, chi l'ha corretto e perché: le versioni restano (PRODUCT.md §7). Dalla 5e anche i mesi aggiunti. La
+            voce più recente in cima. */}
+        {scheda.correzioni.length + scheda.aggiunti.length > 0 && (
           <section aria-labelledby="storico" className={`${riquadroDaLeggere} gap-3 due-colonne:col-span-2`}>
             <h2 id="storico" className="text-sezione">
               Storico
             </h2>
             <ul className="flex flex-col">
-              {scheda.correzioni.toReversed().map((c) => (
-                <li key={c.versione} className="grid gap-x-6 gap-y-1 border-t border-linea-leggera py-3 laterale:grid-cols-[13rem_minmax(0,1fr)]">
+              {vociDelloStorico(scheda).map((v) => (
+                <li key={v.chiave} className="grid gap-x-6 gap-y-1 border-t border-linea-leggera py-3 laterale:grid-cols-[13rem_minmax(0,1fr)]">
                   <p className="flex flex-col">
-                    <span className="text-base font-forte">Canone corretto</span>
+                    <span className="text-base font-forte">{v.titolo}</span>
                     <span className="text-secondario text-testo-secondario wrap-anywhere">
-                      {giorno(c.giorno)}, {c.chi}
+                      {giorno(v.giorno)}, {v.chi}
                     </span>
                   </p>
                   <div className="flex min-w-0 flex-col gap-1">
                     <ul className="flex flex-col text-base tabular-nums">
-                      {cambiDellaCorrezione(c.prima, c.dopo).map((cambio) => (
-                        <li key={cambio}>{cambio}</li>
+                      {v.righe.map((riga) => (
+                        <li key={riga}>{riga}</li>
                       ))}
                     </ul>
-                    <p className="text-secondario text-testo-secondario wrap-anywhere">Motivo: {c.motivo}</p>
+                    <p className="text-secondario text-testo-secondario wrap-anywhere">{v.nota}</p>
                   </div>
                 </li>
               ))}
@@ -692,12 +757,24 @@ export default function Casa() {
           key={l.versione}
           adesso={daCorreggere}
           versione={l.versione}
-          mesi={scheda.perCorreggere?.mesi ?? []}
-          affitto={{ dal: l.dal ?? pagina.oggi, al: l.al, attivaDal: scheda.perCorreggere?.attivaDal ?? pagina.oggi }}
+          // Un mese da prima di Connetto ha la cifra scritta a mano: la correzione non lo tocca.
+          mesi={scheda.perCorreggere?.mesi.filter((m) => !m.daPrima) ?? []}
+          daPrima={scheda.aggiunti.length > 0}
+          affitto={{ dal: l.dal ?? pagina.oggi, al: l.al, attivaDal: scheda.attivaDal ?? pagina.oggi }}
           oggi={pagina.oggi}
           qui={qui}
           cambiata={pagina.cambiata}
           risposta={risposta?.tipo === "canone" ? risposta : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.foglio === "mese" && daCorreggere && (
+        <FoglioMese
+          mesi={mesiAggiungibili}
+          canone={daCorreggere}
+          qui={qui}
+          risposta={risposta?.tipo === "mese" ? risposta : null}
           chiudi={chiudi}
           occupato={occupato}
         />
@@ -1373,6 +1450,7 @@ function FoglioCanone({
   adesso,
   versione,
   mesi,
+  daPrima,
   affitto,
   oggi,
   qui,
@@ -1384,6 +1462,7 @@ function FoglioCanone({
   adesso: DatiDelCanone;
   versione: number;
   mesi: readonly MeseAperto[];
+  daPrima: boolean;
   affitto: LocazioneAttiva;
   oggi: string;
   qui: string;
@@ -1484,12 +1563,131 @@ function FoglioCanone({
                 ))}
               </ul>
             )}
+            {daPrima && nuovo && !uguale && (
+              <p className="border-t border-linea-leggera pt-2 text-secondario text-testo-secondario">Quello che è stato aggiunto da prima di Connetto resta com&apos;è.</p>
+            )}
             {leggono && <p className="border-t border-linea-leggera pt-2 text-secondario text-testo-secondario">I clienti leggono: «{leggono}»</p>}
           </div>
         </section>
         <div className={filaDelFoglio}>
           <button type="submit" disabled={occupato} aria-describedby="che-cosa-cambia" className={principaleNelFoglio}>
             Salva la correzione
+          </button>
+          <AnnullaNelFoglio />
+        </div>
+      </Form>
+    </Foglio>
+  );
+}
+
+// --- «Aggiungi un mese da prima di Connetto» (sessione 5e; PRODUCT.md §10.3): quale mese e quanto manca. Le cifre partono da
+// quelle di oggi, e si cambiano se una parte è già arrivata; il pulsante dice il mese e la somma.
+const ERRORI_DEL_MESE = {
+  canone: { "non-valido": "Scrivi quanto canone manca, per esempio 880 o 880,00.", zero: "Se non manca niente, il mese non si aggiunge." },
+  oneri: { "non-valido": "Scrivi quanti oneri mancano, per esempio 60 o 60,00. Se non ne mancano, scrivi 0." },
+} as const;
+
+function FoglioMese({
+  mesi,
+  canone,
+  qui,
+  risposta,
+  chiudi,
+  occupato,
+}: {
+  mesi: ReturnType<typeof daAggiungere>;
+  canone: DatiDelCanone;
+  qui: string;
+  risposta: Extract<Risposta, { tipo: "mese" }> | null;
+  chiudi: () => void;
+  occupato: boolean;
+}) {
+  const [scritto, setScritto] = useState<Record<string, string>>(
+    risposta?.campi ?? { mese: mesi[0]?.mese ?? "", canone: importoScritto(canone.canone), oneri: importoScritto(canone.oneri) },
+  );
+  const errori: Record<string, string | undefined> = {
+    canone: risposta?.errori.canone && ERRORI_DEL_MESE.canone[risposta.errori.canone],
+    oneri: risposta?.errori.oneri && ERRORI_DEL_MESE.oneri[risposta.errori.oneri],
+  };
+  const { importi } = leggiIlMeseDaPrima(scritto);
+  const segui = (nome: string) => (evento: { target: { value: string } }) => {
+    const { value } = evento.target;
+    setScritto((prima) => ({ ...prima, [nome]: value }));
+  };
+  const importo = (nome: "canone" | "oneri", etichetta: string) => (
+    <div className="flex min-w-0 flex-col gap-2">
+      <label htmlFor={`mese-${nome}`} className="text-base font-forte wrap-anywhere">
+        {etichetta}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={`mese-${nome}`}
+          name={nome}
+          inputMode="decimal"
+          value={scritto[nome] ?? ""}
+          onChange={segui(nome)}
+          autoComplete="off"
+          maxLength={30}
+          aria-invalid={errori[nome] ? true : undefined}
+          aria-describedby={errori[nome] ? `mese-${nome}-errore mese-cifre` : "mese-cifre"}
+          className={campoDiTesto}
+        />
+        <span aria-hidden="true" className="shrink-0 text-base text-testo-secondario">
+          €
+        </span>
+      </div>
+      {errori[nome] && (
+        <p id={`mese-${nome}-errore`} className="text-secondario font-forte text-ambra wrap-anywhere">
+          {errori[nome]}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <Foglio id="foglio-mese" titolo="Aggiungi un mese da prima di Connetto" chiudi={chiudi}>
+      <p className="text-base text-testo-secondario">
+        Solo un mese ancora da pagare. Uno già pagato prima non si aggiunge: la sua ricevuta resta quella di carta.
+      </p>
+      <Form method="post" action={qui} className="flex flex-col gap-5">
+        <input type="hidden" name="intento" value="mese" />
+        <CampiDaCorreggere quanti={Object.keys(risposta?.errori ?? {}).length} risposta={risposta} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <label htmlFor="mese-mese" className="text-base font-forte">
+            Mese
+          </label>
+          <select id="mese-mese" name="mese" value={scritto.mese} onChange={segui("mese")} className={campoDiTesto}>
+            {mesi.map((m) => (
+              <option key={m.mese} value={m.mese}>
+                {nomeDeiMesi([m.mese])}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="grid gap-x-4 gap-y-5 laterale:grid-cols-2">
+            {importo("canone", "Canone che manca")}
+            {importo("oneri", "Oneri che mancano")}
+          </div>
+          <p id="mese-cifre" className="text-secondario text-testo-secondario">
+            Se una parte è già arrivata, scrivi solo quello che manca.
+          </p>
+        </div>
+        {/* Dopo, la cifra non si cambia: qui si ricontrolla. */}
+        <p role="status" id="mese-in-tutto" className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">
+          {importi && scritto.mese ? (
+            <>
+              <span className="font-forte">
+                {nomeDeiMesi([scritto.mese])}: {euro(importi.canone + importi.oneri)} da pagare.
+              </span>{" "}
+              Ricontrolla: dopo, la cifra non si cambia da qui.
+            </>
+          ) : (
+            "Scrivi quanto manca: qui vedi la somma."
+          )}
+        </p>
+        <div className={filaDelFoglio}>
+          <button type="submit" disabled={occupato} aria-describedby="mese-in-tutto" className={principaleNelFoglio}>
+            Aggiungi il mese
           </button>
           <AnnullaNelFoglio />
         </div>

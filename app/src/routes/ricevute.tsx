@@ -28,7 +28,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function Ricevute() {
-  const { telaio, daQuando, primaDiCarta, case: case_, anni, mesi, mese, ricevuta, altre } = useLoaderData<typeof loader>();
+  const { telaio, daQuando, primaDiCarta, case: case_, anni, mesi, mese, ricevuta, altre, altreDiCarta } = useLoaderData<typeof loader>();
   const vuota = ricevuta === null;
   return (
     <TelaioDeiClienti chi={telaio} sezione="ricevute">
@@ -44,7 +44,7 @@ export default function Ricevute() {
       {daQuando && (vuota || primaDiCarta) && (
         <p className="max-w-md text-base text-testo-secondario">
           {primaDiCarta
-            ? `Prima di ${daQuando} le ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha.`
+            ? `Prima di ${daQuando} le ${altreDiCarta ? "altre " : ""}ricevute sono quelle di carta che ti ha dato ƎE: Connetto non le ha.`
             : `Si comincia con il canone di ${daQuando}.`}
         </p>
       )}

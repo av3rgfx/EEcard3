@@ -4,7 +4,8 @@ import type { Database } from "../db.server.ts";
 import { comeImmagine, componi } from "../typst.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
-import { inParole, type DatiDellaRicevuta, type FileDellaRicevuta } from "./ricevuta.ts";
+import type { NumeroDellaRicevuta } from "./incasso.ts";
+import { fileDi, inParole, type DatiDellaRicevuta, type FileDellaRicevuta } from "./ricevuta.ts";
 
 // I file della ricevuta (pezzo 5, sessione 5c; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 5c»; scelte
 // dell'agente H, I e M del ticket .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md): il foglio da stampare e
@@ -40,18 +41,13 @@ export async function intestazione(
   return riga;
 }
 
-// I due file, insieme. Se uno non riesce non c'è nemmeno l'altro: l'errore ferma la transazione di chi chiama.
-export async function preparaIFile(dati: DatiDellaRicevuta, quando: Date): Promise<Record<FileDellaRicevuta, Buffer>> {
-  const [foglio, pdf] = await Promise.all([
-    componi({ modello: MODELLO, dati: inParole(dati, "foglio"), quando }),
-    componi({ modello: MODELLO, dati: inParole(dati, "pdf"), quando }),
-  ]);
-  return { foglio, pdf };
-}
+// I suoi file, insieme. Se uno non riesce non c'è nemmeno l'altro: l'errore ferma la transazione di chi chiama.
+export const preparaIFile = (dati: DatiDellaRicevuta, quando: Date): Promise<{ tipo: FileDellaRicevuta; contenuto: Buffer }[]> =>
+  Promise.all(fileDi(dati.numero).map(async (tipo) => ({ tipo, contenuto: await componi({ modello: MODELLO, dati: inParole(dati, tipo), quando }) })));
 
-// Il foglio prima di registrare: lo stesso modello, senza numero e senza ora.
-export const anteprimaDelFoglio = (dati: Omit<DatiDellaRicevuta, "numero" | "registrataIl">) =>
-  componi({ modello: MODELLO, dati: inParole({ ...dati, numero: null, registrataIl: null }, "foglio"), immagine: { ppi: PPI_DELL_ANTEPRIMA } });
+// Il foglio prima di registrare, o la copia di una ricevuta di carta: lo stesso modello, senza l'ora.
+export const anteprimaDelFoglio = (dati: Omit<DatiDellaRicevuta, "registrataIl">) =>
+  componi({ modello: MODELLO, dati: inParole({ ...dati, registrataIl: null }, fileDi(dati.numero)[0] ?? "pdf"), immagine: { ppi: PPI_DELL_ANTEPRIMA } });
 
 // E dopo: il foglio salvato, in piccolo. Non si rifà dai dati, che intanto possono essere cambiati.
 export const foglioInPiccolo = (foglio: Buffer) => comeImmagine(foglio, PPI_DELL_ANTEPRIMA);
@@ -62,12 +58,14 @@ export async function fileDellaRicevuta(
   db: Database,
   operatore: Pick<Operatore, "agenziaId">,
   ricevutaId: string,
-  tipo: FileDellaRicevuta,
-): Promise<{ contenuto: Buffer; numero: number; anno: number } | null> {
+  // Più di uno: il primo che c'è, prima il foglio.
+  ...tipi: FileDellaRicevuta[]
+): Promise<({ contenuto: Buffer } & NumeroDellaRicevuta) | null> {
   if (!UUID.test(ricevutaId)) return null;
-  const { rows } = await db.execute<{ contenuto: Buffer; numero: number; anno: number }>(sql`
-    select f.contenuto, r.numero, r.anno from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id
-    where r.id = ${ricevutaId} and r.agenzia_id = ${operatore.agenziaId} and f.tipo = ${tipo}`);
+  const { rows } = await db.execute<{ contenuto: Buffer } & NumeroDellaRicevuta>(sql`
+    select f.contenuto, r.numero, r.anno, r.carta, r.blocchetto from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id
+    where r.id = ${ricevutaId} and r.agenzia_id = ${operatore.agenziaId} and f.tipo = any(${sql.param(tipi)}::text[])
+    order by f.tipo limit 1`);
   return rows[0] ?? null;
 }
 

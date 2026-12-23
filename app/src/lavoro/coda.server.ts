@@ -6,7 +6,7 @@ import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guard
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { euro } from "./importi.ts";
 import type { IncassoInElenco } from "./incassi.tsx";
-import { numeroDellaRicevuta, paginaDellaRicevuta } from "./incasso.ts";
+import { numeroDellaRicevuta, paginaDellaRicevuta, type NumeroDellaRicevuta } from "./incasso.ts";
 import { cosaMancaPerAttivare, type DatoDelCanone, type Firmatario } from "./incarico.ts";
 import { datiDelCanoneMancanti, firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
@@ -23,6 +23,8 @@ import { parteDellAgenzia } from "./persone.server.ts";
 //   legge solo l'operatore (VOCE_DELLA_SOCIETA), e la società come proprietaria o inquilina aggiunta (scelte G e H).
 // - «incassi di oggi» (sessione 5d): quelli con la data di oggi, quanti e il totale, ciascuno con la sua ricevuta. Vengono
 //   dagli stessi fatti di oggi, senza un'altra lettura del quaderno; l'elenco del registrato di oggi dice solo il resto.
+//   Sono i contanti arrivati oggi: una ricevuta di carta con un altro giorno, segnata oggi, sta nel registrato di oggi e non
+//   in questo totale (sessione 5e; ARCHITECTURE.md, «Esiti della sessione 5e»).
 export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
 export type Registrato = { id: string; ora: string; cosa: string; dove: string; chi: string; a: string };
 export type Coda = {
@@ -55,6 +57,10 @@ type RigaDelFatto = {
   civico: string | null;
   interno: string | null;
   comune: string | null;
+  fonte: string;
+  // Solo di un incasso. Chi paga è vuoto per una società.
+  incasso_id: string | null;
+  paga: string | null;
 };
 
 // Le parole di una riga del registrato di oggi (testi dell'agente, DESIGN.md, «Testi e forme dell'agente nella sessione 2c»).
@@ -93,9 +99,15 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     // Canone, oneri o giorno copiati male, corretti a casa attiva (sessione 5a).
     case "canone-corretto":
       return diCasa("Canone corretto");
-    // Un incasso al banco (sessione 5b): importo e numero stanno nella sua pagina.
-    case "incasso-registrato":
-      return diCasa("Incasso registrato");
+    // Un incasso al banco (sessione 5b): quelli di oggi hanno il loro elenco. Una ricevuta di carta con un altro giorno resta
+    // qui, e apre la sua pagina (sessione 5e).
+    case "incasso-registrato": {
+      if (r.fonte !== "piano-carta") return diCasa("Incasso registrato");
+      const riga = diCasa("Ricevuta di carta registrata");
+      return r.casa_id && r.incasso_id && r.paga ? { ...riga, a: paginaDellaRicevuta({ personaId: r.paga, casaId: r.casa_id, modulo: r.incasso_id }) } : riga;
+    }
+    case "mese-aggiunto":
+      return diCasa("Mese da prima di Connetto aggiunto");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
     case "incarico-firmato":
       return diCasa("Incarico firmato");
@@ -135,10 +147,10 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       registrato: number;
       registrati: RigaDelFatto[];
       incassi: { quanti: number; totale: number };
-      elenco: (Indirizzo & { id: string; importo: number; numero: number; anno: number; chi: string; persona_id: string | null; casa_id: string; il: string })[];
+      elenco: (Indirizzo & NumeroDellaRicevuta & { id: string; importo: number; chi: string; persona_id: string | null; casa_id: string; il: string })[];
     }>(sql`
       with di_oggi as (
-        select f.id, f.il, f.tipo, f.canale, f.prima, f.incasso_id, d.nome || ' ' || d.cognome as chi,
+        select f.id, f.il, f.tipo, f.fonte, f.canale, f.prima, f.incasso_id, d.nome || ' ' || d.cognome as chi,
           parte.persona_id, parte.nome, parte.cognome, parte.societa_id, parte.ragione_sociale,
           c.id as casa_id, c.via, c.civico, c.interno, c.comune
         from account_di_lavoro d
@@ -168,12 +180,12 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           limit ${ATTIVAZIONI}) a) as attivazioni,
         (select count(*)::int from di_oggi) as registrato,
         (select coalesce(json_agg(r order by r.il desc, r.id desc), '[]') from (
-          select * from di_oggi o where not exists (select from incassi i where i.id = o.incasso_id)
+          select o.*, (select i.persona_id from incasso i where i.id = o.incasso_id) as paga from di_oggi o where not exists (select from incassi i where i.id = o.incasso_id)
           order by il desc, id desc limit ${REGISTRATI}) r) as registrati,
         (select json_build_object('quanti', count(*)::int, 'totale', coalesce(sum(importo), 0)::int) from incassi) as incassi,
         -- La pagina di una ricevuta si apre dalla persona: per una società, da chi la rappresenta oggi.
         (select coalesce(json_agg(x order by x.il desc, x.id desc), '[]') from (
-          select i.id, i.importo, i.il, i.casa_id, i.via, i.civico, i.interno, i.comune, r.numero, r.anno, parte.chi,
+          select i.id, i.importo, i.il, i.casa_id, i.via, i.civico, i.interno, i.comune, r.numero, r.anno, r.carta, r.blocchetto, parte.chi,
             coalesce(i.persona_id, (select rp.persona_id from rappresentante rp where rp.societa_id = i.societa_id
               and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date) order by rp.dal limit 1)) as persona_id
           from incassi i join ricevuta r on r.incasso_id = i.id cross join lateral (

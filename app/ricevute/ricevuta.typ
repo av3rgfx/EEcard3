@@ -75,6 +75,13 @@
 )
 #v(7mm)
 
+// --- La copia di una ricevuta di carta: il perché, e qual è l'originale, prima di tutto il resto (DESIGN.md, «Copia della
+// ricevuta di carta»).
+#if d.fascia != none {
+  block(width: 100%, breakable: false, fill: leggera, stroke: (left: 1.2mm + riga), radius: (right: 2mm), inset: (x: 4mm, y: 3mm), text(weight: 600, d.fascia))
+  v(4mm)
+}
+
 // --- Titolo, numero e data.
 #show heading.where(level: 1): set text(size: 20pt, weight: 700, tracking: -0.02em)
 #show heading.where(level: 1): set block(below: 3mm)

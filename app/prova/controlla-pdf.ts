@@ -8,7 +8,7 @@ import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { haLImpronta, scarica } from "../comandi/scarica.ts";
-import { FILE_DELLA_RICEVUTA, inParole } from "../src/lavoro/ricevuta.ts";
+import { inParole } from "../src/lavoro/ricevuta.ts";
 import { preparaIFile } from "../src/lavoro/ricevuta.server.ts";
 import { COMUNI, TYPST } from "../src/typst.server.ts";
 import { RICEVUTA_DI_LUCA, RICEVUTE_DI_PROVA } from "./ricevute.ts";
@@ -67,8 +67,9 @@ const daControllare = (nome: string, pdf: Buffer, atteso: Record<Formato, "PASS"
 };
 
 for (const [nome, dati] of Object.entries(RICEVUTE_DI_PROVA)) {
-  const file = await preparaIFile(dati, new Date("2027-01-12T09:40:00Z"));
-  for (const tipo of FILE_DELLA_RICEVUTA) daControllare(`${nome}-${tipo}`, file[tipo], { "2a": "PASS", ua1: "PASS" });
+  for (const { tipo, contenuto } of await preparaIFile(dati, new Date("2027-01-12T09:40:00Z"))) {
+    daControllare(`${nome}-${tipo}`, contenuto, { "2a": "PASS", ua1: "PASS" });
+  }
 }
 
 // Le ricevute sbagliate apposta. Typst da solo si fermerebbe: qui non gli si chiede il formato che manca.

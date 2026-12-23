@@ -184,11 +184,13 @@ describe("l'incasso (storia 1, passi 2 e 3)", () => {
       inAgenzia: true,
       parziali: false,
       dellaSocieta: false,
-      contantiOggi: 0,
-      incassiDiOggi: [],
+      dal: FEBBRAIO,
+      appenaEntrata: false,
+      contanti: [],
+      incassi: [],
       mesi: [
-        { mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 0, aperto: true, canone: 85000, oneri: 6000 },
-        { mese: MARZO, scadenza: "2027-03-05", dovuto: 91000, pagato: 0, aperto: false, canone: 85000, oneri: 6000 },
+        { mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 0, aperto: true, canone: 85000, oneri: 6000, daPrima: null },
+        { mese: MARZO, scadenza: "2027-03-05", dovuto: 91000, pagato: 0, aperto: false, canone: 85000, oneri: 6000, daPrima: null },
       ],
     });
     await registra({ modulo });
@@ -258,7 +260,7 @@ describe("nessun doppio pagamento", () => {
     expect(prima).toEqual({ esito: "registrato" });
     expect(seconda).toEqual({
       esito: "gia-pagato",
-      mesi: [{ mese: FEBBRAIO, chi: "Sara Bianchi", il: ADESSO.toISOString(), numero: 1, anno: 2027, modulo: primo, personaId: personaN(1) }],
+      mesi: [{ mese: FEBBRAIO, chi: "Sara Bianchi", il: ADESSO.toISOString(), numero: 1, anno: 2027, carta: null, blocchetto: null, modulo: primo, personaId: personaN(1) }],
     });
     expect(await quanti()).toEqual(UNO_SOLO);
     const insieme = await Promise.all(Array.from({ length: 6 }, () => registra({ da: elena })));
@@ -450,11 +452,14 @@ describe("gli acconti", () => {
     await notte(FEBBRAIO);
     expect(await registra({ casa: 2, importo: "500" })).toEqual({ esito: "registrato" });
     expect(await conti(2)).toEqual({ "2027-02": "50000/91000" });
-    expect((await daPagare(2))?.mesi[0]).toEqual({ mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 50000, aperto: true, canone: 85000, oneri: 6000 });
+    expect((await daPagare(2))?.mesi[0]).toEqual({ mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 50000, aperto: true, canone: 85000, oneri: 6000, daPrima: null });
     expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000]], importo: "410,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 41000 } });
-    // Un modulo nuovo, nello stesso giorno, sa dell'incasso di prima; il giorno dopo no.
-    expect((await daPagare(2))?.incassiDiOggi).toEqual([{ importo: 50000, numero: 1, anno: 2027 }]);
-    expect(await paginaDellIncasso(prova.db, sara, { personaId: personaN(2), casaId: casaN(2), modulo: randomUUID() }, "2027-02-04")).toMatchObject({ daPagare: { incassiDiOggi: [] } });
+    // Un modulo nuovo sa dell'incasso di prima e dei suoi contanti, ognuno con il suo giorno; dopo un anno non più.
+    const DI_PRIMA = { incassi: [{ giorno: OGGI, importo: 50000, numero: 1, anno: 2027, carta: null, blocchetto: null }], contanti: [{ giorno: OGGI, importo: 50000 }] };
+    const dopo = (oggi: string) => paginaDellIncasso(prova.db, sara, { personaId: personaN(2), casaId: casaN(2), modulo: randomUUID() }, oggi);
+    expect(await daPagare(2)).toMatchObject(DI_PRIMA);
+    expect(await dopo("2027-02-04")).toMatchObject({ daPagare: DI_PRIMA });
+    expect(await dopo("2028-03-01")).toMatchObject({ daPagare: { incassi: [], contanti: [] } });
     // La pagina di Elena era aperta da prima dell'acconto: rilegge quanto manca.
     expect(await registra({ casa: 2, importo: "910", da: elena })).toEqual({ esito: "cambiato" });
     expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000]], importo: "410" })).toEqual({ esito: "registrato" });

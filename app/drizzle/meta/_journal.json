@@ -183,6 +183,13 @@
       "when": 1798021435230,
       "tag": "0025_ricevuta",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798066138118,
+      "tag": "0026_ricevuta_di_carta",
+      "breakpoints": true
     }
   ]
 }

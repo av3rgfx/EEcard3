@@ -683,7 +683,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       where k.mese > ${OGGI}::date - interval '3 months'`);
     // Sessione 5b: dove si paga in agenzia, i mesi sono stati incassati, ciascuno con la sua ricevuta; restano da pagare uno
     // su cinque a dicembre e uno su venti a novembre, e dove l'incarico lo ammette uno su dieci è pagato a metà. Le righe
-    // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una.
+    // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una. Un incasso su
+    // quaranta ha una ricevuta di carta, con il numero del blocchetto (sessione 5e).
     const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`
@@ -694,7 +695,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
           join incarico i on i.casa_id = c.id and i.dove_paga = 'agenzia'
           cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
       ), incassati as (
-        select p.*, gen_random_uuid() as incasso_id, x.persona_id, x.societa_id,
+        select p.*, gen_random_uuid() as incasso_id, x.persona_id, x.societa_id, p.caso % 40 = 1 as di_carta,
           case when p.parziali and p.caso % 10 = 0 then p.dovuto / 2 else p.dovuto end as importo,
           (select d.id from account_di_lavoro d where d.agenzia_id = p.agenzia_id order by d.id limit 1) as da_lavoro_id
         from da_pagare p join lateral (
@@ -705,19 +706,20 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
           and not (p.mese = date_trunc('month', ${OGGI}::date) - interval '1 month' and p.caso % 20 = 0)
       ), incassi as (
         insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-        select incasso_id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, 'contanti', 'banco', da_lavoro_id, giorno + interval '10 hours'
+        select incasso_id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, 'contanti', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, giorno + interval '10 hours'
         from incassati
       ), parti as (
         insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select incasso_id, id, importo from incassati
       ), numerate as (
-        insert into ricevuta (incasso_id, agenzia_id, anno, numero)
-        select incasso_id, agenzia_id, extract(year from giorno), row_number() over (partition by agenzia_id, extract(year from giorno) order by giorno, incasso_id)
-        from incassati returning agenzia_id, anno, numero
+        insert into ricevuta (incasso_id, agenzia_id, anno, numero, carta)
+        select incasso_id, agenzia_id, anno, case when not di_carta then posto end, case when di_carta then posto end
+        from (select i.*, extract(year from giorno) as anno, row_number() over (partition by agenzia_id, di_carta, extract(year from giorno) order by giorno, incasso_id) as posto
+              from incassati i) i returning agenzia_id, anno, numero
       ), serie as (
-        insert into serie_delle_ricevute (agenzia_id, anno, ultimo) select agenzia_id, anno, max(numero) from numerate group by agenzia_id, anno
+        insert into serie_delle_ricevute (agenzia_id, anno, ultimo) select agenzia_id, anno, max(numero) from numerate where numero is not null group by agenzia_id, anno
       )
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id, il)
-      select 'canone', 'incasso-registrato', 'banco', da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
+      select 'canone', 'incasso-registrato', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
     await tx.execute(sql.raw(FILE_FINTI));
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
     await misureDelPilota.fai(tx, OGGI);
