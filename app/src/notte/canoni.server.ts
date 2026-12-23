@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Compito } from "./notte.server.ts";
 
 // Il canone del mese (scelta A; PRODUCT.md §10.3): per ogni locazione di una casa attiva, dal primo giorno di ogni mese,
@@ -15,20 +15,40 @@ import type { Compito } from "./notte.server.ts";
 //   src/lavoro/attivazione.server.ts), nell'ordine del loro id: una correzione in corso si aspetta, e il mese si apre con la
 //   cifra nuova; una che arriva dopo trova il mese già aperto e lo corregge (sessione 5a). Servono due istruzioni: la
 //   seconda legge ciò che chi aspettava ha appena scritto.
-const mesiCheMancano = (oggi: string) => sql`
+// - Il mese che viene si apre prima quando qualcuno lo paga in anticipo (sessione 5b, src/lavoro/incasso.server.ts): la
+//   stessa regola fino a un altro mese e per una locazione sola, e la notte poi lo trova già fatto.
+type Quali = { fino?: string; soloDi?: SQL };
+export const mesiCheMancano = (oggi: string, { fino = oggi, soloDi }: Quali = {}) => sql`
   affitti as (
     select l.id, l.casa_id, l.dal, l.al, v.canone, v.oneri, v.giorno_di_scadenza as giorno, c.attiva_dal,
       mancano_per_il_mese(l) = '{}' as pronto
     from casa c join locazione l on l.casa_id = c.id cross join lateral canone_in_vigore(l.id) v
-    where c.attiva_dal <= ${oggi}::date
+    where c.attiva_dal <= ${oggi}::date ${soloDi ? sql`and l.id = ${soloDi}` : sql``}
   ), mesi as (
     select x.* from (
       select a.*, m::date as mese, least(m::date + a.giorno - 1, (m + interval '1 month')::date - 1) as scadenza
       from affitti a cross join lateral generate_series(
-        date_trunc('month', greatest(a.dal, a.attiva_dal)::timestamp), date_trunc('month', ${oggi}::date::timestamp), interval '1 month') m
+        date_trunc('month', greatest(a.dal, a.attiva_dal)::timestamp), date_trunc('month', ${fino}::date::timestamp), interval '1 month') m
       where a.pronto) x
     where x.scadenza > x.attiva_dal and x.scadenza >= x.dal and (x.al is null or x.scadenza <= x.al)
       and not exists (select 1 from canone_del_mese k where k.locazione_id = x.id and k.mese = x.mese))`;
+
+// Apre i mesi che mancano, ognuno con le sue righe. Le case vanno bloccate prima.
+export const apriIMesi = (oggi: string, quali: Quali, leCase: SQL) => sql`
+  with ${mesiCheMancano(oggi, quali)}, aperti as (
+    insert into canone_del_mese (locazione_id, mese, scadenza)
+    select id, mese, scadenza from mesi where casa_id = any(${leCase})
+    on conflict (locazione_id, mese) do nothing
+    returning id, locazione_id
+  ), voci as (
+    insert into riga_del_canone (canone_del_mese_id, voce, importo)
+    select k.id, v.voce, v.importo
+    from aperti k join affitti a on a.id = k.locazione_id
+      cross join lateral (values ('canone', a.canone), ('oneri', a.oneri)) v(voce, importo)
+    where v.importo > 0
+  )
+  select (select count(*)::int from aperti) as aperti,
+    (select count(*)::int from affitti where not pronto and (al is null or al >= ${oggi}::date)) as lasciate`;
 
 export const canoniDelMese: Compito = {
   nome: "canoni-del-mese",
@@ -36,21 +56,9 @@ export const canoniDelMese: Compito = {
     const { rows: bloccate } = await tx.execute<{ id: string }>(sql`
       with ${mesiCheMancano(oggi)}
       select id from casa where id in (select casa_id from mesi) order by id for no key update`);
-    const { rows } = await tx.execute<{ aperti: number; lasciate: number }>(sql`
-      with ${mesiCheMancano(oggi)}, aperti as (
-        insert into canone_del_mese (locazione_id, mese, scadenza)
-        select id, mese, scadenza from mesi where casa_id = any(${sql.param(bloccate.map((c) => c.id))}::uuid[])
-        on conflict (locazione_id, mese) do nothing
-        returning id, locazione_id
-      ), voci as (
-        insert into riga_del_canone (canone_del_mese_id, voce, importo)
-        select k.id, v.voce, v.importo
-        from aperti k join affitti a on a.id = k.locazione_id
-          cross join lateral (values ('canone', a.canone), ('oneri', a.oneri)) v(voce, importo)
-        where v.importo > 0
-      )
-      select (select count(*)::int from aperti) as aperti,
-        (select count(*)::int from affitti where not pronto and (al is null or al >= ${oggi}::date)) as lasciate`);
+    const { rows } = await tx.execute<{ aperti: number; lasciate: number }>(
+      apriIMesi(oggi, {}, sql`${sql.param(bloccate.map((c) => c.id))}::uuid[]`),
+    );
     return { quante: rows[0]?.aperti ?? 0, lasciate: rows[0]?.lasciate ?? 0 };
   },
 };

@@ -725,6 +725,124 @@ export const meseCorretto = pgTable(
   (t) => [uniqueIndex("mese_corretto_una_volta").on(t.canoneDelMeseId, t.versioneId), indice("mese_corretto", t.versioneId)],
 );
 
+// --- L'incasso al banco (pezzo 5, sessione 5b; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 5b»; scelte
+// dell'agente A–G del ticket .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md).
+
+// Un incasso: quanto è arrivato, quando, da chi e chi l'ha registrato. Il suo id è il numero del modulo, che nasce quando la
+// pagina si apre: la chiave primaria lo accetta una volta sola, ed è la prima difesa contro il doppio pagamento. Chi paga è
+// una persona o una società inquilina. Non cambia e non si cancella (trigger incasso_conservata); alla conferma le sue parti
+// fanno il totale al centesimo e la sua ricevuta c'è (trigger incasso_completo, migrazione 0024).
+export const MEZZI_DELL_INCASSO = ["contanti"] as const;
+export const incasso = pgTable(
+  "incasso",
+  {
+    // Senza valore di partenza: lo porta il modulo.
+    id: uuid("id").primaryKey(),
+    locazioneId: uuid("locazione_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    // Il giorno in cui è arrivato, a Roma: dà l'anno del numero e il conto dei contanti.
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    importo: integer("importo").notNull(),
+    mezzo: text("mezzo", { enum: MEZZI_DELL_INCASSO }).notNull(),
+    fonte: text("fonte", { enum: ["banco"] }).notNull(),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    registratoIl: creatoIl("registrato_il"),
+  },
+  (t) => [
+    diUnaPersonaODiUnaSocieta("incasso_di_una_persona_o_di_una_societa", t),
+    foreignKey({
+      name: "incasso_locazione_della_stessa_agenzia",
+      columns: [t.locazioneId, t.agenziaId],
+      foreignColumns: [locazione.id, locazione.agenziaId],
+    }),
+    foreignKey({
+      name: "incasso_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "incasso_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    // I contanti di chi paga in un giorno si leggono dagli stessi indici.
+    index("incasso_persona_id_indice").on(t.personaId, t.agenziaId, t.giorno),
+    index("incasso_societa_id_indice").on(t.societaId, t.agenziaId, t.giorno),
+    index("incasso_locazione_id_indice").on(t.locazioneId, t.agenziaId),
+    indice("incasso", t.daLavoroId),
+    check("incasso_importo", sql`${t.importo} > 0`),
+    check("incasso_mezzo", sql`${t.mezzo} in ('contanti')`),
+    check("incasso_fonte", sql`${t.fonte} in ('banco')`),
+  ],
+);
+
+// Quanto di un incasso va a un mese. «Pagato», «pagato in parte» e «da pagare» si ricavano sempre da qui e dal dovuto
+// (funzione conto_del_mese), mai scritti a mano. Le parti di un mese non superano il dovuto, che si legge da
+// versioni_del_mese: è la terza difesa (trigger parte_dell_incasso_valida).
+export const parteDellIncasso = pgTable(
+  "parte_dell_incasso",
+  {
+    id: id(),
+    incassoId: uuid("incasso_id")
+      .notNull()
+      .references(() => incasso.id),
+    canoneDelMeseId: uuid("canone_del_mese_id")
+      .notNull()
+      .references(() => canoneDelMese.id),
+    importo: integer("importo").notNull(),
+  },
+  (t) => [
+    uniqueIndex("parte_dell_incasso_una_per_mese").on(t.incassoId, t.canoneDelMeseId),
+    indice("parte_dell_incasso", t.canoneDelMeseId),
+    check("parte_dell_incasso_importo", sql`${t.importo} > 0`),
+  ],
+);
+
+// L'ultimo numero dato, per agenzia e per anno: la riga resta bloccata fino alla fine della transazione dell'incasso, così
+// se qualcosa fallisce torna indietro anche il numero. Una sequenza del database ne salterebbe uno a ogni errore.
+export const serieDelleRicevute = pgTable(
+  "serie_delle_ricevute",
+  {
+    id: id(),
+    agenziaId: uuid("agenzia_id")
+      .notNull()
+      .references(() => agenzia.id),
+    anno: integer("anno").notNull(),
+    ultimo: integer("ultimo").notNull(),
+  },
+  (t) => [
+    uniqueIndex("serie_delle_ricevute_una_per_anno").on(t.agenziaId, t.anno),
+    check("serie_delle_ricevute_ultimo", sql`${t.ultimo} >= 1`),
+  ],
+);
+
+// La ricevuta numerata di un incasso, «n. 1/2027». Agenzia, anno e numero li scrive il database (trigger ricevuta_numerata),
+// chiunque la inserisca. Nella sessione 5c il foglio e il PDF stanno in una tabella loro, con il rimando a questa riga e
+// nella stessa transazione. Non cambia e non si cancella.
+export const ricevuta = pgTable(
+  "ricevuta",
+  {
+    id: id(),
+    incassoId: uuid("incasso_id")
+      .notNull()
+      .references(() => incasso.id),
+    agenziaId: uuid("agenzia_id")
+      .notNull()
+      .references(() => agenzia.id),
+    anno: integer("anno").notNull(),
+    numero: integer("numero").notNull(),
+  },
+  (t) => [
+    uniqueIndex("ricevuta_una_per_incasso").on(t.incassoId),
+    uniqueIndex("ricevuta_numero_unico").on(t.agenziaId, t.anno, t.numero),
+    check("ricevuta_numero", sql`${t.numero} >= 1`),
+  ],
+);
+
 // Un giro del lavoro notturno, con l'esito di ogni compito. «finito_il» vuoto: il giro si è fermato a metà, e per la pagina
 // «salute» non ha girato. Il nome del compito è testo libero: un compito nuovo non chiede una migrazione (vincolo 5 del
 // percorso 3). Solo conteggi, mai nomi né messaggi d'errore (ARCHITECTURE.md, «Registri»).
@@ -1050,7 +1168,8 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // Dalla sessione 4d il primo fatto di un cliente (ARCHITECTURE.md, «Esiti della sessione 4d»): «uscita-da-tutti», quando
 // chiude Connetto su tutti i suoi dispositivi dal profilo. L'ha fatto la persona del contenitore: «da_lavoro_id» è vuoto.
 // Dalla sessione 5a (scelta dell'agente L del pezzo 5): «canone-corretto» della locazione nella voce «canone», con la sua
-// riga («versione_del_canone_id»), dove stanno le cifre e il motivo.
+// riga («versione_del_canone_id»), dove stanno le cifre e il motivo. Dalla 5b «incasso-registrato», con il suo incasso
+// («incasso_id»): chi ha pagato, quanto e il giorno stanno lì.
 export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento", "canone"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
@@ -1076,6 +1195,7 @@ export const TIPI_DEI_FATTI = [
   "dove-si-paga-consegnato",
   "uscita-da-tutti",
   "canone-corretto",
+  "incasso-registrato",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -1107,6 +1227,8 @@ export const fatto = pgTable(
     adesioneId: uuid("adesione_id").references(() => adesione.id),
     // Il canone corretto (sessione 5a): cifre, giorno e motivo stanno nella sua riga, che non cambia mai.
     versioneDelCanoneId: uuid("versione_del_canone_id").references(() => versioneDelCanone.id),
+    // L'incasso registrato (sessione 5b).
+    incassoId: uuid("incasso_id").references(() => incasso.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -1125,13 +1247,15 @@ export const fatto = pgTable(
     indice("fatto", t.firmaId),
     indice("fatto", t.adesioneId),
     indice("fatto", t.versioneDelCanoneId),
+    indice("fatto", t.incassoId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
       "fatto_voce_e_tipo",
       sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato')
         and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata')
-        and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto') and (
+        and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto')
+        and (${t.incassoId} is null) = (${t.tipo} <> 'incasso-registrato') and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
@@ -1140,7 +1264,7 @@ export const fatto = pgTable(
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
-        or (${t.voce} = 'canone' and ${t.tipo} = 'canone-corretto' and ${t.locazioneId} is not null
+        or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato') and ${t.locazioneId} is not null
             and ${t.casaId} is null and ${t.personaId} is null and ${t.societaId} is null)
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')

@@ -70,7 +70,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await caricaViaDeiTigli(prova.db);
   await prova.pool.query(`
-    truncate canone_del_mese, riga_del_canone, mese_corretto;
+    truncate canone_del_mese, riga_del_canone, mese_corretto cascade;
     alter table locazione disable trigger canone_di_partenza_conservato;
     update locazione set giorno_di_scadenza = null;
     alter table locazione enable trigger canone_di_partenza_conservato;

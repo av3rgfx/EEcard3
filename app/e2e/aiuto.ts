@@ -102,6 +102,12 @@ export async function guarda(pagina: Page, nome: string) {
   await pagina.setViewportSize({ width: 360, height: 780 });
   const grande = await pagina.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await nonEsceDiLato(pagina);
+  // Il testo ingrandito resta dentro il suo pulsante.
+  expect(
+    await pagina.locator("main button:visible, main a.rounded-full:visible, dialog[open] button:visible").evaluateAll((pulsanti) =>
+      pulsanti.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.textContent),
+    ),
+  ).toEqual([]);
   await senzaErroriDiAccessibilita(pagina);
   await schermata(pagina, `${nome}-testo-200`);
   await grande.evaluate((stile) => {
@@ -130,15 +136,16 @@ export async function accendiAllOra(ora: string, porta: number) {
 
 // Sara entra nello spazio di lavoro sul computer del banco: un invito nuovo dal comando di chi gestisce Connetto e la
 // passkey con il PIN, nell'autenticatore virtuale di Chromium (come nella storia 2, che ne prova ogni passo).
-export async function saraEntra(pagina: Page, contesto: BrowserContext) {
+// «chi» è un'altra operatrice, all'altro computer.
+export async function saraEntra(pagina: Page, contesto: BrowserContext, chi = SARA) {
   await database(async (db) => {
     for (const tabella of ["passkey", "invito", "sessione"]) {
-      await db.query(`delete from ${tabella} where account_id in (select id from account where email = $1)`, [SARA]);
+      await db.query(`delete from ${tabella} where account_id in (select id from account where email = $1)`, [chi]);
     }
   });
   const uscita = execFileSync(
     process.execPath,
-    ["--disable-warning=ExperimentalWarning", COMANDO, "--prova", "invito", SARA],
+    ["--disable-warning=ExperimentalWarning", COMANDO, "--prova", "invito", chi],
     { encoding: "utf8" },
   );
   const invito = /: ([A-Z0-9]{4}-[A-Z0-9]{4})$/m.exec(uscita)?.[1];
@@ -191,6 +198,25 @@ export async function togliGliIncarichi(db: pg.Client, case_: string) {
   await db.query(`delete from incarico where casa_id in (${case_})`);
   await db.query("alter table firma_dell_incarico enable trigger firma_conservata");
   await db.query("alter table fatto enable trigger quaderno_fisso");
+  await db.query("commit");
+}
+
+// Gli incassi di una locazione (sessione 5b), con parti, ricevute e fatti: non cambiano e non si cancellano; solo qui, nel
+// database di prova e in una transazione, i blocchi si sospendono.
+const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta"];
+
+export async function togliGliIncassi(db: pg.Client, locazione: string) {
+  const suoi = "select id from incasso where locazione_id = $1";
+  await db.query("begin");
+  for (const tabella of DEGLI_INCASSI) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
+  await db.query("alter table fatto disable trigger quaderno_fisso");
+  await db.query(`delete from fatto where incasso_id in (${suoi})`, [locazione]);
+  await db.query(`delete from ricevuta where incasso_id in (${suoi})`, [locazione]);
+  await db.query(`delete from parte_dell_incasso where incasso_id in (${suoi})`, [locazione]);
+  await db.query("delete from incasso where locazione_id = $1", [locazione]);
+  await db.query("delete from serie_delle_ricevute s where not exists (select 1 from ricevuta r where r.agenzia_id = s.agenzia_id and r.anno = s.anno)");
+  await db.query("alter table fatto enable trigger quaderno_fisso");
+  for (const tabella of DEGLI_INCASSI) await db.query(`alter table ${tabella} enable trigger ${tabella}_conservata`);
   await db.query("commit");
 }
 

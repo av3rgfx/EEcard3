@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { database, togliAdesioniEInformative, togliGliIncarichi } from "./aiuto.ts";
+import { database, togliAdesioniEInformative, togliGliIncarichi, togliGliIncassi } from "./aiuto.ts";
 import { PRIMO } from "./giorni.ts";
 
 // Via del Pratello 12, int. 2, delle storie 1 e 2 del pezzo 4: la prova la crea e la toglie, senza toccare Via dei Tigli
@@ -24,6 +24,7 @@ const CONSERVATE = ["mese_corretto", "versione_del_canone", "riga_del_canone", "
 
 export async function togliIlPratello() {
   await database(async (db) => {
+    await togliGliIncassi(db, LOCAZIONE);
     await db.query("begin");
     // I mesi e i numeri non si cancellano: solo qui, nel database di prova e in una transazione.
     for (const tabella of CONSERVATE) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);

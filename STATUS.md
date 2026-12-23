@@ -1,5 +1,44 @@
 # Stato del progetto
 
+## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5b)
+Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b». **A che pezzo siamo:** pezzo 5, seconda di sei sessioni, costruita e unita. La prossima è la **5c «La ricevuta»** (messaggio in START_HERE.md).
+
+*Deciso dall'utente il 23/12/2026:* **un mese pagato in parte si corregge** (PRODUCT.md §10.3 e §12). È la strada già costruita nella sessione: il codice non cambia.
+
+*Ambiente:* [#154](https://github.com/av3rgfx/EEcard3/pull/154) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Che cosa c'è di nuovo:*
+- **«Registra l'incasso»** in cima alla pagina dell'inquilino, dove si paga in agenzia: i mesi da pagare già spuntati, la cifra già scritta, i contanti. Poi «Incasso registrato · ricevuta n. 2/2027».
+- **Si registra una volta sola**, anche premendo due volte, ricaricando, tornando indietro, con la rete che cade o con due operatori insieme. Chi arriva secondo legge chi l'ha già registrato, quando e con quale ricevuta.
+- **Se cade la rete** la pagina controlla da sola e lo dice; se l'incasso non c'è, «Riprova» usa lo stesso numero.
+- **Acconti** solo se l'incarico li ammette; **il mese che viene** si paga in anticipo; **contanti da 5.000 € in su** fermati per persona e per giorno, su tutte le sue case.
+- **Un mese pagato non si corregge più** con «Correggi il canone», e l'anteprima dice quali restano com'erano.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **1.032 prove** su PostgreSQL 17; costruzione;
+- **99 prove nel browser** su 99, con axe: nuove la storia 1, passi 2 e 3, e la storia 2, passi 4–6, con il doppio tocco, la rete che cade una e due volte, Elena all'altro computer, senza JavaScript, la tastiera, 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%;
+- le prove chieste scritte prima e viste rosse; poi 18 guasti messi apposta nel codice e nel database, uno alla volta: ognuno fa diventare rossa almeno una prova;
+- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
+- **revisione OCR** delegata: 27 file rivedibili, 26 rivisti e uno saltato (la fotografia dei dati di drizzle-kit, che confronta già un controllo); **nessun difetto critico o alto**. Aggiunto con una prova un pezzo che mancava, l'avviso «stessa casa, stesso giorno, stessa cifra»;
+- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A) a 360, 390, 768 e 1440 px, in chiaro e in scuro e con il testo al 200%: corretti il numero della ricevuta che andava a capo a metà, i pulsanti di larghezze diverse e il testo tagliato nei pulsanti ingranditi, con un controllo nuovo nelle prove;
+- **velocità:** **35 pagine su 35 verdi** in quattro giri; nessuna richiesta in più e nessun limite alzato. La pagina nuova ha la sua voce (17–21 ms su 39); la pagina della persona misura 22–23 ms su 33, la coda 25–27 su 30. Il controllo ha fermato un difetto vero prima del commit: la carta nuova portava la pagina della persona a 2,7 secondi
+
+*Da sapere:*
+- **fino alla 5d i clienti leggono ancora «da pagare»** anche dopo l'incasso, e fino alla 5c non c'è il foglio da stampare: niente è pubblicato, quindi nessun cliente lo vede;
+- **un incasso sbagliato non si annulla** fino al pezzo 8, come deciso;
+- **la coda** resta la pagina più vicina al suo limite: 25–27 ms su 30 a macchina libera, oltre il limite quando il computer è occupato, anche con il codice di prima. La 5d, che le aggiunge gli incassi di oggi, la misura per prima;
+- «€» può ancora andare a capo da solo nelle righe strette (pezzo 13);
+- non provato: telefoni veri, lettori di schermo, persone.
+
+*Proposta:* [#155](https://github.com/av3rgfx/EEcard3/pull/155), senza unione automatica; **unita il 23/12/2026** su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
+- **la migrazione `0024`** (`app/drizzle/0024_incasso.sql`): quattro tabelle nuove e solo aggiunte; riscrive la regola della 5a sui mesi che si correggono;
+- **il lavoro notturno** (`app/src/notte/canoni.server.ts`): stessa regola, ora usata anche dall'incasso per aprire il mese in anticipo;
+- **i controlli:** la voce nuova nei limiti di velocità, gli incassi aggiunti ai dati su cui si misura e `fast-check` fra gli strumenti di prova; nessuna prova tolta e nessun limite alzato;
+- **i pulsanti dei fogli** (`app/src/componenti.tsx`): sul telefono il testo ingrandito va a capo, in tutta l'app;
+- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+*Prossimo passo:* la **sessione 5c «La ricevuta»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5a)
 Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita e unita. La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
 
@@ -23,7 +62,7 @@ Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia
 *Da sapere:*
 - **la coda è lenta anche senza queste modifiche:** in questa sessione `/lavoro/coda` misura 31–33 ms su un limite di 30: rosso in tutti i giri di oggi, e in due su tre sul codice di prima, che a giri alternati misura gli stessi 31–33 ms. Il limite non è stato toccato, e sui computer di GitHub il controllo è verde. Resta la pagina più vicina al suo limite: la 5d, che le aggiunge gli incassi di oggi, la misura per prima;
 - un mese aperto che col giorno corretto **all'indietro** non era dovuto resta aperto (solo nel mese dell'attivazione o d'inizio dell'affitto): per ora un mese non si toglie;
-- un mese pagato **in parte** si corregge o no? Non è deciso: lo chiede la 5b;
+- un mese pagato **in parte** si corregge o no? Deciso il 23/12/2026: sì (sopra);
 - in tutta l'app «€» può andare a capo da solo, staccato dalla cifra, nelle righe strette: c'era già prima, si può sistemare nel pezzo 13;
 - non provato: telefoni veri, lettori di schermo, persone.
 

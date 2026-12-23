@@ -403,8 +403,9 @@ export async function schedaDellaCasa(
         ${
           conIMesi
             ? sql`json_build_object('attivaDal', c.attiva_dal, 'mesi', (
-                select coalesce(json_agg(json_build_object('mese', k.mese, 'scadenza', m.scadenza, 'canone', m.canone, 'oneri', m.oneri) order by k.mese), '[]')
+                select coalesce(json_agg(json_build_object('mese', k.mese, 'scadenza', m.scadenza, 'canone', m.canone, 'oneri', m.oneri, 'pagato', t.pagato) order by k.mese), '[]')
                 from canone_del_mese k cross join lateral (select * from versioni_del_mese(k.id) order by posto desc limit 1) m
+                  cross join lateral conto_del_mese(k.id) t
                 where k.locazione_id = (select id from l)))`
             : sql`null::json`
         } as "perCorreggere",

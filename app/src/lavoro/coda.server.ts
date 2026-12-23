@@ -86,6 +86,9 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     // Canone, oneri o giorno copiati male, corretti a casa attiva (sessione 5a).
     case "canone-corretto":
       return diCasa("Canone corretto");
+    // Un incasso al banco (sessione 5b): importo e numero stanno nella sua pagina.
+    case "incasso-registrato":
+      return diCasa("Incasso registrato");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
     case "incarico-firmato":
       return diCasa("Incarico firmato");

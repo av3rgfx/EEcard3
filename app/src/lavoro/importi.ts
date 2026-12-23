@@ -44,6 +44,9 @@ export function euro(centesimi: number): string {
   return `${interi.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${decimali} €`;
 }
 
+// Come sta già scritto in un campo: «1.180,50», vuoto se manca.
+export const importoScritto = (centesimi: number | null) => (centesimi === null ? "" : euro(centesimi).replace(" €", ""));
+
 // «2027-02-01» (dal calendario), «01/02/2027», «1-2-2027», «1.2.2027». L'anno con quattro cifre: «1/2/27» è ambiguo.
 export function leggiData(scritta: string): Letto<{ giorno: string } | { errore: "non-valida" }> {
   const testo = scritta.trim();

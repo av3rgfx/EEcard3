@@ -680,6 +680,44 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       insert into mese_corretto (canone_del_mese_id, versione_id)
       select k.id, v.id from versione_del_canone v join canone_del_mese k on k.locazione_id = v.locazione_id
       where k.mese > ${OGGI}::date - interval '3 months'`);
+    // Sessione 5b: dove si paga in agenzia, i mesi sono stati incassati, ciascuno con la sua ricevuta; restano da pagare uno
+    // su cinque a dicembre e uno su venti a novembre, e dove l'incarico lo ammette uno su dieci è pagato a metà. Le righe
+    // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una.
+    const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta"];
+    for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
+    await tx.execute(sql`
+      with da_pagare as (
+        select k.id, k.locazione_id, l.agenzia_id, t.dovuto, i.parziali, c.id as casa_id, c.attiva_dal, abs(hashtext(k.id::text)) as caso,
+          least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${OGGI}::date) as giorno, k.mese
+        from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id
+          join incarico i on i.casa_id = c.id and i.dove_paga = 'agenzia'
+          cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
+      ), incassati as (
+        select p.*, gen_random_uuid() as incasso_id, x.persona_id, x.societa_id,
+          case when p.parziali and p.caso % 10 = 0 then p.dovuto / 2 else p.dovuto end as importo,
+          (select d.id from account_di_lavoro d where d.agenzia_id = p.agenzia_id order by d.id limit 1) as da_lavoro_id
+        from da_pagare p join lateral (
+          select persona_id, societa_id from inquilino
+          where locazione_id = p.locazione_id and dal <= p.giorno and (al is null or al >= p.giorno) order by dal, id limit 1) x on true
+        where p.giorno >= p.attiva_dal and p.dovuto < 500000
+          and not (p.mese = date_trunc('month', ${OGGI}::date) and p.caso % 5 = 0)
+          and not (p.mese = date_trunc('month', ${OGGI}::date) - interval '1 month' and p.caso % 20 = 0)
+      ), incassi as (
+        insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
+        select incasso_id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, 'contanti', 'banco', da_lavoro_id, giorno + interval '10 hours'
+        from incassati
+      ), parti as (
+        insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select incasso_id, id, importo from incassati
+      ), numerate as (
+        insert into ricevuta (incasso_id, agenzia_id, anno, numero)
+        select incasso_id, agenzia_id, extract(year from giorno), row_number() over (partition by agenzia_id, extract(year from giorno) order by giorno, incasso_id)
+        from incassati returning agenzia_id, anno, numero
+      ), serie as (
+        insert into serie_delle_ricevute (agenzia_id, anno, ultimo) select agenzia_id, anno, max(numero) from numerate group by agenzia_id, anno
+      )
+      insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id, il)
+      select 'canone', 'incasso-registrato', 'banco', da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
+    for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
     await misureDelPilota.fai(tx, OGGI);
     await tx.execute(sql`
       with giri as (

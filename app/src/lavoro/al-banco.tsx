@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Form, Link } from "react-router";
 import { campoDiTesto, filaDelFoglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { giornoConIlPrimo } from "../guardiano/parole.ts";
-import { data as giorno } from "./chi-e-dove.ts";
+import { Icona } from "../icone.tsx";
+import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
+import { nomeDeiMesi } from "./correzione.ts";
+import { DisegnoDellaCasa } from "./disegno-della-casa.tsx";
 import {
   adesioneDellaProprieta,
   chiNonHaFirmato,
@@ -20,6 +23,9 @@ import {
   type Firmatario,
   type StatoDellIncarico,
 } from "./incarico.ts";
+import { euro } from "./importi.ts";
+import { entroQuando } from "./incasso.ts";
+import type { DaIncassare } from "./incasso.server.ts";
 import type { ErroriDellaFirma, ErroriDellIncarico, ModuloDellIncarico } from "./incarico.server.ts";
 
 // «Da chiudere con … per …» nella pagina della persona (DESIGN.md, «Al banco», 27/10 e 21/12/2026; scelte dell'agente
@@ -113,7 +119,7 @@ const scelta = "flex min-h-11 items-center gap-3 text-base";
 // I pulsanti dei fogli, che qui vanno a capo: «Firmato da Andrea Conti per Glicini Immobiliare S.r.l.» non sta in una riga
 // del telefono.
 // Anche dentro un nome o una ragione sociale senza spazi (fine del pezzo 3, dati limite).
-const aCapo = (classi: string) => classi.replace("whitespace-nowrap", "wrap-anywhere");
+const aCapo = (classi: string) => classi.replace("laterale:whitespace-nowrap", "wrap-anywhere");
 const pallino = "size-5 shrink-0 accent-rame";
 
 function Spunta() {
@@ -307,12 +313,15 @@ export function DaChiudereDaInquilino({
   oggi,
   risposta,
   occupato,
+  principale,
 }: {
   persona: PersonaAlBanco;
   casa: CasaDellInquilinoAlBanco;
   oggi: string;
   risposta: RispostaDellIncarico | null;
   occupato: boolean;
+  // Falso quando in cima c'è già un mese da incassare: un solo pulsante arancione per pagina.
+  principale: boolean;
 }) {
   const nomeIntero = `${persona.nome} ${persona.cognome}`;
   const id = `da-chiudere-inquilino-${casa.casaId}`;
@@ -384,14 +393,14 @@ export function DaChiudereDaInquilino({
                 >
                   Stampa «Dove si paga»
                 </a>
-                <button type="submit" disabled={occupato} className={aCapo(adesso === 0 ? principaleNelFoglio : secondarioNelFoglio)}>
+                <button type="submit" disabled={occupato} className={aCapo(principale && adesso === 0 ? principaleNelFoglio : secondarioNelFoglio)}>
                   Consegnato
                 </button>
               </div>
             </Form>
           )}
         </li>
-        <ElementoDellInformativa n={2} informativa={persona.informativa} oggi={oggi} principale={adesso === 1} occupato={occupato} />
+        <ElementoDellInformativa n={2} informativa={persona.informativa} oggi={oggi} principale={principale && adesso === 1} occupato={occupato} />
         <li className="flex flex-col gap-4 border-t border-linea-leggera pt-4">
           <div className="flex items-start gap-3">
             <Numero n={3} fatta={adesione !== null} />
@@ -423,15 +432,55 @@ export function DaChiudereDaInquilino({
                 >
                   Stampa l&apos;adesione
                 </a>
-                <button type="submit" disabled={occupato} className={aCapo(adesso === 2 ? principaleNelFoglio : secondarioNelFoglio)}>
+                <button type="submit" disabled={occupato} className={aCapo(principale && adesso === 2 ? principaleNelFoglio : secondarioNelFoglio)}>
                   Firmata da {nomeIntero}
                 </button>
               </div>
             </Form>
           )}
         </li>
-        <ElementoDellAccesso n={4} persona={persona} oggi={oggi} principale={adesso === 3} />
+        <ElementoDellAccesso n={4} persona={persona} oggi={oggi} principale={principale && adesso === 3} />
       </ol>
+    </section>
+  );
+}
+
+// «Registra l'incasso» in cima, l'azione più probabile per chi è in affitto (sessione 5b): una carta per casa, con il mese
+// più vecchio che manca. Pagato tutto, resta il mese che viene, in anticipo. «principale» è la prima con un mese da pagare.
+export function RegistraLIncasso({ personaId, casa: c, oggi, principale }: { personaId: string; casa: DaIncassare; oggi: string; principale: boolean }) {
+  const id = `incasso-${c.casaId}`;
+  const casa = indirizzoBreve(c);
+  const { mese } = c;
+  return (
+    <section aria-labelledby={id} className="flex flex-wrap items-center gap-4 rounded-carta bg-carta p-6 shadow-carta">
+      <DisegnoDellaCasa className="size-16" />
+      <div className="flex min-w-0 flex-[1_1_13rem] flex-col gap-1">
+        <h2 id={id} className="text-base text-testo-secondario wrap-anywhere">
+          {casa}
+          {c.societa && ` · per ${c.societa}`}
+        </h2>
+        {mese ? (
+          <>
+            <p className="text-titolo tabular-nums">{euro(mese.manca)}</p>
+            <p className="text-base">
+              <span className="font-forte">{nomeDeiMesi([mese.mese])}</span>, {entroQuando(mese, oggi)}
+              {c.altri > 0 && ` · e ${c.altri === 1 ? "un altro mese" : `altri ${String(c.altri)} mesi`} da pagare`}
+            </p>
+          </>
+        ) : (
+          <p className="flex items-center gap-2 text-base font-forte text-verde">
+            <Icona nome="spunta" spessa className="size-4" />
+            Nessun mese da pagare
+          </p>
+        )}
+      </div>
+      <Link
+        to={`/lavoro/persone/${personaId}/incasso?casa=${c.casaId}`}
+        className={`${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} flex items-center justify-center laterale:w-auto laterale:flex-none`}
+      >
+        {mese ? "Registra l'incasso" : "Incassa in anticipo"}
+        <span className="sr-only"> per {casa}</span>
+      </Link>
     </section>
   );
 }

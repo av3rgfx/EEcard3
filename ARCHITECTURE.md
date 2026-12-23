@@ -867,7 +867,7 @@ Prima sessione di costruzione del pezzo 5 ([docs/PIANO.md](docs/PIANO.md), riga 
 - **La correzione mentre gira la notte:** il lavoro notturno ora ha due istruzioni. La prima blocca, in ordine, le case a cui manca un mese; la seconda rilegge le cifre e apre i mesi. *Motivo:* con una sola istruzione leggeva la cifra di prima della correzione in corso, e apriva il mese sbagliato.
 - **I mesi non ancora aperti:** se il giorno si corregge in avanti (dal 5 al 10), un mese che prima non era dovuto può diventarlo: lo apre la notte, e l'anteprima lo dice prima di salvare. La regola dei mesi dovuti sta quindi in due posti, la notte e l'anteprima nel browser; una prova le confronta con giorni, inizi e fini diversi.
   - *Limite:* se il giorno si corregge all'indietro, un mese già aperto che col giorno giusto non era dovuto resta aperto. Succede solo nel mese dell'attivazione o in quello d'inizio dell'affitto. Per ora un mese non si toglie.
-- **Il posto per la 5b:** quali mesi si correggono lo decide `correggiIlCanone`, e lo ricontrolla il trigger `mese_corretto_valido`. Con le parti dell'incasso, in tutti e due va aggiunta la stessa condizione: un mese pagato resta fuori. Oggi nessun mese è pagato, quindi si correggono tutti quelli aperti.
+- **Il posto per la 5b:** quali mesi si correggono lo decide `correggiIlCanone`, e lo ricontrolla il trigger `mese_corretto_valido`. Con le parti dell'incasso, in tutti e due va aggiunta la stessa condizione: un mese pagato resta fuori. *Fatto il 22/12/2026 nella 5b* («Esiti della sessione 5b»).
 - **Che cosa leggono i clienti:** la lettura del mese (`app/src/guardiano/case-del-cliente.server.ts`) porta il giorno dell'ultima correzione che in quel mese ha cambiato qualcosa, e com'era prima. Il motivo e il nome di chi ha corretto non escono nemmeno dal database. **Chi vede una casa, e da quando, non cambia.**
 - **«Ricevute»: il mese da cui si comincia** segue il giorno corretto, ma un mese già aperto non sparisce.
 - **Quaderno:** fatto «canone-corretto», nella voce «canone» (scelta dell'agente L del pezzo 5), con il rimando alla sua versione.
@@ -879,6 +879,39 @@ Prima sessione di costruzione del pezzo 5 ([docs/PIANO.md](docs/PIANO.md), riga 
   - `tests/notte.test.ts` sospende il trigger nuovo solo mentre prepara i dati: cambia la locazione di una casa attiva, cosa che l'app non può più fare;
   - i testi cambiati della scheda in due prove nel browser del pezzo 4; i dati grandi con le correzioni.
 - **Non ancora fatto:** il canone sbagliato di un mese **già pagato** (pezzo 8); un aumento vero (pezzo 11); togliere un mese aperto per sbaglio.
+
+## Esiti della sessione 5b (22/12/2026, scelte dell'agente)
+Seconda sessione del pezzo 5: l'incasso al banco, registrato una volta sola (scelte A–G e L del ticket [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md)). Testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b»; verifiche in STATUS.md.
+- **La forma nel database** (migrazione `0024_incasso`, solo aggiunte; riscrive la funzione del trigger `mese_corretto_valido`):
+  - `incasso`: chi paga (una persona o una società), giorno, importo, mezzo, fonte, chi l'ha registrato e quando. **La sua chiave è il numero del modulo.**
+  - `parte_dell_incasso`: quanto va a ogni mese. *Motivo:* «pagato», «in parte» e «da pagare» si ricavano sommando le parti, e il pezzo 8, annullando un incasso, riporta il mese a «da pagare» senza toccare altro.
+  - `ricevuta`: agenzia, anno e numero, una per incasso. **Nella 5c il foglio e il PDF stanno in una tabella loro**, con il rimando a questa riga e nella stessa transazione. *Motivo della tabella a parte dall'incasso:* una ricevuta annullata tiene il suo numero, e quella che la sostituisce ne prende un altro per lo stesso incasso.
+  - `serie_delle_ricevute`: l'ultimo numero dato, per agenzia e anno. La riga resta bloccata fino alla conferma: se qualcosa fallisce torna indietro anche il numero. Ha una chiave sua e un indice unico su agenzia e anno, perché drizzle-kit 0.31 si ferma su una chiave primaria di due colonne.
+  - *Scartati:* lo stato scritto nel mese (può non tornare con le parti); una sequenza del database (salta un numero a ogni errore); il numero dentro l'incasso (la ricevuta sostituita non avrebbe dove stare).
+- **Un solo modo di leggere quanto manca:** la funzione `conto_del_mese(mese)` dà scadenza, dovuto (dall'ultima riga di `versioni_del_mese`) e pagato (somma delle parti). La usano pagina, incasso, trigger, anteprima della correzione e, dalla 5d, i clienti.
+- **Che cosa rifiuta il database**, anche a chi scrive senza passare dall'app: una parte oltre il dovuto; un incasso le cui parti non fanno il totale, o senza ricevuta (controllo alla conferma della transazione); un mese di un'altra locazione; chi non è inquilino quel giorno, o una casa dove l'incarico firmato non dice «in agenzia»; contanti della giornata da 5.000 € in su; ogni modifica e cancellazione.
+- **Le tre difese contro il doppio pagamento**, in un modulo da riusare per consegna, «Ricevuto» e bonifico (`app/src/lavoro/una-volta-sola.server.ts` e `una-volta-sola.tsx`):
+  1. *il numero del modulo* nasce quando la pagina si apre e sta nel suo indirizzo: lo stesso modulo inviato di nuovo, ricaricato o ritrovato con «Indietro» porta allo stesso incasso;
+  2. *ciò che si paga è bloccato* prima di guardare: chi arriva secondo aspetta, poi rilegge quanto manca davvero e legge chi ha già registrato. Il modulo porta anche quanto mancava quando è stato aperto: se intanto è cambiato non si registra niente;
+  3. *il database* rifiuta comunque il doppio.
+- **Quando cade la rete** (o il server non risponde entro 15 secondi, o dà un errore): la pagina toglie il pulsante e chiede ogni 2 secondi al suo stesso indirizzo se l'incasso c'è. Se c'è lo mostra; se no, «Riprova» con lo stesso numero. Senza JavaScript basta ricaricare.
+- **L'ordine dei blocchi:** casa, chi paga, mese, contatore. La correzione del canone e il lavoro notturno cominciano anche loro dalla casa, quindi si mettono in fila e non si fermano a vicenda.
+- **Il mese che viene, in anticipo:** lo apre l'incasso con la stessa istruzione del lavoro notturno (`apriIMesi`, `app/src/notte/canoni.server.ts`), limitata a quella locazione. La notte lo trova già fatto.
+- **Il legame con la 5a:** un mese pagato non si corregge, né dall'app né scrivendo nel database. La regola sta in un posto solo, la funzione `mese_si_corregge`, con la copia per l'anteprima in `siCorregge` (`app/src/lavoro/correzione.ts`). Un mese pagato in parte si corregge, se la cifra giusta non è più bassa di quanto è già arrivato (decisione dell'utente del 23/12/2026, PRODUCT.md §12).
+- **Contanti:** la soglia è «sotto i 5.000 €» per chi paga e per giorno, su tutte le sue case. Persona e società rappresentata contano separate, perché chi paga è diverso.
+- **Libreria nuova:** `fast-check` 5.0.1, solo per le prove (la divisione al centesimo su valori generati), chiesta dal ticket.
+- **Misurato** sui dati grandi, a cui ho aggiunto circa 58.700 incassi, a giri alternati con la versione di prima (tre giri), poi altri tre sul codice finale, a macchina libera: **nessun limite alzato e nessuna richiesta aggiunta**.
+  - `/lavoro/persone/:persona`: 6 richieste come prima, 22–23 ms alla fine (limite 33); nei giri alternati, più lenti, 29 ms prima e 30–37 ora;
+  - la pagina nuova dell'incasso: 5 richieste, 17–21 ms. **La sua voce nei limiti è nuova:** 5 richieste e riferimento 13 ms, come «Dove si paga», cioè un limite di 39 ms;
+  - `/lavoro/case/:casa`: 15–19 ms (limite 39); `/lavoro/coda`: 25–27 ms (limite 30), e 33–42 nei giri alternati, dove lo passava anche la versione di prima.
+  - **Il controllo della velocità ha fermato un difetto vero:** la prima lettura della carta «Registra l'incasso» portava la pagina della persona a 2,7 secondi. Con «la persona **o** la società che rappresenta» PostgreSQL leggeva tutte le case dell'agenzia; con due letture separate la carta costa circa 2 ms.
+- **Revisione di sicurezza** (`sentry-security-review`): **nessuna vulnerabilità certa.** Controllati: agenzia, casa e inquilino riletti dentro la transazione; mesi, importo e numero di modulo scritti a mano; il numero di modulo di un'altra casa; clienti, anche della stessa casa; operatrice di un'altra agenzia; invio da un altro sito; corse fra due computer.
+- **Cambi nei controlli:** nessuna prova tolta.
+  - Velocità: la voce della pagina nuova e gli incassi nei dati grandi.
+  - Prove nel browser: con il testo al 200% su 360 px si controlla anche che nessun testo esca dal suo pulsante; vista rossa con lo stile di prima.
+  - Prova delle sette persone, solo aggiunte: le righe della pagina dell'incasso e gli invii di ognuno, che non registrano niente.
+  - Tre prove della 4a e della 5a svuotano le tabelle a cascata, perché gli incassi rimandano ai mesi.
+- **Non ancora fatto:** foglio e PDF della ricevuta (5c); ciò che leggono i clienti e gli incassi di oggi in coda (5d); la ricevuta di carta (5e); annullare un incasso sbagliato (pezzo 8); il bonifico (pezzo 7).
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).

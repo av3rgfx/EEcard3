@@ -107,15 +107,19 @@ describe("velocità delle pagine sui dati grandi", () => {
     if (tetto.lavoro) cookie = await cookieDiLavoro();
     // L'inquilino al banco (sessione 3c): il foglio «Dove si paga» e l'adesione da inquilino si misurano su un inquilino
     // di oggi dell'agenzia dell'operatore che ha già «Dove si paga», con la sua casa, non su una pagina che non si stampa.
-    const daInquilino = percorso.includes("dove-si-paga") || percorso.includes("ruolo=inquilino");
+    // «Registra l'incasso» (sessione 5b) su chi paga in agenzia e ha più mesi da pagare.
+    const incasso = percorso.includes("/incasso");
+    const daInquilino = incasso || percorso.includes("dove-si-paga") || percorso.includes("ruolo=inquilino");
     const [inquilino] = daInquilino
       ? (
           await pool.query<{ persona: string; casa: string }>(
             `select x.persona_id as persona, i.casa_id as casa
              from dove_si_paga d join inquilino x on x.id = d.inquilino_id join incarico i on i.id = d.incarico_id
              where d.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-               and x.persona_id is not null and x.al is null
-             order by (select count(*) from fatto f where f.persona_id = x.persona_id) desc, x.persona_id limit 1`,
+               and x.persona_id is not null and x.al is null and (not $1 or i.dove_paga = 'agenzia')
+             order by case when $1 then (select count(*) from canone_del_mese k cross join lateral conto_del_mese(k.id) t
+                 where k.locazione_id = x.locazione_id and t.pagato < t.dovuto) end desc, (select count(*) from fatto f where f.persona_id = x.persona_id) desc, x.persona_id limit 1`,
+            [incasso],
           )
         ).rows
       : [];
@@ -173,6 +177,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       .replace(/:casa\??/, casa ?? ":casa")
       .replace(":societa", societa ?? ":societa")
       .replace(":codice", codice ?? ":codice")
+      .replace(":modulo", crypto.randomUUID())
       .replace("*", "non-esiste");
     // Un invio va ai dati della pagina, come lo manda la pagina, con i campi nel corpo.
     const [percorsoDellInvio = "", campi = ""] = indirizzo.split("?");

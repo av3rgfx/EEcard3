@@ -27,6 +27,8 @@ const ORIGINE = "http://localhost:5173";
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
 const ID_CHE_NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
+// Il numero di un modulo d'incasso mai registrato (sessione 5b).
+const ID_MODULO = "00000000-0000-4000-8000-00000000eeee";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -205,6 +207,17 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/persone/${LUCA}/dove-si-paga?casa=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/dove-si-paga`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${ID_CHE_NON_ESISTE}/dove-si-paga?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  // «Registra l'incasso» (sessione 5b): solo l'operatore della sua agenzia, per chi è in affitto in quella casa. Senza il
+  // numero del modulo la pagina ne prepara uno e rimanda a sé stessa.
+  "/lavoro/persone/:persona/incasso": [
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_DA_ATTIVARE}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, A, A, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_CHE_NON_ESISTE}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   "/lavoro/societa/:societa": [
     [`/lavoro/societa/${ID_SOCIETA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -402,6 +415,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       "/lavoro/persone/:persona",
       "/lavoro/persone/:persona/adesione",
       "/lavoro/persone/:persona/dove-si-paga",
+      "/lavoro/persone/:persona/incasso",
       "/lavoro/societa/:societa",
     ]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
@@ -818,6 +832,49 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     }
     expect(await alBanco()).toEqual(prima);
     expect(messaggiFinti()).toHaveLength(messaggi);
+  });
+
+  // Sessione 5b: l'incasso lo registra solo l'operatore della sua agenzia, dalle pagine di Connetto. Per ultima Sara, con lo
+  // stesso modulo, due volte: un incasso solo, così si vede che il modulo delle altre prove era giusto. Dicembre apre anche i
+  // mesi prima, dal febbraio 2024.
+  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, registra un incasso; Sara sì, una volta sola", async () => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona/incasso")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina dell'incasso");
+    const incassi = async () =>
+      (
+        await prova.pool.query<{ r: string }>(
+          `select (select count(*) from incasso) || '/' || (select count(*) from parte_dell_incasso) || '/' || (select count(*) from ricevuta)
+             || '/' || (select count(*) from fatto where tipo = 'incasso-registrato') || '/' || (select count(*) from canone_del_mese where locazione_id = $1) as r`,
+          [ID_LOCAZIONE_IN_CORSO],
+        )
+      ).rows[0]?.r;
+    const [mese] = (
+      await prova.pool.query<{ dovuto: number }>("select canone + oneri as dovuto from locazione where id = $1", [ID_LOCAZIONE_IN_CORSO])
+    ).rows;
+    const indirizzo = `/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`;
+    const modulo = { mesi: `2026-12-01/${String(mese?.dovuto)}`, importo: String((mese?.dovuto ?? 0) / 100) };
+    const manda = (r: Request) => esitoDi(() => action({ request: r, params: { persona: LUCA }, context: {} }));
+    const prima = await incassi();
+    for (const chi of CHI.filter((c) => c !== "operatore")) {
+      expect((await manda(richiesta(indirizzo, chi, modulo))).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : EL);
+    }
+    const daFuori = new Request(richiesta(indirizzo, "operatore", modulo), { headers: { cookie: cookie.get("operatore") ?? "", origin: "https://altrove.esempio" } });
+    await expect(manda(daFuori)).rejects.toThrow("risposta 403");
+    expect(await incassi()).toBe(prima);
+
+    try {
+      for (const volta of ["la prima", "la seconda"]) {
+        const { esito, dati } = await manda(richiesta(indirizzo, "operatore", modulo));
+        expect([esito, dati], volta).toEqual([P, expect.any(Response)]);
+        expect((dati as Response).headers.get("location")).toBe(indirizzo);
+        expect(await incassi()).toBe("1/1/1/1/35");
+      }
+    } finally {
+      await prova.pool.query(`begin; set local session_replication_role = replica;
+        delete from fatto where tipo = 'incasso-registrato'; delete from ricevuta; delete from serie_delle_ricevute; delete from parte_dell_incasso;
+        delete from incasso; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}');
+        delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; commit`);
+    }
   });
 
   // Come per l'adesione: «avviso» arriva dall'indirizzo e non aggiunge niente se non è un esito del messaggio.
