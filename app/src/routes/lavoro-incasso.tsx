@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { data, Form, Link, redirect, type ShouldRevalidateFunctionArgs, useActionData, useLoaderData, useNavigation } from "react-router";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { data, Form, Link, redirect, type ShouldRevalidateFunctionArgs, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { filaDelFoglio, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { filaDelFoglio, Importo, Numero, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
@@ -21,15 +21,18 @@ import {
   ugualeDiOggi,
 } from "../lavoro/incasso.ts";
 import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso, type Registrato } from "../lavoro/incasso.server.ts";
+import { vuoleLaMarca } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { Controllo, inviaUnaVolta, useControllo } from "../lavoro/una-volta-sola.tsx";
+import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/lavoro-incasso";
 
 // «Registra l'incasso» e «Incasso registrato» (pezzo 5, sessione 5b; DESIGN.md, «Incasso al banco» e «Testi e forme
 // dell'agente nella sessione 5b»). Un indirizzo solo: «?casa=» è la casa in affitto, «&modulo=» il numero del modulo, che
 // nasce quando la pagina si apre. Finché quel numero non è registrato c'è il modulo; dopo, la conferma: ricaricare, tornare
-// indietro o inviare due volte porta sempre allo stesso incasso. Le regole sono in incasso.ts e incasso.server.ts. La
-// ricevuta da stampare arriva con la 5c: fino ad allora qui non si promette.
+// indietro o inviare due volte porta sempre allo stesso incasso, che è anche la pagina della sua ricevuta. Le regole sono in
+// incasso.ts e incasso.server.ts. Dalla 5c, accanto al modulo c'è il foglio come verrà e, dopo, quello salvato, con i passi
+// da fare sul foglio (DESIGN.md, «Testi e forme dell'agente nella sessione 5c»).
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
@@ -82,6 +85,10 @@ export async function action({ request, params }: Route.ActionArgs) {
         { status: 409 },
       );
     }
+    case "senza-ricevuta":
+      // Nel registro il tipo dell'errore e il suo codice: mai i dati della ricevuta.
+      console.error(rigaDellErrore(esito.errore, request));
+      return data({ esito: "senza-ricevuta" as const, campi }, { status: 503 });
     case "impedito":
       return data({ esito: "impedito" as const, campi }, { status: 400 });
     default:
@@ -116,7 +123,10 @@ export default function Incasso() {
 const maiCambia = () => () => undefined;
 const useConJavaScript = () => useSyncExternalStore(maiCambia, () => true, () => false);
 
-const carta = "flex w-full max-w-2xl flex-col gap-6 rounded-carta bg-carta p-6 shadow-carta";
+const carta = "flex w-full max-w-2xl min-w-0 flex-col gap-6 rounded-carta bg-carta p-6 shadow-carta";
+// La carta e, dove c'è posto, il foglio accanto, mai più stretto di 280 px: si stringe la carta. Sul telefono un A4 intero
+// non si leggerebbe: lì resta la carta sola.
+const conIlFoglio = "flex flex-col gap-6 due-colonne:flex-row due-colonne:items-start";
 const comeCollegamento = "flex items-center justify-center";
 
 function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; persona: string; oggi: string }) {
@@ -124,6 +134,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
   const [controllo, daCapo] = useControllo(risposta);
   const { mesi, inAgenzia } = pagina;
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
+  const [foglio, setFoglio] = useState<string | null>();
   return (
     <>
       <div className="flex min-w-0 flex-col gap-1">
@@ -132,44 +143,99 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
           {pagina.chi} · {indirizzoBreve(pagina)}
         </p>
       </div>
-      <div ref={avviso} className={carta}>
-        {risposta?.esito === "gia-pagato" && (
-          <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
-            {risposta.mesi.map((m) => (
-              <div key={m.testo} className="flex flex-col">
-                <p className="text-base text-ambra wrap-anywhere">{m.testo}</p>
-                <Link to={m.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
-                  Apri l&apos;incasso<span className="sr-only"> con la ricevuta {m.numero}</span>
-                </Link>
-              </div>
-            ))}
-          </div>
-        )}
-        {risposta?.esito === "cambiato" && (
-          <Riquadro id="cambiato" testo="Intanto quanto manca è cambiato, e l'incasso non è registrato. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
-        )}
-        {!inAgenzia ? (
-          <Niente
-            persona={persona}
-            titolo="Qui non si incassa in agenzia"
-            testo="Si incassa dove l'incarico, firmato da tutti, dice che si paga in agenzia. Il modo si legge nella scheda della casa."
-          />
-        ) : mesi.length === 0 ? (
-          <Niente persona={persona} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
-        ) : (
-          // Quando i mesi o le cifre cambiano, il modulo riparte da quelli nuovi.
-          <Modulo
-            key={mesi.map((m) => `${m.mese}/${String(manca(m))}`).join()}
-            pagina={pagina}
-            persona={persona}
-            oggi={oggi}
-            campi={risposta?.esito === "impedito" ? risposta.campi : null}
-            controllo={controllo}
-            daCapo={daCapo}
+      <div className={conIlFoglio}>
+        {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
+        <div ref={avviso} className={carta}>
+          {risposta?.esito === "gia-pagato" && (
+            <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
+              {risposta.mesi.map((m) => (
+                <div key={m.testo} className="flex flex-col">
+                  <p className="text-base text-ambra wrap-anywhere">{m.testo}</p>
+                  <Link to={m.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+                    Apri la ricevuta<span className="sr-only"> {m.numero}</span>
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+          {risposta?.esito === "cambiato" && (
+            <Riquadro id="cambiato" testo="Intanto quanto manca è cambiato, e l'incasso non è registrato. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
+          )}
+          {risposta?.esito === "senza-ricevuta" && (
+            <Riquadro
+              id="senza-ricevuta"
+              testo="L'incasso non è registrato: la ricevuta non si è preparata. Riprova; se non riesce ancora, usa il blocchetto delle ricevute di carta."
+            />
+          )}
+          {!inAgenzia ? (
+            <Niente
+              persona={persona}
+              titolo="Qui non si incassa in agenzia"
+              testo="Si incassa dove l'incarico, firmato da tutti, dice che si paga in agenzia. Il modo si legge nella scheda della casa."
+            />
+          ) : mesi.length === 0 ? (
+            <Niente persona={persona} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
+          ) : (
+            // Quando i mesi o le cifre cambiano, il modulo riparte da quelli nuovi.
+            <Modulo
+              key={mesi.map((m) => `${m.mese}/${String(manca(m))}`).join()}
+              pagina={pagina}
+              persona={persona}
+              oggi={oggi}
+              campi={risposta && "campi" in risposta ? risposta.campi : null}
+              controllo={controllo}
+              daCapo={daCapo}
+              ridisegna={setFoglio}
+            />
+          )}
+        </div>
+        {inAgenzia && mesi.length > 0 && (
+          <IlFoglio
+            a={foglio}
+            didascalia="La ricevuta, come verrà stampata"
+            testo="Anteprima della ricevuta, con i mesi e l'importo scritti qui accanto"
           />
         )}
       </div>
     </>
+  );
+}
+
+// Dopo quanto tempo senza scrivere si ridisegna il foglio.
+const PRIMA_DI_RIDISEGNARE = 300;
+
+// Il foglio in piccolo, accanto alla carta: «undefined» prima di disegnarlo, «null» quando così non si registra. Lo schermo
+// stretto non lo scarica («lazy» su ciò che è nascosto). Allo screen reader dice solo che cos'è: le stesse cose sono scritte
+// nella pagina.
+function IlFoglio({ a, didascalia, testo }: { a: string | null | undefined; didascalia: string; testo: string }) {
+  const [fallito, setFallito] = useState<string | null>(null);
+  const guasto = fallito !== null && fallito === a;
+  return (
+    <figure className="sticky top-6 hidden min-w-70 max-w-[23.25rem] flex-1 flex-col gap-2 due-colonne:flex">
+      <figcaption className="text-secondario text-testo-secondario">{didascalia}</figcaption>
+      <div className="grid aspect-[210/297] w-full place-items-center overflow-hidden rounded-miniatura border border-linea bg-tenue">
+        {a && !guasto ? (
+          <img
+            src={a}
+            alt={testo}
+            width={744}
+            height={1052}
+            loading="lazy"
+            decoding="async"
+            onError={() => {
+              setFallito(a);
+            }}
+            className="size-full"
+          />
+        ) : (
+          a !== undefined && (
+            <p className="max-w-56 text-center text-secondario text-testo-secondario">
+              {guasto ? "Il foglio in piccolo non si è caricato. Il resto funziona lo stesso." : "La ricevuta si vede qui quando mesi e importo sono a posto."}
+            </p>
+          )
+        )}
+      </div>
+    </figure>
   );
 }
 
@@ -188,12 +254,13 @@ function Niente({ persona, titolo, testo }: { persona: string; titolo: string; t
 }
 
 function Modulo({
-  pagina: { chi, mesi, parziali, contantiOggi, incassiDiOggi },
+  pagina: { chi, mesi, parziali, dellaSocieta, contantiOggi, incassiDiOggi },
   persona,
   oggi,
   campi,
   controllo,
   daCapo,
+  ridisegna,
 }: {
   pagina: PaginaDellIncasso;
   persona: string;
@@ -201,7 +268,9 @@ function Modulo({
   campi: { mesi: string[]; importo: string } | null;
   controllo: "controllo" | "non-registrato" | null;
   daCapo: () => void;
+  ridisegna: (indirizzo: string | null) => void;
 }) {
+  const [indirizzo] = useSearchParams();
   const valoreDi = (m: (typeof mesi)[number]) => `${m.mese}/${String(manca(m))}`;
   const [spuntati, setSpuntati] = useState(() => campi?.mesi ?? mesi.filter((m) => !inAnticipo(m, oggi)).map(valoreDi));
   const scelti = mesi.filter((m) => spuntati.includes(valoreDi(m)));
@@ -210,6 +279,16 @@ function Modulo({
   const importo = "centesimi" in letto ? letto.centesimi : null;
   const impedimento = cosaImpedisce({ mesi: scelti, importo, parziali, contantiOggi });
   const resta = impedimento || importo === null ? null : restaDaPagare(importo, scelti);
+  const richiesta = new URLSearchParams([["casa", indirizzo.get("casa") ?? ""], ...scelti.map((m) => ["mesi", valoreDi(m)]), ["importo", scritto]]);
+  const foglio = impedimento ? null : `${persona}/incasso/anteprima?${richiesta.toString()}`;
+  useEffect(() => {
+    const sveglia = setTimeout(() => {
+      ridisegna(foglio);
+    }, PRIMA_DI_RIDISEGNARE);
+    return () => {
+      clearTimeout(sveglia);
+    };
+  }, [foglio, ridisegna]);
   const uguale = impedimento ? null : ugualeDiOggi(importo, incassiDiOggi);
   // Senza JavaScript il pulsante non si spegne, perché non potrebbe riaccendersi: decide il server, e il motivo torna scritto.
   const conJavaScript = useConJavaScript();
@@ -310,11 +389,14 @@ function Modulo({
       ) : (
         <div ref={nonRegistrato} className="flex flex-col gap-3">
           {controllo === "non-registrato" && <Riquadro id="non-registrato" testo="Non è registrato: riprova. La rete si è interrotta prima che arrivasse." />}
+          {dellaSocieta && (
+            <p className="rounded-interno bg-tenue px-4 py-3 text-base">Se chi paga vuole la fattura, la fa la società: avvisala subito.</p>
+          )}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}
           <div className={filaDelFoglio}>
             <PulsanteConPerche
               id="perche-spento"
-              testo={controllo === "non-registrato" ? "Riprova" : "Registra l'incasso"}
+              testo={controllo === "non-registrato" ? "Riprova" : "Registra e prepara la ricevuta"}
               perche={conJavaScript ? motivo : null}
               occupato={occupato}
             />
@@ -337,50 +419,90 @@ function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; pe
   useEffect(() => {
     titolo.current?.focus();
   }, []);
+  const file = `/lavoro/ricevute/${incasso.ricevutaId}`;
+  const numero = numeroDellaRicevuta(incasso);
   return (
-    <section aria-labelledby="registrato" className={carta}>
-      <div className="flex flex-col gap-3">
-        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
-          <Icona nome="spunta" spessa className="size-6" />
-        </span>
-        <h1 ref={titolo} id="registrato" tabIndex={-1} className="text-titolo outline-offset-4 wrap-anywhere">
-          Incasso registrato · ricevuta {numeroDellaRicevuta(incasso)}
-        </h1>
-        <p className="text-base text-testo-secondario wrap-anywhere">
-          {incasso.chi} · {indirizzoBreve(incasso)}
-        </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-importo tabular-nums">{euro(incasso.importo)}</span>
-          <span className="text-base text-testo-secondario">in contanti</span>
-        </p>
-        <ul className="flex flex-col">
-          {incasso.parti.map((p) => (
-            <li key={p.mese} className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-linea-leggera py-3">
-              <span className="flex min-w-0 items-center gap-2 text-base">
-                <Icona nome={p.manca > 0 ? "orologio" : "spunta"} spessa className={`size-4 ${p.manca > 0 ? "text-ambra" : "text-verde"}`} />
-                <span>
-                  <span className="font-forte">{nomeDeiMesi([p.mese])}</span>
-                  {p.manca > 0 ? <span className="text-ambra"> · mancano {euro(p.manca)}</span> : <span className="text-verde"> · pagato</span>}
+    <div className={conIlFoglio}>
+      <section aria-labelledby="registrato" className={carta}>
+        <div className="flex flex-col gap-3">
+          <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
+            <Icona nome="spunta" spessa className="size-6" />
+          </span>
+          <h1 ref={titolo} id="registrato" tabIndex={-1} className="text-titolo outline-offset-4 wrap-anywhere">
+            Incasso registrato · ricevuta {numero}
+          </h1>
+          <p className="text-base text-testo-secondario wrap-anywhere">
+            {incasso.chi} · {indirizzoBreve(incasso)}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Importo testo={euro(incasso.importo)}>
+            <span className="text-base text-testo-secondario">in contanti</span>
+          </Importo>
+          <ul className="flex flex-col">
+            {incasso.parti.map((p) => (
+              <li key={p.mese} className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-linea-leggera py-3">
+                <span className="flex min-w-0 items-center gap-2 text-base">
+                  <Icona nome={p.manca > 0 ? "orologio" : "spunta"} spessa className={`size-4 ${p.manca > 0 ? "text-ambra" : "text-verde"}`} />
+                  <span>
+                    <span className="font-forte">{nomeDeiMesi([p.mese])}</span>
+                    {p.manca > 0 ? <span className="text-ambra">
+                        {" "}
+                        · mancano <span className="whitespace-nowrap">{euro(p.manca)}</span>
+                      </span> : <span className="text-verde"> · pagato</span>}
+                  </span>
                 </span>
-              </span>
-              {(incasso.parti.length > 1 || p.manca > 0) && <span className="text-base tabular-nums">{euro(p.importo)}</span>}
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-linea-leggera pt-3 text-secondario text-testo-secondario wrap-anywhere">
-          {maiuscola(`registrato da ${incasso.da} ${quandoRegistrato(incasso.il, oggi)}.`)}
-        </p>
+                {(incasso.parti.length > 1 || p.manca > 0) && <span className="text-base tabular-nums">{euro(p.importo)}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-linea-leggera pt-3 text-secondario text-testo-secondario wrap-anywhere">
+            {maiuscola(`registrato da ${incasso.da} ${quandoRegistrato(incasso.il, oggi)}.`)}
+          </p>
+          <a href={`${file}/ricevuta.pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4">
+            Apri la copia in PDF per i clienti
+          </a>
+        </div>
+        <div className="flex flex-col gap-4 border-t border-linea pt-6">
+          <h2 className="text-sezione">Adesso, sul foglio</h2>
+          <ol className="flex flex-col gap-4">
+            <Passo n={1} conPulsante>
+              <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${principaleNelFoglio} ${comeCollegamento} laterale:flex-none`}>
+                Stampa la ricevuta
+              </a>
+              <span className="text-secondario text-testo-secondario">Il foglio si apre in un&apos;altra scheda: da lì premi Stampa.</span>
+            </Passo>
+            <Passo n={2}>Firma per ƎE, in fondo al foglio.</Passo>
+            {vuoleLaMarca(incasso.importo) && <Passo n={3}>Applica una marca da bollo da 2,00&nbsp;€.</Passo>}
+            <Passo n={vuoleLaMarca(incasso.importo) ? 4 : 3}>Consegna il foglio a {incasso.chi}.</Passo>
+          </ol>
+        </div>
+        <div className={filaDelFoglio}>
+          <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+            Torna alla coda
+          </Link>
+          <Link to={persona} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+            Torna alla persona
+          </Link>
+        </div>
+      </section>
+      <IlFoglio
+        a={`${file}/anteprima.png`}
+        didascalia={`Ricevuta ${numero}, da firmare`}
+        testo={`Il foglio della ricevuta ${numero}`}
+      />
+    </div>
+  );
+}
+
+// Un passo sul foglio, con il suo numero.
+function Passo({ n, conPulsante, children }: { n: number; conPulsante?: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3">
+      <div className={conPulsante ? "pt-2" : undefined}>
+        <Numero n={n} fatta={false} />
       </div>
-      <div className={filaDelFoglio}>
-        <Link to="/lavoro/coda" className={`${principaleNelFoglio} ${comeCollegamento}`}>
-          Torna alla coda
-        </Link>
-        <Link to={persona} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
-          Torna alla persona
-        </Link>
-      </div>
-    </section>
+      <div className={`flex min-w-0 flex-1 flex-col gap-2 text-base wrap-anywhere ${conPulsante ? "" : "pt-1"}`}>{children}</div>
+    </li>
   );
 }

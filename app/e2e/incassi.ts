@@ -1,3 +1,4 @@
+import { FILE_FINTI } from "../prova/file-finti.ts";
 import { database } from "./aiuto.ts";
 import { AGENZIA, ID_SARA } from "./pratello.ts";
 
@@ -21,6 +22,7 @@ export async function giaPagati(locazione: string, persona: string, primaDi: str
     const mesi = [rows.map((r) => r.id)];
     await db.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select id, id, importo from incasso where id = any($1)", mesi);
     await db.query("insert into ricevuta (incasso_id) select id from incasso where id = any($1) order by giorno", mesi);
+    await db.query(FILE_FINTI);
     await db.query("commit");
   });
 }

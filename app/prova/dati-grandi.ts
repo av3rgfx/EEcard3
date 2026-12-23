@@ -26,6 +26,7 @@ import {
 } from "../src/db/schema.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { misureDelPilota } from "../src/notte/misure.server.ts";
+import { FILE_FINTI } from "./file-finti.ts";
 import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
@@ -683,7 +684,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // Sessione 5b: dove si paga in agenzia, i mesi sono stati incassati, ciascuno con la sua ricevuta; restano da pagare uno
     // su cinque a dicembre e uno su venti a novembre, e dove l'incarico lo ammette uno su dieci è pagato a metà. Le righe
     // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una.
-    const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta"];
+    const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`
       with da_pagare as (
@@ -717,6 +718,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       )
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id, il)
       select 'canone', 'incasso-registrato', 'banco', da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
+    await tx.execute(sql.raw(FILE_FINTI));
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
     await misureDelPilota.fai(tx, OGGI);
     await tx.execute(sql`

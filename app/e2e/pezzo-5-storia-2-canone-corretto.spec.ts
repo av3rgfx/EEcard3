@@ -225,7 +225,7 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
   };
   const quantiIncassi = () =>
     database(async (db) => (await db.query<{ importo: number }>("select importo from incasso where locazione_id = $1 order by registrato_il", [LOCAZIONE])).rows.map((r) => r.importo));
-  const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra l'incasso" });
+  const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra e prepara la ricevuta" });
   const ANNO = PRIMO.slice(0, 4);
   let modulo = "";
 
@@ -260,7 +260,6 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
     expect(page.url()).toBe(modulo);
     await expect(page.getByText("940,00 €", { exact: true })).toBeVisible();
     await expect(page.getByText(/^Registrato da Sara Bianchi alle 9:\d\d\.$/)).toBeVisible();
-    await expect(page.getByText(/stampa|PDF/i)).toHaveCount(0);
     await guarda(page, "p5-s2-4-registrato");
 
     // 5. Elena aveva già la pagina aperta.
@@ -270,7 +269,7 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
     await expect(avviso).toBeFocused();
     await guarda(elena, "p5-s2-5-gia-pagato");
     await elena.setViewportSize(COMPUTER);
-    await avviso.getByRole("link", { name: /^Apri l'incasso/ }).click();
+    await avviso.getByRole("link", { name: /^Apri la ricevuta/ }).click();
     await expect(elena.getByRole("heading", { level: 1, name: `Incasso registrato · ricevuta n. 2/${ANNO}` })).toBeFocused();
     await altroComputer.close();
 

@@ -1,10 +1,12 @@
 import { createRequestHandler, type ServerBuild } from "react-router";
 import { afterAll, describe, expect, test } from "vitest";
 import { creaAutenticatore } from "../prova/autenticatore";
+import { RICEVUTA_DI_LUCA } from "../prova/ricevute";
 import { giudica, misura, TETTI } from "../prova/velocita";
 import { creaAccesso } from "../src/accesso/auth.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
 import { creaDatabase } from "../src/db.server";
+import { preparaIFile } from "../src/lavoro/ricevuta.server";
 import { messaggiFinti } from "../src/messaggi.server";
 
 // ARCHITECTURE.md, «Velocità con molti utenti»: ogni pagina principale, sui dati grandi, a ogni modifica proposta.
@@ -91,6 +93,26 @@ const statoDaVedere = () =>
   pool.query(`delete from stato_visto where mese = date_trunc('month', current_date)
     and persona_id = (select persona_id from account where email = ${CLIENTE})`);
 
+// Una ricevuta dell'agenzia dell'operatore con i suoi due PDF veri (sessione 5c): nei dati grandi sono finti, e non pesano.
+async function unaRicevuta() {
+  const { foglio, pdf } = await preparaIFile(RICEVUTA_DI_LUCA, new Date());
+  const collegamento = await pool.connect();
+  try {
+    await collegamento.query("begin");
+    await collegamento.query("set local session_replication_role = replica");
+    const { rows } = await collegamento.query<{ id: string }>(
+      `update file_della_ricevuta f set contenuto = case f.tipo when 'foglio' then $1::bytea else $2::bytea end
+       where f.ricevuta_id = (select id from ricevuta where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+         order by id limit 1) returning f.ricevuta_id as id`,
+      [foglio, pdf],
+    );
+    await collegamento.query("commit");
+    return rows[0]?.id;
+  } finally {
+    collegamento.release();
+  }
+}
+
 describe("velocità delle pagine sui dati grandi", () => {
   afterAll(chiudi);
 
@@ -172,7 +194,25 @@ describe("velocità delle pagine sui dati grandi", () => {
           )
         ).rows[0]?.codice
       : undefined;
+    // L'anteprima della ricevuta (sessione 5c) con il mese più vecchio ancora da pagare di quell'inquilino, tutto intero.
+    const [mese] = percorso.includes(":mese")
+      ? (
+          await pool.query<{ mese: string; manca: number }>(
+            `select k.mese::text as mese, (t.dovuto - t.pagato)::int as manca
+             from canone_del_mese k join locazione l on l.id = k.locazione_id join inquilino x on x.locazione_id = l.id cross join lateral conto_del_mese(k.id) t
+             where l.casa_id = $1 and x.persona_id = $2 and t.pagato < t.dovuto order by k.mese limit 1`,
+            [casa, persona],
+          )
+        ).rows
+      : [];
+    const ricevuta = percorso.includes(":ricevuta") ? await unaRicevuta() : undefined;
+    // Di «:file» si dice quale dopo «?»: «?file=anteprima.png».
+    const file = new URLSearchParams(percorso.split("?")[1]).get("file");
     const indirizzo = percorso
+      .replace(":mese", mese ? encodeURIComponent(`${mese.mese}/${String(mese.manca)}`) : ":mese")
+      .replace(":manca", mese ? (mese.manca / 100).toFixed(2).replace(".", ",") : ":manca")
+      .replace(":ricevuta", ricevuta ?? ":ricevuta")
+      .replace(":file", file ?? ":file")
       .replace(":persona", persona ?? ":persona")
       .replace(/:casa\??/, casa ?? ":casa")
       .replace(":societa", societa ?? ":societa")

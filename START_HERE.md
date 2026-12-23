@@ -158,52 +158,52 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 5, sessione 5c «La ricevuta»
+## Costruzione: pezzo 5, sessione 5d «Gennaio è pagato»
 
-**Prossima sessione.** Il 22/12/2026 è fatta la **5b «Un incasso solo»**: l'incasso al banco si registra una volta sola, con il suo numero (STATUS.md, primo punto di ripresa). La sua proposta, [#155](https://github.com/av3rgfx/EEcard3/pull/155), è **unita il 23/12/2026** su richiesta dell'utente. La 5c fa la ricevuta: il foglio da stampare e il PDF. Poi:
-- **5d:** gennaio è pagato; la sua proposta la unisci tu;
+**Prossima sessione.** Il 23/12/2026 è fatta la **5c «La ricevuta»**: insieme all'incasso nascono il foglio da stampare e il PDF, controllati con veraPDF (STATUS.md, primo punto di ripresa). La sua proposta cambia i controlli: **la unisci tu**, prima di aprire questa sessione. La 5d porta la ricevuta ai clienti. Poi:
 - **5e:** la ricevuta di carta;
 - **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
+- unire la proposta della 5c; che cosa guardare è in STATUS.md, «Proposta»;
 - aprire la sessione sull'ambiente «EECard3»;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* com'è la ricevuta di carta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; ragione sociale, partita IVA e sede di ƎE. *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
-- prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8);
-- quando vuoi (non blocca): le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (STATUS.md); provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* com'è la ricevuta di carta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; **ragione sociale, partita IVA e sede di ƎE**, che sul foglio sono ancora «da inserire». *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
+- prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il parere legale sul testo della ricevuta;
+- quando vuoi (non blocca): stampare una ricevuta di prova su una stampante vera; le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (STATUS.md); provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5c: la ricevuta ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5).
+Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5d: gennaio è pagato ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5).
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5. Poi:
-- il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: schede 3 e 6, scelte dell'agente C, H, I e M, e «Prove da scrivere prima del codice» («Ricevuta», «Typst con il tetto di 256 MB», e in «Numeri» il PDF che fallisce);
-- in docs/storie-di-prova.md, «Pezzo 5»: storia 1, passi 2 e 3, e le prove normali sulla casa di una società; ciò che leggono i clienti arriva con la 5d;
-- in PRODUCT.md §7, §10.3 e in §12 la riga del 22/12/2026 «Luca paga in agenzia»;
-- in DESIGN.md «Ricevute stampate», «Incasso al banco», «Redesign di cinque schermate» e «Testi e forme dell'agente nella sessione 5b»;
-- in ARCHITECTURE.md «Documenti, foto e ricevute», «File», i risultati di Typst e veraPDF nel pezzo 0 e nella 1.6, e gli «Esiti» della sessione **5b**.
+- il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: schede e proposte 2 e 3, scelte dell'agente J e K, e «Prove da scrivere prima del codice» («Permessi»);
+- in docs/storie-di-prova.md, «Pezzo 5»: storia 1, passi 1 e 4–7; storia 2, passo 3;
+- in PRODUCT.md §7, §10.3, §10.7 (riga «Canone») e in §12 la riga del 22/12/2026 «Luca paga in agenzia»;
+- in DESIGN.md «Schermate dell'inquilino», «Schermate del proprietario», «Redesign di cinque schermate», «Ricevute stampate» e «Testi e forme dell'agente nella sessione 5c»;
+- in ARCHITECTURE.md «Documenti, foto e ricevute» e gli «Esiti» delle sessioni **5b** e **5c**.
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5b ([#155](https://github.com/av3rgfx/EEcard3/pull/155)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- Typst 0.15.1 scaricato con il controllo dell'impronta, uguale nell'ambiente, nei controlli e su Scalingo; veraPDF solo nei controlli. Se la rete della sessione blocca uno dei due, dimmi quale indirizzo serve prima di cercare un'altra strada.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5c sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- **Misura per prima la coda** (`/lavoro/coda`), la pagina più vicina al suo limite: 25–27 ms su 30. Alzare un limite o aggiungere una richiesta aspetta me, con i numeri.
 - Costruisci:
-  - il foglio da stampare e il PDF da scaricare, fatti da un modello solo **nella stessa transazione dell'incasso**, in una tabella loro con il rimando alla riga di `ricevuta` e con l'impronta; salvati una volta, nessuno li cambia. Se Typst fallisce o supera il tempo massimo, l'incasso non è registrato, il numero non è bruciato e Sara lo legge;
-  - «Registra e prepara la ricevuta» e, dopo, i passi sul foglio (stampa, firma per ƎE, marca da bollo, consegna), con «Apri la ricevuta» al posto di «Apri l'incasso»;
-  - più mesi, acconto con dovuto, pagato e residuo, due proprietari, nomi lunghi;
-  - la casa di una società: «in nome e per conto di» e «Questa ricevuta non è una fattura»;
-  - i dati che mancano (ragione sociale, partita IVA e sede di ƎE, testo legale) «da inserire», mai inventati.
-- La ricevuta e il suo file si aprono dallo spazio di lavoro, solo dalla stessa agenzia e con `no-store`; i clienti ci arrivano con la 5d.
+  - ciò che legge **Luca** appena Sara registra: «Gennaio è pagato», ricevuto da ƎE, quando e come, il numero della ricevuta, «Vedi la ricevuta» e il prossimo pagamento, senza accenni al ritardo; prima di pagare, «In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui»;
+  - ciò che legge **Marta**: chi ha pagato, quando, la stessa ricevuta e dove sono i soldi, secondo il suo incarico. La cifra del compenso e «Ricevuto» restano al pezzo 6;
+  - un acconto: che cosa è arrivato e che cosa manca, per tutti e due;
+  - **«Ricevute»**: i mesi pagati, la ricevuta aperta, «Scarica» e «Invia», con il download dove il telefono non condivide;
+  - il **guardiano** sulla ricevuta e sul suo file per i clienti: chi, da quale mese e fino a quando (§10.7, riga «Canone»), sempre con `no-store`. Il PDF è quello salvato, mai rifatto; ai clienti arriva il PDF, non il foglio da firmare;
+  - gli **incassi di oggi** in cima alla coda, ciascuno con la sua ricevuta, e il numero accanto a «Coda».
 - Le schermate nuove e quelle toccate seguono il redesign; per disegnarle e rivederle usa la skill `ui-ux-breccia` (procedure B e A), senza riaprire ciò che è già approvato.
-- Prove scritte prima e viste fallire, una per una: quelle del ticket, più
-  - PDF/A-2a e PDF/UA-1 con veraPDF, e una ricevuta sbagliata apposta che veraPDF boccia;
-  - il file salvato identico, byte per byte, dopo un cambio del modello, del canone o del nome della persona;
-  - 30 incassi insieme mentre 30 clienti aprono le pagine, con il tetto di 256 MB; Typst che non risponde si ferma al tempo massimo;
-  - le righe nuove nella prova delle sette persone per la pagina della ricevuta e per il suo file.
-- `sentry-security-review` su ciò che è cambiato. Browser a 360, 390, 768 e 1440 px, e il foglio stampato. Misura la velocità delle pagine toccate: alzare un limite o aggiungere una richiesta aspetta me, con i numeri.
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Questa proposta cambia i controlli: **la unisco io**, dimmi che cosa guardare.
+- Prove scritte prima e viste fallire, una per una:
+  - le righe nuove nella prova delle sette persone per la pagina della ricevuta e per il suo file, con la persona di un'altra casa, l'inquilino di prima, il nuovo inquilino, l'ex proprietario, la persona ferma e l'operatrice di un'altra agenzia;
+  - il PDF che riceve il cliente è identico, byte per byte, a quello salvato;
+  - la casa di una società, con chi la rappresenta oggi e chi non la rappresenta più;
+  - un mese pagato, uno in parte e uno in anticipo, per inquilini e proprietari.
+- `sentry-security-review` su ciò che è cambiato. Browser a 360, 390, 768 e 1440 px. Misura la velocità delle pagine toccate.
+- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Questa proposta tocca il guardiano: **la unisco io**, dimmi che cosa guardare.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 5d), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 5e), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

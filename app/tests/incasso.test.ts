@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { FILE_FINTI } from "../prova/file-finti";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
 import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, type Database } from "../src/db.server";
@@ -8,6 +9,7 @@ import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { paginaDellIncasso, registraLIncasso, type EsitoIncasso } from "../src/lavoro/incasso.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
+import { casaN, creaCasa as creaCasaIn, locazioneN, personaN, societaN, type Casa } from "./incassi";
 
 // Un incasso solo (pezzo 5, sessione 5b; docs/storie-di-prova.md, «Pezzo 5», storie 1 e 2; ticket
 // .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md, «Prove da scrivere prima del codice»): lo stesso mese non
@@ -19,17 +21,9 @@ const ADESSO = new Date("2027-02-03T08:42:00Z"); // le 9:42 di mercoledì 3 febb
 const OGGI = "2027-02-03";
 const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_ELENA = "00000000-0000-4000-8000-000000000317";
-const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
 const ID_NERI = "00000000-0000-4000-8000-000000000310";
-// La casa numero n con la sua locazione, il suo inquilino, il suo incarico e la sua società.
-const idCon = (che: string, n: number) => `00000000-0000-4000-8000-0000${che}${String(n).padStart(4, "0")}`;
-const casaN = (n: number) => idCon("aaaa", n);
-const locazioneN = (n: number) => idCon("bbbb", n);
-const personaN = (n: number) => idCon("cccc", n);
-const incaricoN = (n: number) => idCon("dddd", n);
-const societaN = (n: number) => idCon("eeee", n);
 const FEBBRAIO = "2027-02-01";
 const MARZO = "2027-03-01";
 
@@ -57,67 +51,7 @@ async function operatore(idDiLavoro: string): Promise<Operatore> {
   return chi;
 }
 
-type Casa = {
-  canone?: number;
-  oneri?: number;
-  dal?: string;
-  attivaDal?: string;
-  parziali?: boolean;
-  dovePaga?: "agenzia" | "bonifico-ee";
-  firmata?: boolean;
-  // Di chi è l'affitto: l'inquilino numero n, o la società numero n.
-  inquilino?: number;
-  societa?: boolean;
-  agenzia?: string;
-  proprietario?: string;
-  daLavoro?: string;
-};
-async function creaCasa(n: number, c: Casa = {}) {
-  const agenzia = c.agenzia ?? ID_AGENZIA;
-  const proprietario = c.proprietario ?? ID_MARTA;
-  const da = c.daLavoro ?? ID_SARA;
-  const dal = c.dal ?? FEBBRAIO;
-  await righe(
-    `insert into casa (id, agenzia_id, via, civico, interno, comune, attiva_dal) values ($1, $2, 'Via del Pratello', $3, '2', 'Bologna', $4)`,
-    [casaN(n), agenzia, String(n), c.attivaDal ?? "2027-01-25"],
-  );
-  await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2020-01-01')", [casaN(n), proprietario, agenzia]);
-  await righe(
-    `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, salvato_il, salvato_da_lavoro_id)
-     values ($1, $2, $3, 1, 10, $4, true, $5, $6, '2020-01-01T09:00:00Z', $7)`,
-    [incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", proprietario, da],
-  );
-  if (c.firmata ?? true) {
-    await righe(
-      `insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
-       values ($1, $2, $3, $3, '2020-01-02', 'banco', $4)`,
-      [incaricoN(n), agenzia, proprietario, da],
-    );
-  }
-  await righe("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, $5, $6, 5)", [
-    locazioneN(n),
-    casaN(n),
-    agenzia,
-    dal,
-    c.canone ?? 85000,
-    c.oneri ?? 6000,
-  ]);
-  const chi = c.inquilino ?? n;
-  await righe("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti') on conflict do nothing", [personaN(chi), agenzia]);
-  if (c.societa) {
-    await righe(
-      `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ($1, $2, 'Studio Verdi S.a.s.', '07654325013', 'Via Irnerio', '5', 'Bologna')`,
-      [societaN(chi), agenzia],
-    );
-    await righe(
-      `insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ($1, $2, $3, '2021-01-01', 'visura-camerale', '2021-01-01')`,
-      [societaN(chi), personaN(chi), agenzia],
-    );
-    await righe("insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(n), societaN(chi), agenzia, dal]);
-  } else {
-    await righe("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(n), personaN(chi), agenzia, dal]);
-  }
-}
+const creaCasa = (n: number, c: Casa = {}) => creaCasaIn(prova.pool, n, c);
 
 // Il modulo come lo manda la pagina: i mesi con quanto mancava quando si è aperta, e l'importo scritto.
 type Modulo = { casa?: number; chi?: number; modulo?: string; mesi?: [string, number][]; importo?: string; da?: Operatore; adesso?: Date; db?: Database };
@@ -174,6 +108,7 @@ const nelDatabase = async (a: { id?: string; importo?: number; parti?: [string, 
       ]);
     }
     if (ricevuta) await c.query("insert into ricevuta (incasso_id) values ($1)", [id]);
+    if (ricevuta) await c.query(FILE_FINTI);
     await c.query("commit");
     return "accettata";
   } catch (e) {
@@ -248,11 +183,12 @@ describe("l'incasso (storia 1, passi 2 e 3)", () => {
       comune: "Bologna",
       inAgenzia: true,
       parziali: false,
+      dellaSocieta: false,
       contantiOggi: 0,
       incassiDiOggi: [],
       mesi: [
-        { mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 0, aperto: true },
-        { mese: MARZO, scadenza: "2027-03-05", dovuto: 91000, pagato: 0, aperto: false },
+        { mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 0, aperto: true, canone: 85000, oneri: 6000 },
+        { mese: MARZO, scadenza: "2027-03-05", dovuto: 91000, pagato: 0, aperto: false, canone: 85000, oneri: 6000 },
       ],
     });
     await registra({ modulo });
@@ -392,7 +328,8 @@ describe("nessun doppio pagamento", () => {
 });
 
 describe("i numeri delle ricevute", () => {
-  test("cento incassi insieme danno i numeri da 1 a 100, senza salti né doppioni", async () => {
+  // Dalla 5c ogni incasso fa anche i suoi due PDF: duecento, con le altre prove accanto, passano i 5 secondi di solito.
+  test("cento incassi insieme danno i numeri da 1 a 100, senza salti né doppioni", { timeout: 30_000 }, async () => {
     for (let n = 2; n <= 100; n += 1) await creaCasa(n);
     await notte(FEBBRAIO);
     const tutti = await Promise.all(Array.from({ length: 100 }, (_, n) => registra({ casa: n + 1, da: n % 2 ? sara : elena })));
@@ -513,7 +450,7 @@ describe("gli acconti", () => {
     await notte(FEBBRAIO);
     expect(await registra({ casa: 2, importo: "500" })).toEqual({ esito: "registrato" });
     expect(await conti(2)).toEqual({ "2027-02": "50000/91000" });
-    expect((await daPagare(2))?.mesi[0]).toEqual({ mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 50000, aperto: true });
+    expect((await daPagare(2))?.mesi[0]).toEqual({ mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 50000, aperto: true, canone: 85000, oneri: 6000 });
     expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000]], importo: "410,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 41000 } });
     // Un modulo nuovo, nello stesso giorno, sa dell'incasso di prima; il giorno dopo no.
     expect((await daPagare(2))?.incassiDiOggi).toEqual([{ importo: 50000, numero: 1, anno: 2027 }]);

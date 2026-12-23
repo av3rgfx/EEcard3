@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
-import { campoDiTesto, filaDelFoglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, filaDelFoglio, Numero, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
@@ -121,25 +121,6 @@ const scelta = "flex min-h-11 items-center gap-3 text-base";
 // Anche dentro un nome o una ragione sociale senza spazi (fine del pezzo 3, dati limite).
 const aCapo = (classi: string) => classi.replace("laterale:whitespace-nowrap", "wrap-anywhere");
 const pallino = "size-5 shrink-0 accent-rame";
-
-function Spunta() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-verde stroke-[2.2]">
-      <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function Numero({ n, fatta }: { n: number; fatta: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-secondario font-forte ${fatta ? "bg-verde-fondo text-verde" : "bg-accento-fondo text-accento"}`}
-    >
-      {fatta ? <Spunta /> : n}
-    </span>
-  );
-}
 
 // Per la forma scelta dalla persona; senza, un testo senza genere (scelta Q).
 const ADESIONE_PER_FORMA = { femminile: "Adesione da proprietaria", maschile: "Adesione da proprietario", nessuna: "Adesione già firmata" };

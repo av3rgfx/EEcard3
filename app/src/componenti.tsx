@@ -63,6 +63,43 @@ export const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-
 // Se non ci stanno affiancati (tre pulsanti, testo grande) vanno a capo invece di uscire dal foglio.
 export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row laterale:flex-wrap";
 
+// L'importo grande non va mai a capo e non si taglia: se non ci sta si rimpicciolisce, fino a 30 px (DESIGN.md, «Dati
+// limite»). Accanto, se c'è posto, come è stato pagato.
+export function Importo({ testo, children }: { testo: string; children?: ReactNode }) {
+  return (
+    <p className="@container flex flex-wrap items-baseline gap-x-3">
+      <span
+        className="text-importo leading-tight whitespace-nowrap tabular-nums"
+        style={{ fontSize: `clamp(30px, ${String(Math.floor(180 / testo.length))}cqi, var(--text-importo))` }}
+      >
+        {testo}
+      </span>
+      {children}
+    </p>
+  );
+}
+
+function Spunta() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-verde stroke-[2.2]">
+      <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Il numero di un passo, o la spunta quando è fatto («Da chiudere» al banco, i passi sul foglio della ricevuta). Chi non lo
+// vede lo sente dall'elenco numerato.
+export function Numero({ n, fatta }: { n: number; fatta: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-secondario font-forte ${fatta ? "bg-verde-fondo text-verde" : "bg-accento-fondo text-accento"}`}
+    >
+      {fatta ? <Spunta /> : n}
+    </span>
+  );
+}
+
 // Un foglio: dal basso sul telefono, al centro sul computer (DESIGN.md, «Chiama»). Si apre con la pagina; «Annulla» ed
 // Esc chiamano «chiudi», che riporta la pagina senza il foglio.
 const ChiudiIlFoglio = createContext<() => void>(() => undefined);
