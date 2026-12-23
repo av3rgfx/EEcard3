@@ -742,7 +742,8 @@ function DatiDellIncarico({
           dove: d.dovePaga ?? "",
           indicata: d.indicata ? `${d.indicata.tipo}:${d.indicata.id}` : "",
           numero: siONo(d.numeroVisibile),
-          preferenza: stato.preferenza ?? "",
+          // Con ƎE si ritira in agenzia: si parte da lì (PRODUCT.md §12, 23/12/2026).
+          preferenza: stato.preferenza ?? "agenzia",
         };
   const errori = risposta?.esito === "errori" ? risposta.errori : {};
   const erroreDi = (campo: keyof ModuloDellIncarico) => (errori[campo] ? ERRORI_DEI_DATI[campo] : null);

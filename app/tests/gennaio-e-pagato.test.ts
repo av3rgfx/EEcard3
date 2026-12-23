@@ -140,12 +140,10 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
     expect((await apre(PAOLO)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio. Li ritira Marta Ferri."]);
   });
 
-  test("se la casa non dice come vuole i soldi, non si inventa: li ha ƎE, entro quando, e a chi dirlo", async () => {
+  test("se al banco non hanno segnato come vuole i soldi, con ƎE si ritirano in agenzia", async () => {
     await preferisce(ID_TIGLI, null);
-    expect((await apre(MARTA)).dati.casa?.soldi).toEqual([
-      "1.275,00 €, meno il compenso di ƎE: li ha ƎE, che te li consegna entro il 22 gennaio. Se li vuoi in agenzia o con bonifico, dillo a ƎE.",
-    ]);
-    expect((await apre(PAOLO)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: li ha ƎE, che li consegna a Marta Ferri entro il 22 gennaio."]);
+    expect((await apre(MARTA)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio."]);
+    expect((await apre(PAOLO)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio. Li ritira Marta Ferri."]);
   });
 
   test("chi abita la casa non legge né la preferenza né il compenso né il giorno della consegna", async () => {
@@ -394,7 +392,7 @@ describe("la casa di una società", () => {
     expect(await laCasa(MARTA, casaN(4))).toMatchObject({
       perLa: "Glicini Immobiliare S.r.l.",
       titolo: "Aprile: Studio Verdi S.a.s. ha pagato il 6 aprile, in agenzia",
-      soldi: ["910,00 €, meno il compenso di ƎE: li ha ƎE, che li consegna a Glicini Immobiliare S.r.l. entro il 16 aprile. Se li vuoi in agenzia o con bonifico, dillo a ƎE."],
+      soldi: ["910,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 6 aprile."],
     });
     await preferisce(casaN(4), "bonifico");
     expect((await laCasa(MARTA, casaN(4)))?.soldi).toEqual(["910,00 €, meno il compenso di ƎE: arriverà a Glicini Immobiliare S.r.l. con bonifico entro il 16 aprile."]);

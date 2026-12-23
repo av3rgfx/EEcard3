@@ -154,7 +154,8 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill("10");
     await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
     await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
-    await dati.getByRole("group", { name: "Come preferisce ricevere il canone" }).getByLabel("In agenzia", { exact: true }).check();
+    // Con ƎE si parte da «In agenzia» (PRODUCT.md §12, 23/12/2026).
+    await expect(dati.getByRole("group", { name: "Come preferisce ricevere il canone" }).getByLabel("In agenzia", { exact: true })).toBeChecked();
     await dati.getByRole("button", { name: "Salva i dati" }).click();
     await expect(sara.getByText(`Dati dell'incarico per ${LA_CASA} salvati.`)).toBeVisible();
     const stampaSpenta = daChiudere.getByRole("button", { name: "Stampa l'incarico" });

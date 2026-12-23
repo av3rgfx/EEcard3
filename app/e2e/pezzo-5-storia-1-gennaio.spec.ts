@@ -78,8 +78,7 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     // Se il mese prossimo non è gennaio, l'anno ha già le ricevute dei mesi prima: i numeri ripartono da qui.
     await database((db) => db.query("delete from serie_delle_ricevute where anno = $1", [ANNO]));
     await ultimaRicevuta(ANNO, 500);
-    // Marta ritira il canone in agenzia: lo chiederà una pagina del pezzo 6. Il benvenuto l'hanno già visto tutti.
-    await database((db) => db.query("update casa set consegna_preferita = 'agenzia' where id = $1", [ID_TIGLI]));
+    // Il benvenuto l'hanno già visto tutti.
     benvenuti = await database(async (db) =>
       (await db.query<{ email: string }>("select email from account where email = any($1) and benvenuto_visto_il is null", [EMAIL])).rows.map((x) => x.email),
     );
@@ -96,7 +95,6 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     rmSync(CARTELLA, { recursive: true, force: true });
     await benvenutoVisto(benvenuti, false);
     await database(async (db) => {
-      await db.query("update casa set consegna_preferita = null where id = $1", [ID_TIGLI]);
       await db.query("delete from stato_visto where casa_id = $1 and mese >= $2", [ID_TIGLI, PRIMO]);
       await togliGliIncassi(db, LOCAZIONE);
       await db.query("begin");

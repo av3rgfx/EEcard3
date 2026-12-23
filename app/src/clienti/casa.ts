@@ -148,20 +148,19 @@ function pagamentiDi(casa: CasaDelCliente, stato: Stato): PagamentoInPagina[] {
 }
 
 // Dove sono i soldi di un pagamento, per chi possiede (PRODUCT.md §10.3): il canone è pagato, e questo è distinto. A chi
-// abita la casa il guardiano non dà la consegna, e qui non c'è niente da dire. La preferenza è della casa; senza, si dice
-// solo ciò che è certo e a chi dirla (domanda all'utente del 23/12/2026). La cifra del compenso e «Ricevuto» arrivano con
-// il pezzo 6.
+// abita la casa il guardiano non dà la consegna, e qui non c'è niente da dire. Con ƎE si ritirano in agenzia, anche se al
+// banco non l'hanno segnato (scelta dell'utente, 23/12/2026; per un'altra agenzia il testo è un altro, PRODUCT.md §12). La
+// cifra del compenso e «Ricevuto» arrivano con il pezzo 6.
 function soldiDi(casa: CasaDelCliente, p: PagamentoDelMese): string | null {
   if (!casa.consegna || !casa.aChi) return null;
   const { termine, trattenuto, preferita } = casa.consegna;
   const { lui, nome } = casa.aChi;
-  const te = lui && casa.perLa === null;
-  const entro = `entro ${ilGiornoDelMese(giorniDopo(p.giorno, termine))}`;
   const quanto = `${euro(p.importo)}${trattenuto ? ", meno il compenso di ƎE" : " interi"}`;
-  if (preferita === "agenzia") return `${quanto}: da ritirare in agenzia ${articolato("dal", nudo(p.giorno))}.${lui ? "" : ` ${conIlPunto(`Li ritira ${nome}`)}`}`;
-  if (preferita === "bonifico") return `${quanto}: ${te ? "ti arriverà" : `arriverà a ${nome}`} con bonifico ${entro}.`;
-  const chiedi = lui ? " Se li vuoi in agenzia o con bonifico, dillo a ƎE." : "";
-  return `${quanto}: li ha ƎE, che ${te ? "te li consegna" : `li consegna a ${nome}`} ${entro}.${chiedi}`;
+  if (preferita === "bonifico") {
+    const arriva = lui && casa.perLa === null ? "ti arriverà" : `arriverà a ${nome}`;
+    return `${quanto}: ${arriva} con bonifico entro ${ilGiornoDelMese(giorniDopo(p.giorno, termine))}.`;
+  }
+  return `${quanto}: da ritirare in agenzia ${articolato("dal", nudo(p.giorno))}.${lui ? "" : ` ${conIlPunto(`Li ritira ${nome}`)}`}`;
 }
 const giorniDopo = (giorno: string, giorni: number) => new Date(aMezzogiorno(giorno).getTime() + giorni * 86_400_000).toISOString().slice(0, 10);
 

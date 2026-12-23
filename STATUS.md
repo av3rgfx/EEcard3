@@ -3,10 +3,9 @@
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
 Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita; la proposta aspetta l'utente. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 
-**Domanda aperta per l'utente: che cosa legge Marta se non sappiamo come vuole ricevere i soldi?** La risposta «in agenzia» o «con bonifico» si sceglie al banco con i dati dell'incarico, ma è facoltativa. Dopo la prima firma non si cambia più fino al pezzo 6.
-- **A, consigliata e già nel codice:** «1.275,00 €, meno il compenso di ƎE: li ha ƎE, che te li consegna entro il 22 gennaio. Se li vuoi in agenzia o con bonifico, dillo a ƎE.»
-- **B:** «… da ritirare in agenzia dal 12 gennaio», come se avesse scelto l'agenzia.
-- **C:** come la A, senza l'ultima frase.
+*Deciso dall'utente il 23/12/2026:* **con ƎE il canone si ritira in agenzia, anche se nessuno l'ha segnato** (PRODUCT.md §10.3 e §12). Marta legge «da ritirare in agenzia dal 12 gennaio», e al banco «In agenzia» è già scelto.
+
+**Domanda aperta per l'utente: «Con bonifico» resta fra le scelte al banco?** Oggi resta, com'è deciso dall'11/12/2026.
 
 *Ambiente:* [#156](https://github.com/av3rgfx/EEcard3/pull/156) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 
@@ -28,7 +27,7 @@ Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzi
 - **velocità:** 40 misure su 40 verdi, tre giri; nessun limite alzato e nessuna richiesta in più. La coda, misurata con 80 incassi di oggi, sta fra 16 e 23 ms su 30. Due voci nuove per i due indirizzi nuovi.
 
 *Da sapere:*
-- **nella storia 1 la prova cambia tre cose** rispetto al testo approvato: il passo 1 gira alle 10:40 invece che alle 8:30, il numero è 501 invece di 1, e la preferenza «in agenzia» la scrive la prova. Per il passo 7 l'ora del fatto nel quaderno si porta al 12 gennaio;
+- **nella storia 1 la prova cambia due cose** rispetto al testo approvato: il passo 1 gira alle 10:40 invece che alle 8:30, e il numero è 501 invece di 1. Per il passo 7 l'ora del fatto nel quaderno si porta al 12 gennaio;
 - **chi compra una casa** legge anche le ricevute di prima dell'acquisto (scelta J del ticket);
 - **«Invia» con un telefono vero** non è provato: nella prova il «Condividi» è finto. Non provati anche lettori di schermo e persone;
 - «Scarica le ricevute» dell'anno, previsto in DESIGN.md, non c'è ancora e non ha un pezzo.
@@ -39,7 +38,7 @@ Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzi
 - **i limiti di velocità** (`app/prova/tetti-velocita.json`): due voci nuove, le altre uguali;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13. Nessuna migrazione, e i controlli su GitHub non cambiano.
 
-*Prossimo passo:* unire la proposta, rispondere alla domanda su Marta, poi la **sessione 5e «La ricevuta di carta»** (messaggio in START_HERE.md).
+*Prossimo passo:* unire la proposta, poi la **sessione 5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5c)
 Fatta la sessione **5c «La ricevuta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5c». **A che pezzo siamo:** pezzo 5, terza di sei sessioni, costruita e unita. La prossima è la **5d «Gennaio è pagato»** (messaggio in START_HERE.md).
