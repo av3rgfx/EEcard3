@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
-Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita; la proposta aspetta l'utente. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
+Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita e unita. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 
 *Deciso dall'utente il 23/12/2026:* **con ƎE il canone si ritira in agenzia, anche se nessuno l'ha segnato** (PRODUCT.md §10.3 e §12). Marta legge «da ritirare in agenzia dal 12 gennaio», e al banco «In agenzia» è già scelto; «Con bonifico» resta per chi lo chiede. Nessuna domanda aperta.
 
@@ -17,7 +17,7 @@ Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzi
 
 *Controlli eseguiti* (sessione cloud, solo dati inventati):
 - tipi e regole di scrittura verdi; **1.188 prove** su PostgreSQL 17; costruzione; veraPDF come nella 5c;
-- **108 prove nel browser**, con axe, a 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%: il giro intero (107), poi rifatte la storia 1 e parte delle ricevute difficili dopo le ultime correzioni, con una prova nuova. La storia 1 ora è completa;
+- **108 prove nel browser**, con axe, a 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%: il giro intero (107), poi rifatte la storia 1 e parte delle ricevute difficili dopo le ultime correzioni, con una prova nuova. Dopo la decisione qui sopra, rifatte tutte le 1.188 e le 18 storie nel browser che tocca. La storia 1 ora è completa;
 - le prove chieste scritte prima e viste rosse; poi 15 regole rotte apposta, una alla volta: dove una prova non se ne accorgeva è stata rinforzata, e alla fine le prendono tutte;
 - **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
 - **revisione OCR** delegata: 36 file rivedibili su 36 rivisti; i 9 esclusi sono prove. Nessun difetto critico o alto. *Rinforzato con una prova vista rossa:* passando a un altro mese, «Invia» non può mandare la ricevuta di prima, anche se quella nuova non è ancora arrivata;
@@ -30,13 +30,13 @@ Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzi
 - **«Invia» con un telefono vero** non è provato: nella prova il «Condividi» è finto. Non provati anche lettori di schermo e persone;
 - «Scarica le ricevute» dell'anno, previsto in DESIGN.md, non c'è ancora e non ha un pezzo.
 
-*Proposta:* [#157](https://github.com/av3rgfx/EEcard3/pull/157). **Tocca il guardiano: la unisce l'utente.** Che cosa guardare:
+*Proposta:* [#157](https://github.com/av3rgfx/EEcard3/pull/157), senza unione automatica, perché tocca il guardiano. **Unita il 23/12/2026** dall'agente su richiesta dell'utente, con i controlli verdi. Che cosa cambia:
 - **chi può aprire una ricevuta** (`app/src/guardiano/tabella.ts`, in fondo): chi abita, solo dal suo mese; una ricevuta con più mesi si apre se sono tutti suoi, o se l'ha pagata lui;
 - **le righe nuove della prova delle sette persone** (`app/tests/pagine-sette-persone.test.ts`): chi apre la pagina e il file, e chi no;
 - **i limiti di velocità** (`app/prova/tetti-velocita.json`): due voci nuove, le altre uguali;
 - **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13. Nessuna migrazione, e i controlli su GitHub non cambiano.
 
-*Prossimo passo:* unire la proposta, poi la **sessione 5e «La ricevuta di carta»** (messaggio in START_HERE.md).
+*Prossimo passo:* la **sessione 5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5c)
 Fatta la sessione **5c «La ricevuta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5c». **A che pezzo siamo:** pezzo 5, terza di sei sessioni, costruita e unita. La prossima è la **5d «Gennaio è pagato»** (messaggio in START_HERE.md).

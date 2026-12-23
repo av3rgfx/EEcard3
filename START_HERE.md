@@ -160,10 +160,9 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5e «La ricevuta di carta»
 
-**Prossima sessione.** Il 23/12/2026 è fatta la **5d «Gennaio è pagato»**: i clienti leggono il mese pagato e trovano la ricevuta, Sara ha gli incassi di oggi (STATUS.md, primo punto di ripresa). La sua proposta, [#157](https://github.com/av3rgfx/EEcard3/pull/157), tocca il guardiano e **la unisce l'utente**. Poi resta la **5f:** la fine del pezzo.
+**Prossima sessione.** Il 23/12/2026 è fatta la **5d «Gennaio è pagato»**: i clienti leggono il mese pagato e trovano la ricevuta, Sara ha gli incassi di oggi (STATUS.md, primo punto di ripresa). La sua proposta, [#157](https://github.com/av3rgfx/EEcard3/pull/157), è **unita il 23/12/2026** su richiesta dell'utente. Dopo la 5e resta la **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della 5d;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* **com'è la ricevuta di carta di oggi, come la numerano e chi la firma** (serve proprio alla 5e: se il numero riparte ogni anno o a ogni blocchetto, e se ha una lettera); chi paga la marca da 2 €; se accettano acconti; **ragione sociale, partita IVA e sede di ƎE**, che sul foglio sono ancora «da inserire». *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il parere legale sul testo della ricevuta;
