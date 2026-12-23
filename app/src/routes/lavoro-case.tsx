@@ -35,13 +35,13 @@ export async function action({ request }: Route.ActionArgs) {
     const valore = modulo.get(nome);
     return typeof valore === "string" ? valore : "";
   };
-  const scritto = { via: campo("via"), civico: campo("civico"), interno: campo("interno"), comune: campo("comune") };
+  const scritto = { via: campo("via"), civico: campo("civico"), interno: campo("interno"), comune: campo("comune"), cap: campo("cap") };
   const esito = await creaCasa(accesso.db, chi, scritto);
   if (esito.esito === "creata") return redirect(`/lavoro/case/${esito.id}?fatto=creata`);
   return data({ esito, scritto }, { status: esito.esito === "manca" ? 400 : 200 });
 }
 
-const COSA_MANCA = { via: "Scrivi la via per continuare.", civico: "Scrivi il numero civico per continuare.", comune: "Scrivi il comune per continuare." };
+const COSA_MANCA = { via: "Scrivi la via per continuare.", civico: "Scrivi il numero civico per continuare.", comune: "Scrivi il comune per continuare.", cap: "Il CAP ha cinque cifre, per esempio 40122. Se non lo sai, lascialo vuoto." };
 
 export default function Case() {
   const { operatore, foglio } = useLoaderData<typeof loader>();
@@ -60,7 +60,7 @@ export default function Case() {
   }, [foglio]);
   const manca = risposta?.esito.esito === "manca" ? risposta.esito.campo : null;
   const gia = risposta?.esito.esito === "gia-in-connetto" ? risposta.esito : null;
-  const valore = (nome: "via" | "civico" | "interno" | "comune") => risposta?.scritto[nome] ?? "";
+  const valore = (nome: "via" | "civico" | "interno" | "comune" | "cap") => risposta?.scritto[nome] ?? "";
 
   return (
     <Telaio operatore={operatore} scheda="case">
@@ -123,21 +123,39 @@ export default function Case() {
                 <input id="interno" name="interno" defaultValue={valore("interno")} autoComplete="off" maxLength={20} className={campoDiTesto} />
               </div>
             </div>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="comune" className="text-base font-forte">
-                Comune
-              </label>
-              <input
-                id="comune"
-                name="comune"
-                defaultValue={valore("comune")}
-                autoComplete="off"
-                maxLength={60}
-                placeholder="Bologna"
-                aria-invalid={manca === "comune" || undefined}
-                aria-describedby={manca === "comune" ? "nuova-casa-errore" : undefined}
-                className={campoDiTesto}
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-2">
+                <label htmlFor="comune" className="text-base font-forte">
+                  Comune
+                </label>
+                <input
+                  id="comune"
+                  name="comune"
+                  defaultValue={valore("comune")}
+                  autoComplete="off"
+                  maxLength={60}
+                  placeholder="Bologna"
+                  aria-invalid={manca === "comune" || undefined}
+                  aria-describedby={manca === "comune" ? "nuova-casa-errore" : undefined}
+                  className={campoDiTesto}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="cap" className="text-base font-forte">
+                  CAP <span className="font-testo text-testo-secondario">(se lo sai)</span>
+                </label>
+                <input
+                  id="cap"
+                  name="cap"
+                  defaultValue={valore("cap")}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={10}
+                  aria-invalid={manca === "cap" || undefined}
+                  aria-describedby={manca === "cap" ? "nuova-casa-errore" : undefined}
+                  className={campoDiTesto}
+                />
+              </div>
             </div>
             {manca && <Riquadro id="nuova-casa-errore" testo={COSA_MANCA[manca]} />}
             {gia && (

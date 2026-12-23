@@ -1,5 +1,47 @@
 # Stato del progetto
 
+## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5c)
+Fatta la sessione **5c «La ricevuta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5c». **A che pezzo siamo:** pezzo 5, terza di sei sessioni, costruita e unita. La prossima è la **5d «Gennaio è pagato»** (messaggio in START_HERE.md).
+
+*Ambiente:* [#155](https://github.com/av3rgfx/EEcard3/pull/155) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte, e ora prende anche Typst. **Dependabot:** prima del 28/12, il controllo non era dovuto. L'utente ha aperto `software.verapdf.org` nella rete dell'ambiente «EECard3», per veraPDF.
+
+*Che cosa c'è di nuovo:*
+- **«Registra e prepara la ricevuta»:** insieme all'incasso nascono il foglio da stampare e il PDF da scaricare, salvati una volta. Nessuno li cambia, qualunque cosa cambi dopo.
+- **Se la ricevuta non si prepara, l'incasso non c'è:** il numero resta libero, Sara lo legge e riprova con lo stesso modulo.
+- **L'anteprima del foglio** accanto al modulo, sugli schermi larghi; dopo, il foglio salvato e **i passi sul foglio**: stampa, firma, marca da bollo (solo sopra 77,47 €), consegna.
+- **La ricevuta** scrive più mesi, acconti con dovuto, pagato e residuo, due proprietari, nomi lunghi, e la **casa di una società**: «in nome e per conto di» e «Questa ricevuta non è una fattura».
+- **Mancano ancora, segnati in giallo «da inserire»:** ragione sociale, partita IVA e sede di ƎE, e il testo legale. Nessuno è inventato.
+- **Il CAP** è un dato facoltativo quando si crea la casa.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **1.124 prove** su PostgreSQL 17; costruzione;
+- **100 prove nel browser**, con axe: nuove la storia 1, passi 2 e 3, con Typst che si ferma a comando, e le ricevute difficili (casa di una società, nomi lunghissimi, tre mesi, acconto); 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%. Giro intero, poi rifatte quelle del pezzo 5 dopo le ultime correzioni;
+- le prove chieste scritte prima e viste rosse;
+- **veraPDF** 1.30.4: sette ricevute di prova, foglio e PDF, superano **PDF/A-2a e PDF/UA-1**; due sbagliate apposta sono bocciate. Il controllo è stato visto diventare rosso;
+- **256 MB:** 30 incassi insieme, tre volte, mentre 30 clienti aprono le pagine, al massimo 135 MB e nessun salto nei numeri. Con mezza CPU gli incassi riescono tutti e 6 anteprime su 90 non fanno in tempo. In un contenitore simile, non su Scalingo;
+- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa. Corretto con una prova un difetto alto: se il sistema rifiutava di aprire Typst, l'app poteva spegnersi;
+- **revisione OCR** delegata: 32 file rivedibili, tutti rivisti tranne uno (la fotografia dei dati di drizzle-kit, che confronta già un controllo). **Un difetto alto, corretto con una prova:** con Typst fermo e il banco pieno si fermavano anche le pagine dei clienti;
+- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A) e del foglio stampato: corretti il fuoco perso sull'avviso «già pagato», l'importo grande che usciva di lato con il testo al 200%, l'anteprima troppo stretta a 1120 px e la spunta che mancava nel PDF;
+- **velocità:** **36 pagine su 36 verdi**; nessun limite alzato e nessuna richiesta in più; tre voci nuove per gli indirizzi nuovi.
+
+*Da sapere:*
+- **fino alla 5d i clienti leggono ancora «da pagare»** e non trovano la ricevuta: niente è pubblicato, quindi nessun cliente lo vede;
+- **una ricevuta si riapre** solo dalla pagina del suo incasso; dagli incassi di oggi e dalla pagina della persona arriva con la 5d;
+- **una casa che c'è già** non ha ancora un posto dove aggiungere il CAP: la ricevuta scrive l'indirizzo senza;
+- **un incasso sbagliato non si annulla** fino al pezzo 8, come deciso;
+- **la coda** resta la pagina più vicina al suo limite: la 5d, che le aggiunge gli incassi di oggi, la misura per prima;
+- su Scalingo il comando definitivo che prende Typst non è ancora girato (nella 1.6 si è provato lo scarico);
+- non provato: stampanti vere, telefoni veri, lettori di schermo, persone.
+
+*Proposta:* [#156](https://github.com/av3rgfx/EEcard3/pull/156), senza unione automatica. **Unita il 23/12/2026** dall'agente su richiesta dell'utente, con i controlli verdi (veraPDF su GitHub: 11 secondi). Che cosa cambia:
+- **i controlli** (`.github/workflows/controlli.yml`): un passo in più, «Ricevute controllate da veraPDF»; nessuno tolto. Nella storia 2 nel browser è tolta la verifica che «stampa» e «PDF» non compaiano: ora ci sono;
+- **i programmi scaricati** (`app/comandi/typst.ts`, `app/prova/controlla-pdf.ts`): si usano solo con l'impronta scritta lì;
+- **la migrazione `0025`** (`app/drizzle/0025_ricevuta.sql`): una tabella nuova e quattro dati facoltativi; un incasso senza i suoi due file non si conferma;
+- **i limiti di velocità** (`app/prova/tetti-velocita.json`): tre voci nuove, le altre uguali;
+- **il foglio della ricevuta** e i testi nuovi (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+*Prossimo passo:* la **sessione 5d «Gennaio è pagato»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5b)
 Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b». **A che pezzo siamo:** pezzo 5, seconda di sei sessioni, costruita e unita. La prossima è la **5c «La ricevuta»** (messaggio in START_HERE.md).
 
@@ -21,7 +63,7 @@ Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia�
 - **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
 - **revisione OCR** delegata: 27 file rivedibili, 26 rivisti e uno saltato (la fotografia dei dati di drizzle-kit, che confronta già un controllo); **nessun difetto critico o alto**. Aggiunto con una prova un pezzo che mancava, l'avviso «stessa casa, stesso giorno, stessa cifra»;
 - **revisione delle schermate** (`ui-ux-breccia`, procedure B e A) a 360, 390, 768 e 1440 px, in chiaro e in scuro e con il testo al 200%: corretti il numero della ricevuta che andava a capo a metà, i pulsanti di larghezze diverse e il testo tagliato nei pulsanti ingranditi, con un controllo nuovo nelle prove;
-- **velocità:** **35 pagine su 35 verdi** in quattro giri; nessuna richiesta in più e nessun limite alzato. La pagina nuova ha la sua voce (17–21 ms su 39); la pagina della persona misura 22–23 ms su 33, la coda 25–27 su 30. Il controllo ha fermato un difetto vero prima del commit: la carta nuova portava la pagina della persona a 2,7 secondi
+- **velocità:** **33 pagine su 33 verdi** in quattro giri; nessuna richiesta in più e nessun limite alzato. La pagina nuova ha la sua voce (17–21 ms su 39); la pagina della persona misura 22–23 ms su 33, la coda 25–27 su 30. Il controllo ha fermato un difetto vero prima del commit: la carta nuova portava la pagina della persona a 2,7 secondi
 
 *Da sapere:*
 - **fino alla 5d i clienti leggono ancora «da pagare»** anche dopo l'incasso, e fino alla 5c non c'è il foglio da stampare: niente è pubblicato, quindi nessun cliente lo vede;

@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import { MOTIVI_DEL_FERMO } from "../accesso/motivi.ts";
+import { FILE_DELLA_RICEVUTA } from "../lavoro/ricevuta.ts";
 import {
   type AnyPgColumn,
   bigint,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -21,6 +23,9 @@ import {
 // Le fondamenta hanno solo le radici e i rapporti con le date («Dati e permessi»): ogni pezzo aggiunge le sue tabelle.
 // Regola: ogni chiave esterna ha il suo indice, e il controllo diventa rosso se manca (docs/rules/BACKEND.md).
 const indice = (tabella: string, colonna: AnyPgColumn) => index(`${tabella}_${colonna.name}_indice`).on(colonna);
+
+// Un file dentro il database (ARCHITECTURE.md, «Decisioni confermate», «File»).
+const file = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const creatoIl = (nome: string) => timestamp(nome, { withTimezone: true }).notNull().defaultNow();
@@ -49,8 +54,13 @@ export const agenzia = pgTable("agenzia", {
   // giorno le pagine della casa li dicono dove dicono «chiama ƎE» e «Dove pagare».
   telefono: text("telefono"),
   orari: text("orari"),
+  // In testa alla ricevuta (sessione 5c, scelta I del pezzo 5): vuoti finché ƎE non li dà, e il foglio li segna «da
+  // inserire». Una ricevuta già fatta tiene quelli del suo giorno.
+  ragioneSociale: text("ragione_sociale"),
+  partitaIva: text("partita_iva"),
+  sede: text("sede"),
   creataIl: creatoIl("creata_il"),
-});
+}, (t) => [check("agenzia_partita_iva_valida", sql`${t.partitaIva} is null or partita_iva_valida(${t.partitaIva})`)]);
 
 export const casa = pgTable(
   "casa",
@@ -63,6 +73,8 @@ export const casa = pgTable(
   civico: text("civico").notNull(),
   interno: text("interno"),
   comune: text("comune").notNull(),
+  // Facoltativo (sessione 5c, scelta I del pezzo 5): lo scrive la ricevuta. Non conta per riconoscere la stessa casa.
+  cap: text("cap"),
   // L'indirizzo come lo confronta Connetto per non avere due volte la stessa casa (proposta 3 del pezzo 2): senza
   // maiuscole, accenti, segni, «int.» e spazi in più; la via resta intera (funzione chiave_dell_indirizzo, migrazione 0011).
   chiaveDellIndirizzo: text("chiave_dell_indirizzo")
@@ -85,6 +97,7 @@ export const casa = pgTable(
     uniqueIndex("casa_indirizzo_unico").on(t.agenziaId, t.chiaveDellIndirizzo),
     // Le «Attivazioni da completare» della coda: poche, lette per agenzia.
     index("casa_da_attivare_indice").on(t.agenziaId, t.creataIl).where(sql`${t.attivaDal} is null`),
+    check("casa_cap", sql`${t.cap} ~ '^[0-9]{5}$'`),
     check("casa_consegna_preferita", sql`${t.consegnaPreferita} in ('agenzia', 'bonifico')`),
   ],
 );
@@ -821,8 +834,8 @@ export const serieDelleRicevute = pgTable(
 );
 
 // La ricevuta numerata di un incasso, «n. 1/2027». Agenzia, anno e numero li scrive il database (trigger ricevuta_numerata),
-// chiunque la inserisca. Nella sessione 5c il foglio e il PDF stanno in una tabella loro, con il rimando a questa riga e
-// nella stessa transazione. Non cambia e non si cancella.
+// chiunque la inserisca. Il foglio e il PDF stanno in fileDellaRicevuta, nella stessa transazione. Non cambia e non si
+// cancella.
 export const ricevuta = pgTable(
   "ricevuta",
   {
@@ -840,6 +853,29 @@ export const ricevuta = pgTable(
     uniqueIndex("ricevuta_una_per_incasso").on(t.incassoId),
     uniqueIndex("ricevuta_numero_unico").on(t.agenziaId, t.anno, t.numero),
     check("ricevuta_numero", sql`${t.numero} >= 1`),
+  ],
+);
+
+// I due file di una ricevuta (pezzo 5, sessione 5c; ARCHITECTURE.md, «Esiti della sessione 5c»): il foglio da stampare e il
+// PDF da scaricare, fatti una volta sola nella transazione dell'incasso, che senza non si conferma (trigger
+// incasso_completo, migrazione 0025). Non cambiano e non si cancellano, qualunque cosa cambi dopo; l'impronta SHA-256 la
+// calcola il database da ciò che ha salvato.
+export const fileDellaRicevuta = pgTable(
+  "file_della_ricevuta",
+  {
+    id: id(),
+    ricevutaId: uuid("ricevuta_id")
+      .notNull()
+      .references(() => ricevuta.id),
+    tipo: text("tipo", { enum: FILE_DELLA_RICEVUTA }).notNull(),
+    contenuto: file("contenuto").notNull(),
+    impronta: text("impronta")
+      .notNull()
+      .generatedAlwaysAs(sql`encode(sha256(contenuto), 'hex')`),
+  },
+  (t) => [
+    uniqueIndex("file_della_ricevuta_uno_per_tipo").on(t.ricevutaId, t.tipo),
+    check("file_della_ricevuta_tipo", sql`${t.tipo} in ('foglio', 'pdf')`),
   ],
 );
 

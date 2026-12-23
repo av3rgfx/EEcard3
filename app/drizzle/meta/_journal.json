@@ -176,6 +176,13 @@
       "when": 1797974110121,
       "tag": "0024_incasso",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798021435230,
+      "tag": "0025_ricevuta",
+      "breakpoints": true
     }
   ]
 }

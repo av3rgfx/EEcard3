@@ -143,11 +143,11 @@ export async function saraEntra(pagina: Page, contesto: BrowserContext, chi = SA
       await db.query(`delete from ${tabella} where account_id in (select id from account where email = $1)`, [chi]);
     }
   });
-  const uscita = execFileSync(
-    process.execPath,
-    ["--disable-warning=ExperimentalWarning", COMANDO, "--prova", "invito", chi],
-    { encoding: "utf8" },
-  );
+  // Senza «--prova», che scrive sempre in eecard_prova: vale il database della storia (le ricevute difficili hanno il loro).
+  const uscita = execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", COMANDO, "invito", chi], {
+    encoding: "utf8",
+    env: { ...process.env, ...AMBIENTE_DELLA_PROVA },
+  });
   const invito = /: ([A-Z0-9]{4}-[A-Z0-9]{4})$/m.exec(uscita)?.[1];
   if (!invito) throw new Error(`il comando non ha dato un invito: ${uscita}`);
   const cdp = await contesto.newCDPSession(pagina);
@@ -201,9 +201,9 @@ export async function togliGliIncarichi(db: pg.Client, case_: string) {
   await db.query("commit");
 }
 
-// Gli incassi di una locazione (sessione 5b), con parti, ricevute e fatti: non cambiano e non si cancellano; solo qui, nel
-// database di prova e in una transazione, i blocchi si sospendono.
-const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta"];
+// Gli incassi di una locazione (sessione 5b), con parti, ricevute, file (5c) e fatti: non cambiano e non si cancellano; solo
+// qui, nel database di prova e in una transazione, i blocchi si sospendono.
+const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
 
 export async function togliGliIncassi(db: pg.Client, locazione: string) {
   const suoi = "select id from incasso where locazione_id = $1";
@@ -211,6 +211,7 @@ export async function togliGliIncassi(db: pg.Client, locazione: string) {
   for (const tabella of DEGLI_INCASSI) await db.query(`alter table ${tabella} disable trigger ${tabella}_conservata`);
   await db.query("alter table fatto disable trigger quaderno_fisso");
   await db.query(`delete from fatto where incasso_id in (${suoi})`, [locazione]);
+  await db.query(`delete from file_della_ricevuta where ricevuta_id in (select id from ricevuta where incasso_id in (${suoi}))`, [locazione]);
   await db.query(`delete from ricevuta where incasso_id in (${suoi})`, [locazione]);
   await db.query(`delete from parte_dell_incasso where incasso_id in (${suoi})`, [locazione]);
   await db.query("delete from incasso where locazione_id = $1", [locazione]);

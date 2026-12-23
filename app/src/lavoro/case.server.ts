@@ -23,11 +23,12 @@ export const riga = (testo: string, quanto: number) => senzaControlli(testo).nor
 
 // --- Nuova casa: il primo passo chiede solo l'indirizzo. La stessa casa, scritta in un altro modo, è «già in Connetto»:
 // lo decide il database con la chiave dell'indirizzo (indice casa_indirizzo_unico), anche con due richieste insieme.
-export type IndirizzoScritto = { via: string; civico: string; interno: string; comune: string };
+// Il CAP è facoltativo (sessione 5c): lo scrive la ricevuta.
+export type IndirizzoScritto = { via: string; civico: string; interno: string; comune: string; cap?: string };
 export type EsitoNuovaCasa =
   | { esito: "creata"; id: string }
   | { esito: "gia-in-connetto"; id: string; indirizzo: string }
-  | { esito: "manca"; campo: "via" | "civico" | "comune" };
+  | { esito: "manca"; campo: "via" | "civico" | "comune" | "cap" };
 
 export async function creaCasa(db: Database, operatore: Operatore, scritto: IndirizzoScritto): Promise<EsitoNuovaCasa> {
   const via = riga(scritto.via, 100);
@@ -38,12 +39,14 @@ export async function creaCasa(db: Database, operatore: Operatore, scritto: Indi
   if (!via) return { esito: "manca", campo: "via" };
   if (!civico) return { esito: "manca", campo: "civico" };
   if (!comune) return { esito: "manca", campo: "comune" };
+  const cap = riga(scritto.cap ?? "", 10) || null;
+  if (cap && !/^[0-9]{5}$/.test(cap)) return { esito: "manca", campo: "cap" };
   // La casa e il suo fatto nel quaderno in un'istruzione sola: la stessa casa scritta due volte non scrive niente.
   const [creata] = (
     await db.execute<{ id: string }>(sql`
       with nuova as (
-        insert into casa (agenzia_id, via, civico, interno, comune)
-        values (${operatore.agenziaId}, ${via}, ${civico}, ${interno}::text, ${comune})
+        insert into casa (agenzia_id, via, civico, interno, comune, cap)
+        values (${operatore.agenziaId}, ${via}, ${civico}, ${interno}::text, ${comune}, ${cap}::text)
         on conflict (agenzia_id, chiave_dell_indirizzo) do nothing
         returning id),
       scritto as (

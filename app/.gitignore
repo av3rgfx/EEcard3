@@ -1,3 +1,5 @@
 .react-router/
 build/
 build-prova/
+.typst/
+.verapdf/

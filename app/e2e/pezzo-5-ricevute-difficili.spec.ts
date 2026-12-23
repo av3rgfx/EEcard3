@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import { caricaViaDeiTigli } from "../prova/via-dei-tigli.ts";
+import { applicaMigrazioni } from "../src/db.server.ts";
+import { canoniDelMese } from "../src/notte/canoni.server.ts";
+import { databaseVuoto } from "../tests/aiuto.ts";
+import { casaN, creaCasa, personaN } from "../tests/incassi.ts";
+import { accendiAllOra, COMPUTER, guarda, nonEsceDiLato, saraEntra, schermata } from "./aiuto.ts";
+import { alleOre, giorniFa, meseEAnno, piuGiorni, PRIMO } from "./giorni.ts";
+
+// La ricevuta con i dati più difficili, nel browser (pezzo 5, sessione 5c): la casa di una società («Pezzo 5» in
+// docs/storie-di-prova.md, «la casa di una società»), nomi e indirizzi lunghissimi, tre mesi da pagare e un acconto. In un
+// database suo, che alla fine sparisce: qui le case non sono quelle delle storie.
+const APP = "http://localhost:3105";
+const PRIMA = `${piuGiorni(PRIMO, -1).slice(0, 7)}-01`;
+const DUE_PRIMA = `${piuGiorni(PRIMA, -1).slice(0, 7)}-01`;
+const CHI = "Maria Antonietta Guglielmina Castelbarco-Visconti Simonetta Hohenzollern";
+const conAnno = (giorno: string) => meseEAnno(giorno).replace(/^./, (l) => l.toUpperCase());
+
+test.use({ baseURL: APP, viewport: COMPUTER });
+
+test.describe("Pezzo 5, ricevute difficili", () => {
+  let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+  let spegni = () => Promise.resolve();
+  const diSolito = process.env.DATABASE_URL;
+  test.beforeAll(async () => {
+    prova = await databaseVuoto();
+    process.env.DATABASE_URL = prova.url;
+    await applicaMigrazioni(prova.db);
+    await caricaViaDeiTigli(prova.db);
+    await creaCasa(prova.pool, 1, { dal: DUE_PRIMA, attivaDal: giorniFa(70), parziali: true, dellaSocieta: true, cap: "40122" });
+    await prova.pool.query("update persona set nome = 'Maria Antonietta Guglielmina', cognome = 'Castelbarco-Visconti Simonetta Hohenzollern' where id = $1", [personaN(1)]);
+    await prova.pool.query("update casa set via = 'Strada Provinciale Santa Margherita al Colle di San Luca', civico = '114/bis' where id = $1", [casaN(1)]);
+    for (const mese of [DUE_PRIMA, PRIMA, PRIMO]) await prova.db.transaction((tx) => canoniDelMese.fai(tx, mese));
+    spegni = await accendiAllOra(alleOre(piuGiorni(PRIMO, 2), "09:42"), 3105);
+  });
+  test.afterAll(async () => {
+    await spegni();
+    process.env.DATABASE_URL = diSolito;
+    await prova.chiudi();
+  });
+
+  test("casa di una società, tre mesi e un acconto, nomi lunghissimi: si legge tutto, prima e dopo", async ({ page, context }) => {
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/persone/${personaN(1)}/incasso?casa=${casaN(1)}`);
+    for (const mese of [DUE_PRIMA, PRIMA, PRIMO]) await expect(page.getByRole("checkbox", { name: new RegExp(`^${conAnno(mese)}`) })).toBeChecked();
+    const importo = page.getByLabel("Quanto ricevi in contanti");
+    await expect(importo).toHaveValue("2.730,00");
+    await expect(page.getByText("Se chi paga vuole la fattura, la fa la società: avvisala subito.")).toBeVisible();
+    await importo.fill("2.000");
+    await expect(page.getByText(/^Restano da pagare/)).toBeVisible();
+    await expect.poll(() => page.getByRole("img", { name: /^Anteprima della ricevuta/ }).evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(744);
+    await page.setViewportSize({ width: 1120, height: 900 });
+    await nonEsceDiLato(page);
+    await schermata(page, "p5-difficile-modulo-1120");
+    await guarda(page, "p5-difficile-modulo");
+    await page.setViewportSize(COMPUTER);
+
+    await page.getByRole("button", { name: "Registra e prepara la ricevuta" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: /^Incasso registrato · ricevuta/ })).toBeFocused();
+    await expect(page.getByText(`Consegna il foglio a ${CHI}.`)).toBeVisible();
+    await expect.poll(() => page.getByRole("img", { name: /^Il foglio della ricevuta/ }).evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(744);
+    await guarda(page, "p5-difficile-registrato");
+    for (const width of [360, 768, 1120]) {
+      await page.setViewportSize({ width, height: 900 });
+      await nonEsceDiLato(page);
+      await schermata(page, `p5-difficile-registrato-${String(width)}`);
+    }
+    const copia = await page.request.get((await page.getByRole("link", { name: "Apri la copia in PDF per i clienti" }).getAttribute("href")) ?? "");
+    expect([copia.status(), copia.headers()["content-type"], copia.headers()["cache-control"]]).toEqual([200, "application/pdf", "no-store"]);
+  });
+});

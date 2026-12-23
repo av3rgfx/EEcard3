@@ -125,6 +125,20 @@ describe("un rapporto solo fra una persona e una casa della stessa agenzia", () 
 });
 
 describe("nessuna casa doppia", () => {
+  // Sessione 5c, scelta I del pezzo 5: lo scrive la ricevuta. Facoltativo, e non conta per riconoscere la stessa casa.
+  test("il CAP è facoltativo: cinque cifre, o niente", async () => {
+    const con = (cap: string, civico: string) => creaCasa(prova.db, sara, { via: "Via Broccaindosso", civico, interno: "", comune: "Bologna", cap });
+    for (const cap of ["4012", "401222", "BO122", "40 122"]) expect(await con(cap, "1"), cap).toEqual({ esito: "manca", campo: "cap" });
+    const prima = await con(" 40125 ", "1");
+    expect(prima).toMatchObject({ esito: "creata" });
+    expect(await con("", "2")).toMatchObject({ esito: "creata" });
+    expect((await prova.pool.query("select civico, cap from casa where via = 'Via Broccaindosso' order by civico")).rows).toEqual([
+      { civico: "1", cap: "40125" },
+      { civico: "2", cap: null },
+    ]);
+    expect(await con("40126", "1")).toMatchObject({ esito: "gia-in-connetto", id: prima.esito === "creata" ? prima.id : "" });
+  });
+
   test("lo stesso indirizzo, scritto in un altro modo, è già in Connetto", async () => {
     for (const scritto of [
       { via: "Via dei Tigli", civico: "14", interno: "3", comune: "Bologna" },

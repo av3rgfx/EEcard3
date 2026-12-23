@@ -1,8 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
+import { fila } from "../fila.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { apriIMesi, mesiCheMancano } from "../notte/canoni.server.ts";
+import { TypstNonRiuscito } from "../typst.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
@@ -10,12 +12,15 @@ import { meseDopo } from "./correzione.ts";
 import { cosaImpedisce, dividi, manca, type GiaPagato, type Impedimento, type IncassoDiOggi, type MeseDaIncassare } from "./incasso.ts";
 import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
+import { anteprimaDelFoglio, intestazione, preparaIFile } from "./ricevuta.server.ts";
+import type { MeseInRicevuta } from "./ricevuta.ts";
 import { unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra l'incasso» (pezzo 5, sessione 5b; PRODUCT.md §10.3 e §12, 22/12/2026; ARCHITECTURE.md, «Esiti della sessione
 // 5b»; scelte dell'agente A–G del ticket .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). Un incasso, le
 // sue parti per mese e la ricevuta numerata nascono nella stessa transazione, con la casa bloccata: chi corregge il canone,
-// il lavoro notturno e un altro incasso aspettano. Il foglio e il PDF della 5c entrano lì, prima della conferma.
+// il lavoro notturno e un altro incasso aspettano. Dalla sessione 5c lì nascono anche il foglio e il PDF
+// (ricevuta.server.ts): se non si fanno, torna indietro tutto, anche il numero.
 // Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa risposta.
 
 // Chi paga: l'inquilino di oggi di quella casa, o la società inquilina che rappresenta oggi (scelta G).
@@ -31,6 +36,8 @@ const chiPaga = (operatore: Operatore, personaId: string, casaId: string, oggi: 
   order by x.persona_id nulls last, x.creato_il, x.id
   limit 1`;
 
+// Il dovuto di un mese, diviso: lo scrive la ricevuta.
+type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number };
 type Situazione = Indirizzo & {
   personaId: string | null;
   societaId: string | null;
@@ -39,11 +46,13 @@ type Situazione = Indirizzo & {
   // La casa è attiva e il suo incarico in vigore, firmato da tutti, dice «in agenzia».
   inAgenzia: boolean;
   parziali: boolean;
+  // Almeno un proprietario di oggi è una società: la fattura, se serve, la fa lei (PRODUCT.md §10.3).
+  dellaSocieta: boolean;
   contantiOggi: number;
   // Gli incassi già registrati oggi per questa locazione, nell'ordine dei numeri.
   incassiDiOggi: IncassoDiOggi[];
   // I mesi che mancano, dal più vecchio: quelli aperti e quelli che l'incasso può aprire, fino al mese che viene.
-  mesi: MeseDaIncassare[];
+  mesi: MeseDellIncasso[];
 };
 
 const situazione = (operatore: Operatore, personaId: string, casaId: string, oggi: string) => sql`
@@ -53,15 +62,18 @@ const situazione = (operatore: Operatore, personaId: string, casaId: string, ogg
     c.via, c.civico, c.interno, c.comune,
     coalesce(c.attiva_dal <= ${oggi}::date and i.dove_paga = 'agenzia' and incarico_firmato_da_tutti(c.id, ${oggi}::date), false) as "inAgenzia",
     coalesce(i.parziali, false) as parziali,
+    exists (select from proprieta x where x.casa_id = c.id and x.societa_id is not null
+      and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) as "dellaSocieta",
     contanti_del_giorno(paga.persona_id, paga.societa_id, ${oggi}::date) as "contantiOggi",
     (select coalesce(json_agg(json_build_object('importo', x.importo, 'numero', r.numero, 'anno', r.anno) order by r.numero), '[]')
       from incasso x join ricevuta r on r.incasso_id = x.id where x.locazione_id = paga.locazione_id and x.giorno = ${oggi}::date) as "incassiDiOggi",
     (select coalesce(json_agg(m order by m.mese), '[]') from (
-      select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto
+      select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto, v.canone, v.oneri
       from canone_del_mese k cross join lateral conto_del_mese(k.id) t
+        cross join lateral (select canone, oneri from versioni_del_mese(k.id) order by posto desc limit 1) v
       where k.locazione_id = paga.locazione_id and t.pagato < t.dovuto
       union all
-      select mese, scadenza, canone + oneri, 0, false from mesi) m) as mesi
+      select mese, scadenza, canone + oneri, 0, false, canone, oneri from mesi) m) as mesi
   from paga join casa c on c.id = ${casaId}
     left join lateral (select dove_paga, parziali from incarico where casa_id = c.id order by versione desc limit 1) i on true`;
 
@@ -111,6 +123,8 @@ export type Registrato = Indirizzo & {
   da: string;
   numero: number;
   anno: number;
+  // Per aprire il foglio e il PDF.
+  ricevutaId: string;
   // Quanto è andato a ogni mese, e quanto gli manca ancora adesso.
   parti: { mese: string; importo: number; manca: number }[];
 };
@@ -133,7 +147,7 @@ export async function paginaDellIncasso(
     await db.execute<{ registrato: Registrato | null; daPagare: Situazione | null }>(sql`
       select (
         select json_build_object('chi', parte.chi, 'importo', x.importo, 'giorno', x.giorno, 'il', x.registrato_il, 'da', d.nome || ' ' || d.cognome,
-          'numero', r.numero, 'anno', r.anno, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
+          'numero', r.numero, 'anno', r.anno, 'ricevutaId', r.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
           'parti', (select json_agg(json_build_object('mese', k.mese, 'importo', p.importo, 'manca', t.dovuto - t.pagato) order by k.mese)
             from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t
             where p.incasso_id = x.id))
@@ -145,8 +159,8 @@ export async function paginaDellIncasso(
   ).rows;
   if (riga?.registrato) return { registrato: riga.registrato };
   if (!riga?.daPagare) return null;
-  const { chi, via, civico, interno, comune, inAgenzia, parziali, contantiOggi, incassiDiOggi, mesi } = riga.daPagare;
-  return { registrato: null, daPagare: { chi, via, civico, interno, comune, inAgenzia, parziali, contantiOggi, incassiDiOggi, mesi } };
+  const { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, contantiOggi, incassiDiOggi, mesi } = riga.daPagare;
+  return { registrato: null, daPagare: { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, contantiOggi, incassiDiOggi, mesi } };
 }
 
 // Il modulo: ogni mese con quanto mancava quando la pagina si è aperta («2027-02-01/91000»), e l'importo scritto.
@@ -160,7 +174,58 @@ export type EsitoIncasso =
   | { esito: "cambiato" }
   | { esito: "impedito"; impedimento: Impedimento }
   | { esito: "non-si-incassa" }
+  // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
+  | { esito: "senza-ricevuta"; errore: TypstNonRiuscito }
   | { esito: "non-trovata" };
+
+// I mesi del modulo fra quelli che mancano davvero, e quelli che non ci sono più. «cambiato»: quanto manca non è quello che
+// la pagina diceva.
+function mesiScelti(ora: Situazione, scritti: string[]) {
+  const scelti = scritti.map((scritto) => scritto.split("/"));
+  const mesi = ora.mesi.filter((m) => scelti.some(([mese]) => mese === m.mese));
+  return {
+    mesi,
+    spariti: scelti.flatMap(([mese = ""]) => (mesi.some((m) => m.mese === mese) ? [] : [mese])),
+    cambiato: mesi.length !== scelti.length || !mesi.every((m) => scelti.some(([mese, visto]) => mese === m.mese && visto === String(manca(m)))),
+  };
+}
+
+const importoScritto = (scritto: string) => {
+  const letto = leggiImporto(scritto.slice(0, 200));
+  return "centesimi" in letto ? letto.centesimi : null;
+};
+
+// Le righe della ricevuta: i mesi a cui arriva la somma, dal più vecchio.
+const inRicevuta = (importo: number, mesi: MeseDellIncasso[]): MeseInRicevuta[] =>
+  dividi(importo, mesi).flatMap((p) =>
+    mesi.filter((m) => m.mese === p.mese).map((m) => ({ mese: m.mese, canone: m.canone, oneri: m.oneri, giaPagato: m.pagato, pagato: p.importo })),
+  );
+
+const nomeDi = (operatore: Operatore) => `${operatore.nome} ${operatore.cognome}`;
+
+// Il foglio come verrebbe con questi mesi e questo importo, in un'immagine (DESIGN.md, «Incasso al banco»). Niente si
+// scrive. Null se così non si può registrare: la pagina dice già perché.
+export async function anteprimaDellIncasso(
+  db: Database,
+  operatore: Operatore,
+  di: Omit<DiChi, "modulo">,
+  campi: CampiDellIncasso,
+  oggi = oggiARoma(),
+): Promise<Buffer | null> {
+  if (!UUID.test(di.personaId) || !UUID.test(di.casaId)) return null;
+  const [ora] = (await db.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi))).rows;
+  if (!ora?.inAgenzia) return null;
+  const { mesi, cambiato } = mesiScelti(ora, campi.mesi);
+  const importo = importoScritto(campi.importo);
+  if (cambiato || importo === null || cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: ora.contantiOggi })) return null;
+  const testa = await intestazione(db, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
+  return anteprimaDelFoglio({ ...testa, giorno: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) });
+}
+
+// Quanti incassi insieme tengono un collegamento al database, dei dieci che l'app ha (src/db.server.ts). Il numero della
+// ricevuta li mette comunque in fila, e chi ha il numero aspetta i suoi due file: senza questo limite, con Typst fermo il
+// banco pieno li occuperebbe tutti, e si fermerebbero anche le pagine dei clienti.
+const inFila = fila(4);
 
 export async function registraLIncasso(
   db: Database,
@@ -170,6 +235,16 @@ export async function registraLIncasso(
   adesso = new Date(),
 ): Promise<EsitoIncasso> {
   if (!valido(di)) return { esito: "non-trovata" };
+  try {
+    return await inFila(() => registraUnaVolta(db, operatore, di, campi, adesso));
+  } catch (errore) {
+    // La transazione è già tornata indietro: niente incasso, e il numero è ancora libero.
+    if (errore instanceof TypstNonRiuscito) return { esito: "senza-ricevuta", errore };
+    throw errore;
+  }
+}
+
+function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: CampiDellIncasso, adesso: Date) {
   const oggi = oggiARoma(adesso);
   return unaVoltaSola<EsitoIncasso>(db, {
     blocca: async (tx) => (await bloccaLaCasa(tx, operatore, di.casaId, oggi)) !== null,
@@ -188,18 +263,13 @@ export async function registraLIncasso(
       if (!ora) return { esito: "non-trovata" };
       if (!ora.inAgenzia) return { esito: "non-si-incassa" };
 
-      const scelti = campi.mesi.map((scritto) => scritto.split("/"));
-      const mesi = ora.mesi.filter((m) => scelti.some(([mese]) => mese === m.mese));
-      const spariti = scelti.flatMap(([mese = ""]) => (mesi.some((m) => m.mese === mese) ? [] : [mese]));
+      const { mesi, spariti, cambiato } = mesiScelti(ora, campi.mesi);
       if (spariti.length > 0) {
         const giaPagati = await chiLiHaPagati(tx, ora.locazioneId, spariti);
         return giaPagati.length > 0 ? { esito: "gia-pagato", mesi: giaPagati } : { esito: "cambiato" };
       }
-      if (mesi.length !== scelti.length || !mesi.every((m) => scelti.some(([mese, visto]) => mese === m.mese && visto === String(manca(m))))) {
-        return { esito: "cambiato" };
-      }
-      const letto = leggiImporto(campi.importo.slice(0, 200));
-      const importo = "centesimi" in letto ? letto.centesimi : null;
+      if (cambiato) return { esito: "cambiato" };
+      const importo = importoScritto(campi.importo);
       const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: ora.contantiOggi });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
@@ -216,8 +286,18 @@ export async function registraLIncasso(
         select ${di.modulo}, k.id, p.importo
         from json_to_recordset(${JSON.stringify(dividi(importo, mesi))}::json) as p(mese date, importo integer)
           join canone_del_mese k on k.locazione_id = ${ora.locazioneId} and k.mese = p.mese`);
+      // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
+      // vuole il numero, cioè i due file.
+      const testa = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
+      const [numerata] = (
+        await tx.execute<{ id: string; numero: number; anno: number }>(sql`insert into ricevuta (incasso_id) values (${di.modulo}) returning id, numero, anno`)
+      ).rows;
+      if (!numerata) throw new Error("La ricevuta non ha preso il numero");
+      const dati = { ...testa, numero: numerata, registrataIl: adesso.toISOString(), giorno: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
+      const file = await preparaIFile(dati, adesso);
       await tx.execute(sql`
-        with numerata as (insert into ricevuta (incasso_id) values (${di.modulo}))
+        with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+          values (${numerata.id}, 'foglio', ${file.foglio}), (${numerata.id}, 'pdf', ${file.pdf}))
         insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id)
         values ('canone', 'incasso-registrato', 'banco', ${operatore.accountDiLavoroId}, ${ora.locazioneId}, ${di.modulo})`);
       return { esito: "registrato" };

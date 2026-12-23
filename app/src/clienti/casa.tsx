@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { pulsantePrincipale } from "../componenti.tsx";
+import { Importo, pulsantePrincipale } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina } from "./casa.ts";
@@ -24,20 +24,6 @@ export function ConIlNumero({ testo, telefono }: { testo: string; telefono: stri
       </a>
       {testo.slice(dove)}
     </>
-  );
-}
-
-// L'importo non va mai a capo e non si taglia: se non ci sta si rimpicciolisce, fino a 30 px (DESIGN.md, «Dati limite»).
-function Importo({ testo }: { testo: string }) {
-  return (
-    <p className="@container">
-      <span
-        className="block text-importo leading-tight whitespace-nowrap tabular-nums"
-        style={{ fontSize: `clamp(30px, ${String(Math.floor(180 / testo.length))}cqi, var(--text-importo))` }}
-      >
-        {testo}
-      </span>
-    </p>
   );
 }
 

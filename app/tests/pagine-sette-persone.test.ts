@@ -29,6 +29,10 @@ const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
 const ID_CHE_NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
 // Il numero di un modulo d'incasso mai registrato (sessione 5b).
 const ID_MODULO = "00000000-0000-4000-8000-00000000eeee";
+// Due ricevute (sessione 5c): di Luca per Via dei Tigli 14, che paga oggi, e di Marco, che ci abitava prima. L'incasso, la
+// ricevuta e il modulo con cui sono nati hanno lo stesso identificativo.
+const RICEVUTA_DI_LUCA = "00000000-0000-4000-8000-00000000ee01";
+const RICEVUTA_DI_MARCO = "00000000-0000-4000-8000-00000000ee02";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -212,6 +216,11 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // numero del modulo la pagina ne prepara uno e rimanda a sé stessa.
   "/lavoro/persone/:persona/incasso": [
     [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // La pagina della ricevuta, cioè dell'incasso già registrato con quel modulo (sessione 5c).
+    [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_LUCA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${persona("ex inquilino").id}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_MARCO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Il modulo di Marco non è di Giorgio, che ha un'altra casa.
+    [`/lavoro/persone/${persona("proprietario di un'altra casa").id}/incasso?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_MARCO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/incasso?casa=${ID_DA_ATTIVARE}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, A, A, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -229,6 +238,28 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/societa/${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, P, EL, EL, EL, EL]],
     [`/lavoro/societa/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
+  // La ricevuta e i suoi file (sessione 5c): solo l'operatore della sua agenzia. Nessun cliente, né chi paga né chi possiede
+  // la casa: la loro strada arriva con la 5d. L'operatrice di un'altra agenzia trova la stessa risposta di una che non c'è.
+  "/lavoro/ricevute/:ricevuta/:file": [
+    ...[RICEVUTA_DI_LUCA, RICEVUTA_DI_MARCO].flatMap((ricevuta) =>
+      ["foglio.pdf", "ricevuta.pdf", "anteprima.png"].map((file): [string, Esito[]] => [
+        `/lavoro/ricevute/${ricevuta}/${file}`,
+        [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL],
+      ]),
+    ),
+    [`/lavoro/ricevute/${RICEVUTA_DI_LUCA}/altro.pdf`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/ricevute/${RICEVUTA_DI_LUCA}/constructor`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/ricevute/${ID_CHE_NON_ESISTE}/foglio.pdf`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    ["/lavoro/ricevute/1%20or%201=1/foglio.pdf", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  // Il foglio prima di registrare (sessione 5c): dei mesi e dell'importo dell'indirizzo, ricontrollati.
+  "/lavoro/persone/:persona/incasso/anteprima": [
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/1%20or%201=1/incasso/anteprima?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
   // Un indirizzo dello spazio di lavoro che non c'è: per tutti «non trovata» (sessione 2c). Quale delle due pagine si
   // vede, dei clienti o dello spazio di lavoro, lo prova «un indirizzo /lavoro/… che non c'è» qui sotto.
   "/lavoro/*": [
@@ -239,6 +270,11 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/salute": [["/salute", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
   "/prova/codici": [["/prova/codici", [P, P, P, P, P, P, P, P, P, P, P, P, P]]],
 };
+
+// Un foglio bianco: il PDF più piccolo che si apre.
+const PDF_PICCOLO = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
 
 type Modulo = {
   loader?: (argomenti: { request: Request; params: Record<string, string>; context: unknown }) => unknown;
@@ -354,6 +390,18 @@ beforeAll(async () => {
       (_, n: string) => ["", ID_SOCIETA, ID_AGENZIA, ID_SOCIETA_LONTANA, ID_ALTRA_AGENZIA, ID_DA_ATTIVARE].map((id) => `'${id}'`)[Number(n)] ?? "",
     ),
   );
+  // Le ricevute nascono a mano, senza le regole del database: qui conta chi le apre. Il PDF è vero, e piccolo.
+  const [luca, marco] = ["inquilino" as const, "ex inquilino" as const].map((tipo) => persona(tipo).id);
+  for (const [n, [id, chi]] of [[RICEVUTA_DI_LUCA, luca], [RICEVUTA_DI_MARCO, marco]].entries()) {
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
+        select '${String(id)}', locazione_id, agenzia_id, persona_id, dal, 90000, 'contanti', 'banco', '${persona("operatore").id}' from inquilino
+        where persona_id = '${String(chi)}' and locazione_id in (select id from locazione where casa_id = '${ID_TIGLI}');
+      insert into ricevuta (id, incasso_id, agenzia_id, anno, numero) values ('${String(id)}', '${String(id)}', '${ID_AGENZIA}', 2020, ${String(n + 1)});
+      insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+        select '${String(id)}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo);
+      commit`);
+  }
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -422,6 +470,34 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
     }
+  });
+
+  // Sessione 5c: i file sono risposte intere, senza la pagina intorno.
+  test("i file della ricevuta e l'anteprima non restano nella cache, dicono che cosa sono e si aprono con il loro nome", async () => {
+    const apri = async (percorso: string, indirizzo: string) => {
+      const loader = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "")?.loader;
+      const { dati } = await esitoDi(() => loader?.({ request: richiesta(indirizzo, "operatore"), params: parametri(percorso, indirizzo), context: {} }));
+      const risposta = dati as Response;
+      const inizio = Buffer.from(await risposta.arrayBuffer()).subarray(0, 4).toString("latin1");
+      return { inizio, ...Object.fromEntries(risposta.headers) };
+    };
+    const comune = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
+    const file = "/lavoro/ricevute/:ricevuta/:file";
+    for (const [nome, salvato] of [["foglio.pdf", "Ricevuta-1-2020-da-firmare.pdf"], ["ricevuta.pdf", "Ricevuta-1-2020.pdf"]] as const) {
+      expect(await apri(file, `/lavoro/ricevute/${RICEVUTA_DI_LUCA}/${nome}`)).toEqual({
+        ...comune,
+        inizio: "%PDF",
+        "content-type": "application/pdf",
+        "content-disposition": `inline; filename="${salvato}"`,
+      });
+    }
+    expect(await apri(file, `/lavoro/ricevute/${RICEVUTA_DI_LUCA}/anteprima.png`)).toEqual({ ...comune, inizio: "\x89PNG", "content-type": "image/png" });
+    const anteprima = "/lavoro/persone/:persona/incasso/anteprima";
+    expect(await apri(anteprima, `/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1275`)).toEqual({
+      ...comune,
+      inizio: "\x89PNG",
+      "content-type": "image/png",
+    });
   });
 
   // Revisione di sicurezza della 2-bis d (bassa): la casa mostra al rappresentante partita IVA, sede e
@@ -843,7 +919,8 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const incassi = async () =>
       (
         await prova.pool.query<{ r: string }>(
-          `select (select count(*) from incasso) || '/' || (select count(*) from parte_dell_incasso) || '/' || (select count(*) from ricevuta)
+          `select (select count(*) from incasso where giorno >= '2026-12-01') || '/' || (select count(*) from parte_dell_incasso) || '/' || (select count(*) from ricevuta where anno >= 2026)
+             || '/' || (select count(*) from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id where r.anno >= 2026)
              || '/' || (select count(*) from fatto where tipo = 'incasso-registrato') || '/' || (select count(*) from canone_del_mese where locazione_id = $1) as r`,
           [ID_LOCAZIONE_IN_CORSO],
         )
@@ -867,12 +944,13 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         const { esito, dati } = await manda(richiesta(indirizzo, "operatore", modulo));
         expect([esito, dati], volta).toEqual([P, expect.any(Response)]);
         expect((dati as Response).headers.get("location")).toBe(indirizzo);
-        expect(await incassi()).toBe("1/1/1/1/35");
+        expect(await incassi()).toBe("1/1/1/2/1/35");
       }
     } finally {
       await prova.pool.query(`begin; set local session_replication_role = replica;
-        delete from fatto where tipo = 'incasso-registrato'; delete from ricevuta; delete from serie_delle_ricevute; delete from parte_dell_incasso;
-        delete from incasso; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}');
+        delete from fatto where tipo = 'incasso-registrato'; delete from file_della_ricevuta where ricevuta_id in (select id from ricevuta where anno >= 2026);
+        delete from ricevuta where anno >= 2026; delete from serie_delle_ricevute; delete from parte_dell_incasso;
+        delete from incasso where giorno >= '2026-12-01'; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}');
         delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; commit`);
     }
   });

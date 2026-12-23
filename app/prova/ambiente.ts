@@ -1,6 +1,6 @@
 // Comando unico dell'ambiente di prova (ARCHITECTURE.md, «Verifica operativa», «Ambiente di prova», e «Strumenti di
 // lavoro», «PostgreSQL 17»), uguale nella sessione cloud, sul computer e nei controlli di GitHub:
-//   npm run ambiente                 Docker, PostgreSQL 17 vuoto, migrazioni, dati inventati e l'app
+//   npm run ambiente                 Docker, PostgreSQL 17 vuoto, migrazioni, dati inventati, Typst e l'app
 //   npm run ambiente -- --senza-app  lo stesso, senza accendere l'app (controlli, preparazione)
 // È usa e getta: ogni volta riparte da un PostgreSQL vuoto. Solo dati inventati, nessun servizio esterno.
 import { spawn, spawnSync } from "node:child_process";
@@ -144,6 +144,8 @@ async function preparaDatabase(nome: keyof typeof INDIRIZZI, carica: (c: ReturnT
   }
 }
 
+passo("Typst, per i PDF delle ricevute");
+if (spawnSync("npm", ["run", "--silent", "typst"], { stdio: "inherit" }).status !== 0) fermati("Senza Typst gli incassi non si registrano.");
 await accendiDocker();
 preparaImmagine();
 await accendiPostgres();
