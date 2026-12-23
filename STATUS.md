@@ -3,9 +3,7 @@
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
 Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita; la proposta aspetta l'utente. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 
-*Deciso dall'utente il 23/12/2026:* **con ƎE il canone si ritira in agenzia, anche se nessuno l'ha segnato** (PRODUCT.md §10.3 e §12). Marta legge «da ritirare in agenzia dal 12 gennaio», e al banco «In agenzia» è già scelto.
-
-**Domanda aperta per l'utente: «Con bonifico» resta fra le scelte al banco?** Oggi resta, com'è deciso dall'11/12/2026.
+*Deciso dall'utente il 23/12/2026:* **con ƎE il canone si ritira in agenzia, anche se nessuno l'ha segnato** (PRODUCT.md §10.3 e §12). Marta legge «da ritirare in agenzia dal 12 gennaio», e al banco «In agenzia» è già scelto; «Con bonifico» resta per chi lo chiede. Nessuna domanda aperta.
 
 *Ambiente:* [#156](https://github.com/av3rgfx/EEcard3/pull/156) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
 

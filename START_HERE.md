@@ -163,7 +163,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 **Prossima sessione.** Il 23/12/2026 è fatta la **5d «Gennaio è pagato»**: i clienti leggono il mese pagato e trovano la ricevuta, Sara ha gli incassi di oggi (STATUS.md, primo punto di ripresa). La sua proposta, [#157](https://github.com/av3rgfx/EEcard3/pull/157), tocca il guardiano e **la unisce l'utente**. Poi resta la **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della 5d e dire se «Con bonifico» resta fra le scelte al banco (STATUS.md, primo punto di ripresa);
+- unire la proposta della 5d;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* **com'è la ricevuta di carta di oggi, come la numerano e chi la firma** (serve proprio alla 5e: se il numero riparte ogni anno o a ogni blocchetto, e se ha una lettera); chi paga la marca da 2 €; se accettano acconti; **ragione sociale, partita IVA e sede di ƎE**, che sul foglio sono ancora «da inserire». *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il parere legale sul testo della ricevuta;
@@ -183,7 +183,6 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5d ([#157](https://github.com/av3rgfx/EEcard3/pull/157)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- Se in STATUS.md la domanda su «Con bonifico» al banco è ancora aperta, chiedimela per prima; la risposta va in PRODUCT.md §12.
 - **Prima di scrivere il vincolo sul numero del blocchetto**, guarda se so già come lo numera ƎE. Se non lo so, chiedimelo o proponi la forma che regge i casi possibili (numero che riparte ogni anno, o a ogni blocchetto): un vincolo sbagliato rifiuterebbe una ricevuta vera.
 - Costruisci:
   - **«Pagato con una ricevuta di carta»** nel modulo dell'incasso che c'è già: i mesi, il giorno vero e il numero del foglio. Nessun numero nuovo di Connetto; le stesse tre difese contro il doppio pagamento; i contanti da 5.000 € contano nel giorno scritto sul foglio, non in quello in cui si registra;
