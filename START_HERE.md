@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5e «La ricevuta di carta»
 
-**Prossima sessione.** Il 23/12/2026 è fatta la **5d «Gennaio è pagato»**: i clienti leggono il mese pagato e trovano la ricevuta, Sara ha gli incassi di oggi (STATUS.md, primo punto di ripresa). La sua proposta, [#157](https://github.com/av3rgfx/EEcard3/pull/157), è **unita il 23/12/2026** su richiesta dell'utente. Dopo la 5e resta la **5f:** la fine del pezzo.
+**Prossima sessione.** Il 23/12/2026 è fatta la **5d «Gennaio è pagato»**: i clienti leggono il mese pagato e trovano la ricevuta, Sara ha gli incassi di oggi (STATUS.md, primo punto di ripresa). La sua proposta, [#157](https://github.com/av3rgfx/EEcard3/pull/157), tocca il guardiano; l'utente ha chiesto di unirla (se è entrata lo dice il ramo principale). Dopo la 5e resta la **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3»;
@@ -199,7 +199,7 @@ Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercar
   - un giorno nel futuro, o prima che cominci l'affitto; i contanti da 5.000 € nel giorno del foglio;
   - le righe nuove della prova delle sette persone per la copia; la copia identica, byte per byte, a quella salvata;
   - la storia 3 nel browser, per intero.
-- `sentry-security-review` su ciò che è cambiato. Browser a 360, 390, 768 e 1440 px. Misura la velocità delle pagine toccate; alzare un limite o aggiungere una richiesta aspetta me, con i numeri. Le più vicine al limite: `/ricevute` (29–30 ms su 42), la pagina della persona (18–26 su 33) e la coda (16–23 su 30).
+- `sentry-security-review` su ciò che è cambiato. Browser a 360, 390, 768 e 1440 px. Misura la velocità delle pagine toccate; alzare un limite o aggiungere una richiesta aspetta me, con i numeri. Le più vicine al limite: `/ricevute` (23–37 ms su 42), la pagina della persona (14–26 su 33) e la coda (15–23 su 30). **La coda su una macchina lenta di GitHub ha già superato il suo limite** (31,3 ms): prima di aggiungerle altro leggi «Esiti della sessione 5d» in ARCHITECTURE.md, dove c'è anche perché il controllo misura più del vero, e portami la scelta con i numeri.
 - Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta tocca il guardiano, i controlli o le regole del denaro nel database, **la unisco io**: dimmi che cosa guardare.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 

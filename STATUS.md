@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
-Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita e unita. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
+Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 
 *Deciso dall'utente il 23/12/2026:* **con ƎE il canone si ritira in agenzia, anche se nessuno l'ha segnato** (PRODUCT.md §10.3 e §12). Marta legge «da ritirare in agenzia dal 12 gennaio», e al banco «In agenzia» è già scelto; «Con bonifico» resta per chi lo chiede. Nessuna domanda aperta.
 
@@ -30,7 +30,7 @@ Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzi
 - **«Invia» con un telefono vero** non è provato: nella prova il «Condividi» è finto. Non provati anche lettori di schermo e persone;
 - «Scarica le ricevute» dell'anno, previsto in DESIGN.md, non c'è ancora e non ha un pezzo.
 
-*Proposta:* [#157](https://github.com/av3rgfx/EEcard3/pull/157), senza unione automatica, perché tocca il guardiano. **Unita il 23/12/2026** dall'agente su richiesta dell'utente, con i controlli verdi. Che cosa cambia:
+*Proposta:* [#157](https://github.com/av3rgfx/EEcard3/pull/157), senza unione automatica, perché tocca il guardiano. Il 23/12/2026 l'utente ha chiesto di unirla; prima dell'unione un giro dei controlli, su un commit di soli documenti, è uscito **rosso per la velocità della coda**: 31,3 ms, limite 30. Lo stesso codice era verde nei tre giri prima (15,8–17,1 ms) e in quel giro erano lente anche altre pagine. Numeri e causa in ARCHITECTURE.md, «Esiti della sessione 5d». Che cosa cambia:
 - **chi può aprire una ricevuta** (`app/src/guardiano/tabella.ts`, in fondo): chi abita, solo dal suo mese; una ricevuta con più mesi si apre se sono tutti suoi, o se l'ha pagata lui;
 - **le righe nuove della prova delle sette persone** (`app/tests/pagine-sette-persone.test.ts`): chi apre la pagina e il file, e chi no;
 - **i limiti di velocità** (`app/prova/tetti-velocita.json`): due voci nuove, le altre uguali;
