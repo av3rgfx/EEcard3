@@ -160,12 +160,11 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: pezzo 5, sessione 5d «Gennaio è pagato»
 
-**Prossima sessione.** Il 23/12/2026 è fatta la **5c «La ricevuta»**: insieme all'incasso nascono il foglio da stampare e il PDF, controllati con veraPDF (STATUS.md, primo punto di ripresa). La sua proposta, [#156](https://github.com/av3rgfx/EEcard3/pull/156), cambia i controlli: **la unisci tu**, prima di aprire questa sessione. La 5d porta la ricevuta ai clienti. Poi:
+**Prossima sessione.** Il 23/12/2026 è fatta la **5c «La ricevuta»**: insieme all'incasso nascono il foglio da stampare e il PDF, controllati con veraPDF (STATUS.md, primo punto di ripresa). La sua proposta, [#156](https://github.com/av3rgfx/EEcard3/pull/156), è **unita il 23/12/2026** su richiesta dell'utente. La 5d porta la ricevuta ai clienti. Poi:
 - **5e:** la ricevuta di carta;
 - **5f:** la fine del pezzo.
 
 **A cura dell'utente:**
-- unire la proposta della 5c; che cosa guardare è in STATUS.md, «Proposta»;
 - aprire la sessione sull'ambiente «EECard3»;
 - quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* com'è la ricevuta di carta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; **ragione sociale, partita IVA e sede di ƎE**, che sul foglio sono ancora «da inserire». *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il parere legale sul testo della ricevuta;
@@ -176,10 +175,11 @@ Messaggio:
 Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5d: gennaio è pagato ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5).
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5. Poi:
-- il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: schede e proposte 2 e 3, scelte dell'agente J e K, e «Prove da scrivere prima del codice» («Permessi»);
-- in docs/storie-di-prova.md, «Pezzo 5»: storia 1, passi 1 e 4–7; storia 2, passo 3;
+- il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: schede 3 e 4, proposte 2 e 3 (le risposte sono nei «Commenti»), scelte dell'agente J e K, e «Prove da scrivere prima del codice» («Permessi»);
+- in docs/storie-di-prova.md, «Pezzo 5»: storia 1, passi 1 e 4–7; storia 2, passo 3 (già fatto nella 5a: deve restare verde);
 - in PRODUCT.md §7, §10.3, §10.7 (riga «Canone») e in §12 la riga del 22/12/2026 «Luca paga in agenzia»;
-- in DESIGN.md «Schermate dell'inquilino», «Schermate del proprietario», «Redesign di cinque schermate», «Ricevute stampate» e «Testi e forme dell'agente nella sessione 5c»;
+- in DESIGN.md «Spazio dell'operatore» (solo «Lavoro in coda» e «Al banco»), «Schermate dell'inquilino», «Schermate del proprietario», «Redesign di cinque schermate», «Ricevute stampate» e «Testi e forme dell'agente nella sessione 5c»;
+- per «Invia»: DESIGN.md, «Richieste del collaboratore di ƎE» (le due voci «Invia»), e docs/ricerca/inizio-costruzione-piattaforma.md §8 (browser già verificati; il PDF si scarica prima del tocco);
 - in ARCHITECTURE.md «Documenti, foto e ricevute» e gli «Esiti» delle sessioni **5b** e **5c**.
 
 Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
@@ -188,14 +188,15 @@ Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercar
 - **Misura per prima la coda** (`/lavoro/coda`), la pagina più vicina al suo limite: 25–27 ms su 30. Alzare un limite o aggiungere una richiesta aspetta me, con i numeri.
 - Costruisci:
   - ciò che legge **Luca** appena Sara registra: «Gennaio è pagato», ricevuto da ƎE, quando e come, il numero della ricevuta, «Vedi la ricevuta» e il prossimo pagamento, senza accenni al ritardo; prima di pagare, «In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui»;
-  - ciò che legge **Marta**: chi ha pagato, quando, la stessa ricevuta e dove sono i soldi, secondo il suo incarico. La cifra del compenso e «Ricevuto» restano al pezzo 6;
+  - ciò che legge **Marta**: chi ha pagato, quando, la stessa ricevuta e dove sono i soldi. «In agenzia» o «con bonifico» è la preferenza della consegna, che sta nella casa e non nell'incarico (§10.3); può essere vuota, e per quel caso non c'è un testo deciso: chiedimi che cosa scrivere. Dall'incarico vengono termine e compenso. La cifra del compenso, «Ricevuto» e il messaggio «canone pagato» restano al pezzo 6; elenco e totale di più mesi aperti, per i clienti, al pezzo 9;
   - un acconto: che cosa è arrivato e che cosa manca, per tutti e due;
   - **«Ricevute»**: i mesi pagati, la ricevuta aperta, «Scarica» e «Invia», con il download dove il telefono non condivide;
-  - il **guardiano** sulla ricevuta e sul suo file per i clienti: chi, da quale mese e fino a quando (§10.7, riga «Canone»), sempre con `no-store`. Il PDF è quello salvato, mai rifatto; ai clienti arriva il PDF, non il foglio da firmare;
-  - gli **incassi di oggi** in cima alla coda, ciascuno con la sua ricevuta, e il numero accanto a «Coda».
+  - il **guardiano** sulla ricevuta e sul suo file per i clienti: chi, da quale mese e fino a quando (§10.7, riga «Canone», e scelta J), sempre con `no-store`. Oggi la voce «canone» vale per tutta la locazione, senza guardare il mese: Anna, entrata dopo Luca nello stesso affitto, leggerebbe anche le ricevute di prima. Una ricevuta può avere più mesi. Il PDF è quello salvato, mai rifatto; ai clienti arriva il PDF, non il foglio da firmare;
+  - gli **incassi di oggi** fra i numeri in cima alla coda (quanti e il totale), ciascuno con la sua ricevuta, e il numero accanto a «Coda»: le voci in coda, niente se è vuota. Quel numero sta in ogni pagina di lavoro: misurale tutte;
+  - per Sara, **gli ultimi pagamenti** nella pagina della persona (DESIGN.md, «Al banco»), ciascuno con la sua ricevuta: oggi quella di ieri non si ritrova. Non era nella riga del piano: se allarga troppo la sessione, dimmelo.
 - Le schermate nuove e quelle toccate seguono il redesign; per disegnarle e rivederle usa la skill `ui-ux-breccia` (procedure B e A), senza riaprire ciò che è già approvato.
 - Prove scritte prima e viste fallire, una per una:
-  - le righe nuove nella prova delle sette persone per la pagina della ricevuta e per il suo file, con la persona di un'altra casa, l'inquilino di prima, il nuovo inquilino, l'ex proprietario, la persona ferma e l'operatrice di un'altra agenzia;
+  - le righe nuove nella prova delle sette persone per la pagina della ricevuta e per il suo file, con la persona di un'altra casa, l'inquilino di prima, il nuovo inquilino, l'ex proprietario, la persona ferma e l'operatrice di un'altra agenzia; e chi è entrato dopo nello stesso affitto (oggi le ricevute di quella prova non hanno mesi: vanno aggiunti);
   - il PDF che riceve il cliente è identico, byte per byte, a quello salvato;
   - la casa di una società, con chi la rappresenta oggi e chi non la rappresenta più;
   - un mese pagato, uno in parte e uno in anticipo, per inquilini e proprietari.
