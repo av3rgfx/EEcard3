@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 6a «La cifra del compenso» (pezzo 6)
 
-**Prossima sessione.** Il 24/12/2026 è fatta la revisione del **pezzo 6** «La consegna a Marta e il «Ricevuto»», con dieci scelte tue e tre storie approvate (STATUS.md, primo punto di ripresa). La sua proposta, PROPOSTA_QUI, cambia il piano e alcune decisioni: **la unisci tu**. La 6a parte dal ramo principale con quella dentro.
+**Prossima sessione.** Il 24/12/2026 è fatta la revisione del **pezzo 6** «La consegna a Marta e il «Ricevuto»», con dieci scelte tue e tre storie approvate (STATUS.md, primo punto di ripresa). La sua proposta, [#160](https://github.com/av3rgfx/EEcard3/pull/160), cambia il piano e alcune decisioni: **la unisci tu**. La 6a parte dal ramo principale con quella dentro.
 
 **A cura dell'utente:**
 - unire la proposta della revisione; poi aprire la sessione sull'ambiente «EECard3»;
@@ -174,7 +174,7 @@ Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (t
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (proposte 1–4, 6 e 7, scelte J, K e L, «Prove da scrivere prima del codice») e, in docs/storie-di-prova.md, le storie del pezzo 6. In DESIGN.md le righe del 24/12/2026 e i testi delle sessioni 5a, 5d e 5f; in ARCHITECTURE.md gli «Esiti» delle sessioni 5a (correzioni con motivo e storico), 5c (Typst, file salvati una volta) e della fine del pezzo 5. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della revisione (PROPOSTA_QUI) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente e che la proposta della revisione ([#160](https://github.com/av3rgfx/EEcard3/pull/160)) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Da costruire, con le prove scritte prima e viste rosse:
   - **la regola del compenso nell'incarico**, quando si trattiene: percentuale (sul canone solo, o su canone e spese) o cifra fissa al mese, IVA compresa o da aggiungere; anche sul foglio che si firma; con la data da cui vale. Le case già attive senza la regola seguono la scelta K;
   - **il conto** in centesimi interi, un punto solo del codice, con acconti (scelta J);

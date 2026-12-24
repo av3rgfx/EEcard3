@@ -23,7 +23,7 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 6 «La consegna 
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): **come si calcola il compenso** (gli esempi usano un 5% inventato; serve prima dei clienti veri); quando fa la fattura; il termine di consegna; che cosa firma chi ritira, e se a volte passa qualcun altro. *Pareri, prima dei clienti veri:* fiscale, il bollo sulla ricevuta della consegna; legale, il testo della ricevuta, la delega a ritirare e il compenso scritto nell'incarico.
 
-*Proposta:* PROPOSTA_QUI, senza unione automatica perché cambia il piano e decisioni già registrate (D22 del 22/10, testi del 22/12). **La unisce l'utente.**
+*Proposta:* [#160](https://github.com/av3rgfx/EEcard3/pull/160), senza unione automatica perché cambia il piano e decisioni già registrate (D22 del 22/10, testi del 22/12). **La unisce l'utente.**
 
 *Prossimo passo:* la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
 
