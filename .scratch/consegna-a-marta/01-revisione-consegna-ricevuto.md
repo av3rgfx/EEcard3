@@ -1,7 +1,7 @@
 # Pezzo 6, «La consegna a Marta e il «Ricevuto»»: revisione dell'esperienza e storie di prova
 
 Type: revisione (scheda di revisione e «prima e dopo»)
-Status: claimed
+Status: resolved
 Piano: [docs/PIANO.md](../../docs/PIANO.md), riga del pezzo 6 e «Regole di ogni pezzo», punto 2. Regole di partenza: PRODUCT.md §7 (3, 4, 5 e 8), §10.3, §10.5, §10.6, §10.7, §10.10; DESIGN.md, «Spazio dell'operatore» («Consegna»), «Schermate del proprietario», «Testi dell'interfaccia» («Consegna»), «Interazioni e stati», «Ricevute stampate»; ARCHITECTURE.md, «Dati e permessi», «Esiti» delle sessioni 5b, 5c, 5d e della fine del pezzo 5.
 
 Aperta il 24/12/2026. Parere esperto dell'agente, non un'evidenza con persone. Fonti lette anche: STATUS.md, «Ciò che resta fuori dal pezzo 5»; le schede della tappa 6 nei ticket [operatore](../design-percorso-1/issues/22-pacchetto-operatore-ricevute.md) e [clienti](../design-percorso-1/issues/23-pacchetto-clienti-situazioni.md); i ticket della registrazione 23 [Come il proprietario riceve il canone](../proposte-collaboratore-registrazione-23/issues/01-consegna-come-la-riceve.md) e [Quando è in ritardo](../proposte-collaboratore-registrazione-23/issues/02-ritardo-con-ritiro.md); [docs/ricerca/incasso-canoni.md](../../docs/ricerca/incasso-canoni.md) §6, §8 e §9; in sola lettura, per «Passi oggi», `app/src/clienti/casa.ts` e i dati dell'incarico. Solo dati inventati; nessun codice dell'app.
@@ -78,6 +78,47 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 - **G. Chi vede la consegna:** proprietari di oggi e operatori (§10.7, «Consegna e riepilogo»); l'inquilino mai, nemmeno il compenso o il file.
 - **H. In coda** le consegne da fare sono un gruppo loro, dopo ciò che aspetta Sara. La coda è vicina al suo limite di velocità: se serve alzarlo decide l'utente.
 - **I. Testi nuovi** dell'agente in attesa come gli altri, fino al pezzo 13.
+- **J. Il conto del compenso** (24/12/2026): in centesimi interi, arrotondato una volta sola sul mese. Con un acconto la percentuale si calcola su tutto ciò che è arrivato fin lì, meno quanto già trattenuto, così le parti fanno sempre il compenso del mese intero; la cifra fissa si trattiene una volta sola per mese, dal primo incasso, e se non basta il resto dal seguente. Il netto va a una persona sola: Connetto non lo divide fra i due proprietari.
+- **K. Le case già attive senza la regola** (24/12/2026): finché manca, chi possiede legge come oggi «meno il compenso di ƎE», senza cifra; Sara la trova fra ciò che manca nella scheda e la aggiunge con l'incarico aggiornato e firmato. Senza regola la consegna non si registra. Le regole restano con la data da cui valgono: un mese già consegnato non cambia.
+- **L. Il numero della fattura** (24/12/2026) è obbligatorio solo se il compenso si trattiene; Connetto non fa la fattura e non la controlla.
+
+## Prove da scrivere prima del codice (viste rosse)
+
+- **Doppia consegna:** lo stesso modulo inviato due volte, anche dieci richieste nello stesso istante; la risposta persa dopo la scrittura; la pagina ricaricata, «indietro»; due operatori con due moduli per la stessa casa; un incasso nuovo che arriva mentre si consegna; una scrittura diretta nel database che mette lo stesso incasso in due consegne. Sempre una consegna, una ricevuta, un numero.
+- **«Ricevuto»:** premuto due volte, da due dispositivi, dopo l'«Annulla», a rete caduta: una conferma sola. Solo la persona indicata: gli altri proprietari, l'inquilino, chi possedeva la casa prima, una persona di un'altra casa e un operatore ricevono un rifiuto anche chiamando l'indirizzo a mano.
+- **Divisione al centesimo** su molti valori generati (fast-check): compenso più netto fa sempre l'incassato; percentuale sul canone solo e su canone e spese, IVA compresa e da aggiungere, cifra fissa; con due o tre acconti le parti fanno il compenso del mese; il netto non è mai negativo.
+- **Correzione del compenso:** senza motivo rifiutata; mai più dell'incassato; vale solo per quel mese; il motivo si legge.
+- **Contanti:** netto di 4.999,99 e 5.000,00; due case della stessa persona nello stesso giorno; due computer insieme; il giorno dopo si ricomincia; con la delega conta chi ha dato la delega.
+- **Delega:** senza nome, data o spunta rifiutata; data nel futuro rifiutata; la stessa delega non vale per un secondo ritiro; la società con chi la rappresenta quel giorno.
+- **Ricevuta della consegna:** PDF/A-2a e PDF/UA-1 con veraPDF; nomi lunghi, due mesi, un acconto, una società, un delegato; il file resta identico, byte per byte, dopo un cambio della regola, della persona o del modello; la serie dei numeri è separata da quella del canone.
+- **La contabile:** accettato solo un PDF vero, riconosciuto dal contenuto e non dal nome; foto, file rinominato, file rotto, oltre 20 MB o 20 pagine rifiutati con un messaggio; si apre solo attraverso il guardiano, senza copie nella memoria del browser.
+- **Messaggi:** chi li riceve e quando, nelle quattro combinazioni (di persona lo stesso giorno, un altro giorno, con delega, con bonifico); mai importi; mai due volte lo stesso.
+- **Permessi:** le righe nuove della prova delle persone (PRODUCT.md §10.7) per la consegna, la sua ricevuta e la contabile.
+- **Velocità:** «Ricevute» con centinaia di ricevute del canone e della consegna, un anno alla volta, dentro il limite di oggi; la coda con le consegne da fare.
+
+## Storie di prova
+
+Tre storie, approvate dall'utente il 24/12/2026 così come proposte; sono in [docs/storie-di-prova.md](../../docs/storie-di-prova.md), «Pezzo 6», con le prove automatiche normali.
+
+## Divisione in sessioni (proposta dell'agente, presentata con le storie; scritta nella riga del pezzo 6 in docs/PIANO.md)
+
+- **6a «La cifra del compenso»:** la regola nell'incarico e sul foglio da firmare, il conto, ciò che legge chi possiede prima e dopo il pagamento, i quattro testi delle proposte 1–4. `sentry-security-review`.
+- **6b «Una consegna sola»:** il modulo della consegna in contanti, la fattura, la correzione con il motivo, la delega, le tre difese, i contanti da 5.000 €, la coda. `sentry-security-review`.
+- **6c «La ricevuta della consegna»:** due copie da firmare e il PDF salvato una volta, con la sua serie di numeri. `sentry-security-review`.
+- **6d «Marta lo sa»:** le pagine di chi possiede, la ricevuta della consegna in «Ricevute», che legge solo l'anno aperto, i messaggi «canone pagato» e «canone consegnato», il guardiano. `sentry-security-review`. La unisce l'utente (tocca il guardiano).
+- **6e «Il bonifico e il «Ricevuto»»:** «Cambia», il PDF della contabile, «Inviata», «Ricevuto» con «Annulla». `sentry-security-review`. La unisce l'utente (tocca il guardiano, e porta il primo file caricato).
+- **6f fine del pezzo** e resoconto. La unisce l'utente.
+
+## Collocazioni nel piano (proposte dell'agente, presentate con le proposte 5 e 10)
+
+- **Pezzo 7:** il caricamento completo (foto, scanner, HEIC, più pagine, lettura della cifra) parte dal solo PDF costruito qui.
+- **Pezzo 8:** annullare una consegna sbagliata e contestarla. Fino ad allora chi sbaglia non ha una strada, come per l'incasso.
+- **Pezzo 9:** non serve più alleggerire «Ricevute», fatto qui.
+- **Pezzo 10:** «in ritardo» e il promemoria al termine dell'incarico.
+
+## Risposta (Answer)
+
+Decise dall'utente il 24/12/2026, tutte sulla raccomandazione: **1A** la cifra nel prossimo pagamento; **2A** «che l'agenzia dà a chi paga»; **3A** «Ricevuto da ƎE per conto di»; **4A** «Pagato in contanti, in agenzia…»; **5A** «Ricevute» più leggera in questo pezzo; **6A** la regola del compenso nell'incarico; **7A** una frase sola che dice chi si muove; **8A** messaggi subito, e niente secondo messaggio a chi ritira di persona lo stesso giorno; **9B** ritira la persona indicata o chi ha una sua delega scritta; **10A** il bonifico e il «Ricevuto» in questo pezzo, con il solo PDF della banca. Storie approvate così come proposte. Registrate in PRODUCT.md §10.2, §10.3, §10.5, §10.10 e §12, DESIGN.md, GLOSSARY.md, docs/PIANO.md (pezzi 6 e 7) e docs/storie-di-prova.md. Le scelte dell'agente A–L, le collocazioni e la divisione restano reversibili: si confermano con l'unione della proposta.
 
 ## Fatti da verificare e dati mancanti
 
@@ -98,3 +139,4 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 - 24/12/2026, utente, proposta 9: **B.** I contanti li ritira la persona indicata nell'incarico, o chi ha una sua **delega scritta**: Sara sceglie «Ritira un'altra persona», scrive nome e cognome e la data della delega e spunta «Ho controllato la delega e il documento d'identità»; senza, non si registra. Sul foglio «Consegnata a Davide Serra, per delega di Marta Ferri del 13 gennaio 2027», firma chi ritira; chi ha dato la delega riceve sempre il messaggio e legge chi ha ritirato. Una delega vale per un ritiro solo; il foglio resta in agenzia. Per una società ritira chi la rappresenta quel giorno, o chi ha la sua delega. Testo della delega nel parere legale. *Scartate:* solo la persona indicata (A); qualsiasi proprietario senza delega (C), contro l'incarico firmato da tutti.
 - 24/12/2026, utente, proposta 10: **A.** La consegna con bonifico e il «Ricevuto» restano in questo pezzo, con il primo caricamento di file in forma semplice: Sara carica dal computer solo il PDF della banca. Foto, scanner, HEIC, più pagine e lettura automatica della cifra restano nel pezzo 7. *Scartate:* tutto il bonifico nel pezzo 7 (B); il bonifico senza contabile (C), contro la scelta del 27/10/2026.
 - 24/12/2026, agente: tre storie di prova e la divisione in sessioni proposte all'utente in chat.
+- 24/12/2026, **storie di prova approvate dall'utente così come proposte** («approvo»), con la divisione in sei sessioni presentata insieme. Aggiunte dall'agente le scelte J, K e L e l'elenco delle prove. Ticket chiuso: si costruisce dalla sessione 6a.

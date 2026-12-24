@@ -158,37 +158,34 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: revisione del pezzo 6 «La consegna a Marta e il «Ricevuto»»
+## Costruzione: sessione 6a «La cifra del compenso» (pezzo 6)
 
-**Prossima sessione.** Il 24/12/2026 è fatta la **5f, fine del pezzo 5** «Luca paga in agenzia»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#159](https://github.com/av3rgfx/EEcard3/pull/159), è l'ultima del pezzo: **la unisci tu** dopo il resoconto. La revisione del pezzo 6 parte dal ramo principale con la 5f dentro.
+**Prossima sessione.** Il 24/12/2026 è fatta la revisione del **pezzo 6** «La consegna a Marta e il «Ricevuto»», con dieci scelte tue e tre storie approvate (STATUS.md, primo punto di ripresa). La sua proposta, PROPOSTA_QUI, cambia il piano e alcune decisioni: **la unisci tu**. La 6a parte dal ramo principale con quella dentro.
 
 **A cura dell'utente:**
-- unire la proposta della 5f; poi aprire la sessione sull'ambiente «EECard3»;
-- quando vuoi: le voci di «Ciò che resta fuori dal pezzo 5» che spettano a te (STATUS.md). La sessione te le chiede una alla volta;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 6:* **come si calcola il compenso di ƎE** (percentuale di cosa, con o senza IVA, se sul canone solo o anche sulle spese); **il termine di consegna del canone**; che cosa firma chi ritira i contanti. *Rimaste dal pezzo 5:* come numerano il blocchetto delle ricevute di carta (riparte ogni anno o a ogni blocchetto, ha una lettera?); chi paga la marca da 2 €; ragione sociale, partita IVA e sede di ƎE, ancora «da inserire» sulla ricevuta. *Agli altri:* telefono e orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso (PRODUCT.md §10.10);
-- prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il parere legale sul testo della ricevuta;
+- unire la proposta della revisione; poi aprire la sessione sull'ambiente «EECard3»;
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 6:* **come si calcola il compenso di ƎE** (percentuale di cosa, con o senza IVA, uguale per tutti?) e quando fa la fattura; il termine di consegna del canone; che cosa firma chi ritira i contanti, e se a volte passa qualcun altro al posto del proprietario. *Rimaste dal pezzo 5:* come numerano il blocchetto delle ricevute di carta (riparte ogni anno o a ogni blocchetto, ha una lettera?); chi paga la marca da 2 €; ragione sociale, partita IVA e sede di ƎE, ancora «da inserire» sulla ricevuta. *Agli altri:* telefono e orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso (PRODUCT.md §10.10);
+- prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il bollo sulla ricevuta della consegna; il parere legale sul testo delle ricevute, sulla delega a ritirare e sul compenso scritto nell'incarico;
 - quando vuoi (non blocca): stampare una ricevuta di prova su una stampante vera; provare le pagine dei clienti su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (tappa 6): sessione «revisione e storie di prova» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2).
+Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (tappa 6): sessione **6a «La cifra del compenso»** ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 6).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 5») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 5, 6, 7, 8 e 10. In PRODUCT.md leggi §7 (i passaggi del denaro) e, della specifica del percorso 1, le parti sulla consegna, su come la riceve il proprietario, sul compenso e sui messaggi (§10.3, §10.5), chi vede che cosa (§10.7) e i dati attesi da ƎE (§10.10). In DESIGN.md «Consegna» nello spazio dell'operatore, le schermate del proprietario con la consegna inviata e «Ricevuto», e la ricevuta della consegna fra le «Ricevute stampate»; in ARCHITECTURE.md gli «Esiti» delle sessioni 5b e 5c (le tre difese da riusare, Typst, i file salvati una volta), 5d (la preferenza della consegna) e della fine del pezzo 5. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (proposte 1–4, 6 e 7, scelte J, K e L, «Prove da scrivere prima del codice») e, in docs/storie-di-prova.md, le storie del pezzo 6. In DESIGN.md le righe del 24/12/2026 e i testi delle sessioni 5a, 5d e 5f; in ARCHITECTURE.md gli «Esiti» delle sessioni 5a (correzioni con motivo e storico), 5c (Typst, file salvati una volta) e della fine del pezzo 5. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della 5f ([#159](https://github.com/av3rgfx/EEcard3/pull/159)) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Marta che ritira i contanti in agenzia, firma e trova la consegna in Connetto; o Sara che preme due volte «Registra la consegna» mentre cade la rete.
-- Da riprendere nella revisione, dalla fine del pezzo 5 (STATUS.md, «Ciò che resta fuori dal pezzo 5»):
-  - le mie voci ancora aperte, una alla volta: la cifra nel prossimo pagamento, «che ti dà l'agenzia» letto da chi possiede, «Per conto di», «Ricevuto da ƎE» nella pagina della casa, l'elenco «Ricevute» al limite di velocità;
-  - la cifra del compenso, che oggi Marta legge senza numero;
-  - «da ritirare in agenzia» accanto a «ƎE consegna entro 10 giorni»: chi deve muoversi, ed entro quando;
-  - «Chi conferma a ƎE di averlo ricevuto» esiste già come frase, ma il pulsante «Ricevuto» no;
-  - il «Cambia» della preferenza fra agenzia e bonifico;
-  - i messaggi «canone pagato» e «canone consegnato», uno solo se accadono lo stesso giorno.
-- Da preparare per il pezzo 6, con prove scritte prima: **nessuna doppia consegna** (doppio invio, rete che cade, due operatori insieme) con il modulo del pezzo 5; la divisione al centesimo fra canone, compenso e netto, anche con due proprietari e con un acconto; i contanti da 5.000 € in su, che vanno con il bonifico; chi può premere «Ricevuto» e chi no.
-- Scrivi la riga del pezzo in docs/PIANO.md e dividilo in sessioni brevi. Le sessioni che toccano denaro, file o il guardiano hanno `sentry-security-review`.
+- Controlla l'ambiente e che la proposta della revisione (PROPOSTA_QUI) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Da costruire, con le prove scritte prima e viste rosse:
+  - **la regola del compenso nell'incarico**, quando si trattiene: percentuale (sul canone solo, o su canone e spese) o cifra fissa al mese, IVA compresa o da aggiungere; anche sul foglio che si firma; con la data da cui vale. Le case già attive senza la regola seguono la scelta K;
+  - **il conto** in centesimi interi, un punto solo del codice, con acconti (scelta J);
+  - **ciò che legge chi possiede**, prima e dopo il pagamento, in agenzia o con bonifico (proposta 7), con il conto sotto; il termine tolto da «Chi fa cosa» quando ritira in agenzia. L'inquilino non vede mai il compenso, nemmeno nei dati della pagina;
+  - **i quattro testi** delle proposte 1–4. Quelli sulla ricevuta valgono solo per le ricevute nuove: i PDF già salvati restano identici.
+- Non in questa sessione: il modulo della consegna (6b), la ricevuta della consegna (6c), «Ricevute», messaggi e guardiano della consegna (6d), il bonifico e «Ricevuto» (6e).
+- Se il collaboratore di ƎE ha risposto sul compenso, te lo scrivo qui; se no, si lavora con regole inventate.
+- Prima del commit finale: controlli completi, prove nel browser con i dati limite, `sentry-security-review` e revisione OCR (AGENTS.md).
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md, poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 6b «Una consegna sola»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 
