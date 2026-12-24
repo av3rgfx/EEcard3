@@ -5,6 +5,7 @@ import { fraseDellaCorrezione } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { inElenco, passaDaEE } from "../lavoro/incarico.ts";
+import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
 
 // La casa a inizio mese detta in parole (sessione 4c; DESIGN.md, «Schermate del proprietario», «Schermate
 // dell'inquilino» e «Testi e forme dell'agente nella sessione 4c»): «Mese: il fatto». Da ciò che il guardiano dà oggi
@@ -24,7 +25,8 @@ export type CasaInPagina = {
   // Solo per chi paga: il totale in grande.
   totale: string | null;
   importi: string[];
-  // «Corretto da ƎE il 3 febbraio: prima era 910,00 €.» (sessione 5a).
+  // Da dove viene la cifra, se non è quella con cui il mese si è aperto: «Corretto da ƎE il 3 febbraio: prima era 910,00 €.»
+  // (sessione 5a), «Da prima di Connetto: l'ha aggiunto ƎE il 20 gennaio.» (sessione 5e). Un mese aggiunto non si corregge.
   corretto: string | null;
   nota: string | null;
   // «Hai già pagato?», dopo la scadenza.
@@ -113,7 +115,9 @@ function fattoDi(casa: CasaDelCliente, oggi: string): { titolo: string; breve: s
       const pagamenti = affitto?.mese?.pagamenti ?? [];
       const unico = pagamenti.length === 1 ? pagamenti[0] : undefined;
       if (casa.ruolo === "proprietario" && unico) return mese(haPagato(unico));
-      return { titolo: `${meseDi(oggi)} è pagato`, breve: unico ? `Pagato ${ilGiornoDelMese(unico.giorno)}` : "Pagato" };
+      // Una ricevuta di carta si riconosce già dal titolo: è il foglio che chi ha pagato ha in mano (sessione 5e).
+      const diCarta = unico?.carta && unico.ricevutaId ? ` · ricevuta ${numeroDellaRicevuta(unico)}` : "";
+      return { titolo: `${meseDi(oggi)} è pagato${diCarta}`, breve: unico ? `Pagato ${ilGiornoDelMese(unico.giorno)}` : "Pagato" };
     }
   }
 }
@@ -125,10 +129,11 @@ const conIlMese = (giorno: string) => `${conIlNome(giorno)} ${nomeDelMese.format
 const haPagato = (p: PagamentoDelMese, quanto = "") => `${p.chi} ha pagato ${quanto}${ilGiornoDelMese(p.giorno)}, in agenzia`;
 const laRicevuta = (p: PagamentoDelMese) => (p.ricevutaId ? { href: `/ricevute/${p.ricevutaId}`, nome: numeroDellaRicevuta(p) } : null);
 
-// Per chi abita la casa: quando, come e il numero. Chi ha pagato si dice solo a chi non è stato.
-function ricevutoDa(p: PagamentoDelMese, comincia: string): string {
+// Per chi abita la casa: quando, come e il numero, se non è già nel titolo. Chi ha pagato si dice solo a chi non è stato.
+function ricevutoDa(p: PagamentoDelMese, comincia: string, nelTitolo = false): string {
+  const numero = nelTitolo && p.carta ? "" : `Ricevuta ${numeroDellaRicevuta(p)}.`;
   const ricevuta = p.ricevutaId
-    ? `Ricevuta ${numeroDellaRicevuta(p)}.`
+    ? [numero, p.carta && ORIGINALE_DI_CARTA].filter(Boolean).join(" ")
     : "La ricevuta comprende un mese prima del tuo arrivo: ce l'ha chi ha pagato.";
   return `${p.lui ? "" : conIlPunto(`Ha pagato ${p.chi}`) + " "}${comincia} da ƎE in agenzia ${conIlMese(p.giorno)}, in contanti. ${ricevuta}`;
 }
@@ -139,7 +144,7 @@ function pagamentiDi(casa: CasaDelCliente, stato: Stato): PagamentoInPagina[] {
   return pagamenti.map((p) => ({
     testo:
       casa.ruolo === "inquilino"
-        ? ricevutoDa(p, intero ? "Ricevuto" : `${euro(p.importo)} ricevuti`)
+        ? ricevutoDa(p, intero ? "Ricevuto" : `${euro(p.importo)} ricevuti`, intero)
         : intero
           ? null
           : `${haPagato(p, `${euro(p.importo)} `)}.`,
@@ -303,7 +308,11 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     totale: mese && inquilino && stato !== "in-parte" ? totale : null,
     // Chi ha già pagato tutto le voci le ha nella ricevuta.
     importi: mese && !(pagato && inquilino) ? importiDi(mese, inquilino && arrivato) : [],
-    corretto: mese?.corretto ? fraseDellaCorrezione(mese.corretto.il, mese.corretto.prima, mese) : null,
+    corretto: mese?.corretto
+      ? fraseDellaCorrezione(mese.corretto.il, mese.corretto.prima, mese)
+      : mese?.aggiunto
+        ? `Da prima di Connetto: l'ha aggiunto ƎE ${ilGiornoDelMese(mese.aggiunto)}.`
+        : null,
     nota: mese && inquilino && !pagato && (casa.affitto?.inquilini.length ?? 0) > 1 ? "È l'importo per tutta la casa, non a testa." : null,
     giaPagato: inquilino && mese && (stato === "non-pagato" || stato === "in-parte") && oggi > mese.scadenza ? giaPagatoDi(dove?.inAgenzia ?? true) : null,
     dove,

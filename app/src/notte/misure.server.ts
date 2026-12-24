@@ -14,12 +14,12 @@ export const misureDelPilota: Compito = {
   async fai(tx, oggi) {
     const contati = await tx.execute(sql`
       with da_contare as (
-        (select mese from canone_del_mese where ${CONTABILE(oggi)} union select mese from stato_visto where ${CONTABILE(oggi)})
+        (select mese from canone_del_mese where aggiunto_il is null and ${CONTABILE(oggi)} union select mese from stato_visto where ${CONTABILE(oggi)})
         except select mese from numero_del_mese
       ), proprietari as (
         select distinct d.mese, p.persona_id, p.societa_id
         from da_contare d
-          join canone_del_mese k on k.mese = d.mese
+          join canone_del_mese k on k.mese = d.mese and k.aggiunto_il is null
           join locazione l on l.id = k.locazione_id
           join proprieta p on p.casa_id = l.casa_id and p.dal < d.mese + interval '1 month' and (p.al is null or p.al >= d.mese)
       )

@@ -2,7 +2,7 @@ import type { RicevutaDelCliente } from "../guardiano/ricevute-del-cliente.serve
 import { giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { euro } from "../lavoro/importi.ts";
-import { numeroDellaRicevuta } from "../lavoro/incasso.ts";
+import { fileInParole, numeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { registrataEOriginale } from "../lavoro/ricevuta.ts";
 import { conIlNome, conIlPunto, meseDi, meseEAnno } from "./casa.ts";
 
@@ -32,6 +32,8 @@ export type RicevuteInPagina = {
   // La più recente del mese scelto; le altre, con più acconti, una per riga.
   ricevuta: RicevutaInPagina | null;
   altre: { href: string; titolo: string; testo: string }[];
+  // Fra tutte ce n'è una di carta: la frase sulle ricevute di prima di Connetto dice «le altre».
+  altreDiCarta: boolean;
 };
 
 const indirizzoDi = (r: RicevutaDelCliente) => `/ricevute/${r.id}`;
@@ -44,11 +46,11 @@ export function ricevutaInPagina(r: RicevutaDelCliente): RicevutaInPagina {
     titolo: titoloDi(r),
     importo: euro(r.importo),
     testo: conIlPunto(`Ricevuti da ƎE in agenzia ${quando}, in contanti, da ${r.chi}`),
-    righe: r.mesi.map((m) => ({ nome: meseEAnno(m.mese), valore: euro(m.importo) })),
+    righe: r.mesi.map((m) => ({ nome: `${meseEAnno(m.mese)}${m.aggiunto ? ", da prima di Connetto" : ""}`, valore: euro(m.importo) })),
     casa: indirizzoBreve(r.casa),
-    registrata: Object.values(registrataEOriginale(r)).join(" "),
+    registrata: Object.values(registrataEOriginale({ ...r, giorno: r.registrata })).join(" "),
     pdf: `${indirizzoDi(r)}/ricevuta.pdf`,
-    nomeDelFile: `Ricevuta-${String(r.numero)}-${String(r.anno)}.pdf`,
+    nomeDelFile: `${fileInParole(r)}.pdf`,
   };
 }
 
@@ -58,7 +60,7 @@ export function ricevuteInPagina(ricevute: readonly RicevutaDelCliente[], q: URL
   const sue = ricevute.filter((r) => r.casaId === laCasa?.casaId);
   const mesi = [...new Set(sue.flatMap((r) => r.mesi.map((m) => m.mese)))].sort().reverse();
   const scelto = mesi.find((m) => m.slice(0, 7) === q.get("mese")) ?? mesi.find((m) => m.slice(0, 4) === q.get("anno")) ?? mesi[0];
-  if (!laCasa || !scelto) return { case: [], anni: [], mesi: [], mese: null, ricevuta: null, altre: [] };
+  if (!laCasa || !scelto) return { case: [], anni: [], mesi: [], mese: null, ricevuta: null, altre: [], altreDiCarta: false };
   const anno = scelto.slice(0, 4);
   const delMese = (mese: string) => sue.flatMap((r) => r.mesi.filter((m) => m.mese === mese));
   const [prima, ...altre] = sue.filter((r) => r.mesi.some((m) => m.mese === scelto));
@@ -84,10 +86,12 @@ export function ricevuteInPagina(ricevute: readonly RicevutaDelCliente[], q: URL
             { nome: "Canone e spese", valore: euro(fatti.conto.dovuto) },
             ...(fatti.importo < fatti.conto.dovuto ? [{ nome: "Arrivati a ƎE", valore: euro(fatti.conto.dovuto - manca) }] : []),
             ...(manca > 0 ? [{ nome: "Mancano", valore: euro(manca) }] : []),
+            ...(fatti.aggiunto ? [{ nome: "Da prima di Connetto", valore: `aggiunto da ƎE ${ilGiorno(fatti.aggiunto)}` }] : []),
           ],
         }
       : null,
     ricevuta: prima ? ricevutaInPagina(prima) : null,
     altre: altre.map((r) => ({ href: indirizzoDi(r), titolo: titoloDi(r), testo: `${euro(r.importo)} ricevuti ${ilGiorno(r.giorno)}` })),
+    altreDiCarta: ricevute.some((r) => r.carta),
   };
 }

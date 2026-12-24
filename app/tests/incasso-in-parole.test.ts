@@ -1,6 +1,22 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { cosaImpedisce, dividi, entroQuando, giaPagato, inParole, ugualeDiOggi, manca, numeroDellaRicevuta, restaDaPagare, SOGLIA_DEI_CONTANTI, type MeseDaIncassare } from "../src/lavoro/incasso";
+import {
+  cartaDalModulo,
+  cartaGiaRegistrata,
+  cosaImpedisce,
+  dividi,
+  entroQuando,
+  fileInParole,
+  giaPagato,
+  inParole,
+  leggiIlFoglio,
+  ugualeDiOggi,
+  manca,
+  numeroDellaRicevuta,
+  restaDaPagare,
+  SOGLIA_DEI_CONTANTI,
+  type MeseDaIncassare,
+} from "../src/lavoro/incasso";
 
 // La divisione di una somma sui mesi e ciò che impedisce di registrarla (pezzo 5, sessione 5b; ticket
 // .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md, «Prove da scrivere prima del codice»). Solo dati inventati.
@@ -147,5 +163,73 @@ describe("i mesi nella pagina", () => {
     expect(restaDaPagare(50000, [mese("2027-02")])).toBe("Restano da pagare 410,00 € di febbraio.");
     expect(restaDaPagare(100000, tre)).toBe("Restano da pagare 820,00 € di febbraio e 910,00 € di marzo.");
     expect(restaDaPagare(273000, tre)).toBeNull();
+  });
+});
+
+// La ricevuta di carta (sessione 5e; storia 3, passi 3–5).
+describe("il foglio del blocchetto", () => {
+  const leggi = (campi: Partial<Parameters<typeof leggiIlFoglio>[0]>) =>
+    leggiIlFoglio({ giorno: "2027-01-07", numero: "12", blocchetto: "", ...campi }, { oggi: "2027-01-08", dal: "2025-09-01" });
+
+  test("il giorno, il numero e il blocchetto: gli zeri davanti, gli spazi e le minuscole non fanno un altro foglio", () => {
+    expect(leggi({})).toEqual({ foglio: { giorno: "2027-01-07", carta: 12, blocchetto: null }, errori: [] });
+    expect(leggi({ numero: " 0012 ", blocchetto: " b " }).foglio).toEqual({ giorno: "2027-01-07", carta: 12, blocchetto: "B" });
+    expect(leggi({ blocchetto: "03" }).foglio?.blocchetto).toBe("3");
+    expect(leggi({ blocchetto: "0" }).foglio?.blocchetto).toBe("0");
+  });
+
+  test("ciò che non va, nell'ordine dei campi", () => {
+    expect(leggi({ giorno: "", numero: "", blocchetto: "" }).errori).toEqual([{ perche: "giorno-del-foglio" }, { perche: "numero-del-foglio", manca: true }]);
+    expect(leggi({ giorno: "2027-02-30" }).errori).toEqual([{ perche: "giorno-del-foglio" }]);
+    expect(leggi({ giorno: "2027-01-09" }).errori).toEqual([{ perche: "giorno-dopo" }]);
+    expect(leggi({ giorno: "2025-08-31" }).errori).toEqual([{ perche: "giorno-prima", dal: "2025-09-01" }]);
+    expect(leggi({ numero: "12B", blocchetto: "blocchetto grande" }).errori).toEqual([{ perche: "numero-del-foglio" }, { perche: "blocchetto" }]);
+  });
+
+  test("dal modulo: solo con la spunta, e un file al posto di un testo non conta", () => {
+    const modulo = new FormData();
+    modulo.set("giorno", "2027-01-07");
+    modulo.set("numero", new File(["12"], "12.txt"));
+    expect(cartaDalModulo(modulo)).toBeNull();
+    modulo.set("di-carta", "si");
+    expect(cartaDalModulo(modulo)).toEqual({ giorno: "2027-01-07", numero: "", blocchetto: "" });
+  });
+
+  test.each([
+    [{ perche: "giorno-del-foglio" } as const, "Scrivi il giorno che c'è sul foglio."],
+    [{ perche: "giorno-dopo" } as const, "Questo giorno non è ancora arrivato: ricontrolla la data sul foglio."],
+    [{ perche: "giorno-prima", dal: "2025-09-01" } as const, "L'affitto è cominciato il 1° settembre 2025: ricontrolla la data sul foglio."],
+    [{ perche: "numero-del-foglio", manca: true } as const, "Scrivi il numero che c'è sul foglio."],
+    [{ perche: "numero-del-foglio" } as const, "Scrivi solo il numero del foglio, per esempio 12. Se accanto c'è una lettera, va in «Blocchetto»."],
+    [{ perche: "blocchetto" } as const, "Solo lettere e numeri, al massimo 10, per esempio B."],
+    // I contanti contano nel giorno del foglio: il rimedio non è un bonifico, i soldi sono già stati presi.
+    [
+      { perche: "contanti", giaOggi: 382500, foglioDel: "2027-01-07" } as const,
+      "In contanti si arriva al massimo a 4.999,99 € al giorno per persona, e Karim Haddad il 7 gennaio 2027 ha già dato 3.825,00 €. Ricontrolla il giorno e la cifra sul foglio.",
+    ],
+  ])("%o", (impedimento, frase) => {
+    expect(inParole({ ...impedimento }, "Karim Haddad")).toBe(frase);
+  });
+
+  test("il numero e il nome del file, con e senza il blocchetto", () => {
+    const dodici = { numero: null, anno: 2027, carta: 12, blocchetto: null };
+    expect([numeroDellaRicevuta(dodici), fileInParole(dodici)]).toEqual(["di carta n.\u00a012", "Copia-ricevuta-di-carta-12-2027"]);
+    const conB = { ...dodici, blocchetto: "B" };
+    expect([numeroDellaRicevuta(conB), fileInParole(conB)]).toEqual(["di carta n.\u00a012 del blocchetto B", "Copia-ricevuta-di-carta-B-12-2027"]);
+    expect(fileInParole({ numero: 1, anno: 2027, carta: null, blocchetto: null })).toBe("Ricevuta-1-2027");
+  });
+
+  test("lo stesso foglio di nuovo: chi, quando, per quali mesi e di chi", () => {
+    const di = { chi: "Elena Riva", il: "2027-01-08T08:42:00Z", numero: null, anno: 2027, carta: 12, blocchetto: null, paga: "Karim Haddad", mesi: ["2026-12-01", "2027-01-01"] };
+    expect(cartaGiaRegistrata(di, "2027-01-08")).toBe("La ricevuta di carta n.\u00a012 è già registrata: l'ha segnata Elena Riva alle 9:42, per dicembre e gennaio di Karim Haddad.");
+    expect(cartaGiaRegistrata(di, "2027-01-11")).toContain("l'ha segnata Elena Riva l'8 gennaio alle 9:42");
+  });
+
+  test("la stessa cifra nel giorno del foglio, e un mese da prima di Connetto nella lista", () => {
+    expect(ugualeDiOggi(75000, [{ importo: 75000, numero: 2, anno: 2027 }], "2027-01-07")).toBe(
+      "Il 7 gennaio 2027 per questa casa c'è già un incasso di 750,00 €, ricevuta n.\u00a02/2027. Registra solo se è un altro pagamento.",
+    );
+    const dicembre = { mese: "2026-12-01", scadenza: "2026-12-05", pagato: 0, daPrima: "2027-01-04" };
+    expect(entroQuando(dicembre, "2027-01-08")).toBe("era da pagare entro il 5, da prima di Connetto");
   });
 });

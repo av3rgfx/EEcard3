@@ -158,52 +158,41 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: pezzo 5, sessione 5e «La ricevuta di carta»
+## Costruzione: pezzo 5, sessione 5f, fine del pezzo e resoconto
 
-**Prossima sessione.** Il 23/12/2026 è fatta la **5d «Gennaio è pagato»**: i clienti leggono il mese pagato e trovano la ricevuta, Sara ha gli incassi di oggi (STATUS.md, primo punto di ripresa). La sua proposta, [#157](https://github.com/av3rgfx/EEcard3/pull/157), tocca il guardiano; l'utente ha chiesto di unirla (se è entrata lo dice il ramo principale). Dopo la 5e resta la **5f:** la fine del pezzo.
+**Prossima sessione.** Il 23/12/2026 è fatta la **5e «La ricevuta di carta»**: un pagamento con il foglio del blocchetto si segna con il suo giorno e il suo numero, e Sara aggiunge un mese ancora aperto da prima di Connetto (STATUS.md, primo punto di ripresa). La sua proposta, [#158](https://github.com/av3rgfx/EEcard3/pull/158), tocca le regole del denaro nel database: la unisci tu. La 5f fa i controlli di fine pezzo e scrive il resoconto. Poi:
+- **pezzo 6:** la sua revisione con le storie di prova.
 
 **A cura dell'utente:**
-- aprire la sessione sull'ambiente «EECard3»;
-- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* **com'è la ricevuta di carta di oggi, come la numerano e chi la firma** (serve proprio alla 5e: se il numero riparte ogni anno o a ogni blocchetto, e se ha una lettera); chi paga la marca da 2 €; se accettano acconti; **ragione sociale, partita IVA e sede di ƎE**, che sul foglio sono ancora «da inserire». *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
+- aprire la sessione sull'ambiente «EECard3». L'ultima proposta del pezzo la unisci tu, dopo il resoconto;
+- quando senti il collaboratore di ƎE (nessun messaggio parte da qui). *Servono al pezzo 5:* **com'è la ricevuta di carta di oggi, come la numerano e chi la firma** (se il numero riparte ogni anno o a ogni blocchetto, e se ha una lettera: la 5e regge questi casi, se è diverso si cambia una regola); chi paga la marca da 2 €; se accettano acconti; **ragione sociale, partita IVA e sede di ƎE**, che sul foglio sono ancora «da inserire». *Agli altri:* come si calcola il compenso di ƎE (percentuale di cosa, con o senza IVA); il telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso; il termine di consegna del canone (PRODUCT.md §10.10);
 - prima dei clienti veri, quando vuoi: le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8) e il parere legale sul testo della ricevuta;
 - quando vuoi (non blocca): stampare una ricevuta di prova su una stampante vera; le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (STATUS.md); provare tessera, benvenuto, casa e profilo su un iPhone vero, quando ci sarà un indirizzo di prova; cancellare la chiave d'accesso di Scalingo e il segreto per `auth.scalingo.com` nelle impostazioni dell'ambiente.
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5e: la ricevuta di carta ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5).
+Costruzione del percorso 1, pezzo 5 «Luca paga in agenzia», sessione 5f: controlli di fine pezzo e resoconto ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5. Poi:
-- il ticket `.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md`: scheda 5, proposta 4 (la risposta è nei «Commenti»), scelte dell'agente B, C e D;
-- in docs/storie-di-prova.md, «Pezzo 5»: storia 3, e le «Prove automatiche normali» che parlano di ricevute di carta;
-- in PRODUCT.md §7, §10.3 («Ricevute di carta e mesi di prima») e in §12 la riga del 22/12/2026 «Luca paga in agenzia»;
-- in DESIGN.md «Pagato con una ricevuta di carta» (proposta 4, in «Spazio dell'operatore»), «Copia della ricevuta di carta» (in «Ricevute stampate») e i «Testi e forme dell'agente» delle sessioni **5b**, **5c** e **5d**;
-- in ARCHITECTURE.md «Mesi», «Piano carta» e gli «Esiti» delle sessioni **5b**, **5c** e **5d**.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa), in docs/PIANO.md «Regole di ogni pezzo» e la riga del pezzo 5, i ticket `.scratch/costruzione-percorso-1/issues/04-quando-un-pezzo-e-finito.md` (lista di fine pezzo e resoconto) e `.scratch/costruzione-percorso-1/issues/09-prova-con-sub-agenti.md` (prova piccola con i clienti simulati), in docs/storie-di-prova.md il «Pezzo 5» con le sue prove automatiche normali. In ARCHITECTURE.md gli «Esiti» delle sessioni 5a, 5b, 5c, 5d e 5e; in DESIGN.md i testi dell'agente delle stesse sessioni. Per come si è fatta l'ultima volta, il punto di ripresa di STATUS.md della fine del pezzo 4 (sessione 4e). Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-Leggi a pezzi, non i file interi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
-
-- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5d ([#157](https://github.com/av3rgfx/EEcard3/pull/157)) sia nel ramo principale; se manca, dimmelo prima di cominciare. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- **Prima di scrivere il vincolo sul numero del blocchetto**, guarda se so già come lo numera ƎE. Se non lo so, chiedimelo o proponi la forma che regge i casi possibili (numero che riparte ogni anno, o a ogni blocchetto): un vincolo sbagliato rifiuterebbe una ricevuta vera.
-- Costruisci:
-  - **«Pagato con una ricevuta di carta»** nel modulo dell'incasso che c'è già: i mesi, il giorno vero e il numero del foglio. Nessun numero nuovo di Connetto; le stesse tre difese contro il doppio pagamento; i contanti da 5.000 € contano nel giorno scritto sul foglio, non in quello in cui si registra;
-  - **lo stesso foglio non si segna due volte:** «La ricevuta di carta n. 12 è già registrata», con chi e quando, anche da due computer insieme;
-  - **la copia in PDF**, con la fascia decisa, salvata una volta e mai rifatta, controllata da veraPDF. Niente foglio da firmare e niente passi sulla carta: l'originale c'è già;
-  - **il mese «da prima di Connetto»:** Sara aggiunge un mese ancora aperto, che si incassa come gli altri; uno già pagato prima non si aggiunge;
-  - ciò che leggono **Luca e Marta**: «Gennaio è pagato · ricevuta di carta n. 12», la copia in «Ricevute» con «Scarica» e «Invia», e per un mese da prima di Connetto da dove viene;
-  - **gli elenchi della 5d** (incassi di oggi, ultimi pagamenti, «Ricevute», «già pagato») oggi si aspettano un numero di Connetto per ogni incasso: un incasso con il foglio di carta non lo ha. Decidi se conta fra gli incassi di oggi quando il giorno sul foglio è un altro, e scrivi perché.
-- Il guardiano non si allarga: la copia segue la stessa regola della ricevuta (`leggeLaRicevuta`), e un mese da prima di Connetto quella del mese (`leggeIlMese`).
-- Le schermate nuove e quelle toccate seguono il redesign; per disegnarle e rivederle usa la skill `ui-ux-breccia` (procedure B e A), senza riaprire ciò che è già approvato.
-- Prove scritte prima e viste fallire, una per una:
-  - lo stesso numero di carta segnato due volte, anche nello stesso istante, e una scrittura diretta nel database;
-  - il numero di Connetto non si muove: dopo due fogli di carta la prossima ricevuta è la n. 1;
-  - una casa che entra in Connetto con il mese già pagato su carta; un mese da prima di Connetto aggiunto due volte, o già pagato;
-  - un giorno nel futuro, o prima che cominci l'affitto; i contanti da 5.000 € nel giorno del foglio;
-  - le righe nuove della prova delle sette persone per la copia; la copia identica, byte per byte, a quella salvata;
-  - la storia 3 nel browser, per intero.
-- `sentry-security-review` su ciò che è cambiato. Browser a 360, 390, 768 e 1440 px. Misura la velocità delle pagine toccate; alzare un limite o aggiungere una richiesta aspetta me, con i numeri. Le più vicine al limite: `/ricevute` (23–37 ms su 42), la pagina della persona (14–26 su 33) e la coda (15–23 su 30). **La coda su una macchina lenta di GitHub ha già superato il suo limite** (31,3 ms): prima di aggiungerle altro leggi «Esiti della sessione 5d» in ARCHITECTURE.md, dove c'è anche perché il controllo misura più del vero, e portami la scelta con i numeri.
-- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano. Se la proposta tocca il guardiano, i controlli o le regole del denaro nel database, **la unisco io**: dimmi che cosa guardare.
+- Controlla l'ambiente (librerie di `app/`, con `npm ci` se mancano; Node; `npm run ambiente -- --senza-app`) e che la proposta della 5e ([#158](https://github.com/av3rgfx/EEcard3/pull/158)) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- **La velocità** si misura con React di produzione (mia scelta del 23/12/2026; ARCHITECTURE.md, «Velocità con molti utenti»). Le più vicine al limite: `/ricevute` (31–39 ms su 42) e la pagina di una ricevuta (24–32 su 36). Nessun limite si alza senza di me.
+- Controlli di fine pezzo, sulle pagine del pezzo 5 («Correggi il canone», «Aggiungi un mese da prima di Connetto», «Registra l'incasso» con l'anteprima, la ricevuta di carta e i passi sul foglio, la casa dopo il pagamento per chi abita e chi possiede, «Ricevute», una ricevuta, gli incassi di oggi, «Ultimi pagamenti»):
+  - le tre storie del pezzo 5 in automatico nel browser, con le schermate per il resoconto (`CONNETTO_SCHERMATE`);
+  - `sentry-security-review` sul pezzo intero: i file delle ricevute, le tre difese, il guardiano per mese, la ricevuta di carta (già riviste in ogni sessione: guarda l'insieme);
+  - browser a 360, 390, 768 e 1440 px, con testo al 200%, solo tastiera, scuro e movimento ridotto;
+  - dati limite con `break-ui` (nomi e indirizzi lunghi, molti mesi in una ricevuta, importi grandi, molte ricevute, numeri di foglio e blocchetto lunghi), in una copia del database;
+  - il denaro sotto sforzo: molti incassi insieme, al banco e su carta, con correzioni e lavoro notturno nello stesso momento; numeri senza buchi né doppioni e totali che tornano;
+  - memoria con tetto 256 e 512 MB, con Typst che lavora;
+  - tetti di richieste e tempi delle pagine nuove sui dati grandi;
+  - righe nuove della tabella di §10.7 nella prova delle sette persone: controlla che coprano tutte le colonne;
+  - **prova piccola con i clienti simulati**, sub-agenti che vedono solo lo schermo (per esempio Elena che trova sul banco un foglio di carta di ieri e deve segnarlo, Luca che vuole mandare la ricevuta al commercialista, Marta che vuole sapere dove sono i suoi soldi), senza dire loro dove sono le cose che devono trovare da sole;
+  - i difetti trovati si correggono con una prova vista rossa; i punti di «Da sapere» delle sessioni del pezzo si correggono o vanno in «ciò che resta fuori», con chi li decide.
+- Revisione OCR prima del commit finale (`npm --prefix app run --silent ocr -- …`), con i difetti critici e alti corretti da una prova; se OCR non parte, dichiaralo e fai la revisione a mano.
+- **Resoconto di fine pezzo** in chat e in STATUS.md: le storie con le schermate, la lista di fine pezzo con gli esiti, ciò che resta fuori (con chi lo decide o in quale pezzo arriva), i testi dell'agente ancora in attesa. È l'ultima proposta del pezzo: **non attivare l'unione automatica**, la unisco io dopo il resoconto.
 - Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 5f), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la revisione del pezzo 6), poi fai commit e push sul branch della sessione e crea o aggiorna la PR.
 
 ---
 

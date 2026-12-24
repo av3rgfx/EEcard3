@@ -122,7 +122,7 @@ const laSuaRicevuta = async (cliente: string) =>
 
 // Una ricevuta dell'agenzia dell'operatore con i suoi due PDF veri (sessione 5c): nei dati grandi sono finti, e non pesano.
 async function unaRicevuta(quale?: string) {
-  const { foglio, pdf } = await preparaIFile(RICEVUTA_DI_LUCA, new Date());
+  const [foglio, pdf] = (await preparaIFile(RICEVUTA_DI_LUCA, new Date())).map((f) => f.contenuto);
   const collegamento = await pool.connect();
   try {
     await collegamento.query("begin");
@@ -130,7 +130,7 @@ async function unaRicevuta(quale?: string) {
     const { rows } = await collegamento.query<{ id: string }>(
       `update file_della_ricevuta f set contenuto = case f.tipo when 'foglio' then $1::bytea else $2::bytea end
        where f.ricevuta_id = coalesce($3, (select id from ricevuta where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-         order by id limit 1)) returning f.ricevuta_id as id`,
+         and carta is null order by id limit 1)) returning f.ricevuta_id as id`,
       [foglio, pdf, quale ?? null],
     );
     await collegamento.query("commit");

@@ -12,16 +12,17 @@ export type ErroreDellaCorrezione = "non-valido" | "manca" | "uguale";
 export type ErroriDellaCorrezione = Partial<Record<"canone" | "oneri" | "giornoDiScadenza" | "motivo" | "niente", ErroreDellaCorrezione>>;
 export const LUNGHEZZA_DEL_MOTIVO = 200;
 
+const importoDi = (campi: Record<string, string>, nome: string) => {
+  const letto = leggiImporto((campi[nome] ?? "").slice(0, 200));
+  return "centesimi" in letto ? letto.centesimi : null;
+};
+
 // Tutti e tre i dati servono: qui un campo vuoto non è «da inserire». Gli oneri a 0 sono un dato.
 export function leggiLaCorrezione(campi: Record<string, string>): { dati: DatiDelCanone | null; errori: ErroriDellaCorrezione } {
-  const importo = (nome: string) => {
-    const letto = leggiImporto((campi[nome] ?? "").slice(0, 200));
-    return "centesimi" in letto ? letto.centesimi : null;
-  };
   const scritto = (campi.giornoDiScadenza ?? "").trim();
   const giorno = /^\d{1,2}$/.test(scritto) ? Number(scritto) : 0;
-  const canone = importo("canone");
-  const oneri = importo("oneri");
+  const canone = importoDi(campi, "canone");
+  const oneri = importoDi(campi, "oneri");
   const errori: ErroriDellaCorrezione = {
     ...(canone ? {} : { canone: "non-valido" }),
     ...(oneri === null ? { oneri: "non-valido" } : {}),
@@ -88,6 +89,31 @@ export function mesiDaAprire({ dal, al, attivaDal }: LocazioneAttiva, giorno: nu
     if (!aperti.includes(mese) && scadenza > attivaDal && scadenza >= dal && (al === null || scadenza <= al)) mesi.push({ mese, scadenza });
   }
   return mesi;
+}
+
+// I mesi «da prima di Connetto» che si possono aggiungere, dal più recente (sessione 5e): l'affitto era già cominciato e la
+// scadenza è entro il giorno dell'attivazione, cioè quelli che la regola qui sopra non apre. Decide il database
+// (mese_da_prima_valido, migrazione 0026).
+export function mesiDaPrima({ dal, al, attivaDal }: LocazioneAttiva, giorno: number, ciSono: readonly string[]): Pick<MeseAperto, "mese" | "scadenza">[] {
+  const mesi: Pick<MeseAperto, "mese" | "scadenza">[] = [];
+  for (let mese = `${dal.slice(0, 7)}-01`; mese <= attivaDal; mese = meseDopo(mese)) {
+    const scadenza = scadenzaDelMese(mese, giorno);
+    if (!ciSono.includes(mese) && scadenza <= attivaDal && scadenza >= dal && (al === null || scadenza <= al)) mesi.unshift({ mese, scadenza });
+  }
+  return mesi;
+}
+
+// Il modulo del mese da prima di Connetto: la cifra che manca, divisa come la leggono i clienti. Una delle due può essere 0,
+// se manca solo l'altra.
+export type ErroriDelMese = { canone?: "non-valido" | "zero"; oneri?: "non-valido" };
+export function leggiIlMeseDaPrima(campi: Record<string, string>): { importi: { canone: number; oneri: number } | null; errori: ErroriDelMese } {
+  const canone = importoDi(campi, "canone");
+  const oneri = importoDi(campi, "oneri");
+  const errori: ErroriDelMese = {
+    ...(canone === null ? { canone: "non-valido" } : canone === 0 && oneri === 0 ? { canone: "zero" } : {}),
+    ...(oneri === null ? { oneri: "non-valido" } : {}),
+  };
+  return { importi: canone !== null && oneri !== null && canone + oneri > 0 ? { canone, oneri } : null, errori };
 }
 
 // L'anteprima prima di salvare, una riga per gruppo di mesi vicini che cambiano allo stesso modo.

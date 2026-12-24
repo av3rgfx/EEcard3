@@ -9,7 +9,20 @@ import { bloccaLaCasa } from "./attivazione.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { meseDopo } from "./correzione.ts";
-import { cosaImpedisce, dividi, manca, type GiaPagato, type Impedimento, type IncassoDiOggi, type MeseDaIncassare } from "./incasso.ts";
+import {
+  cosaImpedisce,
+  dividi,
+  leggiIlFoglio,
+  manca,
+  type CampiDellaCarta,
+  type CartaGiaRegistrata,
+  type FoglioDiCarta,
+  type GiaPagato,
+  type Impedimento,
+  type IncassoDiOggi,
+  type MeseDaIncassare,
+  type NumeroDellaRicevuta,
+} from "./incasso.ts";
 import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, intestazione, preparaIFile } from "./ricevuta.server.ts";
@@ -21,11 +34,13 @@ import { unaVoltaSola } from "./una-volta-sola.server.ts";
 // sue parti per mese e la ricevuta numerata nascono nella stessa transazione, con la casa bloccata: chi corregge il canone,
 // il lavoro notturno e un altro incasso aspettano. Dalla sessione 5c lì nascono anche il foglio e il PDF
 // (ricevuta.server.ts): se non si fanno, torna indietro tutto, anche il numero.
+// Dalla sessione 5e lo stesso modulo registra anche «Pagato con una ricevuta di carta»: il giorno e il numero sono quelli del
+// foglio, Connetto non dà un numero suo e salva solo la copia in PDF (ARCHITECTURE.md, «Esiti della sessione 5e»).
 // Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa risposta.
 
 // Chi paga: l'inquilino di oggi di quella casa, o la società inquilina che rappresenta oggi (scelta G).
 const chiPaga = (operatore: Operatore, personaId: string, casaId: string, oggi: string) => sql`
-  select x.persona_id, x.societa_id, x.locazione_id, parte.chi
+  select x.persona_id, x.societa_id, x.locazione_id, x.dal, parte.chi
   from locazione l join inquilino x on x.locazione_id = l.id
     cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where l.casa_id = ${casaId} and l.agenzia_id = ${operatore.agenziaId}
@@ -36,8 +51,8 @@ const chiPaga = (operatore: Operatore, personaId: string, casaId: string, oggi: 
   order by x.persona_id nulls last, x.creato_il, x.id
   limit 1`;
 
-// Il dovuto di un mese, diviso: lo scrive la ricevuta.
-type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number };
+// Il dovuto di un mese, diviso: lo scrive la ricevuta. «daPrima»: il giorno in cui ƎE l'ha aggiunto da prima di Connetto.
+type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number; daPrima: string | null };
 type Situazione = Indirizzo & {
   personaId: string | null;
   societaId: string | null;
@@ -48,14 +63,23 @@ type Situazione = Indirizzo & {
   parziali: boolean;
   // Almeno un proprietario di oggi è una società: la fattura, se serve, la fa lei (PRODUCT.md §10.3).
   dellaSocieta: boolean;
-  contantiOggi: number;
-  // Gli incassi già registrati oggi per questa locazione, nell'ordine dei numeri.
-  incassiDiOggi: IncassoDiOggi[];
+  // Da quando chi paga è in affitto: un foglio di carta non può essere di prima.
+  dal: string;
+  // La casa è attiva da poco e l'affitto c'era già: può mancare un mese da prima di Connetto.
+  appenaEntrata: boolean;
+  // I contanti di chi paga, giorno per giorno, e gli incassi di questa locazione, nell'ordine in cui sono arrivati:
+  // nell'ultimo anno, e nel giorno del foglio di carta.
+  contanti: { giorno: string; importo: number }[];
+  incassi: (IncassoDiOggi & { giorno: string })[];
   // I mesi che mancano, dal più vecchio: quelli aperti e quelli che l'incasso può aprire, fino al mese che viene.
   mesi: MeseDellIncasso[];
 };
 
-const situazione = (operatore: Operatore, personaId: string, casaId: string, oggi: string) => sql`
+// Per quanti giorni dopo l'attivazione la pagina ricorda che può mancare un mese di prima.
+const APPENA_ENTRATA = 90;
+const situazione = (operatore: Operatore, personaId: string, casaId: string, oggi: string, giorno = oggi) => {
+  const recente = sql`(x.giorno > ${oggi}::date - 366 or x.giorno = ${giorno}::date)`;
+  return sql`
   with paga as (${chiPaga(operatore, personaId, casaId, oggi)}),
     ${mesiCheMancano(oggi, { fino: meseDopo(oggi), soloDi: sql`(select locazione_id from paga)` })}
   select paga.persona_id as "personaId", paga.societa_id as "societaId", paga.locazione_id as "locazioneId", paga.chi,
@@ -64,18 +88,25 @@ const situazione = (operatore: Operatore, personaId: string, casaId: string, ogg
     coalesce(i.parziali, false) as parziali,
     exists (select from proprieta x where x.casa_id = c.id and x.societa_id is not null
       and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) as "dellaSocieta",
-    contanti_del_giorno(paga.persona_id, paga.societa_id, ${oggi}::date) as "contantiOggi",
-    (select coalesce(json_agg(json_build_object('importo', x.importo, 'numero', r.numero, 'anno', r.anno) order by r.numero), '[]')
-      from incasso x join ricevuta r on r.incasso_id = x.id where x.locazione_id = paga.locazione_id and x.giorno = ${oggi}::date) as "incassiDiOggi",
+    paga.dal, coalesce(paga.dal <= c.attiva_dal and c.attiva_dal > ${oggi}::date - ${APPENA_ENTRATA}::integer, false) as "appenaEntrata",
+    (select coalesce(json_agg(x order by x.giorno), '[]') from (
+      select x.giorno, sum(x.importo)::integer as importo from incasso x
+      where (x.persona_id = paga.persona_id or x.societa_id = paga.societa_id) and x.mezzo = 'contanti' and ${recente}
+      group by x.giorno) x) as contanti,
+    (select coalesce(json_agg(json_build_object('giorno', x.giorno, 'importo', x.importo, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto)
+        order by x.registrato_il), '[]')
+      from incasso x join ricevuta r on r.incasso_id = x.id where x.locazione_id = paga.locazione_id and ${recente}) as incassi,
     (select coalesce(json_agg(m order by m.mese), '[]') from (
-      select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto, v.canone, v.oneri
+      select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto, v.canone, v.oneri, k.aggiunto_il as "daPrima"
       from canone_del_mese k cross join lateral conto_del_mese(k.id) t
         cross join lateral (select canone, oneri from versioni_del_mese(k.id) order by posto desc limit 1) v
       where k.locazione_id = paga.locazione_id and t.pagato < t.dovuto
       union all
-      select mese, scadenza, canone + oneri, 0, false, canone, oneri from mesi) m) as mesi
+      select mese, scadenza, canone + oneri, 0, false, canone, oneri, null from mesi) m) as mesi
   from paga join casa c on c.id = ${casaId}
     left join lateral (select dove_paga, parziali from incarico where casa_id = c.id order by versione desc limit 1) i on true`;
+};
+const contantiDel = (ora: Situazione, giorno: string) => ora.contanti.find((c) => c.giorno === giorno)?.importo ?? 0;
 
 // «Registra l'incasso» in cima ad «Al banco» (DESIGN.md, «Al banco»): una riga per casa in affitto oggi alla persona, o alla
 // società che rappresenta oggi, dove si incassa in agenzia; il mese più vecchio che manca e quanti altri ce ne sono. Una
@@ -113,19 +144,17 @@ export const daIncassareInJson = (persona: SQL, agenziaId: string, oggi: string)
 // rappresenta oggi, dal più recente, ciascuno con la sua ricevuta. Una sottorichiesta della stessa pagina; due letture,
 // ognuna con il suo indice.
 const ULTIMI = 5;
-export type UltimoPagamento = Indirizzo & {
+export type UltimoPagamento = Indirizzo & NumeroDellaRicevuta & {
   // L'incasso, che apre la pagina della sua ricevuta (paginaDellaRicevuta).
   modulo: string;
   casaId: string;
   giorno: string;
   importo: number;
-  numero: number;
-  anno: number;
   mesi: string[];
   societa: string | null;
 };
 export const ultimiPagamentiInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
-  select coalesce(json_agg(json_build_object('modulo', u.id, 'casaId', c.id, 'giorno', u.giorno, 'importo', u.importo, 'numero', r.numero, 'anno', r.anno,
+  select coalesce(json_agg(json_build_object('modulo', u.id, 'casaId', c.id, 'giorno', u.giorno, 'importo', u.importo, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
     'mesi', (select json_agg(k.mese order by k.mese) from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = u.id),
     'societa', (select s.ragione_sociale from societa s where s.id = u.societa_id),
     'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune) order by u.giorno desc, u.registrato_il desc), '[]')
@@ -145,14 +174,12 @@ const registratoIn = (operatore: Operatore, { personaId, casaId, modulo }: DiChi
   where i.id = ${modulo} and i.agenzia_id = ${operatore.agenziaId} and l.casa_id = ${casaId}
     and (i.persona_id = ${personaId} or i.societa_id is not null)`;
 
-export type Registrato = Indirizzo & {
+export type Registrato = Indirizzo & NumeroDellaRicevuta & {
   chi: string;
   importo: number;
   giorno: string;
   il: string;
   da: string;
-  numero: number;
-  anno: number;
   // Per aprire il foglio e il PDF.
   ricevutaId: string;
   // Quanto è andato a ogni mese, e quanto gli manca ancora adesso.
@@ -177,7 +204,7 @@ export async function paginaDellIncasso(
     await db.execute<{ registrato: Registrato | null; daPagare: Situazione | null }>(sql`
       select (
         select json_build_object('chi', parte.chi, 'importo', x.importo, 'giorno', x.giorno, 'il', x.registrato_il, 'da', d.nome || ' ' || d.cognome,
-          'numero', r.numero, 'anno', r.anno, 'ricevutaId', r.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
+          'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'ricevutaId', r.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
           'parti', (select json_agg(json_build_object('mese', k.mese, 'importo', p.importo, 'manca', t.dovuto - t.pagato) order by k.mese)
             from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t
             where p.incasso_id = x.id))
@@ -189,17 +216,20 @@ export async function paginaDellIncasso(
   ).rows;
   if (riga?.registrato) return { registrato: riga.registrato };
   if (!riga?.daPagare) return null;
-  const { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, contantiOggi, incassiDiOggi, mesi } = riga.daPagare;
-  return { registrato: null, daPagare: { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, contantiOggi, incassiDiOggi, mesi } };
+  const { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, dal, appenaEntrata, contanti, incassi, mesi } = riga.daPagare;
+  return { registrato: null, daPagare: { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, dal, appenaEntrata, contanti, incassi, mesi } };
 }
 
-// Il modulo: ogni mese con quanto mancava quando la pagina si è aperta («2027-02-01/91000»), e l'importo scritto.
-export type CampiDellIncasso = { mesi: string[]; importo: string };
+// Il modulo: ogni mese con quanto mancava quando la pagina si è aperta («2027-02-01/91000»), l'importo scritto e, se è pagato
+// con una ricevuta di carta, ciò che c'è sul foglio.
+export type CampiDellIncasso = { mesi: string[]; importo: string; carta?: CampiDellaCarta | null };
 export type EsitoIncasso =
   // Anche lo stesso modulo inviato di nuovo.
   | { esito: "registrato" }
   // Un altro modulo ha già pagato almeno uno dei mesi scelti.
   | { esito: "gia-pagato"; mesi: GiaPagato[] }
+  // Lo stesso foglio di carta è già registrato, per questi o per altri mesi.
+  | { esito: "carta-gia-registrata"; gia: CartaGiaRegistrata }
   // Quanto manca non è più quello che la pagina diceva: una correzione, un acconto. Si rilegge, e non si registra.
   | { esito: "cambiato" }
   | { esito: "impedito"; impedimento: Impedimento }
@@ -231,6 +261,11 @@ const inRicevuta = (importo: number, mesi: MeseDellIncasso[]): MeseInRicevuta[] 
     mesi.filter((m) => m.mese === p.mese).map((m) => ({ mese: m.mese, canone: m.canone, oneri: m.oneri, giaPagato: m.pagato, pagato: p.importo })),
   );
 
+// Il giorno dei contanti: quello del foglio di carta, se è scritto come una data, altrimenti oggi.
+const giornoScritto = ({ carta }: CampiDellIncasso, oggi: string) => (carta && leggiIlFoglio({ ...carta, numero: "1", blocchetto: "" }, { oggi, dal: "" }).foglio?.giorno) || oggi;
+const delFoglio = (foglio: FoglioDiCarta | null | undefined): NumeroDellaRicevuta | null =>
+  foglio ? { numero: null, anno: Number(foglio.giorno.slice(0, 4)), carta: foglio.carta, blocchetto: foglio.blocchetto } : null;
+
 const nomeDi = (operatore: Operatore) => `${operatore.nome} ${operatore.cognome}`;
 
 // Il foglio come verrebbe con questi mesi e questo importo, in un'immagine (DESIGN.md, «Incasso al banco»). Niente si
@@ -243,13 +278,16 @@ export async function anteprimaDellIncasso(
   oggi = oggiARoma(),
 ): Promise<Buffer | null> {
   if (!UUID.test(di.personaId) || !UUID.test(di.casaId)) return null;
-  const [ora] = (await db.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi))).rows;
+  const [ora] = (await db.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi, giornoScritto(campi, oggi)))).rows;
   if (!ora?.inAgenzia) return null;
+  const letto = campi.carta ? leggiIlFoglio(campi.carta, { oggi, dal: ora.dal }) : null;
+  if (letto && !letto.foglio) return null;
+  const giorno = letto?.foglio?.giorno ?? oggi;
   const { mesi, cambiato } = mesiScelti(ora, campi.mesi);
   const importo = importoScritto(campi.importo);
-  if (cambiato || importo === null || cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: ora.contantiOggi })) return null;
+  if (cambiato || importo === null || cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno) })) return null;
   const testa = await intestazione(db, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
-  return anteprimaDelFoglio({ ...testa, giorno: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) });
+  return anteprimaDelFoglio({ ...testa, numero: delFoglio(letto?.foglio), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) });
 }
 
 // Quanti incassi insieme tengono un collegamento al database, dei dieci che l'app ha (src/db.server.ts). Il numero della
@@ -276,9 +314,16 @@ export async function registraLIncasso(
 
 function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: CampiDellIncasso, adesso: Date) {
   const oggi = oggiARoma(adesso);
+  const giornoDeiContanti = giornoScritto(campi, oggi);
+  // Il foglio di carta letto con la casa bloccata: serve ancora se un altro computer lo segna nello stesso istante.
+  let foglio: FoglioDiCarta | null = null as FoglioDiCarta | null;
   return unaVoltaSola<EsitoIncasso>(db, {
     blocca: async (tx) => (await bloccaLaCasa(tx, operatore, di.casaId, oggi)) !== null,
     giaArrivato: async (esecutore) => (await esecutore.execute(sql`select 1 ${registratoIn(operatore, di)}`)).rows.length > 0,
+    async arrivatoPrima(esecutore) {
+      const gia = foglio && (await stessoFoglio(esecutore, operatore, foglio));
+      return gia ? { esito: "carta-gia-registrata", gia } : null;
+    },
     async registra(tx) {
       const [paga] = (await tx.execute<{ persona_id: string | null; societa_id: string | null }>(chiPaga(operatore, di.personaId, di.casaId, oggi))).rows;
       if (!paga) return { esito: "non-trovata" };
@@ -289,9 +334,20 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
           ? sql`select 1 from persona where id = ${paga.persona_id} for no key update`
           : sql`select 1 from societa where id = ${paga.societa_id} for no key update`,
       );
-      const [ora] = (await tx.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi))).rows;
+      const [ora] = (await tx.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi, giornoDeiContanti))).rows;
       if (!ora) return { esito: "non-trovata" };
       if (!ora.inAgenzia) return { esito: "non-si-incassa" };
+
+      // Prima il foglio, poi i mesi: a chi segna di nuovo lo stesso foglio si dice quello, non «già pagato».
+      if (campi.carta) {
+        const letto = leggiIlFoglio(campi.carta, { oggi, dal: ora.dal });
+        if (!letto.foglio) return { esito: "impedito", impedimento: letto.errori[0] ?? { perche: "numero-del-foglio" } };
+        foglio = letto.foglio;
+        const gia = await stessoFoglio(tx, operatore, letto.foglio);
+        if (gia) return { esito: "carta-gia-registrata", gia };
+      }
+      const giorno = foglio?.giorno ?? oggi;
+      const fonte = foglio ? "piano-carta" : "banco";
 
       const { mesi, spariti, cambiato } = mesiScelti(ora, campi.mesi);
       if (spariti.length > 0) {
@@ -300,7 +356,7 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       }
       if (cambiato) return { esito: "cambiato" };
       const importo = importoScritto(campi.importo);
-      const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: ora.contantiOggi });
+      const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno), ...(giorno !== oggi && { foglioDel: giorno }) });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
       const ultimo = mesi.at(-1);
@@ -309,8 +365,8 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       }
       await tx.execute(sql`
         insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-        values (${di.modulo}, ${ora.locazioneId}, ${operatore.agenziaId}, ${ora.personaId}, ${ora.societaId}, ${oggi}::date, ${importo}, 'contanti',
-          'banco', ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz)`);
+        values (${di.modulo}, ${ora.locazioneId}, ${operatore.agenziaId}, ${ora.personaId}, ${ora.societaId}, ${giorno}::date, ${importo}, 'contanti',
+          ${fonte}, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz)`);
       await tx.execute(sql`
         insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo)
         select ${di.modulo}, k.id, p.importo
@@ -320,28 +376,47 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       // vuole il numero, cioè i due file.
       const testa = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
       const [numerata] = (
-        await tx.execute<{ id: string; numero: number; anno: number }>(sql`insert into ricevuta (incasso_id) values (${di.modulo}) returning id, numero, anno`)
+        await tx.execute<{ id: string } & NumeroDellaRicevuta>(sql`
+          insert into ricevuta (incasso_id, carta, blocchetto) values (${di.modulo}, ${foglio?.carta ?? null}, ${foglio?.blocchetto ?? null})
+          returning id, numero, anno, carta, blocchetto`)
       ).rows;
       if (!numerata) throw new Error("La ricevuta non ha preso il numero");
-      const dati = { ...testa, numero: numerata, registrataIl: adesso.toISOString(), giorno: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
+      const dati = { ...testa, numero: numerata, registrataIl: adesso.toISOString(), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
       const file = await preparaIFile(dati, adesso);
       await tx.execute(sql`
         with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
-          values (${numerata.id}, 'foglio', ${file.foglio}), (${numerata.id}, 'pdf', ${file.pdf}))
+          values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})
         insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id)
-        values ('canone', 'incasso-registrato', 'banco', ${operatore.accountDiLavoroId}, ${ora.locazioneId}, ${di.modulo})`);
+        values ('canone', 'incasso-registrato', ${fonte}, ${operatore.accountDiLavoroId}, ${ora.locazioneId}, ${di.modulo})`);
       return { esito: "registrato" };
     },
   });
 }
 
+// Lo stesso foglio di carta, già registrato da qualcuno dell'agenzia: stesso numero nell'anno del foglio e, se è scritto,
+// stesso blocchetto. Senza il blocchetto si ferma anche davanti a uno che ce l'ha: la pagina chiede quale.
+async function stessoFoglio(db: Esecutore, operatore: Operatore, { giorno, carta, blocchetto }: FoglioDiCarta): Promise<CartaGiaRegistrata | null> {
+  const [gia] = (
+    await db.execute<CartaGiaRegistrata>(sql`
+      select d.nome || ' ' || d.cognome as chi, to_json(x.registrato_il) as il, r.numero, r.anno, r.carta, r.blocchetto, x.id as modulo,
+        x.persona_id as "personaId", l.casa_id as "casaId", parte.chi as paga,
+        (select json_agg(k.mese order by k.mese) from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = x.id) as mesi
+      from ricevuta r join incasso x on x.id = r.incasso_id join locazione l on l.id = x.locazione_id join account_di_lavoro d on d.id = x.da_lavoro_id
+        cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
+      where r.agenzia_id = ${operatore.agenziaId} and r.anno = extract(year from ${giorno}::date)::integer and r.carta = ${carta}
+        and (${blocchetto}::text is null or r.blocchetto = ${blocchetto})
+      order by x.registrato_il desc limit 1`)
+  ).rows;
+  return gia ? { ...gia, il: new Date(gia.il).toISOString() } : null;
+}
+
 // Per ogni mese già pagato, l'ultimo incasso che l'ha chiuso.
 async function chiLiHaPagati(tx: Esecutore, locazioneId: string, mesi: string[]): Promise<GiaPagato[]> {
   const { rows } = await tx.execute<GiaPagato>(sql`
-    select distinct on (k.mese) k.mese::text, d.nome || ' ' || d.cognome as chi, to_json(i.registrato_il) as il, r.numero, r.anno, i.id as modulo, i.persona_id as "personaId"
+    select distinct on (k.mese) k.mese::text, d.nome || ' ' || d.cognome as chi, to_json(i.registrato_il) as il, r.numero, r.anno, r.carta, r.blocchetto, i.id as modulo, i.persona_id as "personaId"
     from canone_del_mese k join parte_dell_incasso p on p.canone_del_mese_id = k.id join incasso i on i.id = p.incasso_id
       join ricevuta r on r.incasso_id = i.id join account_di_lavoro d on d.id = i.da_lavoro_id
     where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(mesi)}::text[])
-    order by k.mese, r.anno desc, r.numero desc`);
+    order by k.mese, i.registrato_il desc`);
   return rows.map((r) => ({ ...r, il: new Date(r.il).toISOString() }));
 }

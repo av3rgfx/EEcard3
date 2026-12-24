@@ -19,8 +19,21 @@ export const RICEVUTA_DI_LUCA: DatiDellaRicevuta = {
   mesi: [GENNAIO],
 };
 
+// La copia di una ricevuta di carta (sessione 5e): il giorno del foglio, e quello in cui si è segnata.
+const DI_CARTA = { numero: null, anno: 2027, carta: 12, blocchetto: null };
+export const RICEVUTA_DI_CARTA: DatiDellaRicevuta = {
+  ...RICEVUTA_DI_LUCA,
+  numero: DI_CARTA,
+  registrataIl: "2027-01-08T09:05:00.000Z",
+  giorno: "2027-01-07",
+  segnataIl: "2027-01-08",
+  mesi: ["2026-12-01", "2027-01-01"].map((mese) => ({ ...GENNAIO, mese })),
+};
+
 export const RICEVUTE_DI_PROVA: Record<string, DatiDellaRicevuta> = {
   "due-proprietari": RICEVUTA_DI_LUCA,
+  "di-carta": RICEVUTA_DI_CARTA,
+  "di-carta-difficile": { ...RICEVUTA_DI_CARTA, numero: { ...DI_CARTA, carta: 999_999_999, blocchetto: "BLOCCHETTO" }, da: "Maria Annunziata Bartolomei Castelbarco Visconti" },
   "sotto-la-marca": { ...RICEVUTA_DI_LUCA, mesi: [{ ...GENNAIO, giaPagato: 120000, pagato: 7500 }] },
   acconto: { ...RICEVUTA_DI_LUCA, mesi: [{ ...GENNAIO, pagato: 50000 }] },
   "tre-mesi": { ...RICEVUTA_DI_LUCA, mesi: TRE_MESI.map((mese) => ({ ...GENNAIO, mese })) },

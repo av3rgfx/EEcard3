@@ -3,7 +3,7 @@ import { giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { euro } from "./importi.ts";
-import { numeroDellaRicevuta } from "./incasso.ts";
+import { numeroDellaRicevuta, type NumeroDellaRicevuta } from "./incasso.ts";
 
 // Che cosa c'è scritto sulla ricevuta del canone (pezzo 5, sessione 5c; DESIGN.md, «Ricevute stampate (percorso 1)»;
 // ARCHITECTURE.md, «Esiti della sessione 5c»): dai dati dell'incasso alle parole e alle cifre che il modello
@@ -14,18 +14,22 @@ import { numeroDellaRicevuta } from "./incasso.ts";
 const SOGLIA_DELLA_MARCA = 7_747;
 export const vuoleLaMarca = (centesimi: number) => centesimi > SOGLIA_DELLA_MARCA;
 
-// I due file di ogni ricevuta: il foglio ha la marca e la firma, il PDF dice ciò che è già vero quando si registra.
+// I due file di ogni ricevuta: il foglio ha la marca e la firma, il PDF dice ciò che è già vero quando si registra. Di una
+// ricevuta di carta c'è solo il PDF, che ne è la copia (sessione 5e): il foglio firmato è l'originale.
 export const FILE_DELLA_RICEVUTA = ["foglio", "pdf"] as const;
 export type FileDellaRicevuta = (typeof FILE_DELLA_RICEVUTA)[number];
+export const fileDi = (numero: NumeroDellaRicevuta | null): readonly FileDellaRicevuta[] => (numero?.carta ? ["pdf"] : FILE_DELLA_RICEVUTA);
 
 export type ParteInRicevuta = { chi: string; forma: Forma; societa: boolean };
 // Un mese: quanto è dovuto (canone e oneri), quanto era già arrivato prima e quanto si paga con questa ricevuta.
 export type MeseInRicevuta = { mese: string; canone: number; oneri: number; giaPagato: number; pagato: number };
 export type DatiDellaRicevuta = {
-  // Vuoti nell'anteprima: il numero e l'ora nascono con l'incasso.
-  numero: { numero: number; anno: number } | null;
+  // Vuoti nell'anteprima: il numero e l'ora nascono con l'incasso. Il numero di una ricevuta di carta si sa già.
+  numero: NumeroDellaRicevuta | null;
   registrataIl: string | null;
   giorno: string;
+  // Quando si è segnata in Connetto una ricevuta di carta: «giorno» è quello scritto sul foglio.
+  segnataIl?: string;
   da: string;
   agenzia: { ragioneSociale: string | null; partitaIva: string | null; sede: string | null; banco: string | null };
   chiPaga: ParteInRicevuta;
@@ -42,6 +46,9 @@ const RUOLI = {
 const conIlRuolo = (p: ParteInRicevuta, ruolo: keyof typeof RUOLI) =>
   `${p.chi}, ${RUOLI[ruolo][p.societa ? "femminile" : (p.forma ?? "nessuna")]}`;
 
+// «di carta n. 12 del blocchetto», anche quando non si sa quale.
+const conIlBlocchetto = (n: NumeroDellaRicevuta) => `${numeroDellaRicevuta(n)}${n.blocchetto ? "" : " del blocchetto"}`;
+
 const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "numeric", minute: "2-digit" });
 const somma = (mesi: readonly MeseInRicevuta[], quanto: (m: MeseInRicevuta) => number) => mesi.reduce((s, m) => s + quanto(m), 0);
 const dovuto = (m: MeseInRicevuta) => m.canone + m.oneri;
@@ -50,10 +57,11 @@ const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;
 type Colonna = [string, (m: MeseInRicevuta) => number];
 
 // Chi ha registrato il pagamento e qual è l'originale: le stesse parole nel PDF e nelle pagine dei clienti (PRODUCT.md §12,
-// 22/12/2026).
-export const registrataEOriginale = ({ da, giorno, importo }: { da: string; giorno: string; importo: number }) => ({
+// 22/12/2026). «giorno»: quello in cui si è registrato.
+export const ORIGINALE_DI_CARTA = "L'originale è il foglio firmato.";
+export const registrataEOriginale = ({ da, giorno, importo, carta }: { da: string; giorno: string; importo: number; carta?: number | null }) => ({
   registrato: `Pagamento registrato da ${da} per ƎE ${ilGiorno(giorno)}.`,
-  originale: `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che ti dà l'agenzia.`,
+  originale: carta ? ORIGINALE_DI_CARTA : `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che ti dà l'agenzia.`,
 });
 
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
@@ -77,10 +85,15 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
   if (resta > 0) sopraIlTotale.push(["Residuo, ancora da pagare", resta]);
   // La casa di una società (PRODUCT.md §10.3): ƎE riceve in nome suo, e la fattura, se serve, la fa la società.
   const diUnaSocieta = d.proprietari.some((p) => p.societa);
+  const diCarta = Boolean(d.numero?.carta);
+  const registrataNelGiorno = d.segnataIl ?? d.giorno;
   const bollo = vuoleLaMarca(pagato);
+  const { registrato, originale } = registrataEOriginale({ da: d.da, giorno: registrataNelGiorno, importo: pagato });
   return {
     uso,
-    titolo: "Ricevuta del canone",
+    titolo: diCarta ? "Copia della ricevuta" : "Ricevuta del canone",
+    // La copia di una ricevuta di carta (DESIGN.md, «Copia della ricevuta di carta»): il perché e l'originale, in cima.
+    fascia: d.numero && diCarta ? `Copia della ricevuta ${conIlBlocchetto(d.numero)}, data in agenzia ${ilGiorno(d.giorno)}. ${ORIGINALE_DI_CARTA}` : null,
     numero: d.numero && numeroDellaRicevuta(d.numero),
     data: giornoConIlPrimo(d.giorno),
     agenzia: d.agenzia,
@@ -97,8 +110,9 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
     nonEFattura: diUnaSocieta,
     bollo,
     firma: d.da,
-    ...registrataEOriginale({ da: d.da, giorno: d.giorno, importo: pagato }),
-    registrata: d.registrataIl && `Registrata da ${d.da} ${ilGiorno(d.giorno)} alle ${ora.format(new Date(d.registrataIl))}.`,
+    registrato,
+    originale: diCarta ? null : originale,
+    registrata: d.registrataIl && `Registrata da ${d.da} ${ilGiorno(registrataNelGiorno)} alle ${ora.format(new Date(d.registrataIl))}.`,
   };
 }
 export type ParoleDellaRicevuta = ReturnType<typeof inParole>;

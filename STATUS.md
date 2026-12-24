@@ -1,5 +1,46 @@
 # Stato del progetto
 
+## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5e)
+Fatta la sessione **5e «La ricevuta di carta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5e». **A che pezzo siamo:** pezzo 5, quinta di sei sessioni, costruita. Resta la **5f, la fine del pezzo** (messaggio in START_HERE.md).
+
+*Deciso dall'utente il 23/12/2026:* **la velocità si misura con la versione di React che gira sul server vero** (scelta A; ARCHITECTURE.md, «Velocità con molti utenti»). Fatto nella stessa proposta. Limiti uguali. Nessuna domanda aperta.
+
+*Ambiente:* [#157](https://github.com/av3rgfx/EEcard3/pull/157) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
+
+*Che cosa c'è di nuovo:*
+- **«Pagato con una ricevuta di carta»** nel modulo dell'incasso: i mesi, il giorno e il numero scritti sul foglio. Connetto non dà un numero suo, e la sua prossima ricevuta resta la n. 1.
+- **Lo stesso foglio non si segna due volte**, nemmeno da due computer insieme: si legge chi l'ha segnato, quando e per chi.
+- **La copia in PDF**, con la fascia che dice qual è l'originale, salvata una volta. Niente foglio da firmare.
+- **«Aggiungi un mese da prima di Connetto»** nella scheda della casa: un mese ancora da pagare, che poi si incassa come gli altri.
+- **Karim e Marta** trovano la copia in «Ricevute» con «Scarica» e «Invia», e leggono da dove viene un mese aggiunto.
+- **Gli incassi di oggi** contano una ricevuta di carta solo se il giorno sul foglio è oggi: quel totale sono i contanti nel cassetto.
+
+*Controlli eseguiti* (sessione cloud, solo dati inventati):
+- tipi e regole di scrittura verdi; **1.257 prove** su PostgreSQL 17; costruzione;
+- **112 prove nel browser**, con axe (il giro intero, poi rifatte le 23 del pezzo 5 dopo le ultime correzioni): nuova la **storia 3, per intero**, a 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%, e senza JavaScript;
+- le prove chieste scritte prima e viste rosse;
+- **veraPDF** 1.30.4: 18 PDF come attesi, due sono copie di ricevute di carta;
+- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
+- **revisione OCR** delegata: 27 file rivedibili su 27 rivisti; i 10 esclusi sono prove e il modello della ricevuta, letto a mano. Nessun difetto critico o alto; corretti due piccoli;
+- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A): nessun problema bloccante o alto;
+- **velocità:** nessun limite alzato e nessuna richiesta in più, ma con la misura di prima il controllo qui era rosso in tre giri su cinque (`/ricevute` fino a 45,1 ms su 42, la coda fino a 32,0 su 30). Prima di questa sessione, sulla stessa macchina, `/ricevute` e la coda superavano già il limite. Con React di produzione: 41 prove su 41 verdi in tre giri, `/ricevute` 31–34 ms, coda 17–19.
+
+*Da sapere:*
+- **come numera ƎE il blocchetto non si sa ancora.** La regola accetta un numero che riparte ogni anno e, dicendo quale blocchetto, uno che riparte a ogni blocchetto. Se è diverso si cambia la regola, non i dati;
+- **un foglio di carta o un mese aggiunto per errore non si annullano** fino al pezzo 8. Prima di confermare, la pagina invita a ricontrollare;
+- **chi non è più in affitto** e ha pagato su carta non si può segnare: chi paga dev'essere inquilino oggi, come al banco;
+- **un mese arretrato non pagato** non compare nella pagina dei clienti, che mostra il mese di oggi e i prossimi (pezzo 9);
+- nella storia 3 la prova usa il mese prossimo al posto di gennaio 2027, e porta l'ora delle registrazioni al giorno della storia. Non provati: lettori di schermo e persone.
+
+*Proposta:* [#158](https://github.com/av3rgfx/EEcard3/pull/158), senza unione automatica, perché tocca le regole del denaro nel database e ciò che leggono i clienti. **La unisce l'utente.** Che cosa guardare:
+- **il vincolo sul numero del foglio** (`app/drizzle/0026_ricevuta_di_carta.sql`): stessa agenzia, anno, numero e blocchetto;
+- **le regole cambiate nella stessa migrazione:** una ricevuta di carta non prende il numero di Connetto; i contanti contano nel giorno del foglio; un mese aggiunto è solo di prima dell'attivazione;
+- **le righe nuove della prova delle sette persone** (`app/tests/pagine-sette-persone.test.ts`). La tabella del guardiano (`tabella.ts`) non cambia;
+- **il controllo della velocità** (`app/vitest.velocita.config.ts`), che ora usa React di produzione;
+- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
+
+*Prossimo passo:* la **sessione 5f, fine del pezzo** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
 Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
 

@@ -647,6 +647,8 @@ export const doveSiPaga = pgTable(
 // Il canone del mese (GLOSSARY.md): uno per locazione e per mese, con la scadenza presa dal giorno della locazione. Lo apre
 // il lavoro notturno il primo giorno del mese; l'indice unico impedisce il doppione anche se due giri scrivessero insieme.
 // «mese» è il primo giorno del mese. Non cambia e non si cancella (trigger canone_del_mese_conservata, migrazione 0019).
+// Un mese «da prima di Connetto» (sessione 5e) lo aggiunge l'operatore: è uno di quelli che il lavoro notturno non apre, perché
+// scadeva quando la casa non era ancora attiva (trigger mese_da_prima_valido, migrazione 0026).
 export const canoneDelMese = pgTable(
   "canone_del_mese",
   {
@@ -656,6 +658,8 @@ export const canoneDelMese = pgTable(
       .references(() => locazione.id),
     mese: date("mese", { mode: "string" }).notNull(),
     scadenza: date("scadenza", { mode: "string" }).notNull(),
+    // Il giorno, a Roma, in cui ƎE l'ha aggiunto; vuoto per i mesi che apre Connetto. Chi l'ha aggiunto sta nel fatto.
+    aggiuntoIl: date("aggiunto_il", { mode: "string" }),
     creatoIl: creatoIl("creato_il"),
   },
   (t) => [
@@ -755,11 +759,12 @@ export const incasso = pgTable(
     agenziaId: agenziaDelRapporto(),
     personaId: uuid("persona_id"),
     societaId: uuid("societa_id"),
-    // Il giorno in cui è arrivato, a Roma: dà l'anno del numero e il conto dei contanti.
+    // Il giorno in cui è arrivato, a Roma: dà l'anno del numero e il conto dei contanti. Con una ricevuta di carta è quello
+    // scritto sul foglio, e «registrato_il» dice quando si è segnato.
     giorno: date("giorno", { mode: "string" }).notNull(),
     importo: integer("importo").notNull(),
     mezzo: text("mezzo", { enum: MEZZI_DELL_INCASSO }).notNull(),
-    fonte: text("fonte", { enum: ["banco"] }).notNull(),
+    fonte: text("fonte", { enum: ["banco", "piano-carta"] }).notNull(),
     daLavoroId: uuid("da_lavoro_id")
       .notNull()
       .references(() => accountDiLavoro.id),
@@ -789,7 +794,7 @@ export const incasso = pgTable(
     indice("incasso", t.daLavoroId),
     check("incasso_importo", sql`${t.importo} > 0`),
     check("incasso_mezzo", sql`${t.mezzo} in ('contanti')`),
-    check("incasso_fonte", sql`${t.fonte} in ('banco')`),
+    check("incasso_fonte", sql`${t.fonte} in ('banco', 'piano-carta')`),
   ],
 );
 
@@ -836,6 +841,10 @@ export const serieDelleRicevute = pgTable(
 // La ricevuta numerata di un incasso, «n. 1/2027». Agenzia, anno e numero li scrive il database (trigger ricevuta_numerata),
 // chiunque la inserisca. Il foglio e il PDF stanno in fileDellaRicevuta, nella stessa transazione. Non cambia e non si
 // cancella.
+// Una ricevuta di carta (sessione 5e) ha il numero del foglio, «di carta n. 12», e non prende quello di Connetto. Lo stesso
+// foglio non si segna due volte: numero e, se c'è, blocchetto, nell'anno scritto sul foglio. Come ƎE numera il blocchetto non
+// si sa ancora: così passano un numero che riparte ogni anno e uno che riparte a ogni blocchetto (ARCHITECTURE.md, «Esiti
+// della sessione 5e»).
 export const ricevuta = pgTable(
   "ricevuta",
   {
@@ -847,19 +856,28 @@ export const ricevuta = pgTable(
       .notNull()
       .references(() => agenzia.id),
     anno: integer("anno").notNull(),
-    numero: integer("numero").notNull(),
+    numero: integer("numero"),
+    carta: integer("carta"),
+    // Quale blocchetto, quando serve dirlo: «A», «3».
+    blocchetto: text("blocchetto"),
   },
   (t) => [
     uniqueIndex("ricevuta_una_per_incasso").on(t.incassoId),
     uniqueIndex("ricevuta_numero_unico").on(t.agenziaId, t.anno, t.numero),
+    // Senza blocchetto due fogli con lo stesso numero sono lo stesso: la migrazione 0026 aggiunge «nulls not distinct», che
+    // drizzle-kit non sa scrivere.
+    uniqueIndex("ricevuta_di_carta_unica").on(t.agenziaId, t.anno, t.carta, t.blocchetto).where(sql`${t.carta} is not null`),
     check("ricevuta_numero", sql`${t.numero} >= 1`),
+    check("ricevuta_carta", sql`${t.carta} >= 1`),
+    check("ricevuta_blocchetto", sql`${t.blocchetto} is null or (${t.blocchetto} ~ '^[0-9A-Z]{1,10}$' and ${t.carta} is not null)`),
+    check("ricevuta_un_numero_solo", sql`(${t.numero} is null) <> (${t.carta} is null)`),
   ],
 );
 
 // I due file di una ricevuta (pezzo 5, sessione 5c; ARCHITECTURE.md, «Esiti della sessione 5c»): il foglio da stampare e il
 // PDF da scaricare, fatti una volta sola nella transazione dell'incasso, che senza non si conferma (trigger
-// incasso_completo, migrazione 0025). Non cambiano e non si cancellano, qualunque cosa cambi dopo; l'impronta SHA-256 la
-// calcola il database da ciò che ha salvato.
+// incasso_completo, migrazione 0025). Una ricevuta di carta ha solo il PDF, la copia: il foglio firmato c'è già. Non
+// cambiano e non si cancellano, qualunque cosa cambi dopo; l'impronta SHA-256 la calcola il database da ciò che ha salvato.
 export const fileDellaRicevuta = pgTable(
   "file_della_ricevuta",
   {
@@ -1232,6 +1250,7 @@ export const TIPI_DEI_FATTI = [
   "uscita-da-tutti",
   "canone-corretto",
   "incasso-registrato",
+  "mese-aggiunto",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -1265,6 +1284,8 @@ export const fatto = pgTable(
     versioneDelCanoneId: uuid("versione_del_canone_id").references(() => versioneDelCanone.id),
     // L'incasso registrato (sessione 5b).
     incassoId: uuid("incasso_id").references(() => incasso.id),
+    // Il mese aggiunto da prima di Connetto (sessione 5e).
+    canoneDelMeseId: uuid("canone_del_mese_id").references(() => canoneDelMese.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -1284,6 +1305,7 @@ export const fatto = pgTable(
     indice("fatto", t.adesioneId),
     indice("fatto", t.versioneDelCanoneId),
     indice("fatto", t.incassoId),
+    indice("fatto", t.canoneDelMeseId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
@@ -1291,7 +1313,8 @@ export const fatto = pgTable(
       sql`(${t.rappresentanteId} is null or ${t.voce} = 'dati-della-societa') and (${t.firmaId} is null) = (${t.tipo} <> 'incarico-firmato')
         and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata')
         and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto')
-        and (${t.incassoId} is null) = (${t.tipo} <> 'incasso-registrato') and (
+        and (${t.incassoId} is null) = (${t.tipo} <> 'incasso-registrato')
+        and (${t.canoneDelMeseId} is null) = (${t.tipo} <> 'mese-aggiunto') and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
@@ -1300,7 +1323,7 @@ export const fatto = pgTable(
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
-        or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato') and ${t.locazioneId} is not null
+        or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato', 'mese-aggiunto') and ${t.locazioneId} is not null
             and ${t.casaId} is null and ${t.personaId} is null and ${t.societaId} is null)
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')

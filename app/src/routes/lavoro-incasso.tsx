@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { data, Form, Link, redirect, type ShouldRevalidateFunctionArgs, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { filaDelFoglio, Importo, Numero, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, filaDelFoglio, Importo, Numero, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { maiuscola, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { euro, importoScritto, leggiImporto } from "../lavoro/importi.ts";
 import {
+  cartaDalModulo,
+  cartaGiaRegistrata,
   cosaImpedisce,
   entroQuando,
   giaPagato,
   inAnticipo,
   inParole,
+  leggiIlFoglio,
   manca,
   numeroDellaRicevuta,
   quandoRegistrato,
@@ -20,9 +24,11 @@ import {
   paginaDellaRicevuta,
   restaDaPagare,
   ugualeDiOggi,
+  type CampiDellaCarta,
+  type Impedimento,
 } from "../lavoro/incasso.ts";
 import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso, type Registrato } from "../lavoro/incasso.server.ts";
-import { vuoleLaMarca } from "../lavoro/ricevuta.ts";
+import { ORIGINALE_DI_CARTA, vuoleLaMarca } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { Controllo, inviaUnaVolta, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { rigaDellErrore } from "../registro.server.ts";
@@ -33,7 +39,8 @@ import type { Route } from "./+types/lavoro-incasso";
 // nasce quando la pagina si apre. Finché quel numero non è registrato c'è il modulo; dopo, la conferma: ricaricare, tornare
 // indietro o inviare due volte porta sempre allo stesso incasso, che è anche la pagina della sua ricevuta. Le regole sono in
 // incasso.ts e incasso.server.ts. Dalla 5c, accanto al modulo c'è il foglio come verrà e, dopo, quello salvato, con i passi
-// da fare sul foglio (DESIGN.md, «Testi e forme dell'agente nella sessione 5c»).
+// da fare sul foglio (DESIGN.md, «Testi e forme dell'agente nella sessione 5c»). Dalla 5e lo stesso modulo registra
+// «Pagato con una ricevuta di carta»: il giorno e il numero del foglio, e dopo nessun passo sulla carta.
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
@@ -68,6 +75,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const campi = {
     mesi: modulo.getAll("mesi").filter((m) => typeof m === "string"),
     importo: typeof importo === "string" ? importo : "",
+    carta: cartaDalModulo(modulo),
   };
   const esito = await registraLIncasso(accesso.db, chi, di, campi);
   switch (esito.esito) {
@@ -84,6 +92,11 @@ export async function action({ request, params }: Route.ActionArgs) {
         },
         { status: 409 },
       );
+    }
+    case "carta-gia-registrata": {
+      const { gia } = esito;
+      const a = indirizzoDi(gia.personaId ?? di.personaId, gia.casaId, gia.modulo);
+      return data({ esito: "carta-gia-registrata" as const, testo: cartaGiaRegistrata(gia, oggiARoma()), a, numero: numeroDellaRicevuta(gia), campi }, { status: 409 });
     }
     case "senza-ricevuta":
       // Nel registro il tipo dell'errore e il suo codice: mai i dati della ricevuta.
@@ -134,7 +147,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
   const [controllo, daCapo] = useControllo(risposta);
   const { mesi, inAgenzia } = pagina;
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
-  const [foglio, setFoglio] = useState<string | null>();
+  const [foglio, setFoglio] = useState<{ a: string | null; diCarta: boolean }>();
   return (
     <>
       <div className="flex min-w-0 flex-col gap-1">
@@ -146,9 +159,9 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
       <div className={conIlFoglio}>
         {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
         <div ref={avviso} className={carta}>
-          {risposta?.esito === "gia-pagato" && (
+          {(risposta?.esito === "gia-pagato" || risposta?.esito === "carta-gia-registrata") && (
             <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
-              {risposta.mesi.map((m) => (
+              {(risposta.esito === "gia-pagato" ? risposta.mesi : [risposta]).map((m) => (
                 <div key={m.testo} className="flex flex-col">
                   <p className="text-base text-ambra wrap-anywhere">{m.testo}</p>
                   <Link to={m.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
@@ -156,6 +169,9 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
                   </Link>
                 </div>
               ))}
+              {risposta.esito === "carta-gia-registrata" && (
+                <p className="text-base">Se hai in mano un altro foglio con lo stesso numero, scrivi anche il blocchetto.</p>
+              )}
             </div>
           )}
           {risposta?.esito === "cambiato" && (
@@ -164,7 +180,11 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
           {risposta?.esito === "senza-ricevuta" && (
             <Riquadro
               id="senza-ricevuta"
-              testo="L'incasso non è registrato: la ricevuta non si è preparata. Riprova; se non riesce ancora, usa il blocchetto delle ricevute di carta."
+              testo={
+                risposta.campi.carta
+                  ? "La ricevuta di carta non è registrata: la copia non si è preparata. Riprova; se non riesce ancora, tieni il foglio e registralo più tardi."
+                  : "L'incasso non è registrato: la ricevuta non si è preparata. Riprova; se non riesce ancora, usa il blocchetto delle ricevute di carta."
+              }
             />
           )}
           {!inAgenzia ? (
@@ -174,7 +194,10 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
               testo="Si incassa dove l'incarico, firmato da tutti, dice che si paga in agenzia. Il modo si legge nella scheda della casa."
             />
           ) : mesi.length === 0 ? (
-            <Niente persona={persona} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
+            <>
+              <Niente persona={persona} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
+              {pagina.appenaEntrata && <MeseDaPrima />}
+            </>
           ) : (
             // Quando i mesi o le cifre cambiano, il modulo riparte da quelli nuovi.
             <Modulo
@@ -191,9 +214,10 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
         </div>
         {inAgenzia && mesi.length > 0 && (
           <IlFoglio
-            a={foglio}
-            didascalia="La ricevuta, come verrà stampata"
-            testo="Anteprima della ricevuta, con i mesi e l'importo scritti qui accanto"
+            a={foglio?.a}
+            didascalia={foglio?.diCarta ? "La copia in PDF, come verrà salvata" : "La ricevuta, come verrà stampata"}
+            testo={`Anteprima della ${foglio?.diCarta ? "copia" : "ricevuta"}, con i mesi e l'importo scritti qui accanto`}
+            quando={foglio?.diCarta ? "La copia si vede qui quando mesi, importo e foglio sono a posto." : "La ricevuta si vede qui quando mesi e importo sono a posto."}
           />
         )}
       </div>
@@ -207,7 +231,7 @@ const PRIMA_DI_RIDISEGNARE = 300;
 // Il foglio in piccolo, accanto alla carta: «undefined» prima di disegnarlo, «null» quando così non si registra. Lo schermo
 // stretto non lo scarica («lazy» su ciò che è nascosto). Allo screen reader dice solo che cos'è: le stesse cose sono scritte
 // nella pagina.
-function IlFoglio({ a, didascalia, testo }: { a: string | null | undefined; didascalia: string; testo: string }) {
+function IlFoglio({ a, didascalia, testo, quando }: { a: string | null | undefined; didascalia: string; testo: string; quando?: string }) {
   const [fallito, setFallito] = useState<string | null>(null);
   const guasto = fallito !== null && fallito === a;
   return (
@@ -230,7 +254,7 @@ function IlFoglio({ a, didascalia, testo }: { a: string | null | undefined; dida
         ) : (
           a !== undefined && (
             <p className="max-w-56 text-center text-secondario text-testo-secondario">
-              {guasto ? "Il foglio in piccolo non si è caricato. Il resto funziona lo stesso." : "La ricevuta si vede qui quando mesi e importo sono a posto."}
+              {guasto ? "Il foglio in piccolo non si è caricato. Il resto funziona lo stesso." : quando}
             </p>
           )
         )}
@@ -253,8 +277,31 @@ function Niente({ persona, titolo, testo }: { persona: string; titolo: string; t
   );
 }
 
+// Una casa appena entrata può avere un mese ancora aperto che Connetto non conosce: si aggiunge dalla scheda della casa.
+function MeseDaPrima() {
+  const [indirizzo] = useSearchParams();
+  return (
+    <p className="text-secondario text-testo-secondario">
+      Manca un mese di prima che la casa fosse in Connetto?{" "}
+      <Link to={`/lavoro/case/${encodeURIComponent(indirizzo.get("casa") ?? "")}?foglio=mese`} className="inline-flex min-h-6 items-center font-forte text-rame underline underline-offset-4">
+        Aggiungilo dalla casa
+      </Link>
+    </p>
+  );
+}
+
+const FOGLIO_VUOTO: CampiDellaCarta = { giorno: "", numero: "", blocchetto: "" };
+// Il campo del foglio a cui si riferisce ogni motivo.
+const CAMPO_DEL_FOGLIO: Partial<Record<Impedimento["perche"], keyof CampiDellaCarta>> = {
+  "giorno-del-foglio": "giorno",
+  "giorno-dopo": "giorno",
+  "giorno-prima": "giorno",
+  "numero-del-foglio": "numero",
+  blocchetto: "blocchetto",
+};
+
 function Modulo({
-  pagina: { chi, mesi, parziali, dellaSocieta, contantiOggi, incassiDiOggi },
+  pagina: { chi, mesi, parziali, dellaSocieta, dal, appenaEntrata, contanti, incassi },
   persona,
   oggi,
   campi,
@@ -265,10 +312,10 @@ function Modulo({
   pagina: PaginaDellIncasso;
   persona: string;
   oggi: string;
-  campi: { mesi: string[]; importo: string } | null;
+  campi: { mesi: string[]; importo: string; carta: CampiDellaCarta | null } | null;
   controllo: "controllo" | "non-registrato" | null;
   daCapo: () => void;
-  ridisegna: (indirizzo: string | null) => void;
+  ridisegna: (foglio: { a: string | null; diCarta: boolean }) => void;
 }) {
   const [indirizzo] = useSearchParams();
   const valoreDi = (m: (typeof mesi)[number]) => `${m.mese}/${String(manca(m))}`;
@@ -277,22 +324,46 @@ function Modulo({
   const [scritto, setScritto] = useState(() => campi?.importo ?? importoScritto(quantoManca(scelti) || null));
   const letto = leggiImporto(scritto);
   const importo = "centesimi" in letto ? letto.centesimi : null;
-  const impedimento = cosaImpedisce({ mesi: scelti, importo, parziali, contantiOggi });
+  const [diCarta, setDiCarta] = useState(() => Boolean(campi?.carta));
+  const [sulFoglio, setSulFoglio] = useState(() => campi?.carta ?? FOGLIO_VUOTO);
+  const { foglio: lettoDalFoglio, errori } = leggiIlFoglio(sulFoglio, { oggi, dal });
+  // I contanti e gli incassi uguali si guardano nel giorno scritto sul foglio, quando c'è.
+  const giorno = diCarta ? (lettoDalFoglio?.giorno ?? sulFoglio.giorno) : oggi;
+  const foglioDel = giorno === oggi ? undefined : giorno;
+  const contantiDelGiorno = contanti.find((c) => c.giorno === giorno)?.importo ?? 0;
+  const impedimento =
+    cosaImpedisce({ mesi: scelti, importo, parziali, contantiOggi: contantiDelGiorno, ...(foglioDel && { foglioDel }) }) ?? (diCarta ? (errori[0] ?? null) : null);
   const resta = impedimento || importo === null ? null : restaDaPagare(importo, scelti);
   const richiesta = new URLSearchParams([["casa", indirizzo.get("casa") ?? ""], ...scelti.map((m) => ["mesi", valoreDi(m)]), ["importo", scritto]]);
+  if (diCarta) for (const [nome, valore] of Object.entries({ "di-carta": "si", ...sulFoglio })) richiesta.set(nome, valore);
   const foglio = impedimento ? null : `${persona}/incasso/anteprima?${richiesta.toString()}`;
   useEffect(() => {
     const sveglia = setTimeout(() => {
-      ridisegna(foglio);
+      ridisegna({ a: foglio, diCarta });
     }, PRIMA_DI_RIDISEGNARE);
     return () => {
       clearTimeout(sveglia);
     };
-  }, [foglio, ridisegna]);
-  const uguale = impedimento ? null : ugualeDiOggi(importo, incassiDiOggi);
+  }, [foglio, diCarta, ridisegna]);
+  const uguale = impedimento ? null : ugualeDiOggi(importo, incassi.filter((i) => i.giorno === giorno), foglioDel);
   // Senza JavaScript il pulsante non si spegne, perché non potrebbe riaccendersi: decide il server, e il motivo torna scritto.
   const conJavaScript = useConJavaScript();
   const motivo = impedimento && (conJavaScript || campi) ? inParole(impedimento, chi) : null;
+  // Il campo a cui si riferisce il motivo: lo screen reader lo legge anche lì. Mentre si compila non è ancora un errore.
+  const delFoglio = (campo: keyof CampiDellaCarta) => {
+    const suo = impedimento && CAMPO_DEL_FOGLIO[impedimento.perche];
+    return {
+      id: `carta-${campo}`,
+      name: campo,
+      autoComplete: "off",
+      value: sulFoglio[campo],
+      onChange: (evento: { target: { value: string } }) => {
+        setSulFoglio({ ...sulFoglio, [campo]: evento.target.value });
+      },
+      "aria-invalid": suo === campo && (campi !== null || sulFoglio[campo] !== "") ? true : undefined,
+      "aria-describedby": [motivo && suo === campo && "perche-spento", campo === "blocchetto" && "carta-blocchetto-aiuto"].filter(Boolean).join(" ") || undefined,
+    };
+  };
 
   // Il secondo tocco non conta, nemmeno prima che il pulsante si spenga (PRODUCT.md §7.5).
   const inviato = useRef(false);
@@ -352,11 +423,16 @@ function Modulo({
             </label>
           );
         })}
+        {appenaEntrata && (
+          <div className="pt-3">
+            <MeseDaPrima />
+          </div>
+        )}
       </fieldset>
 
       <fieldset disabled={controllo === "controllo"} className="flex min-w-0 flex-col gap-2">
         <label htmlFor="importo" className="text-sezione">
-          Quanto ricevi in contanti
+          {diCarta ? "Quanto c'è scritto sul foglio" : "Quanto ricevi in contanti"}
         </label>
         <div className="flex items-center gap-3">
           <input
@@ -368,7 +444,7 @@ function Modulo({
             onChange={(evento) => {
               setScritto(evento.target.value);
             }}
-            aria-invalid={campi !== null && impedimento !== null ? true : undefined}
+            aria-invalid={campi !== null && impedimento !== null && !errori.includes(impedimento as never) ? true : undefined}
             aria-describedby={motivo ? "perche-spento" : [resta && "resta", uguale && "uguale"].filter(Boolean).join(" ") || undefined}
             className="min-h-16 w-full min-w-0 max-w-xs rounded-interno border border-contorno bg-carta px-4 py-2 text-titolo text-testo tabular-nums aria-invalid:border-ambra"
           />
@@ -384,6 +460,53 @@ function Modulo({
         </p>
       </fieldset>
 
+      {/* Quando Connetto era fermo, o la casa è entrata dopo: i dati li dà il foglio. Senza JavaScript i campi si aprono lo
+          stesso, con la spunta. */}
+      <fieldset disabled={controllo === "controllo"} className="group/carta flex min-w-0 flex-col gap-4 border-t border-linea-leggera pt-4">
+        <label className="flex min-h-11 items-start gap-3">
+          <input
+            type="checkbox"
+            name="di-carta"
+            value="si"
+            checked={diCarta}
+            onChange={(evento) => {
+              setDiCarta(evento.target.checked);
+            }}
+            aria-describedby="di-carta-aiuto"
+            className="size-6 shrink-0 accent-rame"
+          />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-base font-forte">Pagato con una ricevuta di carta</span>
+            <span id="di-carta-aiuto" className="text-secondario text-testo-secondario">
+              Se la ricevuta è già stata data con il blocchetto.
+            </span>
+          </span>
+        </label>
+        <div className="hidden flex-col gap-4 group-has-[[name=di-carta]:checked]/carta:flex laterale:flex-row laterale:flex-wrap">
+          <div className="flex min-w-0 flex-col gap-2 laterale:flex-[1_1_11rem]">
+            <label htmlFor="carta-giorno" className="text-base font-forte">
+              Giorno sul foglio
+            </label>
+            <input {...delFoglio("giorno")} type="date" min={dal} max={oggi} className={campoDiTesto} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2 laterale:flex-[1_1_7rem]">
+            <label htmlFor="carta-numero" className="text-base font-forte">
+              Numero
+            </label>
+            <input {...delFoglio("numero")} inputMode="numeric" className={`${campoDiTesto} tabular-nums`} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2 laterale:flex-[1_1_11rem]">
+            <label htmlFor="carta-blocchetto" className="text-base font-forte">
+              Blocchetto <span className="font-testo text-testo-secondario">(facoltativo)</span>
+            </label>
+            <input {...delFoglio("blocchetto")} className={campoDiTesto} />
+            <p id="carta-blocchetto-aiuto" className="text-secondario text-testo-secondario">
+              Solo se ha una lettera o un numero suo, per esempio B.
+            </p>
+          </div>
+        </div>
+      </fieldset>
+
       {controllo === "controllo" ? (
         <Controllo cosa="l'incasso è registrato" />
       ) : (
@@ -396,7 +519,7 @@ function Modulo({
           <div className={filaDelFoglio}>
             <PulsanteConPerche
               id="perche-spento"
-              testo={controllo === "non-registrato" ? "Riprova" : "Registra e prepara la ricevuta"}
+              testo={controllo === "non-registrato" ? "Riprova" : diCarta ? "Registra la ricevuta di carta" : "Registra e prepara la ricevuta"}
               perche={conJavaScript ? motivo : null}
               occupato={occupato}
             />
@@ -421,6 +544,7 @@ function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; pe
   }, []);
   const file = `/lavoro/ricevute/${incasso.ricevutaId}`;
   const numero = numeroDellaRicevuta(incasso);
+  const diCarta = Boolean(incasso.carta);
   return (
     <div className={conIlFoglio}>
       <section aria-labelledby="registrato" className={carta}>
@@ -456,27 +580,35 @@ function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; pe
               </li>
             ))}
           </ul>
-          <p className="border-t border-linea-leggera pt-3 text-secondario text-testo-secondario wrap-anywhere">
+          {diCarta && (
+            <p className="border-t border-linea-leggera pt-3 text-base wrap-anywhere">
+              Data in agenzia {ilGiorno(incasso.giorno)}. {ORIGINALE_DI_CARTA}
+            </p>
+          )}
+          <p className={`text-secondario text-testo-secondario wrap-anywhere ${diCarta ? "" : "border-t border-linea-leggera pt-3"}`}>
             {maiuscola(`registrato da ${incasso.da} ${quandoRegistrato(incasso.il, oggi)}.`)}
           </p>
           <a href={`${file}/ricevuta.pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4">
             Apri la copia in PDF per i clienti
           </a>
         </div>
-        <div className="flex flex-col gap-4 border-t border-linea pt-6">
-          <h2 className="text-sezione">Adesso, sul foglio</h2>
-          <ol className="flex flex-col gap-4">
-            <Passo n={1} conPulsante>
-              <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${principaleNelFoglio} ${comeCollegamento} laterale:flex-none`}>
-                Stampa la ricevuta
-              </a>
-              <span className="text-secondario text-testo-secondario">Il foglio si apre in un&apos;altra scheda: da lì premi Stampa.</span>
-            </Passo>
-            <Passo n={2}>Firma per ƎE, in fondo al foglio.</Passo>
-            {vuoleLaMarca(incasso.importo) && <Passo n={3}>Applica una marca da bollo da 2,00&nbsp;€.</Passo>}
-            <Passo n={vuoleLaMarca(incasso.importo) ? 4 : 3}>Consegna il foglio a {incasso.chi}.</Passo>
-          </ol>
-        </div>
+        {/* L'originale di una ricevuta di carta è già firmato e consegnato: non c'è niente da fare sulla carta. */}
+        {!diCarta && (
+          <div className="flex flex-col gap-4 border-t border-linea pt-6">
+            <h2 className="text-sezione">Adesso, sul foglio</h2>
+            <ol className="flex flex-col gap-4">
+              <Passo n={1} conPulsante>
+                <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${principaleNelFoglio} ${comeCollegamento} laterale:flex-none`}>
+                  Stampa la ricevuta
+                </a>
+                <span className="text-secondario text-testo-secondario">Il foglio si apre in un&apos;altra scheda: da lì premi Stampa.</span>
+              </Passo>
+              <Passo n={2}>Firma per ƎE, in fondo al foglio.</Passo>
+              {vuoleLaMarca(incasso.importo) && <Passo n={3}>Applica una marca da bollo da 2,00&nbsp;€.</Passo>}
+              <Passo n={vuoleLaMarca(incasso.importo) ? 4 : 3}>Consegna il foglio a {incasso.chi}.</Passo>
+            </ol>
+          </div>
+        )}
         <div className={filaDelFoglio}>
           <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
             Torna alla coda
@@ -488,8 +620,8 @@ function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; pe
       </section>
       <IlFoglio
         a={`${file}/anteprima.png`}
-        didascalia={`Ricevuta ${numero}, da firmare`}
-        testo={`Il foglio della ricevuta ${numero}`}
+        didascalia={diCarta ? `Copia della ricevuta ${numero}` : `Ricevuta ${numero}, da firmare`}
+        testo={diCarta ? `La copia della ricevuta ${numero}` : `Il foglio della ricevuta ${numero}`}
       />
     </div>
   );
