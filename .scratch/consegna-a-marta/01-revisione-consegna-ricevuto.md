@@ -87,3 +87,4 @@ Persone e dati inventati (gli stessi dei pezzi prima): Sara Bianchi ed Elena Riv
 ## Commenti (Comments)
 
 - 24/12/2026, agente: la sessione era cominciata con il messaggio vecchio del pezzo 2, già finito il 20/12; l'utente ha scelto di fare questa revisione. Schede scritte; proposta 1 posta all'utente in chat.
+- 24/12/2026, utente, proposta 1: **A.** Nel prossimo pagamento c'è anche la cifra: «Febbraio: 1.275,00 €, entro il 5» (prima «Febbraio, entro il 5»); se il canone cambia prima, la cifra segue quella in vigore. *Scartata:* lasciare la riga senza cifra (B).
