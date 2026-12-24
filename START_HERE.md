@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 6b «Una consegna sola» (pezzo 6)
 
-**Prossima sessione.** Il 24/12/2026 è fatta la **6a «La cifra del compenso»**: la regola del compenso nell'incarico, il conto e ciò che legge chi possiede (STATUS.md, primo punto di ripresa). La sua proposta, PROPOSTA_6A, la unisci tu, perché tocca chi vede cosa e le regole dell'incarico. La 6b parte dal ramo principale con quella dentro.
+**Prossima sessione.** Il 24/12/2026 è fatta la **6a «La cifra del compenso»**: la regola del compenso nell'incarico, il conto e ciò che legge chi possiede (STATUS.md, primo punto di ripresa). La sua proposta, [#161](https://github.com/av3rgfx/EEcard3/pull/161), la unisci tu, perché tocca chi vede cosa e le regole dell'incarico. La 6b parte dal ramo principale con quella dentro.
 
 **A cura dell'utente:**
 - guardare e unire la proposta della 6a; poi aprire la sessione sull'ambiente «EECard3»;
@@ -174,7 +174,7 @@ Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (t
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (scheda 3, proposte 6 e 9, scelte A–D, H, J, K e L, «Prove da scrivere prima del codice») e, in docs/storie-di-prova.md, le storie 1 e 2 del pezzo 6. In DESIGN.md le righe del 24/12/2026 e i testi delle sessioni 5b e 6a; in ARCHITECTURE.md gli «Esiti» delle sessioni 5b (un incasso solo), 5f (mentre il server registra) e 6a (il conto e la regola). Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della 6a (PROPOSTA_6A) sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente e che la proposta della 6a ([#161](https://github.com/av3rgfx/EEcard3/pull/161)) sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Da costruire, con le prove scritte prima e viste rosse:
   - **il modulo «Registra la consegna» in contanti:** una consegna per casa, con tutti gli incassi non ancora consegnati già spuntati (scelta B), e per ogni mese incassato, compenso e netto. Il conto è quello di `app/src/lavoro/compenso.ts` e si salva con la consegna: non si rifà più;
   - **il numero della fattura,** obbligatorio solo se il compenso si trattiene (scelta L), e **la correzione del compenso** per quel mese, con il motivo;

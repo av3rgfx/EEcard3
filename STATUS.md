@@ -26,7 +26,7 @@ Fatta la **sessione 6a «La cifra del compenso»** del pezzo 6 «La consegna a M
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): **la regola vera del compenso.** Oggi il 5% è inventato, l'IVA è al 22%, e dai chiarimenti già avuti risultano una cifra fissa media di 600 € l'anno e risposte diverse fra «a parte» e «trattenuto». Restano le altre domande del punto di ripresa qui sotto.
 
-*Proposta:* PROPOSTA_6A, senza unione automatica, perché tocca il guardiano e le regole dell'incarico nel database. **La unisce l'utente.** Che cosa guardare: le frasi per chi possiede e il plurale con due inquilini; il foglio «Aggiungi la regola del compenso»; che per firmare serva la regola.
+*Proposta:* [#161](https://github.com/av3rgfx/EEcard3/pull/161), senza unione automatica, perché tocca il guardiano e le regole dell'incarico nel database. **La unisce l'utente.** Che cosa guardare: le frasi per chi possiede e il plurale con due inquilini; il foglio «Aggiungi la regola del compenso»; che per firmare serva la regola.
 
 *Prossimo passo:* la **sessione 6b «Una consegna sola»** (messaggio in START_HERE.md).
 
