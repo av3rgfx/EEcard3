@@ -70,9 +70,11 @@ export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): 
   return { ...dentro(letto, oggi), oggi, viste: leCaseDelCliente(letto.inPiu, letto.personaId, oggi) };
 }
 
-// Con le ricevute che legge oggi (sessione 5d): per la scheda «Ricevute», per una ricevuta aperta e per il suo PDF.
-export async function clienteConLeRicevute(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro & { oggi: string; ricevute: RicevutaDelCliente[] }> {
-  const letto = await richiediCliente(richiesta, leRicevuteInSql(oggi));
+// Con le ricevute che legge oggi (sessione 5d): per la scheda «Ricevute» e, con «solo», per una ricevuta aperta e per il
+// suo PDF.
+export async function clienteConLeRicevute(richiesta: Request, solo?: string): Promise<ClienteDentro & { oggi: string; ricevute: RicevutaDelCliente[] }> {
+  const oggi = oggiARoma();
+  const letto = await richiediCliente(richiesta, leRicevuteInSql(oggi, solo));
   return { ...dentro(letto, oggi), oggi, ricevute: leRicevuteDelCliente(letto.inPiu, letto.personaId, oggi) };
 }
 

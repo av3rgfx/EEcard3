@@ -17,7 +17,7 @@ export function Incassi({ incassi }: { incassi: IncassoInElenco[] }) {
                 <span className="font-forte whitespace-nowrap tabular-nums">{i.importo}</span>
               </span>
               {i.dove && <span className="text-secondario wrap-anywhere text-testo-secondario">{i.dove}</span>}
-              <span className="text-secondario text-testo-secondario tabular-nums">
+              <span className="text-secondario wrap-anywhere text-testo-secondario tabular-nums">
                 {i.quando} · ricevuta {i.ricevuta}
               </span>
             </span>

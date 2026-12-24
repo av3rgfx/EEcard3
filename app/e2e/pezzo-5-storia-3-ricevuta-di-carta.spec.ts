@@ -168,7 +168,7 @@ test.describe("Pezzo 5, storia 3. La ricevuta di carta", () => {
     // Il foglio è di ieri: non è fra i contanti di oggi, ma si ritrova.
     await registratoIl(alleOre(L_OTTO, "09:43"));
     await page.getByRole("link", { name: "Torna alla coda" }).click();
-    await expect(page.getByRole("main")).toContainText("Ricevuta di carta registrata");
+    await expect(page.getByRole("main")).toContainText(`Ricevuta di carta registrata: Karim Haddad, 1.500,00 € ricevuti ${ilGiorno(IL_SETTE)}`);
     await guarda(page, "p5-s3-3-coda");
     await page.setViewportSize(COMPUTER);
     await page.goto(`/lavoro/persone/${personaN(22)}`);

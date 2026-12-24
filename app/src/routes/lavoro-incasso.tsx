@@ -30,6 +30,7 @@ import {
 import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso, type Registrato } from "../lavoro/incasso.server.ts";
 import { ORIGINALE_DI_CARTA, vuoleLaMarca } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
+import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/lavoro-incasso";
@@ -60,6 +61,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso, operatore } = await lavoro(request);
   const di = daIndirizzo(request, params.persona);
   if (di.modulo === "") throw redirect(indirizzoDi(di.personaId, di.casaId, crypto.randomUUID()), { headers: NIENTE_CACHE });
+  // La pagina chiede com'è andata mentre l'incasso è ancora in corso: «richiedi fra poco», non una risposta (useControllo).
+  if (request.method === "HEAD" && siStaRegistrando(di.modulo)) throw new Response(null, { status: 503, headers: NIENTE_CACHE });
   const oggi = oggiARoma();
   const pagina = await paginaDellIncasso(accesso.db, chi, di, oggi);
   if (!pagina) nonTrovata();
@@ -415,9 +418,9 @@ function Modulo({
                   <span className="text-base font-forte">{nomeDeiMesi([m.mese])}</span>
                   <span className="text-secondario text-testo-secondario">{entroQuando(m, oggi)}</span>
                 </span>
-                <span className="text-base font-forte tabular-nums whitespace-nowrap">
+                <span className="text-base font-forte tabular-nums">
                   {m.pagato > 0 && <span className="font-testo text-testo-secondario">mancano </span>}
-                  {euro(manca(m))}
+                  <span className="whitespace-nowrap">{euro(manca(m))}</span>
                 </span>
               </span>
             </label>

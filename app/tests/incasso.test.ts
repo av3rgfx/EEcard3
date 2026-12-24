@@ -227,6 +227,16 @@ describe("l'incasso (storia 1, passi 2 e 3)", () => {
     expect(Object.keys(await conti())).toEqual(["2027-02", "2027-03"]);
   });
 
+  test("con un acconto che non arriva al mese che viene, quel mese non si apre: resta da aprire, come prima", async () => {
+    await creaCasa(2, { parziali: true });
+    await notte(FEBBRAIO);
+    expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 91000], [MARZO, 91000]], importo: "500,00" })).toEqual({ esito: "registrato" });
+    expect(await conti(2)).toEqual({ "2027-02": "50000/91000" });
+    // Quando la somma ci arriva, si apre.
+    expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000], [MARZO, 91000]], importo: "410,01" })).toEqual({ esito: "registrato" });
+    expect(await conti(2)).toEqual({ "2027-02": "91000/91000", "2027-03": "1/91000" });
+  });
+
   test("una società inquilina: chi paga è la società, dall'«Al banco» di chi la rappresenta", async () => {
     await creaCasa(2, { societa: true });
     await notte(FEBBRAIO);

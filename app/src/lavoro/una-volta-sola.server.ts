@@ -19,6 +19,21 @@ const codiceDi = (e: unknown) => {
   return errore?.cause?.code ?? errore?.code;
 };
 
+// I moduli che questo server sta registrando adesso, anche quelli in fila. Finché uno è qui non si può dire «non è
+// registrato»: la pagina che controlla aspetta (sessione 5f). L'app web è un processo solo (ARCHITECTURE.md, «Framework»).
+const inCorso = new Map<string, number>();
+export const siStaRegistrando = (modulo: string) => inCorso.has(modulo);
+export async function mentreSiRegistra<T>(modulo: string, registra: () => Promise<T>): Promise<T> {
+  inCorso.set(modulo, (inCorso.get(modulo) ?? 0) + 1);
+  try {
+    return await registra();
+  } finally {
+    const altri = (inCorso.get(modulo) ?? 1) - 1;
+    if (altri > 0) inCorso.set(modulo, altri);
+    else inCorso.delete(modulo);
+  }
+}
+
 export async function unaVoltaSola<Esito>(
   db: Database,
   passi: {

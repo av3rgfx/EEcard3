@@ -3,6 +3,7 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import { oraDi } from "../accesso/testi.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
+import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { euro } from "./importi.ts";
 import type { IncassoInElenco } from "./incassi.tsx";
@@ -58,9 +59,12 @@ type RigaDelFatto = {
   interno: string | null;
   comune: string | null;
   fonte: string;
-  // Solo di un incasso. Chi paga è vuoto per una società.
+  // Solo di un incasso. Chi paga («paga») è vuoto per una società, che ha solo il nome.
   incasso_id: string | null;
   paga: string | null;
+  chi_paga: string | null;
+  importo: number | null;
+  giorno: string | null;
 };
 
 // Le parole di una riga del registrato di oggi (testi dell'agente, DESIGN.md, «Testi e forme dell'agente nella sessione 2c»).
@@ -100,10 +104,12 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     case "canone-corretto":
       return diCasa("Canone corretto");
     // Un incasso al banco (sessione 5b): quelli di oggi hanno il loro elenco. Una ricevuta di carta con un altro giorno resta
-    // qui, e apre la sua pagina (sessione 5e).
+    // qui, e apre la sua pagina (sessione 5e). Dice di chi, quanto e di quale giorno: senza, chi chiude la cassa si chiede
+    // se quei soldi sono di oggi (sessione 5f).
     case "incasso-registrato": {
       if (r.fonte !== "piano-carta") return diCasa("Incasso registrato");
-      const riga = diCasa("Ricevuta di carta registrata");
+      const quale = r.chi_paga && r.importo !== null && r.giorno ? `: ${r.chi_paga}, ${euro(r.importo)} ricevuti ${ilGiorno(r.giorno)}` : "";
+      const riga = diCasa(`Ricevuta di carta registrata${quale}`);
       return r.casa_id && r.incasso_id && r.paga ? { ...riga, a: paginaDellaRicevuta({ personaId: r.paga, casaId: r.casa_id, modulo: r.incasso_id }) } : riga;
     }
     case "mese-aggiunto":
@@ -180,8 +186,11 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           limit ${ATTIVAZIONI}) a) as attivazioni,
         (select count(*)::int from di_oggi) as registrato,
         (select coalesce(json_agg(r order by r.il desc, r.id desc), '[]') from (
-          select o.*, (select i.persona_id from incasso i where i.id = o.incasso_id) as paga from di_oggi o where not exists (select from incassi i where i.id = o.incasso_id)
-          order by il desc, id desc limit ${REGISTRATI}) r) as registrati,
+          select o.*, x.persona_id as paga, coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale) as chi_paga, x.importo, x.giorno
+          from di_oggi o left join incasso x on x.id = o.incasso_id
+          left join persona p on p.id = x.persona_id left join societa s on s.id = x.societa_id
+          where not exists (select from incassi i where i.id = o.incasso_id)
+          order by o.il desc, o.id desc limit ${REGISTRATI}) r) as registrati,
         (select json_build_object('quanti', count(*)::int, 'totale', coalesce(sum(importo), 0)::int) from incassi) as incassi,
         -- La pagina di una ricevuta si apre dalla persona: per una società, da chi la rappresenta oggi.
         (select coalesce(json_agg(x order by x.il desc, x.id desc), '[]') from (

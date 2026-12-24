@@ -116,7 +116,7 @@ describe("pagato con una ricevuta di carta", () => {
       id: ricevuta,
       titolo: `Ricevuta ${DODICI}`,
       importo: "1.500,00 €",
-      testo: "Ricevuti da ƎE in agenzia giovedì 7 gennaio 2027, in contanti, da Karim Haddad.",
+      testo: "Pagati da Karim Haddad in contanti, in agenzia, giovedì 7 gennaio 2027. Li ha ricevuti ƎE.",
       righe: [
         { nome: "Dicembre 2026, da prima di Connetto", valore: "750,00 €" },
         { nome: "Gennaio 2027", valore: "750,00 €" },

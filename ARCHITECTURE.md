@@ -981,7 +981,7 @@ Quinta sessione del pezzo 5: «Pagato con una ricevuta di carta» e il mese «da
 - **Due giorni diversi:** `giorno` è quello scritto sul foglio e conta per i contanti da 5.000 €, l'anno e l'inizio dell'affitto; `registrato_il` dice quando si è segnato, e lì si guardano casa attiva e incarico firmato. Non può essere nel futuro né prima che chi paga entrasse in affitto.
 - **La copia** ha solo il file `pdf`: il foglio firmato c'è già. Nasce nella stessa transazione e non si rifà. Se non si prepara, la ricevuta di carta non è registrata.
 - **Un mese da prima di Connetto** è uno di quelli che il lavoro notturno non apre: scadeva entro il giorno dell'attivazione, con l'affitto già cominciato (`mese_da_prima_valido`). La cifra è ciò che manca. «Correggi il canone» non lo tocca, e non entra nelle misure del pilota, che contano i mesi seguiti da Connetto.
-- **Gli incassi di oggi** contano una ricevuta di carta solo se il giorno sul foglio è oggi. *Perché:* quel totale sono i contanti arrivati oggi, e chi chiude la cassa lo confronta con il cassetto. Con un altro giorno sta in «Registrato oggi», come «Ricevuta di carta registrata», e apre la sua pagina.
+- **Gli incassi di oggi** contano una ricevuta di carta solo se il giorno sul foglio è oggi. *Perché:* quel totale sono i contanti arrivati oggi, e chi chiude la cassa lo confronta con il cassetto. Con un altro giorno sta in «Registrato oggi», come «Ricevuta di carta registrata», e apre la sua pagina. *Dalla 5f* la riga dice anche di chi, quanto e di quale giorno.
 - **Il guardiano non si allarga:** la copia segue `leggeLaRicevuta`, il mese aggiunto `leggeIlMese`. Chi non può leggere la ricevuta non ne legge nemmeno il numero.
 - **Velocità: nessun limite alzato e nessuna richiesta aggiunta, ma tre pagine erano al limite.** La macchina di questa sessione è più lenta di quella della 5d. Millisecondi, cinque giri alternati sullo stesso codice e gli stessi dati, che ora hanno anche 1.533 ricevute di carta (gli ultimi due su un ambiente appena rifatto):
 
@@ -1002,6 +1002,34 @@ Quinta sessione del pezzo 5: «Pagato con una ricevuta di carta» e il mese «da
   - veraPDF: due copie in più, una con il numero e il blocchetto più lunghi.
   - Velocità: la ricevuta con i PDF veri si sceglie fra quelle di Connetto, che hanno anche il foglio.
 - **Non ancora fatto:** annullare un foglio di carta o un mese aggiunto per errore (pezzo 8); i mesi arretrati nella pagina dei clienti (pezzo 9); chi non è più in affitto e ha pagato su carta, che non si può segnare perché chi paga dev'essere inquilino oggi.
+
+## Esiti della fine del pezzo 5 (24/12/2026, prove e scelte dell'agente)
+Controlli di fine pezzo della sessione 5f ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 4). Il resoconto, la prova con i clienti simulati e ciò che resta fuori sono in STATUS.md; i testi cambiati in DESIGN.md, «Testi e forme dell'agente nella sessione 5f».
+- **Mentre il server sta registrando non si risponde «non è registrato»** (`mentreSiRegistra` e `siStaRegistrando` in `app/src/lavoro/una-volta-sola.server.ts`). La pagina che ha perso la rete controlla ogni due secondi: se il suo modulo è ancora in fila o in corso, riceve `503` e aspetta. *Prima* leggeva «Non è registrato» e l'incasso arrivava un attimo dopo. Nessun doppio pagamento nemmeno allora, perché «Riprova» usa lo stesso numero di modulo. *Limite:* l'elenco sta nella memoria del processo; durante un aggiornamento, con due processi accesi, vale solo la difesa del numero.
+  - Nel browser il messaggio cambia insieme alla pagina riletta (`startTransition` in `una-volta-sola.tsx`): prima per un istante si leggeva «Non è registrato» anche con l'incasso arrivato.
+- **Un mese futuro si apre solo se riceve qualcosa** (`incasso.server.ts`): con un acconto che si ferma prima, il mese scelto in più non si apre. *Prima* restava aperto, senza un pagamento.
+- **Chi apre una ricevuta legge solo quella** («solo» in `leRicevuteInSql` e `clienteConLeRicevute`): la pagina e il PDF leggevano tutte le ricevute della persona per mostrarne una. Chi può leggerla lo decide sempre `leRicevuteDelCliente`: la domanda in più al database restringe, non concede.
+- **Revisione di sicurezza** (`sentry-security-review`, pezzo intero dal ramo principale prima della 5a): **nessuna vulnerabilità certa.** Le prime due voci qui sopra vengono da lì, con una prova vista rossa. Restano fuori due casi bassi (STATUS.md): lo stesso foglio di carta segnato una volta con il blocchetto e una senza, e «Per conto di» nella copia di carta, che usa i proprietari di oggi.
+- **Denaro sotto sforzo** (server vero, database a parte, con correzioni del canone e lavoro notturno negli stessi secondi): **5.750 operazioni** in quattro giri con semi diversi, poi altre 400 dopo le correzioni con Typst vero. Numeri senza buchi né doppioni, nessun mese pagato oltre il dovuto, parti che tornano con gli incassi, contanti mai a 5.000 € per persona e giorno.
+- **Memoria con Typst che lavora** (costruzione di produzione in un contenitore senza swap; *provato in un contenitore simile, non su Scalingo*): 90 incassi a ondate, 23 su carta, mentre 12 clienti e la coda aprono le pagine. Tetto **256 MB: picco 114 MB**; tetto 512 MB: 117. Nessun riavvio. 84 incassi registrati; 6 rifiutati giustamente, perché l'altro inquilino aveva già pagato quel mese.
+- **Browser e dati limite** (`break-ui`, copia del database poi cancellata): nomi e indirizzi lunghi senza spazi, dodici mesi in una ricevuta, importi grandi, centinaia di ricevute, numero e blocchetto lunghi; 360, 390, 768 e 1440 px, testo al 200%, scuro, movimento ridotto, sola tastiera, axe. Undici pagine uscivano di lato, ora nessuna di quelle del pezzo. Resta l'etichetta «Documenti» del menu laterale a 1440 px con il testo al 200% (14 px), di prima del pezzo.
+- **Tabella di §10.7:** mancava il foglio «Aggiungi un mese da prima di Connetto»; aggiunto. Le righe del pezzo coprono tutte le 13 colonne.
+- **Velocità** (dati grandi, React di produzione, macchina ferma): **nessun limite alzato e nessuna richiesta aggiunta.** Tre giri sulla versione finale: 41 controlli su 41 nei primi due, 40 nel terzo.
+
+| Pagina | Limite | Prima della 5f, sei giri | Versione finale, tre giri | GitHub, ultimi quattro giri prima della 5f |
+| --- | --- | --- | --- | --- |
+| `/ricevute` | 42 | 40,5 · 62,4 · 39,7 · 41,0 · 50,3 · 63,6 | 35,3 · 36,9 · **43,0** | 22,7–36,0 |
+| `/ricevute/:ricevuta` | 36 | 31,7 · 37,7 · 35,9 · 36,2 · 45,9 · 47,6 | 13,3 · 13,1 · 13,7 | 17,8–32,4 |
+| il suo PDF | 36 | 29,9 · 31,9 · 33,8 · 46,5 · 29,6 · 45,8 | 11,4 · 11,5 · 13,0 | 15,6–20,4 |
+| `/lavoro/coda` | 30 | 19,6 · 24,1 · 27,8 · 33,3 · 26,3 · 32,6 | 21,9 · 20,7 · 22,7 | 11,7–29,9 |
+
+  - *Le due colonne misurate qui non si confrontano alla lettera:* il database è stato rifatto in mezzo, e subito prima, con la versione finale ma sul database vecchio, `/ricevute` dava 43,7–61,2 in cinque giri. In sei giri alternati le correzioni di questa sessione non la rallentavano. Il calo della pagina di una ricevuta invece c'era già sul database vecchio (13,7–19,3).
+  - *Perché `/ricevute` pesa:* legge tutte le ricevute della persona per comporre mesi, case e anni; il cliente misurato ne ha circa 320. Circa 23 ms sono della lettura, 6 della frase «Prima di …». Alleggerirla vuol dire leggere solo l'anno aperto: non è una correzione, e aspetta l'utente (STATUS.md).
+- **Revisione OCR** (modo delegato): 12 file rivedibili, tutti rivisti; gli altri sono prove, rilette a mano. **Nessun difetto critico o alto.** Corretti uno medio (una riga del registrato senza giorno avrebbe fermato la coda) e uno basso (un commento).
+- **Cambi nei controlli:** nessuna prova tolta e nessun limite alzato.
+  - Prova nuova nel browser `app/e2e/fine-del-pezzo-5.spec.ts` (4 prove): la rete che torna mentre il server registra, l'acconto a 360 px con il testo al 200%, «Ricevute» con dodici mesi e il dito, la ricevuta di carta con la sola tastiera.
+  - Due indirizzi in più nella prova delle sette persone (il foglio del mese e un identificativo scritto male), una prova in più in `tests/incasso.test.ts`.
+  - Cambiati, perché è cambiato il testo, i confronti sulla frase della ricevuta e sulla riga della coda.
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
