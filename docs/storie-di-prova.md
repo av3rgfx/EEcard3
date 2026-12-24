@@ -183,3 +183,33 @@ Approvate dall'utente il 22/12/2026, dopo la [revisione dell'incasso e della ric
 6. La prossima ricevuta di Connetto è la n. 1/2027: quella di carta non ha usato un numero.
 
 *Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice», più: una casa che entra in Connetto con il mese già pagato su carta; la ricevuta per la casa di una società (Via dei Glicini 10, in contanti; Davide, in Via dei Glicini 8, paga con bonifico: pezzo 7), con «in nome e per conto di» e «Questa ricevuta non è una fattura»; una somma più bassa con l'incarico che non ammette acconti; la correzione del canone con un mese già pagato, che non cambia; due correzioni insieme; la correzione mentre un altro incassa.
+
+## Pezzo 6: La consegna a Marta e il «Ricevuto»
+Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione della consegna e del «Ricevuto»](../.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md). In tutte e tre il compenso di ƎE è il 5% di canone e spese, IVA compresa: una regola inventata, in attesa di quella vera.
+
+### Storia 1. Marta ritira gennaio in agenzia
+*All'inizio* (lo crea la prova): Via dei Tigli 14, int. 3, Bologna, attiva, di Marta Ferri e Paolo Gentile; inquilini Luca Benassi e Anna Galli, 1.180 € più 95 € di oneri. Nell'incarico il canone si paga in agenzia, il compenso si trattiene e la consegna va a Marta entro 10 giorni. Marta ritira in agenzia. Gennaio 2027 è da pagare.
+1. Martedì 12 gennaio 2027, prima che Luca paghi, Marta legge «Quando Luca Benassi ha pagato, ritiri 1.211,25 € in agenzia. Ti avvisiamo noi», con il conto: 1.275,00 € meno il compenso di ƎE, 63,75 €.
+2. Alle 10:40 Luca paga in contanti. A lui e a Marta parte subito il messaggio «canone pagato», senza cifre. Luca legge «Gennaio è pagato. Pagato in contanti, in agenzia, martedì 12 gennaio. Ricevuta n. 1/2027.» e «Febbraio: 1.275,00 €, entro il 5». La consegna da fare compare nella coda di Sara; Marta legge «1.211,25 € ti aspettano in agenzia dal 12 gennaio. Passa quando vuoi, negli orari di apertura.»
+3. Giovedì 14 gennaio Marta passa. Sara apre «Registra la consegna»: gennaio è già spuntato, con 1.275,00 €, 63,75 € e 1.211,25 €, in contanti. Il pulsante resta spento, con il perché, finché manca il numero della fattura.
+4. Sara scrive il numero della fattura e registra: ricevuta della consegna n. 1/2027, due copie, firmano ƎE e Marta.
+5. Marta legge «consegnato in agenzia il 14 gennaio», riceve il messaggio e trova la ricevuta della consegna in «Ricevute». Paolo vede lo stesso. Luca e Anna non vedono né la consegna, né il compenso, né il file.
+
+### Storia 2. Passa Davide al posto di Marta, e cade la rete
+*All'inizio* (lo crea la prova): Via del Pratello 12, int. 2, Bologna, di Marta e Paolo, stesso incarico; inquilina Chiara Monti, 880 € più 60 € di oneri. Mercoledì 3 febbraio 2027 ha pagato febbraio in agenzia, 940,00 €. Marta ha firmato una delega a suo figlio Davide Serra il 4 febbraio.
+1. Venerdì 5 febbraio 2027 Davide viene a ritirare: 940,00 € meno 47,00 €, cioè 893,00 €.
+2. Sara sceglie «Ritira un'altra persona» e scrive «Davide Serra» e la data della delega. Senza la spunta «Ho controllato la delega e il documento d'identità» non si registra.
+3. La fattura dice 45,00 €: Sara corregge il compenso di questo mese e scrive il motivo, «sconto di febbraio». A Davide vanno 895,00 €. Senza motivo non si salva.
+4. Preme due volte e in quel momento cade la rete. Quando torna, la consegna registrata è una sola, con una ricevuta sola.
+5. Elena Riva, all'altro computer, aveva aperto la stessa consegna e preme anche lei: legge che è già consegnato, da chi e a che ora.
+6. Marta riceve il messaggio e in Connetto legge che ha ritirato Davide Serra, per sua delega del 4 febbraio, e perché il compenso è di 45,00 €.
+
+### Storia 3. Marta passa al bonifico e preme «Ricevuto»
+*All'inizio* (lo crea la prova): la casa della storia 1; giovedì 4 febbraio 2027 Luca ha pagato febbraio in agenzia, 1.275,00 €. Marta ritira in agenzia.
+1. Venerdì 5 febbraio Marta preme «Cambia» e sceglie il bonifico: legge «ƎE ti manda 1.211,25 € con bonifico entro il 14 febbraio. Non devi fare nulla.» Il cambio resta con la data e chi l'ha fatto.
+2. Lunedì 8 Sara, fatto il bonifico in banca, apre «Registra la consegna»: il bonifico è già scelto. Senza la contabile il pulsante è spento, con il perché. Prova con una foto e Connetto la rifiuta, dicendo che serve il PDF della banca; carica il PDF e registra.
+3. A Marta arriva il messaggio. Legge «Inviata», con «Vedi la contabile» e «Ricevuto». Paolo legge che conferma Marta, e non ha il pulsante.
+4. Martedì 9 Marta guarda la contabile, preme «Ricevuto» per sbaglio e lo ferma con «Annulla», entro 8 secondi: la consegna è ancora «Inviata».
+5. Mercoledì 10 vede i soldi sul conto e preme «Ricevuto»: «Consegnata, confermata da te il 10 febbraio». Luca non può aprire la contabile, nemmeno con l'indirizzo del file.
+
+*Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket, più: Marta che ritira di persona lo stesso giorno del pagamento, che non riceve il secondo messaggio; i contanti da 5.000 € in su; la casa di una società (Via dei Glicini 8), dove ritira chi la rappresenta quel giorno o chi ha la sua delega; gli acconti; un incarico senza compenso trattenuto; una casa già attiva a cui manca la regola del compenso.
