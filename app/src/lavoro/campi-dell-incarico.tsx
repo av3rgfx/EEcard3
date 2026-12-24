@@ -68,20 +68,22 @@ const ERRORI = {
 } as const;
 
 // Come si calcola il compenso trattenuto: tre domande brevi e, mentre si scrive, il conto su un mese. «mese»: quello
-// della casa, o uno d'esempio quando il canone può non esserci ancora.
+// della casa; null se il canone o le spese mancano ancora, e allora il conto è su un mese d'esempio.
+const MESE_DI_ESEMPIO: ImportiDelMese = { canone: 100_000, oneri: 10_000 };
 export function CampiDellaRegola({
   prima,
   errori,
-  mese,
+  mese: suo,
   prefisso,
   cambia,
 }: {
   prima: RegolaDalModulo;
   errori: { [campo in keyof RegolaDalModulo]?: unknown };
-  mese: ImportiDelMese & { esempio: boolean };
+  mese: ImportiDelMese | null;
   prefisso: string;
   cambia?: (regola: RegolaDalModulo) => void;
 }) {
+  const mese = suo ?? MESE_DI_ESEMPIO;
   const [scritta, setScritta] = useState(prima);
   const segui = (nuovo: Partial<RegolaDalModulo>) => {
     const intera = { ...scritta, ...nuovo };
@@ -160,12 +162,12 @@ export function CampiDellaRegola({
       <p role="status" id={`${prefisso}-conto`} className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">
         {conto ? (
           <>
-            {mese.esempio ? "Per esempio, con" : "Con"} {euro(mese.canone)} di canone
+            {suo ? "Con" : "Per esempio, con"} {euro(mese.canone)} di canone
             {mese.oneri > 0 && ` e ${euro(mese.oneri)} di spese`}: a ƎE <span className="font-forte">{euro(conto.compenso)}</span>, alla proprietà{" "}
             <span className="font-forte">{euro(conto.netto)}</span>.
           </>
         ) : (
-          "Quando la regola è intera, qui vedi il conto su un mese."
+          "Quando la regola è completa, qui vedi il conto su un mese."
         )}
       </p>
     </div>

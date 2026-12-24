@@ -105,7 +105,8 @@ export default function FoglioDellIncarico() {
         <p className="text-base wrap-anywhere">{pagina.casa}</p>
         {pagina.alPostoDi !== null && (
           <p className="text-base">
-            Quando l&apos;hanno firmato tutti, sostituisce la versione {pagina.alPostoDi}. Cambia solo la riga sul compenso di ƎE.
+            Quando l&apos;hanno firmato tutti, sostituisce la versione {pagina.alPostoDi}. Cambia solo il compenso di ƎE: come si calcola e da
+            quando vale.
           </p>
         )}
       </section>

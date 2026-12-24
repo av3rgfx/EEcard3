@@ -65,6 +65,7 @@ import { Icona } from "../icone.tsx";
 import { euro, importoScritto } from "../lavoro/importi.ts";
 import {
   adesioneDellaProprieta,
+  COMPENSO,
   DATI_DEL_CANONE,
   datiDelCanoneInParole,
   datiInParole,
@@ -715,18 +716,24 @@ export default function Casa() {
           {scheda.incarico.bloccato ? (
             <>
               <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-6">
-                {[
-                  ...datiInParole(scheda.incarico.dati, scheda.incarico.firmatari),
-                  ...(regolaDaAggiungere(scheda) ? [{ etichetta: "Come si calcola il compenso", valore: <DaInserire /> }] : []),
-                  ...(valeDal ? [{ etichetta: "Il compenso vale", valore: `dal ${giornoConIlPrimo(valeDal)}, per i canoni non ancora consegnati` }] : []),
-                ].map((r) => (
+                {/* Come si calcola il compenso, o da quando vale, sta accanto alla riga che completa. */}
+                {datiInParole(scheda.incarico.dati, scheda.incarico.firmatari).flatMap((r): { etichetta: string; valore: ReactNode }[] => {
+                  if (r.etichetta !== COMPENSO) return [r];
+                  if (regolaDaAggiungere(scheda)) return [r, { etichetta: "Come si calcola il compenso", valore: <DaInserire /> }];
+                  return valeDal ? [r, { etichetta: "Il compenso vale", valore: `dal ${giornoConIlPrimo(valeDal)}, per i canoni non ancora consegnati` }] : [r];
+                }).map((r) => (
                   <div key={r.etichetta} className="flex flex-col border-t border-linea-leggera py-2">
                     <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
                     <dd className="text-base wrap-anywhere">{r.valore}</dd>
                   </div>
                 ))}
               </dl>
-              {regolaDaAggiungere(scheda) && apri("compenso", "Aggiungi la regola del compenso", "leggero")}
+              {regolaDaAggiungere(scheda) && (
+                <>
+                  <p className="text-secondario text-testo-secondario">Senza la regola del compenso, chi possiede non legge quanto riceverà.</p>
+                  {apri("compenso", "Aggiungi la regola del compenso", "leggero")}
+                </>
+              )}
             </>
           ) : (
             <p className="text-secondario text-testo-secondario">

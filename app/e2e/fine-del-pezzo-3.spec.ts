@@ -165,6 +165,12 @@ test("la regola del compenso al banco: gli errori accanto ai campi, a ogni misur
   await expect(page.getByText(`Dati dell'incarico per ${LA_CASA} salvati.`)).toBeVisible();
   await expect(percentuale).toHaveValue("8,25");
   await guarda(page, "p6-al-banco");
+  // Quando il canone della casa è scritto, il conto è il suo e non un esempio.
+  await database((db) => db.query("update locazione set canone = 85000, oneri = 6000 where id = $1", [LOCAZIONE]));
+  await page.reload();
+  await expect(dati.getByRole("status").filter({ hasText: "alla proprietà" })).toHaveText(
+    "Con 850,00 € di canone e 60,00 € di spese: a ƎE 85,55 €, alla proprietà 824,45 €.",
+  );
 });
 
 // Stampa: con sette firmatari «Le firme» passava intera alla pagina dopo e lasciava una pagina quasi vuota. Ora resta

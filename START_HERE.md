@@ -182,7 +182,7 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md,
   - **le tre difese contro la doppia consegna** (scelta A), con lo stesso modulo riusabile dell'incasso; un incasso entra in una consegna sola, anche per il database;
   - **i contanti da 5.000 € in su** bloccati, sul netto, per chi riceve, per giorno e su tutte le sue case (scelta C), anche da due computer insieme;
   - **la coda,** con le consegne da fare in un gruppo loro (scelta H). È vicina al suo limite di velocità: se serve alzarlo, chiedimelo.
-- Senza la regola del compenso la consegna non si registra (scelta K): il pulsante è spento, dice perché e porta al foglio «Aggiungi la regola del compenso».
+- Senza la regola del compenso la consegna non si registra (scelta K): il pulsante è spento, dice perché e porta al foglio «Aggiungi la regola del compenso»; lo dice anche la frase nella scheda della casa.
 - Non in questa sessione: la ricevuta della consegna, le due copie e il PDF (6c); le pagine di chi possiede dopo la consegna, «Ricevute», i messaggi e il guardiano della consegna (6d); il bonifico, la contabile e «Ricevuto» (6e).
 - Se il collaboratore di ƎE ha risposto sul compenso o sulla fattura, te lo scrivo qui; se no, si lavora con regole inventate.
 - Prima del commit finale: controlli completi, prove nel browser con i dati limite, `sentry-security-review` e revisione OCR (AGENTS.md).

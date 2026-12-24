@@ -269,7 +269,8 @@ describe("un acconto, per chi abita e per chi possiede", () => {
     });
     expect(await laCasa(MARTA, casaN(2))).toMatchObject({
       titolo: "Febbraio: pagato in parte",
-      calma: "Sono arrivati 500,00 €, mancano 410,00 €: da pagare entro il 5. Per ora non devi fare nulla.",
+      // Che cosa può fare lo dicono i soldi arrivati, qui sotto: «Per ora non devi fare nulla» li contraddiceva.
+      calma: "Sono arrivati 500,00 €, mancano 410,00 €: da pagare entro il 5.",
       importi: ["canone 850,00 €", "spese 60,00 €"],
       consegna: null,
       pagamenti: [{ testo: "Chiara Monti ha pagato 500,00 € il 3 febbraio, in agenzia.", ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a02/2027" } }],
@@ -283,7 +284,7 @@ describe("un acconto, per chi abita e per chi possiede", () => {
     expect([chiara?.occhiello, chiara?.titolo, chiara?.calma]).toEqual(["Febbraio 2027", "Febbraio: mancano 410,00 €", "Erano da pagare entro il 5."]);
     expect(chiara?.giaPagato).toBe("Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te.");
     expect((await laCasa(MARTA, casaN(2)))?.calma).toBe(
-      "Sono arrivati 500,00 €, mancano 410,00 €: erano da pagare entro il 5. Connetto non manda solleciti all'inquilino: se serve, è ƎE a sentire l'inquilino. Non devi fare nulla.",
+      "Sono arrivati 500,00 €, mancano 410,00 €: erano da pagare entro il 5. Connetto non manda solleciti all'inquilino: se serve, è ƎE a sentire l'inquilino.",
     );
     // In «Le mie case» la riga breve.
     const stati = (await apre(MARTA)).dati.gruppi[0]?.case.map((c) => c.stato);

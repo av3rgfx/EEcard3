@@ -181,6 +181,7 @@ function cheCosaResta({ trattenuto, regola }: NonNullable<CasaDelCliente["conseg
 // DESIGN.md, «Schermate del proprietario»). Con ƎE si ritirano in agenzia, anche se al banco non l'hanno segnato (scelta
 // dell'utente, 23/12/2026; per un'altra agenzia il testo è un altro, PRODUCT.md §12). «tu»: chi guarda è la persona a cui
 // vanno i soldi; chi rappresenta una società li ritira per lei. A chi abita la casa il guardiano non dà la consegna.
+// Il conto manca quando la cifra della frase non è quella che riceve: senza la regola, o se va tutta al compenso.
 export type Soldi = { frase: string; conto: string | null };
 function aChiVanno(casa: CasaDelCliente) {
   if (!casa.consegna || !casa.aChi) return null;
@@ -268,11 +269,13 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
   if (stato === "pagato") return null;
   const arrivati =
     mese && stato === "in-parte" ? `Sono arrivati ${euro(mese.canone + mese.oneri - mese.manca)}, mancano ${euro(mese.manca)}: ` : "";
-  if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}. ${NIENTE_DA_FARE}`;
+  // Con una parte già arrivata c'è forse qualcosa da ritirare: chi si muove lo dicono i soldi, come nel mese pagato.
+  const loDiconoISoldi = arrivati !== "" && mese !== undefined && mese !== null && soldiDi(casa, mese).length > 0;
+  if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}.${loDiconoISoldi ? "" : ` ${NIENTE_DA_FARE}`}`;
   if (!arrivati && stato !== "non-pagato") return NIENTE_DA_FARE;
   const entro = `${arrivati ? `${arrivati}erano` : "Era"} da pagare entro ${conArticolo(scadenza)}.`;
   const persone = (casa.affitto?.inquilini.length ?? 0) > 1 ? ["agli inquilini", "gli inquilini"] : ["all'inquilino", "l'inquilino"];
-  return `${entro} Connetto non manda solleciti ${persone[0] ?? ""}: se serve, è ƎE a sentire ${persone[1] ?? ""}. Non devi fare nulla.`;
+  return `${entro} Connetto non manda solleciti ${persone[0] ?? ""}: se serve, è ƎE a sentire ${persone[1] ?? ""}.${loDiconoISoldi ? "" : " Non devi fare nulla."}`;
 }
 
 // «Dove pagare» per l'inquilino (scelta D): dall'incarico firmato. I dati del conto non sono in Connetto fino al pezzo 7.

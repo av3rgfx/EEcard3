@@ -89,6 +89,11 @@ describe("«Aggiungi la regola»", () => {
       esito: "errori",
       errori: { valore: "manca", iva: "manca" },
     });
+    // Senza sapere come si calcola, il campo del numero non c'è ancora: non si conta fra quelli da correggere.
+    expect(await aggiungiLaRegola(prova.db, sara, casaN(1), modulo([{ id: MARTA, giorno: OGGI }], { come: "", valore: "", iva: "" }), OGGI)).toEqual({
+      esito: "errori",
+      errori: { come: "manca", iva: "manca" },
+    });
     expect(await conta(`incarico where casa_id = '${casaN(1)}'`)).toBe(1);
   });
 

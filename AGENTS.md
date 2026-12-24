@@ -19,6 +19,11 @@ Prevalgono sulle sezioni generiche del template quando sono in conflitto.
 - **Fase attuale: costruzione del percorso 1** (dal 30/11/2026, piano confermato dall'utente; docs/METODO.md, passo 8).
   Si costruisce un pezzo per sessione seguendo [docs/PIANO.md](docs/PIANO.md); il codice applicativo è ammesso solo dentro il pezzo in corso.
   Il percorso 3 è ancora in studio (specifica, design, architettura, controllo B, piano): lì niente codice, solo prototipi usa e getta.
+- **Finita una pagina, si rivede con la skill `ui-ux-breccia`** (regola dell'utente, 24/12/2026). Ogni volta che si finisce di
+  progettare, costruire o modificare una pagina, anche un foglio da stampare, si fa la revisione della UI e della UX (procedura A)
+  **senza aspettare che l'utente la chieda**: sulle schermate vere, telefono e computer, prima della revisione OCR e del commit finale.
+  I problemi bloccanti e alti si correggono subito; gli altri si correggono o si scrivono in STATUS.md con il perché.
+  Se una correzione cambia una decisione già approvata in DESIGN.md, si chiede prima. Se la sessione non tocca pagine, lo si scrive.
 - **Repository pulito per scelta dell'utente.** PRODUCT.md è la fonte dell'idea. Non consultare né riusare
   repository, codice, design o decisioni tecniche dei tentativi precedenti, salvo richiesta esplicita dell'utente:
   servono soluzioni cercate da capo, che possono essere diverse e migliori.
@@ -78,6 +83,7 @@ Se una decisione confermata presenta un problema concreto, spiegare il conflitto
 - Usare ux-writing per contenuti e accessibility-audit per la revisione pertinente.
 - Usare ui-ux-breccia per progettare (procedura B) o rivedere (procedura A) una schermata: le decisioni già
   approvate in DESIGN.md prevalgono sui suoi principi, che sono ipotesi e non prove con persone.
+  A fine lavoro su una pagina la procedura A è obbligatoria (sopra, «EECard3: regole specifiche del progetto»).
 - Usare Emil per interazioni e rifinitura; mobile-native sul web mobile; break-ui per dati limite.
 - apple-design di Emil è una lettura esterna dei materiali Apple, non una fonte ufficiale.
 - Una sola direzione visiva per ciascun intervento, registrata in DESIGN.md.

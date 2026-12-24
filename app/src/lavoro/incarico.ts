@@ -207,6 +207,7 @@ export function regolaValeDal(stato: Pick<StatoDellIncarico, "dati" | "firmatari
   return giorni.filter((g) => g !== null).sort().at(-1) ?? null;
 }
 
+export const COMPENSO = "Compenso di ƎE";
 // I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare: il foglio dice anche da
 // quando vale il compenso.
 export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario[], { sulFoglio = false } = {}): { etichetta: string; valore: string }[] {
@@ -214,7 +215,7 @@ export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario
   const righe: { etichetta: string; valore: string | null }[] = [
     { etichetta: "Consegna del canone", valore: passaDaEE(d) && d.termineGiorni !== null ? `entro ${String(d.termineGiorni)} giorni dall'incasso` : null },
     { etichetta: "Pagamenti parziali", valore: d.parziali === null ? null : d.parziali ? "accettati" : "non accettati" },
-    { etichetta: "Compenso di ƎE", valore: compensoInParole(d) },
+    { etichetta: COMPENSO, valore: compensoInParole(d) },
     {
       etichetta: "Il compenso vale",
       valore: sulFoglio && regolaCompleta(d.regola) ? "dal giorno in cui firmano tutti, per i canoni non ancora consegnati" : null,

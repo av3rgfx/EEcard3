@@ -5,7 +5,7 @@ import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { CampiDellaRegola, pallino, scelta, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
-import { valoreScritto, type RegolaDalModulo } from "./compenso.ts";
+import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { DisegnoDellaCasa } from "./disegno-della-casa.tsx";
 import {
@@ -46,6 +46,8 @@ export type CasaAlBanco = {
   attiva: boolean;
   // I dati del canone che mancano nella locazione: senza, la casa non si attiva (sessione 4a).
   datiMancanti: DatoDelCanone[];
+  // Canone e spese, se sono già scritti: il conto del compenso è quello di questa casa.
+  mese: ImportiDelMese | null;
   perLaSocieta: { societaId: string; ragioneSociale: string; controllo: string } | null;
   stato: StatoDellIncarico;
 };
@@ -783,7 +785,7 @@ function DatiDellIncarico({
       )}
       {daEE && compenso === "si" && (
         <div className="border-l-2 border-linea pl-4">
-          <CampiDellaRegola prima={prima} errori={errori} mese={{ canone: 100_000, oneri: 10_000, esempio: true }} prefisso={prefisso} />
+          <CampiDellaRegola prima={prima} errori={errori} mese={casa.mese} prefisso={prefisso} />
         </div>
       )}
       <Scelte

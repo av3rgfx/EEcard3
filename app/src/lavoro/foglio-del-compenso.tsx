@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Form } from "react-router";
-import { AnnullaNelFoglio, CampiDaCorreggere, campoDiTesto, filaDelFoglio, Foglio, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio } from "../componenti.tsx";
+import { AnnullaNelFoglio, CampiDaCorreggere, campoDiTesto, filaDelFoglio, Foglio, Numero, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio } from "../componenti.tsx";
 import { CampiDellaRegola } from "./campi-dell-incarico.tsx";
 import { leggiLaRegola, regolaCompleta, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
 import type { ErroreDellaFirma, ErroriDelFoglio } from "./compenso.server.ts";
@@ -18,7 +18,19 @@ const ERRORI_DELLA_FIRMA: Record<ErroreDellaFirma, string> = {
   "prima-dell-attivazione": "È prima che la casa fosse attiva: controlla il giorno.",
   "senza-rappresentante": "Quel giorno la società non ha un rappresentante in Connetto: controlla il giorno, o la pagina della società.",
 };
-const titoletto = "text-occhiello uppercase tracking-wide text-testo-secondario";
+
+// I passi numerati come in «Al banco».
+function Passo({ id, n, children }: { id: string; n: number; children: string }) {
+  return (
+    <h3 id={id} className="flex items-center gap-3 text-base font-forte">
+      <Numero n={n} fatta={false} />
+      <span>
+        <span className="sr-only">{n}. </span>
+        {children}
+      </span>
+    </h3>
+  );
+}
 
 export function FoglioDelCompenso({
   stato,
@@ -43,10 +55,17 @@ export function FoglioDelCompenso({
   const inviata: RegolaDalModulo = { come, valore, iva };
   const [regola, setRegola] = useState(inviata);
   const [annuncio, setAnnuncio] = useState(0);
+  const [giorni, setGiorni] = useState<Record<string, string>>({});
   const errori = risposta?.errori ?? {};
   const letta = leggiLaRegola(regola);
   const siStampa = regolaCompleta(letta.regola) !== null && Object.keys(letta.errori).length === 0;
   const quanti = Object.keys(errori).filter((e) => e !== "firme").length + Object.keys(errori.firme ?? {}).length;
+  // Una firma resta segnata finché il giorno è quello inviato, come i campi della regola; corretto tutto, l'avviso se ne va.
+  const inviato = (id: string) => risposta?.campi.firme.find((f) => f.id === id)?.giorno ?? "";
+  const erroreDellaFirma = (id: string) => ((giorni[id] ?? inviato(id)) === inviato(id) ? errori.firme?.[id] : undefined);
+  const restano =
+    (["come", "valore", "iva"] as const).some((campo) => errori[campo] && regola[campo] === inviata[campo]) ||
+    stato.firmatari.some((f) => erroreDellaFirma(idDelFirmatario(f)));
   const classi = (aspetto: string) => `${aspetto} flex items-center justify-center self-start`;
   return (
     <Foglio id="foglio-compenso" titolo="Aggiungi la regola del compenso" chiudi={chiudi}>
@@ -58,23 +77,26 @@ export function FoglioDelCompenso({
       <Form method="post" action={qui} className="flex flex-col gap-6">
         <input type="hidden" name="intento" value="compenso" />
         <input type="hidden" name="versione" value={stato.versione ?? ""} />
-        <CampiDaCorreggere quanti={quanti} risposta={risposta} />
+        {/* Nascosto e non tolto: rimesso, ruberebbe il fuoco a chi sta scrivendo. */}
+        <div hidden={!restano}>
+          <CampiDaCorreggere quanti={quanti} risposta={risposta} />
+        </div>
         <section aria-labelledby="compenso-regola" className="flex flex-col gap-3">
-          <h3 id="compenso-regola" className={titoletto}>
-            1. La regola
-          </h3>
+          <Passo id="compenso-regola" n={1}>
+            La regola
+          </Passo>
           <CampiDellaRegola
             prima={inviata}
             errori={errori}
-            mese={mese ? { ...mese, esempio: false } : { canone: 100_000, oneri: 10_000, esempio: true }}
+            mese={mese}
             prefisso="compenso"
             cambia={setRegola}
           />
         </section>
         <section aria-labelledby="compenso-stampa" className="flex flex-col gap-3 border-t border-linea pt-4">
-          <h3 id="compenso-stampa" className={titoletto}>
-            2. Il foglio da firmare
-          </h3>
+          <Passo id="compenso-stampa" n={2}>
+            Il foglio da firmare
+          </Passo>
           {siStampa ? (
             <a href={`${qui}/incarico?${new URLSearchParams(regola).toString()}`} target="_blank" rel="noopener" className={classi(secondarioNelFoglio)}>
               Stampa l&apos;incarico aggiornato
@@ -93,21 +115,24 @@ export function FoglioDelCompenso({
                 Stampa l&apos;incarico aggiornato
               </button>
               <p id="compenso-perche" key={annuncio} role={annuncio > 0 ? "status" : undefined} className="text-secondario text-testo-secondario">
-                Prima scrivi la regola intera, qui sopra.
+                Prima completa la regola, qui sopra.
               </p>
             </>
           )}
+          <p className="text-secondario text-testo-secondario">
+            Finché non torna firmato, Connetto non salva la regola: quel giorno riscrivila com&apos;è sul foglio.
+          </p>
         </section>
         <section aria-labelledby="compenso-firme" className="flex flex-col gap-3 border-t border-linea pt-4">
-          <h3 id="compenso-firme" className={titoletto}>
-            3. Le firme
-          </h3>
+          <Passo id="compenso-firme" n={3}>
+            Le firme
+          </Passo>
           <p id="compenso-firme-aiuto" className="text-base">
-            Quando il foglio è firmato da tutti, scrivi il giorno accanto a ogni firma.
+            Quando il foglio torna firmato da tutti, copia qui il giorno scritto accanto a ogni firma.
           </p>
           {stato.firmatari.map((f) => {
             const id = idDelFirmatario(f);
-            const errore = errori.firme?.[id];
+            const errore = erroreDellaFirma(id);
             return (
               <div key={id} className="flex flex-col gap-2">
                 <label htmlFor={`compenso-firma-${id}`} className="text-base font-forte wrap-anywhere">
@@ -117,7 +142,11 @@ export function FoglioDelCompenso({
                   id={`compenso-firma-${id}`}
                   name={`firma_${id}`}
                   type="date"
-                  defaultValue={risposta?.campi.firme.find((x) => x.id === id)?.giorno ?? ""}
+                  defaultValue={inviato(id)}
+                  onChange={(evento) => {
+                    const { value } = evento.target;
+                    setGiorni((g) => ({ ...g, [id]: value }));
+                  }}
                   autoComplete="off"
                   aria-invalid={errore ? true : undefined}
                   aria-describedby={[errore && `compenso-firma-${id}-errore`, "compenso-firme-aiuto"].filter(Boolean).join(" ")}

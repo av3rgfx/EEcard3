@@ -4,7 +4,7 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa } from "./attivazione.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
-import { leggiLaRegola, REGOLA_VUOTA, regolaCompleta, type RegolaDalModulo, type RegolaScritta } from "./compenso.ts";
+import { leggiLaRegola, REGOLA_VUOTA, regolaCompleta, type ImportiDelMese, type RegolaDalModulo, type RegolaScritta } from "./compenso.ts";
 import { leggiData } from "./importi.ts";
 import {
   cosaManca,
@@ -489,6 +489,8 @@ export type CasaDaChiudere = Indirizzo & {
   attiva: boolean;
   // I dati del canone che mancano nella locazione in corso: senza, la casa non si attiva (sessione 4a).
   datiMancanti: DatoDelCanone[];
+  // Canone e spese della stessa locazione, per il conto del compenso (sessione 6a); null se ne manca uno.
+  mese: ImportiDelMese | null;
   perLaSocieta: PerLaSocieta | null;
   stato: StatoDellIncarico;
 };
@@ -496,6 +498,7 @@ type RigaDaChiudere = Indirizzo & {
   casaId: string;
   attiva: boolean;
   datiMancanti: DatoDelCanone[];
+  mese: ImportiDelMese | null;
   preferenza: Preferenza | null;
   perLaSocieta: PerLaSocieta | null;
   incarico: RigaDellIncarico | null;
@@ -505,7 +508,10 @@ type RigaDaChiudere = Indirizzo & {
 export const daChiudereInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno,
       'comune', c.comune, 'attiva', c.attiva_dal is not distinct from ${oggi}::date,
-      'datiMancanti', ${datiDelCanoneMancanti(sql`c.id`, oggi)}, 'preferenza', c.consegna_preferita, 'perLaSocieta', d.societa,
+      'datiMancanti', ${datiDelCanoneMancanti(sql`c.id`, oggi)},
+      'mese', (select case when l.canone is not null and l.oneri is not null then json_build_object('canone', l.canone, 'oneri', l.oneri) end
+        from locazione l where l.casa_id = c.id and (l.al is null or l.al >= ${oggi}::date) order by l.dal nulls first limit 1),
+      'preferenza', c.consegna_preferita, 'perLaSocieta', d.societa,
       'incarico', ${incaricoInJson(sql`c.id`)}, 'firmatari', ${firmatariInJson(sql`c.id`, oggi)})
     order by c.creata_il, c.id, d.societa_id nulls first), '[]')
   from (
@@ -533,6 +539,7 @@ export function caseDaChiudere(righe: RigaDaChiudere[]): CasaDaChiudere[] {
     indirizzo: indirizzoBreve(r),
     attiva: r.attiva,
     datiMancanti: r.datiMancanti,
+    mese: r.mese,
     perLaSocieta: r.perLaSocieta,
     stato: statoDellIncarico(r.incarico, r.firmatari, r.preferenza),
   }));

@@ -12,7 +12,7 @@ Decise nei ticket [Come si divide](../.scratch/costruzione-percorso-1/issues/03-
 
 1. Un pezzo è una tappa (o le fondamenta), in **sessioni brevi** sotto il 30–35% circa del contesto.
 2. Si apre con la sessione **«revisione e storie di prova»**, senza codice dell'app: scheda di revisione, «prima e dopo» uno alla volta, 1–3 storie di prova. **Tu** approvi le storie.
-3. **Ogni sessione:** prove scritte prima e viste fallire per regole della casa, denaro, permessi e accesso; controlli verdi; **revisione OCR prima del commit finale**, difetti critici e alti corretti con una prova; STATUS.md e messaggio di ripresa; una proposta, che entra da sola con tutto verde.
+3. **Ogni sessione:** prove scritte prima e viste fallire per regole della casa, denaro, permessi e accesso; controlli verdi; revisione `ui-ux-breccia` delle pagine toccate (AGENTS.md); **revisione OCR prima del commit finale**, difetti critici e alti corretti con una prova; STATUS.md e messaggio di ripresa; una proposta, che entra da sola con tutto verde.
 4. **Fine del pezzo:** storie di prova in automatico; `sentry-security-review` dove tocca accesso, permessi o file; browser a 360, 390, 768 e 1440 px con testo ingrandito, tastiera, scuro e movimento ridotto; dati limite; memoria con tetto 256 e 512 MB; tetti di richieste e tempi delle pagine nuove sui dati grandi; righe nuove della tabella di §10.7; **prova piccola con i clienti simulati**; ciò che resta fuori.
 5. **Resoconto di fine pezzo:** **Tu** unisci l'ultima proposta o chiedi una correzione. Aspettano sempre l'utente le proposte che cambiano i controlli, tolgono o allentano una prova o toccano accesso e permessi già finiti.
 6. Le prove «da fare all'inizio della costruzione» stanno nel pezzo dove nasce ciò che proteggono.

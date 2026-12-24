@@ -53,7 +53,8 @@ export async function aggiungiLaRegola(
       if (modulo.versione !== String(stato.versione)) return { esito: "cambiata" } as const;
 
       const errori: ErroriDelFoglio = { ...nonValidi };
-      for (const campo of ["come", "valore", "iva"] as const) if (regola[campo] === null) errori[campo] ??= "manca";
+      // Il numero si chiede solo quando si sa se è una percentuale o una cifra: prima il suo campo non c'è.
+      for (const campo of regola.come === null ? (["come", "iva"] as const) : (["valore", "iva"] as const)) if (regola[campo] === null) errori[campo] ??= "manca";
       const firme: { di: Firmatario; giorno: string; da: string; rappresentanteId: string | null }[] = [];
       const nonFirmate: Record<string, ErroreDellaFirma> = {};
       for (const di of stato.firmatari) {

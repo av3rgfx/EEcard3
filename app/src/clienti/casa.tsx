@@ -153,10 +153,19 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
 
 // Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a). Una cifra non va a capo prima di «€».
 const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
+// La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.
+const LA_CIFRA = /\d[\d.]*,\d\d\u00a0€/;
 function ConIlConto({ frase, conto }: Soldi) {
+  const testo = unita(frase);
+  const cifra = conto === null ? undefined : LA_CIFRA.exec(testo)?.[0];
+  const [prima = "", ...dopo] = cifra === undefined ? [testo] : testo.split(cifra);
   return (
     <div className="flex flex-col gap-1 wrap-anywhere">
-      <p className="text-base">{unita(frase)}</p>
+      <p className="text-base">
+        {prima}
+        {cifra !== undefined && <strong className="font-forte tabular-nums">{cifra}</strong>}
+        {dopo.join(cifra)}
+      </p>
       {conto && <p className="text-secondario text-testo-secondario tabular-nums">{unita(conto)}</p>}
     </div>
   );

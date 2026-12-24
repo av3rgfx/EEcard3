@@ -185,6 +185,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       casa: `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}`,
       attiva: c.attiva,
       datiMancanti: c.datiMancanti,
+      mese: c.mese,
       perLaSocieta: c.perLaSocieta
         ? {
             societaId: c.perLaSocieta.societaId,

@@ -63,6 +63,8 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     const andrea = await entra(browser, "andrea.conti@esempio.it");
     await andrea.getByRole("link", { name: /^Via dei Glicini 8/ }).click();
     await expect(andrea.getByText(`Quando Davide Russo ha pagato, ritiri 800,00 €, meno il compenso di ƎE, in agenzia per ${SOCIETA} Ti avvisiamo noi.`)).toBeVisible();
+    // Non è la cifra che riceve: non si mette in evidenza.
+    await expect(andrea.getByRole("main").getByRole("strong")).toHaveCount(0);
     await expect(andrea.getByRole("region", { name: "Chi fa cosa in questa casa" }).getByText("Si trattiene dal canone", { exact: true })).toBeVisible();
     await guarda(andrea, "p6-a-andrea-senza-regola");
     await andrea.context().close();
@@ -72,14 +74,19 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     await saraEntra(page, context);
     await page.goto(CASA);
     const dallIncarico = page.getByRole("group", { name: "Dall'incarico" });
-    await expect(dallIncarico).toContainText(/Come si calcola il compenso\s*da inserire/i);
+    // Accanto alla riga che completa, con ciò che comporta finché manca.
+    await expect(dallIncarico).toContainText(/Compenso di ƎE\s*trattenuto dal canone\s*Come si calcola il compenso\s*da inserire/i);
+    await expect(dallIncarico).toContainText("Senza la regola del compenso, chi possiede non legge quanto riceverà.");
     await guarda(page, "p6-a-scheda");
     await page.setViewportSize(COMPUTER);
     const apri = page.getByRole("link", { name: "Aggiungi la regola del compenso" });
     await apri.click();
     const foglio = page.getByRole("dialog", { name: "Aggiungi la regola del compenso" });
+    // Chi chiude dopo la stampa non deve credere che la regola sia salvata.
+    await expect(foglio).toContainText("Finché non torna firmato, Connetto non salva la regola: quel giorno riscrivila com'è sul foglio.");
+    await expect(foglio).toContainText("Quando il foglio torna firmato da tutti, copia qui il giorno scritto accanto a ogni firma.");
     // Spento con il perché: senza la regola intera non c'è niente da stampare.
-    await expect(foglio.getByRole("button", { name: "Stampa l'incarico aggiornato" })).toHaveAccessibleDescription("Prima scrivi la regola intera, qui sopra.");
+    await expect(foglio.getByRole("button", { name: "Stampa l'incarico aggiornato" })).toHaveAccessibleDescription("Prima completa la regola, qui sopra.");
     await guarda(page, "p6-a-foglio-vuoto");
     await page.setViewportSize(COMPUTER);
 
@@ -89,6 +96,9 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     await expect(foglio.getByRole("group", { name: "Come si calcola il compenso" })).toHaveAccessibleDescription("Scegli come si calcola.");
     await expect(foglio.getByRole("group", { name: "IVA" })).toHaveAccessibleDescription("Scegli una delle due risposte.");
     await expect(foglio.getByLabel(`Firma per ${SOCIETA} del`)).toHaveAccessibleDescription(/^Scrivi il giorno scritto accanto alla firma\./);
+    // Tanti quanti sono i campi segnati: quello della percentuale non c'è ancora.
+    const daCorreggere = foglio.getByRole("alert").filter({ hasText: "da correggere" });
+    await expect(daCorreggere).toHaveText("Ci sono 3 campi da correggere: sono segnati qui sotto.");
     await guarda(page, "p6-a-foglio-errori");
     await ancheA(page, "p6-a-foglio-errori");
     expect(await versioni()).toBe(1);
@@ -98,6 +108,9 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     await scriviLaRegola(foglio);
     // Ciò che si corregge non resta segnato come sbagliato.
     await expect(foglio.getByText(/^Scegli |^Scrivi la percentuale/)).toHaveCount(0);
+    await expect(daCorreggere).toBeVisible();
+    await foglio.getByLabel(`Firma per ${SOCIETA} del`).fill(IL_TRE);
+    await expect(daCorreggere).toBeHidden();
     await expect(conto).toHaveText("Con 800,00 € di canone: a ƎE 40,00 €, alla proprietà 760,00 €.");
     await foglio.getByLabel("Da aggiungere, al 22%").check();
     await expect(conto).toHaveText("Con 800,00 € di canone: a ƎE 48,80 €, alla proprietà 751,20 €.");
@@ -114,7 +127,7 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     expect(new URL(stampa.url()).search).toBe("?come=percentuale-canone-e-spese&valore=5&iva=compresa");
     await expect(titolo(stampa, "Incarico di gestione")).toBeVisible();
     await expect(stampa.getByRole("main")).toContainText("Versione 2");
-    await expect(stampa.getByRole("main")).toContainText("sostituisce la versione 1. Cambia solo la riga sul compenso di ƎE.");
+    await expect(stampa.getByRole("main")).toContainText("sostituisce la versione 1. Cambia solo il compenso di ƎE: come si calcola e da quando vale.");
     await expect(stampa.getByRole("definition").filter({ hasText: "trattenuto" })).toHaveText(`trattenuto dal canone: ${REGOLA}`);
     await expect(stampa.getByTestId("riga-di-firma").locator("p").first()).toContainText("rappresentata da Andrea Conti");
     await guarda(stampa, "p6-a-stampa");
@@ -132,8 +145,7 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     await expect(page.getByText(`Regola del compenso aggiunta: ${REGOLA}. Vale dal`, { exact: false })).toBeVisible();
     await expect(foglio).toBeHidden();
     await expect(apri).toHaveCount(0);
-    await expect(dallIncarico).toContainText(REGOLA);
-    await expect(dallIncarico).toContainText(/Il compenso vale\s*dal 3 .*, per i canoni non ancora consegnati/);
+    await expect(dallIncarico).toContainText(/Compenso di ƎE\s*trattenuto dal canone: 5% di canone e spese, IVA compresa\s*Il compenso vale\s*dal 3 .*, per i canoni non ancora consegnati/);
     expect(await versioni()).toBe(2);
     await guarda(page, "p6-a-scheda-con-la-regola");
   });
@@ -158,6 +170,8 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     const marta = await entra(browser, "marta.ferri@esempio.it");
     const conto = "1.275,00 € meno il compenso di ƎE, 63,75 €.";
     await expect(marta.getByRole("main")).toContainText(`Quando Luca Benassi e Anna Galli hanno pagato, ritiri 1.211,25 € in agenzia. Ti avvisiamo noi.${conto}`);
+    // La cifra che riceve è quella che si vede per prima.
+    await expect(marta.getByRole("main").getByRole("strong")).toHaveText("1.211,25\u00a0€");
     await guarda(marta, "p6-s1-1-marta-prima");
     await ancheA(marta, "p6-s1-1-marta-prima", TELEFONO);
 
@@ -174,6 +188,7 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     const ilTre = `3 ${ilMese(PRIMO).toLowerCase()}`;
     await marta.reload();
     await expect(marta.getByRole("region", { name: "Dove sono i soldi" })).toContainText(`1.211,25 € ti aspettano in agenzia dal ${ilTre}. Passa quando vuoi, negli orari di apertura.${conto}`);
+    await expect(marta.getByRole("region", { name: "Dove sono i soldi" }).getByRole("strong")).toHaveText("1.211,25\u00a0€");
     await expect(marta.getByRole("main")).not.toContainText("10 giorni");
     await guarda(marta, "p6-s1-2-marta-dopo");
     await ancheA(marta, "p6-s1-2-marta-dopo", TELEFONO);

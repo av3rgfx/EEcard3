@@ -1045,6 +1045,7 @@ Scelte tecniche reversibili della cifra del compenso (pezzo 6; regole in PRODUCT
   - **Vale dal giorno dell'ultima firma, per i canoni non ancora consegnati.** Una decorrenza diversa, la delega sul foglio aggiornato e gli altri cambi dell'incarico su una casa attiva restano al pezzo 17-bis.
   - Due operatori insieme o un doppio invio: la regola entra una volta sola, il secondo legge che c'è già.
   - Il foglio «Dove si paga» già dato all'inquilino resta valido se dove si paga e a chi va non cambiano.
+- **«Al banco» il conto è sul canone di quella casa** (dopo la revisione delle schermate): canone e spese arrivano con la stessa richiesta di «Da chiudere», dalla locazione che il database usa per attivare la casa. Se uno dei due manca, il conto è su un mese d'esempio.
 - **L'inquilino non riceve mai il compenso, nemmeno nei dati della pagina:** la regola esce dal guardiano (`case-del-cliente.server.ts`) solo dentro «consegna», la voce che §10.7 dà a chi possiede. Le prove `casa-dei-clienti` e `gennaio-e-pagato` la cercano in tutto ciò che la pagina riceve, cifre comprese.
 - **I PDF già salvati restano identici**, perché non si rifanno. La pagina web di una ricevuta già fatta usa invece la frase nuova sull'originale.
 - **Revisione di sicurezza** (`sentry-security-review`, tutte le modifiche): **nessuna vulnerabilità certa.** Controllati la casa di un'altra agenzia, le richieste da un altro sito, i limiti degli importi e dei campi, e chi riceve la regola.
