@@ -60,7 +60,7 @@ Fatti i **controlli di fine pezzo** del pezzo 5 «Luca paga in agenzia» e il **
 
 *Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 5a, 5b, 5c, 5d, 5e e 5f, oltre a quelle dei pezzi prima): aspettano la conferma insieme a quelli del pezzo 13.
 
-*Proposta:* @@PR@@, senza unione automatica perché è l'ultima del pezzo. **La unisce l'utente** dopo il resoconto. Che cosa guardare:
+*Proposta:* [#159](https://github.com/av3rgfx/EEcard3/pull/159), senza unione automatica perché è l'ultima del pezzo. **La unisce l'utente** dopo il resoconto. Che cosa guardare:
 - **le due frasi cambiate** (la ricevuta aperta e la coda; DESIGN.md);
 - **che cosa risponde il server mentre registra** (`app/src/lavoro/una-volta-sola.server.ts`, `app/src/routes/lavoro-incasso.tsx`): le tre difese contro il doppio pagamento non cambiano;
 - **la lettura di una sola ricevuta** (`app/src/guardiano/ricevute-del-cliente.server.ts`): restringe ciò che si legge; chi può leggerlo si decide dove prima;

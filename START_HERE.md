@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: revisione del pezzo 6 «La consegna a Marta e il «Ricevuto»»
 
-**Prossima sessione.** Il 24/12/2026 è fatta la **5f, fine del pezzo 5** «Luca paga in agenzia»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, @@PR@@, è l'ultima del pezzo: **la unisci tu** dopo il resoconto. La revisione del pezzo 6 parte dal ramo principale con la 5f dentro.
+**Prossima sessione.** Il 24/12/2026 è fatta la **5f, fine del pezzo 5** «Luca paga in agenzia»: controlli di fine pezzo e resoconto (STATUS.md, primo punto di ripresa). La sua proposta, [#159](https://github.com/av3rgfx/EEcard3/pull/159), è l'ultima del pezzo: **la unisci tu** dopo il resoconto. La revisione del pezzo 6 parte dal ramo principale con la 5f dentro.
 
 **A cura dell'utente:**
 - unire la proposta della 5f; poi aprire la sessione sull'ambiente «EECard3»;
@@ -175,7 +175,7 @@ Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (t
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa, con «Ciò che resta fuori dal pezzo 5») e, in docs/PIANO.md, «Regole di ogni pezzo» e le righe dei pezzi 5, 6, 7, 8 e 10. In PRODUCT.md leggi §7 (i passaggi del denaro) e, della specifica del percorso 1, le parti sulla consegna, su come la riceve il proprietario, sul compenso e sui messaggi (§10.3, §10.5), chi vede che cosa (§10.7) e i dati attesi da ƎE (§10.10). In DESIGN.md «Consegna» nello spazio dell'operatore, le schermate del proprietario con la consegna inviata e «Ricevuto», e la ricevuta della consegna fra le «Ricevute stampate»; in ARCHITECTURE.md gli «Esiti» delle sessioni 5b e 5c (le tre difese da riusare, Typst, i file salvati una volta), 5d (la preferenza della consegna) e della fine del pezzo 5. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della 5f (@@PR@@) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente e che la proposta della 5f ([#159](https://github.com/av3rgfx/EEcard3/pull/159)) sia nel ramo principale; se è ancora aperta, fermati e dimmelo: la unisco io. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Niente codice dell'app (regola 2 del piano): scheda di revisione con il «prima e dopo» uno alla volta, e 1–3 storie di prova con dati inventati, per esempio Marta che ritira i contanti in agenzia, firma e trova la consegna in Connetto; o Sara che preme due volte «Registra la consegna» mentre cade la rete.
 - Da riprendere nella revisione, dalla fine del pezzo 5 (STATUS.md, «Ciò che resta fuori dal pezzo 5»):
   - le mie voci ancora aperte, una alla volta: la cifra nel prossimo pagamento, «che ti dà l'agenzia» letto da chi possiede, «Per conto di», «Ricevuto da ƎE» nella pagina della casa, l'elenco «Ricevute» al limite di velocità;
