@@ -1,5 +1,73 @@
 # Stato del progetto
 
+## Punto di ripresa (24 dicembre 2026, costruzione: fine del pezzo 5, sessione 5f)
+Fatti i **controlli di fine pezzo** del pezzo 5 «Luca paga in agenzia» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 5»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5f». **A che pezzo siamo:** pezzo 5 costruito e controllato; **finito quando l'utente unisce la proposta** qui sotto. Il prossimo è la **revisione del pezzo 6** «La consegna a Marta e il «Ricevuto»» (messaggio in START_HERE.md).
+
+*Ambiente:* [#158](https://github.com/av3rgfx/EEcard3/pull/158) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 24/12, prima del 28/12: il controllo non era dovuto.
+
+### Resoconto di fine pezzo
+**Le storie** (docs/storie-di-prova.md, pezzo 5), **in automatico nel browser, tutte e tre verdi**, su telefono e computer, in chiaro e in scuro, con la tastiera e con il testo al 200%. Le schermate sono nel resoconto in chat del 24/12. Nel repository non ci sono immagini: si rifanno con `CONNETTO_SCHERMATE=<cartella> npx playwright test pezzo-5-`.
+- *Storia 1, «Luca paga gennaio e trova la ricevuta»:* 1.275,00 € in contanti al banco, il foglio, i passi sul foglio; poi Luca e Anna leggono «Gennaio è pagato», Marta dove sono i soldi, Sara l'incasso di oggi.
+- *Storia 2, «Il canone di Chiara scritto male, e la rete che cade»:* la correzione con il motivo, l'incasso con la rete che cade, una registrazione sola, Elena che arriva seconda.
+- *Storia 3, «Connetto si ferma e Karim paga con la ricevuta di carta»:* il mese da prima di Connetto, il foglio n. 12, lo stesso foglio che non si segna due volte, la copia in PDF.
+
+*Differenze dal testo approvato:* nella storia 1 l'ora è le 10:40 e il numero 501 invece di 1; nella 3 si usa il mese prossimo al posto di gennaio 2027.
+
+**Lista di fine pezzo, con gli esiti** (sessione cloud, solo dati inventati):
+- **Controlli completi verdi** sulla versione finale: tipi, regole di scrittura, **1.261 prove** su PostgreSQL 17, costruzione, 18 PDF come attesi con veraPDF, **116 prove nel browser su 116, con axe**.
+- **Velocità: nessun limite alzato, ma l'elenco «Ricevute» qui è al suo limite.** Tre giri a macchina ferma sulla versione finale: due tutti verdi (41 su 41), nel terzo una rossa, `/ricevute` a **43,0 ms su 42** (negli altri 35,3 e 36,9). La stessa pagina prima di questa sessione, sulla stessa macchina, dava tempi uguali; su GitHub, negli ultimi quattro giri, 22,7–36,0. La **pagina di una ricevuta**, l'altra vicina al limite, è scesa **da 32–48 a 13–14 ms** su 36, e il suo PDF a 11–13;
+- **Sicurezza** (`sentry-security-review` sul pezzo intero): **nessuna vulnerabilità certa**; corretti due difetti, con prove viste rosse.
+- **Denaro sotto sforzo:** 5.750 operazioni in quattro giri, con correzioni del canone e lavoro notturno negli stessi secondi, più 400 dopo le correzioni. Nessun numero saltato o doppio, nessun mese pagato due volte, totali che tornano.
+- **Memoria** (contenitore simile, non Scalingo), 90 incassi con Typst che lavora: picco **114 MB** con il tetto di 256, 117 con quello di 512.
+- **Browser e dati limite** (`break-ui`): le pagine che uscivano di lato sono passate da undici a zero.
+- **Tabella di §10.7:** mancava una riga, aggiunta; tutte coprono le 13 colonne.
+- **Prova piccola con i clienti simulati** (quattro sub-agenti che vedono solo lo schermo: Elena, Luca, Marta, Marco). **Superata: nessun «blocca» aperto**, nessuno vede cose non sue. Luca ne aveva segnalati due, rifatti dall'agente principale:
+  - *non arrivava a ottobre in «Ricevute»:* il suo comando non sapeva scorrere di lato. Con il dito ci si arriva; ora lo controlla una prova;
+  - *«Prossimo pagamento: Febbraio, entro il 5» senza la cifra:* è la forma approvata. Declassato a «confonde», decide l'utente (sotto, punto 1).
+- **Revisione OCR** delegata: 12 file rivedibili su 12 rivisti, prove rilette a mano; **nessun difetto critico o alto**, tre piccoli corretti.
+
+*Corretto in questa sessione:*
+- con la rete che torna mentre il server sta ancora registrando, la pagina aspetta. Prima diceva «Non è registrato» un attimo prima che l'incasso arrivasse; nessun doppio pagamento nemmeno allora;
+- un acconto non apre più un mese futuro che non riceve niente;
+- la ricevuta aperta dice «Pagati da Luca Benassi … Li ha ricevuti ƎE.»: con «Ricevuti da ƎE» i due clienti simulati che l'hanno letta credevano il contrario;
+- nella coda una ricevuta di carta dice di chi, quanto e di quale giorno;
+- con lo schermo stretto e il testo ingrandito niente esce più di lato;
+- una ricevuta aperta e il suo PDF non leggono più tutte le altre.
+
+### Ciò che resta fuori dal pezzo 5 (chi lo decide, o in quale pezzo arriva)
+- **Decide l'utente:**
+  1. **la cifra nel prossimo pagamento.** Dopo aver pagato, Luca legge «Febbraio, entro il 5» e non quanto. *Raccomandazione:* aggiungerla;
+  2. **«L'originale è il foglio firmato … che ti dà l'agenzia»**, letto anche da chi possiede: Marta simulata credeva che le mancasse un foglio. *Raccomandazione:* «che l'agenzia dà a chi paga» (parole approvate il 22/12);
+  3. **«Per conto di» sulla ricevuta**: Luca e Marta simulati leggono «Luca paga per conto dei proprietari». *Raccomandazione:* «Ricevuto per conto di», da far vedere anche nel parere legale;
+  4. **«Gennaio è pagato. Ricevuto da ƎE in agenzia…»** nella pagina della casa: è la frase approvata nella storia 1, con le stesse parole che sulla ricevuta si leggevano al contrario. *Raccomandazione:* «Pagato in contanti, in agenzia, martedì 12 gennaio.»;
+  5. **l'elenco «Ricevute» è lento per chi ne ha centinaia** (il caso misurato: una società con 7 case e circa 320 ricevute). *Raccomandazione:* non alzare il limite; alleggerire la pagina nel pezzo 9, che la cambia comunque, leggendo solo l'anno aperto. Se il controllo diventa rosso su GitHub prima, si anticipa;
+  6. **la spunta «ricevuta di carta» accetta un foglio senza blocchetto e poi lo stesso con il blocchetto**, come due fogli. *Raccomandazione:* aspettare come numera ƎE, poi rendere il blocchetto obbligatorio o toglierlo;
+  7. le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (sotto), ancora aperte.
+- **Dal collaboratore di ƎE** (nessun messaggio parte da qui): come numera il blocchetto; chi paga la marca da 2 €; ragione sociale, partita IVA e sede, ancora «da inserire» in giallo sulla ricevuta; telefono e orari del banco, cercati da Marta simulata accanto a «chiama ƎE».
+- **Prima dei clienti veri:** il parere legale sulla ricevuta e le nove domande per il commercialista ([docs/ricerca/canone-di-una-societa.md](docs/ricerca/canone-di-una-societa.md), §8).
+- **Con un altro pezzo:**
+  - pezzo 6: la cifra del compenso; «da ritirare in agenzia» accanto a «ƎE consegna entro 10 giorni», che insieme non dicono chi deve muoversi; «Chi conferma a ƎE di averlo ricevuto» senza un pulsante; il «Cambia» della preferenza; i messaggi «canone pagato» e «canone consegnato»;
+  - pezzo 7: il bonifico;
+  - pezzo 8: annullare un incasso, un foglio di carta o un mese aggiunto per errore, e il canone sbagliato di un mese già pagato. Fino ad allora chi sbaglia non ha una strada, e la pagina dice solo di ricontrollare prima;
+  - pezzo 9: un mese arretrato non pagato non compare ai clienti, nemmeno in «Ricevute»;
+  - pezzo 13: i testi in attesa; «Coda» dice «registrato oggi» e conta anche gli incassi;
+  - pezzo 17-bis: «Per conto di» nella copia di carta usa i proprietari di oggi, da rivedere con la vendita.
+- **Senza un pezzo:** «Scarica le ricevute» dell'anno (chi ne manda tre fa tre invii); chi non è più in affitto e ha pagato su carta; il CAP di una casa che c'è già; un mese aperto che con il giorno corretto non era dovuto; circa 750 MB di PDF l'anno.
+- **Suggerimenti raccolti, per chi rifà quelle pagine:**
+  - clienti: il nome del file senza il mese; il mese scelto tagliato dal bordo; «Tutte le ricevute» che riapre sull'ultimo mese; più di dodici mesi aperti senza l'anno; chi abitava legge «le tue ricevute restano da leggere» anche se non ne ha;
+  - operatore: «09:43» nella coda e «9:42» nelle altre pagine; la copia in PDF prima di «Stampa»; chi ha preso i soldi e chi li registra possono essere due persone; l'avviso «già pagato» ripetuto per ogni mese; «Documenti» del menu a 1440 px con il testo al 200%.
+- **Non provato:** Scalingo e il comando definitivo di Typst lì; una stampante, un telefono e un lettore di schermo veri; persone.
+
+*Testi dell'agente ancora in attesa* (DESIGN.md, sessioni 5a, 5b, 5c, 5d, 5e e 5f, oltre a quelle dei pezzi prima): aspettano la conferma insieme a quelli del pezzo 13.
+
+*Proposta:* @@PR@@, senza unione automatica perché è l'ultima del pezzo. **La unisce l'utente** dopo il resoconto. Che cosa guardare:
+- **le due frasi cambiate** (la ricevuta aperta e la coda; DESIGN.md);
+- **che cosa risponde il server mentre registra** (`app/src/lavoro/una-volta-sola.server.ts`, `app/src/routes/lavoro-incasso.tsx`): le tre difese contro il doppio pagamento non cambiano;
+- **la lettura di una sola ricevuta** (`app/src/guardiano/ricevute-del-cliente.server.ts`): restringe ciò che si legge; chi può leggerlo si decide dove prima;
+- nessuna migrazione, nessuna prova tolta, nessun limite alzato, controlli di GitHub uguali.
+
+*Prossimo passo:* la **revisione del pezzo 6** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5e)
 Fatta la sessione **5e «La ricevuta di carta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5e». **A che pezzo siamo:** pezzo 5, quinta di sei sessioni, costruita. Resta la **5f, la fine del pezzo** (messaggio in START_HERE.md).
 

@@ -124,6 +124,7 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
       [RICEVUTA_DI_STUDIO_VERDI, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, P, NT]],
       [ID_CHE_NON_ESISTE, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       ["1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      ["%00", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       // Il codice di una casa o di una locazione non apre niente, nemmeno a chi la vede.
       [ID_TIGLI, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
     ] as [string, Esito[]][]
@@ -193,6 +194,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     // «Correggi il canone» a casa attiva (sessione 5a), anche tornando dal foglio di chi è arrivato secondo.
     [`/lavoro/case/${ID_TIGLI}?foglio=canone`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_TIGLI}?foglio=canone&cambiata=1`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // «Aggiungi un mese da prima di Connetto» (sessione 5e; la riga dalla 5f).
+    [`/lavoro/case/${ID_TIGLI}?foglio=mese`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],

@@ -28,7 +28,9 @@ type RicevutaLetta = NumeroDellaRicevuta & {
 export type LeRicevuteLette = { rapporti: RapportoLetto[]; ricevute: RicevutaLetta[] };
 
 // Di chi possiede, quelle di ogni affitto della casa; di chi abita o abitava, quelle del suo. Solo case attive (§10.7).
-export const leRicevuteInSql = (oggi: string): SQL<LeRicevuteLette> => sql<LeRicevuteLette>`(
+// «solo»: chi ne apre una legge quella, non le altre centinaia (sessione 5f). Chi può leggerla lo decide sempre
+// leRicevuteDelCliente. Il carattere nullo («%00» nell'indirizzo) si toglie: il database lo rifiuta.
+export const leRicevuteInSql = (oggi: string, solo?: string): SQL<LeRicevuteLette> => sql<LeRicevuteLette>`(
   with ${I_SUOI_RAPPORTI}
   select json_build_object('rapporti', ${RAPPORTI_IN_JSON},
     'ricevute', (select coalesce(json_agg(json_build_object('id', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'agenziaId', r.agenzia_id,
@@ -45,7 +47,8 @@ export const leRicevuteInSql = (oggi: string): SQL<LeRicevuteLette> => sql<LeRic
         union
         select l.id, l.casa_id from locazione l where l.id = any(array(select x.locazione_id from rapporti x where x.tipo = 'inquilino'))) l
         join incasso i on i.locazione_id = l.id join ricevuta r on r.incasso_id = i.id
-      where l.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date)))))`;
+      where l.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))
+        ${solo === undefined ? sql`` : sql`and r.id::text = ${solo.replaceAll("\0", "")}`})))`;
 
 export type RicevutaDelCliente = Omit<RicevutaLetta, "locazioneId" | "personaId" | "societaId" | "mesi"> & {
   // Quanto è andato a ogni mese, e com'è il mese adesso. «conto» è vuoto per un mese che non è suo, in una ricevuta pagata da lui.

@@ -48,11 +48,12 @@ export function ScegliCasaEAnno({ case_, anni }: { case_: RicevuteInPagina["case
 }
 
 // I mesi con una ricevuta: sul telefono una fila da scorrere, sul computer a capo. Lo stato è un'icona, e lo dice anche a chi
-// non la vede. I 6 px attorno lasciano posto al contorno del fuoco.
+// non la vede. I 6 px attorno lasciano posto al contorno del fuoco. «relative»: i testi solo per chi ascolta sono in
+// posizione assoluta, e senza uscirebbero dalla fila allargando tutta la pagina.
 export function MesiAPillola({ mesi }: { mesi: RicevuteInPagina["mesi"] }) {
   if (mesi.length === 0) return null;
   return (
-    <nav aria-label="Mesi con una ricevuta" className="-mx-4 -my-1.5 overflow-x-auto px-4 py-1.5 laterale:-mx-1.5 laterale:px-1.5">
+    <nav aria-label="Mesi con una ricevuta" className="relative -mx-4 -my-1.5 overflow-x-auto px-4 py-1.5 laterale:-mx-1.5 laterale:px-1.5">
       <ul className="flex gap-2 laterale:flex-wrap">
         {mesi.map((m) => (
           <li key={m.href} className="shrink-0">
@@ -92,7 +93,7 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
             {ricevuta.righe[0]?.nome}
           </p>
         )}
-        <Titolo id={id} className={Titolo === "h1" ? "text-titolo" : "text-sezione"}>
+        <Titolo id={id} className={`wrap-anywhere ${Titolo === "h1" ? "text-titolo" : "text-sezione"}`}>
           {ricevuta.titolo}
         </Titolo>
         <Importo testo={ricevuta.importo} />
@@ -189,7 +190,7 @@ export function AltreDelMese({ altre }: { altre: RicevuteInPagina["altre"] }) {
           <li key={r.href} className="border-b border-linea last:border-b-0">
             <Link to={r.href} className="flex min-h-11 items-center gap-4 py-3 hover:bg-tenue">
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="text-base font-forte">{r.titolo}</span>
+                <span className="text-base font-forte wrap-anywhere">{r.titolo}</span>
                 <span className="text-secondario text-testo-secondario">{r.testo}</span>
               </span>
               <Icona nome="avanti" className="size-4 text-testo-secondario" />

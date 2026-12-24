@@ -14,7 +14,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { telaio, ricevute } = await clienteConLeRicevute(request);
+  const { telaio, ricevute } = await clienteConLeRicevute(request, params.ricevuta);
   const ricevuta = ricevute.find((r) => r.id === params.ricevuta);
   if (!ricevuta) return nonTrovata();
   return { telaio, ricevuta: ricevutaInPagina(ricevuta) };

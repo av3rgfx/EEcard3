@@ -4,7 +4,7 @@ import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { euro } from "../lavoro/importi.ts";
 import { fileInParole, numeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { registrataEOriginale } from "../lavoro/ricevuta.ts";
-import { conIlNome, conIlPunto, meseDi, meseEAnno } from "./casa.ts";
+import { conIlNome, meseDi, meseEAnno } from "./casa.ts";
 
 // La scheda «Ricevute» e una ricevuta aperta, in parole (sessione 5d; DESIGN.md, «Schermate dell'inquilino», «Ricevute», e
 // «Testi e forme dell'agente nella sessione 5d»): i mesi, il mese scelto con la sua ricevuta e i suoi fatti in breve. Arriva
@@ -45,7 +45,8 @@ export function ricevutaInPagina(r: RicevutaDelCliente): RicevutaInPagina {
     id: r.id,
     titolo: titoloDi(r),
     importo: euro(r.importo),
-    testo: conIlPunto(`Ricevuti da ƎE in agenzia ${quando}, in contanti, da ${r.chi}`),
+    // Prima chi ha pagato: con «Ricevuti da ƎE …, da Luca» i due clienti simulati che l'hanno letta credevano i soldi dati da ƎE (5f).
+    testo: `Pagati da ${r.chi} in contanti, in agenzia, ${quando}. Li ha ricevuti ƎE.`,
     righe: r.mesi.map((m) => ({ nome: `${meseEAnno(m.mese)}${m.aggiunto ? ", da prima di Connetto" : ""}`, valore: euro(m.importo) })),
     casa: indirizzoBreve(r.casa),
     registrata: Object.values(registrataEOriginale({ ...r, giorno: r.registrata })).join(" "),

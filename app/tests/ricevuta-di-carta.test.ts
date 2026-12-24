@@ -371,7 +371,13 @@ describe("la coda", () => {
     await registra({ modulo });
     const coda = await laCoda(prova.db, sara, await oggiDavvero());
     expect(coda.incassiDiOggi).toMatchObject({ quanti: 0, totale: "0,00 €" });
-    expect(coda.registrati[0]).toMatchObject({ cosa: "Ricevuta di carta registrata", dove: "Via del Pratello 1, int. 2, Bologna", chi: "Elena Riva" });
+    // Di chi, quanto e di quale giorno: chi chiude la cassa deve capire senza aprirla che quei soldi non sono di oggi.
+    const [chi] = await righe<{ nome: string }>("select nome || ' ' || cognome as nome from persona where id = $1", [personaN(1)]);
+    expect(coda.registrati[0]).toMatchObject({
+      cosa: `Ricevuta di carta registrata: ${chi?.nome ?? "?"}, 1.500,00 € ricevuti il 7 gennaio 2027`,
+      dove: "Via del Pratello 1, int. 2, Bologna",
+      chi: "Elena Riva",
+    });
     expect(coda.registrati[0]?.a).toBe(`/lavoro/persone/${personaN(1)}/incasso?casa=${casaN(1)}&modulo=${modulo}`);
   });
 

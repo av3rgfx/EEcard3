@@ -27,7 +27,7 @@ import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, intestazione, preparaIFile } from "./ricevuta.server.ts";
 import type { MeseInRicevuta } from "./ricevuta.ts";
-import { unaVoltaSola } from "./una-volta-sola.server.ts";
+import { mentreSiRegistra, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra l'incasso» (pezzo 5, sessione 5b; PRODUCT.md §10.3 e §12, 22/12/2026; ARCHITECTURE.md, «Esiti della sessione
 // 5b»; scelte dell'agente A–G del ticket .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). Un incasso, le
@@ -304,7 +304,7 @@ export async function registraLIncasso(
 ): Promise<EsitoIncasso> {
   if (!valido(di)) return { esito: "non-trovata" };
   try {
-    return await inFila(() => registraUnaVolta(db, operatore, di, campi, adesso));
+    return await mentreSiRegistra(di.modulo, () => inFila(() => registraUnaVolta(db, operatore, di, campi, adesso)));
   } catch (errore) {
     // La transazione è già tornata indietro: niente incasso, e il numero è ancora libero.
     if (errore instanceof TypstNonRiuscito) return { esito: "senza-ricevuta", errore };
@@ -359,7 +359,9 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno), ...(giorno !== oggi && { foglioDel: giorno }) });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
-      const ultimo = mesi.at(-1);
+      // Si apre fino all'ultimo mese che riceve qualcosa: uno spuntato a cui un acconto non arriva resta da aprire.
+      const parti = dividi(importo, mesi);
+      const ultimo = mesi.find((m) => m.mese === parti.at(-1)?.mese);
       if (ultimo && !ultimo.aperto) {
         await tx.execute(apriIMesi(oggi, { fino: ultimo.mese, soloDi: sql`${ora.locazioneId}::uuid` }, sql`array[${di.casaId}::uuid]`));
       }
@@ -370,7 +372,7 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       await tx.execute(sql`
         insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo)
         select ${di.modulo}, k.id, p.importo
-        from json_to_recordset(${JSON.stringify(dividi(importo, mesi))}::json) as p(mese date, importo integer)
+        from json_to_recordset(${JSON.stringify(parti)}::json) as p(mese date, importo integer)
           join canone_del_mese k on k.locazione_id = ${ora.locazioneId} and k.mese = p.mese`);
       // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
       // vuole il numero, cioè i due file.

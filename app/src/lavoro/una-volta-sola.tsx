@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { isRouteErrorResponse, useRevalidator } from "react-router";
 import { Rotella } from "../componenti.tsx";
 
@@ -49,10 +49,15 @@ export function useControllo(risposta: { esito: string } | null | undefined) {
     let sveglia: ReturnType<typeof setTimeout> | undefined;
     const chiedi = async () => {
       try {
+        // Un 503 è anche «lo sto ancora registrando»: si richiede fra poco.
         const { status } = await fetch(window.location.href, { method: "HEAD", cache: "no-store", signal: fine.signal });
         if (status < 500) {
           await revalidate();
-          if (!fine.signal.aborted) setStato("non-registrato");
+          // Insieme alla pagina riletta, che React Router mostra con una transizione: prima, per un attimo si leggeva «Non è
+          // registrato» anche con l'incasso già arrivato.
+          startTransition(() => {
+            if (!fine.signal.aborted) setStato("non-registrato");
+          });
           return;
         }
       } catch {

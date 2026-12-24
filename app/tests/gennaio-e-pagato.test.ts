@@ -181,7 +181,7 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
       id: ricevuta,
       titolo: "Ricevuta n.\u00a01/2027",
       importo: "1.275,00 €",
-      testo: "Ricevuti da ƎE in agenzia martedì 12 gennaio 2027, in contanti, da Luca Benassi.",
+      testo: "Pagati da Luca Benassi in contanti, in agenzia, martedì 12 gennaio 2027. Li ha ricevuti ƎE.",
       righe: [{ nome: "Gennaio 2027", valore: "1.275,00 €" }],
       casa: "Via dei Tigli 14, int. 3, Bologna",
       registrata: "Pagamento registrato da Sara Bianchi per ƎE il 12 gennaio 2027. L'originale è il foglio firmato, con la marca da bollo, che ti dà l'agenzia.",
@@ -402,7 +402,7 @@ describe("la casa di una società", () => {
       ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a06/2027" },
     });
     expect((await apre(RAPPRESENTA_LO_STUDIO, `/ricevute/${ricevuta}`)).dati.ricevuta?.testo).toBe(
-      "Ricevuti da ƎE in agenzia martedì 6 aprile 2027, in contanti, da Studio Verdi S.a.s.",
+      "Pagati da Studio Verdi S.a.s. in contanti, in agenzia, martedì 6 aprile 2027. Li ha ricevuti ƎE.",
     );
   });
 
