@@ -1,7 +1,7 @@
 # Stato del progetto
 
 ## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md), con cinque schede, dieci proposte decise dall'utente una alla volta, le scelte reversibili dell'agente A–L e le prove da scrivere prima del codice. **A che pezzo siamo:** pezzo 6, revisione fatta e storie approvate; **si costruisce quando l'utente unisce la proposta** qui sotto. La prossima è la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
+Fatta la sessione **«revisione e storie di prova»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md), con cinque schede, dieci proposte decise dall'utente una alla volta, le scelte reversibili dell'agente A–L e le prove da scrivere prima del codice. **A che pezzo siamo:** pezzo 6, revisione fatta e storie approvate; si costruisce appena la proposta qui sotto è nel ramo principale. La prossima è la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
 
 *Ambiente:* il pezzo 5 è finito, con la proposta della 5f ([#159](https://github.com/av3rgfx/EEcard3/pull/159)) nel ramo principale, punto di partenza del ramo della sessione. Node 22.24.0, librerie presenti, `npm run ambiente -- --senza-app` parte. Nessun controllo dell'app eseguito in sessione, perché nessun file di `app/` è cambiato: li fanno girare i controlli di GitHub. **Dependabot:** nessuna proposta lunedì 21/12; il prossimo controllo è dopo lunedì 28/12.
 
@@ -23,7 +23,7 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 6 «La consegna 
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): **come si calcola il compenso** (gli esempi usano un 5% inventato; serve prima dei clienti veri); quando fa la fattura; il termine di consegna; che cosa firma chi ritira, e se a volte passa qualcun altro. *Pareri, prima dei clienti veri:* fiscale, il bollo sulla ricevuta della consegna; legale, il testo della ricevuta, la delega a ritirare e il compenso scritto nell'incarico.
 
-*Proposta:* [#160](https://github.com/av3rgfx/EEcard3/pull/160), senza unione automatica perché cambia il piano e decisioni già registrate (D22 del 22/10, testi del 22/12). **La unisce l'utente.**
+*Proposta:* [#160](https://github.com/av3rgfx/EEcard3/pull/160), senza unione automatica perché cambia il piano e decisioni già registrate (D22 del 22/10, testi del 22/12). Il 24/12/2026 l'utente ha chiesto di unirla: entra da sola quando i controlli sono verdi.
 
 *Prossimo passo:* la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
 
