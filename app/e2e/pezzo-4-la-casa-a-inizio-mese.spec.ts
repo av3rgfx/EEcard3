@@ -8,6 +8,7 @@ import {
   guarda,
   passaIlBenvenuto,
   PIVA_DELLA_GLICINI,
+  REGOLA,
   schermata,
   senzaErroriDiAccessibilita,
   TELEFONO,
@@ -105,8 +106,8 @@ async function preparaLaGlicini() {
     const casa = rows[0]?.casa ?? "";
     await db.query(
       `with r as (select r.* from rappresentante r join societa s on s.id = r.societa_id where s.partita_iva = '${PIVA_DELLA_GLICINI}' and r.al is null),
-        i as (insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_societa_id, salvato_da_lavoro_id)
-          select '${casa}', agenzia_id, 1, 10, false, true, 'bonifico-ee', societa_id, '${ID_SARA}' from r),
+        i as (insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_societa_id, salvato_da_lavoro_id)
+          select '${casa}', agenzia_id, 1, 10, false, true, 'percentuale-canone-e-spese', 500, 'compresa', 'bonifico-ee', societa_id, '${ID_SARA}' from r),
         a as (insert into adesione (societa_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, rappresentante_id, da_lavoro_id)
           select societa_id, agenzia_id, 'proprietario', '${OGGI}', persona_id, id, '${ID_SARA}' from r)
        insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
@@ -198,7 +199,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await marta.keyboard.press("Enter");
     await titolo(marta, `${MESE}: Chiara Monti paga entro ${VENERDI}`);
     expect(new URL(marta.url()).pathname).toBe(`/casa/${CASA}`);
-    for (const testo of ["Per ora non devi fare nulla.", "canone 850,00 € e spese 60,00 €", "Dopo il pagamento ti arrivano 910,00 €, meno il compenso di ƎE."]) {
+    for (const testo of ["Per ora non devi fare nulla.", "canone 850,00 € e spese 60,00 €", "Quando Chiara Monti ha pagato, ritiri 864,50 € in agenzia. Ti avvisiamo noi.", "910,00 € meno il compenso di ƎE, 45,50 €."]) {
       await expect(marta.getByText(testo, { exact: true })).toBeVisible();
     }
 
@@ -207,9 +208,9 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await expect(fatti(marta).getByRole("definition")).toHaveText([
       "Marta FerriPaolo Gentile",
       "Chiara Monti",
-      "Marta Ferri, entro 10 giorni dall'incasso",
       "Marta Ferri",
-      "Si trattiene dal canone",
+      "Marta Ferri",
+      `Si trattiene dal canone: ${REGOLA}`,
     ]);
     await expect(marta.getByRole("main")).not.toContainText(/@|\+39|347/);
     await guarda(marta, "p4-s2-2-marta-pratello");
@@ -223,7 +224,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await titolo(paolo, "Le mie case");
     await paolo.getByRole("region", { name: "Le tue case" }).getByRole("link", { name: /Pratello/ }).click();
     await titolo(paolo, `${MESE}: Chiara Monti paga entro ${VENERDI}`);
-    await expect(paolo.getByText("Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri.", { exact: true })).toBeVisible();
+    await expect(paolo.getByText("Quando Chiara Monti ha pagato, Marta Ferri ritira 864,50 € in agenzia.", { exact: true })).toBeVisible();
     await senzaErroriDiAccessibilita(paolo);
     await schermata(paolo, "p4-s2-5-paolo-pratello");
 
@@ -242,7 +243,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     for (const testo of [`${VIA_DEI_GLICINI} 8, Bologna`, `per ${SOCIETA}`, "Per ora non devi fare nulla.", "canone 800,00 €"]) {
       await expect(andrea.getByRole("main").getByText(testo, { exact: true })).toBeVisible();
     }
-    await expect(andrea.getByText(`Dopo il pagamento a ${SOCIETA} arrivano 800,00 €, meno il compenso di ƎE.`)).toBeVisible();
+    await expect(andrea.getByText(`Quando Davide Russo ha pagato, ritiri 760,00 € in agenzia per ${SOCIETA} Ti avvisiamo noi.`)).toBeVisible();
     await expect(andrea.getByRole("region", { name: SOCIETA })).toContainText("La rappresenti tu: vedi i suoi dati.");
     await guarda(andrea, "p4-s3-2-andrea");
 

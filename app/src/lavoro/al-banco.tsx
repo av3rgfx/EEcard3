@@ -3,7 +3,9 @@ import { Form, Link } from "react-router";
 import { campoDiTesto, filaDelFoglio, Numero, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { giornoConIlPrimo } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
+import { CampiDellaRegola, pallino, scelta, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
+import { valoreScritto, type RegolaDalModulo } from "./compenso.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { DisegnoDellaCasa } from "./disegno-della-casa.tsx";
 import {
@@ -86,7 +88,8 @@ export type RispostaDellIncarico =
   | { casaId: string; tipo: "dove-si-paga"; esito: "incarico-non-firmato" | "non-inquilino" }
   | { casaId: string; tipo: "adesione-inquilino"; esito: "non-inquilino" };
 
-const ERRORI_DEI_DATI: Record<keyof ModuloDellIncarico, string> = {
+// Quelli della regola del compenso (come, valore, iva) li dice CampiDellaRegola.
+const ERRORI_DEI_DATI: Record<Exclude<keyof ModuloDellIncarico, keyof RegolaDalModulo>, string> = {
   termine: "Scrivi un numero di giorni da 1 a 60.",
   parziali: "Scegli una delle due risposte.",
   compenso: "Scegli una delle due risposte.",
@@ -115,12 +118,10 @@ function firmaInParole(f: Firma, perUnAltro: boolean): string {
   return `Firmato${da} il ${giorno(f.giorno)}, ${dove}`;
 }
 
-const scelta = "flex min-h-11 items-center gap-3 text-base";
 // I pulsanti dei fogli, che qui vanno a capo: «Firmato da Andrea Conti per Glicini Immobiliare S.r.l.» non sta in una riga
 // del telefono.
 // Anche dentro un nome o una ragione sociale senza spazi (fine del pezzo 3, dati limite).
 const aCapo = (classi: string) => classi.replace("laterale:whitespace-nowrap", "wrap-anywhere");
-const pallino = "size-5 shrink-0 accent-rame";
 
 // Per la forma scelta dalla persona; senza, un testo senza genere (scelta Q).
 const ADESIONE_PER_FORMA = { femminile: "Adesione da proprietaria", maschile: "Adesione da proprietario", nessuna: "Adesione già firmata" };
@@ -664,59 +665,9 @@ function ElementoDellIncarico({
   );
 }
 
-function Scelte({
-  nome,
-  legenda,
-  scelte,
-  scelto,
-  errore,
-  aiuto,
-  prefisso,
-  onScegli,
-}: {
-  nome: keyof ModuloDellIncarico;
-  legenda: string;
-  scelte: readonly (readonly [string, string])[];
-  scelto: string;
-  errore: string | null;
-  aiuto?: string;
-  prefisso: string;
-  onScegli?: (valore: string) => void;
-}) {
-  const descritto = [aiuto ? `${prefisso}-${nome}-aiuto` : "", errore ? `${prefisso}-${nome}-errore` : ""].filter(Boolean).join(" ");
-  return (
-    <fieldset className="flex flex-col gap-1" aria-invalid={errore ? true : undefined} aria-describedby={descritto || undefined}>
-      <legend className="mb-1 text-base font-forte">{legenda}</legend>
-      {scelte.map(([valore, etichetta]) => (
-        <label key={valore} className={scelta}>
-          <input
-            type="radio"
-            name={nome}
-            value={valore}
-            defaultChecked={scelto === valore}
-            onChange={() => onScegli?.(valore)}
-            className={pallino}
-          />
-          <span className="wrap-anywhere">{etichetta}</span>
-        </label>
-      ))}
-      {aiuto && (
-        <p id={`${prefisso}-${nome}-aiuto`} className="text-secondario text-testo-secondario">
-          {aiuto}
-        </p>
-      )}
-      {errore && (
-        <p id={`${prefisso}-${nome}-errore`} className="text-secondario font-forte text-ambra">
-          {errore}
-        </p>
-      )}
-    </fieldset>
-  );
-}
-
 const siONo = (v: boolean | null) => (v === null ? "" : v ? "si" : "no");
 
-// I sei dati dell'incarico e, fuori dall'incarico, come la proprietà preferisce ricevere il canone (scelta A). Si salvano
+// I dati dell'incarico e, fuori dall'incarico, come la proprietà preferisce ricevere il canone (scelta A). Si salvano
 // anche incompleti; «Stampa l'incarico», più sotto, resta spento finché ne manca uno.
 function DatiDellIncarico({
   casa,
@@ -739,6 +690,9 @@ function DatiDellIncarico({
           termine: d.termineGiorni === null ? "" : String(d.termineGiorni),
           parziali: siONo(d.parziali),
           compenso: siONo(d.compensoTrattenuto),
+          come: d.regola.come ?? "",
+          valore: valoreScritto(d.regola.come, d.regola.valore),
+          iva: d.regola.iva ?? "",
           dove: d.dovePaga ?? "",
           indicata: d.indicata ? `${d.indicata.tipo}:${d.indicata.id}` : "",
           numero: siONo(d.numeroVisibile),
@@ -746,10 +700,12 @@ function DatiDellIncarico({
           preferenza: stato.preferenza ?? "agenzia",
         };
   const errori = risposta?.esito === "errori" ? risposta.errori : {};
-  const erroreDi = (campo: keyof ModuloDellIncarico) => (errori[campo] ? ERRORI_DEI_DATI[campo] : null);
+  const erroreDi = (campo: keyof typeof ERRORI_DEI_DATI) => (errori[campo] ? ERRORI_DEI_DATI[campo] : null);
   // Con il bonifico al proprietario il denaro non passa da ƎE: il modulo cambia mentre si sceglie.
   const [dove, setDove] = useState(prima.dove);
   const daEE = passaDaEE({ dovePaga: (dove || null) as DovePaga | null });
+  // Come si calcola il compenso si chiede solo se si trattiene (sessione 6a).
+  const [compenso, setCompenso] = useState(prima.compenso);
   const erroreDelTermine = erroreDi("termine");
   return (
     <Form ref={modulo} method="post" preventScrollReset className="flex flex-col gap-4" aria-label={`Dati dell'incarico per ${casa.casa}`}>
@@ -822,7 +778,13 @@ function DatiDellIncarico({
           scelto={prima.compenso}
           errore={erroreDi("compenso")}
           prefisso={prefisso}
+          onScegli={setCompenso}
         />
+      )}
+      {daEE && compenso === "si" && (
+        <div className="border-l-2 border-linea pl-4">
+          <CampiDellaRegola prima={prima} errori={errori} mese={{ canone: 100_000, oneri: 10_000, esempio: true }} prefisso={prefisso} />
+        </div>
       )}
       <Scelte
         nome="indicata"

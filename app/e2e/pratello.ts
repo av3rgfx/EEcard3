@@ -87,8 +87,8 @@ export async function preparaIlPratello() {
     );
     await db.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [LOCAZIONE, CHIARA, AGENZIA, PRIMO]);
     await db.query(
-      `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, salvato_da_lavoro_id)
-       values ($1, $2, $3, 1, 10, false, true, 'agenzia', $4, $5)`,
+      `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id, salvato_da_lavoro_id)
+       values ($1, $2, $3, 1, 10, false, true, 'percentuale-canone-e-spese', 500, 'compresa', 'agenzia', $4, $5)`,
       [INCARICO, CASA, AGENZIA, MARTA, ID_SARA],
     );
     await db.query(

@@ -3,8 +3,10 @@ import {
   chiediIlCodice,
   database,
   passaIlBenvenuto,
+  REGOLA,
   saraEntra,
   schermata,
+  scriviLaRegola,
   senzaErroriDiAccessibilita,
   togliAdesioniEInformative,
   togliGliIncarichi,
@@ -154,6 +156,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill("10");
     await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
     await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+    await scriviLaRegola(dati);
     // Con ƎE si parte da «In agenzia» (PRODUCT.md §12, 23/12/2026).
     await expect(dati.getByRole("group", { name: "Come preferisce ricevere il canone" }).getByLabel("In agenzia", { exact: true })).toBeChecked();
     await dati.getByRole("button", { name: "Salva i dati" }).click();
@@ -178,7 +181,8 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await expect(foglio.getByRole("definition")).toHaveText([
       "entro 10 giorni dall'incasso",
       "non accettati",
-      "trattenuto dal canone",
+      `trattenuto dal canone: ${REGOLA}`,
+      "dal giorno in cui firmano tutti, per i canoni non ancora consegnati",
       "in agenzia, solo contanti",
       "Marta Ferri",
     ]);
@@ -287,10 +291,10 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
       await sue.getByRole("link", { name: /Via del Pratello 12/ }).click();
       // Fine del pezzo 3, Marta simulata: l'affitto di Chiara comincia il 1° febbraio, non è «in corso».
       await expect(telefono.getByRole("heading", { level: 1 })).toHaveText(`In affitto dal ${inLettere(PRIMO)}: Chiara Monti`);
-      // L'incarico firmato: a chi si consegna, entro quando, e il compenso.
+      // L'incarico firmato: a chi si consegna e il compenso. Marta ritira in agenzia: il termine non si legge (sessione 6a).
       const chiFaCosa = telefono.getByRole("region", { name: "Chi fa cosa in questa casa" });
-      await expect(chiFaCosa.getByRole("definition").filter({ hasText: "dall'incasso" })).toHaveText("Marta Ferri, entro 10 giorni dall'incasso");
-      await expect(chiFaCosa.getByText("Si trattiene dal canone", { exact: true })).toBeVisible();
+      await expect(chiFaCosa.getByRole("definition").filter({ hasText: "dall'incasso" })).toHaveCount(0);
+      await expect(chiFaCosa.getByText(`Si trattiene dal canone: ${REGOLA}`, { exact: true })).toBeVisible();
       await senzaErroriDiAccessibilita(telefono);
       await schermata(telefono, `p3-s1-7-${chi}-la-vede`);
     }
@@ -431,6 +435,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill("10");
     await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
     await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+    await scriviLaRegola(dati);
     await dati.getByRole("group", { name: "A chi si consegna il canone" }).getByLabel("Marta Ferri").check();
     await dati.getByRole("button", { name: "Salva i dati" }).click();
     await expect(sara.getByText(`Dati dell'incarico per ${LA_CASA} salvati.`)).toBeVisible();

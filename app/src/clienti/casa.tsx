@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Importo, pulsantePrincipale } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
-import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina } from "./casa.ts";
+import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
 
 // La casa dei clienti a inizio mese (sessione 4c; DESIGN.md, «Rifinitura delle schermate interne»): un solo riquadro in
 // cima, con il disegno, il fatto del mese, gli importi e dove pagare; sotto, elenchi puliti. Le parole arrivano già
@@ -78,17 +78,15 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {/* Subito sotto le cifre che ha cambiato (sessione 5a). */}
           {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
-          {casa.consegna && <p className="text-base wrap-anywhere">{casa.consegna}</p>}
+          {casa.consegna && <ConIlConto {...casa.consegna} />}
           {/* Il canone è pagato; dove sono i soldi è un'altra cosa, e si legge a parte (PRODUCT.md §10.3). */}
           {casa.soldi.length > 0 && (
             <section aria-labelledby="soldi" className="flex flex-col gap-3 rounded-interno border border-linea bg-tenue p-4">
               <h2 id="soldi" className="text-sezione">
                 Dove sono i soldi
               </h2>
-              {casa.soldi.map((frase, n) => (
-                <p key={`${String(n)}-${frase}`} className="text-base wrap-anywhere">
-                  {frase}
-                </p>
+              {casa.soldi.map((soldi, n) => (
+                <ConIlConto key={`${String(n)}-${soldi.frase}`} {...soldi} />
               ))}
             </section>
           )}
@@ -150,6 +148,17 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
         </Sezione>
       )}
     </>
+  );
+}
+
+// Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a). Una cifra non va a capo prima di «€».
+const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
+function ConIlConto({ frase, conto }: Soldi) {
+  return (
+    <div className="flex flex-col gap-1 wrap-anywhere">
+      <p className="text-base">{unita(frase)}</p>
+      {conto && <p className="text-secondario text-testo-secondario tabular-nums">{unita(conto)}</p>}
+    </div>
   );
 }
 

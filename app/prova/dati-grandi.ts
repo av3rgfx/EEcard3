@@ -27,7 +27,7 @@ import {
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { misureDelPilota } from "../src/notte/misure.server.ts";
 import { FILE_FINTI } from "./file-finti.ts";
-import { accountDi, OGGI, svuota } from "./via-dei-tigli.ts";
+import { accountDi, firmePrimaDellaRegola, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
 // con 5 anni di storia, 10 volte ƎE, da un programma nostro con un seme fisso che rispetta le regole dell'app.
@@ -470,14 +470,18 @@ function aggiungiGliIncarichi(
     const alProprietario = dove === "bonifico-proprietario";
     const incaricoId = c.id();
     const { daLavoroId } = t.dalBanco();
+    const termineGiorni = alProprietario ? null : c.intero(5, 15);
+    const parziali = c.numero() < 0.3;
+    const trattenuto = alProprietario ? null : c.numero() < 0.8;
     dati.incarichi.push({
       id: incaricoId,
       casaId: k.id,
       agenziaId,
       versione: 1,
-      termineGiorni: alProprietario ? null : c.intero(5, 15),
-      parziali: c.numero() < 0.3,
-      compensoTrattenuto: alProprietario ? null : c.numero() < 0.8,
+      termineGiorni,
+      parziali,
+      compensoTrattenuto: trattenuto,
+      ...(trattenuto === true ? regolaDelCompenso(n) : {}),
       dovePaga: dove,
       indicataPersonaId: primo,
       numeroVisibile: alProprietario ? c.numero() < 0.5 : null,
@@ -504,6 +508,15 @@ function aggiungiGliIncarichi(
       dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, personaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
     }
   });
+}
+
+// La regola del compenso (sessione 6a), dal numero della casa e non dal caso, perché i dati di prima restino quelli del
+// seme: quasi sempre una percentuale, a volte una cifra fissa, una casa su dieci ancora senza.
+function regolaDelCompenso(n: number) {
+  if (n % 10 === 3) return {};
+  const compensoIva = n % 4 === 0 ? ("da-aggiungere" as const) : ("compresa" as const);
+  if (n % 10 === 7) return { compensoCome: "fisso" as const, compensoValore: 3_000 + (n % 5) * 1_000, compensoIva };
+  return { compensoCome: n % 3 === 0 ? ("percentuale-canone" as const) : ("percentuale-canone-e-spese" as const), compensoValore: 400 + (n % 9) * 50, compensoIva };
 }
 
 // Sessione 2-bis a (scelta M del pezzo 2-bis): qualche società, in fondo perché i dati di prima restino quelli del seme.
@@ -644,7 +657,10 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.rappresentanti, (b) => tx.insert(rappresentante).values(b));
     // Dopo case, proprietari e rappresentanti: il database controlla chi firma (sessione 3a).
     await aBlocchi(dati.incarichi, (b) => tx.insert(incarico).values(b));
-    await aBlocchi(dati.firme, (b) => tx.insert(firmaDellIncarico).values(b));
+    // Un incarico su dieci con il compenso trattenuto è firmato prima che ci fosse la regola (sessione 6a, scelta K).
+    const senzaRegola = new Set(dati.incarichi.filter((i) => i.compensoTrattenuto && !i.compensoCome).map((i) => i.id));
+    await aBlocchi(dati.firme.filter((f) => !senzaRegola.has(f.incaricoId)), (b) => tx.insert(firmaDellIncarico).values(b));
+    await firmePrimaDellaRegola(tx, () => aBlocchi(dati.firme.filter((f) => senzaRegola.has(f.incaricoId)), (b) => tx.insert(firmaDellIncarico).values(b)));
     // Dopo proprietari e rappresentanti: il database controlla chi aderisce (sessione 3b).
     await aBlocchi(dati.adesioni, (b) => tx.insert(adesione).values(b));
     await aBlocchi(dati.informative, (b) => tx.insert(informativa).values(b));

@@ -93,16 +93,19 @@
 #v(5mm)
 
 // --- Chi e cosa: un elenco vero, etichetta e valore.
-#let largo = 33mm
+#let largo = 47mm
 #set terms(separator: [], hanging-indent: largo, spacing: 3mm)
 #show terms.item: set text(weight: 400)
-#let voce(etichetta, valore) = terms.item(box(width: largo, text(weight: 400, fill: secondario, etichetta)), valore)
+// «altezza»: un'etichetta su due righe accanto a più valori non deve allontanare il secondo dal primo.
+#let voce(etichetta, valore, altezza: auto) = terms.item(box(width: largo, height: altezza, inset: (right: 2.5mm), text(weight: 400, fill: secondario, etichetta)), valore)
 #terms(
   voce("Chi paga", text(weight: 600, d.chiPaga)),
-  voce("Per conto di", {
-    if d.inNomeDi != none [#con-ee(d.inNomeDi)#linebreak()]
-    d.perContoDi.map(p => text(weight: 600, p)).join(linebreak())
-  }),
+  // Con ƎE nell'etichetta: «Per conto di», da solo, si leggeva «chi paga lo fa per conto dei proprietari» (24/12/2026).
+  voce(
+    con-ee(d.ricevutoPer),
+    d.perContoDi.map(p => text(weight: 600, p)).join(linebreak()),
+    altezza: if d.perContoDi.len() > 1 { 0.7em } else { auto },
+  ),
   voce("Casa", d.casa),
 )
 

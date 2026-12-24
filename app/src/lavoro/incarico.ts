@@ -1,26 +1,30 @@
 // L'incarico di gestione come lo mostrano le pagine (sessione 3a; PRODUCT.md §10.2, DESIGN.md, «Al banco», scelte
 // dell'agente A–D e M del pezzo 3): un file senza «.server», perché dati, mancanti e parole servono anche ai componenti.
-// Le regole sono in incarico.server.ts e nel database (migrazione 0016).
+// Le regole sono in incarico.server.ts e nel database (migrazioni 0016 e 0027).
+import { REGOLA_VUOTA, regolaCompleta, regolaInParole, type RegolaScritta } from "./compenso.ts";
 
 export type DovePaga = "agenzia" | "bonifico-ee" | "bonifico-proprietario";
 export type Preferenza = "agenzia" | "bonifico";
 export type Indicata = { tipo: "persona"; id: string } | { tipo: "societa"; id: string };
 
-// I sei dati del design approvato (27/10/2026), vuoti finché non si scrivono.
+// I dati del design approvato (27/10/2026) e, dalla sessione 6a, la regola del compenso: vuoti finché non si scrivono.
 export type DatiDellIncarico = {
   termineGiorni: number | null;
   parziali: boolean | null;
   compensoTrattenuto: boolean | null;
+  // Come si calcola il compenso trattenuto (sessione 6a): vuota se non si trattiene, o non ancora scritta.
+  regola: RegolaScritta;
   dovePaga: DovePaga | null;
   indicata: Indicata | null;
   numeroVisibile: boolean | null;
 };
-export type DatoDellIncarico = "termine" | "parziali" | "compenso" | "dove" | "indicata" | "numero";
+export type DatoDellIncarico = "termine" | "parziali" | "compenso" | "regola" | "dove" | "indicata" | "numero";
 
 export const DATI_VUOTI: DatiDellIncarico = {
   termineGiorni: null,
   parziali: null,
   compensoTrattenuto: null,
+  regola: REGOLA_VUOTA,
   dovePaga: null,
   indicata: null,
   numeroVisibile: null,
@@ -30,12 +34,18 @@ export const DATI_VUOTI: DatiDellIncarico = {
 // vede il numero del proprietario (D24). Lo stesso conto lo fa il database (funzione incarico_completo).
 export const passaDaEE = (d: Pick<DatiDellIncarico, "dovePaga">) => d.dovePaga !== "bonifico-proprietario";
 
+// Il compenso si trattiene, ma non si sa quanto: prima della firma è un dato che manca; in un incarico già firmato, di
+// prima della sessione 6a, si aggiunge dalla scheda della casa (scelta K del pezzo 6).
+export const senzaRegola = (d: Pick<DatiDellIncarico, "dovePaga" | "compensoTrattenuto" | "regola">) =>
+  passaDaEE(d) && d.compensoTrattenuto === true && regolaCompleta(d.regola) === null;
+
 // I dati che mancano, nell'ordine del modulo.
 export function cosaManca(d: DatiDellIncarico): DatoDellIncarico[] {
   const vuoti: [DatoDellIncarico, boolean][] = [
     ["termine", passaDaEE(d) && d.termineGiorni === null],
     ["parziali", d.parziali === null],
     ["compenso", passaDaEE(d) && d.compensoTrattenuto === null],
+    ["regola", senzaRegola(d)],
     ["dove", d.dovePaga === null],
     ["indicata", d.indicata === null],
     ["numero", d.dovePaga === "bonifico-proprietario" && d.numeroVisibile === null],
@@ -47,6 +57,7 @@ const NOMI_DEI_DATI: Record<DatoDellIncarico, string> = {
   termine: "il termine per la consegna",
   parziali: "se si accettano pagamenti parziali",
   compenso: "se il compenso di ƎE si trattiene",
+  regola: "come si calcola il compenso di ƎE",
   dove: "dove paga l'inquilino",
   indicata: "a chi si consegna il canone",
   numero: "se l'inquilino vede il numero della proprietà",
@@ -180,15 +191,33 @@ export function cosaMancaAllIncarico(stato: Pick<StatoDellIncarico, "versione" |
   return mancano.length > 0 ? `manca la firma di ${inElenco(mancano)}` : null;
 }
 
-// I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare.
-export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario[]): { etichetta: string; valore: string }[] {
+// «trattenuto dal canone: 5% di canone e spese, IVA compresa».
+function compensoInParole(d: DatiDellIncarico): string | null {
+  if (!passaDaEE(d) || d.compensoTrattenuto === null) return null;
+  if (!d.compensoTrattenuto) return "non trattenuto dal canone";
+  const regola = regolaCompleta(d.regola);
+  return regola ? `trattenuto dal canone: ${regolaInParole(regola)}` : "trattenuto dal canone";
+}
+
+// Il giorno da cui vale la regola del compenso: quello dell'ultima firma, quando hanno firmato tutti. Vale per i canoni
+// non ancora consegnati; una decorrenza diversa arriva con i cambi di una casa attiva (pezzo 17-bis).
+export function regolaValeDal(stato: Pick<StatoDellIncarico, "dati" | "firmatari">): string | null {
+  const giorni = stato.firmatari.map((f) => f.firma?.giorno ?? null);
+  if (regolaCompleta(stato.dati.regola) === null || giorni.length === 0 || giorni.includes(null)) return null;
+  return giorni.filter((g) => g !== null).sort().at(-1) ?? null;
+}
+
+// I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare: il foglio dice anche da
+// quando vale il compenso.
+export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario[], { sulFoglio = false } = {}): { etichetta: string; valore: string }[] {
   const indicata = d.indicata ? firmatari.find((f) => f.tipo === d.indicata?.tipo && idDelFirmatario(f) === d.indicata.id) : undefined;
   const righe: { etichetta: string; valore: string | null }[] = [
     { etichetta: "Consegna del canone", valore: passaDaEE(d) && d.termineGiorni !== null ? `entro ${String(d.termineGiorni)} giorni dall'incasso` : null },
     { etichetta: "Pagamenti parziali", valore: d.parziali === null ? null : d.parziali ? "accettati" : "non accettati" },
+    { etichetta: "Compenso di ƎE", valore: compensoInParole(d) },
     {
-      etichetta: "Compenso di ƎE",
-      valore: !passaDaEE(d) || d.compensoTrattenuto === null ? null : d.compensoTrattenuto ? "trattenuto dal canone" : "non trattenuto dal canone",
+      etichetta: "Il compenso vale",
+      valore: sulFoglio && regolaCompleta(d.regola) ? "dal giorno in cui firmano tutti, per i canoni non ancora consegnati" : null,
     },
     { etichetta: "Dove paga l'inquilino", valore: d.dovePaga ? DOVE_PAGA_IN_PAROLE[d.dovePaga] : null },
     { etichetta: "A chi si consegna il canone", valore: indicata ? nomeDelFirmatario(indicata) : null },

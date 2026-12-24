@@ -196,6 +196,9 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/case/${ID_TIGLI}?foglio=canone&cambiata=1`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     // «Aggiungi un mese da prima di Connetto» (sessione 5e; la riga dalla 5f).
     [`/lavoro/case/${ID_TIGLI}?foglio=mese`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // «Aggiungi la regola del compenso» a una casa attiva firmata senza (sessione 6a).
+    [`/lavoro/case/${ID_GLICINI_8}?foglio=compenso`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_GLICINI_8}?foglio=compenso&cambiata=1`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -207,6 +210,9 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/lavoro/case/:casa/incarico": [
     [`/lavoro/case/${ID_TIGLI}/incarico`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_DA_ATTIVARE}/incarico?da=${MARTA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Il foglio aggiornato con la regola del compenso, da far firmare (sessione 6a): anche con una regola che non si legge.
+    [`/lavoro/case/${ID_GLICINI_8}/incarico?come=fisso&valore=50&iva=compresa`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_GLICINI_8}/incarico?come=%00&valore=1%20or%201=1&iva=x`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_CHE_NON_ESISTE}/incarico`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     ["/lavoro/case/1%20or%201=1/incarico", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
@@ -892,7 +898,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
   const incarichi = async () =>
     (
       await prova.pool.query<{ r: string }>(
-        `select (select string_agg(concat_ws('|', casa_id, versione, termine_giorni, dove_paga, indicata_persona_id), ',' order by casa_id, versione) from incarico)
+        `select (select string_agg(concat_ws('|', casa_id, versione, termine_giorni, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id), ',' order by casa_id, versione) from incarico)
            || '/' || (select count(*) from firma_dell_incarico) || '/' || (select count(*) from fatto) as r`,
       )
     ).rows[0]?.r;
@@ -907,9 +913,9 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     if (!action) throw new Error("manca l'invio della pagina della persona");
     // I dati completi, scritti dall'operatore: la firma non manca per un dato.
     await prova.pool.query(
-      `insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id,
+      `insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id,
          salvato_da_lavoro_id)
-       select $1, $2, 1, 10, false, true, 'agenzia', $3, id from account_di_lavoro where agenzia_id = $2
+       select $1, $2, 1, 10, false, true, 'percentuale-canone-e-spese', 500, 'compresa', 'agenzia', $3, id from account_di_lavoro where agenzia_id = $2
        on conflict do nothing`,
       [ID_DA_ATTIVARE, ID_AGENZIA, MARTA],
     );
@@ -918,7 +924,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     ).rows[0]?.s;
     const prima = await incarichi();
     const moduliInviati: Record<string, string>[] = [
-      { intento: "incarico-salva", casa: ID_DA_ATTIVARE, termine: "30", parziali: "si", compenso: "no", dove: "bonifico-ee", indicata: `persona:${MARTA}`, numero: "", preferenza: "" },
+      { intento: "incarico-salva", casa: ID_DA_ATTIVARE, termine: "30", parziali: "si", compenso: "no", come: "", valore: "", iva: "", dove: "bonifico-ee", indicata: `persona:${MARTA}`, numero: "", preferenza: "" },
       { intento: "incarico-firma", casa: ID_DA_ATTIVARE, societa, salvato: impronta ?? "", fonte: "banco", giorno: "", portato: "" },
     ];
     for (const modulo of moduliInviati) {
@@ -927,6 +933,27 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       );
       expect(esito, modulo.intento).toBe(atteso);
     }
+    expect(await incarichi()).toEqual(prima);
+  });
+
+  // Sessione 6a: la regola del compenso su una casa già attiva la scrive solo l'operatore della sua agenzia, con le firme.
+  // Andrea, che rappresenta la proprietà e firma il foglio, non la scrive da solo: niente versione, firme o fatti.
+  test.each<[string, Chi, Esito]>([
+    ["Andrea, che rappresenta la Glicini", "rappresentante di oggi" as const, EL],
+    ["Marta, cliente di un'altra casa", "proprietario" as const, EL],
+    ["Luca, inquilino di un'altra casa", "inquilino" as const, EL],
+    ["nessuno", "nessuno" as const, EL],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, NT],
+    ...ALTRI_CLIENTI.map((c): [string, Chi, Esito] => [c, c, EL]),
+  ])("%s non aggiunge la regola del compenso a Via dei Glicini 8", async (_chi, chi, atteso) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della scheda della casa");
+    const prima = await incarichi();
+    const modulo = { intento: "compenso", come: "fisso", valore: "1", iva: "compresa", versione: "1", [`firma_${ID_SOCIETA}`]: "14/12/2026" };
+    const { esito } = await esitoDi(() =>
+      action({ request: richiesta(`/lavoro/case/${ID_GLICINI_8}`, chi, modulo), params: { casa: ID_GLICINI_8 }, context: {} }),
+    );
+    expect(esito).toBe(atteso);
     expect(await incarichi()).toEqual(prima);
   });
 

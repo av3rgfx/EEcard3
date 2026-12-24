@@ -202,8 +202,8 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     const luca = await entra(browser, "Luca");
     await titolo(luca, `${MESE} è pagato`);
     const main = luca.getByRole("main");
-    await expect(main).toContainText(`Ricevuto da ƎE in agenzia ${MARTEDI}, in contanti.`);
-    await expect(main).toContainText(`Prossimo pagamento${ilMese(DOPO)}, entro il 5`);
+    await expect(main).toContainText(`Pagato in contanti, in agenzia, ${MARTEDI}. Ricevuta ${RICEVUTA}.`);
+    await expect(main).toContainText(`Prossimo pagamento${ilMese(DOPO)}: 1.275,00 €, entro il 5`);
     await expect(main).not.toContainText(/ritardo|era da pagare/);
     await guarda(luca, "p5-s1-4-luca-pagato");
     await ancheA(luca, "p5-s1-4-luca-pagato");
@@ -211,7 +211,7 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     await luca.getByRole("link", { name: "Vedi la ricevuta" }).click();
     await titolo(luca, `Ricevuta ${RICEVUTA}`);
     await expect(main).toContainText(`Pagamento registrato da Sara Bianchi per ƎE il ${inLettere(IL_DODICI)}.`);
-    await expect(main).toContainText("L'originale è il foglio firmato, con la marca da bollo, che ti dà l'agenzia.");
+    await expect(main).toContainText("L'originale è il foglio firmato, con la marca da bollo, che l'agenzia dà a chi paga.");
     await guarda(luca, "p5-s1-4-ricevuta");
     await ancheA(luca, "p5-s1-4-ricevuta");
 
@@ -276,7 +276,7 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
   test("6. Marta legge chi ha pagato e quando, dove sono i soldi, e apre la stessa ricevuta", async ({ browser }) => {
     const marta = await entra(browser, "Marta");
     await titolo(marta, `${MESE}: Luca Benassi ha pagato il ${DODICI}, in agenzia`);
-    await expect(marta.getByRole("main")).toContainText(`1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal ${DODICI}`);
+    await expect(marta.getByRole("main")).toContainText(`1.211,25 € ti aspettano in agenzia dal ${DODICI}. Passa quando vuoi, negli orari di apertura.1.275,00 € meno il compenso di ƎE, 63,75 €.`);
     await guarda(marta, "p5-s1-6-marta");
     await ancheA(marta, "p5-s1-6-marta");
     await marta.getByRole("link", { name: "Vedi la ricevuta" }).click();

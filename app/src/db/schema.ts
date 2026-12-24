@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { MOTIVI_DEL_FERMO } from "../accesso/motivi.ts";
+import { COME_SI_CALCOLA, IVA_DEL_COMPENSO } from "../lavoro/compenso.ts";
 import { FILE_DELLA_RICEVUTA } from "../lavoro/ricevuta.ts";
 import {
   type AnyPgColumn,
@@ -391,6 +392,12 @@ export const incarico = pgTable(
     termineGiorni: integer("termine_giorni"),
     parziali: boolean("parziali"),
     compensoTrattenuto: boolean("compenso_trattenuto"),
+    // Come si calcola il compenso trattenuto (sessione 6a; src/lavoro/compenso.ts): percentuale, in centesimi di punto, o
+    // cifra fissa al mese, in centesimi; con l'IVA compresa o da aggiungere. Un incarico firmato prima resta senza: la
+    // regola arriva con una versione nuova, firmata da tutti (scelta K del pezzo 6).
+    compensoCome: text("compenso_come", { enum: COME_SI_CALCOLA }),
+    compensoValore: integer("compenso_valore"),
+    compensoIva: text("compenso_iva", { enum: IVA_DEL_COMPENSO }),
     dovePaga: text("dove_paga", { enum: DOVE_PAGA }),
     indicataPersonaId: uuid("indicata_persona_id"),
     indicataSocietaId: uuid("indicata_societa_id"),
@@ -423,6 +430,14 @@ export const incarico = pgTable(
     indice("incarico", t.salvatoDaLavoroId),
     check("incarico_versione", sql`${t.versione} >= 1`),
     check("incarico_termine", sql`${t.termineGiorni} between 1 and 60`),
+    check("incarico_compenso_come", sql`${t.compensoCome} in ('percentuale-canone', 'percentuale-canone-e-spese', 'fisso')`),
+    check("incarico_compenso_iva", sql`${t.compensoIva} in ('compresa', 'da-aggiungere')`),
+    check(
+      "incarico_regola_del_compenso",
+      sql`(${t.compensoTrattenuto} is true or (${t.compensoCome} is null and ${t.compensoValore} is null and ${t.compensoIva} is null))
+        and (${t.compensoValore} is null
+          or (${t.compensoCome} is not null and ${t.compensoValore} > 0 and (${t.compensoCome} = 'fisso' or ${t.compensoValore} <= 10000)))`,
+    ),
     check("incarico_dove_paga", sql`${t.dovePaga} in ('agenzia', 'bonifico-ee', 'bonifico-proprietario')`),
     check("incarico_una_persona_indicata", sql`${t.indicataPersonaId} is null or ${t.indicataSocietaId} is null`),
     check(

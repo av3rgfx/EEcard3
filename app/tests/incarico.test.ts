@@ -4,7 +4,7 @@ import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { firmaIncarico, foglioDellIncarico, incaricoDellaCasa, salvaIncarico, type ModuloDellaFirma, type ModuloDellIncarico } from "../src/lavoro/incarico.server";
-import { cosaMancaPerAttivare, DATI_DEL_CANONE, datiDelCanoneInParole, type Firmatario, percheSpento } from "../src/lavoro/incarico";
+import { cosaMancaPerAttivare, DATI_DEL_CANONE, datiDelCanoneInParole, datiInParole, type Firmatario, percheSpento } from "../src/lavoro/incarico";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
 import { ANNO, databaseVuoto } from "./aiuto";
 
@@ -65,11 +65,15 @@ const rifiutata = async (istruzione: string) => {
 };
 
 // I dati della storia 1: consegna entro 10 giorni, niente parziali, compenso trattenuto, l'inquilina paga in agenzia, il
-// canone si consegna a Marta, che lo ritira in agenzia.
+// canone si consegna a Marta, che lo ritira in agenzia. Dalla sessione 6a, con la regola del compenso della storia 1 del
+// pezzo 6: il 5% di canone e spese, IVA compresa.
 const DATI_DI_MARTA: ModuloDellIncarico = {
   termine: "10",
   parziali: "no",
   compenso: "si",
+  come: "percentuale-canone-e-spese",
+  valore: "5",
+  iva: "compresa",
   dove: "agenzia",
   indicata: `persona:${ID_MARTA}`,
   numero: "",
@@ -174,6 +178,61 @@ describe("i dati dell'incarico e «Stampa l'incarico» (scelte A e B)", () => {
     expect(foglio.righe.map((r) => r.nome)).toEqual(["Marta Ferri", "Paolo Gentile"]);
     expect(foglio.versione).toBe(1);
     expect((await incaricoDellaCasa(prova.db, sara, ID_PRATELLO, OGGI))?.preferenza).toBe("agenzia");
+  });
+});
+
+// Pezzo 6, sessione 6a: il compenso si trattiene solo con la sua regola, scritta nell'incarico che si firma.
+describe("la regola del compenso nell'incarico (sessione 6a)", () => {
+  const dati = async () => (await incaricoDellaCasa(prova.db, sara, ID_PRATELLO, OGGI))?.dati;
+
+  test("se il compenso si trattiene, senza la regola intera il foglio non si stampa e non si firma", async () => {
+    for (const aMeta of [{ come: "", valore: "", iva: "" }, { valore: "" }, { iva: "" }]) {
+      expect(await salvaIncarico(prova.db, sara, ID_PRATELLO, { ...DATI_DI_MARTA, ...aMeta }, OGGI)).toEqual({ esito: "salvato" });
+      expect(await foglioDellIncarico(prova.db, sara, ID_PRATELLO, {}, OGGI)).toEqual({ esito: "dati-mancanti", mancano: ["regola"] });
+      expect(await firmaIncarico(prova.db, sara, ID_PRATELLO, await firma(ID_PRATELLO, { personaId: ID_MARTA }), OGGI)).toEqual({ esito: "dati-mancanti" });
+    }
+    expect(percheSpento(["regola"])).toBe("Manca come si calcola il compenso di ƎE: scrivilo e salva i dati.");
+    // Nemmeno scritta a mano nel database.
+    expect(
+      await rifiutata(`insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+        select id, agenzia_id, '${ID_MARTA}', '${ID_MARTA}', '${OGGI}', 'banco', '${ID_SARA}' from incarico where casa_id = '${ID_PRATELLO}'`),
+    ).toBe("firma_valida");
+  });
+
+  test("un valore che non vuol dire niente non si salva, e il modulo dice quale", async () => {
+    const salva = (cambia: Partial<ModuloDellIncarico>) => salvaIncarico(prova.db, sara, ID_PRATELLO, { ...DATI_DI_MARTA, ...cambia }, OGGI);
+    expect(await salva({ valore: "105" })).toEqual({ esito: "errori", errori: { valore: "non-valido" } });
+    expect(await salva({ come: "fisso", valore: "0" })).toEqual({ esito: "errori", errori: { valore: "non-valido" } });
+    expect(await salva({ come: "" })).toEqual({ esito: "errori", errori: { come: "non-valido" } });
+    expect(await salva({ iva: "esente" })).toEqual({ esito: "errori", errori: { iva: "non-valido" } });
+  });
+
+  test("la regola si salva con il compenso trattenuto, e solo con quello", async () => {
+    expect(await salvaIncarico(prova.db, sara, ID_PRATELLO, { ...DATI_DI_MARTA, come: "fisso", valore: "50,00", iva: "da-aggiungere" }, OGGI)).toEqual({ esito: "salvato" });
+    expect((await dati())?.regola).toEqual({ come: "fisso", valore: 5000, iva: "da-aggiungere" });
+    // Non trattenuto, o con il bonifico alla proprietà: ciò che resta scritto nel modulo non si salva e non dà errori.
+    for (const senza of [{ compenso: "no", valore: "boh" }, { dove: "bonifico-proprietario", numero: "si" }]) {
+      expect(await salvaIncarico(prova.db, sara, ID_PRATELLO, { ...DATI_DI_MARTA, ...senza }, OGGI)).toEqual({ esito: "salvato" });
+      expect((await dati())?.regola).toEqual({ come: null, valore: null, iva: null });
+      expect((await foglioDellIncarico(prova.db, sara, ID_PRATELLO, {}, OGGI)).esito).toBe("foglio");
+    }
+  });
+
+  test("il database rifiuta una regola senza compenso trattenuto o fuori misura", async () => {
+    const scrivi = (cosa: string) => rifiutata(`update incarico set ${cosa} where casa_id = '${ID_PRATELLO}'`);
+    expect(await scrivi("dove_paga = 'agenzia', numero_visibile = null, termine_giorni = 10, compenso_trattenuto = false, compenso_come = 'fisso'")).toBe("incarico_regola_del_compenso");
+    expect(await scrivi("dove_paga = 'agenzia', numero_visibile = null, compenso_trattenuto = true, compenso_come = 'percentuale-canone', compenso_valore = 10001")).toBe("incarico_regola_del_compenso");
+    expect(await scrivi("dove_paga = 'agenzia', numero_visibile = null, compenso_trattenuto = true, compenso_valore = 500")).toBe("incarico_regola_del_compenso");
+    expect(await scrivi("dove_paga = 'agenzia', numero_visibile = null, compenso_trattenuto = true, compenso_come = 'a-occhio'")).toBe("incarico_compenso_come");
+  });
+
+  test("sul foglio che si firma la regola è scritta, con la data da cui vale", async () => {
+    expect(await salvaIncarico(prova.db, sara, ID_PRATELLO, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
+    const foglio = await foglioDellIncarico(prova.db, sara, ID_PRATELLO, {}, OGGI);
+    if (foglio.esito !== "foglio") throw new Error(foglio.esito);
+    const righe = Object.fromEntries(datiInParole(foglio.stato.dati, foglio.stato.firmatari, { sulFoglio: true }).map((r) => [r.etichetta, r.valore]));
+    expect(righe["Compenso di ƎE"]).toBe("trattenuto dal canone: 5% di canone e spese, IVA compresa");
+    expect(righe["Il compenso vale"]).toBe("dal giorno in cui firmano tutti, per i canoni non ancora consegnati");
   });
 });
 
@@ -286,6 +345,9 @@ describe("per una società firma solo il rappresentante di oggi (proposta 2, sce
     termine: "10",
     parziali: "no",
     compenso: "si",
+    come: "fisso",
+    valore: "50,00",
+    iva: "da-aggiungere",
     dove: "bonifico-ee",
     indicata: `societa:${ID_GLICINI}`,
     numero: "",

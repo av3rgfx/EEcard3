@@ -57,11 +57,11 @@ const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;
 type Colonna = [string, (m: MeseInRicevuta) => number];
 
 // Chi ha registrato il pagamento e qual è l'originale: le stesse parole nel PDF e nelle pagine dei clienti (PRODUCT.md §12,
-// 22/12/2026). «giorno»: quello in cui si è registrato.
+// 22/12/2026; «dà a chi paga» dal 24/12/2026, perché le legge anche chi possiede). «giorno»: quello in cui si è registrato.
 export const ORIGINALE_DI_CARTA = "L'originale è il foglio firmato.";
 export const registrataEOriginale = ({ da, giorno, importo, carta }: { da: string; giorno: string; importo: number; carta?: number | null }) => ({
   registrato: `Pagamento registrato da ${da} per ƎE ${ilGiorno(giorno)}.`,
-  originale: carta ? ORIGINALE_DI_CARTA : `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che ti dà l'agenzia.`,
+  originale: carta ? ORIGINALE_DI_CARTA : `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che l'agenzia dà a chi paga.`,
 });
 
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
@@ -98,7 +98,7 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
     data: giornoConIlPrimo(d.giorno),
     agenzia: d.agenzia,
     chiPaga: conIlRuolo(d.chiPaga, "inquilino"),
-    inNomeDi: diUnaSocieta ? "Ricevuto da ƎE in nome e per conto di" : null,
+    ricevutoPer: `Ricevuto da ƎE ${diUnaSocieta ? "in nome e " : ""}per conto di`,
     perContoDi: d.proprietari.map((p) => conIlRuolo(p, "proprietario")),
     casa: `${d.casa.via} ${d.casa.civico}${d.casa.interno ? `, int. ${d.casa.interno}` : ""}, ${d.casa.cap ? `${d.casa.cap} ` : ""}${d.casa.comune}`,
     colonne: colonne.map(([nome]) => nome),

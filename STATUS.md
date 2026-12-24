@@ -1,5 +1,35 @@
 # Stato del progetto
 
+## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, sessione 6a)
+Fatta la **sessione 6a «La cifra del compenso»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6a». **A che pezzo siamo:** pezzo 6, prima sessione di sei. La prossima è la **6b «Una consegna sola»** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della revisione ([#160](https://github.com/av3rgfx/EEcard3/pull/160)) è nel ramo principale dal 24/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima.
+
+*Costruito:*
+- **La regola del compenso nell'incarico:** percentuale del canone, percentuale di canone e spese, o cifra fissa al mese, con l'IVA compresa o da aggiungere. Sta in «Al banco», sul foglio che si firma e nella scheda della casa. Chi scrive vede subito quanto va a ƎE e quanto alla proprietà.
+- **Le case già attive senza regola:** nella scheda si legge «da inserire». Sara la aggiunge con l'incarico aggiornato e il giorno di ogni firma, e vale da quando hanno firmato tutti, per i canoni non ancora consegnati.
+- **Il conto,** in un punto solo e al centesimo, anche con gli acconti.
+- **Chi possiede** legge quanto riceve e chi si muove, prima e dopo il pagamento, in agenzia o con bonifico, con il conto sotto. Il termine non compare più in «Chi fa cosa» se ritira in agenzia.
+- **I quattro testi:** la cifra nel prossimo pagamento, «Pagato in contanti, in agenzia…», e sulle ricevute nuove «che l'agenzia dà a chi paga» e «Ricevuto da ƎE per conto di».
+
+*Cambio da sapere:* **per firmare un incarico con il compenso trattenuto adesso serve la regola.** Prima bastava dire che si tratteneva.
+
+*Differenza dalla storia approvata:* con due inquilini Marta legge «Quando Luca Benassi e Anna Galli **hanno** pagato». La storia 1 nominava solo Luca, ma può pagare anche Anna. Se preferisci un nome solo, si cambia.
+
+*Verifiche, solo dati inventati, tutte verdi sulla versione finale:* 1.332 prove sul server; 122 nel browser; 18 PDF con veraPDF; tipi, regole di scrittura e costruzione; velocità 41 su 41 in tre giri, nessun limite alzato. Le prove delle regole nuove sono state viste rosse prima del codice. **Dati limite** a 360, 390, 768 e 1440 px, in chiaro e in scuro, con il testo al 200%: nomi lunghissimi senza spazi, un canone di 990.000,00 €, una cifra fissa più alta del canone. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 25 file su 25, nessun difetto critico o alto.
+- *Difetti trovati guardando le schermate, corretti:* nel foglio nuovo un campo corretto restava segnato come sbagliato; dopo un errore l'indirizzo del foglio da stampare conteneva testo inutile; la cifra si separava da «€» a fine riga.
+
+*Limiti fino alle prossime sessioni:*
+- «Ti avvisiamo noi» si legge già, ma **il messaggio «canone pagato» arriva con la 6d**. Prima dei clienti veri devono esserci tutti e due.
+- Con un mese pagato in parte restano vicine «Per ora non devi fare nulla» e «Passa quando vuoi»: si riguarda nella 6d.
+- La delega sul foglio aggiornato e una data di partenza diversa dalla firma arrivano con il pezzo 17-bis.
+
+*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): **la regola vera del compenso.** Oggi il 5% è inventato, l'IVA è al 22%, e dai chiarimenti già avuti risultano una cifra fissa media di 600 € l'anno e risposte diverse fra «a parte» e «trattenuto». Restano le altre domande del punto di ripresa qui sotto.
+
+*Proposta:* PROPOSTA_6A, senza unione automatica, perché tocca il guardiano e le regole dell'incarico nel database. **La unisce l'utente.** Che cosa guardare: le frasi per chi possiede e il plurale con due inquilini; il foglio «Aggiungi la regola del compenso»; che per firmare serva la regola.
+
+*Prossimo passo:* la **sessione 6b «Una consegna sola»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, revisione e storie di prova)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md), con cinque schede, dieci proposte decise dall'utente una alla volta, le scelte reversibili dell'agente A–L e le prove da scrivere prima del codice. **A che pezzo siamo:** pezzo 6, revisione fatta e storie approvate; si costruisce appena la proposta qui sotto è nel ramo principale. La prossima è la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
 

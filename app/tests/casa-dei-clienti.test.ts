@@ -4,6 +4,7 @@ import { caricaLeSocieta, ID_GLICINI, ID_GLICINI_10, ID_GLICINI_8, ID_LOCAZIONE_
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_SAN_VITALE, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import { applicaMigrazioni } from "../src/db.server";
+import type { RegolaDelCompenso } from "../src/lavoro/compenso";
 import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
@@ -35,6 +36,9 @@ const ID_MARTA = idDi("proprietario");
 const ID_PAOLO = idDi("coproprietario");
 const ID_GIORGIO = idDi("proprietario di un'altra casa");
 const ID_PRATELLO = "00000000-0000-4000-8000-0000000001c1";
+// La regola inventata delle storie del pezzo 6, e il conto quando il compenso non si trattiene.
+const CINQUE_PER_CENTO: RegolaDelCompenso = { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" };
+const INTERO = "Il compenso di ƎE non si trattiene dal canone.";
 
 type Risposta = RispostaDellaPagina<LeCaseInPagina & { casa: CasaInPagina | null }>;
 
@@ -58,7 +62,7 @@ async function nuovaCasa(casa: {
   dal?: string;
   canone?: number;
   oneri?: number;
-  incarico?: { dove: "agenzia" | "bonifico-ee" | "bonifico-proprietario"; trattenuto?: boolean; indicata: Chi } | null;
+  incarico?: { dove: "agenzia" | "bonifico-ee" | "bonifico-proprietario"; trattenuto?: boolean; indicata: Chi; regola?: RegolaDelCompenso | null } | null;
 }) {
   const id = casa.id ?? randomUUID();
   const locazione = randomUUID();
@@ -94,10 +98,13 @@ async function nuovaCasa(casa: {
   }
   if (casa.incarico) {
     const alProprietario = casa.incarico.dove === "bonifico-proprietario";
+    const trattenuto = alProprietario ? null : (casa.incarico.trattenuto ?? true);
+    // Senza dirlo, il 5% di canone e spese; «null»: firmato prima che l'incarico avesse la regola (sessione 6a, scelta K).
+    const regola = trattenuto ? (casa.incarico.regola === undefined ? CINQUE_PER_CENTO : casa.incarico.regola) : null;
     await prova.pool.query(
-      `insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, indicata_societa_id, numero_visibile, salvato_da_lavoro_id)
-       values ($1, $2, 1, $3, false, $4, $5, $6, $7, $8, $9)`,
-      [id, ID_AGENZIA, alProprietario ? null : 10, alProprietario ? null : (casa.incarico.trattenuto ?? true), casa.incarico.dove, ...di(casa.incarico.indicata), alProprietario ? false : null, ID_SARA],
+      `insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, indicata_societa_id, numero_visibile, salvato_da_lavoro_id, compenso_come, compenso_valore, compenso_iva)
+       values ($1, $2, 1, $3, false, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [id, ID_AGENZIA, alProprietario ? null : 10, trattenuto, casa.incarico.dove, ...di(casa.incarico.indicata), alProprietario ? false : null, ID_SARA, regola?.come, regola?.valore, regola?.iva],
     );
   }
   return { id, locazione };
@@ -279,9 +286,13 @@ describe("la casa dell'inquilino", () => {
     expect(dati.societa).toEqual([]);
     expect(dati.casa?.chiFaCosa.map((f) => f.nome)).toEqual(["Proprietà", "In affitto", "ƎE consegna il canone a", "Chi conferma a ƎE di averlo ricevuto"]);
     // Le stesse parole, nella stessa casa, arrivano a chi rappresenta la proprietà.
-    const andrea = await (await dispositivo(ANDREA))(`/casa/${ID_GLICINI_8}`);
-    expect(andrea.testo).toMatch(/compenso/);
-    expect(andrea.testo).toMatch(/entro 10 giorni/);
+    const andrea = async () => (await (await dispositivo(ANDREA))(`/casa/${ID_GLICINI_8}`)).testo;
+    expect(await andrea()).toMatch(/compenso/);
+    // Il termine solo con il bonifico: chi ritira in agenzia passa quando vuole (scelta dell'utente, 24/12/2026).
+    expect(await andrea()).not.toMatch(/entro 10 giorni/);
+    await prova.pool.query("update casa set consegna_preferita = 'bonifico' where id = $1", [ID_GLICINI_8]);
+    expect(await andrea()).toMatch(/entro 10 giorni/);
+    await prova.pool.query("update casa set consegna_preferita = null where id = $1", [ID_GLICINI_8]);
     for (const testoDi of [(await apre(LUCA)).testo, (await apre(CHIARA)).testo]) expect(testoDi).not.toMatch(/compenso|trattien|10 giorni/i);
   });
 
@@ -319,25 +330,28 @@ describe("la casa del proprietario", () => {
       calma: "Per ora non devi fare nulla.",
       totale: null,
       importi: ["canone 850,00 €", "spese 60,00 €"],
-      consegna: "Dopo il pagamento ti arrivano 910,00 €, meno il compenso di ƎE.",
+      consegna: { frase: "Quando Chiara Monti ha pagato, ritiri 864,50 € in agenzia. Ti avvisiamo noi.", conto: "910,00 € meno il compenso di ƎE, 45,50 €." },
       dove: null,
     });
     expect(casa?.chiFaCosa).toEqual([
       { nome: "Proprietà", righe: ["Marta Ferri", "Paolo Gentile"] },
       { nome: "In affitto", righe: ["Chiara Monti"] },
-      { nome: "ƎE consegna il canone a", righe: ["Marta Ferri, entro 10 giorni dall'incasso"] },
+      { nome: "ƎE consegna il canone a", righe: ["Marta Ferri"] },
       { nome: "Chi conferma a ƎE di averlo ricevuto", righe: ["Marta Ferri"] },
-      { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone"] },
+      { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone: 5% di canone e spese, IVA compresa"] },
     ]);
     // La cifra comprende le spese (1.180,00 + 95,00): Marta simulata contava solo il canone (scelta dell'utente, 22/12/2026).
     const tigli = (await marta(dati.gruppi[0]?.case[0]?.href ?? "")).dati.casa;
-    expect(tigli?.consegna).toBe("Dopo il pagamento ti arrivano 1.275,00 €, meno il compenso di ƎE.");
+    expect(tigli?.consegna).toEqual({
+      frase: "Quando Luca Benassi e Anna Galli hanno pagato, ritiri 1.211,25 € in agenzia. Ti avvisiamo noi.",
+      conto: "1.275,00 € meno il compenso di ƎE, 63,75 €.",
+    });
   });
 
-  test("Paolo legge che il canone si consegna a Marta Ferri", async () => {
+  test("Paolo legge quanto ritira Marta Ferri, con lo stesso conto", async () => {
     const { casa } = (await (await dispositivo(PAOLO))(`/casa/${ID_PRATELLO}`)).dati;
     expect(casa?.titolo).toBe("Febbraio: Chiara Monti paga entro venerdì 5");
-    expect(casa?.consegna).toBe("Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri.");
+    expect(casa?.consegna).toEqual({ frase: "Quando Chiara Monti ha pagato, Marta Ferri ritira 864,50 € in agenzia.", conto: "910,00 € meno il compenso di ƎE, 45,50 €." });
   });
 
   test("dopo la scadenza «Non ancora pagato», e non deve fare nulla", async () => {
@@ -393,19 +407,19 @@ describe("la casa del proprietario", () => {
     await apriIMesi("2027-02-01");
     try {
       const giorgio = (await (await dispositivo(GIORGIO))(`/casa/${id}`)).dati.casa;
-      expect(giorgio?.consegna).toBe("Dopo il pagamento ti arrivano 910,00 € interi.");
+      expect(giorgio?.consegna).toEqual({ frase: "Quando Teresa Bassi ha pagato, ritiri 910,00 € in agenzia. Ti avvisiamo noi.", conto: INTERO });
       expect(fatto(giorgio ?? null, "Compenso di ƎE")).toEqual(["Non si trattiene dal canone"]);
       const paolo = (await (await dispositivo(PAOLO))(`/casa/${id}`)).dati.casa;
-      expect(paolo?.consegna).toBe("Dopo il pagamento 910,00 € interi si consegnano a Giorgio Valli.");
+      expect(paolo?.consegna).toEqual({ frase: "Quando Teresa Bassi ha pagato, Giorgio Valli ritira 910,00 € in agenzia.", conto: INTERO });
     } finally {
       await togli(id);
     }
   });
 
   test("la consegna a una società: la frase finisce con un punto solo", async () => {
-    for (const [trattenuto, frase] of [
-      [true, "Dopo il pagamento 910,00 €, meno il compenso di ƎE, si consegnano a Glicini Immobiliare S.r.l."],
-      [false, "Dopo il pagamento 910,00 € interi si consegnano a Glicini Immobiliare S.r.l."],
+    for (const [trattenuto, preferita, frase] of [
+      [true, "agenzia", "Quando Teresa Bassi ha pagato, Glicini Immobiliare S.r.l. ritira 864,50 € in agenzia."],
+      [false, "bonifico", "Quando Teresa Bassi ha pagato, ƎE manda 910,00 € con bonifico a Glicini Immobiliare S.r.l., entro 10 giorni."],
     ] as const) {
       const { id } = await nuovaCasa({
         civico: "26",
@@ -413,12 +427,58 @@ describe("la casa del proprietario", () => {
         inquilini: [{ persona: idDella("senza rapporti") }],
         incarico: { dove: "agenzia", trattenuto, indicata: { societa: ID_GLICINI } },
       });
+      await prova.pool.query("update casa set consegna_preferita = $2 where id = $1", [id, preferita]);
       await apriIMesi("2027-02-01");
       try {
-        expect((await (await dispositivo(GIORGIO))(`/casa/${id}`)).dati.casa?.consegna).toBe(frase);
+        expect((await (await dispositivo(GIORGIO))(`/casa/${id}`)).dati.casa?.consegna?.frase).toBe(frase);
       } finally {
         await togli(id);
       }
+    }
+  });
+
+  // La regola com'è scritta nell'incarico, il conto e che cosa si legge (sessione 6a; canone 850,00 €, spese 60,00 €).
+  test.each([
+    [{ come: "percentuale-canone", valore: 825, iva: "da-aggiungere" }, "824,45 €", "85,55 €", "8,25% del canone, senza le spese, più IVA al 22%"],
+    [{ come: "percentuale-canone-e-spese", valore: 500, iva: "da-aggiungere" }, "854,49 €", "55,51 €", "5% di canone e spese, più IVA al 22%"],
+    [{ come: "fisso", valore: 5_000, iva: "compresa" }, "860,00 €", "50,00 €", "50,00 € al mese, IVA compresa"],
+  ] as const)("la regola %o: a Giorgio restano %s", async (regola, netto, compenso, inParole) => {
+    const { id } = await nuovaCasa({
+      civico: "28",
+      proprietari: [{ persona: ID_GIORGIO }],
+      inquilini: [{ persona: idDella("senza rapporti") }],
+      incarico: { dove: "bonifico-ee", regola, indicata: { persona: ID_GIORGIO } },
+    });
+    await apriIMesi("2027-02-01");
+    try {
+      const giorgio = (await (await dispositivo(GIORGIO))(`/casa/${id}`)).dati.casa;
+      expect(giorgio?.consegna).toEqual({
+        frase: `Quando Teresa Bassi ha pagato, ritiri ${netto} in agenzia. Ti avvisiamo noi.`,
+        conto: `910,00 € meno il compenso di ƎE, ${compenso}.`,
+      });
+      expect(fatto(giorgio ?? null, "Compenso di ƎE")).toEqual([`Si trattiene dal canone: ${inParole}`]);
+      expect((await apre(TERESA)).testo).not.toMatch(/compenso|percentuale|\bIVA\b|ritiri/i);
+    } finally {
+      await togli(id);
+    }
+  });
+
+  test("una casa già attiva senza la regola: «meno il compenso di ƎE», senza una cifra (scelta K)", async () => {
+    const { id } = await nuovaCasa({
+      civico: "30",
+      proprietari: [{ persona: ID_GIORGIO }],
+      inquilini: [{ persona: idDella("senza rapporti") }],
+      incarico: { dove: "agenzia", regola: null, indicata: { persona: ID_GIORGIO } },
+    });
+    await apriIMesi("2027-02-01");
+    const giorgio = async () => (await (await dispositivo(GIORGIO))(`/casa/${id}`)).dati.casa;
+    try {
+      expect((await giorgio())?.consegna).toEqual({ frase: "Quando Teresa Bassi ha pagato, ritiri 910,00 €, meno il compenso di ƎE, in agenzia. Ti avvisiamo noi.", conto: null });
+      expect(fatto(await giorgio(), "Compenso di ƎE")).toEqual(["Si trattiene dal canone"]);
+      await prova.pool.query("update casa set consegna_preferita = 'bonifico' where id = $1", [id]);
+      expect((await giorgio())?.consegna).toEqual({ frase: "Quando Teresa Bassi ha pagato, ƎE ti manda 910,00 €, meno il compenso di ƎE, con bonifico, entro 10 giorni.", conto: null });
+    } finally {
+      await togli(id);
     }
   });
 
@@ -465,12 +525,12 @@ describe("il canone corretto dopo l'apertura del mese", () => {
 
   test("Marta e Paolo leggono la stessa riga, e la consegna con la cifra nuova", async () => {
     await correggi({});
-    for (const [email, consegna] of [
-      [MARTA, "Dopo il pagamento ti arrivano 940,00 €, meno il compenso di ƎE."],
-      [PAOLO, "Dopo il pagamento 940,00 €, meno il compenso di ƎE, si consegnano a Marta Ferri."],
+    for (const [email, frase] of [
+      [MARTA, "Quando Chiara Monti ha pagato, ritiri 893,00 € in agenzia. Ti avvisiamo noi."],
+      [PAOLO, "Quando Chiara Monti ha pagato, Marta Ferri ritira 893,00 € in agenzia."],
     ] as const) {
       const { casa } = (await (await dispositivo(email))(`/casa/${ID_PRATELLO}`)).dati;
-      expect(casa).toMatchObject({ importi: ["canone 880,00 €", "spese 60,00 €"], corretto: "Corretto da ƎE il 3 febbraio: prima era 910,00 €.", consegna });
+      expect(casa).toMatchObject({ importi: ["canone 880,00 €", "spese 60,00 €"], corretto: "Corretto da ƎE il 3 febbraio: prima era 910,00 €.", consegna: { frase, conto: "940,00 € meno il compenso di ƎE, 47,00 €." } });
     }
   });
 
@@ -548,7 +608,7 @@ describe("la casa di una società (scelta P)", () => {
     expect(casa).toMatchObject({
       perLa: "Glicini Immobiliare S.r.l.",
       titolo: "Febbraio: Davide Russo paga entro venerdì 5",
-      consegna: "Dopo il pagamento a Glicini Immobiliare S.r.l. arrivano 800,00 €, meno il compenso di ƎE.",
+      consegna: { frase: "Quando Davide Russo ha pagato, ritiri 800,00 €, meno il compenso di ƎE, in agenzia per Glicini Immobiliare S.r.l. Ti avvisiamo noi.", conto: null },
     });
     expect(fatto(casa, "Proprietà")).toEqual(["Glicini Immobiliare S.r.l."]);
   });

@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { ID_AGENZIA } from "../prova/via-dei-tigli";
+import type { RegolaDelCompenso } from "../src/lavoro/compenso";
 
 // Le case su cui si incassa nelle prove del pezzo 5 (incasso.test.ts, ricevuta.test.ts): attive, con l'incarico firmato, un
 // inquilino di oggi e il canone. Solo dati inventati.
@@ -23,6 +24,10 @@ export type Casa = {
   parziali?: boolean;
   dovePaga?: "agenzia" | "bonifico-ee";
   firmata?: boolean;
+  // Firmato prima che l'incarico avesse la regola del compenso (sessione 6a, scelta K).
+  senzaRegola?: boolean;
+  // Se non è il 5% di canone e spese, IVA compresa.
+  regola?: RegolaDelCompenso;
   // Di chi è l'affitto: l'inquilino numero n, o la società numero n.
   inquilino?: number;
   societa?: boolean;
@@ -39,6 +44,7 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
   const proprietario = c.proprietario ?? ID_MARTA;
   const da = c.daLavoro ?? ID_SARA;
   const dal = c.dal ?? FEBBRAIO;
+  const { come, valore, iva } = c.regola ?? { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" };
   await righe(
     `insert into casa (id, agenzia_id, via, civico, interno, comune, attiva_dal, cap) values ($1, $2, 'Via del Pratello', $3, '2', 'Bologna', $4, $5)`,
     [casaN(n), agenzia, String(n), c.attivaDal ?? "2027-01-25", c.cap ?? null],
@@ -57,16 +63,18 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
   const di = [c.dellaSocieta ? null : proprietario, c.dellaSocieta ? GLICINI : null];
   await righe("insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, $4, '2020-01-01', $5)", [casaN(n), ...di, agenzia, c.dellaSocieta ? "societa" : null]);
   await righe(
-    `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, indicata_societa_id, salvato_il, salvato_da_lavoro_id)
-     values ($1, $2, $3, 1, 10, $4, true, $5, $6, $7, '2020-01-01T09:00:00Z', $8)`,
-    [incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", ...di, da],
+    `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id, indicata_societa_id, salvato_il, salvato_da_lavoro_id)
+     values ($1, $2, $3, 1, 10, $4, true, $9, $10, $11, $5, $6, $7, '2020-01-01T09:00:00Z', $8)`,
+    [incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", ...di, da, ...(c.senzaRegola ? [null, null, null] : [come, valore, iva])],
   );
   if (c.firmata ?? true) {
+    if (c.senzaRegola) await pool.query("alter table firma_dell_incarico disable trigger firma_valida");
     await righe(
       `insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, per_societa_id, rappresentante_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
        values ($1, $2, $3, $4, $4, $5, '2020-01-02', 'banco', $6)`,
       [incaricoN(n), agenzia, ...di, proprietario, da],
     );
+    if (c.senzaRegola) await pool.query("alter table firma_dell_incarico enable trigger firma_valida");
   }
   await righe("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, $5, $6, 5)", [
     locazioneN(n),

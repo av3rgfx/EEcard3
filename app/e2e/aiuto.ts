@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import { type BrowserContext, expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
 import { AMBIENTE_DELLA_PROVA } from "../prova/ambiente-app.ts";
 
@@ -81,6 +81,14 @@ export const benvenutoVisto = (email: string[], visto: boolean) =>
 // La pagina non scorre di lato: al telefono e con il testo ingrandito.
 export async function nonEsceDiLato(pagina: Page) {
   expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pagina.viewportSize()?.width ?? 0);
+}
+
+// Il 5% di canone e spese, IVA compresa, nei campi dell'incarico: la regola inventata delle storie del pezzo 6 (sessione 6a).
+export const REGOLA = "5% di canone e spese, IVA compresa";
+export async function scriviLaRegola(modulo: Locator) {
+  await modulo.getByRole("group", { name: "Come si calcola il compenso" }).getByLabel("Percentuale di canone e spese", { exact: true }).check();
+  await modulo.getByLabel("Percentuale", { exact: true }).fill("5");
+  await modulo.getByRole("group", { name: "IVA" }).getByLabel("Compresa", { exact: true }).check();
 }
 
 export const TELEFONO = { width: 390, height: 844 };

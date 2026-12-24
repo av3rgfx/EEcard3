@@ -56,6 +56,9 @@ import {
   type LocazioneAttiva,
   type MeseAperto,
 } from "../lavoro/correzione.ts";
+import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
+import { aggiungiLaRegola } from "../lavoro/compenso.server.ts";
+import { FoglioDelCompenso, type RispostaDelCompenso } from "../lavoro/foglio-del-compenso.tsx";
 import { correggiIlCanone } from "../lavoro/correzione.server.ts";
 import { aggiungiIlMese } from "../lavoro/mese-da-prima.server.ts";
 import { Icona } from "../icone.tsx";
@@ -68,6 +71,8 @@ import {
   type DatoDelCanone,
   inElenco,
   nomeDelFirmatario,
+  regolaValeDal,
+  senzaRegola,
   siCopianoDalContratto,
 } from "../lavoro/incarico.ts";
 import { cerca, LUNGHEZZA_DEL_NOME, segnaAperta, type PersonaInElenco, type SocietaInElenco } from "../lavoro/persone.server.ts";
@@ -93,12 +98,14 @@ import type { Route } from "./+types/lavoro-casa";
 // cambia prima di salvare, e lo «Storico» con com'era prima. Le regole sono in src/lavoro/correzione.server.ts.
 // Dalla sessione 5e, nello stesso gruppo, «Aggiungi un mese da prima di Connetto»: un mese ancora aperto di quando la casa
 // non c'era. Le regole sono in src/lavoro/mese-da-prima.server.ts.
+// Dalla sessione 6a, in «Dall'incarico», «Aggiungi la regola del compenso» a una casa attiva che non ce l'ha: le regole
+// sono in src/lavoro/compenso.server.ts, il foglio in src/lavoro/foglio-del-compenso.tsx.
 // Dal pezzo 2-bis (DESIGN.md, «La casa di una società»; sessione 2-bis a) fra i proprietari e gli inquilini ci sono anche
 // le società, con il collegamento alla loro pagina; una società proprietaria ha «Regime: Società (senza cedolare)», fisso.
 // Nei fogli delle persone, sotto «Aggiungi una persona nuova», «Aggiungi una società nuova»: con una partita IVA che c'è
 // già, «… è già in Connetto» e si usa quella. Le regole della società sono in src/lavoro/societa.server.ts.
 
-const FOGLI = ["proprietario", "inquilino", "locazione", "canone", "mese"] as const;
+const FOGLI = ["proprietario", "inquilino", "locazione", "canone", "mese", "compenso"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 // Il foglio della locazione aperto sul primo dato del canone che manca: «Completa la locazione», anche da «Al banco».
 const alCampo = (dato: DatoDelCanone) => `locazione&campo=${dato}`;
@@ -130,6 +137,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? canoneDaCorreggere(scheda) !== null
       : chiesto === "mese"
         ? daAggiungere(scheda).length > 0
+      : chiesto === "compenso"
+        ? regolaDaAggiungere(scheda)
       : !scheda.attiva || (chiesto === "locazione" && (daCompletare(scheda) || senzaAssicurazione(scheda)));
   const foglio = siApre && (FOGLI as readonly string[]).includes(chiesto) ? (chiesto as NomeDelFoglio) : null;
 
@@ -157,6 +166,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       : "Quel mese c'è già. Non è cambiato niente.";
   }
 
+  const regola = regolaCompleta(scheda.incarico.dati.regola);
+  const valeDal = regolaValeDal(scheda.incarico);
+  if (fatto === "compenso" && regola && valeDal)
+    conferma = `Regola del compenso aggiunta: ${regolaInParole(regola)}. Vale dal ${giornoConIlPrimo(valeDal)}, per i canoni non ancora consegnati.`;
+  // Un doppio invio, o un altro operatore arrivato prima: si dice quella che c'è.
+  if (fatto === "compenso-gia" && regola) conferma = `La regola del compenso c'è già: ${regolaInParole(regola)}. Non è cambiato niente.`;
+
   return data(
     {
       operatore,
@@ -167,6 +183,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       conferma,
       // Un altro ha corretto il canone mentre questa pagina era aperta: il foglio si riapre con i dati nuovi, e lo dice.
       cambiata: foglio === "canone" && q.has("cambiata") && ultima ? giaCorretto(ultima.chi, ultima.giorno, ultima.dopo) : null,
+      // Lo stesso per l'incarico, mentre si aggiungeva la regola del compenso (sessione 6a).
+      incaricoCambiato: foglio === "compenso" && q.has("cambiata"),
       // L'identificativo della persona nuova nasce con il foglio: il secondo invio dello stesso modulo non la raddoppia.
       nuovoId: foglio === "proprietario" || foglio === "inquilino" ? crypto.randomUUID() : null,
       // Lo stesso per la società nuova, con un identificativo suo: persone, società e case non ne condividono mai uno.
@@ -188,7 +206,8 @@ type Risposta =
   | { tipo: "societa"; ruolo: Ruolo; errori: ErroriDellaSocieta; gia: SocietaGiaInConnetto | null; modulo: ModuloDellaSocieta }
   | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> }
   | { tipo: "canone"; errori: ErroriDellaCorrezione; campi: Record<string, string> }
-  | { tipo: "mese"; errori: ErroriDelMese; campi: Record<string, string> };
+  | { tipo: "mese"; errori: ErroriDelMese; campi: Record<string, string> }
+  | RispostaDelCompenso;
 
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
@@ -280,6 +299,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "errori") return risposta({ tipo: "mese", errori: esito.errori, campi }, 400);
       return redirect(`${qui}?fatto=${esito.esito === "aggiunto" ? "mese" : "mese-gia"}&mese=${encodeURIComponent(campi.mese ?? "")}`);
     }
+    case "compenso": {
+      const regola = { come: campo("come").slice(0, 40), valore: campo("valore").slice(0, 30), iva: campo("iva").slice(0, 40) };
+      const firme = [...modulo.keys()].filter((nome) => nome.startsWith("firma_")).map((nome) => ({ id: nome.slice("firma_".length), giorno: campo(nome).slice(0, 30) }));
+      const esito = await aggiungiLaRegola(accesso.db, chi, params.casa, { ...regola, versione: campo("versione"), firme });
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "non-serve") return redirect(qui);
+      if (esito.esito === "errori") return risposta({ tipo: "compenso", errori: esito.errori, campi: { ...regola, firme } }, 400);
+      if (esito.esito === "cambiata") return redirect(`${qui}?foglio=compenso&cambiata=1`);
+      return redirect(`${qui}?fatto=${esito.esito === "aggiunta" ? "compenso" : "compenso-gia"}`);
+    }
     default:
       throw new Response(null, { status: 400 });
   }
@@ -321,6 +350,9 @@ function daAggiungere(scheda: SchedaDellaCasa) {
   if (!canone || !dal || !scheda.attivaDal) return [];
   return mesiDaPrima({ dal, al, attivaDal: scheda.attivaDal }, canone.giornoDiScadenza, scheda.aggiunti.map((m) => m.mese));
 }
+// Una casa attiva il cui incarico, firmato prima della sessione 6a, trattiene il compenso senza dire quanto (scelta K del
+// pezzo 6): la regola si aggiunge da qui, con il foglio firmato di nuovo.
+const regolaDaAggiungere = (scheda: SchedaDellaCasa) => scheda.attiva && scheda.incarico.bloccato && senzaRegola(scheda.incarico.dati);
 function nomeDelFoglio(scheda: SchedaDellaCasa) {
   if (!scheda.attiva) return "Locazione in corso";
   return daCompletare(scheda) ? "Completa la locazione" : "Aggiungi il rimborso dell'assicurazione";
@@ -416,6 +448,7 @@ export default function Casa() {
   const l = scheda.locazione;
   const daCorreggere = canoneDaCorreggere(scheda);
   const mesiAggiungibili = daAggiungere(scheda);
+  const valeDal = regolaValeDal(scheda.incarico);
   // Chi firma l'incarico: i proprietari di oggi (per una società il suo rappresentante di oggi), e chi deve ancora firmare.
   const firmatari = scheda.incarico.firmatari;
   const daFirmare = firmatari.filter((f) => !f.firma);
@@ -680,14 +713,21 @@ export default function Casa() {
             Dall&apos;incarico
           </p>
           {scheda.incarico.bloccato ? (
-            <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-6">
-              {datiInParole(scheda.incarico.dati, scheda.incarico.firmatari).map((r) => (
-                <div key={r.etichetta} className="flex flex-col border-t border-linea-leggera py-2">
-                  <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
-                  <dd className="text-base wrap-anywhere">{r.valore}</dd>
-                </div>
-              ))}
-            </dl>
+            <>
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-6">
+                {[
+                  ...datiInParole(scheda.incarico.dati, scheda.incarico.firmatari),
+                  ...(regolaDaAggiungere(scheda) ? [{ etichetta: "Come si calcola il compenso", valore: <DaInserire /> }] : []),
+                  ...(valeDal ? [{ etichetta: "Il compenso vale", valore: `dal ${giornoConIlPrimo(valeDal)}, per i canoni non ancora consegnati` }] : []),
+                ].map((r) => (
+                  <div key={r.etichetta} className="flex flex-col border-t border-linea-leggera py-2">
+                    <dt className="text-secondario text-testo-secondario">{r.etichetta}</dt>
+                    <dd className="text-base wrap-anywhere">{r.valore}</dd>
+                  </div>
+                ))}
+              </dl>
+              {regolaDaAggiungere(scheda) && apri("compenso", "Aggiungi la regola del compenso", "leggero")}
+            </>
           ) : (
             <p className="text-secondario text-testo-secondario">
               Data, termine di consegna del canone, pagamenti parziali, compenso, dove paga l&apos;inquilino e a chi si consegna il canone si
@@ -765,6 +805,17 @@ export default function Casa() {
           qui={qui}
           cambiata={pagina.cambiata}
           risposta={risposta?.tipo === "canone" ? risposta : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.foglio === "compenso" && (
+        <FoglioDelCompenso
+          stato={scheda.incarico}
+          mese={l?.canone != null && l.oneri != null ? { canone: l.canone, oneri: l.oneri } : null}
+          qui={qui}
+          cambiata={pagina.incaricoCambiato}
+          risposta={risposta?.tipo === "compenso" ? risposta : null}
           chiudi={chiudi}
           occupato={occupato}
         />

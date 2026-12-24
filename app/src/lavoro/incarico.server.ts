@@ -4,10 +4,12 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa } from "./attivazione.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { leggiLaRegola, REGOLA_VUOTA, regolaCompleta, type RegolaDalModulo, type RegolaScritta } from "./compenso.ts";
 import { leggiData } from "./importi.ts";
 import {
   cosaManca,
   DATI_VUOTI,
+  senzaRegola,
   type DatiDellIncarico,
   type DatoDelCanone,
   type DatoDellIncarico,
@@ -38,7 +40,7 @@ type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export const incaricoInJson = (casa: SQL) => sql`(
   select json_build_object('id', i.id, 'versione', i.versione, 'salvatoIl', i.salvato_il,
     'termineGiorni', i.termine_giorni, 'parziali', i.parziali, 'compensoTrattenuto', i.compenso_trattenuto,
-    'dovePaga', i.dove_paga, 'indicataPersonaId', i.indicata_persona_id, 'indicataSocietaId', i.indicata_societa_id,
+    'regola', json_build_object('come', i.compenso_come, 'valore', i.compenso_valore, 'iva', i.compenso_iva), 'dovePaga', i.dove_paga, 'indicataPersonaId', i.indicata_persona_id, 'indicataSocietaId', i.indicata_societa_id,
     'numeroVisibile', i.numero_visibile)
   from incarico i where i.casa_id = ${casa} order by i.versione desc limit 1)`;
 
@@ -87,6 +89,7 @@ export type RigaDellIncarico = {
   termineGiorni: number | null;
   parziali: boolean | null;
   compensoTrattenuto: boolean | null;
+  regola: RegolaScritta;
   dovePaga: DovePaga | null;
   indicataPersonaId: string | null;
   indicataSocietaId: string | null;
@@ -105,19 +108,22 @@ export function statoDellIncarico(riga: RigaDellIncarico | null, firmatari: Firm
         termineGiorni: riga.termineGiorni,
         parziali: riga.parziali,
         compensoTrattenuto: riga.compensoTrattenuto,
+        regola: riga.regola,
         dovePaga: riga.dovePaga,
         indicata,
         numeroVisibile: riga.numeroVisibile,
       }
     : DATI_VUOTI;
+  const bloccato = firmatari.some((f) => f.firma !== null);
   return {
     versione: riga?.versione ?? null,
     salvatoIl: riga?.salvatoIl ?? null,
     dati,
     preferenza,
-    mancano: cosaManca(dati),
+    // Un incarico firmato prima della regola del compenso vale com'è (funzione incarico_completo, migrazione 0027).
+    mancano: cosaManca(dati).filter((m) => !(bloccato && m === "regola")),
     firmatari,
-    bloccato: firmatari.some((f) => f.firma !== null),
+    bloccato,
   };
 }
 
@@ -127,20 +133,21 @@ export async function incaricoDellaCasa(
   operatore: Operatore,
   casaId: string,
   oggi = oggiARoma(),
-): Promise<(StatoDellIncarico & Indirizzo & { casaId: string; indirizzo: string; attiva: boolean; agenzia: string }) | null> {
+): Promise<(StatoDellIncarico & Indirizzo & { casaId: string; indirizzo: string; attiva: boolean; attivaDal: string | null; agenzia: string }) | null> {
   if (!UUID.test(casaId)) return null;
   const [c] = (
     await db.execute<
       Indirizzo & {
         id: string;
         attiva: boolean;
+        attivaDal: string | null;
         agenzia: string;
         preferenza: Preferenza | null;
         incarico: RigaDellIncarico | null;
         firmatari: Firmatario[];
       }
     >(sql`
-      select c.id, c.via, c.civico, c.interno, c.comune, coalesce(c.attiva_dal <= ${oggi}::date, false) as attiva,
+      select c.id, c.via, c.civico, c.interno, c.comune, coalesce(c.attiva_dal <= ${oggi}::date, false) as attiva, c.attiva_dal::text as "attivaDal",
         (select a.nome from agenzia a where a.id = c.agenzia_id) as agenzia,
         c.consegna_preferita as preferenza, ${incaricoInJson(sql`c.id`)} as incarico, ${firmatariInJson(sql`c.id`, oggi)} as firmatari
       from casa c where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`)
@@ -155,13 +162,14 @@ export async function incaricoDellaCasa(
     comune: c.comune,
     indirizzo: indirizzoBreve(c),
     attiva: c.attiva,
+    attivaDal: c.attivaDal,
     agenzia: c.agenzia,
   };
 }
 
 // --- I dati dell'incarico (scelta A). Si salvano anche incompleti: «Stampa l'incarico» resta spento finché ne manca
 // uno. Un valore fuori dalle scelte non salva niente e il modulo dice quale.
-export type ModuloDellIncarico = Record<"termine" | "parziali" | "compenso" | "dove" | "indicata" | "numero" | "preferenza", string>;
+export type ModuloDellIncarico = Record<"termine" | "parziali" | "compenso" | keyof RegolaDalModulo | "dove" | "indicata" | "numero" | "preferenza", string>;
 export type ErroriDellIncarico = Partial<Record<keyof ModuloDellIncarico, "non-valido">>;
 export type EsitoDelSalvataggio =
   | { esito: "salvato" }
@@ -206,6 +214,9 @@ export async function salvaIncarico(
   // Con il bonifico al proprietario il denaro non passa da ƎE: termine, compenso e preferenza della consegna non
   // valgono; con gli altri modi non vale il numero visibile. Il modulo li mostra tutti: qui si tengono quelli che valgono.
   const alProprietario = dove === "bonifico-proprietario";
+  // La regola del compenso (sessione 6a) si legge solo se si trattiene: altrimenti ciò che resta scritto non vale.
+  const { regola, errori: erroriDellaRegola } = !alProprietario && compenso === true ? leggiLaRegola(modulo) : { regola: REGOLA_VUOTA, errori: {} };
+  Object.assign(errori, erroriDellaRegola);
 
   try {
     return await db.transaction(async (tx) => {
@@ -237,7 +248,8 @@ export async function salvaIncarico(
       await tx.execute(sql`
         update incarico set
           termine_giorni = ${alProprietario ? null : termine}, parziali = ${parziali},
-          compenso_trattenuto = ${alProprietario ? null : compenso}, dove_paga = ${dove},
+          compenso_trattenuto = ${alProprietario ? null : compenso},
+          compenso_come = ${regola.come}, compenso_valore = ${regola.valore}, compenso_iva = ${regola.iva}, dove_paga = ${dove},
           indicata_persona_id = ${indicata?.tipo === "persona" ? indicata.id : null},
           indicata_societa_id = ${indicata?.tipo === "societa" ? indicata.id : null},
           numero_visibile = ${alProprietario ? numero : null}, salvato_da_lavoro_id = ${operatore.accountDiLavoroId}
@@ -406,6 +418,8 @@ export async function firmaIncarico(
 // di firma per ogni firmatario. Per una società la partita IVA e «rappresentata da …»; per chi firma con una delega
 // scritta, «Paolo Gentile, per delega a Marta Ferri del 18/01/2027»: dalla firma registrata o, prima della firma, dalla
 // delega scritta nell'«Al banco» di chi la porta («da» e «deleghe»). Con un dato mancante il foglio non si stampa.
+// Per una casa attiva firmata prima della regola del compenso, la regola scritta nella scheda («regola») dà il foglio
+// aggiornato: la versione che verrà, da firmare da tutti (sessione 6a, scelta K). Stampare non salva niente.
 export type RigaDiFirma = { nome: string; firmata: string | null };
 export type Foglio =
   | {
@@ -414,37 +428,46 @@ export type Foglio =
       stato: StatoDellIncarico;
       indirizzo: string;
       versione: number;
+      // La versione firmata che questo foglio sostituisce, quando lo firmano tutti.
+      alPostoDi: number | null;
       righe: RigaDiFirma[];
     }
   | { esito: "dati-mancanti"; mancano: DatoDellIncarico[] }
   | { esito: "non-trovata" };
 
+// Accanto alla riga di firma: la persona, o la società con chi la rappresenta.
+const chiFirma = (f: Firmatario, rappresentante: string | undefined) =>
+  f.tipo === "persona" ? f.nome : `${f.ragioneSociale}, P. IVA ${f.partitaIva}, rappresentata da ${rappresentante ?? "…"}`;
 const ggmmaaaa = (giorno: string) => giorno.split("-").reverse().join("/");
 
 export async function foglioDellIncarico(
   db: Database,
   operatore: Operatore,
   casaId: string,
-  chiesto: { da?: string; deleghe?: { personaId: string; del: string }[] },
+  chiesto: { da?: string; deleghe?: { personaId: string; del: string }[]; regola?: RegolaDalModulo },
   oggi = oggiARoma(),
 ): Promise<Foglio> {
   const stato = await incaricoDellaCasa(db, operatore, casaId, oggi);
   if (!stato) return { esito: "non-trovata" };
   if (stato.versione === null || stato.mancano.length > 0) return { esito: "dati-mancanti", mancano: stato.versione === null ? cosaManca(DATI_VUOTI) : stato.mancano };
+  if (chiesto.regola && stato.attiva && stato.bloccato && senzaRegola(stato.dati)) {
+    const { regola, errori } = leggiLaRegola(chiesto.regola);
+    if (regolaCompleta(regola) === null || Object.keys(errori).length > 0) return { esito: "dati-mancanti", mancano: ["regola"] };
+    const nuovo: StatoDellIncarico = { ...stato, dati: { ...stato.dati, regola }, salvatoIl: new Date().toISOString() };
+    const righe = stato.firmatari.map((f) => ({ nome: chiFirma(f, f.tipo === "societa" ? f.rappresentante?.nome : undefined), firmata: null }));
+    return { esito: "foglio", agenzia: stato.agenzia, stato: nuovo, indirizzo: stato.indirizzo, versione: stato.versione + 1, alPostoDi: stato.versione, righe };
+  }
   // Chi porta le deleghe è un proprietario di questa casa, e le deleghe sono di altri proprietari.
   const da = stato.firmatari.find((f) => f.tipo === "persona" && f.personaId === chiesto.da);
   const righe = stato.firmatari.map((f): RigaDiFirma => {
-    if (f.tipo === "societa") {
-      const chi = f.firma?.firmataDa ?? f.rappresentante?.nome;
-      return { nome: `${f.ragioneSociale}, P. IVA ${f.partitaIva}, rappresentata da ${chi ?? "…"}`, firmata: f.firma?.giorno ?? null };
-    }
+    if (f.tipo === "societa") return { nome: chiFirma(f, f.firma?.firmataDa ?? f.rappresentante?.nome), firmata: f.firma?.giorno ?? null };
     if (f.firma?.delegaDel) return { nome: `${f.nome}, per delega a ${f.firma.firmataDa} del ${ggmmaaaa(f.firma.delegaDel)}`, firmata: f.firma.giorno };
     const delega = da && da !== f && !f.firma ? chiesto.deleghe?.find((d) => d.personaId === f.personaId) : undefined;
     const del = delega ? leggiData(delega.del) : null;
     if (da?.tipo === "persona" && del && "giorno" in del) return { nome: `${f.nome}, per delega a ${da.nome} del ${ggmmaaaa(del.giorno)}`, firmata: null };
     return { nome: f.nome, firmata: f.firma?.giorno ?? null };
   });
-  return { esito: "foglio", agenzia: stato.agenzia, stato, indirizzo: stato.indirizzo, versione: stato.versione, righe };
+  return { esito: "foglio", agenzia: stato.agenzia, stato, indirizzo: stato.indirizzo, versione: stato.versione, alPostoDi: null, righe };
 }
 
 // --- «Da chiudere con …» nella pagina della persona (scelta J; DESIGN.md, «Al banco», 21/12/2026): le case non ancora
