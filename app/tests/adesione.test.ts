@@ -85,6 +85,9 @@ const DATI_DI_MARTA: ModuloDellIncarico = {
   termine: "10",
   parziali: "no",
   compenso: "si",
+  come: "percentuale-canone-e-spese",
+  valore: "5",
+  iva: "compresa",
   dove: "agenzia",
   indicata: `persona:${ID_MARTA}`,
   numero: "",
@@ -489,6 +492,8 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
   const nellaCoda = async (casaId: string) => (await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === casaId)?.manca;
   const alBancoDiMarta = async (casaId: string) => (await schedaDiAccesso(prova.db, sara, ID_MARTA, { oggi: OGGI }))?.alBanco.find((c) => c.casaId === casaId);
   const LOCAZIONE = { decorrenza: `01/02/${ANNO}`, canone: "850", oneri: "60" };
+  // Il canone della casa, per il conto del compenso «Al banco» (sessione 6a).
+  const MESE = { canone: 85_000, oneri: 6_000 };
   beforeAll(async () => {
     await prova.pool.query(
       `insert into casa (id, agenzia_id, via, civico, comune) values
@@ -513,7 +518,7 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
     expect(await attivaDal(ID_SAN_FELICE_9)).toBeNull();
     expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_SAN_FELICE_9}'`)).toBe("casa_attivata_con_firme_e_adesione");
     expect(await nellaCoda(ID_SAN_FELICE_9)).toBe(MANCA_IL_GIORNO);
-    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: false, datiMancanti: ["giornoDiScadenza"] });
+    expect(await alBancoDiMarta(ID_SAN_FELICE_9)).toMatchObject({ attiva: false, datiMancanti: ["giornoDiScadenza"], mese: MESE });
     expect((await schedaDellaCasa(prova.db, sara, ID_SAN_FELICE_9, OGGI))?.locazione?.giornoDiScadenza).toBeNull();
   });
 
@@ -567,7 +572,7 @@ describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; d
     expect(await salvaIncarico(prova.db, sara, ID_SAN_FELICE_11, DATI_DI_MARTA, OGGI)).toEqual({ esito: "salvato" });
     expect(await firmaIncarico(prova.db, sara, ID_SAN_FELICE_11, await firma(ID_SAN_FELICE_11, { personaId: ID_MARTA }), OGGI)).toMatchObject({ attivata: false });
     expect(await nellaCoda(ID_SAN_FELICE_11)).toBe("mancano i dati del canone");
-    expect(await alBancoDiMarta(ID_SAN_FELICE_11)).toMatchObject({ datiMancanti: DATI_DEL_CANONE });
+    expect(await alBancoDiMarta(ID_SAN_FELICE_11)).toMatchObject({ datiMancanti: DATI_DEL_CANONE, mese: null });
   });
 
   // Oggi l'app non scrive una seconda locazione né la fine della prima (pezzo 17-bis): qui sono scritte a mano, perché

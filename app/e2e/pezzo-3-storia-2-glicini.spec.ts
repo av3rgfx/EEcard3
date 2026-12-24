@@ -4,8 +4,10 @@ import {
   database,
   passaIlBenvenuto,
   PIVA_DELLA_GLICINI,
+  REGOLA,
   saraEntra,
   schermata,
+  scriviLaRegola,
   senzaErroriDiAccessibilita,
   togliLaGlicini,
   ultimoCodice,
@@ -112,6 +114,7 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill("10");
     await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
     await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+    await scriviLaRegola(dati);
     await dati.getByRole("group", { name: "A chi si consegna il canone" }).getByLabel(SOCIETA).check();
     await dati.getByRole("group", { name: "Come preferisce ricevere il canone" }).getByLabel("Con bonifico", { exact: true }).check();
     await dati.getByRole("button", { name: "Salva i dati" }).click();
@@ -129,7 +132,8 @@ test.describe("Pezzo 3, storia 2. Andrea Conti firma per la Glicini Immobiliare"
     await expect(foglio.getByRole("definition")).toHaveText([
       "entro 10 giorni dall'incasso",
       "non accettati",
-      "trattenuto dal canone",
+      `trattenuto dal canone: ${REGOLA}`,
+      "dal giorno in cui firmano tutti, per i canoni non ancora consegnati",
       "con bonifico sul conto di ƎE",
       SOCIETA,
     ]);

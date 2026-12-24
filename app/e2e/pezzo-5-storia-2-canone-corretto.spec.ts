@@ -179,7 +179,7 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
     const marta = await cliente(browser, MARTA);
     await marta.getByRole("link", { name: /^Via del Pratello 12/ }).click();
     await expect(marta.getByText(CORRETTO)).toBeVisible();
-    await expect(marta.getByText("Dopo il pagamento ti arrivano 940,00 €, meno il compenso di ƎE.")).toBeVisible();
+    await expect(marta.getByText("Quando Chiara Monti ha pagato, ritiri 893,00 € in agenzia. Ti avvisiamo noi.")).toBeVisible();
     await expect(marta.getByText("copiato male")).toHaveCount(0);
     await guarda(marta, "p5-s2-3-marta");
   });

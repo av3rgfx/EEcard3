@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Database } from "../src/db.server.ts";
 import { leggiRecapito } from "../src/accesso/recapiti.ts";
 import {
@@ -167,6 +168,14 @@ export async function svuota(db: Database) {
   if (tabelle.rows.length > 0) await db.$client.query(`truncate ${tabelle.rows.map((t) => t.nome).join(", ")}`);
 }
 
+// Le firme di un incarico con il compenso trattenuto ma senza la regola: nel database vero sono quelle registrate prima
+// della sessione 6a. Oggi il trigger firma_valida le rifiuta, e per i dati di prova si spegne solo per questo passo.
+export async function firmePrimaDellaRegola(tx: Pick<Database, "execute">, firma: () => Promise<unknown>) {
+  await tx.execute(sql`alter table firma_dell_incarico disable trigger firma_valida`);
+  await firma();
+  await tx.execute(sql`alter table firma_dell_incarico enable trigger firma_valida`);
+}
+
 const BENVENUTO_VISTO = new Date("2026-03-02T09:00:00Z");
 export function accountDi(p: Pick<PersonaDellaProva, "id" | "tipo" | "email" | "cellulare">) {
   const recapito = p.cellulare ? leggiRecapito(p.cellulare) : null;
@@ -226,6 +235,10 @@ export async function caricaViaDeiTigli(db: Database) {
       termineGiorni: 10,
       parziali: false,
       compensoTrattenuto: true,
+      // La regola della storia 1 del pezzo 6: il 5% di canone e spese, IVA compresa (sessione 6a).
+      compensoCome: "percentuale-canone-e-spese",
+      compensoValore: 500,
+      compensoIva: "compresa",
       dovePaga: "agenzia",
       indicataPersonaId: idDi("proprietario"),
       salvatoIl: new Date("2016-03-01T09:30:00Z"),

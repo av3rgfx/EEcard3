@@ -187,7 +187,7 @@ test.describe("Pezzo 5, storia 3. La ricevuta di carta", () => {
     const karim = await entra(browser, KARIM);
     const main = karim.getByRole("main");
     await expect(titolo(karim, `${ilMese(PRIMO)} è pagato · ricevuta di carta n. 12`)).toBeVisible();
-    await expect(main).toContainText(`Ricevuto da ƎE in agenzia ${conIlNome(IL_SETTE)} ${ilMese(IL_SETTE).toLowerCase()}, in contanti. L'originale è il foglio firmato.`);
+    await expect(main).toContainText(`Pagato in contanti, in agenzia, ${conIlNome(IL_SETTE)} ${ilMese(IL_SETTE).toLowerCase()}. L'originale è il foglio firmato.`);
     await guarda(karim, "p5-s3-4-karim");
     await ancheA(karim, "p5-s3-4-karim", TELEFONO);
     await karim.getByRole("link", { name: "Vedi la ricevuta" }).click();

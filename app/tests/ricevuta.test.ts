@@ -136,7 +136,7 @@ describe("il foglio e il PDF nascono con l'incasso", () => {
       data: "3 febbraio 2027",
       agenzia: { ragioneSociale: null, partitaIva: null, sede: null, banco: "Via dell'Indipendenza 21, Bologna" },
       chiPaga: "Chiara Monti, in affitto",
-      inNomeDi: null,
+      ricevutoPer: "Ricevuto da ƎE per conto di",
       perContoDi: ["Marta Ferri, proprietaria", "Paolo Gentile, proprietario"],
       casa: "Via del Pratello 1, int. 2, Bologna",
       mesi: [{ mese: "Febbraio 2027", cifre: ["850,00 €", "60,00 €", "910,00 €"] }],
@@ -189,7 +189,7 @@ describe("il foglio e il PDF nascono con l'incasso", () => {
     await creaCasa(prova.pool, 2, { dellaSocieta: true });
     await notte();
     expect(await registra({ casa: 2 })).toEqual({ esito: "registrato" });
-    expect(scritti().foglio).toMatchObject({ inNomeDi: "Ricevuto da ƎE in nome e per conto di", perContoDi: ["Glicini Immobiliare S.r.l., proprietaria"], nonEFattura: true });
+    expect(scritti().foglio).toMatchObject({ ricevutoPer: "Ricevuto da ƎE in nome e per conto di", perContoDi: ["Glicini Immobiliare S.r.l., proprietaria"], nonEFattura: true });
     // Il modulo lo sa prima, per avvisare chi vuole la fattura.
     await prova.pool.query("truncate incasso cascade");
     const di = async (casa: number) => {
@@ -203,7 +203,7 @@ describe("il foglio e il PDF nascono con l'incasso", () => {
     await creaCasa(prova.pool, 2, { societa: true });
     await notte();
     expect(await registra({ casa: 2 })).toEqual({ esito: "registrato" });
-    expect(scritti().foglio).toMatchObject({ chiPaga: "Studio Verdi S.a.s., inquilina", nonEFattura: false, inNomeDi: null });
+    expect(scritti().foglio).toMatchObject({ chiPaga: "Studio Verdi S.a.s., inquilina", nonEFattura: false, ricevutoPer: "Ricevuto da ƎE per conto di" });
   });
 
   test("lo stesso modulo inviato di nuovo non rifà i file", async () => {

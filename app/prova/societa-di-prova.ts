@@ -1,7 +1,7 @@
-import { account, casa, incarico, inquilino, locazione, persona, proprieta, rappresentante, societa } from "../src/db/schema.ts";
+import { account, casa, firmaDellIncarico, incarico, inquilino, locazione, persona, proprieta, rappresentante, societa } from "../src/db/schema.ts";
 import type { Database } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
-import { ID_AGENZIA, idDi, OGGI } from "./via-dei-tigli.ts";
+import { firmePrimaDellaRegola, ID_AGENZIA, idDi, OGGI } from "./via-dei-tigli.ts";
 
 // Le società delle prove del guardiano (pezzo 2-bis, sessione 2-bis c; docs/storie-di-prova.md, storia 2 del pezzo
 // 2-bis, e le prove automatiche normali): da caricare dopo Via dei Tigli 14, nella stessa agenzia, con il giorno delle
@@ -21,6 +21,8 @@ export const ID_GLICINI_8 = "00000000-0000-4000-8000-000000000511";
 export const ID_GLICINI_10 = "00000000-0000-4000-8000-000000000512";
 export const ID_LOCAZIONE_GLICINI = "00000000-0000-4000-8000-000000000521";
 export const ID_LOCAZIONE_GLICINI_FINITA = "00000000-0000-4000-8000-000000000522";
+const ID_INCARICO_GLICINI = "00000000-0000-4000-8000-000000000541";
+const ID_RAPPRESENTANZA_DI_GIULIA = "00000000-0000-4000-8000-000000000542";
 export const PIVA_GLICINI = "01234565008";
 export const PIVA_STUDIO_VERDI = "07654325005";
 
@@ -79,7 +81,7 @@ export async function caricaLeSocieta(db: Database) {
       { locazioneId: ID_LOCAZIONE_GLICINI, personaId: idDella("inquilino della società"), agenziaId, dal: "2026-04-01" },
     ]);
     await tx.insert(rappresentante).values([
-      { societaId: ID_GLICINI, personaId: idDella("ex rappresentante"), agenziaId, dal: "2026-03-01", al: "2026-12-10", documento: "visura-camerale" as const, documentoDel: "2026-03-01" },
+      { id: ID_RAPPRESENTANZA_DI_GIULIA, societaId: ID_GLICINI, personaId: idDella("ex rappresentante"), agenziaId, dal: "2026-03-01", al: "2026-12-10", documento: "visura-camerale" as const, documentoDel: "2026-03-01" },
       { societaId: ID_GLICINI, personaId: idDella("rappresentante di oggi"), agenziaId, dal: "2026-12-11", documento: "visura-camerale" as const, documentoDel: "2026-12-14" },
       {
         societaId: ID_STUDIO_VERDI,
@@ -100,7 +102,10 @@ export async function caricaLeSocieta(db: Database) {
         documentoDel: "2025-06-03",
       },
     ]);
+    // Firmato da Giulia Neri quando rappresentava la Glicini, prima che l'incarico avesse la regola del compenso (sessione
+    // 6a): è la casa su cui si prova la scelta K del pezzo 6, «aggiungi la regola a una casa già attiva».
     await tx.insert(incarico).values({
+      id: ID_INCARICO_GLICINI,
       casaId: ID_GLICINI_8,
       agenziaId,
       versione: 1,
@@ -109,7 +114,20 @@ export async function caricaLeSocieta(db: Database) {
       compensoTrattenuto: true,
       dovePaga: "bonifico-ee",
       indicataSocietaId: ID_GLICINI,
+      salvatoIl: new Date("2026-03-01T09:30:00Z"),
       salvatoDaLavoroId: idDi("operatore"),
+    });
+    await firmePrimaDellaRegola(tx, async () => {
+      await tx.insert(firmaDellIncarico).values({
+        incaricoId: ID_INCARICO_GLICINI,
+        agenziaId,
+        perSocietaId: ID_GLICINI,
+        firmataDaPersonaId: idDella("ex rappresentante"),
+        rappresentanteId: ID_RAPPRESENTANZA_DI_GIULIA,
+        giorno: "2026-03-01",
+        fonte: "banco",
+        daLavoroId: idDi("operatore"),
+      });
     });
     // I canoni da aprile a dicembre 2026, dal compito vero del lavoro notturno, come per Via dei Tigli 14.
     await canoniDelMese.fai(tx, OGGI);

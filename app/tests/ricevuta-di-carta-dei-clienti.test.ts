@@ -85,11 +85,11 @@ describe("pagato con una ricevuta di carta", () => {
       dove: null,
       pagamenti: [
         {
-          testo: "Ricevuto da ƎE in agenzia giovedì 7 gennaio, in contanti. L'originale è il foglio firmato.",
+          testo: "Pagato in contanti, in agenzia, giovedì 7 gennaio. L'originale è il foglio firmato.",
           ricevuta: { href: `/ricevute/${ricevuta}`, nome: DODICI },
         },
       ],
-      prossimo: "Febbraio, entro il 5",
+      prossimo: "Febbraio: 750,00 €, entro il 5",
     });
   });
 
@@ -98,7 +98,7 @@ describe("pagato con una ricevuta di carta", () => {
     expect(await laCasa(MARTA)).toMatchObject({
       titolo: "Gennaio: Karim Haddad ha pagato il 7 gennaio, in agenzia",
       pagamenti: [{ testo: null, ricevuta: { href: `/ricevute/${ricevuta}`, nome: DODICI } }],
-      soldi: ["750,00 €, meno il compenso di ƎE: ti arriverà con bonifico entro il 17 gennaio."],
+      soldi: [{ frase: "ƎE ti manda 712,50 € con bonifico entro il 17 gennaio. Non devi fare nulla.", conto: "750,00 € meno il compenso di ƎE, 37,50 €." }],
     });
   });
 
@@ -172,8 +172,8 @@ describe("dopo", () => {
     const casa = await laCasa(KARIM);
     expect(casa?.titolo).toBe("Marzo è pagato");
     expect(casa?.pagamenti.map((p) => p.testo)).toEqual([
-      "450,00 € ricevuti da ƎE in agenzia mercoledì 3 marzo, in contanti. Ricevuta di carta n.\u00a02 del blocchetto B. L'originale è il foglio firmato.",
-      "300,00 € ricevuti da ƎE in agenzia lunedì 8 marzo, in contanti. Ricevuta di carta n.\u00a03 del blocchetto B. L'originale è il foglio firmato.",
+      "450,00 € pagati in contanti, in agenzia, mercoledì 3 marzo. Ricevuta di carta n.\u00a02 del blocchetto B. L'originale è il foglio firmato.",
+      "300,00 € pagati in contanti, in agenzia, lunedì 8 marzo. Ricevuta di carta n.\u00a03 del blocchetto B. L'originale è il foglio firmato.",
     ]);
     expect((await laCasa(MARTA))?.pagamenti[0]).toMatchObject({ testo: "Karim Haddad ha pagato 450,00 € il 3 marzo, in agenzia.", ricevuta: { nome: "di carta n.\u00a02 del blocchetto B" } });
   });

@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { indirizzoBreve, type Indirizzo } from "../lavoro/chi-e-dove.ts";
 import { meseDopo, scadenzaDelMese } from "../lavoro/correzione.ts";
+import { regolaCompleta, type RegolaDelCompenso, type RegolaScritta } from "../lavoro/compenso.ts";
 import type { DovePaga } from "../lavoro/incarico.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { decidi, leggeIlMese, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
@@ -8,7 +9,7 @@ import { decidi, leggeIlMese, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappre
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
 // Una richiesta sola legge tutto ciò che lo riguarda, dentro quella che legge chi è entrato (funzione «clienteConLeCase»
 // del guardiano); poi leCaseDelCliente tiene solo ciò che la tabella gli dà oggi, voce per voce. Le pagine ricevono da
-// qui, mai le righe lette: il compenso, il termine della consegna e chi rappresenta una società non escono di qui per un
+// qui, mai le righe lette: il compenso con la sua regola, il termine della consegna e chi rappresenta una società non escono di qui per un
 // inquilino.
 
 // --- Come arrivano dal database.
@@ -36,7 +37,7 @@ type IncassoLetto = NumeroDellaRicevuta & {
 type CasaLetta = Indirizzo & {
   id: string;
   proprietari: { id: string; nome: string }[];
-  incarico: { dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; indicataId: string | null; indicata: string | null } | null;
+  incarico: { dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null } | null;
   // Come chi possiede vuole i soldi (PRODUCT.md §10.3): sta nella casa, non nell'incarico, e può mancare.
   consegnaPreferita: ConsegnaPreferita;
   locazioni: {
@@ -44,8 +45,8 @@ type CasaLetta = Indirizzo & {
     dal: string | null;
     al: string | null;
     inquilini: { nome: string; dal: string | null }[];
-    // Il giorno in cui scade ogni mese, per dire il prossimo.
-    giorno: number | null;
+    // Il canone in vigore: il giorno in cui scade ogni mese e quanto si paga, per dire il prossimo.
+    inVigore: { giorno: number | null; importo: number | null } | null;
     // Il mese di oggi e quelli dopo già aperti (pagati in anticipo, sessione 5b), con i loro incassi. Ognuno com'è stato
     // aperto e dopo ogni correzione, in ordine: vale l'ultima (sessione 5a).
     mesi: MeseLetto[];
@@ -113,12 +114,13 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
               'nome', ${nomeDi(sql`r.persona_id`, sql`r.societa_id`)}) order by r.dal, r.creato_il, r.id), '[]')
             from proprieta r where r.casa_id = c.id and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)),
           'incarico', (select json_build_object('dove', i.dove_paga, 'termine', i.termine_giorni, 'trattenuto', i.compenso_trattenuto,
+              'regola', json_build_object('come', i.compenso_come, 'valore', i.compenso_valore, 'iva', i.compenso_iva),
               'indicataId', coalesce(i.indicata_persona_id, i.indicata_societa_id),
               'indicata', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)})
             from incarico i where i.casa_id = c.id order by i.versione desc limit 1),
           'consegnaPreferita', c.consegna_preferita,
           'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al,
-              'giorno', (select v.giorno_di_scadenza from canone_in_vigore(l.id) v),
+              'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri) from canone_in_vigore(l.id) v),
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
                 from inquilino q where q.locazione_id = l.id and (q.al is null or q.al >= ${oggi}::date)),
@@ -168,20 +170,22 @@ export type CasaDelCliente = {
   proprietari: string[];
   // L'affitto in corso; per chi possiede anche quello che deve cominciare, se la casa è libera.
   // «inAnticipo»: i mesi dopo quello di oggi, già pagati o pagati in parte. «prossimo»: il primo mese dopo quello di oggi
-  // non ancora pagato, se l'affitto e il rapporto di chi guarda arrivano fin lì.
+  // non ancora pagato, se l'affitto e il rapporto di chi guarda arrivano fin lì, con quanto manca: tutto il canone in vigore,
+  // o il resto se ne è già arrivata una parte.
   affitto: {
     dal: string;
     cominciato: boolean;
     inquilini: string[];
     mese: MeseDellaCasa | null;
     inAnticipo: MeseDellaCasa[];
-    prossimo: { mese: string; scadenza: string } | null;
+    prossimo: { mese: string; scadenza: string; manca: number; inParte: boolean } | null;
   } | null;
-  // Dove si paga e a chi va il canone; la consegna (termine, compenso e come la vuole) solo per chi possiede. «lui»: è chi guarda, o la
+  // Dove si paga e a chi va il canone; la consegna (termine, compenso e come la vuole) solo per chi possiede; la regola manca se
+  // l'incarico è stato firmato prima che la chiedesse (sessione 6a, scelta K). «lui»: è chi guarda, o la
   // società per cui guarda.
   dove: DovePaga | null;
   aChi: { nome: string; lui: boolean } | null;
-  consegna: { termine: number; trattenuto: boolean; preferita: ConsegnaPreferita } | null;
+  consegna: { termine: number; trattenuto: boolean; regola: RegolaDelCompenso | null; preferita: ConsegnaPreferita } | null;
   // Ha già visto lo stato del canone questo mese (scelta K); per gli inquilini non si guarda.
   visto: boolean;
 };
@@ -252,9 +256,12 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, chi: string, og
 function prossimoMese(affitto: CasaLetta["locazioni"][number], inAnticipo: readonly MeseDellaCasa[], sue: Fonti, oggi: string) {
   let mese = meseDopo(oggi);
   while (inAnticipo.some((m) => m.mese === mese && m.manca === 0)) mese = meseDopo(mese);
-  const scadenza = inAnticipo.find((m) => m.mese === mese)?.scadenza ?? (affitto.giorno && scadenzaDelMese(mese, affitto.giorno));
-  if (!scadenza || (affitto.al !== null && scadenza > affitto.al) || !leggeIlMese(sue, mese, oggi)) return null;
-  return { mese, scadenza };
+  const aperto = inAnticipo.find((m) => m.mese === mese);
+  const { giorno = null, importo = null } = affitto.inVigore ?? {};
+  const scadenza = aperto?.scadenza ?? (giorno && scadenzaDelMese(mese, giorno));
+  const manca = aperto?.manca ?? importo;
+  if (!scadenza || manca === null || (affitto.al !== null && scadenza > affitto.al) || !leggeIlMese(sue, mese, oggi)) return null;
+  return { mese, scadenza, manca, inParte: (aperto?.pagamenti.length ?? 0) > 0 };
 }
 
 export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: string): LeCaseDelCliente {
@@ -300,7 +307,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
           aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: incarico.indicataId === chi } : null,
           consegna:
             puo("consegna") && incarico && incarico.termine !== null && incarico.trattenuto !== null
-              ? { termine: incarico.termine, trattenuto: incarico.trattenuto, preferita: casa.consegnaPreferita }
+              ? { termine: incarico.termine, trattenuto: incarico.trattenuto, regola: incarico.trattenuto ? regolaCompleta(incarico.regola) : null, preferita: casa.consegnaPreferita }
               : null,
           visto: ruolo === "proprietario" && casa.visti.includes(chi),
         };

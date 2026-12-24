@@ -1031,6 +1031,28 @@ Controlli di fine pezzo della sessione 5f ([docs/PIANO.md](docs/PIANO.md), «Reg
   - Due indirizzi in più nella prova delle sette persone (il foglio del mese e un identificativo scritto male), una prova in più in `tests/incasso.test.ts`.
   - Cambiati, perché è cambiato il testo, i confronti sulla frase della ricevuta e sulla riga della coda.
 
+## Esiti della sessione 6a (24/12/2026, scelte dell'agente)
+Scelte tecniche reversibili della cifra del compenso (pezzo 6; regole in PRODUCT.md §10.2 e §10.3, scelte J e K nel [ticket](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md)). Testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6a».
+- **Un punto solo per il conto** (`app/src/lavoro/compenso.ts`, senza database): la regola, il conto e la regola in parole. Lo usano il foglio che si firma, la scheda, «Al banco» e la casa di chi possiede; lo userà la consegna (6b).
+  - Centesimi interi, con numeri grandi (`bigint`) e un arrotondamento solo, mezzo centesimo per eccesso.
+  - Con gli acconti: il compenso su tutto ciò che è arrivato, meno quanto già trattenuto. Le parti fanno sempre il compenso del mese pagato in una volta (`ilConto`; prove con valori generati, fast-check). La cifra fissa si prende dal primo incasso; mai più di ciò che è arrivato, quindi il netto non è mai negativo.
+  - *Limite:* un incasso di carta con una data precedente può spostare quanto compenso tocca a ciascuna parte; il totale non cambia. Per questo la consegna salverà il suo conto e non lo rifarà (6b).
+  - L'IVA è una costante, **22%**: aliquota ordinaria, da confermare con ƎE insieme alla regola.
+- **Migrazione 0027**, solo aggiunte: `incarico.compenso_come`, `compenso_valore` (centesimi di punto o di euro) e `compenso_iva`, vuoti se il compenso non si trattiene.
+  - **Un incarico con il compenso trattenuto si firma solo con la regola.** *Cambio di comportamento:* prima bastava «Trattenuto dal canone».
+  - Un incarico già firmato resta completo com'era. Per questo `incarico_completo` ora guarda anche le firme (`STABLE`, non più `IMMUTABLE`).
+- **La regola su una casa già attiva** (scelta K, `aggiungiLaRegola` in `compenso.server.ts`): una **versione nuova** dell'incarico, uguale in tutto il resto. Entra solo quando il foglio torna firmato da tutti, in una transazione sola con le firme e i loro giorni; lo pretende anche il database (`versione_nuova_firmata_da_tutti`). *Motivo:* la versione più alta è quella in vigore ovunque, e un foglio a metà toglierebbe alla casa l'incarico che ha.
+  - **Vale dal giorno dell'ultima firma, per i canoni non ancora consegnati.** Una decorrenza diversa, la delega sul foglio aggiornato e gli altri cambi dell'incarico su una casa attiva restano al pezzo 17-bis.
+  - Due operatori insieme o un doppio invio: la regola entra una volta sola, il secondo legge che c'è già.
+  - Il foglio «Dove si paga» già dato all'inquilino resta valido se dove si paga e a chi va non cambiano.
+- **«Al banco» il conto è sul canone di quella casa** (dopo la revisione delle schermate): canone e spese arrivano con la stessa richiesta di «Da chiudere», dalla locazione che il database usa per attivare la casa. Se uno dei due manca, il conto è su un mese d'esempio.
+- **L'inquilino non riceve mai il compenso, nemmeno nei dati della pagina:** la regola esce dal guardiano (`case-del-cliente.server.ts`) solo dentro «consegna», la voce che §10.7 dà a chi possiede. Le prove `casa-dei-clienti` e `gennaio-e-pagato` la cercano in tutto ciò che la pagina riceve, cifre comprese.
+- **I PDF già salvati restano identici**, perché non si rifanno. La pagina web di una ricevuta già fatta usa invece la frase nuova sull'originale.
+- **Revisione di sicurezza** (`sentry-security-review`, tutte le modifiche): **nessuna vulnerabilità certa.** Controllati la casa di un'altra agenzia, le richieste da un altro sito, i limiti degli importi e dei campi, e chi riceve la regola.
+- **Revisione OCR** (modo delegato): 25 file rivedibili, tutti rivisti; gli altri sono prove e il modello della ricevuta, riletti a mano. **Nessun difetto critico o alto**; corretto un commento.
+- **Velocità** (dati grandi, React di produzione): 41 controlli su 41 in tre giri, **nessun limite alzato e nessuna richiesta aggiunta**.
+- **Cambi nei controlli:** nessuna prova tolta. Nuove `tests/compenso.test.ts`, `tests/regola-a-casa-attiva.test.ts` ed `e2e/pezzo-6-compenso.spec.ts`; una prova in più in `e2e/fine-del-pezzo-3.spec.ts`. Cambiati, perché sono cambiati i testi e serve la regola, i confronti nelle storie dei pezzi 3, 4 e 5.
+
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
 - Controlli del codice, aggiornamenti, migrazioni, lavori a orario, avvisi di guasto, piano carta e ambiente di prova: decisi il 1/11/2026 («Decisioni confermate», «Verifica operativa»).

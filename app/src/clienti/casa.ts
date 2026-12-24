@@ -2,6 +2,7 @@ import type { CasaDelCliente, LeCaseDelCliente, MeseDellaCasa, PagamentoDelMese,
 import { affittoFinito, alGiorno, articolato, dalGiorno, delGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { fraseDellaCorrezione } from "../lavoro/correzione.ts";
+import { ilConto, regolaInParole } from "../lavoro/compenso.ts";
 import { euro } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { inElenco, passaDaEE } from "../lavoro/incarico.ts";
@@ -33,11 +34,12 @@ export type CasaInPagina = {
   giaPagato: string | null;
   // «ricevuta»: che cosa si riceve pagando in agenzia.
   dove: { testo: string; orari: string | null; inAgenzia: boolean; ricevuta: string | null } | null;
-  consegna: string | null;
+  // Quanto riceve chi possiede e chi si muove, con il conto sotto: prima del pagamento «consegna», dopo «soldi».
+  consegna: Soldi | null;
   // Dopo un pagamento (sessione 5d): ogni pagamento con la sua ricevuta (il testo manca se lo dice già il titolo), dove sono
   // i soldi per chi possiede, i mesi pagati in anticipo e, per chi paga, il prossimo.
   pagamenti: PagamentoInPagina[];
-  soldi: string[];
+  soldi: Soldi[];
   inAnticipo: (PagamentoInPagina & { testo: string })[];
   prossimo: string | null;
   chiFaCosa: { nome: string; righe: string[] }[];
@@ -129,13 +131,15 @@ const conIlMese = (giorno: string) => `${conIlNome(giorno)} ${nomeDelMese.format
 const haPagato = (p: PagamentoDelMese, quanto = "") => `${p.chi} ha pagato ${quanto}${ilGiornoDelMese(p.giorno)}, in agenzia`;
 const laRicevuta = (p: PagamentoDelMese) => (p.ricevutaId ? { href: `/ricevute/${p.ricevutaId}`, nome: numeroDellaRicevuta(p) } : null);
 
-// Per chi abita la casa: quando, come e il numero, se non è già nel titolo. Chi ha pagato si dice solo a chi non è stato.
-function ricevutoDa(p: PagamentoDelMese, comincia: string, nelTitolo = false): string {
+// Per chi abita la casa: come, dove, quando e il numero, se non è già nel titolo (parole scelte dall'utente il 24/12/2026).
+// Chi ha pagato si dice solo a chi non è stato. «parte»: di un acconto, quanto («500,00 €», «300,00 € di aprile»).
+function pagatoCosi(p: PagamentoDelMese, { parte = "", nelTitolo = false, inAnticipo = false } = {}): string {
   const numero = nelTitolo && p.carta ? "" : `Ricevuta ${numeroDellaRicevuta(p)}.`;
   const ricevuta = p.ricevutaId
     ? [numero, p.carta && ORIGINALE_DI_CARTA].filter(Boolean).join(" ")
     : "La ricevuta comprende un mese prima del tuo arrivo: ce l'ha chi ha pagato.";
-  return `${p.lui ? "" : conIlPunto(`Ha pagato ${p.chi}`) + " "}${comincia} da ƎE in agenzia ${conIlMese(p.giorno)}, in contanti. ${ricevuta}`;
+  const chi = p.lui ? (parte ? `${parte} pagati` : "Pagato") : parte ? `${p.chi} ha pagato ${parte}` : `Ha pagato ${p.chi}`;
+  return `${chi}${inAnticipo ? " in anticipo," : ""} in contanti, in agenzia, ${conIlMese(p.giorno)}. ${ricevuta}`;
 }
 
 function pagamentiDi(casa: CasaDelCliente, stato: Stato): PagamentoInPagina[] {
@@ -144,7 +148,7 @@ function pagamentiDi(casa: CasaDelCliente, stato: Stato): PagamentoInPagina[] {
   return pagamenti.map((p) => ({
     testo:
       casa.ruolo === "inquilino"
-        ? ricevutoDa(p, intero ? "Ricevuto" : `${euro(p.importo)} ricevuti`, intero)
+        ? pagatoCosi(p, intero ? { nelTitolo: true } : { parte: euro(p.importo) })
         : intero
           ? null
           : `${haPagato(p, `${euro(p.importo)} `)}.`,
@@ -152,20 +156,65 @@ function pagamentiDi(casa: CasaDelCliente, stato: Stato): PagamentoInPagina[] {
   }));
 }
 
-// Dove sono i soldi di un pagamento, per chi possiede (PRODUCT.md §10.3): il canone è pagato, e questo è distinto. A chi
-// abita la casa il guardiano non dà la consegna, e qui non c'è niente da dire. Con ƎE si ritirano in agenzia, anche se al
-// banco non l'hanno segnato (scelta dell'utente, 23/12/2026; per un'altra agenzia il testo è un altro, PRODUCT.md §12). La
-// cifra del compenso e «Ricevuto» arrivano con il pezzo 6.
-function soldiDi(casa: CasaDelCliente, p: PagamentoDelMese): string | null {
+// Che cosa resta di ogni incasso del mese a chi possiede, in ordine, e il conto da leggere sotto: lo fa src/lavoro/compenso.ts.
+// «resta» manca se l'incasso va tutto al compenso. Senza la regola, in un incarico firmato prima che la chiedesse, si legge
+// «meno il compenso di ƎE» senza una cifra (scelta K).
+type Resto = { resta: string | null; conto: string | null };
+function cheCosaResta({ trattenuto, regola }: NonNullable<CasaDelCliente["consegna"]>, mese: MeseDellaCasa, incassi: readonly number[]): Resto[] {
+  if (!trattenuto) return incassi.map((i) => ({ resta: euro(i), conto: "Il compenso di ƎE non si trattiene dal canone." }));
+  if (!regola) return incassi.map((i) => ({ resta: `${euro(i)}, meno il compenso di ƎE,`, conto: null }));
+  let prima = 0;
+  return ilConto(regola, mese, incassi).map(({ incassato, compenso, netto }) => {
+    // Una cifra fissa si prende una volta sola, dal primo incasso, e se non basta il resto dal seguente (scelta J).
+    const cominciato = regola.come === "fisso" && prima > 0;
+    prima += compenso;
+    if (netto === 0) return { resta: null, conto: null };
+    const conto =
+      cominciato && compenso === 0
+        ? "Il compenso di ƎE per questo mese è già stato trattenuto."
+        : `${euro(incassato)} meno il ${cominciato ? "resto del " : ""}compenso di ƎE, ${euro(compenso)}.`;
+    return { resta: euro(netto), conto };
+  });
+}
+
+// Quanto riceve chi possiede e chi si muove, in una frase sola con il conto sotto (testi scelti dall'utente il 24/12/2026;
+// DESIGN.md, «Schermate del proprietario»). Con ƎE si ritirano in agenzia, anche se al banco non l'hanno segnato (scelta
+// dell'utente, 23/12/2026; per un'altra agenzia il testo è un altro, PRODUCT.md §12). «tu»: chi guarda è la persona a cui
+// vanno i soldi; chi rappresenta una società li ritira per lei. A chi abita la casa il guardiano non dà la consegna.
+// Il conto manca quando la cifra della frase non è quella che riceve: senza la regola, o se va tutta al compenso.
+export type Soldi = { frase: string; conto: string | null };
+function aChiVanno(casa: CasaDelCliente) {
   if (!casa.consegna || !casa.aChi) return null;
-  const { termine, trattenuto, preferita } = casa.consegna;
   const { lui, nome } = casa.aChi;
-  const quanto = `${euro(p.importo)}${trattenuto ? ", meno il compenso di ƎE" : " interi"}`;
-  if (preferita === "bonifico") {
-    const arriva = lui && casa.perLa === null ? "ti arriverà" : `arriverà a ${nome}`;
-    return `${quanto}: ${arriva} con bonifico entro ${ilGiornoDelMese(giorniDopo(p.giorno, termine))}.`;
-  }
-  return `${quanto}: da ritirare in agenzia ${articolato("dal", nudo(p.giorno))}.${lui ? "" : ` ${conIlPunto(`Li ritira ${nome}`)}`}`;
+  const tu = lui && casa.perLa === null;
+  return {
+    consegna: casa.consegna,
+    lui,
+    nome,
+    perLa: lui && !tu ? ` per ${nome}` : "",
+    manda: (resta: string) => `ƎE ${tu ? "ti " : ""}manda ${resta} con bonifico${tu ? "" : ` a ${nome}`}`,
+  };
+}
+const TUTTO_AL_COMPENSO = "vanno tutti al compenso di ƎE: da consegnare non resta niente.";
+
+// Dopo il pagamento: il canone è pagato, e dove sono i soldi è un'altra cosa (PRODUCT.md §10.3). Un incasso per riga; che
+// cosa può fare chi li riceve si dice una volta, in fondo. «Ricevuto» arriva con la sessione 6e.
+function soldiDi(casa: CasaDelCliente, mese: MeseDellaCasa, conChePuoFare = true): Soldi[] {
+  const chi = aChiVanno(casa);
+  if (!chi) return [];
+  const resti = cheCosaResta(chi.consegna, mese, mese.pagamenti.map((p) => p.importo));
+  return mese.pagamenti.map((p, n) => {
+    const { resta, conto } = resti[n] ?? { resta: null, conto: null };
+    if (resta === null) return { frase: `${euro(p.importo)} ${TUTTO_AL_COMPENSO}`, conto };
+    const ultimo = conChePuoFare && chi.lui && n === mese.pagamenti.length - 1;
+    if (chi.consegna.preferita === "bonifico") {
+      const entro = ilGiornoDelMese(giorniDopo(p.giorno, chi.consegna.termine));
+      return { frase: `${chi.manda(resta)} entro ${entro}.${ultimo ? " Non devi fare nulla." : ""}`, conto };
+    }
+    const aspettano = chi.lui ? `${chi.perLa} ti aspettano` : ` aspettano ${chi.nome}`;
+    const dal = articolato("dal", nudo(p.giorno));
+    return { frase: `${resta}${aspettano} in agenzia ${dal}.${ultimo ? " Passa quando vuoi, negli orari di apertura." : ""}`, conto };
+  });
 }
 const giorniDopo = (giorno: string, giorni: number) => new Date(aMezzogiorno(giorno).getTime() + giorni * 86_400_000).toISOString().slice(0, 10);
 
@@ -174,17 +223,20 @@ function inAnticipoDi(casa: CasaDelCliente): CasaInPagina["inAnticipo"] {
   const sopra = new Set(casa.affitto?.mese?.pagamenti.map((p) => p.ricevutaId));
   return (casa.affitto?.inAnticipo ?? []).flatMap((m) => {
     const intero = m.manca === 0 && m.pagamenti.length === 1;
-    return m.pagamenti.map((p) => {
+    const soldi = soldiDi(casa, m, false);
+    return m.pagamenti.map((p, n) => {
       const stessa = p.ricevutaId !== null && sopra.has(p.ricevutaId);
       const nome = nomeDelMese.format(aMezzogiorno(m.mese));
       let testo: string;
       if (casa.ruolo === "inquilino") {
-        const quale = intero ? `${maiuscola(nome)} è già pagato, in anticipo` : `${euro(p.importo)} di ${nome}, in anticipo`;
-        testo = stessa ? `${quale}, con la stessa ricevuta.` : ricevutoDa(p, intero ? `${quale}. Ricevuto` : `${quale}, ricevuti`);
+        const giaPagato = `${maiuscola(nome)} è già pagato, in anticipo`;
+        const parte = `${euro(p.importo)} di ${nome}`;
+        if (stessa) testo = `${intero ? giaPagato : `${parte}, in anticipo`}, con la stessa ricevuta.`;
+        else testo = intero ? `${giaPagato}. ${pagatoCosi(p)}` : pagatoCosi(p, { parte, inAnticipo: true });
       } else {
         const quando = stessa ? ", in anticipo, con la stessa ricevuta" : ` ${ilGiornoDelMese(p.giorno)}, in anticipo`;
-        const soldi = soldiDi(casa, p);
-        testo = `${maiuscola(nome)}: ${p.chi} ha già pagato${intero ? "" : ` ${euro(p.importo)}`}${quando}.${soldi ? ` ${soldi}` : ""}`;
+        const suoi = soldi[n] ? ` ${soldi[n].frase}${soldi[n].conto ? ` ${soldi[n].conto}` : ""}` : "";
+        testo = `${maiuscola(nome)}: ${p.chi} ha già pagato${intero ? "" : ` ${euro(p.importo)}`}${quando}.${suoi}`;
       }
       return { testo, ricevuta: stessa ? null : laRicevuta(p) };
     });
@@ -194,8 +246,7 @@ function inAnticipoDi(casa: CasaDelCliente): CasaInPagina["inAnticipo"] {
 function prossimoDi(casa: CasaDelCliente): string | null {
   const prossimo = casa.affitto?.prossimo;
   if (!prossimo) return null;
-  const cominciato = casa.affitto?.inAnticipo.find((m) => m.mese === prossimo.mese);
-  return `${meseDi(prossimo.mese)}, entro ${conArticolo(prossimo.scadenza)}${cominciato ? `: mancano ${euro(cominciato.manca)}` : ""}`;
+  return `${meseDi(prossimo.mese)}: ${prossimo.inParte ? "mancano " : ""}${euro(prossimo.manca)}, entro ${conArticolo(prossimo.scadenza)}`;
 }
 
 // La piccola scritta sopra il titolo: quando un canone del mese ancora non c'entra, niente.
@@ -218,11 +269,13 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
   if (stato === "pagato") return null;
   const arrivati =
     mese && stato === "in-parte" ? `Sono arrivati ${euro(mese.canone + mese.oneri - mese.manca)}, mancano ${euro(mese.manca)}: ` : "";
-  if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}. ${NIENTE_DA_FARE}`;
+  // Con una parte già arrivata c'è forse qualcosa da ritirare: chi si muove lo dicono i soldi, come nel mese pagato.
+  const loDiconoISoldi = arrivati !== "" && mese !== undefined && mese !== null && soldiDi(casa, mese).length > 0;
+  if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}.${loDiconoISoldi ? "" : ` ${NIENTE_DA_FARE}`}`;
   if (!arrivati && stato !== "non-pagato") return NIENTE_DA_FARE;
   const entro = `${arrivati ? `${arrivati}erano` : "Era"} da pagare entro ${conArticolo(scadenza)}.`;
   const persone = (casa.affitto?.inquilini.length ?? 0) > 1 ? ["agli inquilini", "gli inquilini"] : ["all'inquilino", "l'inquilino"];
-  return `${entro} Connetto non manda solleciti ${persone[0] ?? ""}: se serve, è ƎE a sentire ${persone[1] ?? ""}. Non devi fare nulla.`;
+  return `${entro} Connetto non manda solleciti ${persone[0] ?? ""}: se serve, è ƎE a sentire ${persone[1] ?? ""}.${loDiconoISoldi ? "" : " Non devi fare nulla."}`;
 }
 
 // «Dove pagare» per l'inquilino (scelta D): dall'incarico firmato. I dati del conto non sono in Connetto fino al pezzo 7.
@@ -248,17 +301,21 @@ const giaPagatoDi = (inAgenzia: boolean) =>
     ? "Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te."
     : "Se hai fatto il bonifico e qui non risulta, chiama ƎE: controllano con te.";
 
-// La consegna a inizio mese: quanto paga chi abita la casa, spese comprese (scelta dell'utente, 22/12/2026), e il compenso
-// senza importo (scelta C). Con il bonifico al proprietario non c'è consegna.
-function consegnaDi(casa: CasaDelCliente, totale: string): string | null {
-  if (!casa.affitto?.mese || !casa.consegna || !casa.aChi) return null;
-  const { lui, nome } = casa.aChi;
-  if (casa.consegna.trattenuto) {
-    if (!lui) return conIlPunto(`Dopo il pagamento ${totale}, meno il compenso di ƎE, si consegnano a ${nome}`);
-    return `Dopo il pagamento ${casa.perLa ? `a ${nome}` : "ti"} arrivano ${totale}, meno il compenso di ƎE.`;
-  }
-  if (!lui) return conIlPunto(`Dopo il pagamento ${totale} interi si consegnano a ${nome}`);
-  return `Dopo il pagamento ${casa.perLa ? `a ${nome}` : "ti"} arrivano ${totale} interi.`;
+// La consegna prima del pagamento: quanto riceverà chi possiede, spese comprese, e chi si muove (testi del 24/12/2026). Con il
+// bonifico al proprietario non c'è consegna.
+const inGiorni = (n: number) => `${String(n)} ${n === 1 ? "giorno" : "giorni"}`;
+function consegnaDi(casa: CasaDelCliente): Soldi | null {
+  const chi = aChiVanno(casa);
+  const mese = casa.affitto?.mese;
+  if (!chi || !mese) return null;
+  const inquilini = casa.affitto?.inquilini ?? [];
+  const quando = `Quando ${inElenco(inquilini) || "chi abita la casa"} ${inquilini.length > 1 ? "hanno" : "ha"} pagato, `;
+  const totale = mese.canone + mese.oneri;
+  const { resta = null, conto = null } = cheCosaResta(chi.consegna, mese, [totale])[0] ?? {};
+  if (resta === null) return { frase: `${quando}${euro(totale)} ${TUTTO_AL_COMPENSO}`, conto };
+  if (chi.consegna.preferita === "bonifico") return { frase: `${quando}${chi.manda(resta)}, entro ${inGiorni(chi.consegna.termine)}.`, conto };
+  const inAgenzia = chi.lui ? `${conIlPunto(`ritiri ${resta} in agenzia${chi.perLa}`)} Ti avvisiamo noi.` : `${chi.nome} ritira ${resta} in agenzia.`;
+  return { frase: `${quando}${inAgenzia}`, conto };
 }
 
 // «Chi fa cosa in questa casa» (scelta G): solo nomi, senza il genere di nessuno. Il termine e il compenso solo a chi
@@ -266,7 +323,9 @@ function consegnaDi(casa: CasaDelCliente, totale: string): string | null {
 function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
   const { proprietari, affitto, aChi, consegna } = casa;
   const diretto = casa.dove !== null && !passaDaEE({ dovePaga: casa.dove });
-  const giorni = consegna ? `, entro ${String(consegna.termine)} ${consegna.termine === 1 ? "giorno" : "giorni"} dall'incasso` : "";
+  // Chi ritira in agenzia passa quando vuole: il termine, accanto, faceva pensare che dopo i soldi non ci fossero più.
+  const giorni = consegna?.preferita === "bonifico" ? `, entro ${inGiorni(consegna.termine)} dall'incasso` : "";
+  const compenso = consegna?.trattenuto ? `Si trattiene dal canone${consegna.regola ? `: ${regolaInParole(consegna.regola)}` : ""}` : "Non si trattiene dal canone";
   return [
     { nome: "Proprietà", righe: proprietari },
     { nome: "In affitto", righe: affitto?.inquilini ?? [] },
@@ -278,7 +337,7 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
           { nome: "Chi conferma a ƎE di averlo ricevuto", righe: [aChi.nome] },
         ]
       : []),
-    ...(consegna ? [{ nome: "Compenso di ƎE", righe: [consegna.trattenuto ? "Si trattiene dal canone" : "Non si trattiene dal canone"] }] : []),
+    ...(consegna ? [{ nome: "Compenso di ƎE", righe: [compenso] }] : []),
   ].filter((f) => f.righe.length > 0);
 }
 
@@ -316,9 +375,9 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     nota: mese && inquilino && !pagato && (casa.affitto?.inquilini.length ?? 0) > 1 ? "È l'importo per tutta la casa, non a testa." : null,
     giaPagato: inquilino && mese && (stato === "non-pagato" || stato === "in-parte") && oggi > mese.scadenza ? giaPagatoDi(dove?.inAgenzia ?? true) : null,
     dove,
-    consegna: arrivato ? null : consegnaDi(casa, totale),
+    consegna: arrivato ? null : consegnaDi(casa),
     pagamenti: pagamentiDi(casa, stato),
-    soldi: (mese?.pagamenti ?? []).flatMap((p) => soldiDi(casa, p) ?? []),
+    soldi: mese ? soldiDi(casa, mese) : [],
     inAnticipo: inAnticipoDi(casa),
     prossimo: inquilino && pagato ? prossimoDi(casa) : null,
     chiFaCosa: chiFaCosa(casa),

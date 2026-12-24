@@ -185,6 +185,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       casa: `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}`,
       attiva: c.attiva,
       datiMancanti: c.datiMancanti,
+      mese: c.mese,
       perLaSocieta: c.perLaSocieta
         ? {
             societaId: c.perLaSocieta.societaId,
@@ -447,6 +448,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         termine: campo("termine"),
         parziali: campo("parziali"),
         compenso: campo("compenso"),
+        come: campo("come"),
+        valore: campo("valore").slice(0, 30),
+        iva: campo("iva"),
         dove: campo("dove"),
         indicata: campo("indicata"),
         numero: campo("numero"),

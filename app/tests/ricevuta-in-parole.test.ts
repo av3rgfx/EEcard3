@@ -83,7 +83,7 @@ describe("la ricevuta di Luca (storia 1, passi 2 e 3)", () => {
       numero: "n.\u00a01/2027",
       data: "12 gennaio 2027",
       chiPaga: "Luca Benassi, inquilino",
-      inNomeDi: null,
+      ricevutoPer: "Ricevuto da ƎE per conto di",
       perContoDi: ["Marta Ferri, proprietaria", "Paolo Gentile, proprietario"],
       casa: "Via dei Tigli 14, int. 3, Bologna",
       mezzo: "Contanti, in agenzia",
@@ -106,7 +106,7 @@ describe("la ricevuta di Luca (storia 1, passi 2 e 3)", () => {
     expect(inParole(LUCA, "pdf")).toMatchObject({
       uso: "pdf",
       registrato: "Pagamento registrato da Sara Bianchi per ƎE il 12 gennaio 2027.",
-      originale: "L'originale è il foglio firmato, con la marca da bollo, che ti dà l'agenzia.",
+      originale: "L'originale è il foglio firmato, con la marca da bollo, che l'agenzia dà a chi paga.",
     });
   });
   test("con il CAP, prima del comune", () => {
@@ -139,7 +139,7 @@ describe("la marca da bollo, solo sopra 77,47 €", () => {
   test("sotto, niente riquadro e la frase del PDF non la nomina", () => {
     const piccola = { ...LUCA, mesi: [{ mese: "2027-01-01", canone: 7000, oneri: 747, giaPagato: 0, pagato: 7747 }] };
     expect(inParole(piccola, "foglio").bollo).toBe(false);
-    expect(inParole(piccola, "pdf").originale).toBe("L'originale è il foglio firmato che ti dà l'agenzia.");
+    expect(inParole(piccola, "pdf").originale).toBe("L'originale è il foglio firmato che l'agenzia dà a chi paga.");
     expect(inParole(LUCA, "foglio").bollo).toBe(true);
   });
   test("conta quanto si paga ora, non quanto è dovuto", () => {
@@ -201,14 +201,14 @@ describe("la casa di una società (proposta 5)", () => {
   const glicini: DatiDellaRicevuta = { ...LUCA, proprietari: [{ chi: "Glicini Immobiliare S.r.l.", forma: null, societa: true }] };
   test("«in nome e per conto di», e la riga che non è una fattura", () => {
     expect(inParole(glicini, "foglio")).toMatchObject({
-      inNomeDi: "Ricevuto da ƎE in nome e per conto di",
+      ricevutoPer: "Ricevuto da ƎE in nome e per conto di",
       perContoDi: ["Glicini Immobiliare S.r.l., proprietaria"],
       nonEFattura: true,
     });
   });
   test("una società che paga l'affitto non cambia di chi è la casa", () => {
     const inquilina = inParole({ ...LUCA, chiPaga: { chi: "Officine Reno S.r.l.", forma: null, societa: true } }, "foglio");
-    expect(inquilina).toMatchObject({ chiPaga: "Officine Reno S.r.l., inquilina", inNomeDi: null, nonEFattura: false });
+    expect(inquilina).toMatchObject({ chiPaga: "Officine Reno S.r.l., inquilina", ricevutoPer: "Ricevuto da ƎE per conto di", nonEFattura: false });
   });
 });
 

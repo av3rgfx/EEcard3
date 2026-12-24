@@ -34,11 +34,16 @@ const vincoloDi = (e: unknown): string | undefined => {
 type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 // La consegna all'inquilino di «Dove si paga» della versione in vigore dell'incarico della casa: le sue righe (una o
-// nessuna), da unire con «left join lateral», così la richiesta la cerca una volta sola.
+// nessuna), da unire con «left join lateral», così la richiesta la cerca una volta sola. Vale anche quella di una versione
+// di prima, se dice le stesse cose a chi abita: una regola del compenso aggiunta (sessione 6a) non lo riguarda.
 const consegnaInSql = (inquilino: SQL, casa: SQL) => sql`(
   select dp.giorno from dove_si_paga dp
   where dp.inquilino_id = ${inquilino}
-    and dp.incarico_id = (select i.id from incarico i where i.casa_id = ${casa} order by i.versione desc limit 1))`;
+    and dp.incarico_id in (
+      select i.id from incarico i join lateral (select * from incarico v where v.casa_id = ${casa} order by v.versione desc limit 1) ora on true
+      where i.casa_id = ${casa} and i.dove_paga = ora.dove_paga
+        and (i.indicata_persona_id, i.indicata_societa_id) is not distinct from (ora.indicata_persona_id, ora.indicata_societa_id))
+  order by dp.giorno desc limit 1)`;
 
 // --- La carta «Da chiudere» dell'inquilino nella pagina della persona: le case di cui è inquilino oggi o dai giorni
 // dopo, finché «Dove si paga» della versione in vigore non è consegnato, e il giorno della consegna fino a sera (come
@@ -181,6 +186,7 @@ export async function consegnaDoveSiPaga(
       if (!riga) return { esito: "non-trovata" } as const;
       if (!riga.inquilinoId || !riga.locazioneId) return { esito: "non-inquilino" } as const;
       if (cosaMancaAllIncarico(riga.stato) !== null || !riga.incarico) return { esito: "incarico-non-firmato" } as const;
+      if (riga.consegnatoIl !== null) return { esito: "gia-consegnato" } as const;
       const scritta = await tx.execute(sql`
         with nuova as (
           insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, giorno, da_lavoro_id)

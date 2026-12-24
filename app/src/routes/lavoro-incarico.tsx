@@ -37,7 +37,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     .getAll("delega")
     .slice(0, DELEGHE_MASSIME)
     .map((personaId) => ({ personaId, del: q.get(`delega_del_${personaId}`) ?? "" }));
-  const foglio = await foglioDellIncarico(accesso.db, chi, params.casa, { da: q.get("da") ?? undefined, deleghe });
+  // Il foglio aggiornato di una casa attiva, con la regola del compenso scritta nella sua scheda (sessione 6a, scelta K).
+  const scritto = (nome: string) => (q.get(nome) ?? "").slice(0, 40);
+  const regola = q.has("come") ? { come: scritto("come"), valore: scritto("valore"), iva: scritto("iva") } : undefined;
+  const foglio = await foglioDellIncarico(accesso.db, chi, params.casa, { da: q.get("da") ?? undefined, deleghe, regola });
   if (foglio.esito === "non-trovata") nonTrovata();
   if (foglio.esito === "dati-mancanti")
     return data({ esito: "dati-mancanti" as const, casaId: params.casa, perche: percheSpento(foglio.mancano) ?? "" }, { headers: NIENTE_CACHE });
@@ -48,12 +51,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       agenzia: foglio.agenzia,
       casa: foglio.indirizzo,
       versione: foglio.versione,
+      alPostoDi: foglio.alPostoDi,
       // Il giorno dei dati, a Roma («21/01/2027»).
       datiDel: stato.salvatoIl
         ? new Date(stato.salvatoIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" })
         : "",
       parti: stato.firmatari.map((f) => ({ chiave: f.tipo === "persona" ? f.personaId : f.societaId, testo: parteInParole(f) })),
-      dati: datiInParole(stato.dati, stato.firmatari),
+      dati: datiInParole(stato.dati, stato.firmatari, { sulFoglio: true }),
       righe: foglio.righe.map((r) => ({ nome: r.nome, firmata: r.firmata ? giorno(r.firmata) : null })),
     },
     { headers: NIENTE_CACHE },
@@ -99,6 +103,12 @@ export default function FoglioDellIncarico() {
       <section className="flex flex-col gap-1">
         <h1 className="text-titolo wrap-anywhere">Incarico di gestione</h1>
         <p className="text-base wrap-anywhere">{pagina.casa}</p>
+        {pagina.alPostoDi !== null && (
+          <p className="text-base">
+            Quando l&apos;hanno firmato tutti, sostituisce la versione {pagina.alPostoDi}. Cambia solo il compenso di ƎE: come si calcola e da
+            quando vale.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="parti" className="flex flex-col gap-2">

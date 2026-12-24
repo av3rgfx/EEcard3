@@ -70,6 +70,9 @@ afterAll(async () => {
 
 // Martedì 12 gennaio 2027, alle 10:42: Luca paga in agenzia 1.275,00 €.
 describe("gennaio pagato, in Via dei Tigli 14", () => {
+  const CONTO = "1.275,00 € meno il compenso di ƎE, 63,75 €.";
+  const IN_AGENZIA = { frase: "1.211,25 € ti aspettano in agenzia dal 12 gennaio. Passa quando vuoi, negli orari di apertura.", conto: CONTO };
+  const PER_MARTA = { frase: "1.211,25 € aspettano Marta Ferri in agenzia dal 12 gennaio.", conto: CONTO };
   let ricevuta: string;
 
   test("prima di pagare: in agenzia danno subito la ricevuta firmata, e si trova anche qui", async () => {
@@ -77,7 +80,18 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
     const luca = (await apre(LUCA)).dati.casa;
     expect(luca).toMatchObject({ titolo: "Gennaio: era da pagare entro il 5", totale: "1.275,00 €", pagamenti: [], prossimo: null });
     expect(luca?.dove?.ricevuta).toBe("In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.");
-    expect((await apre(MARTA)).dati.casa).toMatchObject({ titolo: "Gennaio: non ancora pagato", pagamenti: [] });
+    // Marta legge quanto le resta, chi si muove e il conto (storia 1 del pezzo 6, passo 1).
+    expect((await apre(MARTA)).dati.casa).toMatchObject({
+      titolo: "Gennaio: non ancora pagato",
+      pagamenti: [],
+      consegna: { frase: "Quando Luca Benassi e Anna Galli hanno pagato, ritiri 1.211,25 € in agenzia. Ti avvisiamo noi.", conto: CONTO },
+      soldi: [],
+    });
+    expect((await apre(PAOLO)).dati.casa?.consegna).toEqual({ frase: "Quando Luca Benassi e Anna Galli hanno pagato, Marta Ferri ritira 1.211,25 € in agenzia.", conto: CONTO });
+    await preferisce(ID_TIGLI, "bonifico");
+    expect((await apre(MARTA)).dati.casa?.consegna).toEqual({ frase: "Quando Luca Benassi e Anna Galli hanno pagato, ƎE ti manda 1.211,25 € con bonifico, entro 10 giorni.", conto: CONTO });
+    expect((await apre(PAOLO)).dati.casa?.consegna).toEqual({ frase: "Quando Luca Benassi e Anna Galli hanno pagato, ƎE manda 1.211,25 € con bonifico a Marta Ferri, entro 10 giorni.", conto: CONTO });
+    await preferisce(ID_TIGLI, null);
   });
 
   test("Luca: «Gennaio è pagato», quando, come, il numero, la ricevuta e il prossimo pagamento, senza accenni al ritardo", async () => {
@@ -95,12 +109,12 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
       nota: null,
       pagamenti: [
         {
-          testo: "Ricevuto da ƎE in agenzia martedì 12 gennaio, in contanti. Ricevuta n.\u00a01/2027.",
+          testo: "Pagato in contanti, in agenzia, martedì 12 gennaio. Ricevuta n.\u00a01/2027.",
           ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a01/2027" },
         },
       ],
       soldi: [],
-      prossimo: "Febbraio, entro il 5",
+      prossimo: "Febbraio: 1.275,00 €, entro il 5",
       inAnticipo: [],
     });
     expect(testo).not.toMatch(/ritard|era da pagare|entro il 5 gennaio|compenso/i);
@@ -108,10 +122,10 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
 
   test("Anna vede lo stesso mese pagato, chi ha pagato e la stessa ricevuta", async () => {
     const { casa } = (await apre(ANNA)).dati;
-    expect(casa).toMatchObject({ titolo: "Gennaio è pagato", prossimo: "Febbraio, entro il 5" });
+    expect(casa).toMatchObject({ titolo: "Gennaio è pagato", prossimo: "Febbraio: 1.275,00 €, entro il 5" });
     expect(casa?.pagamenti).toEqual([
       {
-        testo: "Ha pagato Luca Benassi. Ricevuto da ƎE in agenzia martedì 12 gennaio, in contanti. Ricevuta n.\u00a01/2027.",
+        testo: "Ha pagato Luca Benassi in contanti, in agenzia, martedì 12 gennaio. Ricevuta n.\u00a01/2027.",
         ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a01/2027" },
       },
     ]);
@@ -127,28 +141,43 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
       consegna: null,
       importi: ["canone 1.180,00 €", "spese 95,00 €"],
       pagamenti: [{ testo: null, ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a01/2027" } }],
-      soldi: ["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio."],
+      soldi: [IN_AGENZIA],
       prossimo: null,
     });
     await preferisce(ID_TIGLI, "bonifico");
-    expect((await apre(MARTA)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: ti arriverà con bonifico entro il 22 gennaio."]);
+    expect((await apre(MARTA)).dati.casa?.soldi).toEqual([{ frase: "ƎE ti manda 1.211,25 € con bonifico entro il 22 gennaio. Non devi fare nulla.", conto: CONTO }]);
     expect((await apre(PAOLO)).dati.casa).toMatchObject({
       titolo: "Gennaio: Luca Benassi ha pagato il 12 gennaio, in agenzia",
-      soldi: ["1.275,00 €, meno il compenso di ƎE: arriverà a Marta Ferri con bonifico entro il 22 gennaio."],
+      soldi: [{ frase: "ƎE manda 1.211,25 € con bonifico a Marta Ferri entro il 22 gennaio.", conto: CONTO }],
     });
     await preferisce(ID_TIGLI, "agenzia");
-    expect((await apre(PAOLO)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio. Li ritira Marta Ferri."]);
+    expect((await apre(PAOLO)).dati.casa?.soldi).toEqual([PER_MARTA]);
   });
 
   test("se al banco non hanno segnato come vuole i soldi, con ƎE si ritirano in agenzia", async () => {
     await preferisce(ID_TIGLI, null);
-    expect((await apre(MARTA)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio."]);
-    expect((await apre(PAOLO)).dati.casa?.soldi).toEqual(["1.275,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 12 gennaio. Li ritira Marta Ferri."]);
+    expect((await apre(MARTA)).dati.casa?.soldi).toEqual([IN_AGENZIA]);
+    expect((await apre(PAOLO)).dati.casa?.soldi).toEqual([PER_MARTA]);
   });
 
-  test("chi abita la casa non legge né la preferenza né il compenso né il giorno della consegna", async () => {
+  test("il termine si legge solo se i soldi arrivano con bonifico; il compenso si legge com'è scritto nell'incarico", async () => {
+    const chiFaCosa = async () => (await apre(MARTA)).dati.casa?.chiFaCosa.slice(2);
+    const compenso = { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone: 5% di canone e spese, IVA compresa"] };
+    const conferma = { nome: "Chi conferma a ƎE di averlo ricevuto", righe: ["Marta Ferri"] };
+    expect(await chiFaCosa()).toEqual([{ nome: "ƎE consegna il canone a", righe: ["Marta Ferri"] }, conferma, compenso]);
     await preferisce(ID_TIGLI, "bonifico");
-    for (const email of [LUCA, ANNA]) expect((await apre(email)).testo).not.toMatch(/compenso|bonifico|ritirare|22 gennaio|consegna_?preferita/i);
+    expect(await chiFaCosa()).toEqual([{ nome: "ƎE consegna il canone a", righe: ["Marta Ferri, entro 10 giorni dall'incasso"] }, conferma, compenso]);
+    await preferisce(ID_TIGLI, null);
+  });
+
+  test("chi abita la casa non riceve né la preferenza né il compenso né il netto né il giorno della consegna", async () => {
+    await preferisce(ID_TIGLI, "bonifico");
+    for (const email of [LUCA, ANNA])
+      for (const indirizzo of ["/casa", `/casa/${ID_TIGLI}`, "/ricevute", `/ricevute/${ricevuta}`]) {
+        const { stato, testo } = await apre(email, indirizzo);
+        expect(stato).toBe(200);
+        expect(testo).not.toMatch(/compenso|bonifico|ritir|22 gennaio|consegna_?preferita|percentuale|63,75|1\.211,25|:6375\b|121125|"termine"/i);
+      }
     await preferisce(ID_TIGLI, null);
   });
 
@@ -184,7 +213,7 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
       testo: "Pagati da Luca Benassi in contanti, in agenzia, martedì 12 gennaio 2027. Li ha ricevuti ƎE.",
       righe: [{ nome: "Gennaio 2027", valore: "1.275,00 €" }],
       casa: "Via dei Tigli 14, int. 3, Bologna",
-      registrata: "Pagamento registrato da Sara Bianchi per ƎE il 12 gennaio 2027. L'originale è il foglio firmato, con la marca da bollo, che ti dà l'agenzia.",
+      registrata: "Pagamento registrato da Sara Bianchi per ƎE il 12 gennaio 2027. L'originale è il foglio firmato, con la marca da bollo, che l'agenzia dà a chi paga.",
       pdf: `/ricevute/${ricevuta}/ricevuta.pdf`,
       nomeDelFile: "Ricevuta-1-2027.pdf",
     });
@@ -232,7 +261,7 @@ describe("un acconto, per chi abita e per chi possiede", () => {
       dove: { inAgenzia: true },
       pagamenti: [
         {
-          testo: "500,00 € ricevuti da ƎE in agenzia mercoledì 3 febbraio, in contanti. Ricevuta n.\u00a02/2027.",
+          testo: "500,00 € pagati in contanti, in agenzia, mercoledì 3 febbraio. Ricevuta n.\u00a02/2027.",
           ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a02/2027" },
         },
       ],
@@ -240,11 +269,12 @@ describe("un acconto, per chi abita e per chi possiede", () => {
     });
     expect(await laCasa(MARTA, casaN(2))).toMatchObject({
       titolo: "Febbraio: pagato in parte",
-      calma: "Sono arrivati 500,00 €, mancano 410,00 €: da pagare entro il 5. Per ora non devi fare nulla.",
+      // Che cosa può fare lo dicono i soldi arrivati, qui sotto: «Per ora non devi fare nulla» li contraddiceva.
+      calma: "Sono arrivati 500,00 €, mancano 410,00 €: da pagare entro il 5.",
       importi: ["canone 850,00 €", "spese 60,00 €"],
       consegna: null,
       pagamenti: [{ testo: "Chiara Monti ha pagato 500,00 € il 3 febbraio, in agenzia.", ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a02/2027" } }],
-      soldi: ["500,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 3 febbraio."],
+      soldi: [{ frase: "475,00 € ti aspettano in agenzia dal 3 febbraio. Passa quando vuoi, negli orari di apertura.", conto: "500,00 € meno il compenso di ƎE, 25,00 €." }],
     });
   });
 
@@ -254,7 +284,7 @@ describe("un acconto, per chi abita e per chi possiede", () => {
     expect([chiara?.occhiello, chiara?.titolo, chiara?.calma]).toEqual(["Febbraio 2027", "Febbraio: mancano 410,00 €", "Erano da pagare entro il 5."]);
     expect(chiara?.giaPagato).toBe("Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te.");
     expect((await laCasa(MARTA, casaN(2)))?.calma).toBe(
-      "Sono arrivati 500,00 €, mancano 410,00 €: erano da pagare entro il 5. Connetto non manda solleciti all'inquilino: se serve, è ƎE a sentire l'inquilino. Non devi fare nulla.",
+      "Sono arrivati 500,00 €, mancano 410,00 €: erano da pagare entro il 5. Connetto non manda solleciti all'inquilino: se serve, è ƎE a sentire l'inquilino.",
     );
     // In «Le mie case» la riga breve.
     const stati = (await apre(MARTA)).dati.gruppi[0]?.case.map((c) => c.stato);
@@ -275,17 +305,17 @@ describe("un acconto, per chi abita e per chi possiede", () => {
     il("2027-02-09");
     await paga(personaN(2), casaN(2), [["2027-02-01", 41_000]], "410,00");
     const chiara = await laCasa(CHIARA, casaN(2));
-    expect([chiara?.titolo, chiara?.totale, chiara?.prossimo]).toEqual(["Febbraio è pagato", "910,00 €", "Marzo, entro il 5"]);
+    expect([chiara?.titolo, chiara?.totale, chiara?.prossimo]).toEqual(["Febbraio è pagato", "910,00 €", "Marzo: 910,00 €, entro il 5"]);
     expect(chiara?.pagamenti.map((p) => p.testo)).toEqual([
-      "500,00 € ricevuti da ƎE in agenzia mercoledì 3 febbraio, in contanti. Ricevuta n.\u00a02/2027.",
-      "410,00 € ricevuti da ƎE in agenzia martedì 9 febbraio, in contanti. Ricevuta n.\u00a03/2027.",
+      "500,00 € pagati in contanti, in agenzia, mercoledì 3 febbraio. Ricevuta n.\u00a02/2027.",
+      "410,00 € pagati in contanti, in agenzia, martedì 9 febbraio. Ricevuta n.\u00a03/2027.",
     ]);
     const marta = await laCasa(MARTA, casaN(2));
     expect(marta?.titolo).toBe("Febbraio è pagato");
     expect(marta?.pagamenti.map((p) => p.testo)).toEqual(["Chiara Monti ha pagato 500,00 € il 3 febbraio, in agenzia.", "Chiara Monti ha pagato 410,00 € il 9 febbraio, in agenzia."]);
     expect(marta?.soldi).toEqual([
-      "500,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 3 febbraio.",
-      "410,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 9 febbraio.",
+      { frase: "475,00 € ti aspettano in agenzia dal 3 febbraio.", conto: "500,00 € meno il compenso di ƎE, 25,00 €." },
+      { frase: "389,50 € ti aspettano in agenzia dal 9 febbraio. Passa quando vuoi, negli orari di apertura.", conto: "410,00 € meno il compenso di ƎE, 20,50 €." },
     ]);
     const { dati } = await apre(CHIARA, "/ricevute");
     expect([dati.mesi[0]?.stato, dati.ricevuta?.titolo, dati.altre.map((r) => r.titolo)]).toEqual(["pagato", "Ricevuta n.\u00a03/2027", ["Ricevuta n.\u00a02/2027"]]);
@@ -310,15 +340,15 @@ describe("un mese pagato in anticipo", () => {
     expect(chiara).toMatchObject({
       titolo: "Febbraio è pagato",
       totale: "910,00 €",
-      pagamenti: [{ testo: "Ricevuto da ƎE in agenzia giovedì 25 febbraio, in contanti. Ricevuta n.\u00a04/2027.", ricevuta: { href: `/ricevute/${ricevuta}` } }],
+      pagamenti: [{ testo: "Pagato in contanti, in agenzia, giovedì 25 febbraio. Ricevuta n.\u00a04/2027.", ricevuta: { href: `/ricevute/${ricevuta}` } }],
       inAnticipo: [{ testo: "Marzo è già pagato, in anticipo, con la stessa ricevuta.", ricevuta: null }],
-      prossimo: "Aprile, entro il 5",
+      prossimo: "Aprile: 910,00 €, entro il 5",
     });
     const marta = await laCasa(MARTA, casaN(3));
     expect(marta).toMatchObject({
       titolo: "Febbraio: Chiara Monti ha pagato il 25 febbraio, in agenzia",
-      soldi: ["910,00 €, meno il compenso di ƎE: ti arriverà con bonifico entro il 7 marzo."],
-      inAnticipo: [{ testo: "Marzo: Chiara Monti ha già pagato, in anticipo, con la stessa ricevuta. 910,00 €, meno il compenso di ƎE: ti arriverà con bonifico entro il 7 marzo.", ricevuta: null }],
+      soldi: [{ frase: "ƎE ti manda 864,50 € con bonifico entro il 7 marzo. Non devi fare nulla.", conto: "910,00 € meno il compenso di ƎE, 45,50 €." }],
+      inAnticipo: [{ testo: "Marzo: Chiara Monti ha già pagato, in anticipo, con la stessa ricevuta. ƎE ti manda 864,50 € con bonifico entro il 7 marzo. 910,00 € meno il compenso di ƎE, 45,50 €.", ricevuta: null }],
     });
   });
 
@@ -338,9 +368,9 @@ describe("un mese pagato in anticipo", () => {
     await notte("2027-03-01");
     expect(await laCasa(CHIARA, casaN(3))).toMatchObject({
       titolo: "Marzo è pagato",
-      pagamenti: [{ testo: "Ricevuto da ƎE in agenzia giovedì 25 febbraio, in contanti. Ricevuta n.\u00a04/2027." }],
+      pagamenti: [{ testo: "Pagato in contanti, in agenzia, giovedì 25 febbraio. Ricevuta n.\u00a04/2027." }],
       inAnticipo: [],
-      prossimo: "Aprile, entro il 5",
+      prossimo: "Aprile: 910,00 €, entro il 5",
     });
     expect((await laCasa(MARTA, casaN(3)))?.titolo).toBe("Marzo: Chiara Monti ha pagato il 25 febbraio, in agenzia");
   });
@@ -350,8 +380,8 @@ describe("un mese pagato in anticipo", () => {
     await prova.pool.query("begin; set local session_replication_role = replica; update incarico set parziali = true where casa_id = '" + casaN(3) + "'; commit");
     await paga(personaN(3), casaN(3), [["2027-04-01", 91_000]], "300,00");
     const chiara = await laCasa(CHIARA, casaN(3));
-    expect(chiara?.prossimo).toBe("Aprile, entro il 5: mancano 610,00 €");
-    expect(chiara?.inAnticipo.map((a) => a.testo)).toEqual(["300,00 € di aprile, in anticipo, ricevuti da ƎE in agenzia mercoledì 10 marzo, in contanti. Ricevuta n.\u00a05/2027."]);
+    expect(chiara?.prossimo).toBe("Aprile: mancano 610,00 €, entro il 5");
+    expect(chiara?.inAnticipo.map((a) => a.testo)).toEqual(["300,00 € di aprile pagati in anticipo, in contanti, in agenzia, mercoledì 10 marzo. Ricevuta n.\u00a05/2027."]);
   });
 
   test("se l'affitto finisce prima, non c'è un prossimo pagamento", async () => {
@@ -368,7 +398,7 @@ describe("un mese pagato in anticipo", () => {
     const { dati, testo } = await apre("bruno.sala@esempio.it");
     expect(dati.casa).toMatchObject({
       titolo: "Marzo è pagato",
-      pagamenti: [{ testo: "Ha pagato Chiara Monti. Ricevuto da ƎE in agenzia giovedì 25 febbraio, in contanti. La ricevuta comprende un mese prima del tuo arrivo: ce l'ha chi ha pagato.", ricevuta: null }],
+      pagamenti: [{ testo: "Ha pagato Chiara Monti in contanti, in agenzia, giovedì 25 febbraio. La ricevuta comprende un mese prima del tuo arrivo: ce l'ha chi ha pagato.", ricevuta: null }],
     });
     expect(testo).not.toContain(ricevuta);
     expect((await apre("bruno.sala@esempio.it", `/ricevute/${ricevuta}`)).stato).toBe(404);
@@ -392,13 +422,13 @@ describe("la casa di una società", () => {
     expect(await laCasa(MARTA, casaN(4))).toMatchObject({
       perLa: "Glicini Immobiliare S.r.l.",
       titolo: "Aprile: Studio Verdi S.a.s. ha pagato il 6 aprile, in agenzia",
-      soldi: ["910,00 €, meno il compenso di ƎE: da ritirare in agenzia dal 6 aprile."],
+      soldi: [{ frase: "864,50 € per Glicini Immobiliare S.r.l. ti aspettano in agenzia dal 6 aprile. Passa quando vuoi, negli orari di apertura.", conto: "910,00 € meno il compenso di ƎE, 45,50 €." }],
     });
     await preferisce(casaN(4), "bonifico");
-    expect((await laCasa(MARTA, casaN(4)))?.soldi).toEqual(["910,00 €, meno il compenso di ƎE: arriverà a Glicini Immobiliare S.r.l. con bonifico entro il 16 aprile."]);
+    expect((await laCasa(MARTA, casaN(4)))?.soldi).toMatchObject([{ frase: "ƎE manda 864,50 € con bonifico a Glicini Immobiliare S.r.l. entro il 16 aprile. Non devi fare nulla." }]);
     const { dati } = await apre(RAPPRESENTA_LO_STUDIO);
     expect(dati.casa?.pagamenti[0]).toEqual({
-      testo: "Ricevuto da ƎE in agenzia martedì 6 aprile, in contanti. Ricevuta n.\u00a06/2027.",
+      testo: "Pagato in contanti, in agenzia, martedì 6 aprile. Ricevuta n.\u00a06/2027.",
       ricevuta: { href: `/ricevute/${ricevuta}`, nome: "n.\u00a06/2027" },
     });
     expect((await apre(RAPPRESENTA_LO_STUDIO, `/ricevute/${ricevuta}`)).dati.ricevuta?.testo).toBe(
@@ -431,5 +461,40 @@ describe("la casa di una società", () => {
     expect(await laCasa(RAPPRESENTA_LO_STUDIO, casaN(4))).toMatchObject({ titolo: "Maggio: paghi entro mercoledì 5" });
     expect((await apre(RAPPRESENTA_LO_STUDIO, `/ricevute/${ricevuta}`)).stato).toBe(404);
     expect((await apre(RAPPRESENTA_LO_STUDIO, "/ricevute")).testo).not.toContain(ricevuta);
+  });
+});
+
+// Via del Pratello 5 e 6: una cifra fissa al mese, pagata a pezzi, e una casa firmata prima che l'incarico avesse la regola.
+describe("gli altri compensi, dopo il pagamento", () => {
+  const soldi = async (n: number) => (await laCasa(MARTA, casaN(n)))?.soldi;
+  beforeAll(async () => {
+    il("2027-05-03");
+    const nuova = { dal: "2027-05-01", attivaDal: "2027-05-01", parziali: true };
+    await creaCasa(prova.pool, 5, { ...nuova, regola: { come: "fisso", valore: 5_000, iva: "compresa" } });
+    await creaCasa(prova.pool, 6, { ...nuova, senzaRegola: true });
+    await notte("2027-05-03");
+  });
+
+  test("la cifra fissa si prende una volta sola, dal primo incasso, e se non basta dal seguente", async () => {
+    await paga(personaN(5), casaN(5), [["2027-05-01", 91_000]], "40,00");
+    const primo = { frase: "40,00 € vanno tutti al compenso di ƎE: da consegnare non resta niente.", conto: null };
+    expect(await soldi(5)).toEqual([primo]);
+    il("2027-05-04");
+    await paga(personaN(5), casaN(5), [["2027-05-01", 87_000]], "500,00");
+    il("2027-05-05");
+    await paga(personaN(5), casaN(5), [["2027-05-01", 37_000]], "370,00");
+    // In tutto 860,00 €: 910,00 € meno 50,00 €, come se fosse arrivato in una volta sola.
+    expect(await soldi(5)).toEqual([
+      primo,
+      { frase: "490,00 € ti aspettano in agenzia dal 4 maggio.", conto: "500,00 € meno il resto del compenso di ƎE, 10,00 €." },
+      { frase: "370,00 € ti aspettano in agenzia dal 5 maggio. Passa quando vuoi, negli orari di apertura.", conto: "Il compenso di ƎE per questo mese è già stato trattenuto." },
+    ]);
+  });
+
+  test("senza la regola si legge «meno il compenso di ƎE», senza una cifra e senza un conto (scelta K)", async () => {
+    await paga(personaN(6), casaN(6), [["2027-05-01", 91_000]], "910,00");
+    expect(await soldi(6)).toEqual([{ frase: "910,00 €, meno il compenso di ƎE, ti aspettano in agenzia dal 5 maggio. Passa quando vuoi, negli orari di apertura.", conto: null }]);
+    await preferisce(casaN(6), "bonifico");
+    expect(await soldi(6)).toEqual([{ frase: "ƎE ti manda 910,00 €, meno il compenso di ƎE, con bonifico entro il 15 maggio. Non devi fare nulla.", conto: null }]);
   });
 });

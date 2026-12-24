@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { database, saraEntra, senzaErroriDiAccessibilita, togliAdesioniEInformative, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
+import { database, guarda, saraEntra, scriviLaRegola, senzaErroriDiAccessibilita, togliAdesioniEInformative, togliGliIncarichi, ultimoCodice } from "./aiuto.ts";
 
 // Difetti trovati nei controlli di fine pezzo 3 (sessione 3d, 21/12/2026) con il giro delle larghezze e i dati limite.
 // Ognuna di queste prove è stata vista rossa prima della correzione. Dati inventati, creati e tolti dalla prova senza
@@ -102,6 +102,7 @@ async function scriviIDati(pagina: Page, termine = "10") {
   await dati.getByLabel("Consegna del canone, entro quanti giorni dall'incasso").fill(termine);
   await dati.getByRole("group", { name: "Pagamenti parziali" }).getByLabel("Non si accettano").check();
   await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+  await scriviLaRegola(dati);
   await dati.getByRole("group", { name: "A chi si consegna il canone" }).getByLabel(SOCIETA).check();
   await dati.getByRole("group", { name: "Come preferisce ricevere il canone" }).getByLabel("Con bonifico", { exact: true }).check();
   await dati.getByRole("button", { name: "Salva i dati" }).click();
@@ -134,6 +135,42 @@ test("dopo «Salva i dati» con un dato sbagliato il fuoco va sul riepilogo dell
   const dati = await scriviIDati(page, "0");
   await expect(dati.getByRole("alert")).toHaveText("C'è un dato da correggere: è segnato qui sotto.");
   await expect(dati.getByRole("alert")).toBeFocused();
+});
+
+// La regola del compenso (sessione 6a) in «Al banco»: compare solo se si trattiene, ogni errore è accanto al suo campo,
+// ciò che si è scritto resta, e niente esce di lato a nessuna misura.
+test("la regola del compenso al banco: gli errori accanto ai campi, a ogni misura e con il testo al 200%", async ({ page, context }) => {
+  await saraEntra(page, context);
+  await page.goto(`/lavoro/persone/${OTTONE}`);
+  const dati = daChiudere(page).getByRole("form", { name: `Dati dell'incarico per ${LA_CASA}` });
+  const regola = dati.getByRole("group", { name: "Come si calcola il compenso" });
+  await dati.getByRole("group", { name: "Dove paga l'inquilino" }).getByLabel("In agenzia, solo contanti").check();
+  await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Non trattenuto").check();
+  await expect(regola).toHaveCount(0);
+  await dati.getByRole("group", { name: "Compenso di ƎE" }).getByLabel("Trattenuto dal canone", { exact: true }).check();
+  await regola.getByLabel("Percentuale del canone, senza le spese").check();
+  const percentuale = dati.getByLabel("Percentuale", { exact: true });
+  await percentuale.fill("100,01");
+  await dati.getByRole("button", { name: "Salva i dati" }).click();
+  await expect(dati.getByRole("alert")).toBeFocused();
+  await expect(percentuale).toHaveAccessibleDescription("Scrivi la percentuale, da 0,01 a 100, per esempio 5 o 5,5.");
+  await expect(percentuale).toHaveValue("100,01");
+  await guarda(page, "p6-al-banco-errori");
+  await percentuale.fill("8,25");
+  await dati.getByLabel("Da aggiungere, al 22%").check();
+  await expect(dati.getByRole("status").filter({ hasText: "alla proprietà" })).toHaveText(
+    "Per esempio, con 1.000,00 € di canone e 100,00 € di spese: a ƎE 100,65 €, alla proprietà 999,35 €.",
+  );
+  await dati.getByRole("button", { name: "Salva i dati" }).click();
+  await expect(page.getByText(`Dati dell'incarico per ${LA_CASA} salvati.`)).toBeVisible();
+  await expect(percentuale).toHaveValue("8,25");
+  await guarda(page, "p6-al-banco");
+  // Quando il canone della casa è scritto, il conto è il suo e non un esempio.
+  await database((db) => db.query("update locazione set canone = 85000, oneri = 6000 where id = $1", [LOCAZIONE]));
+  await page.reload();
+  await expect(dati.getByRole("status").filter({ hasText: "alla proprietà" })).toHaveText(
+    "Con 850,00 € di canone e 60,00 € di spese: a ƎE 85,55 €, alla proprietà 824,45 €.",
+  );
 });
 
 // Stampa: con sette firmatari «Le firme» passava intera alla pagina dopo e lasciava una pagina quasi vuota. Ora resta
