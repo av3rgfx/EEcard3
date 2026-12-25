@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import pg from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
@@ -216,6 +217,20 @@ describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)",
     for (const letto of letti) expect(letto.equals(file)).toBe(true);
   });
 
+  // Fine del pezzo 6 (sessione 6f): con il tetto di 256 MB e tutto il resto al lavoro, cinque caricate e dieci aperte insieme
+  // spegnevano l'app. Il file intero non deve mai stare in memoria, né arrivando né uscendo.
+  test("da qui al database e ritorno passa a pezzi da 256 KB, mai intero", async () => {
+    const file = unPdf({ peso: 3 * 1024 * 1024 });
+    const spia = vi.spyOn(pg.Client.prototype, "query");
+    const ricevutaId = await caricaPer(file);
+    const mandati = spia.mock.calls.flatMap((argomenti: unknown[]) => argomenti[1] ?? (argomenti[0] as { values?: unknown }).values).filter((v) => Buffer.isBuffer(v));
+    spia.mockRestore();
+    const arrivati: Uint8Array[] = [];
+    for await (const pezzo of (await rispostaConLaContabile(prova.db, sara, ricevutaId))?.body ?? []) arrivati.push(pezzo);
+    expect(Buffer.concat(arrivati).equals(file)).toBe(true);
+    for (const pezzi of [mandati, arrivati]) expect(Math.max(...pezzi.map((p) => p.length))).toBe(256 * 1024);
+  });
+
   test("non resta nel browser, dice che cos'è, e non può funzionare come una pagina", async () => {
     const file = unPdf();
     const risposta = await rispostaConLaContabile(prova.db, sara, await caricaPer(file));
@@ -232,7 +247,7 @@ describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)",
 
   test("chi smette di scaricare a metà non lascia niente acceso", async () => {
     const lettore = (await rispostaConLaContabile(prova.db, sara, await caricaPer(unPdf({ peso: 5 * 1024 * 1024 }))))?.body?.getReader();
-    expect((await lettore?.read())?.value).toHaveLength(1024 * 1024);
+    expect((await lettore?.read())?.value).toHaveLength(256 * 1024);
     await lettore?.cancel();
     expect(prova.pool.idleCount).toBe(prova.pool.totalCount);
   });

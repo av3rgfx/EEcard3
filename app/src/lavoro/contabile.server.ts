@@ -1,5 +1,5 @@
-import { createWriteStream } from "node:fs";
-import { mkdtemp, open, readFile, rm } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -19,8 +19,11 @@ import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito
 
 export type EsitoDellaContabile = { esito: "caricata"; id: string; giaIn: GiaIn | null } | { esito: "rifiutata"; perche: Rifiuto } | { esito: "non-trovata" };
 
-// Un file di 20 MB in memoria per volta: l'app sta in 256 MB. Chi aspetta ha già il suo sul disco.
+// Una contabile da controllare o da salvare per volta: l'app sta in 256 MB. Chi aspetta ha già la sua sul disco.
 const unaPerVolta = fila(1);
+// Quanto del file sta in memoria per volta, arrivando e uscendo: mai tutto. Con 1 MB, dieci aperte insieme ne occupavano 140 (la
+// strada verso il database ne fa più copie), e con cinque caricate intere l'app si fermava (fine del pezzo 6).
+const PEZZO = 256 * 1024;
 
 // «dichiarati»: il peso scritto nella richiesta, che può mancare o essere falso. Il corpo si scrive sul disco man mano, contando.
 export async function riceviLaContabile(
@@ -43,11 +46,17 @@ export async function riceviLaContabile(
     const perche = rifiutoSubito(peso, await inizioDi(file)) ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
     if (perche) return { esito: "rifiutata", perche };
     const id = crypto.randomUUID();
-    await unaPerVolta(async () => {
-      await db.execute(sql`
-        insert into contabile_della_consegna (id, casa_id, agenzia_id, da_lavoro_id, contenuto)
-        values (${id}, ${casaId}, ${operatore.agenziaId}, ${operatore.accountDiLavoroId}, ${await readFile(file)})`);
-    });
+    // I pezzi si uniscono nel database, che ha la sua memoria.
+    await unaPerVolta(() =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
+        let n = 0;
+        for await (const pezzo of createReadStream(file, { highWaterMark: PEZZO })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
+        await tx.execute(sql`
+          insert into contabile_della_consegna (id, casa_id, agenzia_id, da_lavoro_id, contenuto)
+          select ${id}, ${casaId}, ${operatore.agenziaId}, ${operatore.accountDiLavoroId}, string_agg(contenuto, ''::bytea order by n) from pezzo_della_contabile`);
+      }),
+    );
     return { esito: "caricata", id, giaIn: await eGiaIn(db, operatore, id) };
   } finally {
     await rm(cartella, { recursive: true, force: true });
@@ -99,7 +108,6 @@ async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
 
 // --- La contabile di una consegna, per chi la può aprire: chi lavora nella sua agenzia, o chi ha la ricevuta di quella consegna
 // dal guardiano. Si legge a pezzi, uno per volta: dieci aperture insieme non tengono in memoria dieci file da 20 MB.
-const PEZZO = 1024 * 1024;
 export async function rispostaConLaContabile(db: Database, { agenziaId }: Pick<Operatore, "agenziaId">, ricevutaId: string): Promise<Response | null> {
   if (!UUID.test(ricevutaId)) return null;
   const [riga] = (
