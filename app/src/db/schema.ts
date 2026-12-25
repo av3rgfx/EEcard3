@@ -980,6 +980,8 @@ export const consegna = pgTable(
     index("consegna_societa_id_indice").on(t.societaId, t.agenziaId, t.giorno),
     indice("consegna", t.rappresentanteId),
     indice("consegna", t.daLavoroId),
+    // I «Bonifici senza «Ricevuto»» di «Oggi»: quelli recenti di un'agenzia (fine del pezzo 6).
+    index("consegna_bonifico_giorno_indice").on(t.agenziaId, t.giorno).where(sql`${t.mezzo} = 'bonifico'`),
     check("consegna_importo", sql`${t.importo} > 0`),
     check("consegna_mezzo", sql`${t.mezzo} in ('contanti', 'bonifico')`),
     check("consegna_bonifico_senza_delega", sql`${t.mezzo} = 'contanti' or ${t.delegato} is null`),

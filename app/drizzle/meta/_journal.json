@@ -218,6 +218,13 @@
       "when": 1798189277602,
       "tag": "0030_bonifico_e_ricevuto",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798204181026,
+      "tag": "0031_bonifici_da_confermare",
+      "breakpoints": true
     }
   ]
 }

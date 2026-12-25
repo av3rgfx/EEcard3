@@ -1,0 +1,1 @@
+CREATE INDEX "consegna_bonifico_giorno_indice" ON "consegna" USING btree ("agenzia_id","giorno") WHERE "consegna"."mezzo" = 'bonifico';

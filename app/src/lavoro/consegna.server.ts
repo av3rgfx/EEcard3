@@ -7,7 +7,7 @@ import { avvisoDellaConsegna, type MeseNelMessaggio } from "./avvisi-del-canone.
 import { avvisaChiPuo, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
-import { CONSEGNE_NELLO_STORICO, cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
+import { CONSEGNE_NELLO_STORICO, cosaImpedisce, GIORNI_DEI_BONIFICI, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
 import { leggiData } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "./ricevuta.server.ts";
@@ -94,17 +94,21 @@ export const consegneDellaCasaInJson = (casa: SQL) => sql`(
       'numero', (select r.numero || '/' || r.anno from ricevuta r where r.consegna_id = u.id)) order by u.giorno desc, u.registrata_il desc), '[]')
   from (select * from consegna where casa_id = ${casa} order by giorno desc, registrata_il desc limit ${CONSEGNE_NELLO_STORICO + 1}) u)`;
 
-// In «Oggi»: i bonifici mandati e non ancora confermati, dal più vecchio (fine del pezzo 6). Solo quelli che qualcuno può
-// ancora confermare: chi li ha avuti possiede ancora la casa.
+// In «Oggi»: i bonifici degli ultimi giorni non ancora confermati, dal più vecchio (fine del pezzo 6). Solo quelli che qualcuno
+// può ancora confermare: chi li ha avuti possiede ancora la casa. Le letture sono una riga per volta, ognuna con il suo indice:
+// con «exists» e «join» PostgreSQL leggerebbe tutte le conferme e tutte le case.
 export type BonificoDaConfermare = Indirizzo & { id: string; casaId: string; chi: string; importo: number; giorno: string; quanti: number };
 export const bonificiDaConfermareInJson = (agenziaId: string, oggi: string, quante: number) => sql`(
   select coalesce(json_agg(b order by b.giorno, b.registrata_il), '[]') from (
-    select u.id, u.casa_id as "casaId", u.importo, u.giorno, u.registrata_il, c.via, c.civico, c.interno, c.comune, ${A_CHI_E_ANDATA} as chi, count(*) over ()::integer as quanti
-    from consegna u join casa c on c.id = u.casa_id
-    where u.agenzia_id = ${agenziaId} and u.mezzo = 'bonifico' and not exists (select from conferma_della_consegna k where k.consegna_id = u.id)
-      and exists (select from proprieta q where q.casa_id = u.casa_id and (q.persona_id = u.persona_id or q.societa_id = u.societa_id)
-        and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date))
-    order by u.giorno, u.registrata_il limit ${quante}) b)`;
+    select u.id, u.casa_id as "casaId", u.importo, u.giorno, u.registrata_il, u.quanti, c.via, c.civico, c.interno, c.comune, ${A_CHI_E_ANDATA} as chi
+    from (
+      select u.*, count(*) over ()::integer as quanti from consegna u
+      where u.agenzia_id = ${agenziaId} and u.mezzo = 'bonifico' and u.giorno > ${oggi}::date - ${GIORNI_DEI_BONIFICI}::integer
+        and (select k.consegna_id from conferma_della_consegna k where k.consegna_id = u.id) is null
+        and (select true from proprieta q where q.casa_id = u.casa_id and (q.persona_id = u.persona_id or q.societa_id = u.societa_id)
+          and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date) limit 1)
+      order by u.giorno, u.registrata_il limit ${quante}) u
+    cross join lateral (select * from casa where id = u.casa_id limit 1) c) b)`;
 
 // Le case con qualcosa da consegnare, per la coda, «Al banco» e la scheda della casa (inElenco in consegna.ts le conta).
 // «scelte»: una lettura con «casa_id» e «dal», il giorno dell'incasso più vecchio.

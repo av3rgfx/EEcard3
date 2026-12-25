@@ -6,7 +6,7 @@ import { quandoDaOggi } from "../accesso/testi.server.ts";
 import { lavoro } from "../guardiano/guardiano.server.ts";
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
-import { paginaDellaConsegna } from "../lavoro/consegna.ts";
+import { GIORNI_DEI_BONIFICI, paginaDellaConsegna } from "../lavoro/consegna.ts";
 import { euro, unita } from "../lavoro/importi.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro";
@@ -95,7 +95,7 @@ export default function Oggi() {
           <h2 id="bonifici" className="text-sezione">
             Bonifici senza «Ricevuto»
           </h2>
-          <p className="text-secondario text-testo-secondario">Li conferma chi li riceve, dalla sua casa in Connetto. Dal più vecchio.</p>
+          <p className="text-secondario text-testo-secondario">Degli ultimi {GIORNI_DEI_BONIFICI} giorni, dal più vecchio. Li conferma chi li riceve, dalla sua casa in Connetto.</p>
           <ul className="flex flex-col gap-2">
             {bonifici.map((b) => (
               <li key={b.a}>

@@ -318,6 +318,9 @@ describe("chi risponde al telefono ritrova la consegna", () => {
       expect.objectContaining({ id: seconda, giorno: OGGI }),
     ]);
     expect(await daSeguire(prova.db, paola, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
+    // Per 60 giorni: chi non entra mai in Connetto non resta in elenco per sempre.
+    expect((await daSeguire(prova.db, sara, "2027-04-05")).bonifici.map((b) => b.id)).toEqual([prima, seconda]);
+    expect((await daSeguire(prova.db, sara, "2027-04-06")).bonifici.map((b) => b.id)).toEqual([seconda]);
     await conferma(prima);
     expect((await daSeguire(prova.db, sara, OGGI)).bonifici.map((b) => b.id)).toEqual([seconda]);
     // Chi ha venduto la casa non può più premere «Ricevuto»: resterebbe in elenco per sempre.

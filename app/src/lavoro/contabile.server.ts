@@ -21,9 +21,9 @@ export type EsitoDellaContabile = { esito: "caricata"; id: string; giaIn: GiaIn 
 
 // Una contabile da controllare o da salvare per volta: l'app sta in 256 MB. Chi aspetta ha già la sua sul disco.
 const unaPerVolta = fila(1);
-// Quanto del file sta in memoria per volta, arrivando e uscendo: mai tutto. Con 1 MB, dieci aperte insieme ne occupavano 140 (la
-// strada verso il database ne fa più copie), e con cinque caricate intere l'app si fermava (fine del pezzo 6).
-const PEZZO = 256 * 1024;
+// Il file non sta mai intero in memoria, né arrivando né uscendo: la strada verso il database ne fa più copie, e con cinque da
+// 20 MB caricate e dieci aperte insieme l'app si fermava (fine del pezzo 6).
+const PEZZO_CHE_ARRIVA = 256 * 1024;
 
 // «dichiarati»: il peso scritto nella richiesta, che può mancare o essere falso. Il corpo si scrive sul disco man mano, contando.
 export async function riceviLaContabile(
@@ -51,7 +51,7 @@ export async function riceviLaContabile(
       db.transaction(async (tx) => {
         await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
         let n = 0;
-        for await (const pezzo of createReadStream(file, { highWaterMark: PEZZO })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
+        for await (const pezzo of createReadStream(file, { highWaterMark: PEZZO_CHE_ARRIVA })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
         await tx.execute(sql`
           insert into contabile_della_consegna (id, casa_id, agenzia_id, da_lavoro_id, contenuto)
           select ${id}, ${casaId}, ${operatore.agenziaId}, ${operatore.accountDiLavoroId}, string_agg(contenuto, ''::bytea order by n) from pezzo_della_contabile`);
@@ -107,7 +107,10 @@ async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
 }
 
 // --- La contabile di una consegna, per chi la può aprire: chi lavora nella sua agenzia, o chi ha la ricevuta di quella consegna
-// dal guardiano. Si legge a pezzi, uno per volta: dieci aperture insieme non tengono in memoria dieci file da 20 MB.
+// dal guardiano. Si legge a pezzi, uno per volta, e due alla volta fra tutti quelli che aprono: dieci aperture insieme non
+// tengono in memoria né dieci file da 20 MB né le copie di dieci pezzi.
+const PEZZO = 1024 * 1024;
+const dueAllaVolta = fila(2);
 export async function rispostaConLaContabile(db: Database, { agenziaId }: Pick<Operatore, "agenziaId">, ricevutaId: string): Promise<Response | null> {
   if (!UUID.test(ricevutaId)) return null;
   const [riga] = (
@@ -120,7 +123,7 @@ export async function rispostaConLaContabile(db: Database, { agenziaId }: Pick<O
   const corpo = new ReadableStream<Uint8Array>(
     {
       async pull(strada) {
-        const { rows } = await db.execute<{ pezzo: Buffer }>(sql`select substring(contenuto from ${da}::integer for ${PEZZO}::integer) as pezzo from contabile_della_consegna where id = ${riga.id}`);
+        const { rows } = await dueAllaVolta(() => db.execute<{ pezzo: Buffer }>(sql`select substring(contenuto from ${da}::integer for ${PEZZO}::integer) as pezzo from contabile_della_consegna where id = ${riga.id}`));
         if (rows[0]) strada.enqueue(new Uint8Array(rows[0].pezzo));
         da += PEZZO;
         if (da > riga.peso) strada.close();

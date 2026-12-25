@@ -22,6 +22,8 @@ export type ContabileInSospeso = { id: string; da: string; mia: boolean; il: str
 export type UltimaConsegna = { modulo: string; giorno: string; importo: number; ritira: string };
 // Quante consegne mostra lo «Storico» della scheda della casa, dalla più recente.
 export const CONSEGNE_NELLO_STORICO = 12;
+// Per quanti giorni «Oggi» fa seguire un bonifico a cui manca il «Ricevuto»: chi non entra mai in Connetto non resta lì per sempre.
+export const GIORNI_DEI_BONIFICI = 60;
 // Come chi riceve vuole i soldi (PRODUCT.md §10.3): sta nella casa e, se nessuno l'ha segnata, è «in agenzia».
 export type Preferenza = "agenzia" | "bonifico";
 export type DaConsegnare = Indirizzo & {
