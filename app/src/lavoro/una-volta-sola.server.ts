@@ -13,6 +13,9 @@ import type { Esecutore } from "./case.server.ts";
 type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
 const NON_TROVATA = { esito: "non-trovata" } as const;
 const REGISTRATO = { esito: "registrato" } as const;
+// Vero solo per la chiamata che ha registrato davvero: lo stesso modulo arrivato di nuovo riceve la stessa risposta, ma è
+// proprio REGISTRATO. Serve a ciò che si fa una volta sola dopo la conferma, come i messaggi (sessione 6d).
+export const registratoAdesso = (esito: { esito: string }) => esito.esito === REGISTRATO.esito && esito !== REGISTRATO;
 const CHIAVE_DOPPIA = "23505";
 const codiceDi = (e: unknown) => {
   const errore = e as { code?: string; cause?: { code?: string } } | null;

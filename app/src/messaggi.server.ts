@@ -17,7 +17,9 @@ export type Messaggio = {
     | "codice-cambio"
     | "codice-account"
     | "recapito-cambiato"
-    | "adesione-attiva";
+    | "adesione-attiva"
+    | "canone-pagato"
+    | "canone-consegnato";
   oggetto?: string;
   testo: string;
 };

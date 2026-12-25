@@ -3,6 +3,8 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
+import { avvisoDellaConsegna, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
+import { avvisaChiPuo, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
@@ -10,7 +12,7 @@ import { leggiData } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "./ricevuta.server.ts";
 import type { DatiDellaConsegna, MeseConsegnato } from "./ricevuta-della-consegna.ts";
-import { unaVoltaSola } from "./una-volta-sola.server.ts";
+import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra la consegna» in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 6b»;
 // scelte A–C, H, K e L e proposte 6 e 9 del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md). La
@@ -234,7 +236,29 @@ export async function anteprimaDellaConsegna(db: Database, operatore: Operatore,
 
 export async function registraLaConsegna(db: Database, operatore: Operatore, di: DiCasa, campi: CampiDellaConsegna, adesso = new Date()): Promise<EsitoConsegna> {
   if (!valido(di)) return { esito: "non-trovata" };
-  return conLaSuaRicevuta(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
+  const esito = await conLaSuaRicevuta(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
+  if (registratoAdesso(esito)) await avvisaDellaConsegna(db, operatore, di.modulo, oggiARoma(adesso));
+  return esito;
+}
+
+// «Canone consegnato» (sessione 6d; PRODUCT.md §10.5): alla persona indicata, o a chi rappresentava la società quel giorno. Non
+// parte se ha ritirato lei, e tutto ciò che ha ritirato è stato pagato lo stesso giorno: ha già avuto «canone pagato».
+async function avvisaDellaConsegna(db: Database, operatore: Operatore, modulo: string, oggi: string) {
+  await avvisaChiPuo("canone-consegnato", async () => {
+    const [u] = (
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; perDelega: boolean; stessoGiorno: boolean; riceve: Recapito | null }>(sql`
+        select c.via, c.civico, c.interno, u.delegato is not null as "perDelega",
+          not exists (select from incasso y where y.consegna_id = u.id and y.giorno <> u.giorno) as "stessoGiorno",
+          (select json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto and not exists (
+              select from parte_dell_incasso w join incasso y on y.id = w.incasso_id where w.canone_del_mese_id = k.id and y.consegna_id is null)) order by k.mese)
+            from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto
+            where p.consegna_id = u.id) as mesi,
+          ${recapitoInJson(sql`coalesce(u.persona_id, (select r.persona_id from rappresentante r where r.id = u.rappresentante_id))`)} as riceve
+        from consegna u join casa c on c.id = u.casa_id where u.id = ${modulo} and u.agenzia_id = ${operatore.agenziaId}`)
+    ).rows;
+    if (!u || (u.stessoGiorno && !u.perDelega)) return [];
+    return [{ a: u.riceve, avviso: avvisoDellaConsegna({ ...u, oggi }) }];
+  });
 }
 
 function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi: CampiDellaConsegna, adesso: Date) {
