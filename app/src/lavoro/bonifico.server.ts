@@ -1,17 +1,16 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { mesiCheMancano } from "../notte/canoni.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
-import { cosaImpedisceIlBonifico, forseGiaContati, leggiLArrivo, type CampiDelBonifico, type ImpedimentoDelBonifico, type SoldiScritti } from "./bonifico.ts";
+import { cosaImpedisceIlBonifico, forseGiaContati, GIORNI_DEGLI_STESSI_SOLDI, GIORNI_INDIETRO, leggiLArrivo, type CampiDelBonifico, type ImpedimentoDelBonifico, type SoldiScritti } from "./bonifico.ts";
 import { UUID } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { meseDopo } from "./correzione.ts";
 import type { GiaPagato } from "./incasso.ts";
 import {
   avvisaDelPagamento,
-  bloccaChiPaga,
   chiLiHaPagati,
   eAppenaEntrata,
   importoScritto,
@@ -38,9 +37,7 @@ import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 // «societaId»: per quale società paga, se la rappresenta. Null: la persona, se è in quell'affitto; se no la sua società.
 export type DelBonifico = DiChi & { locazioneId: string | null; societaId: string | null };
 
-const societaCheRappresenta = (personaId: string, oggi: string) => sql`
-  select r.societa_id from rappresentante r
-  where r.persona_id = ${personaId}::uuid and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)`;
+const rappresentaOggi = (oggi: string) => sql`r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)`;
 
 // Chi paga è un inquilino di quell'affitto, anche già finito o non ancora cominciato (scelta D), o la società inquilina che
 // rappresenta oggi. Le date non contano: il bonifico dell'ultimo mese può arrivare dopo l'uscita.
@@ -50,9 +47,14 @@ const chiPaga = (operatore: Operatore, { personaId, casaId, locazioneId, societa
     cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where l.casa_id = ${casaId} and l.agenzia_id = ${operatore.agenziaId} and (${locazioneId}::uuid is null or l.id = ${locazioneId}::uuid)
     and (${societaId}::uuid is null or x.societa_id = ${societaId}::uuid)
-    and (x.persona_id = ${personaId} or x.societa_id in (${societaCheRappresenta(personaId, oggi)}))
+    and (x.persona_id = ${personaId} or x.societa_id in (select r.societa_id from rappresentante r where r.persona_id = ${personaId}::uuid and ${rappresentaOggi(oggi)}))
   order by (${locazioneId}::uuid is not null and x.persona_id is null), (x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) desc nulls last, l.dal desc nulls last, x.persona_id nulls last, x.creato_il, x.id
   limit 1`;
+
+// Le persone di quell'affitto e chi rappresenta oggi una società inquilina, ognuna con il giorno in cui è uscita.
+const personeDellAffitto = (locazioneId: string | SQL, oggi: string) => sql`
+  select x.persona_id as id, x.al from inquilino x where x.locazione_id = ${locazioneId} and x.persona_id is not null
+  union all select r.persona_id, x.al from inquilino x join rappresentante r on r.societa_id = x.societa_id and ${rappresentaOggi(oggi)} where x.locazione_id = ${locazioneId}`;
 
 type Situazione = Indirizzo & {
   personaId: string | null;
@@ -76,20 +78,25 @@ type Situazione = Indirizzo & {
 
 // Quanto indietro si guardano i soldi già scritti: l'anno in cui può cadere il giorno d'arrivo, più i giorni della domanda. Quelli
 // dei mesi ancora aperti si leggono tutti, di qualunque giorno.
-const INDIETRO = 386;
+const INDIETRO = GIORNI_INDIETRO + GIORNI_DEGLI_STESSI_SOLDI;
 // Di chi è uscito prima degli altri inquilini, solo i mesi fino alla sua uscita.
 const entroLUscita = (mese: string) => sql.raw(`coalesce(${mese} <= (select al from paga), true)`);
 const aRoma = (quando: string) => sql.raw(`(${quando} at time zone 'Europe/Rome')::date`);
 const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi: string) => sql`
   with paga as (${chiPaga(operatore, di, oggi)}),
-    -- La persona e le società che rappresenta oggi: sull'estratto conto i loro bonifici si confondono.
-    insieme as (select ${di.personaId}::uuid as persona_id, null::uuid as societa_id union all select null, r.societa_id from (${societaCheRappresenta(di.personaId, oggi)}) r),
+    -- Chi paga, chi divide l'affitto e le società che rappresentano oggi: sull'estratto conto i loro bonifici si confondono.
+    -- Di chi è uscito («fino») contano quelli arrivati entro i giorni della domanda.
+    persone as (select ${di.personaId}::uuid as id, null::date as fino union all ${personeDellAffitto(sql`(select locazione_id from paga)`, oggi)}),
+    insieme as (
+      select id as persona_id, null::uuid as societa_id, fino from persone
+      union all select null, r.societa_id, p.fino from persone p join rappresentante r on r.persona_id = p.id and ${rappresentaOggi(oggi)}),
     ${mesiCheMancano(oggi, { fino: sql`select greatest(${meseDopo(oggi)}::date, comincia) from paga`, soloDi: sql`(select locazione_id from paga)` })},
     aperti as (
       select k.id, k.mese, t.scadenza, t.dovuto, t.pagato, k.aggiunto_il
       from canone_del_mese k cross join lateral conto_del_mese(k.id) t
       where k.locazione_id = (select locazione_id from paga) and ${entroLUscita("k.mese")} and t.pagato < t.dovuto),
-    -- I soldi già scritti per questa casa, di chiunque, su tutti e due i conti; e i bonifici di chi paga per le altre case, sue o delle sue società.
+    -- I soldi già scritti per questa casa, di chiunque, su tutti e due i conti; e i bonifici per gli altri affitti di chi è «insieme», a nome
+    -- di chiunque: da un affitto da cui uno è uscito, quelli arrivati entro i giorni della domanda, e i suoi sempre.
     soldi as (
       select i.id, i.mezzo as come, i.giorno as arrivato, ${aRoma("i.registrato_il")} as scritto, i.registrato_il as il, i.importo, i.locazione_id,
         i.persona_id, i.societa_id, i.da_lavoro_id, i.id as incasso_id, null::uuid as arrivo_id
@@ -98,9 +105,11 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
         and (i.giorno > ${oggi}::date - ${INDIETRO}::integer or i.id in (select p.incasso_id from aperti a join parte_dell_incasso p on p.canone_del_mese_id = a.id))
       union all
       select i.id, i.mezzo, i.giorno, ${aRoma("i.registrato_il")}, i.registrato_il, i.importo, i.locazione_id, i.persona_id, i.societa_id, i.da_lavoro_id, i.id, null
-      from insieme join incasso i on (i.persona_id = insieme.persona_id or i.societa_id = insieme.societa_id)
-      where i.mezzo = 'bonifico' and i.giorno > ${oggi}::date - ${INDIETRO}::integer
-        and i.locazione_id not in (select id from locazione where casa_id = ${di.casaId})
+      from incasso i
+      where i.locazione_id not in (select id from locazione where casa_id = ${di.casaId}) and i.id in (
+        select y.id from insieme n join inquilino x on (x.persona_id = n.persona_id or x.societa_id = n.societa_id) join incasso y on y.locazione_id = x.locazione_id
+        where y.mezzo = 'bonifico' and y.giorno > ${oggi}::date - ${INDIETRO}::integer and (n.fino is null or y.giorno < n.fino + ${GIORNI_DEGLI_STESSI_SOLDI}::integer)
+          and (x.al is null or y.giorno < x.al + ${GIORNI_DEGLI_STESSI_SOLDI}::integer or y.persona_id = n.persona_id or y.societa_id = n.societa_id))
       union all
       select a.id, 'a-chi-possiede', null, ${aRoma("a.registrato_il")}, a.registrato_il, a.importo, a.locazione_id, a.persona_id, a.societa_id, a.da_lavoro_id, null, a.id
       from arrivo a
@@ -174,12 +183,13 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DelBonifico, c
     blocca: async (tx) => (await bloccaLaCasa(tx, operatore, di.casaId, oggi)) !== null,
     giaArrivato: async (esecutore) => (await esecutore.execute(sql`select 1 ${registratoIn(operatore, di)}`)).rows.length > 0,
     async registra(tx) {
-      const [paga] = (await tx.execute<{ persona_id: string | null; societa_id: string | null }>(chiPaga(operatore, di, oggi))).rows;
+      const [paga] = (await tx.execute<{ locazione_id: string }>(chiPaga(operatore, di, oggi))).rows;
       if (!paga) return { esito: "non-trovata" };
-      // Bloccata la persona, stanno fermi anche i bonifici per le altre case, suoi e delle società che rappresenta. Poi la società che
-      // paga: se oggi cambia rappresentante, i suoi bonifici non passano più dalla stessa persona.
-      await bloccaChiPaga(tx, { persona_id: di.personaId, societa_id: null });
-      if (paga.societa_id) await bloccaChiPaga(tx, paga);
+      // Bloccate le persone di quell'affitto, stanno fermi anche i bonifici per le altre case loro e delle società che rappresentano.
+      // Poi le società inquiline: se oggi cambia rappresentante, i loro bonifici non passano più dalla stessa persona. Sempre in ordine:
+      // due bonifici che si incrociano non si aspettano a vicenda.
+      await tx.execute(sql`select 1 from persona where id in (select ${di.personaId}::uuid union all select id from (${personeDellAffitto(paga.locazione_id, oggi)}) d) order by id for no key update`);
+      await tx.execute(sql`select 1 from societa where id in (select societa_id from inquilino where locazione_id = ${paga.locazione_id}) order by id for no key update`);
       const [ora] = (await tx.execute<Situazione>(situazione(operatore, di, oggi))).rows;
       if (!ora) return { esito: "non-trovata" };
       if (!ora.siRegistra) return { esito: "non-si-registra" };

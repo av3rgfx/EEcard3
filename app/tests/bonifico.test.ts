@@ -121,6 +121,22 @@ const finisce = async (casa: number) => {
   await prova.pool.query("update locazione set al = '2027-03-31' where id = $1", [locazioneN(casa)]);
 };
 const esiti = (tutti: EsitoDelBonifico[]) => tutti.map((e) => e.esito).sort();
+// Davide, in affitto da marzo nella casa 1 con Chiara e, da solo, nella casa 2.
+const DAVIDE = 2;
+const entra = (casa: number, chi: { persona: string } | { societa: string }, al: string | null = null) =>
+  prova.pool.query("insert into inquilino (locazione_id, persona_id, societa_id, agenzia_id, dal, al) values ($1, $2, $3, $4, $5, $6)", [
+    ...[locazioneN(casa), "persona" in chi ? chi.persona : null, "societa" in chi ? chi.societa : null],
+    ...[ID_AGENZIA, MARZO, al],
+  ]);
+const conDavide = async (al: string | null = null) => {
+  await creaCasa(2, { inquilino: DAVIDE, dal: MARZO });
+  await prova.pool.query("update persona set nome = 'Davide', cognome = 'Russo' where id = $1", [personaN(DAVIDE)]);
+  await entra(1, { persona: personaN(DAVIDE) }, al);
+  await notte(OGGI);
+};
+const senzaIncassi = () => prova.pool.query("truncate incasso, serie_delle_ricevute cascade");
+// Quante richieste aspettano che un'altra finisca.
+const fermi = async () => (await righe<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))[0]?.n;
 // Le righe che chiedono «Sono altri soldi»: le rimanda chi ha letto e risposto.
 const daGuardare = (e: EsitoDelBonifico) => (e.esito === "altri-soldi" ? e.scritti.map((s) => s.id) : []);
 
@@ -388,7 +404,6 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     await creaCasa(3, { dal: MARZO });
     await prova.pool.query("insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(3), societaN(1), ID_AGENZIA, MARZO]);
     await notte(OGGI);
-    const fermi = async () => (await righe<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))[0]?.n;
     let suo: Promise<EsitoDelBonifico> | undefined;
     const intanto = async () => {
       suo = registra({ casa: 3, chi: 1, societa: societaN(1) });
@@ -396,6 +411,114 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     };
     expect(await nelDatabase({ casa: 2, societa: societaN(1), intanto })).toBe("accettata");
     expect(await suo).toMatchObject({ esito: "altri-soldi" });
+  });
+
+  // Un bonifico di 910 € scritto sulla casa 1 a nome di Chiara, e poi sulla casa 2 a nome di Davide, che abita anche con lei.
+  test("un coinquilino con un'altra casa: lo stesso bonifico si vede e si chiede anche se è scritto a nome dell'altro, nei due versi", async () => {
+    await conDavide();
+    expect(await registra()).toEqual({ esito: "registrato" });
+    expect((await daPagare({ casa: 2 }))?.scritti).toMatchObject([{ chi: "Chiara Monti", altraCasa: { civico: "1" }, stessoAffitto: false }]);
+    expect(await registra({ casa: 2, da: elena })).toMatchObject({ esito: "altri-soldi", scritti: [{ come: "bonifico", chi: "Chiara Monti", importo: DOVUTO }] });
+    await senzaIncassi();
+    expect(await registra({ casa: 2 })).toEqual({ esito: "registrato" });
+    expect(await registra({ da: elena })).toMatchObject({ esito: "altri-soldi", scritti: [{ chi: "Davide Russo", altraCasa: { civico: "2" } }] });
+    // Se sono davvero altri, si registra: la riga è una sola, anche se Davide sta in tutte e due le case.
+    const visti = daGuardare(await registra({ da: elena }));
+    expect(visti).toHaveLength(1);
+    expect(await registra({ da: elena, visti })).toEqual({ esito: "registrato" });
+  });
+
+  test("lo stesso bonifico scritto nello stesso istante per i due coinquilini, su due case: ne resta uno, cinque volte su cinque", async () => {
+    await conDavide();
+    for (let n = 0; n < 5; n++) {
+      await senzaIncassi();
+      const tutti = await Promise.all([registra(), registra({ casa: 2, da: elena })]);
+      expect(esiti(tutti)).toEqual(["altri-soldi", "registrato"]);
+      expect(await quanti()).toBe(1);
+    }
+  });
+
+  // La casa 3 è affittata dalla società che Davide rappresenta; nella 4 la sua società divide l'affitto con un'altra persona.
+  test("la società di un coinquilino, e chi rappresenta la società con cui si divide la casa: si chiede, nei due versi", async () => {
+    await conDavide();
+    await creaCasa(3, { inquilino: DAVIDE, societa: true, dal: MARZO });
+    await creaCasa(4, { dal: MARZO });
+    await entra(4, { societa: societaN(DAVIDE) });
+    await notte(OGGI);
+    for (const [una, altra] of [
+      [{ casa: 1 }, { casa: 3, chi: DAVIDE }],
+      [{ casa: 4 }, { casa: 2 }],
+    ] as const) {
+      for (const [prima, poi] of [[una, altra], [altra, una]] as const) {
+        await senzaIncassi();
+        expect(await registra(prima)).toEqual({ esito: "registrato" });
+        expect((await registra({ ...poi, da: elena })).esito).toBe("altri-soldi");
+      }
+      await senzaIncassi();
+      expect(esiti(await Promise.all([registra(una), registra({ ...altra, da: elena })]))).toEqual(["altri-soldi", "registrato"]);
+    }
+  });
+
+  test("il coinquilino uscito: i bonifici arrivati da venti giorni dopo la sua uscita non si confondono più, quelli di prima sì, nei due versi", async () => {
+    await conDavide("2027-03-10");
+    const poi = { mesi: [[APRILE, DOVUTO]] as [string, number][], adesso: new Date("2027-04-02T08:00:00Z") };
+    for (const [arrivato, esito] of [["2027-03-29", "altri-soldi"], ["2027-03-30", "registrato"]] as const) {
+      for (const [prima, seconda] of [[1, 2], [2, 1]] as const) {
+        await senzaIncassi();
+        expect((await registra({ casa: prima, ...poi, arrivato })).esito).toBe("registrato");
+        expect((await registra({ casa: seconda, ...poi, arrivato, da: elena })).esito).toBe(esito);
+      }
+    }
+    // I suoi contano sempre: un arretrato della casa da cui è uscito, e la casa nuova.
+    const lArretrato = { casa: 1, chi: DAVIDE, ...poi, mesi: [[MARZO, DOVUTO]] as [string, number][], arrivato: "2027-04-01" };
+    const laNuova = { casa: 2, ...poi, arrivato: "2027-04-01" };
+    for (const [prima, seconda] of [[lArretrato, laNuova], [laNuova, lArretrato]] as const) {
+      await senzaIncassi();
+      expect((await registra(prima)).esito).toBe("registrato");
+      expect((await registra({ ...seconda, da: elena })).esito).toBe("altri-soldi");
+    }
+  });
+
+  // Senza un ordine uguale per tutti, due bonifici che si incrociano si aspetterebbero a vicenda e il database ne fermerebbe uno.
+  test("le persone di un affitto si bloccano in ordine: chi aspetta la prima non tiene ferma la seconda", async () => {
+    await conDavide();
+    const c = await prova.pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("select 1 from persona where id = $1 for no key update", [personaN(1)]);
+      const suo = registra({ chi: DAVIDE });
+      await expect.poll(fermi, { timeout: 5_000 }).toBe(1);
+      expect(await righe("select 1 from persona where id = $1 for no key update skip locked", [personaN(DAVIDE)])).toHaveLength(1);
+      await c.query("rollback");
+      expect(await suo).toEqual({ esito: "registrato" });
+    } finally {
+      c.release();
+    }
+  });
+
+  test("tanti bonifici insieme fra coinquilini che si incrociano: nessuno resta fermo, e di ogni giro se ne scrive uno", async () => {
+    await conDavide();
+    await entra(2, { persona: personaN(1) });
+    for (let n = 0; n < 10; n++) {
+      await senzaIncassi();
+      const tutti = await Promise.all([registra({ casa: 1, chi: DAVIDE }), registra({ casa: 2, chi: 1 }), registra({ casa: 1, chi: 1, da: elena }), registra({ casa: 2, chi: DAVIDE, da: elena })]);
+      expect(tutti.filter((e) => e.esito === "registrato")).toHaveLength(1);
+      expect(await quanti()).toBe(1);
+    }
+  });
+
+  test("Sara ha guardato un bonifico, e intanto Elena ne scrive un altro: la risposta di Sara non vale per tutti e due, e li rilegge", async () => {
+    await creaCasa(2, { inquilino: 1, dal: MARZO });
+    await notte(OGGI);
+    await registra();
+    const suAprile = { mesi: [[APRILE, DOVUTO]] as [string, number][] };
+    const visti = daGuardare(await registra(suAprile));
+    expect(visti).toHaveLength(1);
+    expect(await registra({ casa: 2, chi: 1, da: elena, visti })).toEqual({ esito: "registrato" });
+    const ancora = daGuardare(await registra({ ...suAprile, visti }));
+    expect(ancora).toHaveLength(2);
+    expect(ancora).toEqual(expect.arrayContaining(visti));
+    expect(await registra({ ...suAprile, visti: ancora })).toEqual({ esito: "registrato" });
   });
 
   test("i bonifici mandati da ƎE a chi possiede si vedono, e non chiedono niente", async () => {
@@ -438,9 +561,10 @@ describe("i giorni (scelta D)", () => {
     expect(await registra({ arrivato: "2027-03-06", adesso: notteFonda })).toEqual({ esito: "registrato" });
   });
 
-  test("più di un anno fa è quasi sempre l'anno sbagliato: si ricontrolla", async () => {
-    expect(await registra({ arrivato: "2026-03-03" })).toEqual({ esito: "impedito", impedimento: { perche: "giorno-lontano" } });
-    expect(await registra({ arrivato: "2026-03-04" })).toEqual({ esito: "registrato" });
+  test("un anno fa o più è quasi sempre l'anno sbagliato: si ricontrolla", async () => {
+    // Oggi, ma del 2026: è l'errore più comune.
+    expect(await registra({ arrivato: "2026-03-05" })).toEqual({ esito: "impedito", impedimento: { perche: "giorno-lontano" } });
+    expect(await registra({ arrivato: "2026-03-06" })).toEqual({ esito: "registrato" });
   });
 
   test("un mese aperto da più di un anno: i soldi già scritti per quel mese si vedono e chiedono, anche se sono più vecchi di un anno", async () => {
@@ -458,8 +582,8 @@ describe("i giorni (scelta D)", () => {
     await creaCasa(2, { dal: "2026-02-01", attivaDal: "2026-02-01" });
     await notte(OGGI);
     const FEBBRAIO_2026 = "2026-02-01";
-    await incassaIn(prova.pool, 2, { giorno: "2026-02-13", parti: [[FEBBRAIO_2026, DOVUTO]], mezzo: "bonifico" });
-    expect(await registra({ casa: 2, mesi: [["2026-03-01", DOVUTO]], arrivato: "2026-03-04" })).toMatchObject({ esito: "altri-soldi", scritti: [{ arrivato: "2026-02-13" }] });
+    await incassaIn(prova.pool, 2, { giorno: "2026-02-15", parti: [[FEBBRAIO_2026, DOVUTO]], mezzo: "bonifico" });
+    expect(await registra({ casa: 2, mesi: [["2026-03-01", DOVUTO]], arrivato: "2026-03-06" })).toMatchObject({ esito: "altri-soldi", scritti: [{ arrivato: "2026-02-15" }] });
   });
 
   test("arrivato due giorni dopo l'uscita: lo paga chi abitava, per il suo mese", async () => {

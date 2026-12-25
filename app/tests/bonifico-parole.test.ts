@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bonificoInParole, consegnaInRitardo, mancheranno, paginaDelBonifico, soldiInParole, type SoldiScritti } from "../src/lavoro/bonifico.ts";
+import { bonificoInParole, consegnaInRitardo, leggiLArrivo, mancheranno, paginaDelBonifico, soldiInParole, type SoldiScritti } from "../src/lavoro/bonifico.ts";
 import type { MeseDaIncassare } from "../src/lavoro/incasso.ts";
 
 // Le parole di «Registra il bonifico» (sessione 7b; DESIGN.md, «Testi e forme dell'agente nella sessione 7b»). Dati inventati.
@@ -35,6 +35,24 @@ describe("la consegna dopo un bonifico registrato tardi", () => {
     expect(consegnaInRitardo("2027-03-20", 10, "2027-03-31")).toBe("2027-03-30");
     expect(consegnaInRitardo("2026-12-28", 10, "2027-02-01")).toBe("2027-01-07");
     expect(consegnaInRitardo("2027-01-01", null, "2027-12-31")).toBeNull();
+  });
+});
+
+describe("l'anno sbagliato", () => {
+  // Il giorno giusto con l'anno di prima, per ogni giorno di quattro anni e per ogni bonifico arrivato fino a un mese prima.
+  test("l'anno di prima al posto di questo si ferma sempre, anche a gennaio e negli anni bisestili", () => {
+    const giorno = (da: string, piu: number) => new Date(Date.parse(da) + piu * 86_400_000).toISOString().slice(0, 10);
+    const passati: string[] = [];
+    for (let n = 0; n < 4 * 365 + 1; n++) {
+      const oggi = giorno("2027-01-01", n);
+      for (let fa = 0; fa <= 31; fa++) {
+        const giusto = giorno(oggi, -fa);
+        expect(leggiLArrivo(giusto, oggi).arrivato).toBe(giusto);
+        const sbagliato = `${String(Number(giusto.slice(0, 4)) - 1)}${giusto.slice(4)}`;
+        if (leggiLArrivo(sbagliato, oggi).arrivato) passati.push(`${sbagliato} il ${oggi}`);
+      }
+    }
+    expect(passati).toEqual([]);
   });
 });
 

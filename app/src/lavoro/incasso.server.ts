@@ -406,7 +406,13 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
     async registra(tx) {
       const [paga] = (await tx.execute<{ persona_id: string | null; societa_id: string | null }>(chiPaga(operatore, di.personaId, di.casaId, oggi))).rows;
       if (!paga) return { esito: "non-trovata" };
-      await bloccaChiPaga(tx, paga);
+      // Chi paga si blocca dopo la casa e prima di contare i suoi contanti: da due computer, su due sue case, il secondo
+      // aspetta e conta anche i primi.
+      await tx.execute(
+        paga.persona_id
+          ? sql`select 1 from persona where id = ${paga.persona_id} for no key update`
+          : sql`select 1 from societa where id = ${paga.societa_id} for no key update`,
+      );
       const [ora] = (await tx.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi, giornoDeiContanti))).rows;
       if (!ora) return { esito: "non-trovata" };
       if (!ora.inAgenzia) return { esito: "non-si-incassa" };
@@ -436,15 +442,6 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
     },
   });
 }
-
-// Chi paga si blocca dopo la casa e prima di contare i suoi soldi: da due computer, su due sue case, il secondo aspetta e conta
-// anche i primi (i contanti della giornata; per un bonifico, quelli già scritti).
-export const bloccaChiPaga = (tx: Esecutore, paga: { persona_id: string | null; societa_id: string | null }) =>
-  tx.execute(
-    paga.persona_id
-      ? sql`select 1 from persona where id = ${paga.persona_id} for no key update`
-      : sql`select 1 from societa where id = ${paga.societa_id} for no key update`,
-  );
 
 // L'incasso con le sue parti, la ricevuta numerata, i suoi file e il fatto nel quaderno: uguale per i contanti, il foglio di
 // carta e il bonifico sul conto di ƎE (sessione 7b), che nella ricevuta ha due giorni: quando è arrivato e quando si registra.

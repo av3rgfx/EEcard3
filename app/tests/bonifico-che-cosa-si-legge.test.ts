@@ -230,6 +230,16 @@ describe("chi possiede la casa", () => {
     expect(messaggiFinti()).toEqual([]);
   });
 
+  test("lo stesso modulo inviato di nuovo non rimanda i messaggi a chi abita e a chi possiede", async () => {
+    alle("2027-03-05T09:10:00Z");
+    const modulo = randomUUID();
+    expect(await bonifico({ modulo })).toEqual({ esito: "registrato" });
+    expect(messaggiFinti().map((m) => m.a).sort()).toEqual([ANDREA, DAVIDE].sort());
+    svuotaMessaggiFinti();
+    expect(await bonifico({ modulo })).toEqual({ esito: "registrato" });
+    expect(messaggiFinti()).toEqual([]);
+  });
+
   test("ritirato il giorno dopo, «consegnato» parte", async () => {
     alle("2027-03-05T09:10:00Z");
     await creaCasa(1, { dal: MARZO, dovePaga: "bonifico-ee" });

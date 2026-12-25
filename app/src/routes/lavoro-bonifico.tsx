@@ -182,7 +182,7 @@ function DaRegistrare({ pagina, torna, oggi }: { pagina: PaginaDelBonifico; torn
             </div>
             {mesi.length === 0 ? (
               <>
-                <Niente torna={torna} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati. Se sul conto c'è un altro bonifico, non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa." />
+                <Niente torna={torna} titolo="Niente da pagare" testo={`I mesi di ${pagina.chi} per questo affitto sono tutti pagati. Se sul conto c'è un altro bonifico, non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`} />
                 {pagina.appenaEntrata && <MeseDaPrima />}
                 <GiaScritti scritti={pagina.scritti} oggi={oggi} />
               </>

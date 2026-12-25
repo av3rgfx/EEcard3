@@ -28,7 +28,7 @@ export type SoldiScritti = {
   chi: string;
   // Chi l'ha scritto in Connetto; null se l'ha confermato chi li ha ricevuti.
   da: string | null;
-  // Un'altra casa di chi paga: un bonifico solo può essere per due.
+  // Un'altra casa di chi paga o di chi divide l'affitto: un bonifico solo può essere per due.
   altraCasa: Indirizzo | null;
   ricevuta: NumeroDellaRicevuta | null;
 };
@@ -48,18 +48,18 @@ export function forseGiaContati(scritti: readonly SoldiScritti[], { mesi, arriva
   });
 }
 
-// --- Il giorno in cui è arrivato (scelta D): obbligatorio, mai nel futuro. Oltre un anno fa è quasi sempre l'anno sbagliato, e il
-// giorno resta sulla ricevuta: si ricontrolla.
-const UN_ANNO = 366;
+// --- Il giorno in cui è arrivato (scelta D): obbligatorio, mai nel futuro, e da meno di un anno. Chi scrive l'anno di prima al posto
+// di questo sbaglia di 365 giorni o più: si ferma sempre, perché il giorno resta sulla ricevuta e decide la domanda qui sopra.
+export const GIORNI_INDIETRO = 364;
 export type ImpedimentoDelBonifico = Impedimento | { perche: "giorno-d-arrivo" | "giorno-futuro" | "giorno-lontano" };
 export function leggiLArrivo(scritto: string, oggi: string): { arrivato: string; errore: null } | { arrivato: null; errore: ImpedimentoDelBonifico } {
   if (!esiste(scritto)) return { arrivato: null, errore: { perche: "giorno-d-arrivo" } };
   if (scritto > oggi) return { arrivato: null, errore: { perche: "giorno-futuro" } };
-  if (giorniFra(scritto, oggi) > UN_ANNO) return { arrivato: null, errore: { perche: "giorno-lontano" } };
+  if (giorniFra(scritto, oggi) > GIORNI_INDIETRO) return { arrivato: null, errore: { perche: "giorno-lontano" } };
   return { arrivato: scritto, errore: null };
 }
 
-export const primoGiornoDArrivo = (oggi: string) => new Date(Date.parse(oggi) - UN_ANNO * 86_400_000).toISOString().slice(0, 10);
+export const primoGiornoDArrivo = (oggi: string) => new Date(Date.parse(oggi) - GIORNI_INDIETRO * 86_400_000).toISOString().slice(0, 10);
 
 // Il modulo: ogni mese con quanto mancava quando la pagina si è aperta, la cifra e il giorno scritti dalla banca, e i soldi già
 // scritti per cui chi registra ha risposto «Sono altri soldi».
@@ -99,7 +99,7 @@ export function bonificoInParole(i: ImpedimentoDelBonifico | { perche: "altri-so
     case "giorno-futuro":
       return "Questo giorno non è ancora arrivato: ricontrolla la data sull'estratto conto.";
     case "giorno-lontano":
-      return "È più di un anno fa: ricontrolla l'anno sull'estratto conto.";
+      return "È di un anno fa o più: ricontrolla l'anno sull'estratto conto.";
     default:
       return inParole(i, chi);
   }
