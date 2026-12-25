@@ -228,10 +228,14 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     marta.on("request", (r) => {
       if (r.method() === "POST") inviati.push(r.url());
     });
+    // Anche su un telefono piccolo «Annulla» è tutto in vista, sopra la barra in basso: dura 8 secondi.
+    await marta.setViewportSize({ width: 360, height: 640 });
     await ricevuto(marta).click();
     await expect(main.getByRole("status").filter({ hasText: "Parte tra pochi secondi. Resta su questa pagina." })).toBeVisible();
     const annulla = main.getByRole("button", { name: "Annulla" });
     await expect(annulla).toBeFocused();
+    const [bottone, barra] = [await annulla.boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
+    expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p6-s3-4-annulla");
     await annulla.click();
     await expect(ricevuto(marta)).toBeFocused();
@@ -390,6 +394,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await page.goto(`/lavoro/case/${casaN(2)}`);
     await page.getByRole("link", { name: /^Cambia come si consegna/ }).click();
     const foglio = page.getByRole("dialog", { name: /^Come consegnare il canone a Glicini/ });
+    await expect(foglio.getByRole("radio", { checked: true }).first()).toBeFocused();
     await foglio.getByRole("radio", { name: "Con bonifico" }).check();
     await guarda(page, "p6-difficile-foglio-preferenza");
     await page.setViewportSize(COMPUTER);

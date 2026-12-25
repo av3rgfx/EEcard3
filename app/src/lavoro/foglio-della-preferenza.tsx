@@ -67,7 +67,7 @@ export function FoglioDellaPreferenza({
           ]}
           scelto={risposta?.scelta ?? preferenza ?? "agenzia"}
           errore={null}
-          aiuto="Vale per i soldi non ancora consegnati. Da 5.000,00 € in su si consegna comunque con bonifico."
+          aiuto={"Vale per i soldi non ancora consegnati. Da 5.000,00\u00a0€ in su si consegna comunque con bonifico."}
           prefisso="preferenza"
         />
         {chiediLaFonte && (

@@ -166,7 +166,7 @@ function ConIlConto({ frase, conto, stato, chi, bonifico, ricevuta, telefono }: 
       {/* Di un bonifico (sessione 6e): a che punto è, «Ricevuto» per chi l'ha avuto, e la contabile. */}
       {stato && (
         <p className="flex gap-2 pt-1 text-base">
-          <Icona nome={arrivata ? "spunta" : "invia"} spessa={arrivata} className={`mt-0.5 size-5 shrink-0 ${arrivata ? "text-verde" : "text-testo-secondario"}`} />
+          <Icona nome={arrivata ? "spunta" : "meno"} spessa={arrivata} className={`mt-0.5 size-5 shrink-0 ${arrivata ? "text-verde" : "text-testo-secondario"}`} />
           <span className="min-w-0">
             <span className="font-forte">{stato.nome}</span>
             {dettaglio && `, ${dettaglio}`}

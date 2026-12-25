@@ -115,7 +115,10 @@ export function Foglio({ id, titolo, chiudi, children }: { id: string; titolo: s
   const finestra = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const aperta = finestra.current;
-    if (aperta && !aperta.open) aperta.showModal();
+    if (!aperta || aperta.open) return;
+    aperta.showModal();
+    // Il browser mette il fuoco sul primo comando: fra due scelte sembrerebbe scelta quella, non quella di adesso (sessione 6e).
+    if (document.activeElement?.matches("input[type=radio]")) aperta.querySelector<HTMLElement>("input[type=radio]:checked")?.focus();
   }, []);
   return (
     <ChiudiIlFoglio.Provider value={chiudi}>
