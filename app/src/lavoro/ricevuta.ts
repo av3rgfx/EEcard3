@@ -17,7 +17,9 @@ export const vuoleLaMarca = (centesimi: number) => centesimi > SOGLIA_DELLA_MARC
 // I due file di ogni ricevuta: il foglio ha la marca e la firma, il PDF dice ciò che è già vero quando si registra. Di una
 // ricevuta di carta c'è solo il PDF, che ne è la copia (sessione 5e): il foglio firmato è l'originale.
 export const FILE_DELLA_RICEVUTA = ["foglio", "pdf"] as const;
-export type FileDellaRicevuta = (typeof FILE_DELLA_RICEVUTA)[number];
+// «confermata»: il PDF di una consegna con bonifico dopo il «Ricevuto» (sessione 6e). Prende il posto di «pdf» per chi scarica.
+export const TIPI_DI_FILE = [...FILE_DELLA_RICEVUTA, "confermata"] as const;
+export type FileDellaRicevuta = (typeof TIPI_DI_FILE)[number];
 export const fileDi = (numero: NumeroDellaRicevuta | null): readonly FileDellaRicevuta[] => (numero?.carta ? ["pdf"] : FILE_DELLA_RICEVUTA);
 
 // Tutto ciò che Manrope sa scrivere (ricevute/caratteri): con un altro carattere, un'emoji o una lettera cinese, Typst non fa il
