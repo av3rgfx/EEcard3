@@ -1,12 +1,12 @@
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { lavoro, nonTrovata } from "../guardiano/guardiano.server.ts";
-import { rifiutoInParole } from "../lavoro/contabile.ts";
+import { giaInParole, rifiutoInParole } from "../lavoro/contabile.ts";
 import { riceviLaContabile } from "../lavoro/contabile.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/lavoro-consegna-contabile";
 
 // La contabile che l'operatore carica da «Registra la consegna» (pezzo 6, sessione 6e): il corpo della richiesta è il file, senza
-// il suo nome. La risposta è il numero da mandare con il modulo, o che cosa non va. Non registra niente.
+// il suo nome. La risposta è il numero da mandare con il modulo, con un avviso se quel file è già servito, o che cosa non va. Non registra niente.
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -17,7 +17,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const esito = await riceviLaContabile(accesso.db, chi, params.casa, request.body, peso === null ? null : Number(peso));
     switch (esito.esito) {
       case "caricata":
-        return Response.json({ id: esito.id }, { headers: NIENTE_CACHE });
+        return Response.json({ id: esito.id, avviso: esito.giaIn && giaInParole(esito.giaIn) }, { headers: NIENTE_CACHE });
       case "rifiutata":
         return Response.json({ rifiuto: rifiutoInParole(esito.perche) }, { status: 422, headers: NIENTE_CACHE });
       default:

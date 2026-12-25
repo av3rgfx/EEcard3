@@ -336,7 +336,7 @@ describe("la casa del proprietario", () => {
     expect(casa?.chiFaCosa).toEqual([
       { nome: "Proprietà", righe: ["Marta Ferri", "Paolo Gentile"] },
       { nome: "In affitto", righe: ["Chiara Monti"] },
-      { nome: "ƎE consegna il canone a", righe: ["Marta Ferri"] },
+      { nome: "ƎE consegna il canone a", righe: ["Marta Ferri", "Anche la parte di Paolo Gentile.", "Per cambiare chi lo riceve, chiama ƎE."] },
       { nome: "Chi conferma a ƎE di averlo ricevuto", righe: ["Marta Ferri"] },
       { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone: 5% di canone e spese, IVA compresa"] },
     ]);

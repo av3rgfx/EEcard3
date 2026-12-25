@@ -276,16 +276,18 @@ function consegnata(c: ConsegnaDelMese, prese: readonly ConsegnaDelMese[]): Sold
 const laSuaRicevuta = (c: ConsegnaDelMese) =>
   c.ricevuta ? { ricevuta: { href: `/ricevute/${c.ricevuta.id}`, nome: numeroDellaRicevuta({ ...c.ricevuta, carta: null, blocchetto: null }) } } : {};
 
+// Fine del pezzo 6: accanto a «Ricevuto», non solo sotto «Non lo vedi ancora?».
+const QUANDO_ARRIVA = "Un bonifico arriva di solito entro il giorno lavorativo dopo.";
 // Un bonifico (sessione 6e; DESIGN.md, «Consegna inviata» e «Stati, sempre parola e icona»): «Inviata» finché chi l'ha avuto non
 // preme «Ricevuto», poi «Consegnata» con chi e quando. A chi non può premerlo si dice a chi tocca.
 function delBonifico(c: ConsegnaDelMese): Pick<Soldi, "stato" | "chi" | "bonifico"> {
   const contabile = c.contabile && c.ricevuta ? `/ricevute/${c.ricevuta.id}/contabile.pdf` : null;
   const { conferma } = c;
   const quando = conferma && `confermata da ${conferma.tu ? "te" : conferma.da} ${ilGiornoDelMese(conferma.giorno)}`;
-  const aChi = c.aspetta ? `Il «Ricevuto» lo preme ${c.societa ? `chi rappresenta ${c.societa}` : c.chi}, quando vede i soldi sul conto.` : conIlPunto(`È andato a ${c.societa ?? c.chi}`);
+  const aChi = c.aspetta ? `Il «Ricevuto» lo preme ${c.societa ? `chi rappresenta ${c.societa}` : c.chi}, quando vede i soldi sul conto. ${QUANDO_ARRIVA}` : conIlPunto(`È andato a ${c.societa ?? c.chi}`);
   return {
     stato: quando ? { nome: "Consegnata", quando } : { nome: "Inviata" },
-    ...(!quando && !c.tocca && { chi: aChi }),
+    ...(!quando && { chi: c.tocca ? `Premi «Ricevuto» solo quando vedi i soldi sul conto. ${QUANDO_ARRIVA}` : aChi }),
     ...((c.tocca || contabile) && { bonifico: { id: c.id, conferma: c.tocca, contabile } }),
   };
 }
@@ -522,6 +524,8 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
   const diretto = casa.dove !== null && !passaDaEE({ dovePaga: casa.dove });
   // Chi ritira in agenzia passa quando vuole: il termine, accanto, faceva pensare che dopo i soldi non ci fossero più.
   const giorni = consegna && arrivaConBonifico(casa).conBonifico ? `, entro ${inGiorni(consegna.termine)} dall'incasso` : "";
+  const altri = proprietari.filter((p) => p !== aChi?.nome);
+  const perChi = altri.length > 0 ? [`Anche la parte di ${inElenco(altri)}.`] : [];
   const compenso = consegna?.trattenuto ? `Si trattiene dal canone${consegna.regola ? `: ${regolaInParole(consegna.regola)}` : ""}` : "Non si trattiene dal canone";
   return [
     { nome: "Proprietà", righe: proprietari },
@@ -530,7 +534,8 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
     ...(aChi && !diretto
       ? [
           // Il soggetto è ƎE: con «Il canone si consegna a» Chiara simulata credeva di dover pagare Marta (sessione 4e).
-          { nome: "ƎE consegna il canone a", righe: [`${aChi.nome}${giorni}`] },
+          // A chi possiede si dice anche che sono anche i soldi degli altri proprietari, e come si cambia chi lo riceve (fine del pezzo 6).
+          { nome: "ƎE consegna il canone a", righe: [`${aChi.nome}${giorni}`, ...(consegna ? [...perChi, "Per cambiare chi lo riceve, chiama ƎE."] : [])] },
           { nome: "Chi conferma a ƎE di averlo ricevuto", righe: [aChi.nome] },
         ]
       : []),

@@ -162,11 +162,12 @@ describe("gennaio pagato, in Via dei Tigli 14", () => {
 
   test("il termine si legge solo se i soldi arrivano con bonifico; il compenso si legge com'è scritto nell'incarico", async () => {
     const chiFaCosa = async () => (await apre(MARTA)).dati.casa?.chiFaCosa.slice(2);
+    const PER_CHI = ["Anche la parte di Paolo Gentile.", "Per cambiare chi lo riceve, chiama ƎE."];
     const compenso = { nome: "Compenso di ƎE", righe: ["Si trattiene dal canone: 5% di canone e spese, IVA compresa"] };
     const conferma = { nome: "Chi conferma a ƎE di averlo ricevuto", righe: ["Marta Ferri"] };
-    expect(await chiFaCosa()).toEqual([{ nome: "ƎE consegna il canone a", righe: ["Marta Ferri"] }, conferma, compenso]);
+    expect(await chiFaCosa()).toEqual([{ nome: "ƎE consegna il canone a", righe: ["Marta Ferri", ...PER_CHI] }, conferma, compenso]);
     await preferisce(ID_TIGLI, "bonifico");
-    expect(await chiFaCosa()).toEqual([{ nome: "ƎE consegna il canone a", righe: ["Marta Ferri, entro 10 giorni dall'incasso"] }, conferma, compenso]);
+    expect(await chiFaCosa()).toEqual([{ nome: "ƎE consegna il canone a", righe: ["Marta Ferri, entro 10 giorni dall'incasso", ...PER_CHI] }, conferma, compenso]);
     await preferisce(ID_TIGLI, null);
   });
 

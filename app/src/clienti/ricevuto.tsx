@@ -88,7 +88,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
         <div className="flex flex-col gap-3 overflow-hidden rounded-interno border border-linea bg-carta">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
             <p role="status" id={`parte-${consegna}`} className="min-w-0 flex-1 basis-40 text-base">
-              <span className="font-forte">Parte tra pochi secondi.</span> Resta su questa pagina.
+              <span className="font-forte">Il tuo «Ricevuto» parte tra pochi secondi.</span> Resta su questa pagina.
             </p>
             <button
               type="button"
@@ -132,7 +132,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer items-center self-start text-base font-forte text-rame underline underline-offset-4">Non lo vedi ancora?</summary>
         <p className="pb-2 text-base wrap-anywhere">
-          <ConIlNumero testo="Un bonifico arriva di solito entro il giorno lavorativo dopo. Se dopo due giorni lavorativi non c'è, chiama ƎE. Intanto non devi fare nulla." telefono={telefono} />
+          <ConIlNumero testo="Se dopo due giorni lavorativi non c'è, chiama ƎE. Intanto non devi fare nulla." telefono={telefono} />
         </p>
       </details>
     </div>
@@ -162,10 +162,12 @@ function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: Re
 
 // «Cambia» (PRODUCT.md §10.3, «Come il proprietario riceve la consegna»): chiuso è una riga. Funziona anche senza JavaScript.
 const COME = { agenzia: "In agenzia", bonifico: "Con bonifico" } as const;
-export function ComePreferisci({ casa, preferenza, perLa }: { casa: string; preferenza: keyof typeof COME; perLa: string | null }) {
+export function ComePreferisci({ casa, preferenza, perLa, telefono }: { casa: string; preferenza: keyof typeof COME; perLa: string | null; telefono: string | null }) {
+  // Connetto non sa se ƎE ha già il conto di chi riceve: lo si dice prima e dopo aver scelto (fine del pezzo 6).
+  const seMancaIlConto = `Se non le hai mai dato l'IBAN${perLa ? " della società" : ""}, chiama ƎE.`;
   const cheCosaVuolDire = {
     agenzia: "Passi a ritirarli in contanti, negli orari di apertura.",
-    bonifico: perLa ? conIlPunto(`ƎE li manda sul conto di ${perLa}`) : "ƎE li manda sul tuo conto.",
+    bonifico: `${perLa ? conIlPunto(`ƎE li manda sul conto di ${perLa}`) : "ƎE li manda sul tuo conto."} ${seMancaIlConto}`,
   };
   const invio = useFetcher<Esito>();
   const [controllo, daCapo] = useControllo(invio.data);
@@ -188,7 +190,10 @@ export function ComePreferisci({ casa, preferenza, perLa }: { casa: string; pref
         open={conJavaScript ? aperto && !salvata : undefined}
         onToggle={(evento) => {
           setAperto(evento.currentTarget.open);
-          if (evento.currentTarget.open) setInviata(null);
+          if (!evento.currentTarget.open) return;
+          setInviata(null);
+          // Con il testo grande il browser teneva fermo ciò che sta sotto, e le scelte si aprivano fuori dallo schermo.
+          evento.currentTarget.firstElementChild?.scrollIntoView({ block: "nearest" });
         }}
       >
         <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-interno outline-offset-2 [&::-webkit-details-marker]:hidden">
@@ -224,7 +229,7 @@ export function ComePreferisci({ casa, preferenza, perLa }: { casa: string; pref
               </label>
             ))}
           </fieldset>
-          <p className="text-secondario text-testo-secondario">Vale per i soldi che ƎE non ti ha ancora consegnato.</p>
+          <p className="text-secondario text-testo-secondario">Vale per i soldi che ƎE non ti ha ancora consegnato e per i mesi dopo.</p>
           {controllo === "controllo" ? (
             <Controllo cosa="la scelta è salvata" />
           ) : (
@@ -240,6 +245,11 @@ export function ComePreferisci({ casa, preferenza, perLa }: { casa: string; pref
         </invio.Form>
       </details>
       {salvata && <Conferma testo={`Scelta salvata: ${COME[preferenza].toLowerCase()}. La vede anche ƎE.`} />}
+      {salvata && preferenza === "bonifico" && (
+        <p className="text-base wrap-anywhere">
+          <ConIlNumero testo={seMancaIlConto} telefono={telefono} />
+        </p>
+      )}
     </div>
   );
 }

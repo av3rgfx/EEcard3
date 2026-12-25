@@ -128,7 +128,7 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await expect(page.getByRole("region", { name: /^Via dei Tigli 14, int\. 3/ }).filter({ hasText: "Da consegnare con bonifico" })).toContainText("Preferisce riceverli con bonifico");
     await guarda(page, "p6-s3-2-al-banco");
     await page.goto(`/lavoro/case/${ID_TIGLI}`);
-    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Consegna del canone.*Marta Ferri.*Adesso con bonifico.*Scelto dalla sua casa in Connetto\./);
+    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Come si consegna il canone.*Marta Ferri.*Da qui in poi con bonifico.*Scelto dalla sua casa in Connetto\./);
     await guarda(page, "p6-s3-2-scheda");
     await page.setViewportSize(COMPUTER);
     await page.getByRole("link", { name: /^Registra la consegna/ }).click();
@@ -231,10 +231,10 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     // Anche su un telefono piccolo «Annulla» è tutto in vista, sopra la barra in basso: dura 8 secondi.
     await marta.setViewportSize({ width: 360, height: 640 });
     await ricevuto(marta).click();
-    await expect(main.getByRole("status").filter({ hasText: "Parte tra pochi secondi. Resta su questa pagina." })).toBeVisible();
+    await expect(main.getByRole("status").filter({ hasText: "Il tuo «Ricevuto» parte tra pochi secondi. Resta su questa pagina." })).toBeVisible();
     const annulla = main.getByRole("button", { name: "Annulla" });
     await expect(annulla).toBeFocused();
-    await expect(annulla).toHaveAccessibleDescription("Parte tra pochi secondi. Resta su questa pagina.");
+    await expect(annulla).toHaveAccessibleDescription("Il tuo «Ricevuto» parte tra pochi secondi. Resta su questa pagina.");
     const [bottone, barra] = [await annulla.boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
     expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p6-s3-4-annulla");
@@ -436,7 +436,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await foglio.getByRole("radio", { name: "Al telefono" }).check();
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(page.getByText("Consegna del canone: adesso con bonifico.")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Sara Bianchi.*Adesso con bonifico.*Detto al telefono\./);
+    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Sara Bianchi.*Da qui in poi con bonifico.*Detto al telefono\./);
     await guarda(page, "p6-difficile-scheda");
     // Da «Al banco» di Marta, che la rappresenta: è lì, la fonte non si chiede.
     await page.setViewportSize(COMPUTER);

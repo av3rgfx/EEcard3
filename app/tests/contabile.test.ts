@@ -3,10 +3,10 @@ import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
-import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
-import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, rifiutoInParole, rifiutoSubito } from "../src/lavoro/contabile";
+import { giaInParole, PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, rifiutoInParole, rifiutoSubito } from "../src/lavoro/contabile";
 import { riceviLaContabile, rispostaConLaContabile } from "../src/lavoro/contabile.server";
 import { contabiliMaiUsate } from "../src/notte/contabili.server";
 import { databaseVuoto } from "./aiuto";
@@ -74,11 +74,36 @@ describe("che cosa si accetta", () => {
   test("un PDF vero si salva com'è, con la casa, chi l'ha caricato e senza una consegna", async () => {
     const file = unPdf();
     const esito = await carica(file);
-    expect(esito).toEqual({ esito: "caricata", id: expect.any(String) as string });
+    expect(esito).toEqual({ esito: "caricata", id: expect.any(String) as string, giaIn: null });
     expect(await salvate()).toEqual([{ casa: casaN(1), da: ID_SARA, peso: file.length, consegna: null }]);
     const { rows } = await prova.pool.query<{ contenuto: Buffer }>("select contenuto from contabile_della_consegna");
     expect(rows[0]?.contenuto.equals(file)).toBe(true);
     expect(inSospeso()).toEqual([]);
+  });
+
+  // Fine del pezzo 6 (sessione 6f): il PDF del mese scorso scelto per sbaglio passava in silenzio.
+  test("lo stesso PDF già in una consegna registrata si dice, con quale; si carica lo stesso, perché un bonifico può pagare due case", async () => {
+    const file = unPdf();
+    const prima = await carica(file);
+    // Caricata e basta, o già di un'altra agenzia: non dice niente.
+    expect(await carica(file)).toMatchObject({ giaIn: null });
+    if (prima.esito !== "caricata") throw new Error(prima.esito);
+    const consegna = randomUUID();
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id)
+        select '${consegna}', casa_id, agenzia_id, id, '${idDi("proprietario")}', '2027-02-08', 89300, 'bonifico', '${ID_SARA}' from incarico where casa_id = '${casaN(1)}';
+      insert into ricevuta (agenzia_id, anno, numero, consegna_id, dati) values ('${ID_AGENZIA}', 2027, 903, '${consegna}', '{}');
+      update contabile_della_consegna set consegna_id = '${consegna}' where id = '${prima.id}'; commit`);
+    const ancora = await carica(file, { casa: ID_TIGLI });
+    expect(ancora).toMatchObject({ esito: "caricata", giaIn: { giorno: "2027-02-08", numero: 903, anno: 2027, via: "Via del Pratello" } });
+    if (ancora.esito !== "caricata" || !ancora.giaIn) throw new Error("manca l'avviso");
+    expect(giaInParole(ancora.giaIn)).toBe(
+      "Questo PDF è già la contabile di un'altra consegna: n.\u00a0903/2027, l'8 febbraio 2027, Via del Pratello 1, int. 2, Bologna. Controlla di aver scelto quello giusto.",
+    );
+    // Un altro file, e un'altra agenzia, che non deve saperne niente.
+    expect(await carica(unPdf({ pagine: 2 }))).toMatchObject({ giaIn: null });
+    await prova.pool.query(`insert into casa (id, agenzia_id, via, civico, comune) values ('${casaN(9)}', '${ID_ALTRA_AGENZIA}', 'Via Altrove', '9', 'Bologna')`);
+    expect(await carica(file, { da: paola, casa: casaN(9) })).toMatchObject({ esito: "caricata", giaIn: null });
   });
 
   test("20 pagine sì, 21 no", async () => {

@@ -130,10 +130,21 @@ describe("la consegna in contanti (storie 1 e 2)", () => {
       trattenuto: true,
       regola: { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" },
       contantiOggi: 0,
-      incassi: [{ id: expect.any(String) as string, giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: letta?.mesi[0]?.id, importo: 94000 }] }],
-      mesi: [{ id: expect.any(String) as string, mese: FEBBRAIO, canone: 88000, oneri: 6000, incassato: 94000, prima: { incassato: 0, preso: 0 } }],
+      incassi: [{ id: expect.any(String) as string, giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: letta?.mesi[0]?.id, importo: 94000 }] }],
+      mesi: [{ id: expect.any(String) as string, mese: FEBBRAIO, canone: 88000, oneri: 6000, incassato: 94000, prima: { incassato: 0, preso: 0 }, daPrima: false }],
+      caricate: [],
       ultima: null,
     });
+  });
+
+  // Fine del pezzo 6: due strade per dare due volte gli stessi soldi, che la pagina adesso dice.
+  test("di un canone pagato con una ricevuta di carta c'è il numero del foglio; un mese aggiunto dopo si riconosce", async () => {
+    const [incasso] = await righe<{ id: string }>("select id from incasso");
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      update ricevuta set numero = null, carta = 12 where incasso_id = '${incasso?.id ?? ""}'; update canone_del_mese set aggiunto_il = '2027-02-04'; commit`);
+    const letta = await daConsegnare();
+    expect(letta?.incassi.map((i) => i.carta)).toEqual([12]);
+    expect(letta?.mesi.map((m) => m.daPrima)).toEqual([true]);
   });
 
   test("Marta ritira: la consegna, il conto del mese, l'incasso consegnato e il fatto nel quaderno", async () => {

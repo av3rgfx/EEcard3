@@ -7,7 +7,7 @@ import { avvisoDellaConsegna, type MeseNelMessaggio } from "./avvisi-del-canone.
 import { avvisaChiPuo, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
-import { cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
+import { CONSEGNE_NELLO_STORICO, cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
 import { leggiData } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "./ricevuta.server.ts";
@@ -31,7 +31,7 @@ const REGOLA = sql`json_build_object('come', x.compenso_come, 'valore', x.compen
 // cifra più alta fra calcolata e trattenuta: uno sconto resta uno sconto, e ciò che si è preso in più non si riprende.
 const mesiInJson = (casa: SQL) => sql`(
   select coalesce(json_agg(json_build_object('id', k.id, 'mese', k.mese, 'canone', v.canone, 'oneri', v.oneri, 'incassato', q.incassato,
-    'prima', json_build_object('incassato', coalesce(gia.incassato, 0), 'preso', coalesce(gia.preso, 0))) order by k.mese), '[]')
+    'prima', json_build_object('incassato', coalesce(gia.incassato, 0), 'preso', coalesce(gia.preso, 0)), 'daPrima', k.aggiunto_il is not null) order by k.mese), '[]')
   from (
       select p.canone_del_mese_id as id, sum(p.importo)::integer as incassato
       from locazione l join incasso y on y.locazione_id = l.id and y.agenzia_id = l.agenzia_id and y.consegna_id is null join parte_dell_incasso p on p.incasso_id = y.id
@@ -53,12 +53,16 @@ const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
     c.consegna_preferita as preferenza, coalesce(x.compenso_trattenuto, false) as trattenuto, ${REGOLA} as regola,
     contanti_consegnati(x.persona_id, x.societa_id, ${oggi}::date) as "contantiOggi",
     (select coalesce(json_agg(json_build_object('id', y.id, 'giorno', y.giorno, 'chi', coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale),
+        'carta', (select r.carta from ricevuta r where r.incasso_id = y.id),
         'parti', (select json_agg(json_build_object('meseId', w.canone_del_mese_id, 'importo', w.importo)) from parte_dell_incasso w where w.incasso_id = y.id))
         order by y.giorno, y.registrato_il), '[]')
       from locazione l join incasso y on y.locazione_id = l.id and y.consegna_id is null
         left join persona p on p.id = y.persona_id left join societa s on s.id = y.societa_id
       where l.casa_id = c.id) as incassi,
     ${mesiInJson(sql`c.id`)} as mesi,
+    (select coalesce(json_agg(json_build_object('id', b.id, 'da', d.nome || ' ' || d.cognome, 'mia', d.id = ${operatore.accountDiLavoroId}, 'il', b.caricata_il) order by b.caricata_il), '[]')
+      from contabile_della_consegna b join account_di_lavoro d on d.id = b.da_lavoro_id
+      where b.casa_id = c.id and b.agenzia_id = c.agenzia_id and b.consegna_id is null) as caricate,
     (select json_build_object('modulo', u.id, 'giorno', u.giorno, 'importo', u.importo, 'ritira', ${A_CHI_E_ANDATA})
       from consegna u where u.casa_id = c.id order by u.registrata_il desc limit 1) as ultima
   from casa c join lateral ${incaricoInVigore(sql`c.id`)} x on true cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
@@ -70,6 +74,37 @@ const CHI_RITIRA = sql.raw(`coalesce(u.delegato, (select p.nome || ' ' || p.cogn
 
 // Lo stesso, dove si dice «a»: un bonifico va sul conto della società, non a chi la rappresenta.
 export const A_CHI_E_ANDATA = sql`case when u.mezzo = 'bonifico' and u.societa_id is not null then (select s.ragione_sociale from societa s where s.id = u.societa_id) else ${CHI_RITIRA} end`;
+
+// Di una consegna «u»: a chi è andata, chi l'ha presa e per quale delega, e il «Ricevuto» di un bonifico (ConsegnaRegistrata).
+const CHI_L_HA_AVUTA = sql`'mezzo', u.mezzo, 'importo', u.importo, 'giorno', u.giorno, 'delegaDel', u.delega_del, 'ritira', ${CHI_RITIRA},
+  'chi', coalesce((select s.ragione_sociale from societa s where s.id = u.societa_id), (select p.nome || ' ' || p.cognome from persona p where p.id = u.persona_id)),
+  'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id),
+  'conferma', (select json_build_object('da', p.nome || ' ' || p.cognome, 'il', k.confermata_il) from conferma_della_consegna k join persona p on p.id = k.persona_id where k.consegna_id = u.id)`;
+
+// Nello «Storico» della scheda della casa: le ultime consegne, dalla più recente, e una in più per sapere se ce ne sono altre
+// (fine del pezzo 6).
+export type ConsegnaDellaCasa = Pick<ConsegnaRegistrata, "mezzo" | "importo" | "giorno" | "delegaDel" | "ritira" | "chi" | "rappresentante" | "conferma" | "da"> & {
+  id: string;
+  mesi: string[];
+  numero: string | null;
+};
+export const consegneDellaCasaInJson = (casa: SQL) => sql`(
+  select coalesce(json_agg(json_build_object('id', u.id, ${CHI_L_HA_AVUTA}, 'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = u.da_lavoro_id),
+      'mesi', (select json_agg(k.mese order by k.mese) from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id),
+      'numero', (select r.numero || '/' || r.anno from ricevuta r where r.consegna_id = u.id)) order by u.giorno desc, u.registrata_il desc), '[]')
+  from (select * from consegna where casa_id = ${casa} order by giorno desc, registrata_il desc limit ${CONSEGNE_NELLO_STORICO + 1}) u)`;
+
+// In «Oggi»: i bonifici mandati e non ancora confermati, dal più vecchio (fine del pezzo 6). Solo quelli che qualcuno può
+// ancora confermare: chi li ha avuti possiede ancora la casa.
+export type BonificoDaConfermare = Indirizzo & { id: string; casaId: string; chi: string; importo: number; giorno: string; quanti: number };
+export const bonificiDaConfermareInJson = (agenziaId: string, oggi: string, quante: number) => sql`(
+  select coalesce(json_agg(b order by b.giorno, b.registrata_il), '[]') from (
+    select u.id, u.casa_id as "casaId", u.importo, u.giorno, u.registrata_il, c.via, c.civico, c.interno, c.comune, ${A_CHI_E_ANDATA} as chi, count(*) over ()::integer as quanti
+    from consegna u join casa c on c.id = u.casa_id
+    where u.agenzia_id = ${agenziaId} and u.mezzo = 'bonifico' and not exists (select from conferma_della_consegna k where k.consegna_id = u.id)
+      and exists (select from proprieta q where q.casa_id = u.casa_id and (q.persona_id = u.persona_id or q.societa_id = u.societa_id)
+        and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date))
+    order by u.giorno, u.registrata_il limit ${quante}) b)`;
 
 // Le case con qualcosa da consegnare, per la coda, «Al banco» e la scheda della casa (inElenco in consegna.ts le conta).
 // «scelte»: una lettura con «casa_id» e «dal», il giorno dell'incasso più vecchio.
@@ -147,11 +182,7 @@ export async function paginaDellaConsegna(
   const [riga] = (
     await db.execute<{ registrata: ConsegnaRegistrata | null; daConsegnare: DaConsegnare | null }>(sql`
       select (
-        select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune, 'mezzo', u.mezzo,
-          'conferma', (select json_build_object('da', p.nome || ' ' || p.cognome, 'il', k.confermata_il) from conferma_della_consegna k join persona p on p.id = k.persona_id where k.consegna_id = u.id),
-          'chi', coalesce((select s.ragione_sociale from societa s where s.id = u.societa_id), (select p.nome || ' ' || p.cognome from persona p where p.id = u.persona_id)),
-          'ritira', ${CHI_RITIRA}, 'delegaDel', u.delega_del,
-          'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome, 'mia', d.id = ${operatore.accountDiLavoroId},
+        select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune, ${CHI_L_HA_AVUTA}, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome, 'mia', d.id = ${operatore.accountDiLavoroId},
           'trattenuto', (select i.compenso_trattenuto from incarico i where i.id = u.incarico_id), 'fattura', u.fattura,
           'parti', (select json_agg(json_build_object('mese', k.mese, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo) order by k.mese)
             from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id),

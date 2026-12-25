@@ -5,6 +5,8 @@ import {
   campiDalModulo,
   campoDi,
   chiHaRitirato,
+  consegnatoAMano,
+  contabileInSospeso,
   cosaImpedisce,
   giaConsegnato,
   ilCompenso,
@@ -12,6 +14,7 @@ import {
   inParole,
   mezzoDaUsare,
   statoDelBonifico,
+  vaControllatoIlCompenso,
   type CampiDellaConsegna,
   type DaConsegnare,
   type Impedimento,
@@ -22,7 +25,7 @@ import {
 // database: le stesse funzioni nella pagina e sul server. Solo dati inventati: la storia 2, Via del Pratello 12.
 
 const OGGI = "2027-02-05";
-const FEBBRAIO = { id: "febbraio", mese: "2027-02-01", canone: 88_000, oneri: 6_000, incassato: 94_000, prima: { incassato: 0, preso: 0 } };
+const FEBBRAIO = { id: "febbraio", mese: "2027-02-01", canone: 88_000, oneri: 6_000, incassato: 94_000, prima: { incassato: 0, preso: 0 }, daPrima: false };
 const MARZO = { ...FEBBRAIO, id: "marzo", mese: "2027-03-01" };
 const PRATELLO: DaConsegnare = {
   via: "Via del Pratello",
@@ -38,8 +41,9 @@ const PRATELLO: DaConsegnare = {
   trattenuto: true,
   regola: { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" },
   contantiOggi: 0,
-  incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 94_000 }] }],
+  incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: 94_000 }] }],
   mesi: [FEBBRAIO],
+  caricate: [],
   ultima: null,
 };
 const campi = (altro: Partial<CampiDellaConsegna> = {}): CampiDellaConsegna => ({
@@ -77,8 +81,8 @@ describe("il conto per mese", () => {
       ...PRATELLO,
       mesi: [FEBBRAIO, MARZO],
       incassi: [
-        { id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 50_000 }] },
-        { id: "i2", giorno: "2027-02-05", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 44_000 }, { meseId: "marzo", importo: 94_000 }] },
+        { id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: 50_000 }] },
+        { id: "i2", giorno: "2027-02-05", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: 44_000 }, { meseId: "marzo", importo: 94_000 }] },
       ],
     };
     expect(ilRiepilogo(due, campi({ incassi: ["i1", "i2"] })).righe.map((r) => [r.mese, r.incassato, r.compenso])).toEqual([
@@ -89,7 +93,7 @@ describe("il conto per mese", () => {
   });
 
   test("con un acconto già consegnato si trattiene solo il resto", () => {
-    const resto = { mesi: [{ ...FEBBRAIO, prima: { incassato: 50_000, preso: 2_500 } }], incassi: [{ id: "i1", giorno: "2027-02-05", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 44_000 }] }] };
+    const resto = { mesi: [{ ...FEBBRAIO, prima: { incassato: 50_000, preso: 2_500 } }], incassi: [{ id: "i1", giorno: "2027-02-05", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: 44_000 }] }] };
     expect(ilRiepilogo({ ...PRATELLO, ...resto }, campi())).toMatchObject({ incassato: 44_000, compenso: 2_200, netto: 41_800 });
   });
 
@@ -113,7 +117,7 @@ describe("il conto per mese", () => {
           ...PRATELLO,
           regola: { come: "percentuale-canone-e-spese", valore, iva: "da-aggiungere" },
           mesi: [{ ...FEBBRAIO, canone: arrivato, oneri: 0 }],
-          incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: arrivato }] }],
+          incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: arrivato }] }],
         };
         const conto = ilRiepilogo(ora, campi({ correzioni: { febbraio: { compenso: (scritto / 100).toFixed(2).replace(".", ","), motivo: "sconto" } } }));
         if (scritto > arrivato) expect(conto).toMatchObject({ netto: null, righe: [{ errore: "troppo" }] });
@@ -148,7 +152,7 @@ describe("il compenso corretto per quel mese (storia 2, passo 3)", () => {
     expect(dice(perche(corretto("940")))).toBe("Il compenso prende tutta la somma: non resta niente da consegnare. Si consegna con il prossimo incasso.");
   });
   test("vale solo per quel mese", () => {
-    const due = { mesi: [FEBBRAIO, MARZO], incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 94_000 }, { meseId: "marzo", importo: 94_000 }] }] };
+    const due = { mesi: [FEBBRAIO, MARZO], incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: 94_000 }, { meseId: "marzo", importo: 94_000 }] }] };
     expect(ilRiepilogo({ ...PRATELLO, ...due }, campi(corretto("45"))).righe.map((r) => r.compenso)).toEqual([4_500, 4_700]);
   });
 });
@@ -168,7 +172,7 @@ describe("che cosa impedisce di registrare, nell'ordine della pagina", () => {
       trattenuto: false,
       contantiOggi,
       mesi: [{ ...FEBBRAIO, canone: netto, oneri: 0 }],
-      incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: netto }] }],
+      incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: netto }] }],
     });
     expect(perche({}, grande(499_999))).toBeNull();
     expect(dice(perche({}, grande(500_000)))).toBe("In contanti si arriva al massimo a 4.999,99 € al giorno per persona. Per questa somma serve un bonifico.");
@@ -221,7 +225,7 @@ describe("con un bonifico", () => {
     trattenuto: false,
     contantiOggi,
     mesi: [{ ...FEBBRAIO, canone: netto, oneri: 0, incassato: netto }],
-    incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: netto }] }],
+    incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "febbraio", importo: netto }] }],
   });
   const usa = (ora: Partial<DaConsegnare>, scelto: "contanti" | "bonifico" | null = null) => {
     const tutto = { ...PRATELLO, ...ora };
@@ -277,6 +281,39 @@ describe("con un bonifico", () => {
   test("chi arriva secondo legge che è partito un bonifico", () => {
     const gia = { da: "Sara Bianchi", il: "2027-02-05T10:12:00Z", importo: 89_500, ritira: "Marta Ferri", mezzo: "bonifico" as const };
     expect(giaConsegnato(gia, OGGI)).toBe("Già consegnato con bonifico: 895,00 € a Marta Ferri. L'ha registrato Sara Bianchi alle 11:12.");
+  });
+});
+
+describe("prima di mandare altri soldi (fine del pezzo 6)", () => {
+  // Le 11:12 dell'8 febbraio 2027, a Roma.
+  const elena = { id: "c1", da: "Elena Riva", mia: false, il: "2027-02-08T10:12:00Z" };
+
+  test("una contabile caricata e mai registrata: il bonifico può essere già partito", () => {
+    expect(contabileInSospeso([elena], "2027-02-08")).toBe(
+      "Elena Riva ha caricato una contabile per questa casa alle 11:12, e la consegna non è registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.",
+    );
+    expect(contabileInSospeso([elena, { ...elena, mia: true, il: "2027-02-08T11:00:00Z" }], "2027-02-09")).toBe(
+      "Hai caricato una contabile per questa casa l'8 febbraio alle 12:00, e la consegna non è registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.",
+    );
+    expect(contabileInSospeso([], "2027-02-08")).toBeNull();
+  });
+
+  test("un canone segnato da una ricevuta di carta può essere già stato consegnato, a mano", () => {
+    const [diCarta, normale] = [{ carta: 12 }, { carta: null }];
+    expect(consegnatoAMano([normale])).toBeNull();
+    expect(consegnatoAMano([normale, diCarta])).toBe("Pagato con la ricevuta di carta n.\u00a012: controlla che non sia già stato consegnato a mano.");
+    expect(consegnatoAMano([diCarta, { carta: 15 }])).toBe("Pagati con le ricevute di carta n.\u00a012 e 15: controlla che non siano già stati consegnati a mano.");
+  });
+
+  test("un mese da prima di Connetto con la cifra fissa: il compenso può essere già stato preso", () => {
+    const fisso = { trattenuto: true, regola: { come: "fisso", valore: 5_000, iva: "compresa" } } as const;
+    const daPrima = { ...FEBBRAIO, daPrima: true };
+    expect(vaControllatoIlCompenso(fisso, daPrima)).toBe(true);
+    expect(vaControllatoIlCompenso(fisso, FEBBRAIO)).toBe(false);
+    // Una percentuale segue ciò che è arrivato in Connetto; e se una parte del mese è già consegnata, il conto parte da lì.
+    expect(vaControllatoIlCompenso(PRATELLO, daPrima)).toBe(false);
+    expect(vaControllatoIlCompenso(fisso, { ...daPrima, prima: { incassato: 40_000, preso: 5_000 } })).toBe(false);
+    expect(vaControllatoIlCompenso({ ...fisso, trattenuto: false }, daPrima)).toBe(false);
   });
 });
 

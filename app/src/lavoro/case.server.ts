@@ -4,7 +4,7 @@ import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
-import { daConsegnareDellaCasaInJson } from "./consegna.server.ts";
+import { consegneDellaCasaInJson, daConsegnareDellaCasaInJson, type ConsegnaDellaCasa } from "./consegna.server.ts";
 import type { FonteDellaPreferenza } from "./preferenza.server.ts";
 import type { DatiDelCanone, MeseAperto } from "./correzione.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
@@ -329,6 +329,8 @@ export type Mancante =
 export type CambioDellaPreferenza = { giorno: string; chi: string; fonte: FonteDellaPreferenza | "piattaforma"; dopo: Preferenza };
 export type SchedaDellaCasa = Indirizzo & {
   preferenze: CambioDellaPreferenza[];
+  // Le ultime consegne del canone, dalla più recente: una in più di quante la scheda ne mostra (fine del pezzo 6).
+  consegne: ConsegnaDellaCasa[];
   id: string;
   indirizzo: string;
   attiva: boolean;
@@ -407,6 +409,7 @@ export async function schedaDellaCasa(
         attivaDal: string | null;
         aggiunti: MeseAggiunto[];
         preferenze: CambioDellaPreferenza[];
+        consegne: ConsegnaDellaCasa[];
         daConsegnare: RigaInElenco[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
@@ -437,6 +440,7 @@ export async function schedaDellaCasa(
             'fonte', f.fonte, 'dopo', f.dopo) order by f.il, f.id), '[]')
           from fatto f left join account_di_lavoro d on d.id = f.da_lavoro_id left join persona p on p.id = f.persona_id
           where f.casa_id = c.id and f.tipo = 'preferenza-cambiata') as preferenze,
+        ${consegneDellaCasaInJson(sql`c.id`)} as consegne,
         ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
         ${
           conIMesi

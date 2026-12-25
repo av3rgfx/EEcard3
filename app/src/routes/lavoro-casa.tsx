@@ -58,6 +58,7 @@ import {
   type MeseAperto,
 } from "../lavoro/correzione.ts";
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
+import { chiHaRitirato, CONSEGNE_NELLO_STORICO, paginaDellaConsegna, statoDelBonifico } from "../lavoro/consegna.ts";
 import { aggiungiLaRegola } from "../lavoro/compenso.server.ts";
 import { FoglioDelCompenso, type RispostaDelCompenso } from "../lavoro/foglio-del-compenso.tsx";
 import { CambiaLaPreferenza, confermaDellaPreferenza, DA_DOVE, FoglioDellaPreferenza, IN_CHE_MODO, type RispostaDellaPreferenza } from "../lavoro/foglio-della-preferenza.tsx";
@@ -394,8 +395,10 @@ function chiRiceve({ attiva, incarico: { dati, firmatari } }: SchedaDellaCasa) {
   return riceve ? nomeDelFirmatario(riceve) : null;
 }
 
-// Le correzioni del canone, i mesi aggiunti e i cambi di come si consegna, insieme: dal giorno più recente.
-function vociDelloStorico(scheda: SchedaDellaCasa) {
+// Le correzioni del canone, i mesi aggiunti, i cambi di come si consegna e, dalla fine del pezzo 6, le ultime consegne con la
+// loro pagina: chi risponde al telefono le ritrova da qui. Dal giorno più recente.
+type VoceDelloStorico = { chiave: string; giorno: string; chi: string; titolo: string; righe: string[]; nota: string; a?: { href: string; testo: string } };
+function vociDelloStorico(scheda: SchedaDellaCasa, oggi: string): VoceDelloStorico[] {
   const correzioni = scheda.correzioni.map((c) => ({
     chiave: String(c.versione),
     giorno: c.giorno,
@@ -413,8 +416,20 @@ function vociDelloStorico(scheda: SchedaDellaCasa) {
     nota: "Da prima di Connetto.",
   }));
   // Come si consegna il canone, dalla sessione 6e.
-  const preferenze = scheda.preferenze.map((p, n) => ({ chiave: `preferenza-${String(n)}`, giorno: p.giorno, chi: p.chi, titolo: "Consegna del canone", righe: [`Adesso ${IN_CHE_MODO[p.dopo]}`], nota: DA_DOVE[p.fonte] }));
-  return [...preferenze, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno));
+  const preferenze = scheda.preferenze.map((p, n) => ({ chiave: `preferenza-${String(n)}`, giorno: p.giorno, chi: p.chi, titolo: "Come si consegna il canone", righe: [`Da qui in poi ${IN_CHE_MODO[p.dopo]}`], nota: DA_DOVE[p.fonte] }));
+  const consegne = scheda.consegne
+    .slice(0, CONSEGNE_NELLO_STORICO)
+    .toReversed()
+    .map((c) => ({
+      chiave: c.id,
+      giorno: c.giorno,
+      chi: c.da,
+      titolo: "Canone consegnato",
+      righe: [`${nomeDeiMesi(c.mesi)}: ${euro(c.importo)}`],
+      nota: [chiHaRitirato(c), ...(c.mezzo === "bonifico" ? [statoDelBonifico(c, oggi)] : [])].join(" "),
+      a: { href: paginaDellaConsegna(scheda.id, c.id), testo: `Apri la consegna${c.numero ? ` n.\u00a0${c.numero}` : ""}` },
+    }));
+  return [...preferenze, ...consegne, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno));
 }
 
 function DaInserire() {
@@ -776,13 +791,13 @@ export default function Casa() {
 
         {/* Com'era prima, chi l'ha corretto e perché: le versioni restano (PRODUCT.md §7). Dalla 5e anche i mesi aggiunti. La
             voce più recente in cima. */}
-        {scheda.correzioni.length + scheda.aggiunti.length + scheda.preferenze.length > 0 && (
+        {scheda.correzioni.length + scheda.aggiunti.length + scheda.preferenze.length + scheda.consegne.length > 0 && (
           <section aria-labelledby="storico" className={`${riquadroDaLeggere} gap-3 due-colonne:col-span-2`}>
             <h2 id="storico" className="text-sezione">
               Storico
             </h2>
             <ul className="flex flex-col">
-              {vociDelloStorico(scheda).map((v) => (
+              {vociDelloStorico(scheda, pagina.oggi).map((v) => (
                 <li key={v.chiave} className="grid gap-x-6 gap-y-1 border-t border-linea-leggera py-3 laterale:grid-cols-[13rem_minmax(0,1fr)]">
                   <p className="flex flex-col">
                     <span className="text-base font-forte">{v.titolo}</span>
@@ -797,10 +812,18 @@ export default function Casa() {
                       ))}
                     </ul>
                     <p className="text-secondario text-testo-secondario wrap-anywhere">{v.nota}</p>
+                    {v.a && (
+                      <Link to={v.a.href} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+                        {v.a.testo}
+                      </Link>
+                    )}
                   </div>
                 </li>
               ))}
             </ul>
+            {scheda.consegne.length > CONSEGNE_NELLO_STORICO && (
+              <p className="text-secondario text-testo-secondario">Delle consegne del canone qui ci sono le ultime {CONSEGNE_NELLO_STORICO}.</p>
+            )}
           </section>
         )}
       </div>

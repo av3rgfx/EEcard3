@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { caricaViaDeiTigli, ID_LOCAZIONE_FINITA, ID_TIGLI, PERSONE, type Tipo } from "../prova/via-dei-tigli";
-import { entrateFermeDaSole, schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
+import { daSeguire, schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { apertiDiRecente, cerca, modificaLaPersona, segnaAperta, svuotaRecenti } from "../src/lavoro/persone.server";
 import { nuovaCasaDallaRicerca, paroleScritte, pezziTrovati } from "../src/lavoro/ricerca";
@@ -106,7 +106,7 @@ describe("omonimi distinti", () => {
       `insert into limite_di_accesso (account_id, errori_di_fila, fermo_il)
        select id, 10, now() from account where persona_id in ('${MARCO}', '${ID_MARCO_SAN_FELICE}')`,
     );
-    const { fermi } = await entrateFermeDaSole(prova.db, sara, OGGI);
+    const { fermi } = await daSeguire(prova.db, sara, OGGI);
     expect(fermi.map((f) => `${f.nome} ${f.cognome} · ${f.riga}`).sort()).toEqual([TRE_MARCO[0], TRE_MARCO[2]]);
   });
 });

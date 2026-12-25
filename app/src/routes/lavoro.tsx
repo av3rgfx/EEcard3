@@ -1,9 +1,13 @@
 import { Link, redirect, useLoaderData } from "react-router";
-import { entrateFermeDaSole } from "../accesso/banco.server.ts";
+import { daSeguire } from "../accesso/banco.server.ts";
 import { esci } from "../accesso/entrata.server.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { quandoDaOggi } from "../accesso/testi.server.ts";
 import { lavoro } from "../guardiano/guardiano.server.ts";
+import { ilGiorno } from "../guardiano/parole.ts";
+import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
+import { paginaDellaConsegna } from "../lavoro/consegna.ts";
+import { euro } from "../lavoro/importi.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro";
 
@@ -11,18 +15,20 @@ import type { Route } from "./+types/lavoro";
 // (scelta H dell'agente, ticket «Revisione dell'attivazione in ufficio»): nel pezzo 2 la fascia della seconda passkey
 // finché manca (DESIGN.md, primo accesso) e le entrate ferme da sole con la riga «chi è e dove» (DESIGN.md, «Riapri
 // l'accesso» con un foglio: «la voce in Oggi»; «Chi è e dove»); chiamate e messaggi arrivano con i pezzi che li creano.
-// Senza niente da seguire, «Niente da seguire». Poi «Cosa vedi» (provvisoria, 1.5). La sua azione è «Esci», dal telaio.
+// Dalla fine del pezzo 6 anche i bonifici a cui manca il «Ricevuto». Senza niente da seguire, «Niente da seguire». Poi «Cosa vedi» (provvisoria, 1.5). La sua azione è «Esci», dal telaio.
 export function meta() {
   return [{ title: "Oggi · Connetto" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { chi, accesso, operatore } = await lavoro(request);
-  const { fermi, quanti } = await entrateFermeDaSole(accesso.db, chi);
+  const { fermi, quanti, bonifici, quantiBonifici } = await daSeguire(accesso.db, chi);
   return {
     operatore,
     passkey: chi.passkey,
     quanti,
+    quantiBonifici,
+    bonifici: bonifici.map((b) => ({ a: paginaDellaConsegna(b.casaId, b.id), chi: b.chi, quanto: `${euro(b.importo)}, inviati ${ilGiorno(b.giorno)}`, dove: indirizzoBreve(b) })),
     fermi: fermi.map((f) => ({
       id: f.personaId,
       nome: `${f.nome} ${f.cognome}`,
@@ -41,7 +47,7 @@ export async function action({ request }: Route.ActionArgs) {
 const collegamento = "min-h-11 self-start py-2 text-base font-forte text-rame underline underline-offset-4";
 
 export default function Oggi() {
-  const { operatore, passkey, fermi, quanti } = useLoaderData<typeof loader>();
+  const { operatore, passkey, fermi, quanti, bonifici, quantiBonifici } = useLoaderData<typeof loader>();
   return (
     <Telaio operatore={operatore} scheda="oggi">
       <h1 className="text-titolo">Oggi</h1>
@@ -84,11 +90,33 @@ export default function Oggi() {
           )}
         </section>
       )}
-      {fermi.length === 0 && (
+      {bonifici.length > 0 && (
+        <section aria-labelledby="bonifici" className="flex max-w-2xl flex-col gap-3">
+          <h2 id="bonifici" className="text-sezione">
+            Bonifici senza «Ricevuto»
+          </h2>
+          <p className="text-secondario text-testo-secondario">Li conferma chi li riceve, dalla sua casa in Connetto. Dal più vecchio.</p>
+          <ul className="flex flex-col gap-2">
+            {bonifici.map((b) => (
+              <li key={b.a}>
+                <Link to={b.a} className="flex min-h-11 flex-col rounded-interno border border-linea bg-carta px-4 py-3 text-base wrap-anywhere">
+                  <span className="font-forte text-rame underline underline-offset-4">{b.chi}</span> <span className="tabular-nums">{b.quanto}</span>{" "}
+                  <span className="text-secondario text-testo-secondario">{b.dove}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {quantiBonifici > bonifici.length && (
+            <p className="text-secondario text-testo-secondario">E altri {String(quantiBonifici - bonifici.length)}, più recenti: ognuno è nello «Storico» della sua casa.</p>
+          )}
+        </section>
+      )}
+      {fermi.length === 0 && bonifici.length === 0 && (
         <>
           <p className="text-sezione">Niente da seguire</p>
           <p className="max-w-2xl text-base text-testo-secondario">
-            Qui arriveranno le chiamate avviate da Connetto, i messaggi non arrivati e le entrate ferme da sole.
+            Gli incassi e le consegne da fare sono in «Coda». Qui arriveranno le chiamate avviate da Connetto, i messaggi non arrivati e le
+            entrate ferme da sole.
           </p>
         </>
       )}

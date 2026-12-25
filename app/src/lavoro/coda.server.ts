@@ -132,7 +132,7 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     }
     // Come chi riceve vuole i soldi (sessione 6e): le scelte sono due, quella nuova è l'altra.
     case "preferenza-cambiata":
-      return diCasa(`Consegna del canone: adesso ${r.prima === "agenzia" ? "con bonifico" : "in agenzia"}`);
+      return diCasa(`Come si consegna il canone: da qui in poi ${r.prima === "agenzia" ? "con bonifico" : "in agenzia"}`);
     case "mese-aggiunto":
       return diCasa("Mese da prima di Connetto aggiunto");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.

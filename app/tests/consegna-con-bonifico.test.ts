@@ -2,14 +2,15 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { FILE_FINTI } from "../prova/file-finti";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
-import type { Operatore } from "../src/accesso/banco.server";
+import { daSeguire, type Operatore } from "../src/accesso/banco.server";
 import { confermaIlRicevuto } from "../src/clienti/ricevuto.server";
 import { applicaMigrazioni, type Database } from "../src/db.server";
-import { ilRiepilogo, type CampiDellaConsegna, type Preferenza } from "../src/lavoro/consegna";
+import { contabileInSospeso, ilRiepilogo, type CampiDellaConsegna, type Preferenza } from "../src/lavoro/consegna";
 import { anteprimaDellaConsegna, paginaDellaConsegna, registraLaConsegna, type EsitoConsegna } from "../src/lavoro/consegna.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { cambiaLaPreferenza, type FonteDellaPreferenza } from "../src/lavoro/preferenza.server";
+import { conLaSuaRicevuta, deiClienti } from "../src/lavoro/ricevuta.server";
 import type { ParoleDellaConsegna } from "../src/lavoro/ricevuta-della-consegna";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import * as typst from "../src/typst.server";
@@ -38,6 +39,7 @@ const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const ID_PAOLO = "00000000-0000-4000-8000-000000000302";
 const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
+const ID_ELENA = "00000000-0000-4000-8000-000000000310";
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const REGISTRATO = { esito: "registrato" };
 const NON_TROVATA = { esito: "non-trovata" };
@@ -279,6 +281,66 @@ describe("registrare un bonifico", () => {
   });
 });
 
+// Fine del pezzo 6 (sessione 6f). Una contabile caricata e non registrata è di solito un bonifico già partito: chi apre la pagina
+// dopo lo deve sapere, per non farne un altro.
+describe("le contabili in sospeso", () => {
+  test("si leggono nella pagina della consegna, dalla più vecchia, con chi le ha caricate; dopo la registrazione no", async () => {
+    await righe("insert into account_di_lavoro (id, agenzia_id, nome, cognome) values ($1, $2, 'Elena', 'Riva') on conflict do nothing", [ID_ELENA, ID_AGENZIA]);
+    expect((await daConsegnare())?.caricate).toEqual([]);
+    const diElena = await contabile(1, { da: ID_ELENA });
+    const diSara = await contabile(1);
+    // Quella di un'altra casa non è di questa.
+    await creaCasa(2);
+    await contabile(2);
+    const ora = await daConsegnare();
+    expect(ora?.caricate.map((c) => [c.id, c.da, c.mia])).toEqual([[diElena, "Elena Riva", false], [diSara, "Sara Bianchi", true]]);
+    expect(contabileInSospeso(ora?.caricate.filter((c) => !c.mia) ?? [], OGGI)).toContain("Elena Riva");
+    await inviata({ contabile: diElena });
+    expect((await daConsegnare())?.caricate.map((c) => c.id)).toEqual([diSara]);
+  });
+});
+
+// Fine del pezzo 6 (sessione 6f): Sara simulata non trovava né i bonifici a cui manca il «Ricevuto» né una consegna già registrata.
+describe("chi risponde al telefono ritrova la consegna", () => {
+  const conferma = (consegnaId: string) => confermaIlRicevuto(prova.db, ID_MARTA, consegnaId, MERCOLEDI);
+  test("in «Oggi» i bonifici senza «Ricevuto», dal più vecchio, solo della sua agenzia; confermati, spariscono", async () => {
+    await creaCasa(2);
+    await notte();
+    await incassa(2);
+    expect(await daSeguire(prova.db, sara, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
+    const seconda = await inviata({ casa: 2 });
+    const prima = await inviata();
+    await prova.pool.query(`begin; set local session_replication_role = replica; update consegna set giorno = '2027-02-05' where id = '${prima}'; commit`);
+    const letti = await daSeguire(prova.db, sara, OGGI);
+    expect(letti.quantiBonifici).toBe(2);
+    expect(letti.bonifici).toEqual([
+      { id: prima, casaId: casaN(1), chi: "Marta Ferri", importo: 89300, giorno: "2027-02-05", via: "Via del Pratello", civico: "1", interno: "2", comune: "Bologna" },
+      expect.objectContaining({ id: seconda, giorno: OGGI }),
+    ]);
+    expect(await daSeguire(prova.db, paola, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
+    await conferma(prima);
+    expect((await daSeguire(prova.db, sara, OGGI)).bonifici.map((b) => b.id)).toEqual([seconda]);
+    // Chi ha venduto la casa non può più premere «Ricevuto»: resterebbe in elenco per sempre.
+    await prova.pool.query(`begin; set local session_replication_role = replica; update proprieta set al = '2027-02-07' where casa_id = '${casaN(2)}'; commit`);
+    expect(await daSeguire(prova.db, sara, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
+  });
+
+  test("una consegna in contanti non aspetta nessun «Ricevuto»", async () => {
+    await preferisce(1, "agenzia");
+    await inviata({ mezzo: "contanti", contabile: "" });
+    expect(await daSeguire(prova.db, sara, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
+  });
+
+  test("nella scheda della casa ci sono le consegne, con i mesi, a chi, e se è confermata", async () => {
+    const consegnaId = await inviata();
+    const scheda = async () => (await schedaDellaCasa(prova.db, sara, casaN(1), OGGI))?.consegne;
+    const questa = { id: consegnaId, mezzo: "bonifico", importo: 89300, giorno: OGGI, delegaDel: null, chi: "Marta Ferri", rappresentante: null, da: "Sara Bianchi", mesi: [FEBBRAIO], numero: "1/2027" };
+    expect(await scheda()).toEqual([expect.objectContaining({ ...questa, conferma: null })]);
+    await conferma(consegnaId);
+    expect(await scheda()).toEqual([expect.objectContaining({ ...questa, conferma: { da: "Marta Ferri", il: expect.stringMatching(/^2027-02-10T/) as string } })]);
+  });
+});
+
 describe("«Ricevuto»", () => {
   const conferma = (consegnaId: string, { chi = ID_MARTA, adesso = MERCOLEDI, db = prova.db } = {}) => confermaIlRicevuto(db, chi, consegnaId, adesso);
 
@@ -310,6 +372,38 @@ describe("«Ricevuto»", () => {
     expect(scritto).toContain("Via del Pratello 1");
     expect(scritto).not.toContain("Via Cambiata");
   });
+
+  // Fine del pezzo 6 (sessione 6f): i quattro posti di chi sta al banco li prendevano anche i clienti, pure chi non c'entrava.
+  test("con il banco pieno Marta conferma lo stesso, e chi non c'entra ha subito la sua risposta; con i clienti in fila il banco non aspetta", async () => {
+    const consegnaId = await inviata();
+    const lascia: (() => void)[] = [];
+    const lasciaTutti = () => { for (const l of lascia.splice(0)) l(); };
+    // Una ricevuta che resta a metà finché non la si lascia, e occupa il suo posto nella fila.
+    const tieni = (inFila?: typeof deiClienti) => {
+      const { promise: cominciato, resolve: comincia } = Promise.withResolvers<"cominciato">();
+      const { promise: finita, resolve: finisci } = Promise.withResolvers<string>();
+      const fine = conLaSuaRicevuta(randomUUID(), () => { comincia("cominciato"); lascia.push(() => { finisci("fatto"); }); return finita; }, inFila);
+      return { cominciato, fine };
+    };
+    const alBanco = Array.from({ length: 4 }, () => tieni());
+    await Promise.all(alBanco.map((t) => t.cominciato));
+    try {
+      expect(await Promise.race([conferma(consegnaId, { chi: ID_PAOLO }), attesa(3_000)])).toEqual(NON_TROVATA);
+      expect(await Promise.race([conferma(consegnaId), attesa(5_000)])).toEqual(REGISTRATO);
+    } finally {
+      lasciaTutti();
+      await Promise.all(alBanco.map((t) => t.fine));
+    }
+    const clienti = Array.from({ length: 3 }, () => tieni(deiClienti));
+    await Promise.all(clienti.slice(0, 2).map((t) => t.cominciato));
+    // Il terzo cliente aspetta il suo posto; il banco no.
+    expect(await Promise.race([clienti[2]?.cominciato, attesa(200)])).toBe("ferma");
+    expect(await Promise.race([conLaSuaRicevuta(randomUUID(), () => Promise.resolve("subito")), attesa(3_000)])).toBe("subito");
+    lasciaTutti();
+    await clienti[2]?.cominciato;
+    lasciaTutti();
+    await Promise.all(clienti.map((t) => t.fine));
+  }, 20_000);
 
   test("premuto dieci volte, da due dispositivi, e poi ancora: una conferma sola, e la stessa risposta", async () => {
     const consegnaId = await inviata();
@@ -472,7 +566,7 @@ describe("«Cambia» (scelta E)", () => {
       { giorno: OGGI, chi: "Marta Ferri", fonte: "piattaforma", dopo: "agenzia" },
       { giorno: "2027-02-10", chi: "Sara Bianchi", fonte: "telefono", dopo: "bonifico" },
     ]);
-    expect((await laCoda(prova.db, sara, "2027-02-10")).registrati).toMatchObject([{ cosa: "Consegna del canone: adesso con bonifico", dove: "Via del Pratello 1, int. 2, Bologna", a: `/lavoro/case/${casaN(1)}` }]);
+    expect((await laCoda(prova.db, sara, "2027-02-10")).registrati).toMatchObject([{ cosa: "Come si consegna il canone: da qui in poi con bonifico", dove: "Via del Pratello 1, int. 2, Bologna", a: `/lavoro/case/${casaN(1)}` }]);
     // Quello di Marta non è lavoro di chi sta al banco.
     expect((await laCoda(prova.db, sara, OGGI)).registrati).toEqual([]);
   });

@@ -26,6 +26,8 @@ import {
   campiDalModulo,
   campoDi,
   chiHaRitirato,
+  consegnatoAMano,
+  contabileInSospeso,
   cosaImpedisce,
   giaConsegnato,
   ilCompenso,
@@ -36,6 +38,7 @@ import {
   mezzoDaUsare,
   paginaDellaConsegna as indirizzoDi,
   statoDelBonifico,
+  vaControllatoIlCompenso,
   type CampiDellaConsegna,
   type DaConsegnare,
   type Impedimento,
@@ -136,6 +139,9 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   const gia = risposta?.esito === "gia-consegnato" ? risposta.consegne : null;
   const [campi, setCampi] = useState<FormData | null>();
   const foglio = useFoglioDelModulo(anteprimaDellaRicevuta(casaId), campi);
+  // Delle mie contano solo le contabili che c'erano già: quella che carico adesso è di questa consegna.
+  const [giaCaricate] = useState(() => ora.caricate.map((c) => c.id));
+  const inSospeso = contabileInSospeso(ora.caricate.filter((c) => !c.mia || giaCaricate.includes(c.id)), oggi);
   return (
     <>
       <div className="flex min-w-0 flex-col gap-1">
@@ -177,6 +183,7 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
               }`}
             />
           )}
+          {inSospeso && ora.incassi.length > 0 && ora.siConsegna && <p className={daControllare}>{inSospeso}</p>}
           {ora.incassi.length === 0 ? (
             <Niente titolo="Niente da consegnare" casa={casa}>
               <p className="text-base">Quando in agenzia si incassa un canone di questa casa, qui c&apos;è quanto consegnare.</p>
@@ -241,6 +248,8 @@ const LUltima = ({ consegna: u, casaId }: { consegna: UltimaConsegna; casaId: st
 );
 
 const etichetta = "text-base font-forte";
+// Un dubbio da togliersi prima di registrare: non è un errore, e il pulsante resta acceso.
+const daControllare = "rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere";
 const aiuto = "text-secondario text-testo-secondario";
 const conIlMezzo = (mezzo: MezzoDellaConsegna) => (mezzo === "bonifico" ? "con bonifico" : "in contanti");
 // Il mezzo della preferenza: «in agenzia» se nessuno l'ha mai segnata.
@@ -295,6 +304,7 @@ function Modulo({
   const daQui = cosaImpedisce(ora, adesso, oggi) ?? (loSaIlServer ? delServer : null);
   const impedimento = daQui?.perche === "contabile" && sparita ? delServer : daQui;
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
+  const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
   const inCaricamento = impedimento?.perche === "contabile" && caricamento.stato === "in-corso";
   const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? (inCaricamento ? "La contabile si sta caricando." : inParole(impedimento, ora.chi)) : null;
@@ -365,6 +375,7 @@ function Modulo({
             </span>
           </label>
         ))}
+        {aMano && <p className={`${daControllare} mt-3`}>{aMano}</p>}
       </fieldset>
 
       {righe.length > 0 && (
@@ -588,7 +599,8 @@ function Mese({
   campo: (nome: string, valore: string, cambia: (scritto: string) => void, descritto?: string) => object;
 }) {
   const regola = regolaCompleta(ora.regola);
-  const { prima = { incassato: 0, preso: 0 } } = ora.mesi.find((m) => m.id === r.id) ?? {};
+  const delMese = ora.mesi.find((m) => m.id === r.id);
+  const { prima = { incassato: 0, preso: 0 } } = delMese ?? {};
   const mese = meseDi(r.mese);
   const { compenso: scritto = importoScritto(r.calcolato), motivo = "" } = correzione ?? {};
   return (
@@ -618,6 +630,9 @@ function Mese({
           </div>
         )}
       </dl>
+      {delMese && vaControllatoIlCompenso(ora, delMese) && correzione === undefined && (
+        <p className={daControllare}>{maiuscola(mese)} è un mese da prima di Connetto: se il suo compenso era già stato trattenuto, correggilo qui sotto.</p>
+      )}
       {ora.trattenuto && regola && (
         <>
           <label className="flex min-h-11 items-center gap-3">

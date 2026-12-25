@@ -83,7 +83,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
           {/* In fondo: aperto, il suo «Salva» non sta accanto a un altro pulsante. */}
-          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} perLa={casa.perLa} />}
+          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} perLa={casa.perLa} telefono={telefono} />}
           {casa.prossimo && (
             <dl className="flex flex-col gap-1 border-t border-linea pt-4">
               <dt className="text-secondario text-testo-secondario">Prossimo pagamento</dt>

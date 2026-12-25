@@ -225,6 +225,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     // «Aggiungi un mese da prima di Connetto» (sessione 5e; la riga dalla 5f).
     [`/lavoro/case/${ID_TIGLI}?foglio=mese`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     // «Aggiungi la regola del compenso» a una casa attiva firmata senza (sessione 6a).
+    // «Cambia» come si consegna il canone (sessione 6e; le righe dalla 6f).
+    [`/lavoro/case/${ID_TIGLI}?foglio=preferenza`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_GLICINI_8}?foglio=compenso`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_GLICINI_8}?foglio=compenso&cambiata=1`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_SAN_VITALE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
@@ -279,6 +281,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     // adesione il foglio non si apre, la pagina sì).
     [`/lavoro/persone/${LUCA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${ID_SENZA_ACCOUNT}?foglio=account`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}?foglio=preferenza&casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}?foglio=account`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
   ],
   // Il foglio dell'adesione da stampare (sessione 3b): solo l'operatore della sua agenzia. Per chi non possiede una casa
@@ -1111,6 +1114,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     ["Marta", "proprietario" as const, EL],
     ["Luca, che ci abita", "inquilino" as const, EL],
     ["nessuno", "nessuno" as const, EL],
+    ["Andrea, che rappresenta la Glicini", "rappresentante di oggi" as const, EL],
     ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, NT],
     ...ALTRI_CLIENTI.map((c): [string, Chi, Esito] => [c, c, EL]),
   ])("%s non cambia dallo spazio di lavoro come si consegna il canone di Via dei Tigli 14", async (_chi, chi, atteso) => {
@@ -1123,6 +1127,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
   test.each<[string, Chi, Esito]>([
     ["Luca, che ci abita e ha pagato", "inquilino" as const, NT],
     ["nessuno", "nessuno" as const, E],
+    ["Andrea, che rappresenta la Glicini", "rappresentante di oggi" as const, NT],
     ["Sara, che l'ha registrata", "operatore" as const, E],
     ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, E],
     ...ALTRI_CLIENTI.map((c): [string, Chi, Esito] => [c, c, NT]),
@@ -1395,7 +1400,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     expect([no.status, no.headers.get("cache-control"), await no.json()]).toEqual([422, "no-store", { rifiuto: expect.stringContaining("Serve la contabile in PDF") as string }]);
     expect(await quante()).toBe(1);
     const si = (await carica("operatore", PDF_PICCOLO)).dati as Response;
-    expect([si.status, si.headers.get("cache-control"), await si.json()]).toEqual([200, "no-store", { id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string }]);
+    expect([si.status, si.headers.get("cache-control"), await si.json()]).toEqual([200, "no-store", { id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string, avviso: expect.stringContaining("Via dei Tigli 14") as string }]);
     expect(await quante()).toBe(2);
   });
 

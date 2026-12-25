@@ -88,7 +88,9 @@ export async function aggiungiLaRegola(
         returning id`);
       const incaricoId = nuove[0]?.id;
       if (!incaricoId) return { esito: "cambiata" } as const;
-      for (const f of firme) {
+      // Sempre nello stesso ordine: ogni firma tiene ferma la persona o la società per cui è, e due case degli stessi proprietari
+      // salvate insieme si aspetterebbero a vicenda.
+      for (const f of firme.toSorted((a, b) => idDelFirmatario(a.di).localeCompare(idDelFirmatario(b.di)))) {
         const persona = f.di.tipo === "persona" ? f.di.personaId : null;
         const societa = f.di.tipo === "societa" ? f.di.societaId : null;
         // Un foglio con la data di oggi è firmato qui; uno di prima è tornato già firmato.

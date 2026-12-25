@@ -11,13 +11,13 @@ import type { Database } from "../db.server.ts";
 import { fila } from "../fila.ts";
 import { haLaPagina } from "../typst.server.ts";
 import { UUID } from "./case.server.ts";
-import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type Rifiuto } from "./contabile.ts";
+import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type GiaIn, type Rifiuto } from "./contabile.ts";
 
 // La contabile che arriva da fuori (pezzo 6, sessione 6e; ARCHITECTURE.md, «Esiti della sessione 6e»). Si carica appena Sara la
 // sceglie, prima di registrare: così un file sbagliato si scopre subito, e «Registra la consegna» manda solo il suo numero.
 // Da lì in poi non cambia (migrazione 0030); una che non è servita la toglie il lavoro notturno (contabili.server.ts).
 
-export type EsitoDellaContabile = { esito: "caricata"; id: string } | { esito: "rifiutata"; perche: Rifiuto } | { esito: "non-trovata" };
+export type EsitoDellaContabile = { esito: "caricata"; id: string; giaIn: GiaIn | null } | { esito: "rifiutata"; perche: Rifiuto } | { esito: "non-trovata" };
 
 // Un file di 20 MB in memoria per volta: l'app sta in 256 MB. Chi aspetta ha già il suo sul disco.
 const unaPerVolta = fila(1);
@@ -48,10 +48,21 @@ export async function riceviLaContabile(
         insert into contabile_della_consegna (id, casa_id, agenzia_id, da_lavoro_id, contenuto)
         values (${id}, ${casaId}, ${operatore.agenziaId}, ${operatore.accountDiLavoroId}, ${await readFile(file)})`);
     });
-    return { esito: "caricata", id };
+    return { esito: "caricata", id, giaIn: await eGiaIn(db, operatore, id) };
   } finally {
     await rm(cartella, { recursive: true, force: true });
   }
+}
+
+// Lo stesso file, byte per byte, in una consegna già registrata dell'agenzia: di solito è il PDF del mese scorso, scelto per
+// sbaglio. Si dice e non si ferma: un bonifico solo può pagare due case (fine del pezzo 6).
+async function eGiaIn(db: Database, operatore: Operatore, id: string): Promise<GiaIn | null> {
+  const { rows } = await db.execute<GiaIn>(sql`
+    select c.via, c.civico, c.interno, c.comune, u.giorno, r.numero, r.anno
+    from contabile_della_consegna nuova join contabile_della_consegna b on b.impronta = nuova.impronta and b.agenzia_id = nuova.agenzia_id
+      join consegna u on u.id = b.consegna_id join casa c on c.id = u.casa_id left join ricevuta r on r.consegna_id = u.id
+    where nuova.id = ${id} and nuova.agenzia_id = ${operatore.agenziaId} order by u.registrata_il desc limit 1`);
+  return rows[0] ?? null;
 }
 
 // Quanti byte sono arrivati davvero. Oltre il massimo si smette di leggere.

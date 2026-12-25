@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
 import {
   account,
@@ -19,7 +19,7 @@ import { caseDaChiudere, daChiudereInJson, type CasaDaChiudere, type RigaDaChiud
 import { conAdesioneInSql } from "../lavoro/adesione.server.ts";
 import { daIncassareInJson, ultimiPagamentiInJson, type DaIncassare, type UltimoPagamento } from "../lavoro/incasso.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "../lavoro/consegna.ts";
-import { daConsegnareAllaPersonaInJson } from "../lavoro/consegna.server.ts";
+import { bonificiDaConfermareInJson, daConsegnareAllaPersonaInJson, type BonificoDaConfermare } from "../lavoro/consegna.server.ts";
 import { caseDellInquilino, perLInquilinoInJson, type CasaDellInquilino, type RigaDellInquilino } from "../lavoro/inquilino.server.ts";
 import { invia } from "../messaggi.server.ts";
 import type { Accesso } from "./auth.server.ts";
@@ -70,42 +70,37 @@ type ClienteAlBanco = NonNullable<Awaited<ReturnType<typeof clienteDellAgenzia>>
 
 export const emailVera = (email: string) => (eSegnaposto(email) ? null : email);
 
-// --- «Oggi»: le entrate ferme da sole (10 codici sbagliati di fila) delle persone che l'operatore vede, dalla più
+// --- «Oggi». Le entrate ferme da sole (10 codici sbagliati di fila) delle persone che l'operatore vede, dalla più
 // recente; non quelle di un accesso fermato da ƎE, che ha già il suo stato. Al massimo 10, con quante sono in tutto.
 // Con la riga «chi è e dove», che distingue due persone con lo stesso nome (DESIGN.md, «Ricerca dell'operatore»).
 export type FermoDaSolo = { personaId: string; nome: string; cognome: string; riga: string; il: Date; errori: number };
 
-export async function entrateFermeDaSole(
-  db: Database,
-  operatore: Operatore,
-  oggi = oggiARoma(),
-): Promise<{ fermi: FermoDaSolo[]; quanti: number }> {
-  const righe = await db
-    .select({
-      personaId: persona.id,
-      nome: persona.nome,
-      cognome: persona.cognome,
-      rapporti: sql<RapportoConLaCasa[]>`${rapportiInJson}`,
-      rappresentanze: sql<Rappresentanza[]>`${rappresentanzeInJson}`,
-      il: sql<Date>`${limiteDiAccesso.fermoIl}`.mapWith(limiteDiAccesso.fermoIl),
-      errori: limiteDiAccesso.erroriDiFila,
-      quanti: sql<number>`count(*) over ()`.mapWith(Number),
-    })
-    .from(limiteDiAccesso)
-    .innerJoin(account, and(eq(account.id, limiteDiAccesso.accountId), eq(account.tipo, "cliente"), isNull(account.fermatoIl)))
-    .innerJoin(persona, eq(persona.id, account.personaId))
-    .where(and(sql`${limiteDiAccesso.fermoIl} is not null`, filtroDellePersone(comeChi(operatore), "accesso")))
-    .orderBy(desc(limiteDiAccesso.fermoIl), asc(persona.id))
-    .limit(RISULTATI);
-  const fermi = righe.map((r) => ({
-    personaId: r.personaId,
-    nome: r.nome,
-    cognome: r.cognome,
-    riga: chiEDove(r.rapporti, oggi, r.rappresentanze),
-    il: r.il,
-    errori: r.errori,
-  }));
-  return { fermi, quanti: righe[0]?.quanti ?? 0 };
+const entrateFermeInJson = (operatore: Operatore) => sql`(
+  select coalesce(json_agg(f order by f.il desc, f."personaId"), '[]') from (
+    select ${persona.id} as "personaId", ${persona.nome}, ${persona.cognome}, ${rapportiInJson} as rapporti, ${rappresentanzeInJson} as rappresentanze,
+      ${limiteDiAccesso.fermoIl} as il, ${limiteDiAccesso.erroriDiFila} as errori, count(*) over ()::integer as quanti
+    from ${limiteDiAccesso} join ${account} on ${account.id} = ${limiteDiAccesso.accountId} and ${account.tipo} = 'cliente' and ${account.fermatoIl} is null
+      join ${persona} on ${persona.id} = ${account.personaId}
+    where ${limiteDiAccesso.fermoIl} is not null and ${filtroDellePersone(comeChi(operatore), "accesso")}
+    order by ${limiteDiAccesso.fermoIl} desc, ${persona.id} limit ${RISULTATI}) f)`;
+
+// Tutto ciò che «Oggi» fa seguire, con una richiesta sola: le entrate ferme e, dalla fine del pezzo 6, i bonifici a cui manca
+// il «Ricevuto» (consegna.server.ts).
+export type DaSeguire = { fermi: FermoDaSolo[]; quanti: number; bonifici: Omit<BonificoDaConfermare, "quanti">[]; quantiBonifici: number };
+export async function daSeguire(db: Database, operatore: Operatore, oggi = oggiARoma()): Promise<DaSeguire> {
+  type Ferma = Omit<FermoDaSolo, "riga" | "il"> & { il: string; quanti: number; rapporti: RapportoConLaCasa[]; rappresentanze: Rappresentanza[] };
+  const [riga] = (
+    await db.execute<{ fermi: Ferma[]; bonifici: BonificoDaConfermare[] }>(
+      sql`select ${entrateFermeInJson(operatore)} as fermi, ${bonificiDaConfermareInJson(operatore.agenziaId, oggi, RISULTATI)} as bonifici`,
+    )
+  ).rows;
+  const { fermi = [], bonifici = [] } = riga ?? {};
+  return {
+    fermi: fermi.map(({ personaId, nome, cognome, rapporti, rappresentanze, il, errori }) => ({ personaId, nome, cognome, riga: chiEDove(rapporti, oggi, rappresentanze), il: new Date(il), errori })),
+    quanti: fermi[0]?.quanti ?? 0,
+    bonifici: bonifici.map(({ id, casaId, chi, importo, giorno, via, civico, interno, comune }) => ({ id, casaId, chi, importo, giorno, via, civico, interno, comune })),
+    quantiBonifici: bonifici[0]?.quanti ?? 0,
+  };
 }
 
 // --- La carta «Accesso» e «Modifiche» della pagina della persona.
