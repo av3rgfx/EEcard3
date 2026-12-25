@@ -129,6 +129,41 @@ describe("gennaio consegnato a Marta, in Via dei Tigli 14 (storia 1)", () => {
     expect(stati).toContainEqual([ID_TIGLI, "Pagato il 12 gennaio, consegnato il 14 gennaio"]);
   });
 
+  const CASA = "Via dei Tigli 14";
+  const DUE_COPIE = "L'originale è il foglio firmato, in due copie: una per chi ritira, una resta in agenzia.";
+  test("«Ricevute»: si apre quella della consegna, con il suo conto; quella del canone è fra le altre del mese", async () => {
+    for (const email of [MARTA, PAOLO]) {
+      const { dati } = await apre(email, `/ricevute?casa=${ID_TIGLI}`);
+      expect(dati).toMatchObject({
+        mesi: [{ nome: "Gennaio", scelto: true, stato: "pagato" }],
+        mese: { titolo: "Gennaio in breve", fatti: [{ nome: "Da pagare entro", valore: "5 gennaio 2027" }, { nome: "Canone e spese", valore: "1.275,00 €" }] },
+        altre: [{ titolo: "Ricevuta n.\u00a01/2027", testo: "1.275,00 € ricevuti il 12 gennaio 2027" }],
+      });
+      expect(dati.ricevuta).toEqual({
+        id: ricevuta,
+        titolo: "Ricevuta della consegna n.\u00a01/2027",
+        importo: "1.211,25 €",
+        testo: "Consegnati a Marta Ferri in contanti, in agenzia, giovedì 14 gennaio 2027.",
+        righe: [{ nome: "Gennaio 2027", valore: "1.211,25 €", conto: CONTO }],
+        casa: expect.stringContaining(CASA) as string,
+        fattura: "Fattura del compenso di ƎE: n.\u00a012/2027.",
+        registrata: `Consegna registrata da Sara Bianchi per ƎE il 14 gennaio 2027. ${DUE_COPIE}`,
+        pdf: `/ricevute/${ricevuta}/ricevuta.pdf`,
+        nomeDelFile: "Ricevuta-della-consegna-1-2027.pdf",
+      });
+      expect((await apre(email, `/ricevute/${ricevuta}`)).dati.ricevuta).toEqual(dati.ricevuta);
+    }
+  });
+
+  test("il file è quello salvato con la consegna, con il suo nome", async () => {
+    const [salvato] = await righe<{ contenuto: Buffer }>("select contenuto from file_della_ricevuta where ricevuta_id = $1 and tipo = 'pdf'", [ricevuta]);
+    for (const email of [MARTA, PAOLO]) {
+      const risposta = (await apre(email, `/ricevute/${ricevuta}/ricevuta.pdf`)).dati as unknown as Response;
+      expect(risposta.headers.get("content-disposition")).toBe('inline; filename="Ricevuta-della-consegna-1-2027.pdf"');
+      expect(Buffer.from(await risposta.arrayBuffer()).equals(salvato?.contenuto ?? Buffer.alloc(0))).toBe(true);
+    }
+  });
+
   test("Luca e Anna non leggono la consegna, il compenso, chi ha ritirato né il numero della sua ricevuta", async () => {
     const [codici] = await righe<{ consegna: string }>("select id as consegna from consegna where casa_id = $1", [ID_TIGLI]);
     for (const email of [LUCA, ANNA])
@@ -139,6 +174,10 @@ describe("gennaio consegnato a Marta, in Via dei Tigli 14 (storia 1)", () => {
         expect(testo).not.toContain(ricevuta);
         expect(testo).not.toContain(codici?.consegna);
       }
+    // Con l'indirizzo scritto a mano la risposta è quella di una ricevuta che non c'è.
+    for (const email of [LUCA, ANNA, GIORGIO])
+      for (const id of [ricevuta, codici?.consegna ?? "", randomUUID()])
+        for (const indirizzo of [`/ricevute/${id}`, `/ricevute/${id}/ricevuta.pdf`]) expect((await apre(email, indirizzo)).stato).toBe(404);
   });
 
   test("Giorgio, di un'altra casa, non la apre da nessuna parte", async () => {
@@ -155,6 +194,11 @@ describe("gennaio consegnato a Marta, in Via dei Tigli 14 (storia 1)", () => {
       il("2027-01-20");
       expect((await apre(MARTA, `/casa/${ID_TIGLI}`)).stato).toBe(404);
       expect((await apre(MARTA)).testo).not.toMatch(/1\.211,25|consegnato/);
+      expect((await apre(MARTA, "/ricevute")).testo).not.toMatch(/1\.211,25|Tigli/);
+      for (const indirizzo of [`/ricevute/${ricevuta}`, `/ricevute/${ricevuta}/ricevuta.pdf`]) {
+        expect((await apre(MARTA, indirizzo)).stato).toBe(404);
+        expect((await apre(GIORGIO, indirizzo)).stato).toBe(200);
+      }
       for (const email of [PAOLO, GIORGIO]) expect((await laCasa(email, ID_TIGLI))?.soldi[0]).toMatchObject({ chi: "Ha ritirato Marta Ferri.", ricevuta: laSua(ricevuta, 1) });
     } finally {
       await aMano(`delete from proprieta where casa_id = '${ID_TIGLI}' and dal = '2027-01-20'; update proprieta set al = null where casa_id = '${ID_TIGLI}'`);
@@ -191,6 +235,15 @@ describe("ritira Davide con la delega, e il compenso è corretto (storia 2)", ()
     ]);
   });
 
+  test("la ricevuta dice chi ha ritirato, con la delega, e il conto corretto", async () => {
+    expect((await apre(MARTA, `/ricevute?casa=${casaN(2)}`)).dati.ricevuta).toMatchObject({
+      titolo: "Ricevuta della consegna n.\u00a02/2027",
+      importo: "895,00 €",
+      testo: "Consegnati a Davide Serra, per delega di Marta Ferri del 4 febbraio 2027, in contanti, in agenzia, venerdì 5 febbraio 2027.",
+      righe: [{ nome: "Febbraio 2027", valore: "895,00 €", conto: CORRETTO }],
+    });
+  });
+
   test("di una delega dell'anno prima si dice anche l'anno", async () => {
     await aMano(`update consegna set delega_del = '2026-12-30' where casa_id = '${casaN(2)}'`);
     expect((await laCasa(MARTA, casaN(2)))?.soldi[0]?.chi).toBe("Ha ritirato Davide Serra, per tua delega del 30 dicembre 2026.");
@@ -201,6 +254,11 @@ describe("ritira Davide con la delega, e il compenso è corretto (storia 2)", ()
     await aMano(`delete from ricevuta where id = '${ricevuta}'`);
     const [soldi] = (await laCasa(MARTA, casaN(2)))?.soldi ?? [];
     expect(soldi).toEqual({ frase: "Consegnato in agenzia il 5 febbraio: 895,00 €.", conto: CORRETTO, chi: "Ha ritirato Davide Serra, per tua delega del 4 febbraio." });
+    // In «Ricevute» si apre quella del canone, e la consegna è fra i fatti del mese.
+    const { dati } = await apre(MARTA, `/ricevute?casa=${casaN(2)}`);
+    expect(dati.ricevuta?.titolo).toBe("Ricevuta n.\u00a02/2027");
+    expect(dati.altre).toEqual([]);
+    expect(dati.mese?.fatti.at(-1)).toEqual({ nome: "Consegnati in agenzia", valore: "895,00 € il 5 febbraio 2027" });
   });
 });
 
@@ -227,6 +285,14 @@ describe("un acconto", () => {
       prima,
       { frase: "389,50 € ti aspettano in agenzia dal 9 febbraio. Passa quando vuoi, negli orari di apertura.", conto: "410,00 € meno il compenso di ƎE, 20,50 €." },
     ]);
+    // In «Ricevute» le tre del mese, dalla più recente, e quanto è stato consegnato.
+    const { dati } = await apre(MARTA, `/ricevute?casa=${casaN(3)}`);
+    expect([dati.ricevuta?.titolo, ...dati.altre.map((r) => `${r.titolo}: ${r.testo}`)]).toEqual([
+      "Ricevuta n.\u00a04/2027",
+      "Ricevuta della consegna n.\u00a03/2027: 475,00 € consegnati l'8 febbraio 2027",
+      "Ricevuta n.\u00a03/2027: 500,00 € ricevuti l'8 febbraio 2027",
+    ]);
+    expect(dati.mese?.fatti.slice(-2)).toEqual([{ nome: "Arrivati a ƎE", valore: "910,00 €" }, { nome: "Consegnati in agenzia", valore: "475,00 € l'8 febbraio 2027" }]);
     // In «Le mie case» il mese è pagato, ma non tutto consegnato.
     expect((await apre(MARTA)).dati.gruppi[0]?.case.find((c) => c.id === casaN(3))?.stato).toBe("Pagato");
   });
@@ -264,6 +330,9 @@ describe("gli altri compensi, dopo la consegna", () => {
     il("2027-02-16");
     await consegna(casaN(5));
     expect(await soldi()).toEqual([prima, { frase: "Consegnato in agenzia il 16 febbraio: 300,00 €.", conto: GIA }]);
+    const { dati } = await apre(MARTA, `/ricevute?casa=${casaN(5)}`);
+    expect(dati.ricevuta?.righe).toEqual([{ nome: "Febbraio 2027", valore: "300,00 €", conto: GIA }]);
+    expect(dati.mese?.fatti.at(-1)).toEqual({ nome: "Consegnati in agenzia", valore: "450,00 € il 15 febbraio 2027 e 300,00 € il 16 febbraio 2027" });
   });
 
   test("tolto per intero, dice quanto era e perché; preso su tutto, dice che non è rimasto niente", async () => {
@@ -293,6 +362,9 @@ describe("gli altri compensi, dopo la consegna", () => {
     expect((await laCasa(MARTA, casaN(6)))?.soldi).toMatchObject([
       { frase: "Consegnato in agenzia il 18 febbraio: 910,00 €.", conto: "Il compenso di ƎE non si trattiene dal canone.", chi: "L'hai ritirato tu." },
     ]);
+    const { ricevuta } = (await apre(MARTA, `/ricevute?casa=${casaN(6)}`)).dati;
+    expect(ricevuta?.righe).toEqual([{ nome: "Febbraio 2027", valore: "910,00 €", conto: "Il compenso di ƎE non si trattiene dal canone." }]);
+    expect(ricevuta).not.toHaveProperty("fattura");
   });
 });
 
@@ -313,6 +385,13 @@ describe("un mese pagato e consegnato in anticipo", () => {
           testo: "Marzo: Chiara Monti ha già pagato, in anticipo, con la stessa ricevuta. Consegnato in agenzia il 23 febbraio: 864,50 €. 910,00 € meno il compenso di ƎE, 45,50 €.",
           ricevuta: null,
         },
+      ],
+    });
+    expect((await apre(MARTA, `/ricevute?casa=${casaN(7)}&mese=2027-02`)).dati.ricevuta).toMatchObject({
+      importo: "1.729,00 €",
+      righe: [
+        { nome: "Febbraio 2027", valore: "864,50 €", conto: "910,00 € meno il compenso di ƎE, 45,50 €." },
+        { nome: "Marzo 2027", valore: "864,50 €", conto: "910,00 € meno il compenso di ƎE, 45,50 €." },
       ],
     });
     await notte("2027-03-01");
@@ -363,10 +442,49 @@ describe("la casa di una società", () => {
     expect((await apre(MARTA, `/casa/${casaN(8)}`)).stato).toBe(404);
   });
 
+  test("le due ricevute dicono per chi sono: la società, e chi ha ritirato o dato la delega", async () => {
+    const { ricevuta, altre } = (await apre(GIORGIO, `/ricevute?casa=${casaN(8)}`)).dati;
+    expect(ricevuta?.testo).toBe(`Consegnati a Davide Serra, per delega di Marta Ferri del 9 marzo 2027, in contanti, in agenzia, martedì 9 marzo 2027. Marta Ferri rappresentava ${GLICINI_SRL}`);
+    const diPrima = altre.find((r) => r.titolo.startsWith("Ricevuta della consegna"))?.href ?? "";
+    expect((await apre(GIORGIO, diPrima)).dati.ricevuta?.testo).toBe(`Consegnati a ${GLICINI_SRL}, rappresentata da Marta Ferri, in contanti, in agenzia, lunedì 8 marzo 2027.`);
+    expect((await apre(MARTA, diPrima)).stato).toBe(404);
+  });
+
   test("Chiara, che paga a parti, non legge le consegne", async () => {
     await conAccount(personaN(8), "chiara.otto@esempio.it");
     const { testo } = await apre("chiara.otto@esempio.it");
     expect(testo).toContain("Marzo è pagato");
     expect(testo).not.toMatch(/consegnat|ritirat|compenso|Davide|475,00|389,50/i);
+  });
+});
+
+// Via del Pratello 9: dicembre 2027 e gennaio 2028 pagati insieme a gennaio, e consegnati insieme.
+describe("una consegna a cavallo di due anni", () => {
+  test("si trova in tutti e due gli anni, e l'anno aperto ha solo i suoi mesi", async () => {
+    il("2027-12-01");
+    await creaCasa(prova.pool, 9, { dal: "2027-12-01", attivaDal: "2027-12-01" });
+    await notte("2027-12-01");
+    await notte("2028-01-01");
+    il("2028-01-10");
+    await paga(personaN(9), casaN(9), [["2027-12-01", 91_000], ["2028-01-01", 91_000]], "1.820,00");
+    il("2028-01-11");
+    const ricevuta = await consegna(casaN(9));
+    const anno = async (quale: string) => (await apre(MARTA, `/ricevute?casa=${casaN(9)}&anno=${quale}`)).dati;
+    for (const [quale, mese] of [["2027", "Dicembre"], ["2028", "Gennaio"]] as const) {
+      const dati = await anno(quale);
+      expect(dati.anni).toEqual([{ anno: "2028", scelto: quale === "2028" }, { anno: "2027", scelto: quale === "2027" }]);
+      expect(dati.mesi.map((m) => m.nome)).toEqual([mese]);
+      expect(dati.ricevuta).toMatchObject({ id: ricevuta, titolo: "Ricevuta della consegna n.\u00a01/2028", righe: [{ nome: "Dicembre 2027" }, { nome: "Gennaio 2028" }] });
+      expect(dati.altre).toMatchObject([{ titolo: "Ricevuta n.\u00a01/2028" }]);
+    }
+  });
+
+  test("ogni casa ha il suo posto nella scelta, con le sue ricevute soltanto", async () => {
+    const { dati } = await apre(MARTA, `/ricevute?casa=${casaN(4)}`);
+    expect(dati.case.filter((c) => c.scelta).map((c) => c.id)).toEqual([casaN(4)]);
+    expect(new Set(dati.case.map((c) => c.id)).size).toBe(dati.case.length);
+    expect(dati.case.map((c) => c.id)).toEqual(expect.arrayContaining([ID_TIGLI, casaN(2), casaN(9)]));
+    expect(dati.case.map((c) => c.id)).not.toContain(casaN(8));
+    expect([dati.ricevuta?.importo, ...dati.altre.map((r) => r.testo)]).toEqual(["864,50 €", "410,00 € ricevuti il 10 febbraio 2027", "500,00 € ricevuti il 9 febbraio 2027"]);
   });
 });

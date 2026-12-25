@@ -1,7 +1,6 @@
 import { useLoaderData } from "react-router";
-import { ricevuteInPagina } from "../clienti/ricevute.ts";
+import { annoAperto, ricevuteInPagina } from "../clienti/ricevute.ts";
 import { AltreDelMese, FattiDelMese, LaRicevuta, MesiAPillola, ScegliCasaEAnno } from "../clienti/ricevute.tsx";
-import { daQuandoLeRicevute } from "../clienti/tessera.server.ts";
 import { meseEAnno } from "../clienti/tessera.ts";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
 import { clienteConLeRicevute } from "../guardiano/guardiano.server.ts";
@@ -17,13 +16,13 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { chi, accesso, telaio, oggi, ricevute } = await clienteConLeRicevute(request);
-  const inizio = await daQuandoLeRicevute(accesso.db, chi.personaId, oggi);
+  const q = new URL(request.url).searchParams;
+  const { telaio, elenco, ricevute, inizio } = await clienteConLeRicevute(request, (lette) => annoAperto(lette, q)?.voci ?? []);
   return {
     telaio,
     daQuando: inizio && meseEAnno(inizio.mese),
     primaDiCarta: inizio?.primaDiCarta ?? false,
-    ...ricevuteInPagina(ricevute, new URL(request.url).searchParams),
+    ...ricevuteInPagina(elenco, ricevute, q),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { CasaDelCliente, ConsegnaDelMese, LeCaseDelCliente, MeseDellaCasa, PagamentoDelMese, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
+import type { CasaDelCliente, ConsegnaDelMese, ContoDellaConsegna, LeCaseDelCliente, MeseDellaCasa, PagamentoDelMese, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
 import { affittoFinito, alGiorno, articolato, dalGiorno, delGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { fraseDellaCorrezione } from "../lavoro/correzione.ts";
@@ -210,19 +210,26 @@ function aChiVanno(casa: CasaDelCliente) {
 }
 const TUTTO_AL_COMPENSO = "vanno tutti al compenso di ƎE: da consegnare non resta niente.";
 
+// Il conto di un mese consegnato, com'è stato salvato, con la correzione e il suo perché: anche nella sua ricevuta
+// (ricevute.ts). «giaPreso»: il compenso di quel mese era già in un'altra consegna. Vuoto se non c'è niente da aggiungere.
+export function contoDellaConsegna(c: ContoDellaConsegna, giaPreso: boolean): string | null {
+  const corretto = c.motivo ? maiuscola(calcoloEPerche(c.calcolato, c.motivo)) : null;
+  if (c.compenso === c.incassato) return corretto;
+  let conto = `${euro(c.incassato)} meno il compenso di ƎE, ${euro(c.compenso)}.`;
+  if (!c.trattenuto) conto = NON_SI_TRATTIENE;
+  else if (c.compenso === 0 && corretto) conto = "Senza il compenso di ƎE.";
+  else if (c.compenso === 0 && giaPreso) conto = GIA_TRATTENUTO;
+  return corretto ? `${conto} ${corretto}` : conto;
+}
 // Una consegna fatta, per un mese (sessione 6d; DESIGN.md, «Testi e forme dell'agente nella sessione 6d»): il giorno, quanto,
 // il conto salvato, chi ha ritirato e con quale delega, e la ricevuta. «prese»: le altre consegne di quel mese.
 function consegnata(c: ConsegnaDelMese, prese: readonly ConsegnaDelMese[]): Soldi {
   const netto = c.incassato - c.compenso;
   const giorno = ilGiornoDelMese(c.giorno);
-  const corretto = c.motivo ? maiuscola(calcoloEPerche(c.calcolato, c.motivo)) : null;
+  const conto = contoDellaConsegna(c, prese.some((p) => p.compenso > 0));
   const ricevuta = c.ricevuta ? { ricevuta: { href: `/ricevute/${c.ricevuta.id}`, nome: numeroDellaRicevuta({ ...c.ricevuta, carta: null, blocchetto: null }) } } : {};
-  if (netto === 0) return { frase: `${euro(c.incassato)} sono andati tutti al compenso di ƎE, ${giorno}.`, conto: corretto, ...ricevuta };
-  let conto = `${euro(c.incassato)} meno il compenso di ƎE, ${euro(c.compenso)}.`;
-  if (!c.trattenuto) conto = NON_SI_TRATTIENE;
-  else if (c.compenso === 0 && corretto) conto = "Senza il compenso di ƎE.";
-  else if (c.compenso === 0 && prese.some((p) => p.compenso > 0)) conto = GIA_TRATTENUTO;
-  return { frase: `Consegnato in agenzia ${giorno}: ${euro(netto)}.`, conto: corretto ? `${conto} ${corretto}` : conto, chi: chiHaRitirato(c), ...ricevuta };
+  if (netto === 0) return { frase: `${euro(c.incassato)} sono andati tutti al compenso di ƎE, ${giorno}.`, conto, ...ricevuta };
+  return { frase: `Consegnato in agenzia ${giorno}: ${euro(netto)}.`, conto, chi: chiHaRitirato(c), ...ricevuta };
 }
 function chiHaRitirato({ giorno, chi, tu, societa, delegato, delegaDel }: ConsegnaDelMese): string {
   if (delegato && delegaDel) {

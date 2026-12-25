@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Form, Link, useSubmit } from "react-router";
 import { Importo, pulsantePrincipale, pulsanteSecondario } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
-import { Dato, Sezione, TornaIndietro } from "./casa.tsx";
+import { Dato, Sezione, TornaIndietro, unita } from "./casa.tsx";
 import type { RicevutaInPagina, RicevuteInPagina } from "./ricevute.ts";
 
 // La scheda «Ricevute» e una ricevuta aperta (sessione 5d; DESIGN.md, «Schermate dell'inquilino» e «Testi e forme
@@ -97,12 +97,14 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
           {ricevuta.titolo}
         </Titolo>
         <Importo testo={ricevuta.importo} />
+        {!piuMesi && <Conto testo={ricevuta.righe[0]?.conto} />}
       </div>
       {piuMesi && (
         <ul className="flex flex-col border-y border-linea">
           {ricevuta.righe.map((r) => (
             <li key={r.nome} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-linea-leggera py-2 text-base last:border-b-0">
               <span className="text-testo-secondario">{r.nome}</span> <span className="whitespace-nowrap tabular-nums">{r.valore}</span>
+              <Conto testo={r.conto} />
             </li>
           ))}
         </ul>
@@ -112,12 +114,16 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
         <span className="min-w-0 wrap-anywhere">{ricevuta.testo}</span>
       </p>
       <p className="text-base wrap-anywhere">{ricevuta.casa}</p>
+      {ricevuta.fattura && <p className="text-base wrap-anywhere">{ricevuta.fattura}</p>}
       {/* «key»: passando a un'altra ricevuta il file di prima non resta, e «Invia» non può mandare quella sbagliata. */}
       <InviaOScarica key={ricevuta.pdf} pdf={ricevuta.pdf} nome={ricevuta.nomeDelFile} titolo={ricevuta.titolo} />
       <p className="text-secondario text-testo-secondario wrap-anywhere">{ricevuta.registrata}</p>
     </section>
   );
 }
+
+// Di un mese consegnato (sessione 6d): da quanto era pagato a quanto è andato a chi possiede.
+const Conto = ({ testo }: { testo: string | undefined }) => testo && <p className="basis-full text-secondario text-testo-secondario tabular-nums wrap-anywhere">{unita(testo)}</p>;
 
 const SCARICATA = "Ricevuta scaricata. La trovi nella cartella Download: allegala alla tua email o al messaggio.";
 const conIcona = "flex min-w-fit flex-1 items-center justify-center gap-2";

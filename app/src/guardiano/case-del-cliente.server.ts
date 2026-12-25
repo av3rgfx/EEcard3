@@ -48,7 +48,7 @@ type ConsegnaLetta = ContoDellaConsegna & {
   delegaDel: string | null;
   ricevuta: { id: string; numero: number; anno: number } | null;
 };
-type ContoDellaConsegna = { trattenuto: boolean; incassato: number; calcolato: number; compenso: number; motivo: string | null };
+export type ContoDellaConsegna = { trattenuto: boolean; incassato: number; calcolato: number; compenso: number; motivo: string | null };
 type CasaLetta = Indirizzo & {
   id: string;
   proprietari: { id: string; nome: string }[];

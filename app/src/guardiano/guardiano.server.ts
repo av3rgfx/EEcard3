@@ -2,12 +2,23 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Accesso } from "../accesso/auth.server.ts";
 import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente, type ClienteLetto } from "../accesso/sessione.server.ts";
+import { siApre, type RicevutaCheSiApre } from "../clienti/ricevute.ts";
+import type { InizioDelleRicevute } from "../clienti/tessera.server.ts";
 import { inPagina, type Forma, type Tessera, type TesseraLetta } from "../clienti/tessera.ts";
 import type { Database } from "../db.server.ts";
 import { account, persona, societa } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
 import { leCaseDelCliente, leCaseInSql, type LeCaseDelCliente, type LeCaseLette } from "./case-del-cliente.server.ts";
-import { leRicevuteDelCliente, leRicevuteInSql, type RicevutaDelCliente } from "./ricevute-del-cliente.server.ts";
+import {
+  leAperte,
+  lElencoDelCliente,
+  lElencoInSql,
+  leRicevuteDelCliente,
+  unaRicevutaInSql,
+  type ElencoDelCliente,
+  type RicevutaDelCliente,
+  type VoceDelCliente,
+} from "./ricevute-del-cliente.server.ts";
 import { decidi, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Periodo, type PerLaSocieta, type Rapporto, type Voce } from "./tabella.ts";
 
 // Il guardiano (ARCHITECTURE.md, «Dati e autorizzazioni» e «Dati e permessi», «Guardiano»; ADR 0003): un solo punto
@@ -70,12 +81,25 @@ export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): 
   return { ...dentro(letto, oggi), oggi, viste: leCaseDelCliente(letto.inPiu, letto.personaId, oggi) };
 }
 
-// Con le ricevute che legge oggi (sessione 5d): per la scheda «Ricevute» e, con «solo», per una ricevuta aperta e per il
-// suo PDF.
-export async function clienteConLeRicevute(richiesta: Request, solo?: string): Promise<ClienteDentro & { oggi: string; ricevute: RicevutaDelCliente[] }> {
+// Con le ricevute che legge oggi, per la scheda «Ricevute» (sessioni 5d e 6d): l'elenco di tutte, e per intero solo quelle
+// che «quali» ne sceglie.
+export async function clienteConLeRicevute(
+  richiesta: Request,
+  quali: (elenco: ElencoDelCliente) => readonly VoceDelCliente[],
+): Promise<ClienteDentro & { elenco: ElencoDelCliente; ricevute: RicevutaDelCliente[]; inizio: InizioDelleRicevute }> {
   const oggi = oggiARoma();
-  const letto = await richiediCliente(richiesta, leRicevuteInSql(oggi, solo));
-  return { ...dentro(letto, oggi), oggi, ricevute: leRicevuteDelCliente(letto.inPiu, letto.personaId, oggi) };
+  const letto = await richiediCliente(richiesta, lElencoInSql(oggi));
+  const chi = dentro(letto, oggi);
+  const elenco = lElencoDelCliente(letto.inPiu, letto.personaId, oggi);
+  const { ricevute, inizio } = await leAperte(chi.accesso.db, quali(elenco), letto.personaId, oggi);
+  return { ...chi, elenco, ricevute: leRicevuteDelCliente({ rapporti: letto.inPiu.rapporti, ricevute }, letto.personaId, oggi), inizio };
+}
+
+// Con una ricevuta sola, per la sua pagina e per il suo PDF: null se non c'è, o se oggi non la legge.
+export async function clienteConLaRicevuta(richiesta: Request, id: string): Promise<ClienteDentro & { ricevuta: RicevutaCheSiApre | null }> {
+  const oggi = oggiARoma();
+  const letto = await richiediCliente(richiesta, unaRicevutaInSql(oggi, UUID.test(id) ? id : null));
+  return { ...dentro(letto, oggi), ricevuta: leRicevuteDelCliente(letto.inPiu, letto.personaId, oggi).find(siApre) ?? null };
 }
 
 // Con il suo profilo (sessione 4d): come entra, l'informativa e per quante case vale ogni adesione che vede oggi. Anche

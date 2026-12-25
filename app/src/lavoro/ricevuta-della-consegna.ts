@@ -66,6 +66,13 @@ const conIlGiorno = (r: MeseConsegnato["ricevute"][number]) => `${numeroDellaRic
 export const calcoloEPerche = (calcolato: number, motivo: string) => `il calcolo dava ${euro(calcolato)}. Perché: ${motivo}${/[.!?…]$/.test(motivo) ? "" : "."}`;
 const somma = (mesi: readonly MeseConsegnato[], quale: "incassato" | "compenso") => mesi.reduce((s, m) => s + m[quale], 0);
 
+// Chi l'ha registrata per ƎE, e dov'è l'originale: le stesse parole nel PDF e nella pagina di chi possiede (sessione 6d). Il
+// PDF nasce prima della firma: dice chi l'ha registrata, mai «firmata da» (scelta D).
+export const registrataEOriginale = ({ da, giorno }: { da: string; giorno: string }) => ({
+  registrato: `Consegna registrata da ${da} per ƎE ${ilGiorno(giorno)}.`,
+  originale: "L'originale è il foglio firmato, in due copie: una per chi ritira, una resta in agenzia.",
+});
+
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
 export function inParole(d: DatiDellaConsegna, uso: FileDellaRicevuta) {
   const incassato = somma(d.mesi, "incassato");
@@ -102,9 +109,7 @@ export function inParole(d: DatiDellaConsegna, uso: FileDellaRicevuta) {
       { per: "Per ƎE", nome: d.da },
       { per: "Per ricevuta", nome: firma },
     ],
-    // Il PDF nasce prima della firma: dice chi l'ha registrata, mai «firmata da» (scelta D).
-    registrato: `Consegna registrata da ${d.da} per ƎE ${ilGiorno(d.giorno)}.`,
-    originale: "L'originale è il foglio firmato, in due copie: una per chi ritira, una resta in agenzia.",
+    ...registrataEOriginale(d),
     registrata: registrataDa(d),
   };
 }

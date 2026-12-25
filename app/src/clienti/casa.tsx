@@ -152,7 +152,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
 }
 
 // Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a). Una cifra non va a capo prima di «€».
-const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
+export const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
 // La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.
 const LA_CIFRA = /\d[\d.]*,\d\d\u00a0€/;
 function ConIlConto({ frase, conto, chi, ricevuta }: Soldi) {

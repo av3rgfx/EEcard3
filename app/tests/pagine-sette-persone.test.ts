@@ -129,8 +129,10 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
       // Una società ex inquilina: Elena, che la rappresenta oggi, e Andrea per la società che possiede la casa; Giulia, che
       // non la rappresenta più, no.
       [RICEVUTA_DI_STUDIO_VERDI, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, P, NT]],
-      // La ricevuta della consegna: nemmeno Marta, a cui è consegnata, fino alla sessione 6d.
-      [RICEVUTA_DELLA_CONSEGNA, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      // La ricevuta della consegna (sessione 6d): chi possiede la casa oggi, mai chi la abita, nemmeno se ha pagato lui.
+      [RICEVUTA_DELLA_CONSEGNA, [E, P, P, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      // Il codice della consegna non è quello della sua ricevuta: non apre niente, nemmeno a Marta.
+      [ID_CONSEGNA, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       [ID_CHE_NON_ESISTE, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       ["1%20or%201=1", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       ["%00", [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
@@ -768,11 +770,13 @@ describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione
   test("chi ha venduto la casa non legge più le ricevute dal giorno dopo; l'altro proprietario sì", async () => {
     const vende = (al: string) => prova.pool.query("update proprieta set al = $1 where casa_id = $2 and persona_id = $3", [al, ID_TIGLI, MARTA]);
     try {
-      await vende("2026-12-15");
-      expect(await apre("proprietario", RICEVUTA_DI_LUCA)).toEqual(tutte(P, "c'è"));
-      await vende("2026-12-14");
-      expect(await apre("proprietario", RICEVUTA_DI_LUCA)).toEqual(tutte(NT, "non c'è"));
-      expect(await apre("coproprietario", RICEVUTA_DI_LUCA)).toEqual(tutte(P, "c'è"));
+      for (const ricevuta of [RICEVUTA_DI_LUCA, RICEVUTA_DELLA_CONSEGNA]) {
+        await vende("2026-12-15");
+        expect(await apre("proprietario", ricevuta)).toEqual(tutte(P, "c'è"));
+        await vende("2026-12-14");
+        expect(await apre("proprietario", ricevuta)).toEqual(tutte(NT, "non c'è"));
+        expect(await apre("coproprietario", ricevuta)).toEqual(tutte(P, "c'è"));
+      }
     } finally {
       await prova.pool.query("update proprieta set al = null where casa_id = $1 and persona_id = $2", [ID_TIGLI, MARTA]);
     }
@@ -786,6 +790,18 @@ describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione
       await prova.pool.query("update account set fermato_il = null where persona_id = $1", [LUCA]);
     }
     expect(await apre("inquilino", RICEVUTA_DI_LUCA)).toEqual(tutte(P, "c'è"));
+    try {
+      await prova.pool.query("update account set fermato_il = now() where persona_id = $1", [MARTA]);
+      expect(await apre("proprietario", RICEVUTA_DELLA_CONSEGNA)).toEqual(tutte(E, E));
+    } finally {
+      await prova.pool.query("update account set fermato_il = null where persona_id = $1", [MARTA]);
+    }
+  });
+
+  test("chi abita la casa non trova la ricevuta della consegna da nessuna parte, nemmeno chi ha pagato quel mese", async () => {
+    for (const chi of ["inquilino", "coinquilino", "ex inquilino"] as const) {
+      expect(await apre(chi, RICEVUTA_DELLA_CONSEGNA)).toEqual(tutte(NT, "non c'è"));
+    }
   });
 
   test("Marco legge le sue ricevute fino a 5 anni dalla fine dell'affitto, non un giorno di più", async () => {
