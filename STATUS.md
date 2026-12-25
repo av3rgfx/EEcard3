@@ -13,21 +13,20 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico 
 
 **La regola che regge il resto:** conta dove i soldi sono arrivati davvero. Se arrivano a ƎE c'è ricevuta e consegna; se arrivano a chi possiede, no. Quanto resta da pagare è un conto solo per tutti.
 
-**Che cosa ha trovato la rilettura finale** (corretto prima di unire): *due critici,* perché l'affitto è uguale ogni mese: Marta poteva confermare aprile guardando il bonifico di marzo, o guardando i soldi che le aveva mandato ƎE. Adesso prima di confermare si vedono gli ultimi soldi già scritti, e se sono recenti si risponde «Sono altri soldi». *Dieci alti:* fra gli altri, un mese senza niente che spariva dalle pagine il 1° del mese dopo, un avanzo inventato riscrivendo lo stesso bonifico, l'estratto conto di chi paga preso per prova, sessioni nell'ordine sbagliato o troppo grandi. Il resto, medi e bassi, è corretto o scritto come limite.
+**Che cosa ha trovato la rilettura finale** (corretto prima di unire): *due critici,* perché l'affitto è uguale ogni mese: Marta poteva confermare aprile guardando il bonifico di marzo, o guardando i soldi che le aveva mandato ƎE. Adesso prima di confermare si vedono gli ultimi soldi già scritti, e se sono vicini, o se quel mese ne ha già, si risponde «Sono altri soldi». *Dieci alti:* fra gli altri, un mese senza niente che spariva dalle pagine il 1° del mese dopo, un avanzo inventato riscrivendo lo stesso bonifico, l'estratto conto di chi paga preso per prova, sessioni nell'ordine sbagliato o troppo grandi. Il resto, medi e bassi, è corretto o scritto come limite. *L'ultima versione, riletta di nuovo:* nessun critico, un alto e sette medi nati dalle correzioni, tutti corretti. L'alto era nei soldi in più: messi su aprile dopo la consegna di marzo sarebbero rimasti a ƎE senza comparire fra le consegne.
 
 ### Da confermare (decide l'utente; fino ad allora valgono così)
 **Le più importanti,** perché toccano una decisione già presa o i soldi:
 1. un bonifico più basso **già arrivato a ƎE** si registra per la cifra vera, anche se l'incarico non ammette i parziali;
 2. **l'IBAN** entra in Connetto, scritto solo dall'operatore con la persona davanti, e lo leggono in tre;
 3. il canone è pagato anche se i soldi arrivano **sul conto diverso** da quello dell'incarico;
-4. **la contabile di Luca** la aprono in tre: chi l'ha caricata, chi conferma, ƎE. Da decidere insieme alla scelta della 6e sulla contabile di ƎE.
-
+4. **la contabile di Luca** la aprono in tre: chi l'ha caricata, chi conferma, ƎE. Da decidere insieme alla scelta della 6e sulla contabile di ƎE;
 5. **«Sono altri soldi»,** la domanda in più prima di confermare: allarga l'avviso deciso il 31/10 e aggiunge un tocco a Marta, solo quando serve;
 6. **«Ho visto l'estratto conto»:** ƎE può chiudere il mese anche se chi ha ricevuto non può rispondere.
 
 *Le altre:* ciò che arriva in più; al massimo 5 foto per documento, invece di 20 pagine; «Non è arrivato» segnato dall'operatore; le differenze in «Oggi» e non nella coda; le scelte A–O; i testi; le storie. Motivo e alternative nel ticket.
 
-**Trovato guardando il codice, da correggere nella 7a:** la casa dei clienti calcola da sola quanto manca, e dopo un «Ricevuto» direbbe ancora «da pagare»; i dati grandi non hanno nemmeno un bonifico, perciò il controllo della velocità sarebbe verde senza guardare niente; il database non ferma una data futura per i soldi registrati al banco (oggi l'app mette sempre il giorno stesso).
+**Trovato guardando il codice, da correggere nella 7a:** la casa dei clienti calcola da sola quanto manca, e dopo un «Ricevuto» direbbe ancora «da pagare»; i dati grandi non hanno nemmeno un bonifico, perciò il controllo della velocità sarebbe verde senza guardare niente; il database non ferma una data futura per i soldi registrati al banco (oggi l'app mette sempre il giorno stesso). *Nella 7e:* se una società possiede una casa insieme a un'altra persona, dopo il «Ricevuto» quella persona legge il nome di chi rappresenta la società, che per PRODUCT.md §10.7 leggono solo la società e ƎE (letto nel codice, non provato).
 
 *Revisione delle schermate* (`ui-ux-breccia`): B per disegnarle, poi A sul risultato; due problemi alti e quattro medi trovati nei disegni, tutti corretti tranne uno, che è un testo approvato (tabella nel ticket). Dopo la rilettura sono cambiati i testi delle schermate 02, 09 e 10. *Revisione OCR:* non dovuta, perché non c'è codice. *`sentry-security-review`:* non dovuta per lo stesso motivo; i permessi li ha guardati un lettore a parte.
 
