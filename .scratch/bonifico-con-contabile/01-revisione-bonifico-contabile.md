@@ -238,6 +238,8 @@ Tre, in [docs/storie-di-prova.md](../../docs/storie-di-prova.md), «Pezzo 7», *
 
 ## Divisione in sessioni (proposta dell'agente)
 
+**Dal 25/12/2026 si fanno in dieci,** da confermare: l'ordine e che cosa si sposta sono sotto la tabella.
+
 Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro, file o permessi: ciascuna chiude con prove, revisione delle pagine (se ne tocca), OCR, `sentry-security-review` e **rilettura indipendente dell'ultima versione**, comprese le correzioni nate dalla revisione OCR.
 
 | Sessione | Che cosa si costruisce | ultracode |
@@ -257,13 +259,40 @@ Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro
 | **7m Controlli** | La fine del pezzo (docs/PIANO.md, punto 4): storie, denaro sotto sforzo, memoria, velocità, dati limite, clienti simulati, sicurezza sul pezzo intero | **sì:** clienti simulati e lettori indipendenti |
 | **7n Resoconto** | Correzioni rimaste, resoconto, che cosa resta fuori. Poi **ci si ferma e si aspetta l'utente** | no |
 
-*Alternativa:* unire 7b e 7c, 7e e 7f, 7h e 7i, 7k e 7l, per farne dieci. Scartata: il pezzo 6 ha mostrato che le ultime correzioni di una sessione piena sono quelle che portano i difetti. Se una sessione finisce presto, la successiva può partire prima.
+### Dieci sessioni invece di quattordici *(25/12/2026, scelta dell'agente, da confermare)*
+
+La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **quando** si fa. *Motivo:* dopo la revisione tre lettori indipendenti (ciò che è approvato, le dipendenze nel codice, la vita in agenzia) hanno riletto la divisione: molte righe sono casi rari che la revisione ha aggiunto di suo e che l'utente non ha ancora confermato. Il nucleo si finisce prima, e il resto va nel pezzo che riapre già quelle pagine. *Alternativa:* le quattordici sessioni, come sopra; se l'utente lo dice prima della fine della 7b si torna indietro senza rifare niente. I nomi delle sessioni non cambiano.
+
+**L'ordine:** 7a (fatta il 25/12/2026), 7b, 7d, 7e, 7f, 7h, 7j, 7k, 7l, 7m con dentro il resoconto della 7n.
+
+| Sessione | Che cosa cambia |
+|---|---|
+| **7b** | Prende dalla 7c la spunta del mese che viene. Se arriva più di quanto manca, la pagina e il database rifiutano, e la frase nuova dice di **non scrivere una cifra diversa da quella della banca**: quella di oggi, «il resto si dà indietro e non si registra», è falsa per un bonifico già arrivato |
+| **7d** | Senza «Bonifici attesi»: Sara cerca per nome |
+| **7e** | Non cambia. *Dalla 7a:* dopo «registrato» la pagina rilegge dal database quanto e per quali mesi, e non ripete ciò che ha inviato: se la rete è caduta e il modulo torna con un'altra cifra, vale la prima. La pagina passa dal guardiano e dalla sessione, come il «Ricevuto» del pezzo 6. Due testi da sistemare, in STATUS.md, sezione della 7a: il messaggio quando in agenzia c'è solo una parte, e «Arrivati a chi possiede» letto da un altro proprietario |
+| **7f** | Solo la conferma detta a voce o per email, anche per chi non ha l'account. *Dalla 7a:* se oggi nessuno rappresenta la società, il servizio risponde `senza-rappresentante`: serve la frase per Sara |
+| **7h** | Senza «arrivato a ƎE» e senza le contabili di chi non abita più lì. Lascia il posto a «Non è arrivato» e conserva il segno di riconoscimento del file com'è arrivato, prima di ogni riduzione: serve per riconoscere lo stesso file |
+| **7m** | Prova anche i rifiuti provvisori, dalla pagina e scrivendo nel database |
+
+**Obbligatorio prima dei clienti veri,** nel pezzo che lo riceve:
+
+| Pezzo | Che cosa riceve |
+|---|---|
+| **8** | I soldi in più, a ƎE e a chi possiede (7c, e la parte della 7f); il file sbagliato da nascondere; «Ho visto l'estratto conto», dopo il parere legale |
+| **9** | «Non è arrivato», «Contabili da confermare», «Manca una parte», «Bonifici attesi» |
+| **17** | Le contabili di chi non abita più lì |
+| **17-bis** | I soldi sul conto diverso dall'incarico (7g); l'avviso a Sara che incassa con una contabile in attesa. *Dalla 7a,* in `puo_ricevere_il_canone`: un mese pagato in anticipo sul conto di prima resta di chi l'ha avuto se il giorno d'arrivo è prima della versione nuova (oggi, con la versione scritta entro il 1° del mese, non lo può scrivere nessuno); chi vende e ricompra; `attiva_dal` che non si sposta più |
+| **12, o si lascia** | L'avviso sullo stesso file caricato due volte |
+
+**Controllato nel codice nella 7a:** i rifiuti provvisori reggono. Più del dovuto non passa nemmeno scrivendo nel database (`parte_dell_incasso_entro_il_dovuto`, e le parti fanno sempre il totale); un bonifico in agenzia è rifiutato finché la 7b non apre la sua strada. Ogni arrivo dice già a chi sono andati i soldi, quindi ciò che si rimanda si aggiunge senza rifare niente. *Il prezzo:* fino al pezzo 8 un bonifico più alto del dovuto non si può scrivere da nessuna parte, e Sara deve segnarselo fuori da Connetto; per questo è obbligatorio prima dei clienti veri.
+
+*Alternativa scartata nella revisione:* unire 7b e 7c, 7e e 7f, 7h e 7i, 7k e 7l, per farne dieci. Il pezzo 6 ha mostrato che le ultime correzioni di una sessione piena sono quelle che portano i difetti. Se una sessione finisce presto, la successiva può partire prima.
 
 ## Collocazioni nel piano (proposte dell'agente)
 
 - **Dal pezzo 12 al 7:** la prova di sharp con una foto grande nei 256 MB. Il 12 riusa questo caricamento, e porta da 5 a 20 le pagine fotografate.
 - **Pezzo 8:** annullare un bonifico scritto per sbaglio, stornato dalla banca, o un «Ricevuto» dato alla casa sbagliata. Fino ad allora non c'è una strada, come per l'incasso. Ci va anche il canone corretto **sotto** quanto è già arrivato: oggi quel mese resta com'era (regola del 23/12/2026) e si leggerebbe «manca» una cifra che non manca; con i bonifici parziali capiterà più spesso.
-- **Pezzo 9:** il gruppo «canoni non pagati» nella coda prende le differenze da «Oggi»; l'elenco completo dei mesi aperti. Il conto di tutti i mesi aperti dell'agenzia, senza un filtro, chiede circa 3 secondi (misurato): va progettato prima.
+- **Pezzo 9:** il gruppo «canoni non pagati» nella coda prende le differenze da «Oggi» (*con le dieci sessioni nascono lì*); l'elenco completo dei mesi aperti. Come si trovano in fretta i mesi pagati in parte: ARCHITECTURE.md, «Esiti della sessione 7a». Il conto di tutti i mesi aperti dell'agenzia, senza un filtro, chiede circa 3 secondi (misurato): va progettato prima.
 - **Pezzo 17-bis:** cambiare in Connetto dove si paga una casa già attiva.
 
 ## Fatti da verificare e dati mancanti

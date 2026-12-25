@@ -23,8 +23,10 @@ import {
   type GiaPagato,
   type Impedimento,
   type IncassoDiOggi,
+  type IncassoGiaScritto,
   type MeseDaIncassare,
   type NumeroDellaRicevuta,
+  type Parte,
 } from "./incasso.ts";
 import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
@@ -241,19 +243,23 @@ export type EsitoIncasso =
   | SenzaRicevuta
   | { esito: "non-trovata" };
 
-// I mesi del modulo fra quelli che mancano davvero, e quelli che non ci sono più. «cambiato»: quanto manca non è quello che
-// la pagina diceva.
-function mesiScelti(ora: Situazione, scritti: string[]) {
+// I mesi del modulo fra quelli che mancano davvero, e quelli che non ci sono più. «cambiati»: quanto manca non è quello che
+// la pagina diceva. Vale anche per i soldi arrivati a chi possiede (arrivo.server.ts).
+export function mesiScelti<Mese extends MeseDaIncassare>(ora: { mesi: Mese[] }, scritti: string[]) {
   const scelti = scritti.map((scritto) => scritto.split("/"));
   const mesi = ora.mesi.filter((m) => scelti.some(([mese]) => mese === m.mese));
   return {
     mesi,
     spariti: scelti.flatMap(([mese = ""]) => (mesi.some((m) => m.mese === mese) ? [] : [mese])),
-    cambiato: mesi.length !== scelti.length || !mesi.every((m) => scelti.some(([mese, visto]) => mese === m.mese && visto === String(manca(m)))),
+    // Un mese scritto due volte non è una pagina di Connetto: anche lì si rilegge.
+    cambiati: mesi.flatMap((m) => {
+      const visti = scelti.filter(([mese]) => mese === m.mese);
+      return visti.length === 1 && visti[0]?.[1] === String(manca(m)) ? [] : [m.mese];
+    }),
   };
 }
 
-const importoScritto = (scritto: string) => {
+export const importoScritto = (scritto: string) => {
   const letto = leggiImporto(scritto.slice(0, 200));
   return "centesimi" in letto ? letto.centesimi : null;
 };
@@ -284,9 +290,9 @@ export async function anteprimaDellIncasso(
   const letto = campi.carta ? leggiIlFoglio(campi.carta, { oggi, dal: ora.dal }) : null;
   if (letto && !letto.foglio) return null;
   const giorno = letto?.foglio?.giorno ?? oggi;
-  const { mesi, cambiato } = mesiScelti(ora, campi.mesi);
+  const { mesi, spariti, cambiati } = mesiScelti(ora, campi.mesi);
   const importo = importoScritto(campi.importo);
-  if (cambiato || importo === null || cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno) })) return null;
+  if (spariti.length > 0 || cambiati.length > 0 || importo === null || cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno) })) return null;
   const { parte, ...testa } = await intestazione(db, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
   return anteprimaDelFoglio(
     ricevutaDelCanone({ ...testa, chiPaga: parte, numero: delFoglio(letto?.foglio), registrataIl: null, giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) }),
@@ -385,31 +391,21 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       const giorno = foglio?.giorno ?? oggi;
       const fonte = foglio ? "piano-carta" : "banco";
 
-      const { mesi, spariti, cambiato } = mesiScelti(ora, campi.mesi);
+      const { mesi, spariti, cambiati } = mesiScelti(ora, campi.mesi);
       if (spariti.length > 0) {
         const giaPagati = await chiLiHaPagati(tx, ora.locazioneId, spariti);
         return giaPagati.length > 0 ? { esito: "gia-pagato", mesi: giaPagati } : { esito: "cambiato" };
       }
-      if (cambiato) return { esito: "cambiato" };
+      if (cambiati.length > 0) return { esito: "cambiato" };
       const importo = importoScritto(campi.importo);
       const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno), ...(giorno !== oggi && { foglioDel: giorno }) });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
-      // Si apre fino all'ultimo mese che riceve qualcosa: uno spuntato a cui un acconto non arriva resta da aprire.
-      const parti = dividi(importo, mesi);
-      const ultimo = mesi.find((m) => m.mese === parti.at(-1)?.mese);
-      if (ultimo && !ultimo.aperto) {
-        await tx.execute(apriIMesi(oggi, { fino: ultimo.mese, soloDi: sql`${ora.locazioneId}::uuid` }, sql`array[${di.casaId}::uuid]`));
-      }
       await tx.execute(sql`
         insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
         values (${di.modulo}, ${ora.locazioneId}, ${operatore.agenziaId}, ${ora.personaId}, ${ora.societaId}, ${giorno}::date, ${importo}, 'contanti',
           ${fonte}, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz)`);
-      await tx.execute(sql`
-        insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo)
-        select ${di.modulo}, k.id, p.importo
-        from json_to_recordset(${JSON.stringify(parti)}::json) as p(mese date, importo integer)
-          join canone_del_mese k on k.locazione_id = ${ora.locazioneId} and k.mese = p.mese`);
+      await scriviLeParti(tx, { incassoId: di.modulo }, { casaId: di.casaId, locazioneId: ora.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
       // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
       // vuole il numero, cioè i due file.
       const { parte, ...testa } = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
@@ -448,13 +444,42 @@ async function stessoFoglio(db: Esecutore, operatore: Operatore, { giorno, carta
   return gia ? { ...gia, il: new Date(gia.il).toISOString() } : null;
 }
 
-// Per ogni mese già pagato, l'ultimo incasso che l'ha chiuso.
-async function chiLiHaPagati(tx: Esecutore, locazioneId: string, mesi: string[]): Promise<GiaPagato[]> {
-  const { rows } = await tx.execute<GiaPagato>(sql`
-    select distinct on (k.mese) k.mese::text, d.nome || ' ' || d.cognome as chi, to_json(i.registrato_il) as il, r.numero, r.anno, r.carta, r.blocchetto, i.id as modulo, i.persona_id as "personaId"
-    from canone_del_mese k join parte_dell_incasso p on p.canone_del_mese_id = k.id join incasso i on i.id = p.incasso_id
-      join ricevuta r on r.incasso_id = i.id join account_di_lavoro d on d.id = i.da_lavoro_id
+// Le parti per mese di un incasso, o dei soldi arrivati a chi possiede, che dicono anche la cifra vista (sessione 7a). Si apre fino
+// all'ultimo mese che riceve qualcosa: uno spuntato a cui un acconto non arriva resta da aprire. Dal mese più vecchio, che è
+// l'ordine in cui il database li blocca.
+export async function scriviLeParti(
+  tx: Esecutore,
+  di: { incassoId: string } | { arrivoId: string },
+  { casaId, locazioneId, mesi, parti, oggi }: { casaId: string; locazioneId: string; mesi: readonly MeseDaIncassare[]; parti: readonly Parte[]; oggi: string },
+) {
+  const ultimo = mesi.find((m) => m.mese === parti.at(-1)?.mese);
+  if (ultimo && !ultimo.aperto) {
+    await tx.execute(apriIMesi(oggi, { fino: ultimo.mese, soloDi: sql`${locazioneId}::uuid` }, sql`array[${casaId}::uuid]`));
+  }
+  const arrivo = "arrivoId" in di;
+  const righe = parti.map((p) => ({ ...p, mancava: arrivo ? mesi.filter((m) => m.mese === p.mese).map(manca)[0] : null }));
+  await tx.execute(sql`
+    insert into parte_dell_incasso (${arrivo ? sql`arrivo_id` : sql`incasso_id`}, canone_del_mese_id, importo, mancava)
+    select ${arrivo ? di.arrivoId : di.incassoId}, k.id, p.importo, p.mancava
+    from json_to_recordset(${JSON.stringify(righe)}::json) as p(mese date, importo integer, mancava integer)
+      join canone_del_mese k on k.locazione_id = ${locazioneId} and k.mese = p.mese
+    order by k.mese`);
+}
+
+// Per ogni mese, l'ultima volta che sono arrivati dei soldi: a ƎE, o a chi possiede.
+export async function chiLiHaPagati(tx: Esecutore, locazioneId: string, mesi: string[]): Promise<GiaPagato[]> {
+  const { rows } = await tx.execute<{ mese: string; importo: number; il: string; aChi: string | null; chi: string | null; incasso: Pick<IncassoGiaScritto, "modulo" | "personaId"> & NumeroDellaRicevuta }>(sql`
+    select distinct on (k.mese) k.mese::text, p.importo, to_json(coalesce(i.registrato_il, a.registrato_il)) as il,
+      coalesce(n.nome || ' ' || n.cognome, s.ragione_sociale) as "aChi", d.nome || ' ' || d.cognome as chi,
+      json_build_object('numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'modulo', i.id, 'personaId', i.persona_id) as incasso
+    from canone_del_mese k join parte_dell_incasso p on p.canone_del_mese_id = k.id
+      left join incasso i on i.id = p.incasso_id left join ricevuta r on r.incasso_id = i.id
+      left join arrivo a on a.id = p.arrivo_id left join persona n on n.id = a.persona_id left join societa s on s.id = a.societa_id
+      left join account_di_lavoro d on d.id = coalesce(i.da_lavoro_id, a.da_lavoro_id)
     where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(mesi)}::text[])
-    order by k.mese, i.registrato_il desc`);
-  return rows.map((r) => ({ ...r, il: new Date(r.il).toISOString() }));
+    order by k.mese, coalesce(i.registrato_il, a.registrato_il) desc`);
+  return rows.map(({ mese, importo, il, aChi, chi, incasso }) => {
+    const comune = { mese, importo, il: new Date(il).toISOString() };
+    return aChi === null ? { ...comune, chi: chi ?? "", ...incasso } : { ...comune, aChi, chi };
+  });
 }

@@ -23,7 +23,7 @@ export type ElencoLetto = { rapporti: RapportoLetto[]; case: (Indirizzo & { id: 
 type Comune = { agenziaId: string; giorno: string; registrata: string; importo: number; da: string; casa: Indirizzo };
 type DelCanoneLetta = NumeroDellaRicevuta &
   DaDecidere &
-  Comune & { di: "canone"; id: string; chi: string; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number }[] };
+  Comune & { di: "canone"; id: string; chi: string; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number; aEE: number }[] };
 // «id» e il numero sono vuoti se la consegna non ha una ricevuta. «chi»: la persona che ha ritirato, o che ha dato la delega.
 type DellaConsegnaLetta = DaDecidere &
   Comune & {
@@ -71,7 +71,8 @@ const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(
       'agenziaId', r.agenzia_id, 'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'giorno', i.giorno,
       'registrata', (i.registrato_il at time zone 'Europe/Rome')::date, 'importo', i.importo, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
       'da', ${CHI_REGISTRA(sql`i.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`l.casa_id`)},
-      'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'importo', p.importo, 'scadenza', t.scadenza, 'dovuto', t.dovuto, 'pagato', t.pagato) order by k.mese), '[]')
+      'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'importo', p.importo, 'scadenza', t.scadenza, 'dovuto', t.dovuto, 'pagato', t.pagato,
+          'aEE', (select sum(w.importo) from parte_dell_incasso w where w.canone_del_mese_id = k.id and w.incasso_id is not null)) order by k.mese), '[]')
         from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t where p.incasso_id = i.id)) as ricevuta
   from ricevuta r join incasso i on i.id = r.incasso_id join locazione l on l.id = i.locazione_id where ${canone}
   union all
@@ -116,8 +117,9 @@ export function lElencoDelCliente({ rapporti, case: lette, voci }: ElencoLetto, 
 
 // Com'è letta, senza ciò che non è suo. Alle pagine ne arrivano solo le parole (src/clienti/ricevute.ts).
 export type RicevutaDelCanone = Omit<DelCanoneLetta, "mesi"> & {
-  // Quanto è andato a ogni mese, e com'è il mese adesso. «conto» è vuoto per un mese che non è suo, in una ricevuta pagata da lui.
-  mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number } | null }[];
+  // Quanto è andato a ogni mese, e com'è il mese adesso: quanto manca, e quanto ne è arrivato a ƎE; il resto è arrivato a chi
+  // possiede (sessione 7a). «conto» è vuoto per un mese che non è suo, in una ricevuta pagata da lui.
+  mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number; aEE: number } | null }[];
 };
 // «contabile»: del bonifico, se chi guarda la può aprire.
 export type ConsegnaDelCliente = DellaConsegnaLetta & { contabile: boolean };
@@ -131,11 +133,11 @@ export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, pe
     return [
       {
         ...letta,
-        mesi: letta.mesi.map(({ mese, aggiunto, importo, scadenza, dovuto, pagato }) => ({
+        mesi: letta.mesi.map(({ mese, aggiunto, importo, scadenza, dovuto, pagato, aEE }) => ({
           mese,
           aggiunto,
           importo,
-          conto: leggeIlMese(fonti, mese, oggi) ? { scadenza, dovuto, manca: dovuto - pagato } : null,
+          conto: leggeIlMese(fonti, mese, oggi) ? { scadenza, dovuto, manca: dovuto - pagato, aEE } : null,
         })),
       },
     ];

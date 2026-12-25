@@ -7,7 +7,7 @@ import type { Esecutore } from "./case.server.ts";
 // 1. il numero del modulo nasce quando la pagina si apre, sta nel suo indirizzo ed è la chiave primaria di ciò che si
 //    registra: lo stesso modulo inviato di nuovo non registra niente e risponde «registrato», come la prima volta;
 // 2. ciò che si paga si blocca prima di guardare: chi arriva secondo aspetta, poi «registra» rilegge quanto manca davvero;
-// 3. il database rifiuta comunque il doppio (per l'incasso parte_dell_incasso_valida, migrazione 0024): ogni tabella che usa
+// 3. il database rifiuta comunque il doppio (per l'incasso e l'arrivo parte_dell_incasso_valida, migrazioni 0024 e 0033): ogni tabella che usa
 //    questo modulo ha il suo trigger.
 // La parte della pagina, per quando cade la rete, è in una-volta-sola.tsx.
 type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];

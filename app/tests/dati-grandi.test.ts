@@ -98,6 +98,10 @@ describe("dati grandi inventati", () => {
       const diQuelGiorno = dati.proprieta.filter((p) => p.casaId === k.id && p.dal <= (k.attivaDal ?? "") && (p.al === null || p.al >= (k.attivaDal ?? "")));
       for (const p of diQuelGiorno) expect(firmate.has(`${i?.id ?? ""}/${p.personaId ?? ""}`)).toBe(true);
     }
+    // Anche le società, se quel giorno qualcuno le rappresentava; quella che riceve il canone ha sempre firmato (sessione 7a).
+    const delleSocieta = new Set(dati.firme.filter((f) => f.perSocietaId).map((f) => `${f.incaricoId}/${f.perSocietaId ?? ""}`));
+    expect(delleSocieta.size).toBeGreaterThan(300);
+    for (const i of dati.incarichi.filter((x) => x.indicataSocietaId)) expect(delleSocieta.has(`${i.id}/${i.indicataSocietaId ?? ""}`)).toBe(true);
     const daAttivare = dati.case.filter((c) => c.attivaDal === null);
     expect(daAttivare.filter((k) => incarichi.has(k.id)).length).toBeGreaterThan(CASE_DA_ATTIVARE / 5);
     expect(dati.firme.filter((f) => daAttivare.some((k) => incarichi.get(k.id)?.id === f.incaricoId)).length).toBeGreaterThan(0);
@@ -297,6 +301,32 @@ describe("dati grandi nel database", () => {
     expect(b?.conferme).toBeGreaterThan((b?.bonifici ?? 0) * 0.8);
     expect(b?.conferme).toBeLessThan(b?.bonifici ?? 0);
     expect([b?.rifatte, b?.fatti, b?.sbagliate]).toEqual([b?.conferme, b?.conferme, 0]);
+    // Sessione 7a: i bonifici, sul conto di ƎE e su quello di chi possiede. Senza, il controllo di velocità era verde senza
+    // guardarli. Scritti senza le regole del database, che qui si guardano: nessun mese pagato due volte, le parti fanno il totale,
+    // e ogni arrivo è della persona indicata, che ha ancora la casa.
+    const arrivi = await prova.pool.query<{ aEE: number; arrivi: number; inDue: number; aMeta: number; daSara: number; diSocieta: number; fatti: number; doppi: number; senzaTotale: number; nonSuoi: number }>(
+      `with conti as (
+         select k.id, t.dovuto, t.pagato, count(p.arrivo_id)::int as arrivi from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t
+         group by k.id, t.dovuto, t.pagato)
+       select (select count(*)::int from incasso where mezzo = 'bonifico') as "aEE", (select count(*)::int from arrivo) as arrivi,
+         (select count(*)::int from conti where arrivi = 2) as "inDue", (select count(*)::int from conti where arrivi = 1 and pagato < dovuto) as "aMeta",
+         (select count(*)::int from arrivo where fonte <> 'piattaforma') as "daSara",
+         (select count(*)::int from arrivo a join rappresentante r on r.id = a.rappresentante_id and r.societa_id = a.societa_id
+           and r.dal <= (a.registrato_il at time zone 'Europe/Rome')::date and (r.al is null or r.al >= (a.registrato_il at time zone 'Europe/Rome')::date)) as "diSocieta",
+         (select count(*)::int from fatto where tipo = 'arrivo-registrato') as fatti, (select count(*)::int from conti where pagato > dovuto) as doppi,
+         (select count(*)::int from arrivo a where a.importo <> (select sum(p.importo) from parte_dell_incasso p where p.arrivo_id = a.id)) as "senzaTotale",
+         (select count(*)::int from arrivo a join parte_dell_incasso p on p.arrivo_id = a.id join canone_del_mese k on k.id = p.canone_del_mese_id join locazione l on l.id = k.locazione_id
+          where l.id <> a.locazione_id or not puo_ricevere_il_canone(l.casa_id, k.mese, a.persona_id, a.societa_id, (a.registrato_il at time zone 'Europe/Rome')::date)) as "nonSuoi"`,
+    );
+    const a = arrivi.rows[0];
+    expect(a?.aEE).toBeGreaterThan(20_000);
+    expect(a?.arrivi).toBeGreaterThan(20_000);
+    expect(a?.inDue).toBeGreaterThan(1_500);
+    expect(a?.aMeta).toBeGreaterThan(1_500);
+    expect(a?.daSara).toBeGreaterThan(5_000);
+    // Anche di società, e lo dice chi la rappresentava quel giorno.
+    expect(a?.diSocieta).toBeGreaterThan(3_000);
+    expect([a?.fatti, a?.doppi, a?.senzaTotale, a?.nonSuoi]).toEqual([a?.arrivi, 0, 0, 0]);
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
   // Con le consegne (sessione 6b) i dati grandi si caricano in 33 secondi, e di più quando altre prove girano insieme.

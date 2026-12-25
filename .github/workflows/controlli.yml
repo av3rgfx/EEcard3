@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: controlli-${{ github.ref }}
+  # Sulle proposte un giro nuovo ferma quello di prima. Sul ramo principale ogni unione ha il suo: una di soli documenti, che si
+  # salta, non deve fermare quello del codice appena entrato.
+  group: controlli-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -38,13 +40,14 @@ jobs:
           DOPO: ${{ github.sha }}
         run: |
           if [ "$EVENTO" = pull_request ]; then
-            elenco=$(git diff --name-only --no-renames "$BASE...$TESTA")
+            elenco=$(git -c core.quotePath=false diff --name-only --no-renames "$BASE...$TESTA")
           elif [ -z "$PRIMA" ] || [ "$PRIMA" = 0000000000000000000000000000000000000000 ]; then
             elenco="app/"
           else
-            elenco=$(git diff --name-only --no-renames "$PRIMA" "$DOPO")
+            elenco=$(git -c core.quotePath=false diff --name-only --no-renames "$PRIMA" "$DOPO")
           fi
-          # --no-renames: un file spostato fuori da app/ conta anche con il nome vecchio.
+          # --no-renames: un file spostato fuori da app/ conta anche con il nome vecchio. quotePath: con gli accenti git metterebbe
+          # il nome fra virgolette, e non comincerebbe più con app/.
           printf '%s\n' "$elenco"
           if printf '%s\n' "$elenco" | grep -qE '^(app/|\.github/|PRODUCT\.md$)'; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
@@ -96,10 +99,50 @@ jobs:
         env:
           DATABASE_URL: postgres://eecard:solo-prova@127.0.0.1:54317/eecard_grande
         run: npm run velocita
+      # Solo per la diagnosi, se qualcosa è rosso: il registro di PostgreSQL (con i piani lenti di auto_explain)
+      # e le richieste più pesanti di pg_stat_statements. Solo dati inventati.
+      - name: Diagnosi del database
+        if: failure()
+        run: |
+          docker logs --tail 100 eecard3-postgres || true
+          for db in eecard_prova eecard_grande; do
+            docker exec eecard3-postgres psql -U eecard -d "$db" -c "select calls, round(total_exec_time) as ms, left(query, 160) as richiesta from diagnosi.pg_stat_statements order by total_exec_time desc limit 15" || true
+          done
+
+  # Le stesse prove di prima, divise fra quattro macchine, ciascuna con il suo ambiente vuoto: una dopo l'altra, su una macchina
+  # lenta, non finivano nei 20 minuti (25/12/2026). Playwright mette ogni file in una parte sola, anche i nuovi.
+  browser:
+    name: Prove nel browser, con axe (${{ matrix.parte }} di ${{ strategy.job-total }})
+    needs: cambiamenti
+    if: needs.cambiamenti.outputs.codice == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    env:
+      DATABASE_URL: postgres://eecard:solo-prova@127.0.0.1:54317/eecard_prova
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Librerie
+        run: npm ci
+      - name: Ambiente di prova con PostgreSQL 17
+        run: npm run ambiente -- --senza-app
       - name: Browser per le prove
         run: npx playwright install --with-deps chromium
       - name: Prove nel browser, con axe
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.parte }}/${{ strategy.job-total }}
       # Solo per la diagnosi, se qualcosa è rosso: il registro di PostgreSQL (con i piani lenti di auto_explain)
       # e le richieste più pesanti di pg_stat_statements. Solo dati inventati.
       - name: Diagnosi del database
@@ -112,7 +155,7 @@ jobs:
 
   esito:
     name: Esito dei controlli
-    needs: [cambiamenti, controlli]
+    needs: [cambiamenti, controlli, browser]
     # always(), non !cancelled(): anche un giro annullato deve dare rosso, non «saltato».
     if: always()
     runs-on: ubuntu-latest
@@ -122,6 +165,11 @@ jobs:
         env:
           CAMBIAMENTI: ${{ needs.cambiamenti.result }}
           CONTROLLI: ${{ needs.controlli.result }}
+          BROWSER: ${{ needs.browser.result }}
+          CODICE: ${{ needs.cambiamenti.outputs.codice }}
         run: |
-          echo "Codice cambiato?: $CAMBIAMENTI. Controlli: $CONTROLLI."
-          [ "$CAMBIAMENTI" = success ] && { [ "$CONTROLLI" = success ] || [ "$CONTROLLI" = skipped ]; }
+          echo "Codice cambiato?: $CAMBIAMENTI, $CODICE. Controlli: $CONTROLLI. Prove nel browser: $BROWSER."
+          case "$CAMBIAMENTI/$CODICE/$CONTROLLI/$BROWSER" in
+            success/true/success/success | success/false/skipped/skipped) ;;
+            *) exit 1 ;;
+          esac

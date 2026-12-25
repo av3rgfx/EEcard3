@@ -24,7 +24,8 @@ export type Casa = {
   dal?: string;
   attivaDal?: string;
   parziali?: boolean;
-  dovePaga?: "agenzia" | "bonifico-ee";
+  // Con «bonifico-proprietario» ƎE non consegna niente: termine e compenso restano vuoti.
+  dovePaga?: "agenzia" | "bonifico-ee" | "bonifico-proprietario";
   firmata?: boolean;
   // Firmato prima che l'incarico avesse la regola del compenso (sessione 6a, scelta K).
   senzaRegola?: boolean;
@@ -65,11 +66,16 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
   }
   // Di chi è: la persona o la società, mai tutte e due.
   const di = [c.dellaSocieta ? null : proprietario, c.dellaSocieta ? GLICINI : null];
+  const diretto = c.dovePaga === "bonifico-proprietario";
   await righe("insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, $4, '2020-01-01', $5)", [casaN(n), ...di, agenzia, c.dellaSocieta ? "societa" : null]);
   await righe(
-    `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id, indicata_societa_id, salvato_il, salvato_da_lavoro_id)
-     values ($1, $2, $3, 1, 10, $4, $12, $9, $10, $11, $5, $6, $7, '2020-01-01T09:00:00Z', $8)`,
-    [incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", ...di, da, ...(c.senzaRegola || c.nonTrattenuto ? [null, null, null] : [come, valore, iva]), !c.nonTrattenuto],
+    `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id, indicata_societa_id, salvato_il, salvato_da_lavoro_id, numero_visibile)
+     values ($1, $2, $3, 1, $13, $4, $12, $9, $10, $11, $5, $6, $7, '2020-01-01T09:00:00Z', $8, $14)`,
+    [
+      ...[incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", ...di, da],
+      ...(diretto || c.senzaRegola || c.nonTrattenuto ? [null, null, null] : [come, valore, iva]),
+      ...(diretto ? [null, null, false] : [!c.nonTrattenuto, 10, null]),
+    ],
   );
   if (c.firmata ?? true) {
     if (c.senzaRegola) await pool.query("alter table firma_dell_incarico disable trigger firma_valida");
@@ -110,19 +116,80 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
 export async function incassaIn(pool: pg.Pool, n: number, i: { giorno?: string; parti?: [mese: string, importo: number][]; chi?: number; daLavoro?: string } = {}) {
   const id = randomUUID();
   const parti = i.parti ?? [[FEBBRAIO, 91000]];
+  const giorno = i.giorno ?? "2027-02-03";
   const c = await pool.connect();
   try {
     await c.query("begin");
     await c.query(
-      `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
-       select $1, l.id, l.agenzia_id, $3, $4, $5, 'contanti', 'banco', $6 from locazione l where l.id = $2`,
-      [id, locazioneN(n), personaN(i.chi ?? n), i.giorno ?? "2027-02-03", parti.reduce((somma, [, importo]) => somma + importo, 0), i.daLavoro ?? ID_SARA],
+      `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
+       select $1, l.id, l.agenzia_id, $3, $4, $5, 'contanti', 'banco', $6, $4::date + interval '10 hours' from locazione l where l.id = $2`,
+      [id, locazioneN(n), personaN(i.chi ?? n), giorno, parti.reduce((somma, [, importo]) => somma + importo, 0), i.daLavoro ?? ID_SARA],
     );
     for (const [mese, importo] of parti) {
       await c.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select $1, id, $3 from canone_del_mese where mese = $2 and locazione_id = $4", [id, mese, importo, locazioneN(n)]);
     }
     await c.query("insert into ricevuta (incasso_id) values ($1)", [id]);
     await c.query(FILE_FINTI);
+    await c.query("commit");
+    return id;
+  } catch (errore) {
+    await c.query("rollback");
+    throw errore;
+  } finally {
+    c.release();
+  }
+}
+
+// Una versione nuova dell'incarico, firmata da tutti i proprietari quel giorno: da lì in poi il canone si paga in un altro
+// modo, e i soldi di uno stesso mese possono essere arrivati in due posti (sessione 7a).
+export async function cambiaDovePaga(pool: pg.Pool, n: number, dove: "agenzia" | "bonifico-ee" | "bonifico-proprietario", giorno: string, indicata?: string) {
+  const diretto = dove === "bonifico-proprietario";
+  await pool.query(
+    `with ora as (select * from incarico where casa_id = $1 order by versione desc limit 1), nuova as (
+       insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, indicata_societa_id, numero_visibile, salvato_da_lavoro_id, creato_il)
+       select casa_id, agenzia_id, versione + 1, $3, true, $4, $2, case when indicata_societa_id is null then coalesce($6, indicata_persona_id) end, indicata_societa_id, $5, salvato_da_lavoro_id, $7::date + interval '10 hours' from ora
+       returning id, casa_id, agenzia_id, salvato_da_lavoro_id)
+     insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, per_societa_id, rappresentante_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+     select v.id, v.agenzia_id, p.persona_id, p.societa_id, r.id, coalesce(p.persona_id, r.persona_id), $7, 'banco', v.salvato_da_lavoro_id
+     from nuova v join proprieta p on p.casa_id = v.casa_id and (p.al is null or p.al >= $7::date)
+       left join rappresentante r on r.societa_id = p.societa_id and r.dal <= $7::date and (r.al is null or r.al >= $7::date)`,
+    [casaN(n), dove, diretto ? null : 10, diretto ? null : false, diretto ? false : null, indicata ?? null, giorno],
+  );
+}
+
+// Soldi arrivati a chi possiede, scritti nel database senza passare dall'app. «mancava»: la cifra che chi conferma aveva
+// davanti; senza dirlo è quella giusta, letta un momento prima.
+export type ArrivoScritto = {
+  id?: string;
+  aChi?: string;
+  societa?: { id: string; rappresentante: string };
+  parti?: [mese: string, importo: number, mancava?: number][];
+  importo?: number;
+  il?: string;
+  daLavoro?: string;
+  fonte?: "piattaforma" | "banco" | "telefono" | "email";
+};
+export async function arrivaIn(pool: pg.Pool, n: number, a: ArrivoScritto = {}) {
+  const id = a.id ?? randomUUID();
+  const parti = a.parti ?? [[FEBBRAIO, 91000]];
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    await c.query(
+      `insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, registrato_il)
+       select $1, l.id, l.agenzia_id, $3, $4, $5, $6, $7, $8, $9 from locazione l where l.id = $2`,
+      [
+        ...[id, locazioneN(n), a.societa ? null : (a.aChi ?? ID_MARTA), a.societa?.id ?? null, a.societa?.rappresentante ?? null],
+        ...[a.importo ?? parti.reduce((somma, [, importo]) => somma + importo, 0), a.fonte ?? (a.daLavoro ? "telefono" : "piattaforma"), a.daLavoro ?? null, a.il ?? "2027-02-03T08:42:00Z"],
+      ],
+    );
+    for (const [mese, importo, mancava] of parti) {
+      await c.query(
+        `insert into parte_dell_incasso (arrivo_id, canone_del_mese_id, importo, mancava)
+         select $1, k.id, $3, coalesce($5, t.dovuto - t.pagato) from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.mese = $2 and k.locazione_id = $4`,
+        [id, mese, importo, locazioneN(n), mancava ?? null],
+      );
+    }
     await c.query("commit");
     return id;
   } catch (errore) {

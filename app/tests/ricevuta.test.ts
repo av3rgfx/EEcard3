@@ -307,8 +307,8 @@ describe("salvati una volta, nessuno li cambia", () => {
       try {
         await c.query("begin");
         await c.query(
-          `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
-           values ($1, $2, $3, $4, '${OGGI}', 91000, 'contanti', 'banco', $5)`,
+          `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
+           values ($1, $2, $3, $4, '${OGGI}', 91000, 'contanti', 'banco', $5, '${OGGI}T09:00:00Z')`,
           [id, locazioneN(1), ID_AGENZIA, personaN(1), ID_SARA],
         );
         await c.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select $1, id, 91000 from canone_del_mese", [id]);

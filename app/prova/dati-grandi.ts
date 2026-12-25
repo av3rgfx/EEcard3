@@ -388,7 +388,7 @@ function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
 // del seme. Ogni inquilino di oggi di una casa attiva ha ricevuto «Dove si paga» al banco, con il fatto nel quaderno: il
 // giorno dell'attivazione, o il primo giorno del suo affitto se è arrivato dopo, purché l'incarico in vigore sia firmato
 // da tutti i proprietari di quel giorno (come vuole il database). Chi resta senza (un proprietario arrivato dopo
-// l'attivazione, che non ha firmato, o una società proprietaria) ha la carta dell'inquilino nella sua pagina, come
+// l'attivazione, che non ha firmato, o una società che nessuno rappresentava) ha la carta dell'inquilino nella sua pagina, come
 // nell'app. Le società inquiline non sono nel pezzo 3.
 function aggiungiDoveSiPaga(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
   const agenziaId = dati.agenzia.id;
@@ -458,6 +458,7 @@ function aggiungiGliIncarichi(
 ) {
   const agenziaId = dati.agenzia.id;
   const proprietari = Map.groupBy(dati.proprieta, (p) => p.casaId);
+  const delleSocieta = Map.groupBy(dati.proprietaDelleSocieta, (p) => p.casaId);
   const alle10 = (numero: number) => new Date(numero * GIORNO + 9 * 3_600_000);
   dati.case.forEach((k, n) => {
     const attivaDal = k.attivaDal ?? null;
@@ -468,6 +469,14 @@ function aggiungiGliIncarichi(
     if (!primo) return;
     const dove = c.uno(["agenzia", "agenzia", "bonifico-ee", "bonifico-proprietario"] as const);
     const alProprietario = dove === "bonifico-proprietario";
+    // Le società che possiedono la casa quel giorno, con chi le rappresenta (sessione 7a): firmano anche loro, e dove si paga sul
+    // conto di chi possiede il conto è il loro. Senza chi la rappresenti una società non firma: quella casa nell'app non sarebbe
+    // ancora attiva, e qui resta com'era.
+    const societaDiQuelGiorno = (delleSocieta.get(k.id) ?? []).flatMap((p) => {
+      const chi = p.dal <= quel && dati.rappresentanti.find((r) => r.societaId === p.societaId && r.dal <= quel && (r.al === null || r.al >= quel));
+      return chi ? [{ id: p.id, societaId: p.societaId, chi }] : [];
+    });
+    const laSocieta = alProprietario ? societaDiQuelGiorno[0]?.societaId : undefined;
     const incaricoId = c.id();
     const { daLavoroId } = t.dalBanco();
     const termineGiorni = alProprietario ? null : c.intero(5, 15);
@@ -483,7 +492,7 @@ function aggiungiGliIncarichi(
       compensoTrattenuto: trattenuto,
       ...(trattenuto === true ? regolaDelCompenso(n) : {}),
       dovePaga: dove,
-      indicataPersonaId: primo,
+      ...(laSocieta ? { indicataSocietaId: laSocieta } : { indicataPersonaId: primo }),
       numeroVisibile: alProprietario ? c.numero() < 0.5 : null,
       salvatoIl: alle10(giorno(quel)),
       salvatoDaLavoroId: daLavoroId,
@@ -506,6 +515,12 @@ function aggiungiGliIncarichi(
         daLavoroId,
       });
       dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, personaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
+    }
+    // Il numero è quello del loro possesso, che c'è già. Con queste firme più case hanno «Dove si paga», e i dati che nascono dopo
+    // (account, adesioni) non sono più gli stessi di prima della sessione 7a.
+    for (const { id, societaId, chi } of societaDiQuelGiorno) {
+      dati.firme.push({ id, incaricoId, agenziaId, perSocietaId: societaId, firmataDaPersonaId: chi.personaId, rappresentanteId: chi.id, giorno: quel, fonte: "banco", daLavoroId });
+      dati.fatti.push({ id, voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, societaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
     }
   });
 }
@@ -700,29 +715,30 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // Sessione 5b: dove si paga in agenzia, i mesi sono stati incassati, ciascuno con la sua ricevuta; restano da pagare uno
     // su cinque a dicembre e uno su venti a novembre, e dove l'incarico lo ammette uno su dieci è pagato a metà. Le righe
     // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una. Un incasso su
-    // quaranta ha una ricevuta di carta, con il numero del blocchetto (sessione 5e).
-    const DEGLI_INCASSI = ["incasso", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
+    // quaranta ha una ricevuta di carta, con il numero del blocchetto (sessione 5e). Dalla sessione 7a anche dove si paga con
+    // bonifico sul conto di ƎE, che ha la stessa ricevuta e la stessa consegna: il database quei bonifici li accetta dalla 7b.
+    const DEGLI_INCASSI = ["incasso", "arrivo", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`
       with da_pagare as (
-        select k.id, k.locazione_id, l.agenzia_id, t.dovuto, i.parziali, c.id as casa_id, c.attiva_dal, abs(hashtext(k.id::text)) as caso,
+        select k.id, k.locazione_id, l.agenzia_id, t.dovuto, i.parziali, i.dove_paga, c.id as casa_id, c.attiva_dal, abs(hashtext(k.id::text)) as caso,
           least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${OGGI}::date) as giorno, k.mese
         from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id
-          join incarico i on i.casa_id = c.id and i.dove_paga = 'agenzia'
+          join incarico i on i.casa_id = c.id and i.dove_paga in ('agenzia', 'bonifico-ee')
           cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
       ), incassati as (
-        select p.*, gen_random_uuid() as incasso_id, x.persona_id, x.societa_id, p.caso % 40 = 1 as di_carta,
+        select p.*, gen_random_uuid() as incasso_id, x.persona_id, x.societa_id, p.dove_paga = 'agenzia' and p.caso % 40 = 1 as di_carta,
           case when p.parziali and p.caso % 10 = 0 then p.dovuto / 2 else p.dovuto end as importo,
           (select d.id from account_di_lavoro d where d.agenzia_id = p.agenzia_id order by d.id limit 1) as da_lavoro_id
         from da_pagare p join lateral (
           select persona_id, societa_id from inquilino
           where locazione_id = p.locazione_id and dal <= p.giorno and (al is null or al >= p.giorno) order by dal, id limit 1) x on true
-        where p.giorno >= p.attiva_dal and p.dovuto < 500000
+        where p.giorno >= p.attiva_dal and (p.dovuto < 500000 or p.dove_paga = 'bonifico-ee')
           and not (p.mese = date_trunc('month', ${OGGI}::date) and p.caso % 5 = 0)
           and not (p.mese = date_trunc('month', ${OGGI}::date) - interval '1 month' and p.caso % 20 = 0)
       ), incassi as (
         insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-        select incasso_id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, 'contanti', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, giorno + interval '10 hours'
+        select incasso_id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, case when dove_paga = 'agenzia' then 'contanti' else 'bonifico' end, case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, giorno + interval '10 hours'
         from incassati
       ), parti as (
         insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select incasso_id, id, importo from incassati
@@ -737,6 +753,35 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id, il)
       select 'canone', 'incasso-registrato', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
     await tx.execute(sql.raw(FILE_FINTI));
+    // Sessione 7a: dove si paga sul conto di chi possiede, i soldi sono arrivati lì, senza ricevuta né consegna. Restano da pagare
+    // gli stessi mesi recenti, e quelli in cui la persona o la società indicata non aveva ancora la casa o non l'aveva più, o
+    // nessuno rappresentava la società. Uno su dieci è arrivato in due volte, uno su dieci solo a metà; due su tre li ha
+    // confermati chi li ha avuti, gli altri li ha scritti ƎE che l'ha sentito.
+    await tx.execute(sql`
+      with arrivati as (
+        select gen_random_uuid() as id, k.id as canone_del_mese_id, k.locazione_id, l.agenzia_id, i.indicata_persona_id as persona_id, i.indicata_societa_id as societa_id,
+          r.id as rappresentante_id, q.importo, q.mancava, least(g.giorno + q.dopo, ${OGGI}::date) + interval '10 hours' + q.dopo * interval '1 minute' as il,
+          case when g.caso % 3 > 0 then 'piattaforma' else (array['banco', 'telefono', 'email'])[g.caso / 3 % 3 + 1] end as fonte,
+          case when g.caso % 3 = 0 then (select d.id from account_di_lavoro d where d.agenzia_id = l.agenzia_id order by d.id limit 1) end as da_lavoro_id
+        from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id
+          join incarico i on i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario'
+          cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
+          cross join lateral (select abs(hashtext(k.id::text)) as caso, least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${OGGI}::date) as giorno) g
+          cross join lateral (values (case when g.caso % 10 < 2 then t.dovuto / 2 else t.dovuto end, t.dovuto, 0), (t.dovuto - t.dovuto / 2, t.dovuto - t.dovuto / 2, 3)) q(importo, mancava, dopo)
+          left join rappresentante r on r.societa_id = i.indicata_societa_id and r.dal <= g.giorno and (r.al is null or r.al >= least(g.giorno + 3, ${OGGI}::date))
+        where g.giorno >= c.attiva_dal and (q.dopo = 0 or g.caso % 10 = 0) and (i.indicata_societa_id is null or r.id is not null)
+          and not (k.mese = date_trunc('month', ${OGGI}::date) and g.caso % 5 = 0)
+          and not (k.mese = date_trunc('month', ${OGGI}::date) - interval '1 month' and g.caso % 20 = 0)
+          and exists (select from proprieta p where p.casa_id = c.id and (p.persona_id = i.indicata_persona_id or p.societa_id = i.indicata_societa_id)
+            and p.dal < k.mese + interval '1 month' and p.dal <= g.giorno and (p.al is null or p.al >= least(g.giorno + 3, ${OGGI}::date)))
+      ), arrivi as (
+        insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, registrato_il)
+        select id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, il from arrivati
+      ), parti as (
+        insert into parte_dell_incasso (arrivo_id, canone_del_mese_id, importo, mancava) select id, canone_del_mese_id, importo, mancava from arrivati
+      )
+      insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, arrivo_id, il)
+      select 'canone', 'arrivo-registrato', fonte, da_lavoro_id, locazione_id, id, il from arrivati`);
     // Sessione 6b: ogni incasso è stato consegnato il giorno dopo alla persona o alla società indicata nell'incarico, con un
     // compenso del 5% dove si trattiene; uno su quaranta è corretto a mano, uno su trenta l'ha ritirato un'altra persona con
     // la delega. Ogni consegna ha la sua ricevuta, in una serie sua (sessione 6c). Restano da consegnare quelli degli ultimi
