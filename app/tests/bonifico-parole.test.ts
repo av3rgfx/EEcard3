@@ -71,4 +71,5 @@ test("l'indirizzo dice da dove si è partiti solo se è la casa", () => {
   const di = { personaId: "p", casaId: "c", locazioneId: null };
   expect(paginaDelBonifico(di)).toBe("/lavoro/persone/p/bonifico?casa=c");
   expect(paginaDelBonifico({ ...di, locazioneId: "l", daCasa: true, modulo: "m" })).toBe("/lavoro/persone/p/bonifico?casa=c&locazione=l&da=casa&modulo=m");
+  expect(paginaDelBonifico({ ...di, societaId: "s" })).toBe("/lavoro/persone/p/bonifico?casa=c&societa=s");
 });

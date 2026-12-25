@@ -36,6 +36,8 @@ export type Casa = {
   // Di chi è l'affitto: l'inquilino numero n, o la società numero n.
   inquilino?: number;
   societa?: boolean;
+  // Serve solo con due società nella stessa prova.
+  partitaIva?: string;
   // La casa è della società GLICINI, rappresentata dalla proprietaria.
   dellaSocieta?: boolean;
   cap?: string;
@@ -98,8 +100,8 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
   await righe("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti') on conflict do nothing", [personaN(chi), agenzia]);
   if (c.societa) {
     await righe(
-      `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ($1, $2, 'Studio Verdi S.a.s.', '07654325013', 'Via Irnerio', '5', 'Bologna')`,
-      [societaN(chi), agenzia],
+      `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ($1, $2, 'Studio Verdi S.a.s.', $3, 'Via Irnerio', '5', 'Bologna')`,
+      [societaN(chi), agenzia, c.partitaIva ?? "07654325013"],
     );
     await righe(
       `insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ($1, $2, $3, '2021-01-01', 'visura-camerale', '2021-01-01')`,

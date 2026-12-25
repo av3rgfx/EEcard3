@@ -272,7 +272,7 @@ export async function schedaDiAccesso(
     informativa: chi.informativa,
     perLInquilino: caseDellInquilino(chi.perLInquilino),
     perIncassare: daIncassareOggi(chi.affitti, oggi),
-    perIlBonifico: chi.affitti.filter((a, n, tutti) => tutti.findIndex((b) => b.locazioneId === a.locazioneId) === n),
+    perIlBonifico: chi.affitti.filter((a, n, tutti) => tutti.findIndex((b) => b.locazioneId === a.locazioneId && b.societaId === a.societaId) === n),
     perConsegnare: chi.perConsegnare.map(inElenco),
     ultimiPagamenti: chi.ultimiPagamenti,
     adesioneDaInquilino: chi.adesioneDaInquilino,

@@ -125,7 +125,7 @@ function fattoDi(casa: CasaDelCliente, oggi: string): { titolo: string; breve: s
     case "pagato": {
       const pagamenti = affitto?.mese?.pagamenti ?? [];
       const unico = unicoPagamento(affitto?.mese);
-      const quando = `Pagato${unico ? ` ${ilGiornoDelMese(unico.giorno)}` : ""}`;
+      const quando = `Pagato${unico ? `${unico.mezzo === "bonifico" ? " con bonifico arrivato" : ""} ${ilGiornoDelMese(unico.giorno)}` : ""}`;
       // I due stati del mese (DESIGN.md, «Le mie case»): consegnato quando non c'è più niente che aspetta.
       // Un bonifico è consegnato quando chi l'ha avuto preme «Ricevuto»; finché manca è inviato.
       const consegne = pagamenti.flatMap((p) => p.consegna ?? []);
@@ -443,7 +443,7 @@ function inAnticipoDi(casa: CasaDelCliente, oggi: string): CasaInPagina["inAntic
         if (stessa) testo = `${intero ? giaPagato : `${parte}, in anticipo`}, con la stessa ricevuta.`;
         else testo = intero ? `${giaPagato}. ${pagatoCosi(p)}` : pagatoCosi(p, { parte, inAnticipo: true });
       } else {
-        const quando = stessa ? ", in anticipo, con la stessa ricevuta" : ` ${ilGiornoDelMese(p.giorno)}, in anticipo`;
+        const quando = stessa ? ", in anticipo, con la stessa ricevuta" : `${p.mezzo === "bonifico" ? " con bonifico, arrivato" : ""} ${ilGiornoDelMese(p.giorno)}, in anticipo`;
         const suoi = soldi[n];
         if (suoi && !consegneSopra.has(p.consegna?.id)) consegna = suoi.ricevuta;
         const chi = chiSopra.has(p.consegna?.id) ? null : suoi?.chi;

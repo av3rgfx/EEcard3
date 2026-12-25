@@ -357,6 +357,7 @@ export async function avvisaDelPagamento(db: Database, operatore: Operatore, mod
         preferita: "agenzia" | "bonifico" | null;
         dellaSocieta: boolean;
         daConsegnare: RigaInElenco[];
+        entra: string | null;
         paga: Recapito | null;
         riceve: Recapito | null;
       }>(sql`
@@ -365,6 +366,7 @@ export async function avvisaDelPagamento(db: Database, operatore: Operatore, mod
             from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto
             where p.incasso_id = y.id) as mesi,
           ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
+          (select min(q.dal)::text from inquilino q where q.locazione_id = l.id and (q.persona_id = y.persona_id or q.societa_id = y.societa_id) having min(q.dal) > ${oggi}::date) as entra,
           ${recapitoInJson(sql`coalesce(y.persona_id, ${chiRappresenta(sql`y.societa_id`, oggi)})`)} as paga,
           case when exists (select from proprieta q where q.casa_id = c.id and (q.persona_id = x.indicata_persona_id or q.societa_id = x.indicata_societa_id)
               and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date))
@@ -383,7 +385,7 @@ export async function avvisaDelPagamento(db: Database, operatore: Operatore, mod
     const aspettano = y.daConsegnare.reduce((s, casa) => s + (inElenco(casa).netto ?? 0), 0);
     let comeLoRiceve: ComeLoRiceve | null = null;
     if (resta > 0) comeLoRiceve = y.preferita === "bonifico" || aspettano >= SOGLIA_DEI_CONTANTI ? conBonifico : "in-agenzia";
-    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve }) };
+    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, entra: null, oggi, comeLoRiceve }) };
     if (y.paga?.personaId === y.riceve?.personaId) return [chiRiceve];
     return [{ a: y.paga, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve: null }) }, chiRiceve];
   });

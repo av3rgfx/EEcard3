@@ -478,7 +478,7 @@ export function RegistraLIncasso({ personaId, casa: c, bonifico, oggi, principal
         <span className="sr-only"> per {casa}</span>
       </Link>
       {bonifico && (
-        <Link to={paginaDelBonifico({ personaId, casaId: c.casaId, locazioneId: bonifico.locazioneId })} className={azione(false)}>
+        <Link to={paginaDelBonifico({ personaId, casaId: c.casaId, locazioneId: bonifico.locazioneId, societaId: bonifico.societaId })} className={azione(false)}>
           Registra il bonifico
           <span className="sr-only"> per {casa}</span>
         </Link>
@@ -494,10 +494,10 @@ export function RegistraIlBonifico({ inquilini, titolo, oggi, principale, daCasa
   if (!primo) return null;
   const quando = primo.al && primo.al < oggi ? `Affitto finito ${ilGiorno(primo.al)}` : primo.dal > oggi ? `L'affitto comincia ${ilGiorno(primo.dal)}` : null;
   return (
-    <CartaDelCanone id={`bonifico-${primo.locazioneId}`} titolo={titolo} affitto={primo} quando={quando} oggi={oggi}>
+    <CartaDelCanone id={`bonifico-${primo.locazioneId}-${primo.societaId ?? ""}`} titolo={titolo} affitto={primo} quando={quando} oggi={oggi}>
       {inquilini.map((a, n) =>
         a.personaId ? (
-          <Link key={a.chi + a.personaId} to={paginaDelBonifico({ personaId: a.personaId, casaId: a.casaId, locazioneId: a.locazioneId, daCasa })} className={azione(principale && n === 0)}>
+          <Link key={a.societaId ?? a.personaId} to={paginaDelBonifico({ personaId: a.personaId, casaId: a.casaId, locazioneId: a.locazioneId, societaId: a.societaId, daCasa })} className={azione(principale && n === 0)}>
             {inquilini.length > 1 ? `Registra il bonifico di ${a.chi}` : "Registra il bonifico"}
             {!daCasa && <span className="sr-only"> per {indirizzoBreve(a)}</span>}
           </Link>

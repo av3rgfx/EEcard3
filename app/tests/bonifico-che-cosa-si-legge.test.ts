@@ -24,6 +24,7 @@ import { iDispositivi } from "./pagine-dei-clienti";
 // entro il giorno 5, senza parziali. Solo dati inventati.
 
 const DAVIDE = "davide.russo@esempio.it";
+const MARTA = "marta.ferri@esempio.it";
 const ANDREA = "andrea.conti@esempio.it";
 const GIULIA = "giulia.neri@esempio.it";
 const ID_DAVIDE = "00000000-0000-4000-8000-000000000535";
@@ -49,7 +50,7 @@ const alGiornoFinto = (modulo: string) => aMano(`update fatto set il = '${new Da
 type Bonifico = { mese?: string; manca?: number; importo?: string; arrivato?: string; altri?: boolean; modulo?: string; persona?: string; casa?: string };
 async function bonifico(b: Bonifico = {}): Promise<EsitoDelBonifico> {
   const { mese = MARZO, manca = 80_000, importo = "790,00", arrivato = "2027-03-04", altri = false, modulo = randomUUID(), persona = ID_DAVIDE, casa = ID_GLICINI_8 } = b;
-  const di = { personaId: persona, casaId: casa, locazioneId: null, modulo };
+  const di = { personaId: persona, casaId: casa, locazioneId: null, societaId: null, modulo };
   const campi = { mesi: [`${mese}/${String(manca)}`], importo, arrivato, visti: [] as string[] };
   let esito = await registraIlBonifico(prova.db, sara, di, campi, new Date());
   if (altri && esito.esito === "altri-soldi") esito = await registraIlBonifico(prova.db, sara, di, { ...campi, visti: esito.scritti.map((s) => s.id) }, new Date());
@@ -151,6 +152,28 @@ describe("chi abita la casa", () => {
   });
 });
 
+describe("chi deve ancora entrare", () => {
+  const PRIMA = "La cifra e la ricevuta le trovi in Connetto dal 1° aprile 2027, quando comincia l'affitto: se ti servono prima, chiedile in agenzia.";
+  test("paga il primo mese prima: il messaggio non lo manda a leggere una ricevuta che non può ancora aprire", async () => {
+    alle("2027-03-05T09:10:00Z");
+    // L'affitto di Davide, qui, comincia il 1° aprile.
+    await aMano(`delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_GLICINI}'); delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_GLICINI}'`);
+    const prima = await righe<{ dal: string }>("select dal::text from inquilino where locazione_id = $1", [ID_LOCAZIONE_GLICINI]);
+    const comincia = (dal: string) => aMano(`update locazione set dal = '${dal}' where id = '${ID_LOCAZIONE_GLICINI}'; update inquilino set dal = '${dal}' where locazione_id = '${ID_LOCAZIONE_GLICINI}'`);
+    await comincia(APRILE);
+    try {
+      expect(await bonifico({ mese: APRILE, importo: "800,00" })).toEqual({ esito: "registrato" });
+      const testi = Object.fromEntries(messaggiFinti().map((m) => [m.a, m.testo]));
+      expect(testi[DAVIDE]).toBe(`Il canone di aprile di Via dei Glicini 8 è pagato.\n${PRIMA}`);
+      // Chi possiede la sua la legge già: per lui la frase è quella di sempre.
+      expect(testi[ANDREA]).toMatch(/La cifra e la ricevuta sono in Connetto\.$/);
+      expect((await (await dispositivo(DAVIDE))("/ricevute")).dati.ricevuta ?? null).toBeNull();
+    } finally {
+      await comincia(prima[0]?.dal ?? "2024-01-01");
+    }
+  });
+});
+
 describe("chi possiede la casa", () => {
   test("Andrea legge quanto è arrivato e che cosa lo aspetta; Giulia, che rappresentava la società prima, niente", async () => {
     alle("2027-03-05T09:10:00Z");
@@ -172,6 +195,21 @@ describe("chi possiede la casa", () => {
     alle("2027-03-05T09:10:00Z");
     await bonifico({ importo: "800,00" });
     expect((await laCasa(ANDREA))?.titolo).toBe("Marzo: Davide Russo ha pagato con bonifico, arrivato il 4 marzo");
+  });
+
+  // Di un bonifico si sa quando è arrivato, non quando è partito: «ha già pagato il 5 marzo» può non essere vero.
+  test("il mese in anticipo e «Le mie case» dicono il giorno di arrivo, non «pagato il»", async () => {
+    alle("2027-03-05T09:10:00Z");
+    await bonifico({ importo: "800,00" });
+    await bonifico({ mese: APRILE, importo: "500,00", arrivato: "2027-03-05", altri: true });
+    expect((await laCasa(ANDREA))?.inAnticipo[0]?.testo).toMatch(/^Aprile: Davide Russo ha già pagato 500,00 € con bonifico, arrivato il 5 marzo, in anticipo\./);
+    // «Le mie case», di chi ne ha due.
+    await creaCasa(1, { dal: MARZO, dovePaga: "bonifico-ee" });
+    await bonifico({ persona: personaN(1), casa: casaN(1), manca: 91_000, importo: "910,00" });
+    alle("2027-03-08T09:10:00Z");
+    expect(await consegna(casaN(1))).toEqual({ esito: "registrato" });
+    const case_ = (await (await dispositivo(MARTA))("/casa")).dati.gruppi.flatMap((g) => g.case);
+    expect(case_.find((c) => c.id === casaN(1))?.stato).toBe("Pagato con bonifico arrivato il 4 marzo, consegnato l'8 marzo");
   });
 
   test("se preferisce un bonifico, il termine parte dal giorno in cui i soldi sono arrivati a ƎE", async () => {
@@ -308,6 +346,15 @@ describe("da dove si registra", () => {
     await aMano(`update rappresentante set al = '2027-03-04' where societa_id = '${societaN(1)}'`);
     expect(await dellaCasa(casaN(1))).toEqual([[locazioneN(1), null, "Studio Verdi S.a.s.", 91_000]]);
     expect((await dellaPersona(personaN(1))).bonifico).toEqual([]);
+  });
+
+  test("la persona e la sua società nello stesso affitto: due pulsanti, due indirizzi, nella casa e nella pagina della persona", async () => {
+    alle("2027-03-05T09:10:00Z");
+    await creaCasa(1, { dal: MARZO, societa: true, dovePaga: "bonifico-ee" });
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(1), personaN(1), ID_AGENZIA, MARZO]);
+    const insieme = [["Chiara Monti", null], ["Studio Verdi S.a.s.", societaN(1)]];
+    expect((await schedaDellaCasa(prova.db, sara, casaN(1), "2027-03-05", { conIMesi: false }))?.perIlBonifico.map((a) => [a.chi, a.societaId])).toEqual(insieme);
+    expect((await schedaDiAccesso(prova.db, sara, personaN(1), { oggi: "2027-03-05" }))?.perIlBonifico.map((a) => [a.chi, a.societaId])).toEqual(insieme);
   });
 
   test("un'altra agenzia non vede gli affitti di questa", async () => {

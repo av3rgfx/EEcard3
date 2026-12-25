@@ -1,5 +1,53 @@
 # Stato del progetto
 
+## Punto di ripresa (25 dicembre 2026, costruzione: sessione 7b)
+Fatta la **sessione 7b «Il bonifico sul conto di ƎE»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7b». **A che pezzo siamo:** pezzo 7, due sessioni di dieci; la prossima è la **7d «Dove si paga»** (messaggio in START_HERE.md).
+
+*Ambiente:* [#168](https://github.com/av3rgfx/EEcard3/pull/168) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **«Registra il bonifico»,** dalla pagina della persona e dalla scheda della casa: la cifra e il giorno si copiano dalla banca, il giorno è obbligatorio e mai nel futuro, nemmeno scrivendo nel database;
+- **se è arrivato di meno si registra lo stesso,** anche quando l'incarico non ammette i parziali: i soldi sono già arrivati. In contanti, al banco, il di meno resta rifiutato. *Se è arrivato di più* si rifiuta, dalla pagina, dal server e dal database, e la pagina dice di non scrivere una cifra diversa da quella della banca;
+- **«Questi soldi li hai già scritti?»:** prima di registrare si vedono gli ultimi soldi scritti per quella casa. Se quel mese ne ha già, o se fra i due arrivi passano meno di 20 giorni, serve la risposta «Sono altri soldi», e la chiede anche il server. Così Elena, a fine mese, non riscrive il bonifico del 4 già scritto da Sara;
+- **chi è uscito** paga l'ultimo mese anche dopo, e chi deve entrare anche prima;
+- **la ricevuta** ha due giorni, quando è arrivato e quando si è registrato, e il numero dell'anno in cui si registra. Quelle in contanti già fatte restano identiche;
+- **i contanti del giorno** e «Incassi di oggi» non contano i bonifici, e lo dicono; i bonifici registrati oggi hanno il loro elenco nella coda;
+- **la consegna** nasce come per i contanti e il termine parte dal giorno di arrivo. Registrato tardi può nascere già in ritardo: Sara lo legge prima e dopo, senza blocchi;
+- **chi abita e chi possiede** leggono «con bonifico, arrivato il …» invece di «in contanti, in agenzia»;
+- **corretti i due difetti lasciati dalla 7a:** il mese vecchio non ancora aperto dopo una scadenza corretta, e «cambiato», che adesso dice chi ha scritto, quando e quanto. Ogni incasso scrive anche quanto mancava a quel mese.
+
+**Pagine.** Una nuova, con la sua conferma; cambiano la pagina della persona, la scheda della casa, la coda, «Registra la consegna», la casa di chi abita e di chi possiede, «Ricevute», e la ricevuta in PDF. Prima e dopo, telefono e computer, in [docs/schermate/7b/](docs/schermate/7b/).
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere e sui due PDF. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Sara, al computer, ha l'estratto conto davanti e copia un bonifico; Davide, dal telefono, vuole sapere se è a posto. **Primi 5 secondi:** per Sara che cosa paga e quanto è arrivato; per Davide «manca ancora una parte» e 10,00 €.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Media | casa di Davide, arrivato di meno | con 10,00 € ancora da pagare leggeva «Se hai già fatto il bonifico non devi fare altro»: sembrava «va bene così» | «Se hai già mandato anche il resto…», con la sua prova | P34 (P) |
+| 2 | Bassa | conferma di Sara | 790,00 € due volte, la seconda sotto «mancano 10,00 €» | di un mese solo la cifra si scrive una volta | P19 (P) |
+| 3 | Bassa | conferma, partendo dalla casa | si tornava alla persona | «Torna alla casa» | P05 (P) |
+| 4 | Bassa | modulo, quando intanto è cambiato | prima «Spunta il mese che paga», poi «Guarda i soldi già scritti»: due motivi, uno dopo l'altro | tenuto: il mese con la cifra nuova va riguardato, e basta una spunta | P31 (O) |
+| 5 | Bassa | «Ultimi pagamenti», telefono | «bonifico arrivato il …» va su tre righe | tenuto: «arrivato» è il giorno giusto da dire | P20 (M) |
+
+*Da conservare:* cifra e giorno vuoti, da copiare; i soldi già scritti sempre in vista; una cifra sola in grande. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
+
+@@DOPO@@
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md («Esiti della sessione 7b», «Differenze dalla scheda della revisione») e in DESIGN.md. **Le più importanti,** perché toccano i soldi o ciò che si promette:
+1. **un bonifico più basso si registra anche se l'incarico non ammette i parziali** (era già da confermare: ora è costruito). *Alternativa:* chiedere prima il sì di chi possiede;
+2. **«Sono altri soldi» entro 20 giorni,** una spunta in più solo quando serve. *Alternativa:* più o meno giorni; si cambia un numero;
+3. **la consegna già in ritardo** quando si registra tardi: Sara la legge in ambra e può fare tutto. *Alternativa:* far partire il termine dal giorno della registrazione, ma l'incarico conta da quando ƎE ha i soldi;
+4. **la ricevuta del bonifico non parla di foglio firmato:** «Per averla su carta, firmata da ƎE, chiedila in agenzia.» *Alternativa:* stamparla e firmarla sempre. **Da chiedere al commercialista,** con il bollo;
+5. **i bonifici mandati da ƎE** a chi possiede si vedono fra i soldi già scritti ma non fanno la domanda. *Alternativa:* chiedere anche per quelli.
+
+*Le altre:* una pagina sua invece di una scelta dentro «Registra l'incasso»; cifra e giorno vuoti; niente giorni oltre un anno fa; delle altre case di chi paga solo i bonifici; al massimo cinque bonifici nella coda; «manca ancora una parte» con la cifra grande, anche per un acconto in contanti; «ti aspettano in agenzia» senza «dal …» quando i soldi sono sul conto; il pulsante secondario dove di solito si paga in agenzia. Restano da confermare anche le **dieci sessioni invece di quattordici** (sezione della 7a): «prima della fine della 7b» è passato, ma tornare indietro costa ancora poco, perché la 7c non dipende da ciò che viene dopo.
+
+*Non provato:* Scalingo; persone; un estratto conto vero.
+
+*Proposta:* @@PR@@, da unire quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
+
+*Prossimo passo:* la **sessione 7d «Dove si paga»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (25 dicembre 2026, costruzione: sessione 7a)
 Fatta la **sessione 7a «Un conto del mese solo»**, la prima di codice del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7a». **A che pezzo siamo:** pezzo 7, una sessione di dieci; la prossima è la **7b «Il bonifico sul conto di ƎE»** (messaggio in START_HERE.md).
 

@@ -56,17 +56,17 @@ async function operatore(idDiLavoro: string): Promise<Operatore> {
 }
 const creaCasa = (n: number, c: Casa = {}) => creaCasaIn(prova.pool, n, { dovePaga: "bonifico-ee", ...c });
 
-type Modulo = { casa?: number; chi?: number; modulo?: string; locazione?: string | null; mesi?: [string, number][]; importo?: string; arrivato?: string; visti?: string[]; da?: Operatore; adesso?: Date };
-const registra = ({ casa = 1, chi = casa, modulo = randomUUID(), locazione = null, mesi = [[MARZO, DOVUTO]], importo = "910,00", arrivato = IERI, visti = [], da = sara, adesso = ADESSO }: Modulo = {}) =>
+type Modulo = { casa?: number; chi?: number; modulo?: string; locazione?: string | null; societa?: string | null; mesi?: [string, number][]; importo?: string; arrivato?: string; visti?: string[]; da?: Operatore; adesso?: Date };
+const registra = ({ casa = 1, chi = casa, modulo = randomUUID(), locazione = null, societa = null, mesi = [[MARZO, DOVUTO]], importo = "910,00", arrivato = IERI, visti = [], da = sara, adesso = ADESSO }: Modulo = {}) =>
   registraIlBonifico(
     prova.db,
     da,
-    { personaId: personaN(chi), casaId: casaN(casa), locazioneId: locazione, modulo },
+    { personaId: personaN(chi), casaId: casaN(casa), locazioneId: locazione, societaId: societa, modulo },
     { mesi: mesi.map(([mese, visto]) => `${mese}/${String(visto)}`), importo, arrivato, visti },
     adesso,
   );
-const pagina = (di: { casa?: number; chi?: number; modulo?: string; locazione?: string | null; da?: Operatore; oggi?: string } = {}) =>
-  bonificoDaRegistrare(prova.db, di.da ?? sara, { personaId: personaN(di.chi ?? di.casa ?? 1), casaId: casaN(di.casa ?? 1), locazioneId: di.locazione ?? null, modulo: di.modulo ?? randomUUID() }, di.oggi ?? OGGI);
+const pagina = (di: { casa?: number; chi?: number; modulo?: string; locazione?: string | null; societa?: string | null; da?: Operatore; oggi?: string } = {}) =>
+  bonificoDaRegistrare(prova.db, di.da ?? sara, { personaId: personaN(di.chi ?? di.casa ?? 1), casaId: casaN(di.casa ?? 1), locazioneId: di.locazione ?? null, societaId: di.societa ?? null, modulo: di.modulo ?? randomUUID() }, di.oggi ?? OGGI);
 const daPagare = async (di: Parameters<typeof pagina>[0] = {}) => {
   const letta = await pagina(di);
   return letta && !letta.registrato ? letta.daPagare : null;
@@ -343,6 +343,44 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     expect(await quanti()).toBe(1);
   });
 
+  // Chiara abita la casa 1 e rappresenta la società che affitta la 2: sull'estratto conto i due bonifici si confondono.
+  test("la persona e la società che rappresenta: il bonifico di una si vede e si chiede anche per l'altra, nei due versi", async () => {
+    await creaCasa(2, { inquilino: 1, societa: true, dal: MARZO });
+    await notte(OGGI);
+    await registra();
+    expect((await daPagare({ casa: 2, chi: 1 }))?.scritti).toMatchObject([{ chi: "Chiara Monti", altraCasa: { civico: "1" } }]);
+    expect(await registra({ casa: 2, chi: 1, da: elena })).toMatchObject({ esito: "altri-soldi", scritti: [{ chi: "Chiara Monti" }] });
+    const visti = daGuardare(await registra({ casa: 2, chi: 1, da: elena }));
+    expect(await registra({ casa: 2, chi: 1, da: elena, visti })).toEqual({ esito: "registrato" });
+    await creaCasa(3, { inquilino: 1, dal: MARZO });
+    await notte(OGGI);
+    expect((await daPagare({ casa: 3, chi: 1 }))?.scritti.map((s) => s.chi).sort()).toEqual(["Chiara Monti", "Studio Verdi S.a.s."]);
+  });
+
+  test("due società della stessa persona: si chiede; di una che non rappresenta più, no", async () => {
+    await creaCasa(2, { inquilino: 1, societa: true, dal: MARZO });
+    await creaCasa(3, { societa: true, partitaIva: "09876545014", dal: MARZO });
+    // La terza casa è di una società che Chiara rappresenta da gennaio.
+    await prova.pool.query("update rappresentante set al = '2026-12-31' where societa_id = $1", [societaN(3)]);
+    await prova.pool.query("insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ($1, $2, $3, '2027-01-01', 'visura-camerale', '2027-01-01')", [societaN(3), personaN(1), ID_AGENZIA]);
+    await notte(OGGI);
+    await registra({ casa: 2, chi: 1 });
+    expect(await registra({ casa: 3, chi: 1 })).toMatchObject({ esito: "altri-soldi" });
+    await prova.pool.query("update rappresentante set al = '2027-03-04' where societa_id = $1", [societaN(1)]);
+    expect(await registra({ casa: 3, chi: 1 })).toEqual({ esito: "registrato" });
+  });
+
+  test("lo stesso bonifico scritto nello stesso istante per la persona e per la sua società: ne resta uno, cinque volte su cinque", async () => {
+    await creaCasa(2, { inquilino: 1, societa: true, dal: MARZO });
+    await notte(OGGI);
+    for (let n = 0; n < 5; n++) {
+      await prova.pool.query("truncate incasso, serie_delle_ricevute cascade");
+      const tutti = await Promise.all([registra(), registra({ casa: 2, chi: 1, da: elena })]);
+      expect(esiti(tutti)).toEqual(["altri-soldi", "registrato"]);
+      expect(await quanti()).toBe(1);
+    }
+  });
+
   test("i bonifici mandati da ƎE a chi possiede si vedono, e non chiedono niente", async () => {
     await creaCasa(2, { dal: FEBBRAIO, nonTrattenuto: true });
     await notte(OGGI);
@@ -525,6 +563,21 @@ describe("dove e per chi", () => {
     expect(await daPagare({ casa: 2 })).toMatchObject({ chi: "Studio Verdi S.a.s." });
     expect(await registra({ casa: 2 })).toEqual({ esito: "registrato" });
     expect(await righe("select persona_id, societa_id from incasso")).toEqual([{ persona_id: null, societa_id: societaN(2) }]);
+  });
+
+  test("la persona e la sua società nello stesso affitto: il bonifico è di quella scelta; una società di altri non si apre", async () => {
+    await creaCasa(2, { inquilino: 1, societa: true, dal: MARZO });
+    await creaCasa(3, { societa: true, partitaIva: "09876545014", dal: MARZO });
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(2), personaN(1), ID_AGENZIA, MARZO]);
+    await notte(OGGI);
+    expect(await daPagare({ casa: 2, chi: 1 })).toMatchObject({ chi: "Chiara Monti" });
+    expect(await daPagare({ casa: 2, chi: 1, societa: societaN(1) })).toMatchObject({ chi: "Studio Verdi S.a.s." });
+    expect(await registra({ casa: 2, chi: 1, societa: societaN(1) })).toEqual({ esito: "registrato" });
+    expect(await righe("select persona_id, societa_id from incasso")).toEqual([{ persona_id: null, societa_id: societaN(1) }]);
+    for (const societa of [societaN(3), randomUUID(), "' or 1=1 --"]) {
+      expect(await pagina({ casa: 2, chi: 1, societa })).toBeNull();
+      expect(await registra({ casa: 2, chi: 1, societa })).toEqual({ esito: "non-trovata" });
+    }
   });
 });
 

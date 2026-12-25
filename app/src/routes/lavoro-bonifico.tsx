@@ -45,7 +45,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 
 function daIndirizzo(request: Request, personaId: string) {
   const q = new URL(request.url).searchParams;
-  return { personaId, casaId: q.get("casa") ?? "", locazioneId: q.get("locazione"), modulo: q.get("modulo") ?? "", daCasa: q.get("da") === "casa" };
+  return { personaId, casaId: q.get("casa") ?? "", locazioneId: q.get("locazione"), societaId: q.get("societa"), modulo: q.get("modulo") ?? "", daCasa: q.get("da") === "casa" };
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -372,7 +372,7 @@ function Modulo({
       ) : (
         <div ref={esito} className="flex flex-col gap-3">
           {controllo === "non-registrato" && <Riquadro id="non-registrato" testo="Non è registrato: ricontrolla e riprova. La rete si è interrotta prima che arrivasse." />}
-          {respinto === "altri-soldi" && !risposto && <Riquadro id="altri-soldi" testo="Non è registrato: intanto qualcuno ha scritto dei soldi che potrebbero essere questi. Guardali qui sopra." />}
+          {respinto === "altri-soldi" && !risposto && <Riquadro id="altri-soldi" testo="Non è registrato: ci sono già dei soldi scritti che potrebbero essere questi. Guardali qui sopra." />}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}
           <div className={filaDelFoglio}>
             <PulsanteConPerche id="perche-spento" testo="Registra il bonifico" perche={conJavaScript ? motivo : null} occupato={occupato} />

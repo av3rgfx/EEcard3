@@ -633,7 +633,8 @@ export default function Persona() {
   // Un solo pulsante arancione: il primo mese da incassare, se c'è; se no la prima consegna.
   const daIncassare = pagina.perIncassare.find((c) => c.mese);
   // Il bonifico di chi di solito paga in agenzia sta nella carta del suo incasso; gli altri affitti hanno la loro.
-  const inAgenzia = new Map(pagina.perIlBonifico.filter((a) => a.dovePaga === "agenzia" && a.dal <= pagina.oggi && (a.al === null || a.al >= pagina.oggi)).map((a) => [a.casaId, a]));
+  // Di una casa il primo, come in «perIncassare».
+  const inAgenzia = new Map(pagina.perIlBonifico.filter((a) => a.dovePaga === "agenzia" && a.dal <= pagina.oggi && (a.al === null || a.al >= pagina.oggi)).toReversed().map((a) => [a.casaId, a]));
   const conLaSuaCarta = pagina.perIlBonifico.filter((a) => inAgenzia.get(a.casaId) !== a);
   const daRegistrare = daIncassare ? undefined : conLaSuaCarta.find((a) => a.mese);
   const daConsegnare = daIncassare ?? daRegistrare ? undefined : pagina.perConsegnare[0];
@@ -704,7 +705,7 @@ export default function Persona() {
         <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} bonifico={inAgenzia.get(c.casaId)} oggi={pagina.oggi} principale={c === daIncassare} />
       ))}
       {conLaSuaCarta.map((a) => (
-        <RegistraIlBonifico key={`bonifico-${a.locazioneId}`} inquilini={[a]} titolo={`${indirizzoBreve(a)}${a.societa ? ` · per ${a.societa}` : ""}`} oggi={pagina.oggi} principale={a === daRegistrare} />
+        <RegistraIlBonifico key={`bonifico-${a.locazioneId}-${a.societaId ?? ""}`} inquilini={[a]} titolo={`${indirizzoBreve(a)}${a.societa ? ` · per ${a.societa}` : ""}`} oggi={pagina.oggi} principale={a === daRegistrare} />
       ))}
       {pagina.perConsegnare.map((c) => (
         <RegistraLaConsegna

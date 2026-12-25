@@ -239,6 +239,9 @@ async function controlla(db: Esecutore, casaId: string, ora: DaConsegnare, campi
 }
 type DaRegistrare = NonNullable<Extract<Awaited<ReturnType<typeof controlla>>, { registra: unknown }>["registra"]>;
 
+// La data della ricevuta di un incasso «y»: di un bonifico il giorno in cui si è registrato, degli altri quello dei soldi.
+const DATA_DELLA_RICEVUTA = sql.raw("case when y.mezzo = 'bonifico' then (y.registrato_il at time zone 'Europe/Rome')::date else y.giorno end");
+
 // Che cosa va sulla ricevuta: il conto che si salva con la consegna, le ricevute del canone dei suoi mesi e, com'è oggi, a chi
 // va, di chi è la casa e i dati di ƎE. Senza il numero e l'ora, che nascono con la consegna.
 async function perLaRicevuta(
@@ -253,7 +256,7 @@ async function perLaRicevuta(
   const { parte: chiRiceve, ...testa } = await intestazione(db, operatore, { casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
   const { rows } = await db.execute<{ id: string; ricevute: MeseConsegnato["ricevute"] }>(sql`
     select p.canone_del_mese_id as id,
-      json_agg(json_build_object('numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'giorno', y.giorno) order by y.giorno, y.registrato_il) as ricevute
+      json_agg(json_build_object('numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'giorno', ${DATA_DELLA_RICEVUTA}) order by ${DATA_DELLA_RICEVUTA}, y.registrato_il) as ricevute
     from incasso y join parte_dell_incasso p on p.incasso_id = y.id join ricevuta r on r.incasso_id = y.id
     where y.id = any(${sql.param(incassi)}::uuid[]) group by 1`);
   const mese = (r: RigaDellaConsegna): MeseConsegnato => {
@@ -310,7 +313,7 @@ async function avvisaDellaConsegna(db: Database, operatore: Operatore, modulo: s
     const [u] = (
       await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mezzo: MezzoDellaConsegna; mesi: MeseNelMessaggio[]; perDelega: boolean; stessoGiorno: boolean; riceve: Recapito | null }>(sql`
         select c.via, c.civico, c.interno, u.mezzo, u.delegato is not null as "perDelega",
-          not exists (select from incasso y where y.consegna_id = u.id and case when y.mezzo = 'bonifico' then (y.registrato_il at time zone 'Europe/Rome')::date else y.giorno end <> u.giorno) as "stessoGiorno",
+          not exists (select from incasso y where y.consegna_id = u.id and ${DATA_DELLA_RICEVUTA} <> u.giorno) as "stessoGiorno",
           (select json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto and not exists (
               select from parte_dell_incasso w join incasso y on y.id = w.incasso_id where w.canone_del_mese_id = k.id and y.consegna_id is null)) order by k.mese)
             from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto

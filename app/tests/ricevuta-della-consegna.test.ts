@@ -297,6 +297,21 @@ describe("il foglio e il PDF nascono con la consegna", () => {
     ]);
   });
 
+  test("dopo un bonifico cita la ricevuta del canone con la data che porta lei: il giorno in cui è stato registrato, non quello di arrivo", async () => {
+    await creaCasa(2, { dovePaga: "bonifico-ee" });
+    await creaCasa(3, { dovePaga: "bonifico-ee", dal: "2026-12-01", attivaDal: "2026-11-20" });
+    await notte("2026-12-31");
+    await notte();
+    // Di gennaio è già tutto pagato: qui conta dicembre, arrivato l'ultimo dell'anno e registrato il 4 gennaio.
+    await incassa(3, { mezzo: "bonifico", giorno: "2026-12-31", registratoIl: "2027-01-04T09:00:00Z", parti: [["2026-12-01", 94000]] });
+    await incassa(2, { mezzo: "bonifico", giorno: "2027-02-03", registratoIl: "2027-02-04T09:00:00Z" });
+    expect(await consegna({ casa: 2 })).toEqual({ esito: "registrato" });
+    expect(scritti().foglio?.mesi.map((m) => m.ricevute)).toEqual([["n.\u00a03/2027 del 4 febbraio 2027"]]);
+    expect(scritti().pdf?.mesi).toEqual(scritti().foglio?.mesi);
+    expect(await consegna({ casa: 3, fattura: "13/2027" })).toEqual({ esito: "registrato" });
+    expect(scritti().foglio?.mesi.map((m) => m.ricevute)).toEqual([["n.\u00a02/2027 del 4 gennaio 2027"]]);
+  });
+
   test("due mesi con una ricevuta del canone sola: la stessa accanto a tutti e due", async () => {
     await creaCasa(2);
     await notte();

@@ -138,6 +138,6 @@ export function consegnaInRitardo(arrivato: string, termine: number | null, oggi
   return entro < oggi ? entro : null;
 }
 
-// Dove si registra. «da»: la scheda della casa, se si è partiti da lì.
-export const paginaDelBonifico = ({ personaId, casaId, locazioneId, modulo, daCasa = false }: { personaId: string; casaId: string; locazioneId: string | null; modulo?: string; daCasa?: boolean }) =>
-  `/lavoro/persone/${encodeURIComponent(personaId)}/bonifico?${new URLSearchParams({ casa: casaId, ...(locazioneId && { locazione: locazioneId }), ...(daCasa && { da: "casa" }), ...(modulo && { modulo }) }).toString()}`;
+// Dove si registra. «societa»: per quale società paga chi la rappresenta. «da»: la scheda della casa, se si è partiti da lì.
+export const paginaDelBonifico = ({ personaId, casaId, locazioneId, societaId, modulo, daCasa = false }: { personaId: string; casaId: string; locazioneId: string | null; societaId?: string | null; modulo?: string; daCasa?: boolean }) =>
+  `/lavoro/persone/${encodeURIComponent(personaId)}/bonifico?${new URLSearchParams({ casa: casaId, ...(locazioneId && { locazione: locazioneId }), ...(societaId && { societa: societaId }), ...(daCasa && { da: "casa" }), ...(modulo && { modulo }) }).toString()}`;
