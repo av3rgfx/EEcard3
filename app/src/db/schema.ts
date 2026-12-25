@@ -766,8 +766,8 @@ export const meseCorretto = pgTable(
 // una persona o una società inquilina. Non cambia e non si cancella (trigger incasso_conservata); alla conferma le sue parti
 // fanno il totale al centesimo e la sua ricevuta c'è (trigger incasso_completo, migrazione 0024). Dalla sessione 6b si scrive
 // una volta sola, e poi non cambia più, con quale consegna è andato a chi possiede: vuoto vuol dire «da consegnare».
-// Il bonifico sul conto di ƎE ha già il suo posto, per misurare le pagine con i dati grandi; finché non c'è la sua pagina
-// (sessione 7b) il trigger incasso_valido lo rifiuta.
+// Un bonifico sul conto di ƎE (sessione 7b) è un incasso come gli altri, con due differenze: «giorno» è quello che scrive la
+// banca, e la ricevuta prende il numero dell'anno in cui si registra.
 export const MEZZI_DELL_INCASSO = ["contanti", "bonifico"] as const;
 export const incasso = pgTable(
   "incasso",
@@ -789,6 +789,9 @@ export const incasso = pgTable(
       .references(() => accountDiLavoro.id),
     registratoIl: creatoIl("registrato_il"),
     consegnaId: uuid("consegna_id").references((): AnyPgColumn => consegna.id),
+    // Chi ha registrato un bonifico aveva davanti altri soldi già scritti che potevano essere gli stessi, e ha risposto «Sono
+    // altri soldi» (sessione 7b, scelta C). Chi e quando sono quelli dell'incasso.
+    altriSoldi: boolean("altri_soldi").notNull().default(false),
   },
   (t) => [
     diUnaPersonaODiUnaSocieta("incasso_di_una_persona_o_di_una_societa", t),
@@ -818,6 +821,7 @@ export const incasso = pgTable(
     check("incasso_importo", sql`${t.importo} > 0`),
     check("incasso_mezzo", sql`${t.mezzo} in ('contanti', 'bonifico')`),
     check("incasso_fonte", sql`${t.fonte} in ('banco', 'piano-carta')`),
+    check("incasso_altri_soldi", sql`${t.mezzo} = 'bonifico' or not ${t.altriSoldi}`),
   ],
 );
 

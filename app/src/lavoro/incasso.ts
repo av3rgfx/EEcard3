@@ -84,7 +84,7 @@ export function cartaDalModulo(campi: Pick<FormData | URLSearchParams, "get">): 
   return campo("di-carta") === "si" ? { giorno: campo("giorno"), numero: campo("numero"), blocchetto: campo("blocchetto") } : null;
 }
 
-const esiste = (giorno: string) => {
+export const esiste = (giorno: string) => {
   const letto = /^\d{4}-\d{2}-\d{2}$/.test(giorno) ? new Date(`${giorno}T00:00:00Z`) : new Date(NaN);
   return !Number.isNaN(letto.getTime()) && letto.toISOString().startsWith(giorno);
 };

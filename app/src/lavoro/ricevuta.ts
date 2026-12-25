@@ -40,6 +40,8 @@ export type DatiDellaRicevuta = {
   giorno: string;
   // Quando si è segnata in Connetto una ricevuta di carta: «giorno» è quello scritto sul foglio.
   segnataIl?: string;
+  // Solo di un bonifico (sessione 7b): il giorno in cui è arrivato sul conto di ƎE. «giorno» è quello in cui si registra.
+  arrivatoIl?: string;
   da: string;
   agenzia: { ragioneSociale: string | null; partitaIva: string | null; sede: string | null; banco: string | null };
   chiPaga: ParteInRicevuta;
@@ -66,6 +68,7 @@ export const registrataDa = (d: { da: string; giorno: string; registrataIl: stri
 export const casaInParole = (c: DatiDellaRicevuta["casa"]) => `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}, ${c.cap ? `${c.cap} ` : ""}${c.comune}`;
 export const MEZZO = "Contanti, in agenzia";
 export type MezzoDellaConsegna = "contanti" | "bonifico";
+export type MezzoDellIncasso = "contanti" | "bonifico";
 const somma = (mesi: readonly MeseInRicevuta[], quanto: (m: MeseInRicevuta) => number) => mesi.reduce((s, m) => s + quanto(m), 0);
 const dovuto = (m: MeseInRicevuta) => m.canone + m.oneri;
 const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;
@@ -75,9 +78,12 @@ type Colonna = [string, (m: MeseInRicevuta) => number];
 // Chi ha registrato il pagamento e qual è l'originale: le stesse parole nel PDF e nelle pagine dei clienti (PRODUCT.md §12,
 // 22/12/2026; «dà a chi paga» dal 24/12/2026, perché le legge anche chi possiede). «giorno»: quello in cui si è registrato.
 export const ORIGINALE_DI_CARTA = "L'originale è il foglio firmato.";
-export const registrataEOriginale = ({ da, giorno, importo, carta }: { da: string; giorno: string; importo: number; carta?: number | null }) => ({
+// Chi paga con un bonifico non è al banco, e nessuno gli dà un foglio firmato: se gli serve, lo chiede (sessione 7b; da
+// confermare con il commercialista).
+const FIRMATA_SE_SERVE = "Per averla su carta, firmata da ƎE, chiedila in agenzia.";
+export const registrataEOriginale = ({ da, giorno, importo, carta, mezzo = "contanti" }: { da: string; giorno: string; importo: number; carta?: number | null; mezzo?: MezzoDellIncasso }) => ({
   registrato: `Pagamento registrato da ${da} per ƎE ${ilGiorno(giorno)}.`,
-  originale: carta ? ORIGINALE_DI_CARTA : `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che l'agenzia dà a chi paga.`,
+  originale: mezzo === "bonifico" ? FIRMATA_SE_SERVE : carta ? ORIGINALE_DI_CARTA : `L'originale è il foglio firmato${vuoleLaMarca(importo) ? ", con la marca da bollo," : ""} che l'agenzia dà a chi paga.`,
 });
 
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
@@ -104,7 +110,7 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
   const diCarta = Boolean(d.numero?.carta);
   const registrataNelGiorno = d.segnataIl ?? d.giorno;
   const bollo = vuoleLaMarca(pagato);
-  const { registrato, originale } = registrataEOriginale({ da: d.da, giorno: registrataNelGiorno, importo: pagato });
+  const { registrato, originale } = registrataEOriginale({ da: d.da, giorno: registrataNelGiorno, importo: pagato, mezzo: d.arrivatoIl ? "bonifico" : "contanti" });
   return {
     uso,
     titolo: diCarta ? "Copia della ricevuta" : "Ricevuta del canone",
@@ -122,7 +128,7 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
     sopraIlTotale: sopraIlTotale.map(([etichetta, cifra]) => ({ etichetta, cifra: euro(cifra) })),
     pagato: euro(pagato),
     inLettere: inLettere(pagato),
-    mezzo: MEZZO,
+    mezzo: d.arrivatoIl ? `Bonifico, arrivato sul conto di ƎE ${ilGiorno(d.arrivatoIl)}` : MEZZO,
     nonEFattura: diUnaSocieta,
     bollo,
     firma: d.da,

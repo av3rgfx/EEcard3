@@ -719,7 +719,7 @@ describe("gli incassi, le ricevute e le consegne di prima della sessione 7a", ()
 
       const TABELLE = ["incasso", "parte_dell_incasso", "ricevuta", "file_della_ricevuta", "serie_delle_ricevute", "consegna", "parte_della_consegna", "fatto", "canone_del_mese", "riga_del_canone", "incarico", "casa"];
       const tutto = async () =>
-        Object.fromEntries(await Promise.all(TABELLE.map(async (t) => [t, (await leggi<{ riga: object }>(`select to_jsonb(t) - 'arrivo_id' - 'mancava' as riga from ${t} t order by t::text`)).map((x) => JSON.stringify(x.riga)).sort()] as const)));
+        Object.fromEntries(await Promise.all(TABELLE.map(async (t) => [t, (await leggi<{ riga: object }>(`select to_jsonb(t) - 'arrivo_id' - 'mancava' - 'altri_soldi' as riga from ${t} t order by t::text`)).map((x) => JSON.stringify(x.riga)).sort()] as const)));
       const iConti = () => leggi("select k.id, c.dovuto, c.pagato, c.scadenza from canone_del_mese k cross join lateral conto_del_mese(k.id) c order by k.id");
       const [prima, contiPrima] = [await tutto(), await iConti()];
       expect(Object.values(prima).every((r) => r.length > 0)).toBe(true);

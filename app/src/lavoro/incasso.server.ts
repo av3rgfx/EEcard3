@@ -31,7 +31,7 @@ import {
 import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDelCanone, type SenzaRicevuta } from "./ricevuta.server.ts";
-import type { MeseInRicevuta } from "./ricevuta.ts";
+import type { MeseInRicevuta, MezzoDellIncasso } from "./ricevuta.ts";
 import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra l'incasso» (pezzo 5, sessione 5b; PRODUCT.md §10.3 e §12, 22/12/2026; ARCHITECTURE.md, «Esiti della sessione
@@ -57,7 +57,7 @@ const chiPaga = (operatore: Operatore, personaId: string, casaId: string, oggi: 
   limit 1`;
 
 // Il dovuto di un mese, diviso: lo scrive la ricevuta. «daPrima»: il giorno in cui ƎE l'ha aggiunto da prima di Connetto.
-type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number; daPrima: string | null };
+export type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number; daPrima: string | null };
 type Situazione = Indirizzo & {
   personaId: string | null;
   societaId: string | null;
@@ -174,7 +174,7 @@ export const ultimiPagamentiInJson = (persona: SQL, agenziaId: string, oggi: str
     join ricevuta r on r.incasso_id = u.id join locazione l on l.id = u.locazione_id join casa c on c.id = l.casa_id)`;
 
 // L'incasso già registrato con quel numero di modulo, per questa casa e questa persona (o la società di cui è l'affitto).
-const registratoIn = (operatore: Operatore, { personaId, casaId, modulo }: DiChi) => sql`
+export const registratoIn = (operatore: Operatore, { personaId, casaId, modulo }: DiChi) => sql`
   from incasso i join locazione l on l.id = i.locazione_id
   where i.id = ${modulo} and i.agenzia_id = ${operatore.agenziaId} and l.casa_id = ${casaId}
     and (i.persona_id = ${personaId} or i.societa_id is not null)`;
@@ -192,7 +192,7 @@ export type Registrato = Indirizzo & NumeroDellaRicevuta & {
 };
 
 export type DiChi = { personaId: string; casaId: string; modulo: string };
-const valido = (di: DiChi) => UUID.test(di.personaId) && UUID.test(di.casaId) && UUID.test(di.modulo);
+export const valido = (di: DiChi) => UUID.test(di.personaId) && UUID.test(di.casaId) && UUID.test(di.modulo);
 
 export type PaginaDellIncasso = Omit<Situazione, "personaId" | "societaId" | "locazioneId">;
 
@@ -315,7 +315,7 @@ export async function registraLIncasso(
 
 // «Canone pagato» (sessione 6d; PRODUCT.md §10.5): a chi ha pagato e a chi riceve la consegna, se la casa è ancora sua. Per una
 // società a chi la rappresenta oggi. Se sono la stessa persona ne parte uno, quello che dice come riceve i soldi.
-async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: string, oggi: string) {
+export async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [y] = (
       await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & {
@@ -370,13 +370,7 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
     async registra(tx) {
       const [paga] = (await tx.execute<{ persona_id: string | null; societa_id: string | null }>(chiPaga(operatore, di.personaId, di.casaId, oggi))).rows;
       if (!paga) return { esito: "non-trovata" };
-      // Chi paga si blocca dopo la casa e prima di contare i suoi contanti: da due computer, su due sue case, il secondo
-      // aspetta e conta anche i primi.
-      await tx.execute(
-        paga.persona_id
-          ? sql`select 1 from persona where id = ${paga.persona_id} for no key update`
-          : sql`select 1 from societa where id = ${paga.societa_id} for no key update`,
-      );
+      await bloccaChiPaga(tx, paga);
       const [ora] = (await tx.execute<Situazione>(situazione(operatore, di.personaId, di.casaId, oggi, giornoDeiContanti))).rows;
       if (!ora) return { esito: "non-trovata" };
       if (!ora.inAgenzia) return { esito: "non-si-incassa" };
@@ -390,7 +384,6 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
         if (gia) return { esito: "carta-gia-registrata", gia };
       }
       const giorno = foglio?.giorno ?? oggi;
-      const fonte = foglio ? "piano-carta" : "banco";
 
       const { mesi, spariti, cambiati } = mesiScelti(ora, campi.mesi);
       if (spariti.length > 0) {
@@ -402,30 +395,65 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno), ...(giorno !== oggi && { foglioDel: giorno }) });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
-      await tx.execute(sql`
-        insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-        values (${di.modulo}, ${ora.locazioneId}, ${operatore.agenziaId}, ${ora.personaId}, ${ora.societaId}, ${giorno}::date, ${importo}, 'contanti',
-          ${fonte}, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz)`);
-      await scriviLeParti(tx, { incassoId: di.modulo }, { casaId: di.casaId, locazioneId: ora.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
-      // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
-      // vuole il numero, cioè i due file.
-      const { parte, ...testa } = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
-      const [numerata] = (
-        await tx.execute<{ id: string } & NumeroDellaRicevuta>(sql`
-          insert into ricevuta (incasso_id, carta, blocchetto) values (${di.modulo}, ${foglio?.carta ?? null}, ${foglio?.blocchetto ?? null})
-          returning id, numero, anno, carta, blocchetto`)
-      ).rows;
-      if (!numerata) throw new Error("La ricevuta non ha preso il numero");
-      const dati = { ...testa, chiPaga: parte, numero: numerata, registrataIl: adesso.toISOString(), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
-      const file = await preparaIFile(ricevutaDelCanone(dati), adesso);
-      await tx.execute(sql`
-        with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
-          values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})
-        insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id)
-        values ('canone', 'incasso-registrato', ${fonte}, ${operatore.accountDiLavoroId}, ${ora.locazioneId}, ${di.modulo})`);
+      await scriviLIncasso(tx, operatore, { modulo: di.modulo, casaId: di.casaId, da: ora, mesi, importo, giorno, mezzo: "contanti", foglio, oggi, adesso });
       return { esito: "registrato" };
     },
   });
+}
+
+// Chi paga si blocca dopo la casa e prima di contare i suoi soldi: da due computer, su due sue case, il secondo aspetta e conta
+// anche i primi (i contanti della giornata; per un bonifico, quelli già scritti).
+export const bloccaChiPaga = (tx: Esecutore, paga: { persona_id: string | null; societa_id: string | null }) =>
+  tx.execute(
+    paga.persona_id
+      ? sql`select 1 from persona where id = ${paga.persona_id} for no key update`
+      : sql`select 1 from societa where id = ${paga.societa_id} for no key update`,
+  );
+
+// L'incasso con le sue parti, la ricevuta numerata, i suoi file e il fatto nel quaderno: uguale per i contanti, il foglio di
+// carta e il bonifico sul conto di ƎE (sessione 7b), che nella ricevuta ha due giorni: quando è arrivato e quando si registra.
+export async function scriviLIncasso(
+  tx: Esecutore,
+  operatore: Operatore,
+  a: {
+    modulo: string;
+    casaId: string;
+    da: Pick<Situazione, "locazioneId" | "personaId" | "societaId">;
+    mesi: MeseDellIncasso[];
+    importo: number;
+    // Quando sono arrivati i soldi.
+    giorno: string;
+    mezzo: MezzoDellIncasso;
+    foglio?: FoglioDiCarta | null;
+    altriSoldi?: boolean;
+    oggi: string;
+    adesso: Date;
+  },
+) {
+  const { modulo, casaId, da, mesi, importo, giorno, mezzo, foglio, oggi, adesso } = a;
+  const fonte = foglio ? "piano-carta" : "banco";
+  await tx.execute(sql`
+    insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il, altri_soldi)
+    values (${modulo}, ${da.locazioneId}, ${operatore.agenziaId}, ${da.personaId}, ${da.societaId}, ${giorno}::date, ${importo}, ${mezzo},
+      ${fonte}, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz, ${a.altriSoldi ?? false})`);
+  await scriviLeParti(tx, { incassoId: modulo }, { casaId, locazioneId: da.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
+  // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
+  // vuole il numero, cioè i due file.
+  const { parte, ...testa } = await intestazione(tx, operatore, { casaId, personaId: da.personaId, societaId: da.societaId }, oggi);
+  const [numerata] = (
+    await tx.execute<{ id: string } & NumeroDellaRicevuta>(sql`
+      insert into ricevuta (incasso_id, carta, blocchetto) values (${modulo}, ${foglio?.carta ?? null}, ${foglio?.blocchetto ?? null})
+      returning id, numero, anno, carta, blocchetto`)
+  ).rows;
+  if (!numerata) throw new Error("La ricevuta non ha preso il numero");
+  const giorni = mezzo === "bonifico" ? { giorno: oggi, arrivatoIl: giorno } : { giorno, segnataIl: oggi };
+  const dati = { ...testa, chiPaga: parte, numero: numerata, registrataIl: adesso.toISOString(), ...giorni, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
+  const file = await preparaIFile(ricevutaDelCanone(dati), adesso);
+  await tx.execute(sql`
+    with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+      values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})
+    insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id)
+    values ('canone', 'incasso-registrato', ${fonte}, ${operatore.accountDiLavoroId}, ${da.locazioneId}, ${modulo})`);
 }
 
 // Lo stesso foglio di carta, già registrato da qualcuno dell'agenzia: stesso numero nell'anno del foglio e, se è scritto,

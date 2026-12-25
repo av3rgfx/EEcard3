@@ -17,7 +17,7 @@ import type { Compito } from "./notte.server.ts";
 //   seconda legge ciò che chi aspettava ha appena scritto.
 // - Il mese che viene si apre prima quando qualcuno lo paga in anticipo (sessione 5b, src/lavoro/incasso.server.ts): la
 //   stessa regola fino a un altro mese e per una locazione sola, e la notte poi lo trova già fatto.
-type Quali = { fino?: string; soloDi?: SQL };
+type Quali = { fino?: string | SQL; soloDi?: SQL };
 export const mesiCheMancano = (oggi: string, { fino = oggi, soloDi }: Quali = {}) => sql`
   affitti as (
     select l.id, l.casa_id, l.dal, l.al, v.canone, v.oneri, v.giorno_di_scadenza as giorno, c.attiva_dal,
@@ -28,7 +28,7 @@ export const mesiCheMancano = (oggi: string, { fino = oggi, soloDi }: Quali = {}
     select x.* from (
       select a.*, m::date as mese, least(m::date + a.giorno - 1, (m + interval '1 month')::date - 1) as scadenza
       from affitti a cross join lateral generate_series(
-        date_trunc('month', greatest(a.dal, a.attiva_dal)::timestamp), date_trunc('month', ${fino}::date::timestamp), interval '1 month') m
+        date_trunc('month', greatest(a.dal, a.attiva_dal)::timestamp), date_trunc('month', (${fino})::date::timestamp), interval '1 month') m
       where a.pronto) x
     where x.scadenza > x.attiva_dal and x.scadenza >= x.dal and (x.al is null or x.scadenza <= x.al)
       and not exists (select 1 from canone_del_mese k where k.locazione_id = x.id and k.mese = x.mese))`;

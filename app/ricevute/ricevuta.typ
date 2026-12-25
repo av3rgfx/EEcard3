@@ -43,7 +43,7 @@
   text(size: 9pt, d.inLettere)
 }))
 #v(3mm)
-#terms(voce("Mezzo", text(weight: 600, d.mezzo)))
+#terms(voce("Mezzo", text(weight: 600, con-ee(d.mezzo))))
 #if d.nonEFattura [#v(1mm)#text(weight: 600)[Questa ricevuta non è una fattura.]]
 
 #posto-del-testo-legale

@@ -145,7 +145,7 @@
 #let riquadro(icona, corpo) = block(breakable: false, width: 100%, fill: rgb("#faf6f3"), radius: 2mm, inset: 4mm, grid(columns: (auto, 1fr), column-gutter: 3mm, icona, corpo))
 #let registrato-e-originale = riquadro(spunta, {
   par(text(weight: 600, con-ee(d.registrato)))
-  par(d.originale)
+  par(if d.originale != none { con-ee(d.originale) })
 })
 // «spazio»: in fondo alla pagina, o subito sotto le firme.
 #let registrata(spazio) = {

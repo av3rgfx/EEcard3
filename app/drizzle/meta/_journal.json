@@ -239,6 +239,13 @@
       "when": 1798220642246,
       "tag": "0033_arrivo",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798229572570,
+      "tag": "0034_bonifico_su_ee",
+      "breakpoints": true
     }
   ]
 }
