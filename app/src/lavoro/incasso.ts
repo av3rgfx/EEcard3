@@ -49,14 +49,15 @@ export function cosaImpedisce({
   mesi: readonly MeseDaIncassare[];
   importo: number | null;
   parziali: boolean;
-  contantiOggi: number;
+  // I contanti già dati quel giorno da chi paga; null se questi soldi non sono contanti.
+  contantiOggi: number | null;
   foglioDel?: string;
 }): Impedimento | null {
   if (mesi.length === 0) return { perche: "nessun-mese" };
   if (!importo || importo < 0) return { perche: "importo" };
   const totale = quantoManca(mesi);
   if (importo > totale) return { perche: "troppo", totale };
-  if (contantiOggi + importo >= SOGLIA_DEI_CONTANTI) return { perche: "contanti", giaOggi: contantiOggi, ...(foglioDel && { foglioDel }) };
+  if (contantiOggi !== null && contantiOggi + importo >= SOGLIA_DEI_CONTANTI) return { perche: "contanti", giaOggi: contantiOggi, ...(foglioDel && { foglioDel }) };
   if (importo < totale && !parziali) return { perche: "acconto", totale, mesi: mesi.map((m) => m.mese) };
   return null;
 }
@@ -188,9 +189,17 @@ export const quandoRegistrato = (il: string, oggi: string) => {
 
 // A chi arriva secondo: chi l'ha registrato, quando e con quale ricevuta (DESIGN.md, «Dal pezzo 5»). «personaId» è di chi ha
 // pagato, che può essere un altro inquilino della stessa casa: la pagina di quell'incasso è la sua. Null per una società.
-export type GiaPagato = { mese: string; chi: string; il: string; modulo: string; personaId: string | null } & NumeroDellaRicevuta;
-export const giaPagato = (g: Omit<GiaPagato, "modulo" | "personaId">, oggi: string) =>
-  `${maiuscola(meseDi(g.mese))}${g.mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${g.mese.slice(0, 4)}`} è già pagato: l'ha registrato ${g.chi} ${quandoRegistrato(g.il, oggi)}, ricevuta ${numeroDellaRicevuta(g)}.`;
+export type IncassoGiaScritto = { mese: string; il: string; importo: number; aChi?: undefined; chi: string; modulo: string; personaId: string | null } & NumeroDellaRicevuta;
+// Se i soldi sono arrivati a chi possiede (sessione 7a) non c'è ricevuta: si dice chi li ha avuti e, se l'ha scritto ƎE, chi.
+export type ArrivoGiaScritto = { mese: string; il: string; importo: number; aChi: string; chi: string | null };
+export type GiaPagato = IncassoGiaScritto | ArrivoGiaScritto;
+export const giaPagato = (g: Omit<IncassoGiaScritto, "modulo" | "personaId" | "importo"> | ArrivoGiaScritto, oggi: string) => {
+  const quando = quandoRegistrato(g.il, oggi);
+  const come = g.aChi === undefined
+    ? `l'ha registrato ${g.chi} ${quando}, ricevuta ${numeroDellaRicevuta(g)}`
+    : `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quando}`;
+  return `${maiuscola(meseDi(g.mese))}${g.mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${g.mese.slice(0, 4)}`} è già pagato: ${come}.`;
+};
 
 // Lo stesso foglio di carta segnato di nuovo: chi, quando, per chi e per quali mesi. «personaId» è null per una società.
 export type CartaGiaRegistrata = { chi: string; il: string; paga: string; mesi: string[]; modulo: string; personaId: string | null; casaId: string } & NumeroDellaRicevuta;

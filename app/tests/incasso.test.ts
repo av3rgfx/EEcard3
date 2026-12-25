@@ -270,7 +270,7 @@ describe("nessun doppio pagamento", () => {
     expect(prima).toEqual({ esito: "registrato" });
     expect(seconda).toEqual({
       esito: "gia-pagato",
-      mesi: [{ mese: FEBBRAIO, chi: "Sara Bianchi", il: ADESSO.toISOString(), numero: 1, anno: 2027, carta: null, blocchetto: null, modulo: primo, personaId: personaN(1) }],
+      mesi: [{ mese: FEBBRAIO, chi: "Sara Bianchi", il: ADESSO.toISOString(), importo: 91000, numero: 1, anno: 2027, carta: null, blocchetto: null, modulo: primo, personaId: personaN(1) }],
     });
     expect(await quanti()).toEqual(UNO_SOLO);
     const insieme = await Promise.all(Array.from({ length: 6 }, () => registra({ da: elena })));

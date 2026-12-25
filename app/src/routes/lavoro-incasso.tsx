@@ -93,7 +93,11 @@ export async function action({ request, params }: Route.ActionArgs) {
         {
           esito: "gia-pagato" as const,
           carta: campi.carta,
-          mesi: esito.mesi.map((m) => ({ testo: giaPagato(m, oggi), a: indirizzoDi(m.personaId ?? di.personaId, di.casaId, m.modulo), numero: numeroDellaRicevuta(m) })),
+          // I soldi arrivati a chi possiede non hanno una ricevuta da aprire (sessione 7a).
+          mesi: esito.mesi.map((m) => ({
+            testo: giaPagato(m, oggi),
+            ...(m.aChi === undefined ? { a: indirizzoDi(m.personaId ?? di.personaId, di.casaId, m.modulo), numero: numeroDellaRicevuta(m) } : { a: null, numero: null }),
+          })),
         },
         { status: 409 },
       );
@@ -164,9 +168,11 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
               {(risposta.esito === "gia-pagato" ? risposta.mesi : [risposta]).map((m) => (
                 <div key={m.testo} className="flex flex-col">
                   <p className="text-base text-ambra wrap-anywhere">{m.testo}</p>
-                  <Link to={m.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
-                    Apri la ricevuta<span className="sr-only"> {m.numero}</span>
-                  </Link>
+                  {m.a && (
+                    <Link to={m.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+                      Apri la ricevuta<span className="sr-only"> {m.numero}</span>
+                    </Link>
+                  )}
                 </div>
               ))}
               {risposta.esito === "carta-gia-registrata" && (

@@ -125,6 +125,9 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       const riga = diCasa(`Ricevuta di carta registrata${quale}`);
       return r.casa_id && r.incasso_id && r.paga ? { ...riga, a: paginaDellaRicevuta({ personaId: r.paga, casaId: r.casa_id, modulo: r.incasso_id }) } : riga;
     }
+    // Lo scrive ƎE quando chi li ha avuti lo dice a voce o per email (sessione 7a).
+    case "arrivo-registrato":
+      return diCasa("Soldi arrivati a chi possiede");
     // Una consegna a chi possiede (sessione 6b): quanto e chi ha ritirato, e si apre la consegna.
     case "consegna-registrata": {
       const riga = diCasa(`Consegna registrata${r.consegnato !== null && r.ritira ? `: ${euro(r.consegnato)} a ${r.ritira}` : ""}`);
