@@ -1,5 +1,5 @@
-import type { Indirizzo } from "./chi-e-dove.ts";
 import { dalGiorno } from "../guardiano/parole.ts";
+import type { Indirizzo } from "./chi-e-dove.ts";
 import { maiuscola, meseDi } from "./correzione.ts";
 import type { MezzoDellaConsegna } from "./ricevuta.ts";
 
