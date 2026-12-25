@@ -60,6 +60,10 @@ export const secondarioNelFoglio = `${nelFoglio} bg-pulsante-secondario text-tes
 // Il pulsante spento «con il perché» (DESIGN.md, «Interazioni e stati (percorso 1)»): leggibile, raggiungibile con Tab,
 // la pressione non lo abbassa.
 export const spentoNelFoglio = `${nelFoglio} border border-contorno bg-pulsante-secondario text-testo-secondario`;
+// Un collegamento con la forma di quei pulsanti.
+export const comeCollegamento = "flex items-center justify-center";
+// La carta di un modulo da solo nella sua pagina: «Registra l'incasso», «Registra la consegna».
+export const cartaDelModulo = "flex w-full max-w-2xl min-w-0 flex-col gap-6 rounded-carta bg-carta p-6 shadow-carta";
 // Se non ci stanno affiancati (tre pulsanti, testo grande) vanno a capo invece di uscire dal foglio.
 export const filaDelFoglio = "flex flex-col gap-3 laterale:flex-row laterale:flex-wrap";
 
@@ -188,7 +192,7 @@ export function PulsanteConPerche({
         </span>
       </button>
       {perche && (
-        <p id={id} key={annuncio} role={annuncio > 0 ? "status" : undefined} className="text-secondario text-testo-secondario">
+        <p id={id} key={annuncio} role={annuncio > 0 ? "status" : undefined} className="text-secondario text-testo-secondario wrap-anywhere">
           {perche}
         </p>
       )}

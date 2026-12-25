@@ -1,0 +1,596 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
+import { stessaOrigine } from "../accesso/sessione.server.ts";
+import {
+  campoDiTesto,
+  cartaDelModulo,
+  comeCollegamento,
+  filaDelFoglio,
+  Importo,
+  PulsanteConPerche,
+  Riquadro,
+  secondarioNelFoglio,
+  useFuocoSullErrore,
+} from "../componenti.tsx";
+import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
+import { ilGiorno } from "../guardiano/parole.ts";
+import { Icona } from "../icone.tsx";
+import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
+import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
+import {
+  campiDalModulo,
+  campoDi,
+  chiHaRitirato,
+  cosaImpedisce,
+  giaConsegnato,
+  ilRiepilogo,
+  inParole,
+  LUNGHEZZA_DELLA_FATTURA,
+  LUNGHEZZA_DI_CHI_RITIRA,
+  paginaDellaConsegna as indirizzoDi,
+  type CampiDellaConsegna,
+  type DaConsegnare,
+  type Impedimento,
+  type RigaDellaConsegna,
+  type UltimaConsegna,
+} from "../lavoro/consegna.ts";
+import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from "../lavoro/consegna.server.ts";
+import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
+import { euro, importoScritto } from "../lavoro/importi.ts";
+import { quandoRegistrato } from "../lavoro/incasso.ts";
+import { Telaio } from "../lavoro/telaio.tsx";
+import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
+import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
+import type { Route } from "./+types/lavoro-consegna";
+
+// «Registra la consegna» in contanti e «Consegna registrata» (pezzo 6, sessione 6b; DESIGN.md, «Consegna» e «Testi e forme
+// dell'agente nella sessione 6b»). Come per l'incasso, un indirizzo solo: «?modulo=» nasce quando la pagina si apre; finché
+// quel numero non è registrato c'è il modulo, dopo la conferma. Si apre dalla coda, da «Al banco» di chi riceve e dalla
+// scheda della casa. Le regole sono in consegna.ts e consegna.server.ts.
+
+const NIENTE_CACHE = { "Cache-Control": "no-store" };
+export const headers = () => NIENTE_CACHE;
+
+export function meta({ loaderData: caricato }: Route.MetaArgs) {
+  return [{ title: `${caricato.registrata ? "Consegna registrata" : "Registra la consegna"} · Connetto` }];
+}
+
+const daIndirizzo = (request: Request, casaId: string) => ({ casaId, modulo: new URL(request.url).searchParams.get("modulo") ?? "" });
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const { chi, accesso, operatore } = await lavoro(request);
+  const di = daIndirizzo(request, params.casa);
+  if (di.modulo === "") throw redirect(indirizzoDi(di.casaId, crypto.randomUUID()), { headers: NIENTE_CACHE });
+  // La pagina chiede com'è andata mentre la consegna è ancora in corso: «richiedi fra poco», non una risposta (useControllo).
+  if (request.method === "HEAD" && siStaRegistrando(di.modulo)) throw new Response(null, { status: 503, headers: NIENTE_CACHE });
+  const oggi = oggiARoma();
+  const pagina = await paginaDellaConsegna(accesso.db, chi, di, oggi);
+  if (!pagina) nonTrovata();
+  return data({ ...pagina, casaId: di.casaId, operatore, oggi }, { headers: NIENTE_CACHE });
+}
+
+export async function action({ request, params }: Route.ActionArgs) {
+  if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
+  const { chi, accesso } = await lavoro(request);
+  const di = daIndirizzo(request, params.casa);
+  const campi = campiDalModulo(await request.formData());
+  const esito = await registraLaConsegna(accesso.db, chi, di, campi);
+  switch (esito.esito) {
+    case "registrato":
+      return redirect(indirizzoDi(di.casaId, di.modulo));
+    case "non-trovata":
+      return nonTrovata();
+    case "gia-consegnato": {
+      const oggi = oggiARoma();
+      return data({ esito: esito.esito, campi, consegne: esito.consegne.map((c) => ({ testo: giaConsegnato(c, oggi), a: indirizzoDi(di.casaId, c.modulo) })) }, { status: 409 });
+    }
+    case "impedito":
+      return data({ esito: esito.esito, campi, impedimento: esito.impedimento }, { status: 400 });
+    default:
+      return data({ esito: esito.esito, campi }, { status: 409 });
+  }
+}
+
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaUnaVolta(serverAction);
+
+export const shouldRevalidate = rileggiDopoUnRifiuto;
+
+export default function Consegna() {
+  const pagina = useLoaderData<typeof loader>();
+  const casa = `/lavoro/case/${pagina.casaId}`;
+  return (
+    <Telaio operatore={pagina.operatore} scheda="case">
+      {pagina.registrata ? (
+        <Registrata consegna={pagina.registrata} casa={casa} oggi={pagina.oggi} />
+      ) : (
+        <DaRegistrare ora={pagina.daConsegnare} casaId={pagina.casaId} casa={casa} oggi={pagina.oggi} />
+      )}
+    </Telaio>
+  );
+}
+
+function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: string; casa: string; oggi: string }) {
+  const risposta = useActionData<typeof action>();
+  const invio = useControllo(risposta);
+  const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
+  const gia = risposta?.esito === "gia-consegnato" ? risposta.consegne : null;
+  return (
+    <>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-titolo wrap-anywhere">Registra la consegna</h1>
+        <p className="text-base text-testo-secondario wrap-anywhere">
+          {ora.chi} · {indirizzoBreve(ora)}
+        </p>
+      </div>
+      {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
+      <div ref={avviso} className={cartaDelModulo}>
+        {gia && (
+          <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
+            {gia.map((c) => (
+              <div key={c.a} className="flex flex-col">
+                <p className="text-base text-ambra wrap-anywhere">{c.testo}</p>
+                <Link to={c.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+                  Apri la consegna
+                </Link>
+              </div>
+            ))}
+            {ora.incassi.length > 0 && <p className="text-base">Qui sotto c&apos;è quello che resta da consegnare.</p>}
+          </div>
+        )}
+        {risposta?.esito === "cambiato" && (
+          <Riquadro id="cambiato" testo="Il conto è cambiato, e la consegna non è registrata. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
+        )}
+        {ora.incassi.length === 0 ? (
+          <Niente titolo="Niente da consegnare" casa={casa}>
+            <p className="text-base">Quando in agenzia si incassa un canone di questa casa, qui c&apos;è quanto consegnare.</p>
+            {!gia && ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
+          </Niente>
+        ) : ora.siConsegna ? (
+          // Quando gli incassi o la regola cambiano, il modulo riparte da quelli nuovi.
+          <Modulo
+            key={JSON.stringify([ora.incassi.map((i) => i.id), ora.mesi, ora.regola])}
+            ora={ora}
+            casa={casa}
+            oggi={oggi}
+            campi={risposta && "campi" in risposta ? risposta.campi : null}
+            delServer={risposta?.esito === "impedito" ? risposta.impedimento : null}
+            invio={invio}
+          />
+        ) : (
+          <Niente titolo="Adesso non si può consegnare" casa={casa}>
+            <p className="text-base">{inParole({ perche: "incarico" }, ora.chi)} Che cosa manca si legge nella scheda della casa.</p>
+          </Niente>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Niente({ titolo, casa, children }: { titolo: string; casa: string; children: ReactNode }) {
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <h2 className="text-sezione">{titolo}</h2>
+        {children}
+      </div>
+      <Link to={casa} className={`${secondarioNelFoglio} ${comeCollegamento} laterale:flex-none laterale:self-start`}>
+        Torna alla casa
+      </Link>
+    </>
+  );
+}
+
+const LUltima = ({ consegna: u, casaId }: { consegna: UltimaConsegna; casaId: string }) => (
+  <div className="flex flex-col">
+    <p className="text-base wrap-anywhere">
+      L&apos;ultima: {euro(u.importo)} a {u.ritira}, {ilGiorno(u.giorno)}.
+    </p>
+    <Link to={indirizzoDi(casaId, u.modulo)} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+      Apri la consegna
+    </Link>
+  </div>
+);
+
+const etichetta = "text-base font-forte";
+const aiuto = "text-secondario text-testo-secondario";
+const rigaDelConto = "flex flex-wrap items-baseline justify-between gap-x-4 text-base";
+
+function Modulo({
+  ora,
+  casa,
+  oggi,
+  campi,
+  delServer,
+  invio,
+}: {
+  ora: DaConsegnare;
+  casa: string;
+  oggi: string;
+  campi: CampiDellaConsegna | null;
+  delServer: Impedimento | null;
+  invio: ReturnType<typeof useControllo>;
+}) {
+  const [spuntati, setSpuntati] = useState(() => ora.incassi.map((i) => i.id).filter((id) => !campi || campi.incassi.includes(id)));
+  const [scritti, setScritti] = useState(() => {
+    const { fattura = "", correzioni = {}, altraPersona = false, nome = "", delegaDel = "", controllata = false } = campi ?? {};
+    return { fattura, correzioni, altraPersona, nome, delegaDel, controllata };
+  });
+  const scrivi = (nuovi: Partial<typeof scritti>) => {
+    setScritti({ ...scritti, ...nuovi });
+  };
+  const adesso = { ...scritti, incassi: spuntati, visto: "" };
+  const { righe, incassato, compenso, netto, visto } = ilRiepilogo(ora, adesso);
+  // La delega già servita la conosce solo il server: vale finché nome e data restano quelli.
+  const stessaDelega = campi?.altraPersona && scritti.altraPersona && campi.nome === scritti.nome && campi.delegaDel === scritti.delegaDel;
+  const impedimento = cosaImpedisce(ora, adesso, oggi) ?? (delServer?.perche === "delega-usata" && stessaDelega ? delServer : null);
+  const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
+  const conJavaScript = useConJavaScript();
+  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? inParole(impedimento, ora.chi) : null;
+  const daCorreggere = impedimento && campoDi(impedimento);
+  // Il campo a cui si riferisce il motivo: lo screen reader lo legge anche lì. Mentre si compila non è ancora un errore.
+  const delModulo = (nome: string, valore: string, descritto?: string) => ({
+    id: nome,
+    name: nome,
+    autoComplete: "off",
+    "aria-invalid": daCorreggere === nome && (campi !== null || valore !== "") ? true : undefined,
+    "aria-describedby": [motivo && daCorreggere === nome && "perche-spento", descritto].filter(Boolean).join(" ") || undefined,
+  });
+  const campo = (nome: string, valore: string, cambia: (scritto: string) => void, descritto?: string) => ({
+    ...delModulo(nome, valore, descritto),
+    value: valore,
+    onChange: (evento: { target: { value: string } }) => {
+      cambia(evento.target.value);
+    },
+    className: campoDiTesto,
+  });
+
+  const [controllo] = invio;
+  const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
+  const fermo = controllo === "controllo";
+  const conFattura = ora.trattenuto && !senzaRegola && compenso !== 0;
+
+  return (
+    <Form method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
+      <input type="hidden" name="visto" value={visto} />
+      <fieldset disabled={fermo} className="flex min-w-0 flex-col">
+        <legend className="pb-1 text-sezione">Che cosa consegni</legend>
+        {ora.incassi.map((i) => (
+          <label key={i.id} className="flex min-h-14 items-center gap-3 border-b border-linea-leggera py-3 last:border-b-0">
+            <input
+              type="checkbox"
+              name="incassi"
+              value={i.id}
+              checked={spuntati.includes(i.id)}
+              onChange={(evento) => {
+                setSpuntati(evento.target.checked ? [...spuntati, i.id] : spuntati.filter((s) => s !== i.id));
+              }}
+              className="size-6 shrink-0 accent-rame"
+            />
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
+              <span className="flex min-w-0 flex-[1_1_10rem] flex-col">
+                <span className="text-base font-forte">{nomeDeiMesi(ora.mesi.filter((m) => i.parti.some((p) => p.meseId === m.id)).map((m) => m.mese))}</span>
+                <span className={`${aiuto} wrap-anywhere`}>
+                  da {i.chi}, {ilGiorno(i.giorno)}
+                </span>
+              </span>
+              <span className="text-base font-forte whitespace-nowrap tabular-nums">{euro(i.parti.reduce((somma, p) => somma + p.importo, 0))}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      {righe.length > 0 && (
+        <fieldset disabled={fermo} aria-label="Il conto" className="flex min-w-0 flex-col gap-4 border-t border-linea-leggera pt-4">
+          {righe.map((r) => (
+            <Mese
+              key={r.id}
+              riga={r}
+              ora={ora}
+              conNetto={righe.length > 1}
+              correzione={scritti.correzioni[r.id]}
+              correggi={(nuova) => {
+                scrivi({ correzioni: nuova ? { ...scritti.correzioni, [r.id]: nuova } : Object.fromEntries(Object.entries(scritti.correzioni).filter(([mese]) => mese !== r.id)) });
+              }}
+              campo={campo}
+            />
+          ))}
+          <div role="status" className="flex flex-col gap-1 border-t border-linea pt-4">
+            <p className="text-base">
+              Da consegnare a <span className="font-forte wrap-anywhere">{ora.chi}</span>
+            </p>
+            {netto === null ? (
+              <p className="text-titolo text-ambra">Da calcolare</p>
+            ) : (
+              <Importo testo={euro(netto)}>
+                <span className="text-base text-testo-secondario">in contanti</span>
+              </Importo>
+            )}
+            {righe.length > 1 && compenso !== null && (
+              <p className={`${aiuto} tabular-nums`}>
+                {euro(incassato)} meno il compenso di ƎE, {euro(compenso)}
+              </p>
+            )}
+          </div>
+          {ora.preferenza === "bonifico" && (
+            <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">{ora.chi} preferisce il bonifico: qui si registra solo ciò che dai in contanti.</p>
+          )}
+        </fieldset>
+      )}
+
+      {conFattura && (
+        <div className="flex min-w-0 flex-col gap-2 border-t border-linea-leggera pt-4">
+          <label htmlFor="fattura" className="text-sezione">
+            Fattura del compenso
+          </label>
+          <input
+            {...campo("fattura", scritti.fattura, (fattura) => {
+              scrivi({ fattura });
+            }, "fattura-aiuto")}
+            disabled={fermo}
+            maxLength={LUNGHEZZA_DELLA_FATTURA}
+            className={`${campoDiTesto} max-w-xs`}
+          />
+          <p id="fattura-aiuto" className={aiuto}>
+            Il numero, per esempio 12/2027.
+          </p>
+        </div>
+      )}
+
+      {!senzaRegola && (
+        <fieldset disabled={fermo} aria-labelledby="chi-ritira" className="group/delega flex min-w-0 flex-col gap-4 border-t border-linea-leggera pt-4">
+          <div className="flex flex-col gap-1">
+            <p id="chi-ritira" className="text-sezione">
+              Chi ritira
+            </p>
+            <p className="text-base wrap-anywhere">
+              {scritti.altraPersona && "Un'altra persona, al posto di "}
+              {ora.rappresentante ? `${ora.rappresentante.chi}, che rappresenta ${ora.chi}` : ora.societaId ? inParole({ perche: "rappresentante" }, ora.chi) : ora.chi}
+            </p>
+          </div>
+          <label className="flex min-h-11 items-start gap-3">
+            <input
+              type="checkbox"
+              name="altra-persona"
+              value="si"
+              checked={scritti.altraPersona}
+              onChange={(evento) => {
+                scrivi({ altraPersona: evento.target.checked });
+              }}
+              aria-describedby="altra-persona-aiuto"
+              className="size-6 shrink-0 accent-rame"
+            />
+            <span className="flex min-w-0 flex-col">
+              <span className={etichetta}>Ritira un&apos;altra persona</span>
+              <span id="altra-persona-aiuto" className={`${aiuto} wrap-anywhere`}>
+                Con una delega scritta di {ora.rappresentante?.chi ?? ora.chi}. Vale per un ritiro solo.
+              </span>
+            </span>
+          </label>
+          <div className="hidden flex-col gap-4 group-has-[[name=altra-persona]:checked]/delega:flex laterale:flex-row laterale:flex-wrap">
+            <div className="flex min-w-0 flex-col gap-2 laterale:flex-[2_1_14rem]">
+              <label htmlFor="nome" className={etichetta}>
+                Nome e cognome di chi ritira
+              </label>
+              <input
+                {...campo("nome", scritti.nome, (nome) => {
+                  scrivi({ nome });
+                })}
+                maxLength={LUNGHEZZA_DI_CHI_RITIRA}
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2 laterale:flex-[1_1_11rem]">
+              <label htmlFor="delega-del" className={etichetta}>
+                Data della delega
+              </label>
+              <input
+                {...campo("delega-del", scritti.delegaDel, (delegaDel) => {
+                  scrivi({ delegaDel });
+                })}
+                type="date"
+                min={ora.rappresentante?.dal}
+                max={oggi}
+              />
+            </div>
+            <label className="flex min-h-11 basis-full items-start gap-3">
+              <input
+                {...delModulo("controllata", "")}
+                type="checkbox"
+                value="si"
+                checked={scritti.controllata}
+                onChange={(evento) => {
+                  scrivi({ controllata: evento.target.checked });
+                }}
+                className="size-6 shrink-0 accent-rame"
+              />
+              <span className="text-base">Ho controllato la delega e il documento d&apos;identità</span>
+            </label>
+          </div>
+        </fieldset>
+      )}
+
+      {fermo ? (
+        <Controllo cosa="la consegna è registrata" />
+      ) : (
+        <div ref={esito} className="flex flex-col gap-3">
+          {controllo === "non-registrato" && <Riquadro id="non-registrato" testo="Non è registrata: riprova. La rete si è interrotta prima che arrivasse." />}
+          {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}
+          <div className={filaDelFoglio}>
+            <div className="flex flex-col laterale:flex-1">
+              <PulsanteConPerche
+                id="perche-spento"
+                testo={controllo === "non-registrato" ? "Riprova" : "Registra la consegna"}
+                perche={conJavaScript ? motivo : null}
+                occupato={occupato}
+              />
+              {senzaRegola && (
+                <Link to={`${casa}?foglio=compenso`} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+                  Aggiungi la regola del compenso
+                </Link>
+              )}
+            </div>
+            <div className="flex flex-col laterale:flex-1">
+              <Link to={casa} className={`${secondarioNelFoglio} ${comeCollegamento} laterale:flex-none`}>
+                Annulla
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </Form>
+  );
+}
+
+type Correzione = CampiDellaConsegna["correzioni"][string];
+
+// Il conto di un mese: incassato, compenso e, se i mesi sono più d'uno, quanto resta. Il compenso è già calcolato; se la
+// fattura ha un'altra cifra si corregge qui, solo per questo mese, con il motivo.
+function Mese({
+  riga: r,
+  ora,
+  conNetto,
+  correzione,
+  correggi,
+  campo,
+}: {
+  riga: RigaDellaConsegna;
+  ora: DaConsegnare;
+  conNetto: boolean;
+  correzione: Correzione | undefined;
+  correggi: (nuova: Correzione | null) => void;
+  campo: (nome: string, valore: string, cambia: (scritto: string) => void, descritto?: string) => object;
+}) {
+  const regola = regolaCompleta(ora.regola);
+  const { prima = { incassato: 0, preso: 0 } } = ora.mesi.find((m) => m.id === r.id) ?? {};
+  const mese = meseDi(r.mese);
+  const { compenso: scritto = importoScritto(r.calcolato), motivo = "" } = correzione ?? {};
+  return (
+    <section aria-label={nomeDeiMesi([r.mese])} className="group/mese flex flex-col gap-2">
+      <h2 className="text-base font-forte">{nomeDeiMesi([r.mese])}</h2>
+      <dl className="flex flex-col gap-1 tabular-nums">
+        <div className={rigaDelConto}>
+          <dt>Incassato</dt>
+          <dd className="whitespace-nowrap">{euro(r.incassato)}</dd>
+        </div>
+        <div className={rigaDelConto}>
+          <dt className="flex min-w-0 flex-[1_1_10rem] flex-col">
+            Compenso di ƎE
+            <span className={aiuto}>
+              {!ora.trattenuto ? "non si trattiene dal canone" : regola ? regolaInParole(regola) : "manca la regola"}
+              {prima.incassato > 0 && ora.trattenuto && `: di ${mese}, ${euro(prima.preso)} già contati`}
+            </span>
+          </dt>
+          <dd className="whitespace-nowrap">
+            {r.compenso !== null ? <>− {euro(r.compenso)}</> : <span className="text-ambra">{regola ? "da correggere" : "da inserire"}</span>}
+          </dd>
+        </div>
+        {conNetto && r.compenso !== null && (
+          <div className={`${rigaDelConto} font-forte`}>
+            <dt>Da consegnare</dt>
+            <dd className="whitespace-nowrap">{euro(r.incassato - r.compenso)}</dd>
+          </div>
+        )}
+      </dl>
+      {ora.trattenuto && regola && (
+        <>
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              name="correggi"
+              value={r.id}
+              checked={correzione !== undefined}
+              onChange={(evento) => {
+                correggi(evento.target.checked ? { compenso: importoScritto(r.calcolato), motivo: "" } : null);
+              }}
+              className="size-6 shrink-0 accent-rame"
+            />
+            <span className="text-base">Il compenso di {mese} in fattura è diverso</span>
+          </label>
+          <div className="hidden flex-col gap-4 group-has-[[name=correggi]:checked]/mese:flex laterale:flex-row laterale:flex-wrap">
+            <div className="flex min-w-0 flex-col gap-2 laterale:flex-[1_1_9rem]">
+              <label htmlFor={`compenso-${r.id}`} className={etichetta}>
+                Compenso in fattura (€)
+              </label>
+              <input
+                {...campo(`compenso-${r.id}`, scritto, (compenso) => {
+                  correggi({ compenso, motivo });
+                })}
+                inputMode="decimal"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2 laterale:flex-[2_1_14rem]">
+              <label htmlFor={`motivo-${r.id}`} className={etichetta}>
+                Perché
+              </label>
+              <input
+                {...campo(`motivo-${r.id}`, motivo, (nuovo) => {
+                  correggi({ compenso: scritto, motivo: nuovo });
+                }, `motivo-${r.id}-aiuto`)}
+                maxLength={LUNGHEZZA_DEL_MOTIVO}
+              />
+              <p id={`motivo-${r.id}-aiuto`} className={aiuto}>
+                Vale solo per {mese}, e resta scritto nella consegna.
+              </p>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata; casa: string; oggi: string }) {
+  // Il fuoco va sul titolo della pagina nuova, e lo screen reader legge l'esito (DESIGN.md, «Annunci e fuoco»).
+  const titolo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titolo.current?.focus();
+  }, []);
+  return (
+    <section aria-labelledby="registrata" className={cartaDelModulo}>
+      <div className="flex flex-col gap-3">
+        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
+          <Icona nome="spunta" spessa className="size-6" />
+        </span>
+        <h1 ref={titolo} id="registrata" tabIndex={-1} className="text-titolo outline-offset-4">
+          Consegna registrata
+        </h1>
+        <p className="text-base text-testo-secondario wrap-anywhere">
+          {c.chi} · {indirizzoBreve(c)}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Importo testo={euro(c.importo)}>
+          <span className="text-base text-testo-secondario">in contanti</span>
+        </Importo>
+        <p className="text-base wrap-anywhere">{chiHaRitirato(c)}</p>
+      </div>
+      <ul className="flex flex-col">
+        {c.parti.map((p) => (
+          <li key={p.mese} className="flex flex-col gap-1 border-t border-linea-leggera py-3 tabular-nums">
+            <span className="text-base font-forte">{nomeDeiMesi([p.mese])}</span>
+            <span className={rigaDelConto}>
+              <span>Incassato</span> <span className="whitespace-nowrap">{euro(p.incassato)}</span>
+            </span>
+            <span className={rigaDelConto}>
+              <span>Compenso di ƎE</span> <span className="whitespace-nowrap">− {euro(p.compenso)}</span>
+            </span>
+            {p.motivo && (
+              <span className={`${aiuto} wrap-anywhere`}>
+                Il calcolo dava {euro(p.calcolato)}. Perché: {p.motivo}
+              </span>
+            )}
+          </li>
+        ))}
+        {c.fattura && <li className="border-t border-linea-leggera py-3 text-base wrap-anywhere">Fattura del compenso n. {c.fattura}</li>}
+        <li className={`${aiuto} border-t border-linea-leggera pt-3 wrap-anywhere`}>{maiuscola(`registrata da ${c.da} ${quandoRegistrato(c.il, oggi)}.`)}</li>
+      </ul>
+      <div className={filaDelFoglio}>
+        <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+          Torna alla coda
+        </Link>
+        <Link to={casa} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+          Torna alla casa
+        </Link>
+      </div>
+    </section>
+  );
+}

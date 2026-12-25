@@ -19,7 +19,8 @@ describe("il misuratore della velocità", () => {
     await caricaDatiGrandi(prova.db, dati);
     await prova.pool.query("analyze");
     unaPersona = dati.persone[123]?.id ?? "";
-  }, 60_000);
+  // Con le consegne (sessione 6b) i dati grandi si caricano in 33 secondi, e di più quando altre prove girano insieme.
+  }, 120_000);
   afterAll(() => prova.chiudi());
 
   test("conta le richieste al database di una pagina, giro per giro", async () => {

@@ -269,7 +269,7 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
 
   test("la coda dice «manca la firma di Paolo Gentile», e in «Registrato oggi» c'è «Incarico firmato»", async () => {
     const coda = await laCoda(prova.db, sara);
-    expect(coda.attivazioni.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca la firma di Paolo Gentile");
+    expect(coda.attivazioni.elenco.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca la firma di Paolo Gentile");
     expect(coda.registrati.find((r) => r.cosa === "Incarico firmato")?.dove).toBe("Via del Pratello 12, int. 2, Bologna");
   });
 
@@ -294,7 +294,7 @@ describe("«Firmato» e i dati bloccati dalla prima firma (scelte C e D)", () =>
     expect(await conta("fatto", `tipo = 'incarico-firmato' and persona_id = '${ID_PAOLO}'`)).toBe(1);
     // Con l'ultima firma, e l'adesione di Marta già firmata, la casa si attiva una volta sola (sessione 3b).
     expect(esiti.filter((e) => e.esito === "firmato")).toEqual([{ esito: "firmato", nuove: 1, attivata: true }]);
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO)).toBeUndefined();
+    expect((await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === ID_PRATELLO)).toBeUndefined();
     expect(await conta("casa", `id = '${ID_PRATELLO}' and attiva_dal = '${OGGI}'`)).toBe(1);
     expect(await conta("fatto", `tipo = 'casa-attivata' and casa_id = '${ID_PRATELLO}'`)).toBe(1);
   });

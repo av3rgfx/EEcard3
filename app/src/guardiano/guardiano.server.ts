@@ -142,10 +142,11 @@ function tessereDiOggi(lette: TesseraLetta[], oggi: string) {
 
 // «uso: false» per le richieste che la pagina fa da sola (il rinnovo delle opzioni della passkey): non fanno ripartire
 // l'ora senza uso dello spazio di lavoro.
-// «operatore»: quello che mostra il telaio dello spazio di lavoro in ogni pagina (src/lavoro/telaio.tsx).
+// «operatore»: quello che mostra il telaio dello spazio di lavoro in ogni pagina (src/lavoro/telaio.tsx). «conta: false»
+// solo per la pagina «Coda», che mette lei il numero delle voci: le ha già contate.
 export type NelTelaioDiLavoro = { nome: string; cognome: string; inCoda: number };
-export async function lavoro(richiesta: Request, { uso = true } = {}): Promise<{ chi: ChiLavoro; accesso: Accesso; operatore: NelTelaioDiLavoro }> {
-  const dentro = await richiediLavoro(accesso(), richiesta, { uso });
+export async function lavoro(richiesta: Request, opzioni: { uso?: boolean; conta?: boolean } = {}): Promise<{ chi: ChiLavoro; accesso: Accesso; operatore: NelTelaioDiLavoro }> {
+  const dentro = await richiediLavoro(accesso(), richiesta, opzioni);
   const { accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey, inCoda } = dentro;
   return {
     chi: { tipo: "lavoro", accountId, accountDiLavoroId, agenziaId, nome, cognome, passkey },

@@ -1,0 +1,243 @@
+import * as fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import {
+  campiDalModulo,
+  chiHaRitirato,
+  cosaImpedisce,
+  giaConsegnato,
+  ilRiepilogo,
+  inParole,
+  type CampiDellaConsegna,
+  type DaConsegnare,
+  type Impedimento,
+} from "../src/lavoro/consegna";
+
+// La consegna in contanti (pezzo 6, sessione 6b; ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md, scelte B,
+// C, J, K e L): il conto per mese con le correzioni, che cosa impedisce di registrarla e le parole per dirlo. Niente
+// database: le stesse funzioni nella pagina e sul server. Solo dati inventati: la storia 2, Via del Pratello 12.
+
+const OGGI = "2027-02-05";
+const FEBBRAIO = { id: "febbraio", mese: "2027-02-01", canone: 88_000, oneri: 6_000, incassato: 94_000, prima: { incassato: 0, preso: 0 } };
+const MARZO = { ...FEBBRAIO, id: "marzo", mese: "2027-03-01" };
+const PRATELLO: DaConsegnare = {
+  via: "Via del Pratello",
+  civico: "12",
+  interno: "2",
+  comune: "Bologna",
+  chi: "Marta Ferri",
+  personaId: "marta",
+  societaId: null,
+  rappresentante: null,
+  siConsegna: true,
+  preferenza: "agenzia",
+  trattenuto: true,
+  regola: { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" },
+  contantiOggi: 0,
+  incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 94_000 }] }],
+  mesi: [FEBBRAIO],
+  ultima: null,
+};
+const campi = (altro: Partial<CampiDellaConsegna> = {}): CampiDellaConsegna => ({
+  incassi: ["i1"],
+  visto: "",
+  fattura: "12/2027",
+  correzioni: {},
+  altraPersona: false,
+  nome: "",
+  delegaDel: "",
+  controllata: false,
+  ...altro,
+});
+const DAVIDE = { altraPersona: true, nome: "Davide Serra", delegaDel: "2027-02-04", controllata: true };
+const perche = (altro: Partial<CampiDellaConsegna> = {}, ora: Partial<DaConsegnare> = {}) => cosaImpedisce({ ...PRATELLO, ...ora }, campi(altro), OGGI);
+const dice = (i: Impedimento | null) => (i ? inParole(i, PRATELLO.chi) : null);
+
+describe("il conto per mese", () => {
+  test("incassato, compenso e netto (storia 2, passo 1)", () => {
+    expect(ilRiepilogo(PRATELLO, campi())).toEqual({
+      righe: [{ id: "febbraio", mese: "2027-02-01", incassato: 94_000, calcolato: 4_700, compenso: 4_700, motivo: null, errore: null }],
+      incassato: 94_000,
+      compenso: 4_700,
+      netto: 89_300,
+      visto: "94000/89300",
+    });
+  });
+
+  test("più incassi: un mese per riga, anche se un incasso ne paga due", () => {
+    const due = {
+      ...PRATELLO,
+      mesi: [FEBBRAIO, MARZO],
+      incassi: [
+        { id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 50_000 }] },
+        { id: "i2", giorno: "2027-02-05", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 44_000 }, { meseId: "marzo", importo: 94_000 }] },
+      ],
+    };
+    expect(ilRiepilogo(due, campi({ incassi: ["i1", "i2"] })).righe.map((r) => [r.mese, r.incassato, r.compenso])).toEqual([
+      ["2027-02-01", 94_000, 4_700],
+      ["2027-03-01", 94_000, 4_700],
+    ]);
+    expect(ilRiepilogo(due, campi({ incassi: ["i1"] }))).toMatchObject({ incassato: 50_000, compenso: 2_500, netto: 47_500 });
+  });
+
+  test("con un acconto già consegnato si trattiene solo il resto", () => {
+    const resto = { mesi: [{ ...FEBBRAIO, prima: { incassato: 50_000, preso: 2_500 } }], incassi: [{ id: "i1", giorno: "2027-02-05", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 44_000 }] }] };
+    expect(ilRiepilogo({ ...PRATELLO, ...resto }, campi())).toMatchObject({ incassato: 44_000, compenso: 2_200, netto: 41_800 });
+  });
+
+  test("il compenso non trattenuto: niente compenso, e il numero della fattura non serve (scelta L)", () => {
+    const nonTrattenuto = { trattenuto: false, regola: { come: null, valore: null, iva: null } };
+    expect(ilRiepilogo({ ...PRATELLO, ...nonTrattenuto }, campi())).toMatchObject({ compenso: 0, netto: 94_000 });
+    expect(perche({ fattura: "" }, nonTrattenuto)).toBeNull();
+  });
+
+  test("senza la regola il compenso non si sa (scelta K)", () => {
+    const senza = { regola: { come: null, valore: null, iva: null } };
+    expect(ilRiepilogo({ ...PRATELLO, ...senza }, campi())).toMatchObject({ incassato: 94_000, compenso: null, netto: null });
+    expect(perche({}, senza)).toEqual({ perche: "regola" });
+    expect(dice({ perche: "regola" })).toBe("Manca la regola del compenso: senza, non si sa quanto consegnare.");
+  });
+
+  test("incassato, compenso e netto tornano sempre al centesimo, anche corretti", async () => {
+    await fc.assert(
+      fc.property(fc.integer({ min: 1, max: 3_000_000 }), fc.integer({ min: 0, max: 3_000_000 }), fc.integer({ min: 1, max: 10_000 }), (arrivato, scritto, valore) => {
+        const ora: DaConsegnare = {
+          ...PRATELLO,
+          regola: { come: "percentuale-canone-e-spese", valore, iva: "da-aggiungere" },
+          mesi: [{ ...FEBBRAIO, canone: arrivato, oneri: 0 }],
+          incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: arrivato }] }],
+        };
+        const conto = ilRiepilogo(ora, campi({ correzioni: { febbraio: { compenso: (scritto / 100).toFixed(2).replace(".", ","), motivo: "sconto" } } }));
+        if (scritto > arrivato) expect(conto).toMatchObject({ netto: null, righe: [{ errore: "troppo" }] });
+        else expect(conto).toMatchObject({ compenso: scritto, netto: arrivato - scritto });
+      }),
+      { numRuns: 1_000 },
+    );
+  });
+});
+
+describe("il compenso corretto per quel mese (storia 2, passo 3)", () => {
+  const corretto = (compenso: string, motivo = "sconto di febbraio") => ({ correzioni: { febbraio: { compenso, motivo } } });
+  test("45,00 € con il motivo: a chi ritira vanno 895,00 €, e resta scritto quanto era", () => {
+    expect(ilRiepilogo(PRATELLO, campi(corretto("45")))).toMatchObject({
+      righe: [{ calcolato: 4_700, compenso: 4_500, motivo: "sconto di febbraio", errore: null }],
+      netto: 89_500,
+    });
+    expect(perche(corretto("45"))).toBeNull();
+  });
+  test("senza motivo non si registra; con la stessa cifra il motivo non serve", () => {
+    expect(perche(corretto("45", "  "))).toEqual({ perche: "motivo", meseId: "febbraio", mese: "2027-02-01" });
+    expect(dice(perche(corretto("45", "")))).toBe("Scrivi perché il compenso di febbraio cambia.");
+    expect(perche(corretto("47,00", ""))).toBeNull();
+    expect(ilRiepilogo(PRATELLO, campi(corretto("47,00", "per sbaglio"))).righe[0]?.motivo).toBeNull();
+  });
+  test("mai più di quanto è arrivato, e una cifra che si legge", () => {
+    expect(dice(perche(corretto("940,01")))).toBe("Il compenso di febbraio non può superare quanto è arrivato, 940,00 €.");
+    for (const scritto of ["", "quaranta", "-45"]) expect(dice(perche(corretto(scritto))), scritto).toBe("Scrivi il compenso di febbraio, per esempio 47,00.");
+  });
+  test("a zero il compenso si toglie e la fattura non serve; tutto per il compenso, non resta niente da consegnare", () => {
+    expect(perche({ ...corretto("0"), fattura: "" })).toBeNull();
+    expect(dice(perche(corretto("940")))).toBe("Il compenso prende tutta la somma: non resta niente da consegnare. Si consegna con il prossimo incasso.");
+  });
+  test("vale solo per quel mese", () => {
+    const due = { mesi: [FEBBRAIO, MARZO], incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: 94_000 }, { meseId: "marzo", importo: 94_000 }] }] };
+    expect(ilRiepilogo({ ...PRATELLO, ...due }, campi(corretto("45"))).righe.map((r) => r.compenso)).toEqual([4_500, 4_700]);
+  });
+});
+
+describe("che cosa impedisce di registrare, nell'ordine della pagina", () => {
+  test("la fattura, obbligatoria se il compenso si trattiene (scelta L)", () => {
+    expect(dice(perche({ fattura: " " }))).toBe("Scrivi il numero della fattura del compenso.");
+    expect(dice(perche({ fattura: "boh" }))).toBe("Il numero della fattura ha almeno una cifra, per esempio 12/2027.");
+    expect(perche({ fattura: "FPR 12/27" })).toBeNull();
+  });
+  test("niente spuntato, o l'incarico che non basta", () => {
+    expect(dice(perche({ incassi: [] }))).toBe("Spunta che cosa consegni.");
+    expect(perche({}, { siConsegna: false })).toEqual({ perche: "incarico" });
+  });
+  test("i contanti: 4.999,99 € passano, 5.000,00 € no, contando ciò che ha già ritirato oggi (scelta C)", () => {
+    const grande = (netto: number, contantiOggi = 0) => ({
+      trattenuto: false,
+      contantiOggi,
+      mesi: [{ ...FEBBRAIO, canone: netto, oneri: 0 }],
+      incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: netto }] }],
+    });
+    expect(perche({}, grande(499_999))).toBeNull();
+    expect(dice(perche({}, grande(500_000)))).toBe("In contanti si arriva al massimo a 4.999,99 € al giorno per persona. Per questa somma serve un bonifico.");
+    expect(dice(perche({}, grande(200_000, 300_000)))).toBe(
+      "In contanti si arriva al massimo a 4.999,99 € al giorno per persona, e oggi Marta Ferri ha già ricevuto 3.000,00 €. Per questa somma serve un bonifico.",
+    );
+    // Il conto è sul netto: con il compenso trattenuto 5.200 € incassati ne consegnano 4.940.
+    expect(perche({}, { ...grande(520_000), trattenuto: true })).toBeNull();
+  });
+  test("chi ritira con la delega: nome e cognome, data, spunta (storia 2, passo 2)", () => {
+    expect(perche(DAVIDE)).toBeNull();
+    expect(dice(perche({ ...DAVIDE, nome: "Davide" }))).toBe("Scrivi nome e cognome di chi ritira.");
+    expect(dice(perche({ ...DAVIDE, delegaDel: "" }))).toBe("Scrivi la data della delega.");
+    expect(dice(perche({ ...DAVIDE, delegaDel: "2027-02-06" }))).toBe("La delega ha una data che deve ancora venire: ricontrollala sul foglio.");
+    expect(dice(perche({ ...DAVIDE, controllata: false }))).toBe("Spunta che hai controllato la delega e il documento d'identità.");
+    // Senza «Ritira un'altra persona» i suoi campi non contano.
+    expect(perche({ ...DAVIDE, altraPersona: false, nome: "" })).toBeNull();
+  });
+  test("una società: la rappresenta qualcuno oggi, e la delega è sua", () => {
+    const glicini = { chi: "Glicini Immobiliare S.r.l.", personaId: null, societaId: "glicini", rappresentante: null };
+    const andrea = { id: "rappresentante", chi: "Andrea Conti", personaId: "andrea", dal: "2027-01-15" };
+    expect(inParole(perche({}, glicini) ?? { perche: "regola" }, glicini.chi)).toBe("Glicini Immobiliare S.r.l. non ha un rappresentante oggi: senza, nessuno può ritirare.");
+    expect(perche(DAVIDE, glicini)).toEqual({ perche: "rappresentante" });
+    expect(perche({}, { ...glicini, rappresentante: andrea })).toBeNull();
+    expect(inParole(perche({ ...DAVIDE, delegaDel: "2027-01-14" }, { ...glicini, rappresentante: andrea }) ?? { perche: "regola" }, glicini.chi)).toBe(
+      "La delega è di prima del 15 gennaio 2027, quando Andrea Conti ha cominciato a rappresentare Glicini Immobiliare S.r.l.: ne serve una nuova.",
+    );
+  });
+  test("una delega già usata (la dice il server)", () => {
+    expect(inParole({ perche: "delega-usata", giorno: "2027-02-05" }, "Marta Ferri")).toBe("Questa delega è già servita il 5 febbraio 2027. Vale per un ritiro solo: ne serve una nuova.");
+  });
+});
+
+describe("il modulo e chi arriva secondo", () => {
+  test("dal modulo: la correzione conta solo se è aperta, e il testo troppo lungo si taglia", () => {
+    const modulo = new FormData();
+    for (const [nome, valore] of [
+      ["incassi", "i1"],
+      ["incassi", "i2"],
+      ["visto", "94000/89500"],
+      ["fattura", "12/2027"],
+      ["correggi", "febbraio"],
+      ["compenso-febbraio", "45"],
+      ["motivo-febbraio", "sconto di febbraio"],
+      ["compenso-marzo", "1"],
+      ["altra-persona", "si"],
+      ["nome", "D".repeat(5_000)],
+      ["delega-del", "2027-02-04"],
+      ["controllata", "si"],
+    ] as const)
+      modulo.append(nome, valore);
+    const letto = campiDalModulo(modulo);
+    expect(letto).toMatchObject({
+      incassi: ["i1", "i2"],
+      visto: "94000/89500",
+      fattura: "12/2027",
+      correzioni: { febbraio: { compenso: "45", motivo: "sconto di febbraio" } },
+      altraPersona: true,
+      delegaDel: "2027-02-04",
+      controllata: true,
+    });
+    expect(Object.keys(letto.correzioni)).toEqual(["febbraio"]);
+    expect(letto.nome.length).toBeLessThan(200);
+  });
+  test("chi arriva secondo legge chi, a che ora, quanto e a chi (storia 2, passo 5)", () => {
+    const gia = { da: "Sara Bianchi", il: "2027-02-05T10:12:00Z", importo: 89_500, ritira: "Davide Serra" };
+    expect(giaConsegnato(gia, OGGI)).toBe("Già consegnato: 895,00 € a Davide Serra. L'ha registrato Sara Bianchi alle 11:12.");
+    expect(giaConsegnato(gia, "2027-02-08")).toBe("Già consegnato: 895,00 € a Davide Serra. L'ha registrato Sara Bianchi il 5 febbraio alle 11:12.");
+  });
+});
+
+describe("la consegna registrata", () => {
+  const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null };
+  test("chi ha ritirato, e per chi", () => {
+    expect(chiHaRitirato(marta)).toBe("Ritirata da Marta Ferri.");
+    expect(chiHaRitirato({ ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" })).toBe("Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");
+    const glicini = { chi: "Glicini Immobiliare S.r.l.", ritira: "Andrea Conti", delegaDel: null, rappresentante: "Andrea Conti" };
+    expect(chiHaRitirato(glicini)).toBe("Ritirata da Andrea Conti, per Glicini Immobiliare S.r.l.");
+    expect(chiHaRitirato({ ...glicini, ritira: "Davide Serra", delegaDel: "2027-02-08" })).toBe("Ritirata da Davide Serra, per Glicini Immobiliare S.r.l., per delega di Andrea Conti dell'8 febbraio 2027.");
+  });
+});

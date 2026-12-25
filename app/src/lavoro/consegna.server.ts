@@ -1,0 +1,229 @@
+import { sql, type SQL } from "drizzle-orm";
+import type { Operatore } from "../accesso/banco.server.ts";
+import type { Database } from "../db.server.ts";
+import { oggiARoma } from "../guardiano/guardiano.server.ts";
+import { bloccaLaCasa } from "./attivazione.server.ts";
+import { UUID, type Esecutore } from "./case.server.ts";
+import type { Indirizzo } from "./chi-e-dove.ts";
+import { cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento } from "./consegna.ts";
+import { leggiData } from "./importi.ts";
+import { parteDellAgenzia } from "./persone.server.ts";
+import { mentreSiRegistra, unaVoltaSola } from "./una-volta-sola.server.ts";
+
+// «Registra la consegna» in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 6b»;
+// scelte A–C, H, K e L e proposte 6 e 9 del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md). La
+// consegna, il suo conto per mese e gli incassi che ne fanno parte nascono nella stessa transazione, con la casa bloccata e
+// poi chi riceve. Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa
+// risposta.
+
+// L'incarico in vigore di una casa, con chi riceve al posto di «persona_id» e «societa_id» (parteDellAgenzia).
+const incaricoInVigore = (casa: SQL) => sql`(
+  select i.*, i.indicata_persona_id as persona_id, i.indicata_societa_id as societa_id from incarico i where i.casa_id = ${casa} order by i.versione desc limit 1)`;
+const REGOLA = sql`json_build_object('come', x.compenso_come, 'valore', x.compenso_valore, 'iva', x.compenso_iva)`;
+
+// I mesi degli incassi di una casa non ancora consegnati, con le cifre che servono al conto. Del compenso già preso conta la
+// cifra più alta fra calcolata e trattenuta: uno sconto resta uno sconto, e ciò che si è preso in più non si riprende.
+const mesiInJson = (casa: SQL) => sql`(
+  select coalesce(json_agg(json_build_object('id', k.id, 'mese', k.mese, 'canone', v.canone, 'oneri', v.oneri, 'incassato', q.incassato,
+    'prima', json_build_object('incassato', coalesce(gia.incassato, 0), 'preso', coalesce(gia.preso, 0))) order by k.mese), '[]')
+  from (
+      select p.canone_del_mese_id as id, sum(p.importo)::integer as incassato
+      from locazione l join incasso y on y.locazione_id = l.id and y.agenzia_id = l.agenzia_id and y.consegna_id is null join parte_dell_incasso p on p.incasso_id = y.id
+      where l.casa_id = ${casa} group by p.canone_del_mese_id) q
+    join canone_del_mese k on k.id = q.id
+    cross join lateral (select canone, oneri from versioni_del_mese(k.id) order by posto desc limit 1) v
+    cross join lateral (
+      select sum(g.incassato)::integer as incassato, sum(greatest(g.calcolato, g.compenso))::integer as preso
+      from parte_della_consegna g where g.canone_del_mese_id = k.id) gia)`;
+
+const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
+  select c.via, c.civico, c.interno, c.comune, parte.chi, x.persona_id as "personaId", x.societa_id as "societaId",
+    (select json_build_object('id', r.id, 'chi', p.nome || ' ' || p.cognome, 'personaId', p.id, 'dal', r.dal)
+      from rappresentante r join persona p on p.id = r.persona_id
+      where r.societa_id = x.societa_id and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)) as rappresentante,
+    coalesce(c.attiva_dal <= ${oggi}::date and x.dove_paga <> 'bonifico-proprietario' and incarico_firmato_da_tutti(c.id, ${oggi}::date)
+      and exists (select from proprieta q where q.casa_id = c.id and (q.persona_id = x.persona_id or q.societa_id = x.societa_id)
+        and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)), false) as "siConsegna",
+    c.consegna_preferita as preferenza, coalesce(x.compenso_trattenuto, false) as trattenuto, ${REGOLA} as regola,
+    contanti_consegnati(x.persona_id, x.societa_id, ${oggi}::date) as "contantiOggi",
+    (select coalesce(json_agg(json_build_object('id', y.id, 'giorno', y.giorno, 'chi', coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale),
+        'parti', (select json_agg(json_build_object('meseId', w.canone_del_mese_id, 'importo', w.importo)) from parte_dell_incasso w where w.incasso_id = y.id))
+        order by y.giorno, y.registrato_il), '[]')
+      from locazione l join incasso y on y.locazione_id = l.id and y.consegna_id is null
+        left join persona p on p.id = y.persona_id left join societa s on s.id = y.societa_id
+      where l.casa_id = c.id) as incassi,
+    ${mesiInJson(sql`c.id`)} as mesi,
+    (select json_build_object('modulo', u.id, 'giorno', u.giorno, 'importo', u.importo, 'ritira', ${CHI_RITIRA})
+      from consegna u where u.casa_id = c.id order by u.registrata_il desc limit 1) as ultima
+  from casa c join lateral ${incaricoInVigore(sql`c.id`)} x on true cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
+  where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`;
+
+// Chi ha preso i soldi di una consegna «u»: chi ha la delega, la persona indicata o chi rappresentava la società quel giorno.
+export const CHI_RITIRA = sql.raw(`coalesce(u.delegato, (select p.nome || ' ' || p.cognome from persona p
+  where p.id = coalesce(u.persona_id, (select r.persona_id from rappresentante r where r.id = u.rappresentante_id))))`);
+
+// Le case con qualcosa da consegnare, per la coda, «Al banco» e la scheda della casa (inElenco in consegna.ts le conta).
+// «scelte»: una lettura con «casa_id» e «dal», il giorno dell'incasso più vecchio.
+const elencoInJson = (scelte: SQL, agenziaId: string) => sql`(
+  select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
+    'chi', parte.chi, 'societa', parte.ragione_sociale, 'dal', scelta.dal, 'trattenuto', coalesce(x.compenso_trattenuto, false), 'regola', ${REGOLA},
+    'mesi', ${mesiInJson(sql`c.id`)}) order by scelta.dal, c.id), '[]')
+  from (${scelte}) scelta cross join lateral (select * from casa where id = scelta.casa_id and agenzia_id = ${agenziaId} limit 1) c
+    join lateral ${incaricoInVigore(sql`c.id`)} x on true left join lateral ${parteDellAgenzia("x", agenziaId)} parte on true)`;
+
+// «Consegne da fare» della coda (scelta H): tutte le case, che contano anche nel numero accanto a «Coda», e le prime.
+// La casa si cerca una locazione per volta, con il suo indice: con un «join» PostgreSQL leggerebbe tutte le locazioni.
+export const tutteDaConsegnare = (agenziaId: string | SQL) => sql`
+  select (select l.casa_id from locazione l where l.id = y.locazione_id) as casa_id, min(y.giorno) as dal
+  from incasso y where y.agenzia_id = ${agenziaId} and y.consegna_id is null group by 1`;
+export const primeDaConsegnareInJson = (tutte: SQL, quante: number, agenziaId: string) =>
+  elencoInJson(sql`select casa_id, dal from ${tutte} order by dal, casa_id limit ${quante}`, agenziaId);
+
+// Nella scheda della casa.
+export const daConsegnareDellaCasaInJson = (casa: SQL, agenziaId: string) =>
+  elencoInJson(sql`select l.casa_id, min(y.giorno) as dal from locazione l join incasso y on y.locazione_id = l.id and y.consegna_id is null where l.casa_id = ${casa} group by l.casa_id`, agenziaId);
+
+// In cima ad «Al banco» di chi riceve: le case che l'incarico in vigore indica a suo nome, o a nome della società che
+// rappresenta oggi. Due letture, ognuna con il suo indice.
+export const daConsegnareAllaPersonaInJson = (persona: SQL, agenziaId: string, oggi: string) =>
+  elencoInJson(
+    sql`select l.casa_id, min(y.giorno) as dal
+      from (
+        select i.casa_id, i.versione from incarico i where i.indicata_persona_id = ${persona}
+        union all
+        select i.casa_id, i.versione from rappresentante r join incarico i on i.indicata_societa_id = r.societa_id
+        where r.persona_id = ${persona} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)) i
+        join locazione l on l.casa_id = i.casa_id join incasso y on y.locazione_id = l.id and y.consegna_id is null
+      where not exists (select from incarico n where n.casa_id = i.casa_id and n.versione > i.versione)
+      group by l.casa_id`,
+    agenziaId,
+  );
+
+export type ConsegnaRegistrata = Indirizzo & {
+  // A chi è andata (la persona o la società indicata) e chi l'ha presa.
+  chi: string;
+  ritira: string;
+  delegaDel: string | null;
+  // Per una società, chi la rappresentava quel giorno: è chi ha dato la delega.
+  rappresentante: string | null;
+  importo: number;
+  giorno: string;
+  il: string;
+  da: string;
+  fattura: string | null;
+  parti: { mese: string; incassato: number; calcolato: number; compenso: number; motivo: string | null }[];
+};
+
+export type DiCasa = { casaId: string; modulo: string };
+const valido = (di: DiCasa) => UUID.test(di.casaId) && UUID.test(di.modulo);
+
+// La pagina: che cosa c'è da consegnare, o la consegna già registrata con questo modulo. Una richiesta sola; null se la casa
+// non è dell'agenzia o non ha ancora un incarico.
+export async function paginaDellaConsegna(
+  db: Database,
+  operatore: Operatore,
+  di: DiCasa,
+  oggi = oggiARoma(),
+): Promise<{ registrata: ConsegnaRegistrata } | { registrata: null; daConsegnare: DaConsegnare } | null> {
+  if (!valido(di)) return null;
+  const [riga] = (
+    await db.execute<{ registrata: ConsegnaRegistrata | null; daConsegnare: DaConsegnare | null }>(sql`
+      select (
+        select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
+          'chi', coalesce((select s.ragione_sociale from societa s where s.id = u.societa_id), (select p.nome || ' ' || p.cognome from persona p where p.id = u.persona_id)),
+          'ritira', ${CHI_RITIRA}, 'delegaDel', u.delega_del,
+          'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome, 'fattura', u.fattura,
+          'parti', (select json_agg(json_build_object('mese', k.mese, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo) order by k.mese)
+            from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id))
+        from consegna u join casa c on c.id = u.casa_id join account_di_lavoro d on d.id = u.da_lavoro_id
+        where u.id = ${di.modulo} and u.casa_id = ${di.casaId} and u.agenzia_id = ${operatore.agenziaId}) as registrata,
+      (select to_json(s) from (${situazione(operatore, di.casaId, oggi)}) s) as "daConsegnare"`)
+  ).rows;
+  if (riga?.registrata) return { registrata: riga.registrata };
+  return riga?.daConsegnare ? { registrata: null, daConsegnare: riga.daConsegnare } : null;
+}
+
+export type EsitoConsegna =
+  // Anche lo stesso modulo inviato di nuovo.
+  | { esito: "registrato" }
+  // Un altro modulo ha già consegnato almeno uno degli incassi scelti.
+  | { esito: "gia-consegnato"; consegne: GiaConsegnato[] }
+  // Il conto non è più quello che la pagina diceva. Si rilegge, e non si registra.
+  | { esito: "cambiato" }
+  | { esito: "impedito"; impedimento: Impedimento }
+  | { esito: "non-trovata" };
+
+export async function registraLaConsegna(db: Database, operatore: Operatore, di: DiCasa, campi: CampiDellaConsegna, adesso = new Date()): Promise<EsitoConsegna> {
+  if (!valido(di)) return { esito: "non-trovata" };
+  return mentreSiRegistra(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
+}
+
+function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi: CampiDellaConsegna, adesso: Date) {
+  const oggi = oggiARoma(adesso);
+  return unaVoltaSola<EsitoConsegna>(db, {
+    blocca: async (tx) => (await bloccaLaCasa(tx, operatore, di.casaId, oggi)) !== null,
+    giaArrivato: async (esecutore) =>
+      (await esecutore.execute(sql`select 1 from consegna where id = ${di.modulo} and casa_id = ${di.casaId} and agenzia_id = ${operatore.agenziaId}`)).rows.length > 0,
+    async registra(tx) {
+      // Chi riceve si blocca dopo la casa e prima di contare i suoi contanti e le sue deleghe: da due computer, per due sue
+      // case, il secondo aspetta e conta anche i primi. La casa è bloccata, quindi il suo incarico non cambia più.
+      await tx.execute(sql`with x as materialized ${incaricoInVigore(sql`${di.casaId}`)}, una as (select 1 from persona where id = (select persona_id from x) for no key update)
+        select 1 from societa where id = (select societa_id from x) and not exists (select from una) for no key update`);
+      const [ora] = (await tx.execute<DaConsegnare>(situazione(operatore, di.casaId, oggi))).rows;
+      if (!ora) return { esito: "non-trovata" };
+
+      const spariti = campi.incassi.filter((id) => !ora.incassi.some((i) => i.id === id));
+      if (spariti.length > 0) {
+        const consegne = await chiLiHaConsegnati(tx, di.casaId, spariti);
+        return consegne.length > 0 ? { esito: "gia-consegnato", consegne } : { esito: "cambiato" };
+      }
+      const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await delegaGiaUsata(tx, di.casaId, ora, campi, oggi));
+      if (impedimento) return { esito: "impedito", impedimento };
+      const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
+      if (visto !== campi.visto) return { esito: "cambiato" };
+
+      const delega = campi.altraPersona ? delegaDi(campi) : null;
+      await tx.execute(sql`
+        insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo, mezzo, fattura, delegato, delega_del, da_lavoro_id, registrata_il)
+        select ${di.modulo}, ${di.casaId}, ${operatore.agenziaId}, x.id, x.persona_id, x.societa_id, ${ora.rappresentante?.id ?? null}, ${oggi}::date, ${netto}, 'contanti',
+          ${compenso ? pulito(campi.fattura) : null}, ${delega?.nome ?? null}, ${delega?.del ?? null}::date, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz
+        from ${incaricoInVigore(sql`${di.casaId}`)} x`);
+      await tx.execute(sql`
+        with parti as (
+          insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso, motivo)
+          select ${di.modulo}, r.id, r.incassato, r.calcolato, r.compenso, r.motivo
+          from json_to_recordset(${JSON.stringify(righe)}::json) as r(id uuid, incassato integer, calcolato integer, compenso integer, motivo text)),
+        consegnati as (update incasso set consegna_id = ${di.modulo} where id = any(${sql.param(campi.incassi)}::uuid[]))
+        insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, consegna_id)
+        values ('consegna', 'consegna-registrata', 'banco', ${operatore.accountDiLavoroId}, ${di.casaId}, ${di.modulo})`);
+      return { esito: "registrato" };
+    },
+  });
+}
+
+const delegaDi = ({ nome, delegaDel }: CampiDellaConsegna) => {
+  const letta = leggiData(delegaDel);
+  return { nome: pulito(nome), del: "giorno" in letta ? letta.giorno : null };
+};
+
+// Una delega vale per un ritiro solo (delega_gia_usata, migrazione 0028).
+async function delegaGiaUsata(tx: Esecutore, casaId: string, ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string): Promise<Impedimento | null> {
+  if (!campi.altraPersona) return null;
+  const { nome, del } = delegaDi(campi);
+  const [usata] = (
+    await tx.execute<{ giorno: string | null }>(
+      sql`select delega_gia_usata(${ora.personaId}, ${ora.societaId}, ${nome}, ${del}::date, ${casaId}, ${oggi}::date)::text as giorno`,
+    )
+  ).rows;
+  return usata?.giorno ? { perche: "delega-usata", giorno: usata.giorno } : null;
+}
+
+// Le consegne in cui sono già finiti questi incassi, dalla più recente. Chi le ha registrate, quando, quanto e a chi.
+async function chiLiHaConsegnati(tx: Esecutore, casaId: string, incassi: string[]): Promise<GiaConsegnato[]> {
+  const { rows } = await tx.execute<GiaConsegnato>(sql`
+    select u.id as modulo, d.nome || ' ' || d.cognome as da, to_json(u.registrata_il) as il, u.importo, ${CHI_RITIRA} as ritira
+    from consegna u join account_di_lavoro d on d.id = u.da_lavoro_id
+    where u.casa_id = ${casaId} and u.id in (select y.consegna_id from incasso y where y.id = any(${sql.param(incassi.filter((id) => UUID.test(id)))}::uuid[]))
+    order by u.registrata_il desc`);
+  return rows.map((r) => ({ ...r, il: new Date(r.il).toISOString() }));
+}

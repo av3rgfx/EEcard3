@@ -35,6 +35,7 @@ import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts"
 import {
   DaChiudere,
   DaChiudereDaInquilino,
+  RegistraLaConsegna,
   RegistraLIncasso,
   type CampiDellaFirma,
   type CasaAlBanco,
@@ -282,6 +283,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     } satisfies PersonaAlBanco,
     perLInquilino,
     perIncassare: scheda.perIncassare,
+    perConsegnare: scheda.perConsegnare,
     // La casa solo se serve a distinguerli: con una sola è già scritta in cima.
     ultimiPagamenti: scheda.ultimiPagamenti.map((p, _n, tutti): IncassoInElenco => ({
       id: p.modulo,
@@ -610,8 +612,9 @@ export default function Persona() {
   const qui = `/lavoro/persone/${pagina.id}`;
   const nomeIntero = `${pagina.nome} ${pagina.cognome}`;
   const { stato } = pagina;
-  // Un solo pulsante arancione: il primo mese da incassare, se c'è.
+  // Un solo pulsante arancione: il primo mese da incassare, se c'è; se no la prima consegna.
   const daIncassare = pagina.perIncassare.find((c) => c.mese);
+  const daConsegnare = daIncassare ? undefined : pagina.perConsegnare[0];
 
   // Il foglio si chiude con «Annulla» o con Esc: la pagina torna senza, e il fuoco torna sul collegamento che l'ha
   // aperto (chi usa la tastiera riparte da lì, non dall'inizio della pagina). Il cambio aperto da «Riaprire» riporta
@@ -678,6 +681,14 @@ export default function Persona() {
       {pagina.perIncassare.map((c) => (
         <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} oggi={pagina.oggi} principale={c === daIncassare} />
       ))}
+      {pagina.perConsegnare.map((c) => (
+        <RegistraLaConsegna
+          key={`consegna-${c.casaId}`}
+          casa={c}
+          titolo={`${indirizzoBreve(c)}${c.societa ? ` · per ${c.societa}` : ""}`}
+          principale={c === daConsegnare}
+        />
+      ))}
       {pagina.daChiudere.map((c) => (
         <DaChiudere
           key={`${c.casaId}-${c.perLaSocieta?.societaId ?? ""}`}
@@ -696,7 +707,7 @@ export default function Persona() {
           oggi={pagina.oggi}
           risposta={risposta?.incarico ?? null}
           occupato={occupato}
-          principale={!daIncassare}
+          principale={!daIncassare && !daConsegnare}
         />
       ))}
 

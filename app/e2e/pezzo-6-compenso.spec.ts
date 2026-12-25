@@ -76,7 +76,7 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     const dallIncarico = page.getByRole("group", { name: "Dall'incarico" });
     // Accanto alla riga che completa, con ciò che comporta finché manca.
     await expect(dallIncarico).toContainText(/Compenso di ƎE\s*trattenuto dal canone\s*Come si calcola il compenso\s*da inserire/i);
-    await expect(dallIncarico).toContainText("Senza la regola del compenso, chi possiede non legge quanto riceverà.");
+    await expect(dallIncarico).toContainText("Senza la regola del compenso, chi possiede non legge quanto riceverà e la consegna non si registra.");
     await guarda(page, "p6-a-scheda");
     await page.setViewportSize(COMPUTER);
     const apri = page.getByRole("link", { name: "Aggiungi la regola del compenso" });

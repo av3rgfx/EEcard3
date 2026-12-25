@@ -737,7 +737,36 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id, il)
       select 'canone', 'incasso-registrato', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
     await tx.execute(sql.raw(FILE_FINTI));
-    for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
+    // Sessione 6b: ogni incasso è stato consegnato il giorno dopo alla persona o alla società indicata nell'incarico, con un
+    // compenso del 5% dove si trattiene; uno su quaranta è corretto a mano, uno su trenta l'ha ritirato un'altra persona con
+    // la delega. Restano da consegnare quelli degli ultimi giorni: la coda di un'agenzia che consegna ogni settimana.
+    const DELLE_CONSEGNE = ["consegna", "parte_della_consegna"];
+    for (const tabella of DELLE_CONSEGNE) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
+    await tx.execute(sql`
+      with da_consegnare as (
+        select y.id as incasso_id, gen_random_uuid() as consegna_id, l.casa_id, y.agenzia_id, i.id as incarico_id, i.indicata_persona_id as persona_id,
+          i.indicata_societa_id as societa_id, r.id as rappresentante_id, y.giorno + 1 as giorno, y.importo, p.canone_del_mese_id, y.da_lavoro_id,
+          abs(hashtext(y.id::text)) as caso, case when i.compenso_trattenuto then y.importo / 20 else 0 end as calcolato
+        from incasso y join parte_dell_incasso p on p.incasso_id = y.id join locazione l on l.id = y.locazione_id
+          join lateral (select * from incarico i where i.casa_id = l.casa_id order by i.versione desc limit 1) i on true
+          left join lateral (select r.id from rappresentante r where r.societa_id = i.indicata_societa_id order by r.dal desc limit 1) r on true
+        where y.giorno < ${OGGI}::date - 7 and (i.indicata_societa_id is null or r.id is not null)
+      ), contate as (
+        select *, calcolato - case when caso % 40 = 1 and calcolato > 200 then 200 else 0 end as compenso from da_consegnare
+      ), consegne as (
+        insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo, mezzo, fattura, delegato, delega_del, da_lavoro_id, registrata_il)
+        select consegna_id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo - compenso, 'contanti',
+          case when compenso > 0 then caso % 900 + 1 || '/' || extract(year from giorno) end, case when caso % 30 = 1 then 'Davide Serra' end,
+          case when caso % 30 = 1 then giorno end, da_lavoro_id, giorno + interval '10 hours' from contate
+      ), parti as (
+        insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso, motivo)
+        select consegna_id, canone_del_mese_id, importo, calcolato, compenso, case when compenso <> calcolato then 'sconto di quel mese' end from contate
+      ), fatti as (
+        insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, consegna_id, il)
+        select 'consegna', 'consegna-registrata', 'banco', da_lavoro_id, casa_id, consegna_id, giorno + interval '10 hours' from contate
+      )
+      update incasso y set consegna_id = c.consegna_id from contate c where c.incasso_id = y.id`);
+    for (const tabella of [...DEGLI_INCASSI, ...DELLE_CONSEGNE]) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
     await misureDelPilota.fai(tx, OGGI);
     await tx.execute(sql`
       with giri as (

@@ -18,6 +18,7 @@ import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
 import { applicaMigrazioni } from "../src/db.server";
+import { ilRiepilogo, type DaConsegnare } from "../src/lavoro/consegna";
 import { messaggiFinti } from "../src/messaggi.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -43,6 +44,8 @@ const RICEVUTA_A_CAVALLO = "00000000-0000-4000-8000-00000000ee04";
 const RICEVUTA_DI_STUDIO_VERDI = "00000000-0000-4000-8000-00000000ee05";
 // La copia di una ricevuta di carta (sessione 5e): di Luca per luglio 2025, prima di Anna; ha solo il PDF.
 const RICEVUTA_DI_CARTA = "00000000-0000-4000-8000-00000000ee06";
+// Una consegna a Marta per Via dei Tigli 14 (sessione 6b): l'incasso di giugno 2025.
+const ID_CONSEGNA = "00000000-0000-4000-8000-00000000ec01";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -204,6 +207,17 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/case/${ID_DA_ATTIVARE}?foglio=locazione`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     ["/lavoro/case/1%20or%201=1", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  // «Registra la consegna» e la consegna registrata (sessione 6b): solo l'operatore della sua agenzia. Il numero di una
+  // consegna vale solo con la sua casa; una casa senza incarico non ha a chi consegnare.
+  "/lavoro/case/:casa/consegna": [
+    [`/lavoro/case/${ID_TIGLI}/consegna?modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_TIGLI}/consegna?modulo=${ID_CONSEGNA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_GLICINI_8}/consegna?modulo=${ID_CONSEGNA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_TIGLI}/consegna`, [EL, EL, EL, EL, EL, EL, EL, A, A, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_TIGLI}/consegna?modulo=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_CHE_NON_ESISTE}/consegna?modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/1%20or%201=1/consegna?modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   // Il foglio dell'incarico da stampare (sessione 3a): solo l'operatore della sua agenzia; senza i dati, la pagina dice
   // che non si stampa ancora.
@@ -475,6 +489,12 @@ beforeAll(async () => {
         select '${id}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ${diCarta ? "" : "('foglio'), "}('pdf')) t(tipo);
       commit`);
   }
+  await prova.pool.query(`begin; set local session_replication_role = replica;
+    insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id)
+      select '${ID_CONSEGNA}', casa_id, agenzia_id, id, '${MARTA}', '2025-06-10', 90000, 'contanti', '${persona("operatore").id}' from incarico where casa_id = '${ID_TIGLI}' order by versione desc limit 1;
+    insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso)
+      select '${ID_CONSEGNA}', canone_del_mese_id, importo, 0, 0 from parte_dell_incasso where incasso_id = '${RICEVUTA_DI_LUCA}';
+    update incasso set consegna_id = '${ID_CONSEGNA}' where id = '${RICEVUTA_DI_LUCA}'; commit`);
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -533,6 +553,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       "/lavoro/case",
       "/lavoro/case/:casa",
       "/lavoro/case/:casa/incarico",
+      "/lavoro/case/:casa/consegna",
       "/lavoro/persone/:persona",
       "/lavoro/persone/:persona/adesione",
       "/lavoro/persone/:persona/dove-si-paga",
@@ -546,7 +567,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   });
 
   // Sessione 5d (DESIGN.md, 27/10/2026): il numero accanto a «Coda» sta in ogni pagina di lavoro, e conta le voci in coda
-  // dell'agenzia di chi guarda: una casa da attivare per Sara, nessuna per Paola.
+  // dell'agenzia di chi guarda: per Sara una casa da attivare e due con qualcosa da consegnare (sessione 6b), per Paola niente.
   test("ogni pagina di lavoro con la barra dice quante voci ci sono in coda, solo della propria agenzia", async () => {
     const conLaBarra = pagine.filter((p) => /<Telaio\b/.test(readFileSync(join(import.meta.dirname, "../src", p.file), "utf8")));
     expect(conLaBarra.length).toBeGreaterThanOrEqual(10);
@@ -556,7 +577,9 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
         if (!riga) continue;
         const { dati } = await esitoDi(() => moduli.get(file)?.loader?.({ request: richiesta(riga[0], chi), params: parametri(percorso, riga[0]), context: {} }));
         const { operatore } = { ...(dati as { data?: object }), ...(dati as { data?: object }).data } as { operatore?: unknown };
-        expect(operatore, `${percorso} ${chi}`).toEqual([{ nome: "Sara", cognome: "Bianchi", inCoda: 1 }, { nome: "Paola", cognome: "Neri", inCoda: 0 }][n]);
+        const { vociInCoda = null } = dati as { vociInCoda?: number };
+        if (percorso === "/lavoro/coda") expect(vociInCoda).toBe((operatore as { inCoda: number }).inCoda);
+        expect(operatore, `${percorso} ${chi}`).toEqual([{ nome: "Sara", cognome: "Bianchi", inCoda: 3 }, { nome: "Paola", cognome: "Neri", inCoda: 0 }][n]);
       }
     }
   });
@@ -1138,6 +1161,41 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         delete from ricevuta where anno >= 2026; delete from serie_delle_ricevute; delete from parte_dell_incasso where incasso_id in (select id from incasso where giorno >= '2026-12-01');
         delete from incasso where giorno >= '2026-12-01'; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01');
         delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01'; commit`);
+    }
+  });
+
+  // Sessione 6b: la consegna la registra solo l'operatore della sua agenzia, dalle pagine di Connetto. Per ultima Sara, con lo
+  // stesso modulo, due volte: una consegna sola.
+  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, registra una consegna; Sara sì, una volta sola", async () => {
+    const { action, loader } = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa/consegna")?.file ?? "") ?? {};
+    if (!action || !loader) throw new Error("manca l'invio della pagina della consegna");
+    const quante = async () =>
+      (await prova.pool.query<{ r: string }>(`select (select count(*) from consegna) || '/' || (select count(*) from fatto where tipo = 'consegna-registrata') || '/' || (select count(*) from incasso where consegna_id is null) as r`)).rows[0]?.r;
+    const indirizzo = `/lavoro/case/${ID_TIGLI}/consegna?modulo=${ID_MODULO}`;
+    const params = { casa: ID_TIGLI };
+    const { dati } = await esitoDi(() => loader({ request: richiesta(indirizzo, "operatore"), params, context: {} }));
+    const { daConsegnare } = (dati as { data: { daConsegnare: DaConsegnare } }).data;
+    const [incasso] = daConsegnare.incassi.filter((i) => i.id === RICEVUTA_CON_ANNA).map((i) => i.id);
+    const { visto } = ilRiepilogo(daConsegnare, { incassi: [incasso ?? ""], correzioni: {} });
+    const modulo = { incassi: incasso ?? "", visto, fattura: "12/2025" };
+    const manda = (r: Request) => esitoDi(() => action({ request: r, params, context: {} }));
+    const prima = await quante();
+    for (const chi of CHI.filter((c) => c !== "operatore"))
+      expect((await manda(richiesta(indirizzo, chi, modulo))).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : EL);
+    const daFuori = new Request(richiesta(indirizzo, "operatore", modulo), { headers: { cookie: cookie.get("operatore") ?? "", origin: "https://altrove.esempio" } });
+    await expect(manda(daFuori)).rejects.toThrow("risposta 403");
+    expect(await quante()).toBe(prima);
+    try {
+      for (const volta of ["la prima", "la seconda"]) {
+        const { esito, dati: risposta } = await manda(richiesta(indirizzo, "operatore", modulo));
+        expect([esito, risposta], volta).toEqual([P, expect.any(Response)]);
+        expect((risposta as Response).headers.get("location")).toBe(indirizzo);
+        expect(await quante()).toBe("2/1/4");
+      }
+    } finally {
+      await prova.pool.query(`begin; set local session_replication_role = replica;
+        delete from fatto where tipo = 'consegna-registrata'; update incasso set consegna_id = null where consegna_id = '${ID_MODULO}';
+        delete from parte_della_consegna where consegna_id = '${ID_MODULO}'; delete from consegna where id = '${ID_MODULO}'; commit`);
     }
   });
 

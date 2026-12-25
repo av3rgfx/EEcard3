@@ -37,6 +37,7 @@ import {
   type MeseAggiunto,
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
+import { RegistraLaConsegna } from "../lavoro/al-banco.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import {
   cambiDellaCorrezione,
@@ -595,6 +596,7 @@ export default function Casa() {
       </div>
 
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
+      {scheda.daConsegnare && <RegistraLaConsegna casa={scheda.daConsegnare} titolo={`A ${scheda.daConsegnare.chi ?? ""}`} principale={!scheda.daConsegnare.mancaLaRegola} />}
 
       {/* Schede da leggere: un contorno, senza l'ombra di ciò che si tocca. */}
       <div className="grid gap-6 due-colonne:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -730,7 +732,7 @@ export default function Casa() {
               </dl>
               {regolaDaAggiungere(scheda) && (
                 <>
-                  <p className="text-secondario text-testo-secondario">Senza la regola del compenso, chi possiede non legge quanto riceverà.</p>
+                  <p className="text-secondario text-testo-secondario">Senza la regola del compenso, chi possiede non legge quanto riceverà e la consegna non si registra.</p>
                   {apri("compenso", "Aggiungi la regola del compenso", "leggero")}
                 </>
               )}

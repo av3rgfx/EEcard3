@@ -46,18 +46,22 @@ export function compensoFinoA(regola: RegolaDelCompenso, mese: ImportiDelMese, a
   return Math.min(compenso, arrivato);
 }
 
+// Quanto si trattiene da un incasso, o da una consegna che ne mette insieme più d'uno: il compenso su tutto ciò che è
+// arrivato per quel mese, meno quanto già preso. Mai sotto zero, mai più di ciò che si consegna adesso.
+export type PrimaDiAdesso = { incassato: number; preso: number };
+export const compensoDaTrattenere = (regola: RegolaDelCompenso, mese: ImportiDelMese, prima: PrimaDiAdesso, incassato: number): number =>
+  Math.min(Math.max(compensoFinoA(regola, mese, prima.incassato + incassato) - prima.preso, 0), incassato);
+
 export type ParteDelConto = { incassato: number; compenso: number; netto: number };
 
-// Un incasso per volta, in ordine (scelta J): il compenso su tutto ciò che è arrivato, meno quanto già trattenuto. Così
-// gli acconti fanno insieme, al centesimo, il compenso del mese pagato in una volta sola.
+// Un incasso per volta, in ordine (scelta J): gli acconti fanno insieme, al centesimo, il compenso del mese pagato in una
+// volta sola.
 export function ilConto(regola: RegolaDelCompenso, mese: ImportiDelMese, incassi: readonly number[]): ParteDelConto[] {
-  let arrivato = 0;
-  let trattenuto = 0;
+  const prima = { incassato: 0, preso: 0 };
   return incassi.map((incassato) => {
-    arrivato += incassato;
-    const finora = compensoFinoA(regola, mese, arrivato);
-    const compenso = finora - trattenuto;
-    trattenuto = finora;
+    const compenso = compensoDaTrattenere(regola, mese, prima, incassato);
+    prima.incassato += incassato;
+    prima.preso += compenso;
     return { incassato, compenso, netto: incassato - compenso };
   });
 }

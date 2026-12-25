@@ -5,6 +5,8 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guardiano.server.ts";
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { inElenco, paginaDellaConsegna, type RigaInElenco } from "./consegna.ts";
+import { CHI_RITIRA, primeDaConsegnareInJson, tutteDaConsegnare } from "./consegna.server.ts";
 import { euro } from "./importi.ts";
 import type { IncassoInElenco } from "./incassi.tsx";
 import { numeroDellaRicevuta, paginaDellaRicevuta, type NumeroDellaRicevuta } from "./incasso.ts";
@@ -18,6 +20,8 @@ import { parteDellAgenzia } from "./persone.server.ts";
 // - «voci in coda»: tutte le voci, anche oltre quelle mostrate. Dal pezzo 2 ci sono solo le «Attivazioni da completare»:
 //   le case non ancora attive, dalla più vecchia, con il primo proprietario aggiunto e cosa manca (incarico, firme,
 //   adesione della proprietà, dati del canone: cosaMancaPerAttivare). Una casa esce dalla coda quando si attiva.
+//   Dalla sessione 6b anche le «Consegne da fare» (scelta H del pezzo 6): una voce per casa con qualcosa da consegnare,
+//   dall'incasso più vecchio, con chi riceve e quanto. Una casa esce quando i suoi incassi sono tutti consegnati.
 // - «registrato oggi»: i fatti di oggi (ora di Roma) che gli operatori dell'agenzia hanno scritto nel quaderno, solo
 //   nelle voci che la tabella dà all'operatore (decisione dell'utente del 20/12/2026). Dal pezzo 5 ci entrano da sé
 //   incassi e consegne. Dalla sessione 2-bis a anche i fatti dei dati delle società, nella voce che fino alla 2-bis c
@@ -27,17 +31,20 @@ import { parteDellAgenzia } from "./persone.server.ts";
 //   Sono i contanti arrivati oggi: una ricevuta di carta con un altro giorno, segnata oggi, sta nel registrato di oggi e non
 //   in questo totale (sessione 5e; ARCHITECTURE.md, «Esiti della sessione 5e»).
 export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
+export type ConsegnaDaFare = { casaId: string; indirizzo: string; chi: string | null; dal: string; netto: number | null; mancaLaRegola: boolean };
 export type Registrato = { id: string; ora: string; cosa: string; dove: string; chi: string; a: string };
 export type Coda = {
   incassiDiOggi: { quanti: number; totale: string; elenco: IncassoInElenco[]; altri: number };
   vociInCoda: number;
   registratoOggi: number;
-  attivazioni: AttivazioneDaCompletare[];
+  consegne: { quante: number; elenco: ConsegnaDaFare[] };
+  attivazioni: { quante: number; elenco: AttivazioneDaCompletare[] };
   registrati: Registrato[];
   altriRegistrati: number;
 };
 
 const ATTIVAZIONI = 20;
+const CONSEGNE = 20;
 const REGISTRATI = 20;
 const INCASSI = 20;
 
@@ -65,6 +72,10 @@ type RigaDelFatto = {
   chi_paga: string | null;
   importo: number | null;
   giorno: string | null;
+  // Solo di una consegna: quanto e a chi è andata in mano.
+  consegna_id: string | null;
+  consegnato: number | null;
+  ritira: string | null;
 };
 
 // Le parole di una riga del registrato di oggi (testi dell'agente, DESIGN.md, «Testi e forme dell'agente nella sessione 2c»).
@@ -112,6 +123,11 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       const riga = diCasa(`Ricevuta di carta registrata${quale}`);
       return r.casa_id && r.incasso_id && r.paga ? { ...riga, a: paginaDellaRicevuta({ personaId: r.paga, casaId: r.casa_id, modulo: r.incasso_id }) } : riga;
     }
+    // Una consegna a chi possiede (sessione 6b): quanto e chi ha ritirato, e si apre la consegna.
+    case "consegna-registrata": {
+      const riga = diCasa(`Consegna registrata${r.consegnato !== null && r.ritira ? `: ${euro(r.consegnato)} a ${r.ritira}` : ""}`);
+      return r.casa_id && r.consegna_id ? { ...riga, a: paginaDellaConsegna(r.casa_id, r.consegna_id) } : riga;
+    }
     case "mese-aggiunto":
       return diCasa("Mese da prima di Connetto aggiunto");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
@@ -148,7 +164,9 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
   const voci = `{${[...vociDelLavoro(), VOCE_DELLA_SOCIETA].join(",")}}`;
   const [riga] = (
     await db.execute<{
-      voci: number;
+      quante_consegne: number;
+      consegne: RigaInElenco[];
+      quante_attivazioni: number;
       attivazioni: (Indirizzo & { id: string; chi: string | null; firmatari: Firmatario[]; dati_mancanti: DatoDelCanone[] })[];
       registrato: number;
       registrati: RigaDelFatto[];
@@ -156,7 +174,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       elenco: (Indirizzo & NumeroDellaRicevuta & { id: string; importo: number; chi: string; persona_id: string | null; casa_id: string; il: string })[];
     }>(sql`
       with di_oggi as (
-        select f.id, f.il, f.tipo, f.fonte, f.canale, f.prima, f.incasso_id, d.nome || ' ' || d.cognome as chi,
+        select f.id, f.il, f.tipo, f.fonte, f.canale, f.prima, f.incasso_id, f.consegna_id, d.nome || ' ' || d.cognome as chi,
           parte.persona_id, parte.nome, parte.cognome, parte.societa_id, parte.ragione_sociale,
           c.id as casa_id, c.via, c.civico, c.interno, c.comune
         from account_di_lavoro d
@@ -172,9 +190,11 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       ), incassi as (
         select i.id, i.importo, i.persona_id, i.societa_id, o.il, o.casa_id, o.via, o.civico, o.interno, o.comune
         from di_oggi o join incasso i on i.id = o.incasso_id and i.giorno = ${oggi}::date
-      )
+      ), da_consegnare as materialized (${tutteDaConsegnare(agenzia)})
       select
-        (select count(*)::int from casa where agenzia_id = ${agenzia} and attiva_dal is null) as voci,
+        (select count(*)::int from da_consegnare) as quante_consegne,
+        ${primeDaConsegnareInJson(sql`da_consegnare`, CONSEGNE, agenzia)} as consegne,
+        (select count(*)::int from casa where agenzia_id = ${agenzia} and attiva_dal is null) as quante_attivazioni,
         (select coalesce(json_agg(a order by a.creata_il, a.id), '[]') from (
           select c.id, c.via, c.civico, c.interno, c.comune, c.creata_il,
             (select parte.chi from proprieta x cross join lateral ${parteDellAgenzia("x", agenzia)} parte
@@ -186,8 +206,9 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           limit ${ATTIVAZIONI}) a) as attivazioni,
         (select count(*)::int from di_oggi) as registrato,
         (select coalesce(json_agg(r order by r.il desc, r.id desc), '[]') from (
-          select o.*, x.persona_id as paga, coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale) as chi_paga, x.importo, x.giorno
-          from di_oggi o left join incasso x on x.id = o.incasso_id
+          select o.*, x.persona_id as paga, coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale) as chi_paga, x.importo, x.giorno,
+            u.importo as consegnato, ${CHI_RITIRA} as ritira
+          from di_oggi o left join incasso x on x.id = o.incasso_id left join consegna u on u.id = o.consegna_id
           left join persona p on p.id = x.persona_id left join societa s on s.id = x.societa_id
           where not exists (select from incassi i where i.id = o.incasso_id)
           order by o.il desc, o.id desc limit ${REGISTRATI}) r) as registrati,
@@ -216,9 +237,16 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
   const { quanti, totale } = riga.incassi;
   return {
     incassiDiOggi: { quanti, totale: euro(totale), elenco, altri: quanti - elenco.length },
-    vociInCoda: riga.voci,
+    vociInCoda: riga.quante_consegne + riga.quante_attivazioni,
     registratoOggi: riga.registrato,
-    attivazioni: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari, a.dati_mancanti) })),
+    consegne: {
+      quante: riga.quante_consegne,
+      elenco: riga.consegne.map(inElenco).map((c) => ({ casaId: c.casaId, indirizzo: indirizzoBreve(c), chi: c.chi, dal: c.dal, netto: c.netto, mancaLaRegola: c.mancaLaRegola })),
+    },
+    attivazioni: {
+      quante: riga.quante_attivazioni,
+      elenco: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari, a.dati_mancanti) })),
+    },
     registrati,
     altriRegistrati: riga.registrato - quanti - registrati.length,
   };

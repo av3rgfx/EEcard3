@@ -3,6 +3,7 @@ import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequest
 import { redirect } from "react-router";
 import type { Database } from "../db.server.ts";
 import { account, accountDiLavoro, casa, passkey, sessione } from "../db/schema.ts";
+import { tutteDaConsegnare } from "../lavoro/consegna.server.ts";
 import { invia } from "../messaggi.server.ts";
 import { cerimonia, type Accesso, type Cerimonia } from "./auth.server.ts";
 import { allaLibreria, dopoIlFreno } from "./entrata.server.ts";
@@ -189,8 +190,9 @@ export async function entraConLaPasskey(accesso: Accesso, richiesta: Request, ri
 // Chi è entrato nello spazio di lavoro, letto a ogni richiesta. La sessione finisce dopo un'ora senza uso (controllata
 // qui, con una sola istruzione che guarda e aggiorna insieme) o 12 ore dopo l'entrata (decisa quando nasce).
 // Con uso: false controlla senza far ripartire l'ora (le richieste che la pagina fa da sola). Un account fermo non è
-// dentro, come per i clienti (src/accesso/sessione.server.ts).
-export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso = true } = {}): Promise<Lavoro> {
+// dentro, come per i clienti (src/accesso/sessione.server.ts). Con conta: false non conta le voci in coda: le conta già la
+// pagina «Coda», e due volte nella stessa richiesta costano (sessione 6b).
+export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso = true, conta = true } = {}): Promise<Lavoro> {
   const { auth, db } = accesso;
   const letta = await auth.api.getSession({ headers: richiesta.headers });
   if (letta?.user.tipo !== "lavoro" || !letta.user.accountDiLavoroId) return { esito: "fuori" };
@@ -210,8 +212,10 @@ export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso 
       cognome: accountDiLavoro.cognome,
       passkey: sql<number>`(select count(*)::int from ${passkey} where ${passkey.accountId} = ${letta.user.id})`,
       // Il numero accanto a «Coda», in ogni pagina di lavoro: in questa stessa richiesta non ne aggiunge una (sessione
-      // 5d). Conta come laCoda (src/lavoro/coda.server.ts), con l'indice casa_da_attivare_indice.
-      inCoda: sql<number>`(select count(*)::int from ${casa} where ${casa.agenziaId} = ${accountDiLavoro.agenziaId} and ${casa.attivaDal} is null)`,
+      // 5d). Conta come laCoda (src/lavoro/coda.server.ts), con gli indici casa_da_attivare_indice e, dalla sessione 6b,
+      // incasso_da_consegnare_indice.
+      inCoda: conta ? sql<number>`(select count(*)::int from ${casa} where ${casa.agenziaId} = ${accountDiLavoro.agenziaId} and ${casa.attivaDal} is null)
+        + (select count(*)::int from (${tutteDaConsegnare(sql`${accountDiLavoro.agenziaId}`)}) da_consegnare)` : sql<number>`0`,
     })
     .from(accountDiLavoro)
     .innerJoin(account, and(eq(account.accountDiLavoroId, accountDiLavoro.id), eq(account.id, letta.user.id), isNull(account.fermatoIl)))
@@ -285,8 +289,8 @@ async function avvisa(db: Database, accountId: string, tipo: AvvisoDiLavoro, ric
 const fuoriDa = (chi: { esito: "scaduta" | "fuori" }): Fuori =>
   chi.esito === "scaduta" ? { esito: "scaduta" } : { esito: "non-permesso" };
 
-export async function richiediLavoro(accesso: Accesso, richiesta: Request, { uso = true } = {}) {
-  const chi = await lavoroEntrato(accesso, richiesta, { uso });
+export async function richiediLavoro(accesso: Accesso, richiesta: Request, opzioni: { uso?: boolean; conta?: boolean } = {}) {
+  const chi = await lavoroEntrato(accesso, richiesta, opzioni);
   if (chi.esito === "dentro") return chi;
   const uscita = chi.esito === "scaduta" ? "&uscita=1" : "";
   throw redirect(`/lavoro/entra?torna=${encodeURIComponent(paginaDellaRichiesta(richiesta))}${uscita}`);
