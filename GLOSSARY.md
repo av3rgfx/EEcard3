@@ -105,7 +105,7 @@ _Da evitare_: accesso a pagamento, pubblicazione
 ### Denaro
 
 **Canone del mese**:
-L'importo che l'inquilino deve per un mese di locazione, con le sue versioni. È pagato quando chi è incaricato di riceverlo lo ha ricevuto: l'agenzia, se il proprietario l'ha indicata, oppure il proprietario.
+L'importo che l'inquilino deve per un mese di locazione, con le sue versioni. È pagato quando chi è incaricato di riceverlo lo ha ricevuto: l'agenzia, se il proprietario l'ha indicata, oppure il proprietario. *Proposta del 25/12/2026, da confermare:* anche quando un bonifico arriva all'altro dei due (PRODUCT.md §12).
 _Da evitare_: affitto (indica la locazione), rata, mensilità
 
 **Oneri accessori**:
@@ -123,6 +123,10 @@ _Da evitare_: quietanza (termine legale), ricevuta per le conferme (per esempio 
 **Incasso verificato**:
 La conferma, data da chi ha ricevuto il denaro, che un importo è arrivato. Dire «ho pagato», caricare una prova o disporre un bonifico non lo sono.
 _Da evitare_: pagato (senza dire chi lo conferma), saldato
+
+**Arrivo** *(25/12/2026, nome da confermare; solo nel codice e nei documenti)*:
+L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona o ha visto l'estratto del suo conto. Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €».
+_Da evitare_: incasso (da solo, che è quello dell'agenzia), accredito
 
 **Consegna**:
 Il passaggio con cui l'agenzia dà al proprietario il canone incassato per lui, con il rendiconto. Ha stati propri, distinti da quelli del canone: da consegnare, inviata (con bonifico, finché il proprietario non conferma di averla ricevuta), consegnata (confermata dal proprietario o firmata da lui in agenzia), in ritardo, contestata. Il proprietario sceglie se riceverla in agenzia o con bonifico (dall'11/12/2026, PRODUCT.md §10.3); «in ritardo» vale solo con il bonifico. In agenzia la riceve la persona indicata nell'incarico, o chi ha una sua delega scritta per quel ritiro (24/12/2026).
