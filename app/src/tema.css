@@ -202,6 +202,11 @@
   }
 }
 /* La scheda «Tessera» lampeggia quando la tessera ci arriva. */
+@keyframes accorcia {
+  to {
+    transform: scaleX(0);
+  }
+}
 @keyframes lampeggia {
   25%,
   75% {
@@ -210,6 +215,11 @@
   }
 }
 @layer components {
+  /* La linea di «Annulla» sul «Ricevuto» (clienti/ricevuto.tsx). */
+  .si-accorcia {
+    transform-origin: left;
+    animation: accorcia var(--durata-annulla) linear forwards;
+  }
   .si-distende {
     animation: distendi 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }

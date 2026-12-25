@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { MOTIVI_DEL_FERMO } from "../accesso/motivi.ts";
 import { COME_SI_CALCOLA, IVA_DEL_COMPENSO } from "../lavoro/compenso.ts";
-import { FILE_DELLA_RICEVUTA } from "../lavoro/ricevuta.ts";
+import { TIPI_DI_FILE } from "../lavoro/ricevuta.ts";
 import {
   type AnyPgColumn,
   bigint,
@@ -12,6 +12,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -884,6 +885,9 @@ export const ricevuta = pgTable(
     carta: integer("carta"),
     // Quale blocchetto, quando serve dirlo: «A», «3».
     blocchetto: text("blocchetto"),
+    // Di una consegna con bonifico (sessione 6e): le cifre e i nomi con cui è nata (DatiDellaConsegna). Quando chi riceve la
+    // conferma il PDF si rifà da qui, e dice le stesse cose anche se intanto un nome o un indirizzo è cambiato.
+    dati: jsonb("dati"),
   },
   (t) => [
     uniqueIndex("ricevuta_una_per_incasso").on(t.incassoId),
@@ -900,13 +904,16 @@ export const ricevuta = pgTable(
     check("ricevuta_carta", sql`${t.carta} >= 1`),
     check("ricevuta_blocchetto", sql`${t.blocchetto} is null or (${t.blocchetto} ~ '^[0-9A-Z]{1,10}$' and ${t.carta} is not null)`),
     check("ricevuta_un_numero_solo", sql`(${t.numero} is null) <> (${t.carta} is null)`),
+    check("ricevuta_dati", sql`${t.dati} is null or ${t.consegnaId} is not null`),
   ],
 );
 
 // I due file di una ricevuta (pezzo 5, sessione 5c; ARCHITECTURE.md, «Esiti della sessione 5c»): il foglio da stampare e il
 // PDF da scaricare, fatti una volta sola nella transazione dell'incasso o della consegna, che senza non si conferma (trigger
-// incasso_completo, migrazione 0025, e consegna_completa, migrazione 0029). Una ricevuta di carta ha solo il PDF, la copia: il foglio firmato c'è già. Non
-// cambiano e non si cancellano, qualunque cosa cambi dopo; l'impronta SHA-256 la calcola il database da ciò che ha salvato.
+// incasso_completo, migrazione 0025, e consegna_completa, migrazione 0029). Una ricevuta di carta ha solo il PDF, la copia: il
+// foglio firmato c'è già. Una consegna con bonifico ne prende un altro, «confermata», quando chi riceve preme «Ricevuto»
+// (sessione 6e): il primo PDF resta. Non cambiano e non si cancellano, qualunque cosa cambi dopo; l'impronta SHA-256 la calcola
+// il database da ciò che ha salvato.
 export const fileDellaRicevuta = pgTable(
   "file_della_ricevuta",
   {
@@ -914,7 +921,7 @@ export const fileDellaRicevuta = pgTable(
     ricevutaId: uuid("ricevuta_id")
       .notNull()
       .references(() => ricevuta.id),
-    tipo: text("tipo", { enum: FILE_DELLA_RICEVUTA }).notNull(),
+    tipo: text("tipo", { enum: TIPI_DI_FILE }).notNull(),
     contenuto: file("contenuto").notNull(),
     impronta: text("impronta")
       .notNull()
@@ -922,7 +929,7 @@ export const fileDellaRicevuta = pgTable(
   },
   (t) => [
     uniqueIndex("file_della_ricevuta_uno_per_tipo").on(t.ricevutaId, t.tipo),
-    check("file_della_ricevuta_tipo", sql`${t.tipo} in ('foglio', 'pdf')`),
+    check("file_della_ricevuta_tipo", sql`${t.tipo} in ('foglio', 'pdf', 'confermata')`),
   ],
 );
 
@@ -934,8 +941,9 @@ export const fileDellaRicevuta = pgTable(
 // fatta: il conto si salva qui e nelle sue parti, e non si rifà più. Se ritira un'altra persona, il suo nome e la data della
 // delega scritta; per una società c'è sempre chi la rappresentava quel giorno. Non cambia e non si cancella. Il database
 // controlla tutto alla scrittura (consegna_valida, migrazione 0028) e alla conferma (consegna_completa), che dalla sessione 6c
-// vuole anche la sua ricevuta con i due file (migrazione 0029).
-export const MEZZI_DELLA_CONSEGNA = ["contanti"] as const;
+// vuole anche la sua ricevuta con i due file (migrazione 0029). Con bonifico (sessione 6e) vuole anche la contabile, e non c'è
+// una delega: i soldi vanno sul conto di chi riceve (migrazione 0030).
+export const MEZZI_DELLA_CONSEGNA = ["contanti", "bonifico"] as const;
 export const consegna = pgTable(
   "consegna",
   {
@@ -973,7 +981,8 @@ export const consegna = pgTable(
     indice("consegna", t.rappresentanteId),
     indice("consegna", t.daLavoroId),
     check("consegna_importo", sql`${t.importo} > 0`),
-    check("consegna_mezzo", sql`${t.mezzo} in ('contanti')`),
+    check("consegna_mezzo", sql`${t.mezzo} in ('contanti', 'bonifico')`),
+    check("consegna_bonifico_senza_delega", sql`${t.mezzo} = 'contanti' or ${t.delegato} is null`),
     check("consegna_fattura", sql`length(btrim(${t.fattura})) between 1 and 40`),
     check("consegna_rappresentante", sql`(${t.societaId} is null) = (${t.rappresentanteId} is null)`),
     check(
@@ -1006,6 +1015,55 @@ export const parteDellaConsegna = pgTable(
     check("parte_della_consegna_importi", sql`${t.incassato} > 0 and ${t.calcolato} between 0 and ${t.incassato} and ${t.compenso} between 0 and ${t.incassato}`),
     check("parte_della_consegna_motivo", sql`(${t.motivo} is null) = (${t.compenso} = ${t.calcolato}) and length(btrim(${t.motivo})) between 1 and 200`),
   ],
+);
+
+// La contabile del bonifico con cui ƎE manda i soldi a chi possiede (sessione 6e): il PDF della banca, com'è arrivato. È il
+// primo file che entra da fuori: src/lavoro/contabile.server.ts lo controlla prima di salvarlo. Si carica prima di registrare,
+// e «consegna_id» si scrive una volta sola, insieme alla consegna; da lì non cambia e non si cancella. Una che non è servita
+// la toglie il lavoro notturno. Il nome del file non si salva: lo scrive chi carica, e può dire qualunque cosa.
+export const contabileDellaConsegna = pgTable(
+  "contabile_della_consegna",
+  {
+    id: id(),
+    casaId: uuid("casa_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    caricataIl: creatoIl("caricata_il"),
+    consegnaId: uuid("consegna_id").references(() => consegna.id),
+    contenuto: file("contenuto").notNull(),
+    impronta: text("impronta")
+      .notNull()
+      .generatedAlwaysAs(sql`encode(sha256(contenuto), 'hex')`),
+  },
+  (t) => [
+    foreignKey({ name: "contabile_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    uniqueIndex("contabile_una_per_consegna").on(t.consegnaId),
+    index("contabile_della_consegna_casa_id_indice").on(t.casaId, t.agenziaId),
+    indice("contabile_della_consegna", t.daLavoroId),
+    // 20 MB (src/lavoro/contabile.ts).
+    check("contabile_peso", sql`octet_length(${t.contenuto}) between 1 and 20971520`),
+  ],
+);
+
+// Il «Ricevuto» di una consegna con bonifico (sessione 6e; PRODUCT.md §10.3): chi l'ha premuto e quando. Una riga per consegna,
+// quindi una volta sola, anche da due dispositivi insieme. Lo preme la persona a cui è andata o, per una società, chi la
+// rappresenta quel giorno (trigger conferma_valida, migrazione 0030). Finché non c'è, la consegna è «inviata». Non cambia e non
+// si cancella.
+export const confermaDellaConsegna = pgTable(
+  "conferma_della_consegna",
+  {
+    consegnaId: uuid("consegna_id")
+      .primaryKey()
+      .references(() => consegna.id),
+    personaId: uuid("persona_id")
+      .notNull()
+      .references(() => persona.id),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    confermataIl: creatoIl("confermata_il"),
+  },
+  (t) => [indice("conferma_della_consegna", t.personaId), indice("conferma_della_consegna", t.rappresentanteId)],
 );
 
 // Un giro del lavoro notturno, con l'esito di ogni compito. «finito_il» vuoto: il giro si è fermato a metà, e per la pagina
@@ -1365,6 +1423,8 @@ export const TIPI_DEI_FATTI = [
   "incasso-registrato",
   "mese-aggiunto",
   "consegna-registrata",
+  "consegna-ricevuta",
+  "preferenza-cambiata",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -1400,7 +1460,7 @@ export const fatto = pgTable(
     incassoId: uuid("incasso_id").references(() => incasso.id),
     // Il mese aggiunto da prima di Connetto (sessione 5e).
     canoneDelMeseId: uuid("canone_del_mese_id").references(() => canoneDelMese.id),
-    // La consegna registrata (sessione 6b).
+    // La consegna registrata (sessione 6b) o ricevuta (sessione 6e): qui «persona_id» è chi ha premuto «Ricevuto».
     consegnaId: uuid("consegna_id").references(() => consegna.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
@@ -1432,7 +1492,7 @@ export const fatto = pgTable(
         and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto')
         and (${t.incassoId} is null) = (${t.tipo} <> 'incasso-registrato')
         and (${t.canoneDelMeseId} is null) = (${t.tipo} <> 'mese-aggiunto')
-        and (${t.consegnaId} is null) = (${t.tipo} <> 'consegna-registrata') and (
+        and (${t.consegnaId} is null) = (${t.tipo} not in ('consegna-registrata', 'consegna-ricevuta')) and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
@@ -1443,8 +1503,10 @@ export const fatto = pgTable(
               or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato', 'mese-aggiunto') and ${t.locazioneId} is not null
             and ${t.casaId} is null and ${t.personaId} is null and ${t.societaId} is null)
-        or (${t.voce} = 'consegna' and ${t.tipo} = 'consegna-registrata' and ${t.casaId} is not null
-            and ${t.locazioneId} is null and ${t.personaId} is null and ${t.societaId} is null)
+        or (${t.voce} = 'consegna' and ${t.casaId} is not null and ${t.locazioneId} is null and ${t.societaId} is null
+            and ((${t.tipo} = 'consegna-registrata' and ${t.personaId} is null)
+              or (${t.tipo} = 'consegna-ricevuta' and ${t.personaId} is not null and ${t.fonte} = 'piattaforma')
+              or (${t.tipo} = 'preferenza-cambiata' and (${t.personaId} is null) = (${t.fonte} <> 'piattaforma'))))
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
             and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null
@@ -1459,7 +1521,11 @@ export const fatto = pgTable(
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null))`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
-    check("fatto_chi_lo_fa", sql`(${t.daLavoroId} is null) = (${t.tipo} = 'uscita-da-tutti')`),
+    // Da sé, dalla piattaforma: «esci da tutti i dispositivi», «Ricevuto» e il «Cambia» di chi riceve.
+    check(
+      "fatto_chi_lo_fa",
+      sql`(${t.daLavoroId} is null) = (${t.tipo} in ('uscita-da-tutti', 'consegna-ricevuta') or (${t.tipo} = 'preferenza-cambiata' and ${t.fonte} = 'piattaforma'))`,
+    ),
     check(
       "fatto_accesso_completo",
       sql`${t.voce} <> 'accesso'
@@ -1476,7 +1542,13 @@ export const fatto = pgTable(
     check(
       "fatto_della_casa_senza_dettagli",
       sql`${t.voce} = 'accesso' or (${t.motivo} is null and ${t.nota} is null and ${t.canale} is null
-        and ${t.passkeyCancellate} is null and (${t.voce} = 'dati-della-societa' or (${t.prima} is null and ${t.dopo} is null)))`,
+        and ${t.passkeyCancellate} is null and (${t.voce} = 'dati-della-societa' or ${t.tipo} = 'preferenza-cambiata' or (${t.prima} is null and ${t.dopo} is null)))`,
+    ),
+    // Come chi riceve vuole i soldi (sessione 6e): com'era e com'è, e cambia davvero. «prima» è vuoto se non era scritto.
+    check(
+      "fatto_della_preferenza_completo",
+      sql`${t.tipo} <> 'preferenza-cambiata' or (${t.dopo} is not null and ${t.dopo} in ('agenzia', 'bonifico')
+        and coalesce(${t.prima}, 'bonifico') in ('agenzia', 'bonifico') and ${t.prima} is distinct from ${t.dopo})`,
     ),
     // Un dato della società cambiato conserva com'era prima e com'è dopo, e cambia davvero; la società creata no.
     check(

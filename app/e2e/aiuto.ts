@@ -223,6 +223,14 @@ export async function togliGliIncassi(db: pg.Client, locazione: string) {
   await db.query(`delete from ricevuta where incasso_id in (${suoi})`, [locazione]);
   await db.query(`delete from parte_dell_incasso where incasso_id in (${suoi})`, [locazione]);
   await db.query("delete from incasso where locazione_id = $1", [locazione]);
+  // Le consegne di quella casa (giaPagati, sessione 6e): anche queste non si cancellano, e hanno le loro regole.
+  const consegne = "select c.id from consegna c join locazione l on l.casa_id = c.casa_id where l.id = $1";
+  await db.query("set local session_replication_role = replica");
+  await db.query(`delete from file_della_ricevuta where ricevuta_id in (select id from ricevuta where consegna_id in (${consegne}))`, [locazione]);
+  for (const tabella of ["ricevuta", "parte_della_consegna"]) await db.query(`delete from ${tabella} where consegna_id in (${consegne})`, [locazione]);
+  await db.query("delete from consegna where casa_id = (select casa_id from locazione where id = $1)", [locazione]);
+  await db.query("delete from serie_delle_ricevute s where s.di = 'consegna' and not exists (select 1 from ricevuta r where r.consegna_id is not null and r.agenzia_id = s.agenzia_id and r.anno = s.anno)");
+  await db.query("set local session_replication_role = default");
   await db.query("delete from serie_delle_ricevute s where s.di = 'canone' and not exists (select 1 from ricevuta r where r.incasso_id is not null and r.agenzia_id = s.agenzia_id and r.anno = s.anno)");
   await db.query("alter table fatto enable trigger quaderno_fisso");
   for (const tabella of DEGLI_INCASSI) await db.query(`alter table ${tabella} enable trigger ${tabella}_conservata`);
@@ -286,3 +294,7 @@ export async function togliLaGlicini() {
     await db.query("delete from sms_del_giorno; delete from limite_richieste; delete from limite_di_accesso; update account_di_lavoro set aperti_di_recente = null");
   });
 }
+
+// Tutto ciò che è arrivato al browser, dati nascosti compresi, tranne i nomi dei file del programma: li sceglie la costruzione
+// dai nomi del codice («/assets/compenso-….js»), sono uguali per tutti e non dicono niente della casa.
+export const laPaginaIntera = async (pagina: Page) => (await pagina.content()).replaceAll(/\/assets\/[\w.-]+\.(?:js|css)/g, "");

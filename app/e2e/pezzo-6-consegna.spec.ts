@@ -10,7 +10,7 @@ import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { TYPST } from "../src/typst.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, database, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, database, guarda, laPaginaIntera, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 import { ELENA, preparaElena } from "./incassi.ts";
 import { CASA, CHIARA, LOCAZIONE, preparaIlPratello } from "./pratello.ts";
@@ -117,7 +117,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await expect(daConsegnare(page)).toHaveText("Da consegnare a Marta Ferri893,00 €in contanti");
 
     // Il foglio accanto dice quando si vedrà.
-    await expect(page.getByRole("figure")).toHaveText("La ricevuta, come verrà stampata in due copieLa ricevuta si vede qui quando il conto, la fattura e chi ritira sono a posto.");
+    await expect(page.getByRole("figure")).toHaveText("La ricevuta, come verràLa ricevuta si vede qui quando tutto è a posto e la consegna si può registrare.");
     const chieste: string[] = [];
     page.on("request", (richiesta) => chieste.push(richiesta.url()));
 
@@ -459,7 +459,11 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     const ricevuta = await legge(marta, "L'hai ritirato tu.");
     const pdf = await file(marta);
     await guarda(marta, "p6-s1-5-ricevuta");
+    // «ƎE consegna il canone a Marta Ferri» lo leggono da sempre, in «Chi fa cosa»; che sia consegnato no.
+    const DELLA_CONSEGNA = /consegnat|ritirat|ricevuta della consegna|compenso|1\.211,25/i;
     await marta.goto(`/casa/${ID_TIGLI}`);
+    // Marta le legge: la ricerca le trova, quando ci sono.
+    for (const parola of ["compenso", "1.211,25"]) expect(await laPaginaIntera(marta)).toContain(parola);
     await guarda(marta, "p6-s1-5-marta");
     await ancheA(marta, "p6-s1-5-marta");
     // «Ricevute»: la più recente è quella della consegna, quella del canone è fra le altre del mese.
@@ -473,16 +477,14 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     expect(await legge(paolo, "Ha ritirato Marta Ferri.")).toBe(ricevuta);
     await paolo.context().close();
 
-    // «ƎE consegna il canone a Marta Ferri» lo leggono da sempre, in «Chi fa cosa»; che sia consegnato no.
-    const DELLA_CONSEGNA = /consegnat|ritirat|ricevuta della consegna|compenso|1\.211,25/i;
     for (const email of ["luca.benassi@esempio.it", "anna.galli@esempio.it"]) {
       const chi = await entra(browser, acceso.prova, APP, email);
       const main = chi.getByRole("main");
       await expect(main).toContainText(`${ilMese(PRIMO)} è pagato`);
-      expect(await chi.content()).not.toMatch(DELLA_CONSEGNA);
+      expect(await laPaginaIntera(chi)).not.toMatch(DELLA_CONSEGNA);
       await chi.goto("/ricevute");
       await expect(chi.getByRole("heading", { level: 2, name: /^Ricevuta n\./ })).toBeVisible();
-      expect(await chi.content()).not.toMatch(DELLA_CONSEGNA);
+      expect(await laPaginaIntera(chi)).not.toMatch(DELLA_CONSEGNA);
       // Con l'indirizzo scritto a mano: come una ricevuta che non esiste.
       expect((await chi.goto(ricevuta))?.status()).toBe(404);
       expect((await chi.request.get(pdf)).status()).toBe(404);
@@ -558,12 +560,16 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     const spunte = page.getByRole("group", { name: "Che cosa consegni" }).getByRole("checkbox");
     await expect(spunte).toHaveCount(8);
     // 5.200,03 € meno 260,00 €, dopo i 1.211,25 € che Marta ha già ritirato oggi.
-    await expect(registra(page)).toHaveAccessibleDescription(
+    // In contanti non si può: resta il bonifico, con il perché (sessione 6e).
+    await expect(page.getByRole("group", { name: "Come li consegni" })).toContainText(
       `In contanti si arriva al massimo a 4.999,99 € al giorno per persona, e oggi Marta ${LUNGO} ha già ricevuto 1.211,25 €. Per questa somma serve un bonifico.`,
     );
+    await expect(page.getByRole("radio", { name: /^Contanti/ })).toBeDisabled();
+    await expect(page.getByRole("radio", { name: /^Bonifico/ })).toBeChecked();
     await guarda(page, "p6-limite-contanti");
     await ancheA(page, "p6-limite-contanti");
     for (const n of [4, 5, 6, 7]) await spunte.nth(n).uncheck();
+    await expect(page.getByRole("radio", { name: /^Contanti/ })).toBeChecked();
     await fattura(page).fill("FATTPA-0000000000000000000000000000001/B");
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
     await expect(daConsegnare(page)).toContainText("2.470,00 €");

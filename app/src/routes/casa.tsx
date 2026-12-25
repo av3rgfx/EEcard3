@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { data, Link, redirect, useLoaderData } from "react-router";
 import { cancellaCookie, DAL_BENVENUTO, leggiCookie } from "../accesso/cookie.server.ts";
+import { stessaOrigine } from "../accesso/sessione.server.ts";
+import { azioneDellaCasa, richiediFraPoco } from "../clienti/azioni-della-casa.server.ts";
 import { segnaLoStatoVisto } from "../clienti/casa.server.ts";
 import { casaInPagina, leCaseInPagina } from "../clienti/casa.ts";
-import { CaseDovAbitavi, ConIlNumero, DatiDellaSocieta, LaCasa, LeMieCase, RigheInCima } from "../clienti/casa.tsx";
+import { CaseDovAbitavi, DatiDellaSocieta, LaCasa, LeMieCase, RigheInCima } from "../clienti/casa.tsx";
+import { ConIlNumero } from "../clienti/chiama.tsx";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
-import { clienteConLeCase } from "../guardiano/guardiano.server.ts";
+import { cliente, clienteConLeCase } from "../guardiano/guardiano.server.ts";
 import { Icona } from "../icone.tsx";
+import { inviaUnaVolta, rileggiDopoUnRifiuto } from "../lavoro/una-volta-sola.tsx";
 import type { Route } from "./+types/casa";
 
 // La casa dei clienti a inizio mese (sessione 4c): chi ne ha una sola la trova subito, chi ne ha di più trova «Le mie
@@ -22,6 +26,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const { chi, accesso, tessere, daAccogliere, telaio, oggi, viste } = await clienteConLeCase(request);
   if (daAccogliere) throw redirect("/benvenuto");
+  richiediFraPoco(request, viste.case, oggi);
   const sola = viste.case.length === 1 ? viste.case[0] : undefined;
   await segnaLoStatoVisto(accesso.db, chi.personaId, viste, viste.case, oggi);
   // Appena dopo il benvenuto, una volta: la riga della schermata Home e la scheda «Tessera» che lampeggia.
@@ -38,6 +43,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     dalBenvenuto ? { headers: { "set-cookie": cancellaCookie(request, DAL_BENVENUTO) } } : undefined,
   );
 }
+
+// «Ricevuto» e «Cambia», di chi ha una casa sola (sessione 6e).
+export async function action({ request }: Route.ActionArgs) {
+  if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
+  return azioneDellaCasa(request, await cliente(request));
+}
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaUnaVolta(serverAction);
+export const shouldRevalidate = rileggiDopoUnRifiuto;
 
 export default function Casa() {
   const { nome, telaio, dalBenvenuto, conLaTessera, casa, righe, gruppi, calma, abitate, societa, telefono } = useLoaderData<typeof loader>();

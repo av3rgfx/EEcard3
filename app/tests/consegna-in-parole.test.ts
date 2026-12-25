@@ -10,6 +10,8 @@ import {
   ilCompenso,
   ilRiepilogo,
   inParole,
+  mezzoDaUsare,
+  statoDelBonifico,
   type CampiDellaConsegna,
   type DaConsegnare,
   type Impedimento,
@@ -49,8 +51,12 @@ const campi = (altro: Partial<CampiDellaConsegna> = {}): CampiDellaConsegna => (
   nome: "",
   delegaDel: "",
   controllata: false,
+  mezzo: "contanti",
+  contabile: "",
+  preferenza: "agenzia",
   ...altro,
 });
+const BONIFICO = { mezzo: "bonifico", contabile: "00000000-0000-4000-8000-00000000c0b1" } as const;
 const DAVIDE = { altraPersona: true, nome: "Davide Serra", delegaDel: "2027-02-04", controllata: true };
 const perche = (altro: Partial<CampiDellaConsegna> = {}, ora: Partial<DaConsegnare> = {}) => cosaImpedisce({ ...PRATELLO, ...ora }, campi(altro), OGGI);
 const dice = (i: Impedimento | null) => (i ? inParole(i, PRATELLO.chi) : null);
@@ -209,6 +215,71 @@ describe("che cosa impedisce di registrare, nell'ordine della pagina", () => {
   });
 });
 
+// Sessione 6e: il mezzo si trova già scelto, e con il bonifico serve la contabile (PRODUCT.md §10.3; DESIGN.md, «Consegna»).
+describe("con un bonifico", () => {
+  const grande = (netto: number, contantiOggi = 0): Partial<DaConsegnare> => ({
+    trattenuto: false,
+    contantiOggi,
+    mesi: [{ ...FEBBRAIO, canone: netto, oneri: 0, incassato: netto }],
+    incassi: [{ id: "i1", giorno: "2027-02-03", chi: "Chiara Monti", parti: [{ meseId: "febbraio", importo: netto }] }],
+  });
+  const usa = (ora: Partial<DaConsegnare>, scelto: "contanti" | "bonifico" | null = null) => {
+    const tutto = { ...PRATELLO, ...ora };
+    return mezzoDaUsare(tutto, ilRiepilogo(tutto, campi()).netto, scelto);
+  };
+  test("è già scelto se chi riceve lo preferisce; si può cambiare per questa volta", () => {
+    expect(usa({})).toEqual({ mezzo: "contanti", soloBonifico: false });
+    expect(usa({ preferenza: null })).toEqual({ mezzo: "contanti", soloBonifico: false });
+    expect(usa({ preferenza: "bonifico" })).toEqual({ mezzo: "bonifico", soloBonifico: false });
+    expect(usa({ preferenza: "bonifico" }, "contanti")).toEqual({ mezzo: "contanti", soloBonifico: false });
+    expect(usa({}, "bonifico")).toEqual({ mezzo: "bonifico", soloBonifico: false });
+  });
+  test("da 5.000 € in su, anche contando i contanti di oggi, resta solo lui", () => {
+    expect(usa(grande(499_999))).toEqual({ mezzo: "contanti", soloBonifico: false });
+    expect(usa(grande(500_000))).toEqual({ mezzo: "bonifico", soloBonifico: true });
+    expect(usa(grande(200_000, 300_000), "contanti")).toEqual({ mezzo: "bonifico", soloBonifico: true });
+    // Senza la regola la cifra non si sa: vale la preferenza.
+    expect(usa({ regola: { come: null, valore: null, iva: null } })).toEqual({ mezzo: "contanti", soloBonifico: false });
+  });
+  test("senza la contabile non si registra, e si dice che cosa serve; dopo la fattura, nell'ordine della pagina", () => {
+    expect(perche(BONIFICO)).toBeNull();
+    expect(dice(perche({ mezzo: "bonifico" }))).toBe("Carica la contabile del bonifico: serve il PDF della banca.");
+    expect(perche({ mezzo: "bonifico", fattura: "" })).toEqual({ perche: "fattura", manca: true });
+    expect(campoDi({ perche: "contabile" })).toBe("contabile");
+    expect(inParole({ perche: "contabile", sparita: true }, "Marta Ferri")).toBe("La contabile non c'è più: caricala di nuovo.");
+  });
+  test("il limite dei contanti non vale, la delega nemmeno: i soldi arrivano a chi li riceve", () => {
+    expect(perche(BONIFICO, grande(900_000, 300_000))).toBeNull();
+    expect(perche({ ...BONIFICO, altraPersona: true })).toBeNull();
+    // In contanti la contabile non serve.
+    expect(perche({ contabile: "" })).toBeNull();
+  });
+  test("una società senza rappresentante: nessuno potrebbe premere «Ricevuto»", () => {
+    const glicini = { chi: "Glicini Immobiliare S.r.l.", personaId: null, societaId: "glicini", rappresentante: null };
+    expect(inParole(perche(BONIFICO, glicini) ?? { perche: "regola" }, glicini.chi)).toBe("Glicini Immobiliare S.r.l. non ha un rappresentante oggi: senza, nessuno può confermare il bonifico.");
+  });
+  test("dal modulo: il mezzo, la contabile e la preferenza che la pagina mostrava", () => {
+    const modulo = new FormData();
+    expect(campiDalModulo(modulo)).toMatchObject({ mezzo: "contanti", contabile: "", preferenza: "agenzia" });
+    for (const [nome, valore] of Object.entries({ mezzo: "bonifico", contabile: BONIFICO.contabile, preferenza: "bonifico" })) modulo.append(nome, valore);
+    expect(campiDalModulo(modulo)).toMatchObject({ ...BONIFICO, preferenza: "bonifico" });
+  });
+  test("dopo: a chi è andato, e se è stato confermato", () => {
+    const c = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null, mezzo: "bonifico" as const };
+    expect(chiHaRitirato(c)).toBe("Inviata con bonifico a Marta Ferri.");
+    expect(chiHaRitirato(c, true)).toBe("Inviata con bonifico a Marta Ferri.");
+    expect(chiHaRitirato({ ...c, chi: "Glicini Immobiliare S.r.l.", rappresentante: "Andrea Conti" })).toBe("Inviata con bonifico a Glicini Immobiliare S.r.l.");
+    expect(statoDelBonifico({ ...c, conferma: null }, OGGI)).toBe("Manca il «Ricevuto» di Marta Ferri.");
+    expect(statoDelBonifico({ ...c, chi: "Glicini Immobiliare S.r.l.", rappresentante: "Andrea Conti", conferma: null }, OGGI)).toBe("Manca il «Ricevuto» di chi rappresenta Glicini Immobiliare S.r.l.");
+    expect(statoDelBonifico({ ...c, conferma: { da: "Marta Ferri", il: "2027-02-05T08:42:00Z" } }, OGGI)).toBe("«Ricevuto» di Marta Ferri alle 9:42.");
+    expect(statoDelBonifico({ ...c, conferma: { da: "Marta Ferri", il: "2027-02-05T08:42:00Z" } }, "2027-02-08")).toBe("«Ricevuto» di Marta Ferri il 5 febbraio alle 9:42.");
+  });
+  test("chi arriva secondo legge che è partito un bonifico", () => {
+    const gia = { da: "Sara Bianchi", il: "2027-02-05T10:12:00Z", importo: 89_500, ritira: "Marta Ferri", mezzo: "bonifico" as const };
+    expect(giaConsegnato(gia, OGGI)).toBe("Già consegnato con bonifico: 895,00 € a Marta Ferri. L'ha registrato Sara Bianchi alle 11:12.");
+  });
+});
+
 describe("il modulo e chi arriva secondo", () => {
   test("dal modulo: la correzione conta solo se è aperta, e il testo troppo lungo si taglia", () => {
     const modulo = new FormData();
@@ -241,7 +312,7 @@ describe("il modulo e chi arriva secondo", () => {
     expect(letto.nome.length).toBeLessThan(200);
   });
   test("chi arriva secondo legge chi, a che ora, quanto e a chi (storia 2, passo 5)", () => {
-    const gia = { da: "Sara Bianchi", il: "2027-02-05T10:12:00Z", importo: 89_500, ritira: "Davide Serra" };
+    const gia = { da: "Sara Bianchi", il: "2027-02-05T10:12:00Z", importo: 89_500, ritira: "Davide Serra", mezzo: "contanti" as const };
     expect(giaConsegnato(gia, OGGI)).toBe("Già consegnato: 895,00 € a Davide Serra. L'ha registrato Sara Bianchi alle 11:12.");
     expect(giaConsegnato(gia, "2027-02-08")).toBe("Già consegnato: 895,00 € a Davide Serra. L'ha registrato Sara Bianchi il 5 febbraio alle 11:12.");
   });
@@ -263,7 +334,7 @@ describe("il modulo e chi arriva secondo", () => {
 });
 
 describe("la consegna registrata", () => {
-  const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null };
+  const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null, mezzo: "contanti" as const };
   test("«adesso» solo per chi l'ha appena registrata: riaperta dopo, o da un altro computer, non dice di dare i soldi", () => {
     const c = { mia: true, il: "2027-02-05T10:12:00Z" };
     expect(appenaRegistrata(c, new Date("2027-02-05T10:12:01Z"))).toBe(true);
@@ -279,7 +350,7 @@ describe("la consegna registrata", () => {
   test("chi ha ritirato, e per chi", () => {
     expect(chiHaRitirato(marta)).toBe("Ritirata da Marta Ferri.");
     expect(chiHaRitirato({ ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" })).toBe("Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");
-    const glicini = { chi: "Glicini Immobiliare S.r.l.", ritira: "Andrea Conti", delegaDel: null, rappresentante: "Andrea Conti" };
+    const glicini = { chi: "Glicini Immobiliare S.r.l.", ritira: "Andrea Conti", delegaDel: null, rappresentante: "Andrea Conti", mezzo: "contanti" as const };
     expect(chiHaRitirato(glicini)).toBe("Ritirata da Andrea Conti, per Glicini Immobiliare S.r.l.");
     expect(chiHaRitirato({ ...glicini, ritira: "Davide Serra", delegaDel: "2027-02-08" })).toBe("Ritirata da Davide Serra, per Glicini Immobiliare S.r.l., per delega di Andrea Conti dell'8 febbraio 2027.");
   });

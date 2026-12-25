@@ -63,7 +63,7 @@ const daConsegnare = async (n = 1, oggi = OGGI) => {
 // Il modulo come lo manda la pagina: tutto spuntato, e la cifra che la pagina mostra.
 const compila = async (n: number, altro: Partial<CampiDellaConsegna> = {}): Promise<CampiDellaConsegna> => {
   const ora = await daConsegnare(n);
-  const campi = { incassi: ora?.incassi.map((i) => i.id) ?? [], visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, ...altro };
+  const campi = { incassi: ora?.incassi.map((i) => i.id) ?? [], visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora?.preferenza ?? "agenzia", ...altro };
   return { ...campi, visto: altro.visto ?? (ora ? ilRiepilogo(ora, campi).visto : "") };
 };
 type Modulo = Partial<CampiDellaConsegna> & { casa?: number; modulo?: string; da?: Operatore; adesso?: Date; db?: Database };
@@ -163,6 +163,8 @@ describe("la consegna in contanti (storie 1 e 2)", () => {
       civico: "1",
       interno: "2",
       comune: "Bologna",
+      mezzo: "contanti",
+      conferma: null,
       chi: "Marta Ferri",
       ritira: "Marta Ferri",
       delegaDel: null,
@@ -281,7 +283,7 @@ describe("nessuna doppia consegna (scelta A)", () => {
       attesa(20).then(() => registraLaConsegna(prova.db, elena, { casaId: casaN(1), modulo: randomUUID() }, campi, ADESSO)),
     ]);
     expect(prima).toEqual({ esito: "registrato" });
-    expect(seconda).toEqual({ esito: "gia-consegnato", consegne: [{ modulo: primo, da: "Sara Bianchi", il: ADESSO.toISOString(), importo: 89300, ritira: "Davide Serra" }] });
+    expect(seconda).toEqual({ esito: "gia-consegnato", consegne: [{ modulo: primo, da: "Sara Bianchi", il: ADESSO.toISOString(), importo: 89300, ritira: "Davide Serra", mezzo: "contanti" }] });
     const insieme = await Promise.all(Array.from({ length: 6 }, () => registraLaConsegna(prova.db, elena, { casaId: casaN(1), modulo: randomUUID() }, campi, ADESSO)));
     expect(esiti(insieme)).toEqual(Array.from({ length: 6 }, () => "gia-consegnato"));
     expect(await quante()).toEqual(UNA_SOLA);
@@ -616,15 +618,29 @@ describe("dove Sara la trova", () => {
     expect(await coda()).toEqual({
       quante: 3,
       elenco: [
-        { casaId: casaN(2), indirizzo: "Via del Pratello 2, int. 2, Bologna", chi: "Marta Ferri", dal: "2027-02-02", netto: null, mancaLaRegola: true },
-        { casaId: casaN(1), indirizzo: "Via del Pratello 1, int. 2, Bologna", chi: "Marta Ferri", dal: "2027-02-03", netto: 89300, mancaLaRegola: false },
-        { casaId: casaN(3), indirizzo: "Via del Pratello 3, int. 2, Bologna", chi: "Glicini Immobiliare S.r.l.", dal: OGGI, netto: 89300, mancaLaRegola: false },
+        { casaId: casaN(2), indirizzo: "Via del Pratello 2, int. 2, Bologna", chi: "Marta Ferri", dal: "2027-02-02", netto: null, conBonifico: false, mancaLaRegola: true },
+        { casaId: casaN(1), indirizzo: "Via del Pratello 1, int. 2, Bologna", chi: "Marta Ferri", dal: "2027-02-03", netto: 89300, conBonifico: false, mancaLaRegola: false },
+        { casaId: casaN(3), indirizzo: "Via del Pratello 3, int. 2, Bologna", chi: "Glicini Immobiliare S.r.l.", dal: OGGI, netto: 89300, conBonifico: false, mancaLaRegola: false },
       ],
     });
     expect((await laCoda(prova.db, sara, OGGI)).vociInCoda).toBe(3);
     expect(await coda(paola)).toEqual({ quante: 0, elenco: [] });
     await consegna();
     expect((await coda()).elenco.map((c) => c.casaId)).toEqual([casaN(2), casaN(3)]);
+  });
+
+  // Sessione 6e: chi ha chiesto il bonifico aspetta che lo mandi Sara; gli altri passano loro.
+  test("dice quali partono con bonifico: per la preferenza, o da 5.000 € in su", async () => {
+    await creaCasa(2);
+    await creaCasa(3, { canone: 500_000, oneri: 0, nonTrattenuto: true, parziali: true });
+    await notte(FEBBRAIO);
+    await incassa(2, { giorno: "2027-02-04" });
+    await incassa(3, { giorno: "2027-02-04", parti: [[FEBBRAIO, 250_000]] });
+    await righe("update casa set consegna_preferita = 'bonifico' where id = $1", [casaN(2)]);
+    const conBonifico = async () => (await coda()).elenco.map((c) => [c.casaId, c.conBonifico]);
+    expect(await conBonifico()).toEqual([[casaN(1), false], [casaN(2), true], [casaN(3), false]]);
+    await incassa(3, { giorno: "2027-02-05", parti: [[FEBBRAIO, 250_000]] });
+    expect(await conBonifico()).toEqual([[casaN(1), false], [casaN(2), true], [casaN(3), true]]);
   });
 
   test("al massimo 10 righe, ma il numero le conta tutte", async () => {
@@ -650,7 +666,7 @@ describe("dove Sara la trova", () => {
 
   test("in cima ad «Al banco» di chi riceve, anche per la società che rappresenta oggi; non di un altro proprietario", async () => {
     const carte = async (personaId: string) => (await schedaDiAccesso(prova.db, sara, personaId, { oggi: OGGI }))?.perConsegnare;
-    expect(await carte(ID_MARTA)).toEqual([{ ...CASA, chi: "Marta Ferri", societa: null, mesi: [FEBBRAIO], dal: "2027-02-03", incassato: 94000, netto: 89300, mancaLaRegola: false }]);
+    expect(await carte(ID_MARTA)).toEqual([{ ...CASA, chi: "Marta Ferri", societa: null, mesi: [FEBBRAIO], dal: "2027-02-03", preferenza: null, incassato: 94000, netto: 89300, conBonifico: false, mancaLaRegola: false }]);
     await creaCasa(2, { dellaSocieta: true, senzaRegola: true });
     await notte(FEBBRAIO);
     await incassa(2, { giorno: OGGI });

@@ -26,4 +26,9 @@ describe("l'invio dal browser", () => {
     await vi.advanceTimersByTimeAsync(ATTESA_MASSIMA);
     expect(await mai).toEqual(INCERTO);
   });
+
+  test("due volte di fila non si sa: sono due risposte diverse, se no la pagina non ricontrolla la seconda", async () => {
+    const caduta = () => inviaUnaVolta(() => Promise.reject(new TypeError("Failed to fetch")));
+    expect(await caduta()).not.toBe(await caduta());
+  });
 });

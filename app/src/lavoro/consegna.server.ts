@@ -12,14 +12,15 @@ import { leggiData } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "./ricevuta.server.ts";
 import type { DatiDellaConsegna, MeseConsegnato } from "./ricevuta-della-consegna.ts";
+import type { MezzoDellaConsegna } from "./ricevuta.ts";
 import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
-// «Registra la consegna» in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 6b»;
+// «Registra la consegna», in contanti o con un bonifico (pezzo 6, sessioni 6b e 6e; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 6b» e «6e»;
 // scelte A–C, H, K e L e proposte 6 e 9 del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md). La
 // consegna, il suo conto per mese e gli incassi che ne fanno parte nascono nella stessa transazione, con la casa bloccata e
 // poi chi riceve. Dalla sessione 6c lì nascono anche il numero della ricevuta, il foglio e il PDF (ricevuta.server.ts): se non
 // si fanno, torna indietro tutto. Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa
-// risposta.
+// risposta. Con un bonifico, nella stessa transazione, la consegna prende la contabile già caricata (contabile.server.ts).
 
 // L'incarico in vigore di una casa, con chi riceve al posto di «persona_id» e «societa_id» (parteDellAgenzia).
 const incaricoInVigore = (casa: SQL) => sql`(
@@ -58,20 +59,23 @@ const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
         left join persona p on p.id = y.persona_id left join societa s on s.id = y.societa_id
       where l.casa_id = c.id) as incassi,
     ${mesiInJson(sql`c.id`)} as mesi,
-    (select json_build_object('modulo', u.id, 'giorno', u.giorno, 'importo', u.importo, 'ritira', ${CHI_RITIRA})
+    (select json_build_object('modulo', u.id, 'giorno', u.giorno, 'importo', u.importo, 'ritira', ${A_CHI_E_ANDATA})
       from consegna u where u.casa_id = c.id order by u.registrata_il desc limit 1) as ultima
   from casa c join lateral ${incaricoInVigore(sql`c.id`)} x on true cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`;
 
 // Chi ha preso i soldi di una consegna «u»: chi ha la delega, la persona indicata o chi rappresentava la società quel giorno.
-export const CHI_RITIRA = sql.raw(`coalesce(u.delegato, (select p.nome || ' ' || p.cognome from persona p
+const CHI_RITIRA = sql.raw(`coalesce(u.delegato, (select p.nome || ' ' || p.cognome from persona p
   where p.id = coalesce(u.persona_id, (select r.persona_id from rappresentante r where r.id = u.rappresentante_id))))`);
+
+// Lo stesso, dove si dice «a»: un bonifico va sul conto della società, non a chi la rappresenta.
+export const A_CHI_E_ANDATA = sql`case when u.mezzo = 'bonifico' and u.societa_id is not null then (select s.ragione_sociale from societa s where s.id = u.societa_id) else ${CHI_RITIRA} end`;
 
 // Le case con qualcosa da consegnare, per la coda, «Al banco» e la scheda della casa (inElenco in consegna.ts le conta).
 // «scelte»: una lettura con «casa_id» e «dal», il giorno dell'incasso più vecchio.
 const elencoInJson = (scelte: SQL, agenziaId: string) => sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
-    'chi', parte.chi, 'societa', parte.ragione_sociale, 'dal', scelta.dal, 'trattenuto', coalesce(x.compenso_trattenuto, false), 'regola', ${REGOLA},
+    'chi', parte.chi, 'societa', parte.ragione_sociale, 'dal', scelta.dal, 'preferenza', c.consegna_preferita, 'trattenuto', coalesce(x.compenso_trattenuto, false), 'regola', ${REGOLA},
     'mesi', ${mesiInJson(sql`c.id`)}) order by scelta.dal, c.id), '[]')
   from (${scelte}) scelta cross join lateral (select * from casa where id = scelta.casa_id and agenzia_id = ${agenziaId} limit 1) c
     join lateral ${incaricoInVigore(sql`c.id`)} x on true left join lateral ${parteDellAgenzia("x", agenziaId)} parte on true)`;
@@ -105,6 +109,9 @@ export const daConsegnareAllaPersonaInJson = (persona: SQL, agenziaId: string, o
   );
 
 export type ConsegnaRegistrata = Indirizzo & {
+  mezzo: MezzoDellaConsegna;
+  // Il «Ricevuto» di un bonifico: chi l'ha premuto e quando; null finché manca.
+  conferma: { da: string; il: string } | null;
   // A chi è andata (la persona o la società indicata) e chi l'ha presa.
   chi: string;
   ritira: string;
@@ -140,7 +147,8 @@ export async function paginaDellaConsegna(
   const [riga] = (
     await db.execute<{ registrata: ConsegnaRegistrata | null; daConsegnare: DaConsegnare | null }>(sql`
       select (
-        select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
+        select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune, 'mezzo', u.mezzo,
+          'conferma', (select json_build_object('da', p.nome || ' ' || p.cognome, 'il', k.confermata_il) from conferma_della_consegna k join persona p on p.id = k.persona_id where k.consegna_id = u.id),
           'chi', coalesce((select s.ragione_sociale from societa s where s.id = u.societa_id), (select p.nome || ' ' || p.cognome from persona p where p.id = u.persona_id)),
           'ritira', ${CHI_RITIRA}, 'delegaDel', u.delega_del,
           'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome, 'mia', d.id = ${operatore.accountDiLavoroId},
@@ -163,6 +171,8 @@ export type EsitoConsegna =
   | { esito: "gia-consegnato"; consegne: GiaConsegnato[] }
   // Il conto non è più quello che la pagina diceva. Si rilegge, e non si registra.
   | { esito: "cambiato" }
+  // Intanto chi riceve ha cambiato come vuole i soldi: si rilegge prima di mandarli.
+  | { esito: "preferenza-cambiata" }
   | { esito: "impedito"; impedimento: Impedimento }
   // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
   | SenzaRicevuta
@@ -172,11 +182,15 @@ export type EsitoConsegna =
 async function controlla(db: Esecutore, casaId: string, ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string) {
   const spariti = campi.incassi.filter((id) => !ora.incassi.some((i) => i.id === id));
   if (spariti.length > 0) return { spariti };
-  const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await delegaGiaUsata(db, casaId, ora, campi, oggi));
+  if ((ora.preferenza ?? "agenzia") !== campi.preferenza) return { altraPreferenza: true };
+  const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await contabileSparita(db, casaId, campi)) ?? (await delegaGiaUsata(db, casaId, ora, campi, oggi));
   if (impedimento) return { impedimento };
   const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
   if (visto !== campi.visto) return { cambiato: true };
-  return { registra: { righe, netto, fattura: compenso ? pulito(campi.fattura) : null, delega: campi.altraPersona ? delegaDi(campi) : null } };
+  const { mezzo } = campi;
+  return {
+    registra: { righe, netto, mezzo, fattura: compenso ? pulito(campi.fattura) : null, delega: conDelega(campi) ? delegaDi(campi) : null, contabile: mezzo === "bonifico" ? campi.contabile : null },
+  };
 }
 type DaRegistrare = NonNullable<Extract<Awaited<ReturnType<typeof controlla>>, { registra: unknown }>["registra"]>;
 
@@ -188,7 +202,7 @@ async function perLaRicevuta(
   casaId: string,
   ora: DaConsegnare,
   incassi: string[],
-  { righe, fattura, delega }: DaRegistrare,
+  { righe, mezzo, fattura, delega }: DaRegistrare,
   oggi: string,
 ): Promise<DatiDellaConsegna> {
   const { parte: chiRiceve, ...testa } = await intestazione(db, operatore, { casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
@@ -221,6 +235,8 @@ async function perLaRicevuta(
     mesi: righe.map(mese),
     trattenuto: ora.trattenuto,
     fattura,
+    mezzo,
+    conferma: null,
   };
 }
 
@@ -246,8 +262,8 @@ export async function registraLaConsegna(db: Database, operatore: Operatore, di:
 async function avvisaDellaConsegna(db: Database, operatore: Operatore, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-consegnato", async () => {
     const [u] = (
-      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; perDelega: boolean; stessoGiorno: boolean; riceve: Recapito | null }>(sql`
-        select c.via, c.civico, c.interno, u.delegato is not null as "perDelega",
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mezzo: MezzoDellaConsegna; mesi: MeseNelMessaggio[]; perDelega: boolean; stessoGiorno: boolean; riceve: Recapito | null }>(sql`
+        select c.via, c.civico, c.interno, u.mezzo, u.delegato is not null as "perDelega",
           not exists (select from incasso y where y.consegna_id = u.id and y.giorno <> u.giorno) as "stessoGiorno",
           (select json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto and not exists (
               select from parte_dell_incasso w join incasso y on y.id = w.incasso_id where w.canone_del_mese_id = k.id and y.consegna_id is null)) order by k.mese)
@@ -256,7 +272,7 @@ async function avvisaDellaConsegna(db: Database, operatore: Operatore, modulo: s
           ${recapitoInJson(sql`coalesce(u.persona_id, (select r.persona_id from rappresentante r where r.id = u.rappresentante_id))`)} as riceve
         from consegna u join casa c on c.id = u.casa_id where u.id = ${modulo} and u.agenzia_id = ${operatore.agenziaId}`)
     ).rows;
-    if (!u || (u.stessoGiorno && !u.perDelega)) return [];
+    if (!u || (u.stessoGiorno && !u.perDelega && u.mezzo === "contanti")) return [];
     return [{ a: u.riceve, avviso: avvisoDellaConsegna({ ...u, oggi }) }];
   });
 }
@@ -275,30 +291,34 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi:
       const [ora] = (await tx.execute<DaConsegnare>(situazione(operatore, di.casaId, oggi))).rows;
       if (!ora) return { esito: "non-trovata" };
 
-      const { spariti, impedimento, registra } = await controlla(tx, di.casaId, ora, campi, oggi);
+      const { spariti, altraPreferenza, impedimento, registra } = await controlla(tx, di.casaId, ora, campi, oggi);
       if (spariti) {
         const consegne = await chiLiHaConsegnati(tx, di.casaId, spariti);
         return consegne.length > 0 ? { esito: "gia-consegnato", consegne } : { esito: "cambiato" };
       }
+      if (altraPreferenza) return { esito: "preferenza-cambiata" };
       if (impedimento) return { esito: "impedito", impedimento };
       if (!registra) return { esito: "cambiato" };
-      const { righe, netto, fattura, delega } = registra;
+      const { righe, netto, mezzo, fattura, delega, contabile } = registra;
 
       await tx.execute(sql`
         insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo, mezzo, fattura, delegato, delega_del, da_lavoro_id, registrata_il)
-        select ${di.modulo}, ${di.casaId}, ${operatore.agenziaId}, x.id, x.persona_id, x.societa_id, ${ora.rappresentante?.id ?? null}, ${oggi}::date, ${netto}, 'contanti',
+        select ${di.modulo}, ${di.casaId}, ${operatore.agenziaId}, x.id, x.persona_id, x.societa_id, ${ora.rappresentante?.id ?? null}, ${oggi}::date, ${netto}, ${mezzo},
           ${fattura}, ${delega?.nome ?? null}, ${delega?.del ?? null}::date, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz
         from ${incaricoInVigore(sql`${di.casaId}`)} x`);
       await tx.execute(sql`
         with parti as (
           insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso, motivo)
           select ${di.modulo}, r.id, r.incassato, r.calcolato, r.compenso, r.motivo
-          from json_to_recordset(${JSON.stringify(righe)}::json) as r(id uuid, incassato integer, calcolato integer, compenso integer, motivo text))
+          from json_to_recordset(${JSON.stringify(righe)}::json) as r(id uuid, incassato integer, calcolato integer, compenso integer, motivo text)),
+        provata as (update contabile_della_consegna set consegna_id = ${di.modulo} where id = ${contabile}::uuid)
         update incasso set consegna_id = ${di.modulo} where id = any(${sql.param(campi.incassi)}::uuid[])`);
       // Prima del numero, che ferma le altre consegne dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
       // vuole il numero, cioè i due file.
       const dati = await perLaRicevuta(tx, operatore, di.casaId, ora, campi.incassi, registra, oggi);
-      const [numerata] = (await tx.execute<{ id: string; numero: number; anno: number }>(sql`insert into ricevuta (consegna_id) values (${di.modulo}) returning id, numero, anno`)).rows;
+      // Di un bonifico restano anche i dati della ricevuta: alla conferma il PDF si rifà da lì, non da com'è la casa quel giorno.
+      const daConfermare = mezzo === "bonifico" ? JSON.stringify(dati) : null;
+      const [numerata] = (await tx.execute<{ id: string; numero: number; anno: number }>(sql`insert into ricevuta (consegna_id, dati) values (${di.modulo}, ${daConfermare}::jsonb) returning id, numero, anno`)).rows;
       if (!numerata) throw new Error("La ricevuta non ha preso il numero");
       const file = await preparaIFile(ricevutaDellaConsegna({ ...dati, numero: numerata, registrataIl: adesso.toISOString() }), adesso);
       await tx.execute(sql`
@@ -318,9 +338,20 @@ function delegaDi({ nome, delegaDel }: CampiDellaConsegna) {
   return { nome: pulito(nome), del: letta.giorno };
 }
 
+// Con un bonifico non ritira nessuno: la delega non c'entra, anche se il modulo la porta ancora.
+const conDelega = (campi: CampiDellaConsegna) => campi.mezzo === "contanti" && campi.altraPersona;
+
+// La contabile caricata per questa casa e non ancora usata, bloccata fino alla fine: due consegne insieme non prendono la
+// stessa, e il lavoro notturno non la toglie a metà.
+async function contabileSparita(tx: Esecutore, casaId: string, { mezzo, contabile }: CampiDellaConsegna): Promise<Impedimento | null> {
+  if (mezzo !== "bonifico") return null;
+  const c = UUID.test(contabile) ? await tx.execute(sql`select 1 from contabile_della_consegna where id = ${contabile} and casa_id = ${casaId} and consegna_id is null for no key update`) : null;
+  return c?.rows.length ? null : { perche: "contabile", sparita: true };
+}
+
 // Una delega vale per un ritiro solo (delega_gia_usata, migrazione 0028).
 async function delegaGiaUsata(tx: Esecutore, casaId: string, ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string): Promise<Impedimento | null> {
-  if (!campi.altraPersona) return null;
+  if (!conDelega(campi)) return null;
   const { nome, del } = delegaDi(campi);
   const [usata] = (
     await tx.execute<{ giorno: string | null }>(
@@ -333,7 +364,7 @@ async function delegaGiaUsata(tx: Esecutore, casaId: string, ora: DaConsegnare, 
 // Le consegne in cui sono già finiti questi incassi, dalla più recente. Chi le ha registrate, quando, quanto e a chi.
 async function chiLiHaConsegnati(tx: Esecutore, casaId: string, incassi: string[]): Promise<GiaConsegnato[]> {
   const { rows } = await tx.execute<GiaConsegnato>(sql`
-    select u.id as modulo, d.nome || ' ' || d.cognome as da, to_json(u.registrata_il) as il, u.importo, ${CHI_RITIRA} as ritira
+    select u.id as modulo, d.nome || ' ' || d.cognome as da, to_json(u.registrata_il) as il, u.importo, u.mezzo, ${A_CHI_E_ANDATA} as ritira
     from consegna u join account_di_lavoro d on d.id = u.da_lavoro_id
     where u.casa_id = ${casaId} and u.id in (select y.consegna_id from incasso y where y.id = any(${sql.param(incassi.filter((id) => UUID.test(id)))}::uuid[]))
     order by u.registrata_il desc`);

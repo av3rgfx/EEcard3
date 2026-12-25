@@ -78,7 +78,7 @@ export default function Coda() {
                   <Voce key={c.casaId} a={paginaDellaConsegna(c.casaId)} indirizzo={c.indirizzo} chi={c.chi ?? ""}>
                     <span className="flex flex-wrap items-baseline gap-x-2 text-secondario">
                       {c.netto !== null && <span className="font-forte tabular-nums">{euro(c.netto)}</span>}
-                      <span className="text-testo-secondario">da consegnare {dalGiorno(c.dal)}</span>
+                      <span className="text-testo-secondario">da consegnare {c.conBonifico && "con bonifico, "}{dalGiorno(c.dal)}</span>
                     </span>
                     {c.mancaLaRegola && <Manca>manca la regola del compenso</Manca>}
                   </Voce>

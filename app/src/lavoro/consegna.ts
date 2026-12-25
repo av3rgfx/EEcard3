@@ -4,11 +4,11 @@ import { compensoDaTrattenere, regolaCompleta, type ImportiDelMese, type PrimaDi
 import { LUNGHEZZA_DEL_MOTIVO, meseDi } from "./correzione.ts";
 import { euro, importoScritto, leggiData, leggiImporto } from "./importi.ts";
 import { quandoRegistrato, SOGLIA_DEI_CONTANTI } from "./incasso.ts";
-import { cheNonSiStampa } from "./ricevuta.ts";
+import { cheNonSiStampa, type MezzoDellaConsegna } from "./ricevuta.ts";
 import { senzaInvisibili } from "./testo.ts";
 
-// La consegna in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; scelte A–C, J, K e L e proposte 6 e 9 del ticket
-// .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; ARCHITECTURE.md, «Esiti della sessione 6b»): il conto per
+// La consegna a chi possiede, in contanti o con un bonifico (pezzo 6, sessioni 6b e 6e; PRODUCT.md §10.3; scelte A–C, J, K e L e proposte 6 e 9 del ticket
+// .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; ARCHITECTURE.md, «Esiti della sessione 6b» e «6e»): il conto per
 // mese, che cosa impedisce di registrarla e le parole per dirlo. Niente database: le stesse funzioni nel browser, per il
 // pulsante spento con il perché, e sul server, che decide.
 
@@ -17,6 +17,8 @@ export type IncassoDaConsegnare = { id: string; giorno: string; chi: string; par
 // ne è già stato preso.
 export type MeseDaConsegnare = ImportiDelMese & { id: string; mese: string; incassato: number; prima: PrimaDiAdesso };
 export type UltimaConsegna = { modulo: string; giorno: string; importo: number; ritira: string };
+// Come chi riceve vuole i soldi (PRODUCT.md §10.3): sta nella casa e, se nessuno l'ha segnata, è «in agenzia».
+export type Preferenza = "agenzia" | "bonifico";
 export type DaConsegnare = Indirizzo & {
   // La persona indicata nell'incarico (PRODUCT.md, D6), o la società.
   chi: string;
@@ -26,7 +28,7 @@ export type DaConsegnare = Indirizzo & {
   rappresentante: { id: string; chi: string; personaId: string; dal: string } | null;
   // La casa è attiva, il suo incarico in vigore è firmato da tutti e chi riceve la possiede ancora.
   siConsegna: boolean;
-  preferenza: "agenzia" | "bonifico" | null;
+  preferenza: Preferenza | null;
   trattenuto: boolean;
   regola: RegolaScritta;
   // I contanti che chi riceve ha già ritirato oggi, su tutte le sue case.
@@ -50,6 +52,11 @@ export type CampiDellaConsegna = {
   nome: string;
   delegaDel: string;
   controllata: boolean;
+  mezzo: MezzoDellaConsegna;
+  // Il numero della contabile già caricata (contabile.server.ts).
+  contabile: string;
+  // Quella che la pagina mostrava: se nel frattempo è cambiata, non si registra senza che chi è al banco lo legga.
+  preferenza: Preferenza;
 };
 export const LUNGHEZZA_DELLA_FATTURA = 40;
 export const LUNGHEZZA_DI_CHI_RITIRA = 120;
@@ -69,6 +76,9 @@ export function campiDalModulo(modulo: Pick<FormData, "get" | "getAll">): CampiD
     nome: campo("nome", LUNGHEZZA_DI_CHI_RITIRA),
     delegaDel: campo("delega-del"),
     controllata: campo("controllata") === "si",
+    mezzo: campo("mezzo") === "bonifico" ? "bonifico" : "contanti",
+    contabile: campo("contabile"),
+    preferenza: campo("preferenza") === "bonifico" ? "bonifico" : "agenzia",
   };
 }
 export const pulito = (scritto: string) => scritto.normalize("NFC").trim().replace(/\s+/g, " ");
@@ -113,6 +123,14 @@ export function ilRiepilogo(ora: Pick<DaConsegnare, "incassi" | "mesi" | "tratte
   return { righe, incassato, compenso, netto, visto: `${String(incassato)}/${String(netto)}` };
 }
 
+// Con che mezzo si consegna: quello scelto per questa volta o, finché nessuno sceglie, quello che chi riceve preferisce. Dove i
+// contanti non possono arrivare resta solo il bonifico (D14).
+const oltreIContanti = (ora: Pick<DaConsegnare, "contantiOggi">, netto: number | null) => ora.contantiOggi + (netto ?? 0) >= SOGLIA_DEI_CONTANTI;
+export function mezzoDaUsare(ora: Pick<DaConsegnare, "contantiOggi" | "preferenza">, netto: number | null, scelto: MezzoDellaConsegna | null): { mezzo: MezzoDellaConsegna; soloBonifico: boolean } {
+  const soloBonifico = oltreIContanti(ora, netto);
+  return { mezzo: soloBonifico ? "bonifico" : (scelto ?? (ora.preferenza === "bonifico" ? "bonifico" : "contanti")), soloBonifico };
+}
+
 // Una casa con qualcosa da consegnare, com'è in coda, in cima ad «Al banco» di chi riceve e nella scheda della casa: tutto ciò
 // che c'è da consegnare, e quanto resta tolto il compenso. Null se manca la regola.
 export type DaConsegnareInElenco = Indirizzo & {
@@ -120,16 +138,19 @@ export type DaConsegnareInElenco = Indirizzo & {
   chi: string | null;
   societa: string | null;
   dal: string;
+  preferenza: Preferenza | null;
   mesi: string[];
   incassato: number;
   netto: number | null;
+  // Va mandato: chi riceve preferisce il bonifico, o sono 5.000 € o più (sessione 6e). Gli altri passano a ritirare.
+  conBonifico: boolean;
   mancaLaRegola: boolean;
 };
-export type RigaInElenco = Omit<DaConsegnareInElenco, "mesi" | "incassato" | "netto" | "mancaLaRegola"> & Pick<DaConsegnare, "mesi" | "trattenuto" | "regola">;
+export type RigaInElenco = Omit<DaConsegnareInElenco, "mesi" | "incassato" | "netto" | "conBonifico" | "mancaLaRegola"> & Pick<DaConsegnare, "mesi" | "trattenuto" | "regola">;
 export function inElenco({ mesi, trattenuto, regola, ...casa }: RigaInElenco): DaConsegnareInElenco {
   const tutto = { id: "", giorno: "", chi: "", parti: mesi.map((m) => ({ meseId: m.id, importo: m.incassato })) };
   const { incassato, netto } = ilRiepilogo({ mesi, trattenuto, regola, incassi: [tutto] }, { incassi: [""], correzioni: {} });
-  return { ...casa, mesi: mesi.map((m) => m.mese), incassato, netto, mancaLaRegola: netto === null };
+  return { ...casa, mesi: mesi.map((m) => m.mese), incassato, netto, conBonifico: casa.preferenza === "bonifico" || (netto ?? 0) >= SOGLIA_DEI_CONTANTI, mancaLaRegola: netto === null };
 }
 
 // --- Che cosa impedisce di registrare, nell'ordine della pagina.
@@ -145,7 +166,9 @@ export type Impedimento =
   | { perche: "contanti"; giaOggi: number }
   // «manca»: non è ancora scritto niente.
   | { perche: "fattura"; manca?: true }
-  | { perche: "rappresentante" }
+  | { perche: "rappresentante"; conBonifico?: true }
+  // «sparita»: lo dice il server, se la contabile caricata non c'è più.
+  | { perche: "contabile"; sparita?: true }
   | { perche: "nome" }
   | { perche: "data-della-delega" }
   | { perche: "delega-futura" }
@@ -169,13 +192,16 @@ export function cosaImpedisce(ora: DaConsegnare, campi: CampiDellaConsegna, oggi
     if (cosa) return { perche: "non-si-stampa", campo: `motivo-${meseId}`, cosa };
   }
   if (!netto) return { perche: "niente-da-consegnare" };
-  if (ora.contantiOggi + netto >= SOGLIA_DEI_CONTANTI) return { perche: "contanti", giaOggi: ora.contantiOggi };
+  const conBonifico = campi.mezzo === "bonifico";
+  if (!conBonifico && oltreIContanti(ora, netto)) return { perche: "contanti", giaOggi: ora.contantiOggi };
   const fattura = pulito(campi.fattura);
   if (compenso && !/\d/.test(fattura)) return { perche: "fattura", ...(!fattura && { manca: true as const }) };
   const nellaFattura = compenso ? cheNonSiStampa(fattura) : null;
   if (nellaFattura) return { perche: "non-si-stampa", campo: "fattura", cosa: nellaFattura };
   const { rappresentante } = ora;
-  if (ora.societaId && !rappresentante) return { perche: "rappresentante" };
+  if (ora.societaId && !rappresentante) return { perche: "rappresentante", ...(conBonifico && { conBonifico }) };
+  // I soldi arrivano sul conto di chi li riceve: nessuno li ritira per lui.
+  if (conBonifico) return campi.contabile ? null : { perche: "contabile" };
   return campi.altraPersona ? cosaMancaAllaDelega(campi, rappresentante, oggi) : null;
 }
 
@@ -215,7 +241,9 @@ export function inParole(i: Impedimento, chi: string): string {
     case "fattura":
       return i.manca ? "Scrivi il numero della fattura del compenso." : "Il numero della fattura ha almeno una cifra, per esempio 12/2027.";
     case "rappresentante":
-      return `${chi} non ha un rappresentante oggi: senza, nessuno può ritirare.`;
+      return `${chi} non ha un rappresentante oggi: senza, nessuno può ${i.conBonifico ? "confermare il bonifico" : "ritirare"}.`;
+    case "contabile":
+      return i.sparita ? "La contabile non c'è più: caricala di nuovo." : "Carica la contabile del bonifico: serve il PDF della banca.";
     case "nome":
       return "Scrivi nome e cognome di chi ritira.";
     case "data-della-delega":
@@ -236,9 +264,9 @@ export function inParole(i: Impedimento, chi: string): string {
 }
 
 // A chi arriva secondo: quanto, a chi, chi l'ha registrato e quando (storia 2, passo 5).
-export type GiaConsegnato = { modulo: string; da: string; il: string; importo: number; ritira: string };
+export type GiaConsegnato = { modulo: string; da: string; il: string; importo: number; ritira: string; mezzo: MezzoDellaConsegna };
 export const giaConsegnato = (g: Omit<GiaConsegnato, "modulo">, oggi: string) =>
-  `Già consegnato: ${euro(g.importo)} a ${g.ritira}. L'ha registrato ${g.da} ${quandoRegistrato(g.il, oggi)}.`;
+  `Già consegnato${g.mezzo === "bonifico" ? " con bonifico" : ""}: ${euro(g.importo)} a ${g.ritira}. L'ha registrato ${g.da} ${quandoRegistrato(g.il, oggi)}.`;
 
 // Il campo del modulo a cui si riferisce ogni motivo.
 export function campoDi(i: Impedimento): string | null {
@@ -250,6 +278,7 @@ export function campoDi(i: Impedimento): string | null {
       return `motivo-${i.meseId}`;
     case "fattura":
     case "nome":
+    case "contabile":
       return i.perche;
     case "data-della-delega":
     case "delega-futura":
@@ -266,12 +295,18 @@ export function campoDi(i: Impedimento): string | null {
 }
 
 // Dopo: chi ha preso i soldi, e per chi. «Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.»
-export function chiHaRitirato(c: { chi: string; ritira: string; delegaDel: string | null; rappresentante: string | null }, adesso = false): string {
+type AChiEAndata = { chi: string; ritira: string; delegaDel: string | null; rappresentante: string | null; mezzo: MezzoDellaConsegna };
+export function chiHaRitirato(c: AChiEAndata, adesso = false): string {
+  if (c.mezzo === "bonifico") return `Inviata con bonifico a ${c.chi}.`.replace(/\.\.$/, ".");
   const perLaSocieta = c.rappresentante ? `, per ${c.chi}` : "";
   const delega = c.delegaDel ? `, per delega di ${c.rappresentante ?? c.chi} ${delGiorno(c.delegaDel)}` : "";
   // «S.r.l.» ha già il suo punto.
   return `${adesso ? "Ritira" : "Ritirata da"} ${c.ritira}${perLaSocieta}${delega}.`.replace(/\.\.$/, ".");
 }
+
+// Un bonifico è arrivato quando chi lo riceve preme «Ricevuto» (sessione 6e): per una società, chi la rappresenta quel giorno.
+export const statoDelBonifico = (c: Pick<AChiEAndata, "chi" | "rappresentante"> & { conferma: { da: string; il: string } | null }, oggi: string) =>
+  (c.conferma ? `«Ricevuto» di ${c.conferma.da} ${quandoRegistrato(c.conferma.il, oggi)}.` : `Manca il «Ricevuto» di ${c.rappresentante ? "chi rappresenta " : ""}${c.chi}.`).replace(/\.\.$/, ".");
 
 // I passi con «Consegna … e fai firmare» sono per chi l'ha appena registrata. A chi la riapre più tardi, o da un altro computer,
 // direbbero di dare di nuovo dei soldi già dati (revisione della 6c).

@@ -210,6 +210,7 @@ export function regolaValeDal(stato: Pick<StatoDellIncarico, "dati" | "firmatari
 export const COMPENSO = "Compenso di ƎE";
 // I dati in parole, per la carta «Da chiudere» quando sono firmati e per il foglio da stampare: il foglio dice anche da
 // quando vale il compenso.
+export const A_CHI_SI_CONSEGNA = "A chi si consegna il canone";
 export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario[], { sulFoglio = false } = {}): { etichetta: string; valore: string }[] {
   const indicata = d.indicata ? firmatari.find((f) => f.tipo === d.indicata?.tipo && idDelFirmatario(f) === d.indicata.id) : undefined;
   const righe: { etichetta: string; valore: string | null }[] = [
@@ -221,7 +222,7 @@ export function datiInParole(d: DatiDellIncarico, firmatari: readonly Firmatario
       valore: sulFoglio && regolaCompleta(d.regola) ? "dal giorno in cui firmano tutti, per i canoni non ancora consegnati" : null,
     },
     { etichetta: "Dove paga l'inquilino", valore: d.dovePaga ? DOVE_PAGA_IN_PAROLE[d.dovePaga] : null },
-    { etichetta: "A chi si consegna il canone", valore: indicata ? nomeDelFirmatario(indicata) : null },
+    { etichetta: A_CHI_SI_CONSEGNA, valore: indicata ? nomeDelFirmatario(indicata) : null },
     {
       etichetta: "Numero della proprietà",
       valore: passaDaEE(d) || d.numeroVisibile === null ? null : d.numeroVisibile ? "visibile all'inquilino" : "non visibile all'inquilino",

@@ -17,7 +17,7 @@ import { mentreSiRegistra } from "./una-volta-sola.server.ts";
 // lo stesso la consegna (consegna.server.ts, ricevuta-della-consegna.ts e ricevute/consegna.typ).
 type Documento = { modello: string; parole: (uso: FileDellaRicevuta) => object; tipi: readonly FileDellaRicevuta[] };
 export const ricevutaDelCanone = (dati: DatiDellaRicevuta): Documento => ({ modello: "ricevuta.typ", parole: (uso) => inParole(dati, uso), tipi: fileDi(dati.numero) });
-export const ricevutaDellaConsegna = (dati: DatiDellaConsegna): Documento => ({ modello: "consegna.typ", parole: (uso) => laConsegnaInParole(dati, uso), tipi: FILE_DELLA_RICEVUTA });
+export const ricevutaDellaConsegna = (dati: DatiDellaConsegna): Documento => ({ modello: "consegna.typ", parole: (uso) => laConsegnaInParole(dati, uso), tipi: dati.conferma ? ["confermata"] : FILE_DELLA_RICEVUTA });
 
 // L'anteprima a schermo: 744 punti di larghezza, il doppio di come si vede.
 const PPI_DELL_ANTEPRIMA = 90;
@@ -99,10 +99,10 @@ export async function fileDellaRicevuta(
   ricevutaId: string,
   // Più di uno: il primo che c'è, prima il foglio.
   ...tipi: FileDellaRicevuta[]
-): Promise<({ contenuto: Buffer } & NumeroDellaRicevuta) | null> {
+): Promise<({ contenuto: Buffer; confermata: boolean } & NumeroDellaRicevuta) | null> {
   if (!UUID.test(ricevutaId)) return null;
-  const { rows } = await db.execute<{ contenuto: Buffer } & NumeroDellaRicevuta>(sql`
-    select f.contenuto, r.numero, r.anno, r.carta, r.blocchetto, r.consegna_id is not null as "dellaConsegna" from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id
+  const { rows } = await db.execute<{ contenuto: Buffer; confermata: boolean } & NumeroDellaRicevuta>(sql`
+    select f.contenuto, exists (select from file_della_ricevuta z where z.ricevuta_id = r.id and z.tipo = 'confermata') as confermata, r.numero, r.anno, r.carta, r.blocchetto, r.consegna_id is not null as "dellaConsegna" from file_della_ricevuta f join ricevuta r on r.id = f.ricevuta_id
     where r.id = ${ricevutaId} and r.agenzia_id = ${operatore.agenziaId} and f.tipo = any(${sql.param(tipi)}::text[])
     order by f.tipo limit 1`);
   return rows[0] ?? null;

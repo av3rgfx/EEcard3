@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   chiediIlCodice,
   database,
+  laPaginaIntera,
   passaIlBenvenuto,
   REGOLA,
   saraEntra,
@@ -416,7 +417,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await expect(telefono.getByRole("main").getByText("Via del Pratello 12, int. 2, Bologna", { exact: true })).toBeVisible();
     const chiFaCosa = telefono.getByRole("region", { name: "Chi fa cosa in questa casa" });
     await expect(chiFaCosa.getByRole("definition")).toHaveText(["Marta FerriPaolo Gentile", "Chiara Monti", "Marta Ferri", "Marta Ferri"]);
-    expect(await telefono.content()).not.toMatch(/ompenso|dall'incasso/);
+    expect(await laPaginaIntera(telefono)).not.toMatch(/ompenso|dall'incasso/);
     await senzaErroriDiAccessibilita(telefono);
     await schermata(telefono, "p3-s1-9-chiara-la-vede");
   });

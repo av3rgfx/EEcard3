@@ -13,11 +13,13 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «invio»: si misura l'invio della pagina come lo fa la pagina stessa (ai dati, con i campi dopo «?» nel corpo, come la
 // ricerca dell'operatore, che non mette mai il testo nell'indirizzo), non la sua lettura.
 // «nonTrovata»: l'indirizzo è quello di una pagina che non c'è («/lavoro/*», sessione 2c): risponde 404, non 200, e si
-// misura con «/lavoro/non-esiste».
+// misura con «/lavoro/non-esiste». Così anche l'indirizzo che riceve la contabile (sessione 6e), aperto come una pagina.
 // «daVedere»: il benvenuto (sessione 4b), che si apre una volta sola: prima di ogni giro torna da vedere, fuori dal conto.
 // «statoDaVedere»: la prima apertura del mese (sessione 4c), che scrive la riga delle misure: prima di ogni giro si
 // toglie, fuori dal conto.
 // «delModulo»: l'anteprima della consegna (sessione 6c), un file che si chiede con i campi della pagina, letti prima.
+// «conBonifico»: la contabile di un bonifico (sessione 6e), con un file di 1 MB. Una richiesta in più
+// degli altri file: prima quanto pesa, poi il file un pezzo per volta, per non tenerlo intero in memoria.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -29,6 +31,7 @@ export type Tetto = {
   daVedere?: boolean;
   statoDaVedere?: boolean;
   delModulo?: boolean;
+  conBonifico?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 

@@ -17,7 +17,9 @@ export const vuoleLaMarca = (centesimi: number) => centesimi > SOGLIA_DELLA_MARC
 // I due file di ogni ricevuta: il foglio ha la marca e la firma, il PDF dice ciò che è già vero quando si registra. Di una
 // ricevuta di carta c'è solo il PDF, che ne è la copia (sessione 5e): il foglio firmato è l'originale.
 export const FILE_DELLA_RICEVUTA = ["foglio", "pdf"] as const;
-export type FileDellaRicevuta = (typeof FILE_DELLA_RICEVUTA)[number];
+// «confermata»: il PDF di una consegna con bonifico dopo il «Ricevuto» (sessione 6e). Prende il posto di «pdf» per chi scarica.
+export const TIPI_DI_FILE = [...FILE_DELLA_RICEVUTA, "confermata"] as const;
+export type FileDellaRicevuta = (typeof TIPI_DI_FILE)[number];
 export const fileDi = (numero: NumeroDellaRicevuta | null): readonly FileDellaRicevuta[] => (numero?.carta ? ["pdf"] : FILE_DELLA_RICEVUTA);
 
 // Tutto ciò che Manrope sa scrivere (ricevute/caratteri): con un altro carattere, un'emoji o una lettera cinese, Typst non fa il
@@ -63,6 +65,7 @@ export const registrataDa = (d: { da: string; giorno: string; registrataIl: stri
   d.registrataIl && `Registrata da ${d.da} ${ilGiorno(d.giorno)} alle ${ora.format(new Date(d.registrataIl))}.`;
 export const casaInParole = (c: DatiDellaRicevuta["casa"]) => `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}, ${c.cap ? `${c.cap} ` : ""}${c.comune}`;
 export const MEZZO = "Contanti, in agenzia";
+export type MezzoDellaConsegna = "contanti" | "bonifico";
 const somma = (mesi: readonly MeseInRicevuta[], quanto: (m: MeseInRicevuta) => number) => mesi.reduce((s, m) => s + quanto(m), 0);
 const dovuto = (m: MeseInRicevuta) => m.canone + m.oneri;
 const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;

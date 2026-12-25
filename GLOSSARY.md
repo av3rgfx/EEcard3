@@ -113,7 +113,7 @@ Le spese della casa che il contratto mette a carico dell'inquilino oltre al cano
 _Da evitare_: oneri (da solo), spese condominiali (non sempre esatto)
 
 **Contabile**:
-Il documento della banca che dice che un bonifico è stato disposto. È una prova, non un incasso verificato: il canone è pagato quando chi lo riceve conferma.
+Il documento della banca che dice che un bonifico è stato disposto. È una prova, non un incasso verificato: il canone è pagato quando chi lo riceve conferma. Vale lo stesso per la contabile di ƎE, quando consegna con bonifico: i soldi sono arrivati quando chi li riceve preme «Ricevuto» (25/12/2026).
 _Da evitare_: ricevuta del bonifico, ricevuta
 
 **Ricevuta**:

@@ -60,19 +60,24 @@ import {
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import { aggiungiLaRegola } from "../lavoro/compenso.server.ts";
 import { FoglioDelCompenso, type RispostaDelCompenso } from "../lavoro/foglio-del-compenso.tsx";
+import { CambiaLaPreferenza, confermaDellaPreferenza, DA_DOVE, FoglioDellaPreferenza, IN_CHE_MODO, type RispostaDellaPreferenza } from "../lavoro/foglio-della-preferenza.tsx";
+import { cambiaLaPreferenza, FONTI_DELLA_PREFERENZA } from "../lavoro/preferenza.server.ts";
 import { correggiIlCanone } from "../lavoro/correzione.server.ts";
 import { aggiungiIlMese } from "../lavoro/mese-da-prima.server.ts";
 import { Icona } from "../icone.tsx";
 import { euro, importoScritto } from "../lavoro/importi.ts";
 import {
+  A_CHI_SI_CONSEGNA,
   adesioneDellaProprieta,
   COMPENSO,
   DATI_DEL_CANONE,
   datiDelCanoneInParole,
   datiInParole,
   type DatoDelCanone,
+  idDelFirmatario,
   inElenco,
   nomeDelFirmatario,
+  passaDaEE,
   regolaValeDal,
   senzaRegola,
   siCopianoDalContratto,
@@ -107,7 +112,7 @@ import type { Route } from "./+types/lavoro-casa";
 // Nei fogli delle persone, sotto «Aggiungi una persona nuova», «Aggiungi una società nuova»: con una partita IVA che c'è
 // già, «… è già in Connetto» e si usa quella. Le regole della società sono in src/lavoro/societa.server.ts.
 
-const FOGLI = ["proprietario", "inquilino", "locazione", "canone", "mese", "compenso"] as const;
+const FOGLI = ["proprietario", "inquilino", "locazione", "canone", "mese", "compenso", "preferenza"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 // Il foglio della locazione aperto sul primo dato del canone che manca: «Completa la locazione», anche da «Al banco».
 const alCampo = (dato: DatoDelCanone) => `locazione&campo=${dato}`;
@@ -141,6 +146,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         ? daAggiungere(scheda).length > 0
       : chiesto === "compenso"
         ? regolaDaAggiungere(scheda)
+      : chiesto === "preferenza"
+        ? chiRiceve(scheda) !== null
       : !scheda.attiva || (chiesto === "locazione" && (daCompletare(scheda) || senzaAssicurazione(scheda)));
   const foglio = siApre && (FOGLI as readonly string[]).includes(chiesto) ? (chiesto as NomeDelFoglio) : null;
 
@@ -174,6 +181,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     conferma = `Regola del compenso aggiunta: ${regolaInParole(regola)}. Vale dal ${giornoConIlPrimo(valeDal)}, per i canoni non ancora consegnati.`;
   // Un doppio invio, o un altro operatore arrivato prima: si dice quella che c'è.
   if (fatto === "compenso-gia" && regola) conferma = `La regola del compenso c'è già: ${regolaInParole(regola)}. Non è cambiato niente.`;
+
+  conferma ??= confermaDellaPreferenza(fatto, scheda.incarico.preferenza);
 
   return data(
     {
@@ -209,7 +218,8 @@ type Risposta =
   | { tipo: "locazione"; errori: Record<string, ErroreDelCampo>; campi: Record<string, string> }
   | { tipo: "canone"; errori: ErroriDellaCorrezione; campi: Record<string, string> }
   | { tipo: "mese"; errori: ErroriDelMese; campi: Record<string, string> }
-  | RispostaDelCompenso;
+  | RispostaDelCompenso
+  | RispostaDellaPreferenza;
 
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
@@ -311,6 +321,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "cambiata") return redirect(`${qui}?foglio=compenso&cambiata=1`);
       return redirect(`${qui}?fatto=${esito.esito === "aggiunta" ? "compenso" : "compenso-gia"}`);
     }
+    case "preferenza": {
+      const [scelta, fonte] = [campo("preferenza"), FONTI_DELLA_PREFERENZA.find((f) => f === campo("fonte"))];
+      if (scelta !== "agenzia" && scelta !== "bonifico") throw new Response(null, { status: 400 });
+      if (!fonte) return risposta({ tipo: "preferenza", scelta }, 400);
+      const { esito } = await cambiaLaPreferenza(accesso.db, params.casa, scelta, { operatore: chi, fonte });
+      if (esito === "non-trovata") nonTrovata();
+      return redirect(`${qui}?fatto=${esito === "cambiata" ? "preferenza" : "preferenza-uguale"}`);
+    }
     default:
       throw new Response(null, { status: 400 });
   }
@@ -370,7 +388,13 @@ function comeSiCambia(scheda: SchedaDellaCasa) {
   return `Casa attiva.${assicurazione} ${ilResto}`;
 }
 
-// Le correzioni del canone e i mesi aggiunti, insieme: dal giorno più recente.
+// A chi ƎE consegna il canone di una casa attiva; null se non passa da ƎE: allora non c'è niente da scegliere (sessione 6e).
+function chiRiceve({ attiva, incarico: { dati, firmatari } }: SchedaDellaCasa) {
+  const riceve = attiva && passaDaEE(dati) ? firmatari.find((f) => f.tipo === dati.indicata?.tipo && idDelFirmatario(f) === dati.indicata.id) : undefined;
+  return riceve ? nomeDelFirmatario(riceve) : null;
+}
+
+// Le correzioni del canone, i mesi aggiunti e i cambi di come si consegna, insieme: dal giorno più recente.
 function vociDelloStorico(scheda: SchedaDellaCasa) {
   const correzioni = scheda.correzioni.map((c) => ({
     chiave: String(c.versione),
@@ -388,7 +412,9 @@ function vociDelloStorico(scheda: SchedaDellaCasa) {
     righe: [`${nomeDeiMesi([m.mese])}: ${euro(m.importo)}`],
     nota: "Da prima di Connetto.",
   }));
-  return [...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno));
+  // Come si consegna il canone, dalla sessione 6e.
+  const preferenze = scheda.preferenze.map((p, n) => ({ chiave: `preferenza-${String(n)}`, giorno: p.giorno, chi: p.chi, titolo: "Consegna del canone", righe: [`Adesso ${IN_CHE_MODO[p.dopo]}`], nota: DA_DOVE[p.fonte] }));
+  return [...preferenze, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno));
 }
 
 function DaInserire() {
@@ -488,6 +514,7 @@ export default function Casa() {
   // Un «Apri «Al banco» di …» per ciascuno che deve ancora firmare (DESIGN.md, «Al banco», 21/12/2026); per una società
   // quello del suo rappresentante di oggi. Con l'incarico firmato da tutti, quello del primo, per l'adesione. Sta nella riga
   // della cosa che risolve.
+  const riceve = chiRiceve(scheda);
   const alBanco = (
     <div className="flex min-w-0 flex-[1_1_15rem] flex-col gap-2 laterale:max-w-sm laterale:flex-[0_1_auto]">
       {(incaricoFirmato ? firmatari.slice(0, 1) : daFirmare).map((f, n) => {
@@ -720,6 +747,8 @@ export default function Casa() {
               <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-6">
                 {/* Come si calcola il compenso, o da quando vale, sta accanto alla riga che completa. */}
                 {datiInParole(scheda.incarico.dati, scheda.incarico.firmatari).flatMap((r): { etichetta: string; valore: ReactNode }[] => {
+                  if (r.etichetta === A_CHI_SI_CONSEGNA && riceve)
+                    return [r, { etichetta: "Come preferisce riceverlo", valore: <>{IN_CHE_MODO[scheda.incarico.preferenza ?? "agenzia"]} · <CambiaLaPreferenza a={`${qui}?foglio=preferenza`} casa={scheda.indirizzo} /></> }];
                   if (r.etichetta !== COMPENSO) return [r];
                   if (regolaDaAggiungere(scheda)) return [r, { etichetta: "Come si calcola il compenso", valore: <DaInserire /> }];
                   return valeDal ? [r, { etichetta: "Il compenso vale", valore: `dal ${giornoConIlPrimo(valeDal)}, per i canoni non ancora consegnati` }] : [r];
@@ -747,7 +776,7 @@ export default function Casa() {
 
         {/* Com'era prima, chi l'ha corretto e perché: le versioni restano (PRODUCT.md §7). Dalla 5e anche i mesi aggiunti. La
             voce più recente in cima. */}
-        {scheda.correzioni.length + scheda.aggiunti.length > 0 && (
+        {scheda.correzioni.length + scheda.aggiunti.length + scheda.preferenze.length > 0 && (
           <section aria-labelledby="storico" className={`${riquadroDaLeggere} gap-3 due-colonne:col-span-2`}>
             <h2 id="storico" className="text-sezione">
               Storico
@@ -825,6 +854,17 @@ export default function Casa() {
           qui={qui}
           cambiata={pagina.incaricoCambiato}
           risposta={risposta?.tipo === "compenso" ? risposta : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.foglio === "preferenza" && riceve && (
+        <FoglioDellaPreferenza
+          casaId={scheda.id}
+          chi={riceve}
+          preferenza={scheda.incarico.preferenza}
+          chiediLaFonte
+          risposta={risposta?.tipo === "preferenza" ? risposta : null}
           chiudi={chiudi}
           occupato={occupato}
         />

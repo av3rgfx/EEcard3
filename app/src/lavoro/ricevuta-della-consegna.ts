@@ -1,8 +1,8 @@
 import { delGiorno, giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
-import { nomeDeiMesi } from "./correzione.ts";
+import { maiuscola, nomeDeiMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
 import { numeroDellaRicevuta, type NumeroDellaRicevuta } from "./incasso.ts";
-import { casaInParole, conIlRuolo, inLettere, MEZZO, registrataDa, type DatiDellaRicevuta, type FileDellaRicevuta, type ParteInRicevuta } from "./ricevuta.ts";
+import { casaInParole, conIlRuolo, inLettere, MEZZO, registrataDa, type DatiDellaRicevuta, type FileDellaRicevuta, type MezzoDellaConsegna, type ParteInRicevuta } from "./ricevuta.ts";
 
 // Che cosa c'è scritto sulla ricevuta della consegna (pezzo 6, sessione 6c; DESIGN.md, «Campi della ricevuta della consegna»;
 // scheda 3 e scelte B e D del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; ARCHITECTURE.md, «Esiti
@@ -31,6 +31,9 @@ export type DatiDellaConsegna = Pick<DatiDellaRicevuta, "numero" | "registrataIl
   mesi: MeseConsegnato[];
   trattenuto: boolean;
   fattura: string | null;
+  // Con un bonifico (sessione 6e) non firma nessuno: chi riceve preme «Ricevuto», e «conferma» dice chi e quando.
+  mezzo: MezzoDellaConsegna;
+  conferma: { da: string; giorno: string } | null;
 };
 
 const INDICATA = { femminile: "indicata nell'incarico", maschile: "indicato nell'incarico", nessuna: "persona indicata nell'incarico" } as const;
@@ -67,24 +70,39 @@ export const calcoloEPerche = (calcolato: number, motivo: string) => `il calcolo
 const somma = (mesi: readonly MeseConsegnato[], quale: "incassato" | "compenso") => mesi.reduce((s, m) => s + m[quale], 0);
 
 // Chi l'ha registrata per ƎE, e dov'è l'originale: le stesse parole nel PDF e nella pagina di chi possiede (sessione 6d). Il
-// PDF nasce prima della firma: dice chi l'ha registrata, mai «firmata da» (scelta D).
-export const registrataEOriginale = ({ da, giorno }: { da: string; giorno: string }) => ({
+// PDF nasce prima della firma: dice chi l'ha registrata, mai «firmata da» (scelta D). Con un bonifico non c'è un foglio firmato.
+export const registrataEOriginale = ({ da, giorno, mezzo }: { da: string; giorno: string; mezzo: MezzoDellaConsegna }) => ({
   registrato: `Consegna registrata da ${da} per ƎE ${ilGiorno(giorno)}.`,
-  originale: "L'originale è il foglio firmato, in due copie: una per chi ritira, una resta in agenzia.",
+  originale: mezzo === "bonifico" ? "La contabile del bonifico è in Connetto." : "L'originale è il foglio firmato, in due copie: una per chi ritira, una resta in agenzia.",
 });
+
+// Al posto delle firme, con un bonifico (DESIGN.md, «Campi della ricevuta della consegna»). Per una società conferma chi la
+// rappresenta quel giorno: prima del «Ricevuto» il suo nome non si sa.
+const CHI_CONFERMA = { femminile: "della proprietaria", maschile: "del proprietario", nessuna: "della proprietà" } as const;
+function laConferma({ mezzo, conferma, chiRiceve }: DatiDellaConsegna, uso: FileDellaRicevuta) {
+  if (mezzo === "contanti") return null;
+  const { chi, forma, societa } = chiRiceve;
+  const titolo = `Conferma ${CHI_CONFERMA[societa ? "nessuna" : (forma ?? "nessuna")]}`;
+  const daChi = societa ? `chi rappresenta ${chi}` : chi;
+  if (uso === "foglio") return { titolo, testo: `${maiuscola(daChi)} conferma in Connetto con «Ricevuto», quando il bonifico è arrivato.`, arrivata: false };
+  if (!conferma) return { titolo, testo: `Consegna inviata, in attesa del «Ricevuto» di ${daChi}.`.replace(/\.\.$/, "."), arrivata: false };
+  return { titolo, testo: `Consegna confermata da ${conferma.da}${societa ? `, per ${chi},` : ""} ${ilGiorno(conferma.giorno)} con «Ricevuto».`, arrivata: true };
+}
 
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
 export function inParole(d: DatiDellaConsegna, uso: FileDellaRicevuta) {
   const incassato = somma(d.mesi, "incassato");
   const compenso = somma(d.mesi, "compenso");
   const { consegnataA, firma } = chiRitira(d);
+  const conBonifico = d.mezzo === "bonifico";
   return {
     uso,
     titolo: "Ricevuta della consegna",
     numero: d.numero && numeroDellaRicevuta(d.numero),
     data: giornoConIlPrimo(d.giorno),
-    // Il foglio si stampa in due copie uguali, firmate tutte e due (scelta B): una per chi ritira, una resta in agenzia.
-    copie: uso === "foglio" ? ["Copia per chi ritira", "Copia per l'agenzia"] : [null],
+    // Il foglio si stampa in due copie uguali, firmate tutte e due (scelta B): una per chi ritira, una resta in agenzia. Con un
+    // bonifico nessuno firma, e ne basta una.
+    copie: uso === "foglio" && !conBonifico ? ["Copia per chi ritira", "Copia per l'agenzia"] : [null],
     agenzia: d.agenzia,
     voci: [{ etichetta: "Consegnata a", valori: consegnataA }, ...diChiE(d), { etichetta: "Casa", valori: [casaInParole(d.casa)] }] satisfies Voce[],
     colonne: ["Mese", "Ricevuta del canone", "Incassato", "Compenso", "Netto"],
@@ -104,11 +122,14 @@ export function inParole(d: DatiDellaConsegna, uso: FileDellaRicevuta) {
       : [],
     consegnato: euro(incassato - compenso),
     inLettere: inLettere(incassato - compenso),
-    mezzo: MEZZO,
-    firme: [
-      { per: "Per ƎE", nome: d.da },
-      { per: "Per ricevuta", nome: firma },
-    ],
+    mezzo: conBonifico ? "Bonifico di ƎE" : MEZZO,
+    firme: conBonifico
+      ? []
+      : [
+          { per: "Per ƎE", nome: d.da },
+          { per: "Per ricevuta", nome: firma },
+        ],
+    conferma: laConferma(d, uso),
     ...registrataEOriginale(d),
     registrata: registrataDa(d),
   };

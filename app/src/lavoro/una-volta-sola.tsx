@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 import { isRouteErrorResponse, useNavigation, useRevalidator, type ShouldRevalidateFunctionArgs } from "react-router";
-import { Rotella } from "../componenti.tsx";
+import { fuocoLibero, Rotella } from "../componenti.tsx";
 
 // Il denaro si registra una volta sola: la parte della pagina (pezzo 5, sessione 5b; DESIGN.md, «Esito incerto»; la parte
 // del server è in una-volta-sola.server.ts). Quando non si sa se un invio è arrivato, la pagina non fa premere di nuovo:
@@ -10,7 +10,8 @@ import { Rotella } from "../componenti.tsx";
 export const ATTESA_MASSIMA = 15_000;
 const FRA_UN_CONTROLLO_E_L_ALTRO = 2_000;
 export type Incerto = { esito: "incerto" };
-const INCERTO: Incerto = { esito: "incerto" };
+// Ogni volta una risposta nuova: due uguali di fila, per la pagina, sarebbero la stessa, e la seconda non la controllerebbe.
+const incerto = (): Incerto => ({ esito: "incerto" });
 
 // Per la «clientAction» della pagina. Una risposta del server passa com'è, anche un rimando o un «non trovata»; un errore
 // del server, la rete che cade e una risposta che non arriva lasciano il dubbio.
@@ -21,13 +22,13 @@ export async function inviaUnaVolta<Esito>(invia: () => Promise<Esito>): Promise
       invia(),
       new Promise<Incerto>((poi) => {
         sveglia = setTimeout(() => {
-          poi(INCERTO);
+          poi(incerto());
         }, ATTESA_MASSIMA);
       }),
     ]);
   } catch (errore) {
     if (errore instanceof Response || (isRouteErrorResponse(errore) && errore.status < 500)) throw errore;
-    return INCERTO;
+    return incerto();
   } finally {
     clearTimeout(sveglia);
   }
@@ -113,11 +114,12 @@ export function useUnInvioSolo([controllo, daCapo]: ReturnType<typeof useControl
 }
 
 // Al posto del pulsante, mentre si controlla: «Controllo se l'incasso è registrato…».
-export function Controllo({ cosa }: { cosa: string }) {
+// «seLibero»: come in Conferma, per ciò che parte da solo dopo un po'.
+export function Controllo({ cosa, seLibero = false }: { cosa: string; seLibero?: boolean }) {
   const riquadro = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    riquadro.current?.focus();
-  }, []);
+    if (!seLibero || fuocoLibero(riquadro.current)) riquadro.current?.focus();
+  }, [seLibero]);
   return (
     <div ref={riquadro} tabIndex={-1} role="status" className="flex items-start gap-3 rounded-interno bg-tenue px-4 py-3 outline-offset-2">
       <Rotella className="mt-0.5 text-rame" />

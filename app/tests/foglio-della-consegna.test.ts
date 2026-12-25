@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { CONSEGNA_A_DAVIDE, CONSEGNA_A_MARTA, CONSEGNE_DI_PROVA } from "../prova/ricevute";
+import { CONSEGNA_A_DAVIDE, CONSEGNA_A_MARTA, CONSEGNA_CON_BONIFICO, CONSEGNA_CONFERMATA, CONSEGNE_DI_PROVA } from "../prova/ricevute";
 import type { FileDellaRicevuta } from "../src/lavoro/ricevuta";
 import { inParole, type DatiDellaConsegna } from "../src/lavoro/ricevuta-della-consegna";
 import { COMUNI, TYPST } from "../src/typst.server";
@@ -56,6 +56,20 @@ describe("il foglio della consegna", () => {
     expect(pdf).not.toMatch(/Per ricevuta|Copia per/);
   });
 
+  // Con un bonifico (sessione 6e): una copia, nessuna riga da firmare, e la conferma al suo posto.
+  test("con un bonifico: come si conferma sul foglio, a che punto è nel PDF", () => {
+    const scritto = (dati: DatiDellaConsegna, uso: FileDellaRicevuta) => {
+      const fogli = pagine(dati, uso);
+      expect(fogli).toHaveLength(1);
+      expect(fogli[0]).not.toMatch(/Per ricevuta|Copia per|La firma vale|foglio firmato/);
+      for (const cosa of ["Bonifico di", "Bollo?", "Posto del testo legale"]) expect(fogli[0]).toContain(cosa);
+      return fogli[0] ?? "";
+    };
+    expect(scritto(CONSEGNA_CON_BONIFICO, "foglio")).toMatch(/Conferma della proprietaria Marta Ferri conferma in Connetto con «Ricevuto», quando il bonifico è arrivato\./);
+    expect(scritto(CONSEGNA_CON_BONIFICO, "pdf")).toMatch(/Consegna inviata, in attesa del «Ricevuto» di Marta Ferri\. .*La contabile del bonifico è in Connetto\./);
+    expect(scritto(CONSEGNA_CONFERMATA, "confermata")).toContain("Consegna confermata da Marta Ferri il 16 gennaio 2027 con «Ricevuto».");
+  });
+
   // Otto mesi, uno in parte: tabella, cifra e firme arrivano in fondo alla pagina.
   const mese = CONSEGNA_A_MARTA.mesi[0];
   const mesi = (quanti: number, inParte = 0) => ({
@@ -63,7 +77,7 @@ describe("il foglio della consegna", () => {
     mesi: Array.from({ length: quanti }, (_, n) => (mese ? { ...mese, mese: `2026-${String(n + 1).padStart(2, "0")}-01`, dovuto: mese.dovuto + (n < inParte ? 1 : 0) } : [])).flat(),
   });
   test.each([
-    ...Object.entries(CONSEGNE_DI_PROVA),
+    ...Object.entries(CONSEGNE_DI_PROVA).filter(([, dati]) => dati.mezzo === "contanti"),
     ...Array.from({ length: 12 }, (_, n) => [`${String(n + 1)} mesi`, mesi(n + 1)] as const),
     ...Array.from({ length: 12 }, (_, n) => [`${String(n + 1)} mesi, uno in parte`, mesi(n + 1, 1)] as const),
     ["7 mesi, tre in parte", mesi(7, 3)] as const,

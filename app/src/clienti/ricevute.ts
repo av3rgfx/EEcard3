@@ -19,8 +19,10 @@ export type RicevutaInPagina = {
   testo: string;
   righe: Riga[];
   casa: string;
-  // Della consegna: il numero della fattura del compenso, se c'è.
+  // Della consegna: il numero della fattura del compenso, se c'è; di un bonifico (sessione 6e), il «Ricevuto» e la contabile.
   fattura?: string;
+  conferma?: string;
+  contabile?: string;
   registrata: string;
   pdf: string;
   nomeDelFile: string;
@@ -44,6 +46,7 @@ export type RicevuteInPagina = {
 // Una consegna di prima della sessione 6c non ha una ricevuta da aprire.
 export type RicevutaCheSiApre = RicevutaDelCanone | (ConsegnaDelCliente & { id: string });
 export const siApre = (r: RicevutaDelCliente): r is RicevutaCheSiApre => r.id !== null;
+export const siApreLaContabile = (r: RicevutaDelCliente) => r.di === "consegna" && r.contabile;
 const indirizzoDi = (r: RicevutaCheSiApre) => `/ricevute/${r.id}`;
 // Il titolo del foglio. «delCanone»: accanto a una ricevuta della consegna, che spesso ha lo stesso numero. Una di carta si
 // distingue da sé.
@@ -64,10 +67,15 @@ export function ricevutaInPagina(r: RicevutaCheSiApre): RicevutaInPagina {
     nomeDelFile: `${fileInParole({ ...r, dellaConsegna: r.di === "consegna" })}.pdf`,
   };
   if (r.di === "consegna") {
+    const conBonifico = r.mezzo === "bonifico";
     return {
       ...comune,
-      testo: `Consegnati a ${chiHaAvutoISoldi(r)} in contanti, in agenzia, ${quando}.${r.delegato && r.societa ? conIlPunto(` ${r.chi} rappresentava ${r.societa}`) : ""}`,
+      testo: conBonifico ? `Inviati a ${r.societa ?? r.chi} con bonifico, ${quando}.` : `Consegnati a ${chiHaAvutoISoldi(r)} in contanti, in agenzia, ${quando}.${r.delegato && r.societa ? conIlPunto(` ${r.chi} rappresentava ${r.societa}`) : ""}`,
       righe: r.mesi.map((m) => ({ nome: meseEAnno(m.mese), valore: euro(m.incassato - m.compenso), conto: contoDellaConsegna(m, m.giaPreso) })),
+      ...(conBonifico && {
+        conferma: r.conferma ? `«Ricevuto» premuto da ${r.conferma.da} ${ilGiorno(r.conferma.giorno)}.` : conIlPunto(`Inviata: manca il «Ricevuto» di ${r.societa ? `chi rappresenta ${r.societa}` : r.chi}`),
+      }),
+      ...(r.contabile && { contabile: `${indirizzoDi(r)}/contabile.pdf` }),
       ...(r.fattura && { fattura: `Fattura del compenso di ƎE: n.\u00a0${r.fattura}.` }),
       registrata: Object.values(laConsegnaRegistrata(r)).join(" "),
     };
@@ -110,7 +118,10 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
   const manca = fatti?.conto?.manca ?? 0;
   // Quanto è già stato consegnato, dalla prima volta; non se è tutto nella ricevuta aperta qui sopra.
   const consegne = ricevute.flatMap((r) => (r.di === "consegna" && r.mesi.some((m) => m.mese === scelto) ? [r] : [])).reverse();
-  const consegnati = consegne.flatMap((c) => c.mesi.filter((m) => m.mese === scelto && m.incassato > m.compenso).map((m) => `${euro(m.incassato - m.compenso)} ${ilGiorno(c.giorno)}`));
+  const consegnati = (["contanti", "bonifico"] as const).flatMap((mezzo) => {
+    const quanto = consegne.flatMap((c) => c.mesi.filter((m) => c.mezzo === mezzo && m.mese === scelto && m.incassato > m.compenso).map((m) => `${euro(m.incassato - m.compenso)} ${ilGiorno(c.giorno)}`));
+    return quanto.length > 0 ? [{ nome: mezzo === "bonifico" ? "Inviati con bonifico" : "Consegnati in agenzia", valore: elenco.format(quanto) }] : [];
+  });
   const giaSopra = consegne.length === 1 && consegne[0] === prima;
   return {
     case: tutte.case.map((c) => ({ id: c.id, nome: indirizzoBreve(c), scelta: c.id === casaId })),
@@ -132,13 +143,13 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
             { nome: "Canone e spese", valore: euro(fatti.conto.dovuto) },
             ...(fatti.importo < fatti.conto.dovuto ? [{ nome: "Arrivati a ƎE", valore: euro(fatti.conto.dovuto - manca) }] : []),
             ...(manca > 0 ? [{ nome: "Mancano", valore: euro(manca) }] : []),
-            ...(consegnati.length > 0 && !giaSopra ? [{ nome: "Consegnati in agenzia", valore: elenco.format(consegnati) }] : []),
+            ...(giaSopra ? [] : consegnati),
             ...(fatti.aggiunto ? [{ nome: "Da prima di Connetto", valore: `aggiunto da ƎE ${ilGiorno(fatti.aggiunto)}` }] : []),
           ],
         }
       : null,
     ricevuta: prima ? ricevutaInPagina(prima) : null,
-    altre: altre.map((r) => ({ href: indirizzoDi(r), titolo: titoloDi(r, conLaConsegna), testo: `${euro(r.importo)} ${r.di === "consegna" ? "consegnati" : "ricevuti"} ${ilGiorno(r.giorno)}` })),
+    altre: altre.map((r) => ({ href: indirizzoDi(r), titolo: titoloDi(r, conLaConsegna), testo: `${euro(r.importo)} ${r.di === "canone" ? "ricevuti" : r.mezzo === "bonifico" ? "inviati" : "consegnati"} ${ilGiorno(r.giorno)}` })),
     altreDiCarta: tutte.voci.some((v) => v.carta),
   };
 }

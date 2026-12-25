@@ -740,8 +740,9 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // Sessione 6b: ogni incasso è stato consegnato il giorno dopo alla persona o alla società indicata nell'incarico, con un
     // compenso del 5% dove si trattiene; uno su quaranta è corretto a mano, uno su trenta l'ha ritirato un'altra persona con
     // la delega. Ogni consegna ha la sua ricevuta, in una serie sua (sessione 6c). Restano da consegnare quelli degli ultimi
-    // giorni: la coda di un'agenzia che consegna ogni settimana.
-    const DELLE_CONSEGNE = ["consegna", "parte_della_consegna"];
+    // giorni: la coda di un'agenzia che consegna ogni settimana. Una su tre è con bonifico (sessione 6e), con la sua contabile
+    // finta, e nove volte su dieci chi l'ha avuta ha premuto «Ricevuto».
+    const DELLE_CONSEGNE = ["consegna", "parte_della_consegna", "contabile_della_consegna", "conferma_della_consegna"];
     for (const tabella of DELLE_CONSEGNE) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`
       with da_consegnare as (
@@ -756,16 +757,20 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
         select *, calcolato - case when caso % 40 = 1 and calcolato > 200 then 200 else 0 end as compenso from da_consegnare
       ), consegne as (
         insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo, mezzo, fattura, delegato, delega_del, da_lavoro_id, registrata_il)
-        select consegna_id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo - compenso, 'contanti',
+        select consegna_id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo - compenso, case when caso % 3 = 0 then 'bonifico' else 'contanti' end,
           case when compenso > 0 then caso % 900 + 1 || '/' || extract(year from giorno) end, case when caso % 30 = 1 then 'Davide Serra' end,
           case when caso % 30 = 1 then giorno end, da_lavoro_id, giorno + interval '10 hours' from contate
       ), parti as (
         insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso, motivo)
         select consegna_id, canone_del_mese_id, importo, calcolato, compenso, case when compenso <> calcolato then 'sconto di quel mese' end from contate
       ), numerate as (
-        insert into ricevuta (consegna_id, agenzia_id, anno, numero)
-        select consegna_id, agenzia_id, extract(year from giorno), row_number() over (partition by agenzia_id, extract(year from giorno) order by giorno, consegna_id)
+        insert into ricevuta (consegna_id, agenzia_id, anno, numero, dati)
+        select consegna_id, agenzia_id, extract(year from giorno), row_number() over (partition by agenzia_id, extract(year from giorno) order by giorno, consegna_id),
+          case when caso % 3 = 0 then '{}'::jsonb end
         from contate returning agenzia_id, anno, numero
+      ), contabili as (
+        insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, caricata_il, consegna_id, contenuto)
+        select casa_id, agenzia_id, da_lavoro_id, giorno + interval '10 hours', consegna_id, '%PDF-finto' from contate where caso % 3 = 0
       ), serie as (
         insert into serie_delle_ricevute (agenzia_id, di, anno, ultimo) select agenzia_id, 'consegna', anno, max(numero) from numerate group by agenzia_id, anno
       ), fatti as (
@@ -773,6 +778,19 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
         select 'consegna', 'consegna-registrata', 'banco', da_lavoro_id, casa_id, consegna_id, giorno + interval '10 hours' from contate
       )
       update incasso y set consegna_id = c.consegna_id from contate c where c.incasso_id = y.id`);
+    await tx.execute(sql`
+      with confermate as (
+        insert into conferma_della_consegna (consegna_id, persona_id, rappresentante_id, confermata_il)
+        select c.id, coalesce(c.persona_id, r.persona_id), r.id, c.giorno + 1 + interval '10 hours'
+        from consegna c left join rappresentante r on r.id = c.rappresentante_id
+        where c.mezzo = 'bonifico' and abs(hashtext(c.id::text)) % 10 > 0
+        returning consegna_id, persona_id, confermata_il
+      ), rifatte as (
+        insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+        select v.id, 'confermata', '%PDF-finto' from confermate k join ricevuta v on v.consegna_id = k.consegna_id
+      )
+      insert into fatto (voce, tipo, fonte, persona_id, casa_id, consegna_id, il)
+      select 'consegna', 'consegna-ricevuta', 'piattaforma', k.persona_id, c.casa_id, c.id, k.confermata_il from confermate k join consegna c on c.id = k.consegna_id`);
     await tx.execute(sql.raw(FILE_FINTI));
     for (const tabella of [...DEGLI_INCASSI, ...DELLE_CONSEGNE]) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
     await misureDelPilota.fai(tx, OGGI);

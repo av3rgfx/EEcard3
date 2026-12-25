@@ -69,6 +69,11 @@
   stroke: (paint: verde, thickness: 1.5pt, cap: "round", join: "round"),
   curve.move((1pt, 4.4pt)), curve.line((4pt, 7.6pt)), curve.line((10pt, 0.8pt)),
 )))
+// L'attesa: un orologio. Anche questo è solo un disegno.
+#let attesa = pdf.artifact(box(width: 11pt, height: 11pt, {
+  place(circle(radius: 5pt, stroke: 1.3pt + secondario))
+  place(curve(stroke: (paint: secondario, thickness: 1.3pt, cap: "round", join: "round"), curve.move((5pt, 2.2pt)), curve.line((5pt, 5.2pt)), curve.line((7.2pt, 6.4pt))))
+}))
 #let da-inserire(cosa) = box(fill: da-inserire-fondo, inset: (x: 2pt), outset: (y: 2pt), radius: 1pt)[#cosa da inserire]
 
 // --- In testa: ƎE e i dati dell'agenzia.
@@ -137,11 +142,10 @@
   v(-1.5mm)
   text(size: 8.5pt, fill: secondario, nome)
 }
-#let registrato-e-originale = block(breakable: false, width: 100%, fill: rgb("#faf6f3"), radius: 2mm, inset: 4mm, {
-  grid(columns: (auto, 1fr), column-gutter: 3mm, spunta, {
-    par(text(weight: 600, con-ee(d.registrato)))
-    par(d.originale)
-  })
+#let riquadro(icona, corpo) = block(breakable: false, width: 100%, fill: rgb("#faf6f3"), radius: 2mm, inset: 4mm, grid(columns: (auto, 1fr), column-gutter: 3mm, icona, corpo))
+#let registrato-e-originale = riquadro(spunta, {
+  par(text(weight: 600, con-ee(d.registrato)))
+  par(d.originale)
 })
 // «spazio»: in fondo alla pagina, o subito sotto le firme.
 #let registrata(spazio) = {

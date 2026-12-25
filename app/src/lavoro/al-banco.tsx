@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
-import { campoDiTesto, filaDelFoglio, Numero, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, filaDelFoglio, Numero, pallino, principaleNelFoglio, Riquadro, scelta, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { dalGiorno, giornoConIlPrimo } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
-import { CampiDellaRegola, pallino, scelta, Scelte } from "./campi-dell-incarico.tsx";
+import { CampiDellaRegola, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
 import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
 import { paginaDellaConsegna, type DaConsegnareInElenco } from "./consegna.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { DisegnoDellaCasa } from "./disegno-della-casa.tsx";
+import { CambiaLaPreferenza, IN_CHE_MODO } from "./foglio-della-preferenza.tsx";
 import {
   adesioneDellaProprieta,
   chiNonHaFirmato,
@@ -472,7 +473,8 @@ export function RegistraLIncasso({ personaId, casa: c, oggi, principale }: { per
 
 // «Registra la consegna» (sessione 6b): una carta per casa con qualcosa da consegnare, in cima ad «Al banco» di chi riceve e
 // nella scheda della casa. Quanto si consegna, tolto il compenso; senza la regola, quanto si è incassato e che cosa manca.
-export function RegistraLaConsegna({ casa: c, titolo, principale }: { casa: DaConsegnareInElenco; titolo: string; principale: boolean }) {
+// «cambia»: dove si apre il foglio per cambiare come vuole i soldi (sessione 6e); nella scheda della casa c'è già la sua riga.
+export function RegistraLaConsegna({ casa: c, titolo, principale, cambia }: { casa: DaConsegnareInElenco; titolo: string; principale: boolean; cambia?: string }) {
   const id = `consegna-${c.casaId}`;
   return (
     <section aria-labelledby={id} className="flex flex-wrap items-center gap-4 rounded-carta bg-carta p-6 shadow-carta">
@@ -483,8 +485,14 @@ export function RegistraLaConsegna({ casa: c, titolo, principale }: { casa: DaCo
         </h2>
         <p className="text-titolo tabular-nums">{euro(c.netto ?? c.incassato)}</p>
         <p className="text-base">
-          <span className="font-forte">{c.mancaLaRegola ? "Incassato, da consegnare" : "Da consegnare"}</span>: {c.mesi.length > 2 ? `${String(c.mesi.length)} mesi` : nomeDeiMesi(c.mesi).toLowerCase()}, in agenzia {dalGiorno(c.dal)}
+          <span className="font-forte">{c.mancaLaRegola ? "Incassato, da consegnare" : "Da consegnare"}{c.conBonifico && " con bonifico"}</span>: {c.mesi.length > 2 ? `${String(c.mesi.length)} mesi` : nomeDeiMesi(c.mesi).toLowerCase()}, in agenzia {dalGiorno(c.dal)}
         </p>
+        {cambia && (
+          <p className="flex flex-wrap items-center gap-x-3 text-base">
+            <span className="text-testo-secondario">Preferisce riceverli {IN_CHE_MODO[c.preferenza ?? "agenzia"]}</span>
+            <CambiaLaPreferenza a={cambia} casa={indirizzoBreve(c)} />
+          </p>
+        )}
         {c.mancaLaRegola && <p className="text-base font-forte text-ambra">Manca la regola del compenso</p>}
       </div>
       <Link

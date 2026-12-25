@@ -6,6 +6,7 @@ import {
   COMPUTER,
   database,
   guarda,
+  laPaginaIntera,
   passaIlBenvenuto,
   PIVA_DELLA_GLICINI,
   REGOLA,
@@ -156,7 +157,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await expect(dove.getByText("Mostra la tessera: ti trovano subito.")).toBeVisible();
     await expect(fatti(chiara).getByRole("term")).toHaveText(["Proprietà", "In affitto", "ƎE consegna il canone a", "Chi conferma a ƎE di averlo ricevuto"]);
     await expect(fatti(chiara).getByRole("definition")).toHaveText(["Marta FerriPaolo Gentile", "Chiara Monti", "Marta Ferri", "Marta Ferri"]);
-    expect(await chiara.content()).not.toMatch(/ompenso|incasso|10 giorni|@esempio/);
+    expect(await laPaginaIntera(chiara)).not.toMatch(/ompenso|incasso|10 giorni|@esempio/);
     await guarda(chiara, "p4-s1-6-chiara");
     await dove.getByRole("link", { name: "Apri la tessera" }).click();
     await titolo(chiara, "La tua tessera");
@@ -267,7 +268,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await expect(davide.getByRole("region", { name: "Dove pagare" })).toContainText(
       "Con bonifico sul conto di ƎE: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.",
     );
-    expect(await davide.content()).not.toMatch(/Andrea|Conti|Giulia|Neri|01234565008|ompenso/);
+    expect(await laPaginaIntera(davide)).not.toMatch(/Andrea|Conti|Giulia|Neri|01234565008|ompenso/);
     await guarda(davide, "p4-s3-5-davide");
   });
 

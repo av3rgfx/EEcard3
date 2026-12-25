@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CONSEGNA_A_DAVIDE, CONSEGNA_A_MARTA, CONSEGNE_DI_PROVA } from "../prova/ricevute";
+import { CONSEGNA_A_DAVIDE, CONSEGNA_A_MARTA, CONSEGNA_CON_BONIFICO, CONSEGNA_CONFERMATA, CONSEGNE_DI_PROVA } from "../prova/ricevute";
 import { fileInParole } from "../src/lavoro/incasso";
 import { inParole, type DatiDellaConsegna } from "../src/lavoro/ricevuta-della-consegna";
 
@@ -99,6 +99,41 @@ describe("chi riceve e chi ritira", () => {
     expect(voce(senza, "Consegnata a")).toEqual(["Andrea Conti, proprietà, persona indicata nell'incarico"]);
     const uomo = foglio({ chiRiceve: { chi: "Paolo Gentile", forma: "maschile", societa: false } });
     expect(voce(uomo, "Consegnata a")).toEqual(["Paolo Gentile, proprietario, indicato nell'incarico"]);
+  });
+});
+
+// Sessione 6e; DESIGN.md, «Campi della ricevuta della consegna»: nessuna firma in agenzia, al suo posto la conferma di chi riceve.
+describe("con un bonifico", () => {
+  const societa = { chiRiceve: GLICINI, rappresentante: "Giorgio Valli", proprietari: [{ ...GLICINI, indicata: true }] };
+  test("una copia sola, senza firme: il foglio dice come si conferma", () => {
+    expect(inParole(CONSEGNA_CON_BONIFICO, "foglio")).toMatchObject({
+      copie: [null],
+      firme: [],
+      mezzo: "Bonifico di ƎE",
+      conferma: { titolo: "Conferma della proprietaria", testo: "Marta Ferri conferma in Connetto con «Ricevuto», quando il bonifico è arrivato.", arrivata: false },
+    });
+    const titolo = (chiRiceve: DatiDellaConsegna["chiRiceve"]) => inParole({ ...CONSEGNA_CON_BONIFICO, chiRiceve }, "foglio").conferma?.titolo;
+    expect(titolo({ chi: "Paolo Gentile", forma: "maschile", societa: false })).toBe("Conferma del proprietario");
+    expect(titolo({ chi: "Andrea Conti", forma: null, societa: false })).toBe("Conferma della proprietà");
+  });
+  test("il PDF: inviata, in attesa del «Ricevuto»; poi confermata, da chi e quando", () => {
+    expect(inParole(CONSEGNA_CON_BONIFICO, "pdf")).toMatchObject({
+      conferma: { testo: "Consegna inviata, in attesa del «Ricevuto» di Marta Ferri.", arrivata: false },
+      registrato: "Consegna registrata da Sara Bianchi per ƎE il 14 gennaio 2027.",
+      originale: "La contabile del bonifico è in Connetto.",
+    });
+    expect(inParole(CONSEGNA_CONFERMATA, "confermata")).toMatchObject({ conferma: { testo: "Consegna confermata da Marta Ferri il 16 gennaio 2027 con «Ricevuto».", arrivata: true }, copie: [null] });
+  });
+  test("per una società conferma chi la rappresenta quel giorno, che può essere un'altra persona", () => {
+    const d = { ...CONSEGNA_CON_BONIFICO, ...societa };
+    expect(inParole(d, "foglio").conferma?.testo).toBe("Chi rappresenta Glicini Immobiliare S.r.l. conferma in Connetto con «Ricevuto», quando il bonifico è arrivato.");
+    expect(inParole(d, "pdf").conferma?.testo).toBe("Consegna inviata, in attesa del «Ricevuto» di chi rappresenta Glicini Immobiliare S.r.l.");
+    expect(inParole({ ...d, conferma: { da: "Teresa Bassi", giorno: "2027-01-18" } }, "confermata").conferma?.testo).toBe(
+      "Consegna confermata da Teresa Bassi, per Glicini Immobiliare S.r.l., il 18 gennaio 2027 con «Ricevuto».",
+    );
+  });
+  test("in contanti niente conferma: vale la firma", () => {
+    expect(foglio().conferma).toBeNull();
   });
 });
 

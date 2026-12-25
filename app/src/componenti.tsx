@@ -13,6 +13,9 @@ export const pulsanteSulFondo =
 export const pulsanteTesto = "min-h-11 rounded-full px-1 text-base font-forte text-rame underline underline-offset-4";
 export const campoDiTesto =
   "min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base text-testo aria-invalid:border-ambra";
+// Una risposta fra poche, da scegliere: la riga e il suo pallino.
+export const scelta = "flex min-h-11 items-center gap-3 text-base";
+export const pallino = "size-5 shrink-0 accent-rame";
 
 // Il riquadro ambra sotto il pulsante («Errore al suo posto»). Ciò che non è un errore di chi legge si annuncia senza
 // interrompere.
@@ -112,7 +115,10 @@ export function Foglio({ id, titolo, chiudi, children }: { id: string; titolo: s
   const finestra = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const aperta = finestra.current;
-    if (aperta && !aperta.open) aperta.showModal();
+    if (!aperta || aperta.open) return;
+    aperta.showModal();
+    // Il browser mette il fuoco sul primo comando: fra due scelte sembrerebbe scelta quella, non quella di adesso (sessione 6e).
+    if (document.activeElement?.matches("input[type=radio]")) aperta.querySelector<HTMLElement>("input[type=radio]:checked")?.focus();
   }, []);
   return (
     <ChiudiIlFoglio.Provider value={chiudi}>
@@ -202,11 +208,17 @@ export function PulsanteConPerche({
 
 // La conferma al suo posto (DESIGN.md, «Interazioni e stati (percorso 1)»): riquadro tenue verde con la spunta; il fuoco
 // va lì e lo screen reader la legge con calma.
-export function Conferma({ testo }: { testo: string }) {
+// «seLibero»: arriva da sola dopo un po', quindi il fuoco lo prende solo se nessuno intanto è andato altrove. È libero anche
+// se sta su ciò che contiene la destinazione: su Safari un tocco dà il fuoco a <main>, non al pulsante.
+export const fuocoLibero = (dove: Element | null) => {
+  const adesso = document.activeElement;
+  return !adesso || !dove || adesso.contains(dove) || dove.contains(adesso);
+};
+export function Conferma({ testo, seLibero = false }: { testo: string; seLibero?: boolean }) {
   const riquadro = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    riquadro.current?.focus();
-  }, [testo]);
+    if (!seLibero || fuocoLibero(riquadro.current)) riquadro.current?.focus();
+  }, [testo, seLibero]);
   return (
     <p
       ref={riquadro}

@@ -3,6 +3,7 @@ import { Form, Link, useSubmit } from "react-router";
 import { Importo, pulsantePrincipale, pulsanteSecondario } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { Dato, Sezione, TornaIndietro, unita } from "./casa.tsx";
+import { collegamento } from "./chiama.tsx";
 import type { RicevutaInPagina, RicevuteInPagina } from "./ricevute.ts";
 
 // La scheda «Ricevute» e una ricevuta aperta (sessione 5d; DESIGN.md, «Schermate dell'inquilino» e «Testi e forme
@@ -113,10 +114,16 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
         <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
         <span className="min-w-0 wrap-anywhere">{ricevuta.testo}</span>
       </p>
+      {ricevuta.conferma && <p className="text-base wrap-anywhere">{ricevuta.conferma}</p>}
       <p className="text-base wrap-anywhere">{ricevuta.casa}</p>
       {ricevuta.fattura && <p className="text-base wrap-anywhere">{ricevuta.fattura}</p>}
       {/* «key»: passando a un'altra ricevuta il file di prima non resta, e «Invia» non può mandare quella sbagliata. */}
       <InviaOScarica key={ricevuta.pdf} pdf={ricevuta.pdf} nome={ricevuta.nomeDelFile} titolo={ricevuta.titolo} />
+      {ricevuta.contabile && (
+        <a href={ricevuta.contabile} target="_blank" rel="noopener" className={collegamento}>
+          Vedi la contabile
+        </a>
+      )}
       <p className="text-secondario text-testo-secondario wrap-anywhere">{ricevuta.registrata}</p>
     </section>
   );

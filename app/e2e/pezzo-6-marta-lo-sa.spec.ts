@@ -56,7 +56,7 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
       const { corretto, ...campiSuoi } = altro;
       const { daConsegnare: ora } = letta;
       const correzioni = corretto ? { [ora.mesi[0]?.id ?? ""]: { compenso: corretto, motivo: MOTIVO } } : {};
-      const campi = { incassi: ora.incassi.map((i) => i.id), visto: "", fattura: "FATTPA-0000000000000000000000000000001/B", correzioni, altraPersona: false, nome: "", delegaDel: "", controllata: false, ...campiSuoi };
+      const campi = { incassi: ora.incassi.map((i) => i.id), visto: "", fattura: "FATTPA-0000000000000000000000000000001/B", correzioni, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora.preferenza ?? "agenzia", ...campiSuoi };
       expect(await registraLaConsegna(db, sara, { casaId, modulo: randomUUID() }, { ...campi, visto: ilRiepilogo(ora, campi).visto }, new Date(alleOre(giorno, "11:20")))).toEqual({ esito: "registrato" });
     };
     // 1: sette mesi in una consegna, l'ultimo è un acconto, con la delega. 2: dieci anni di acconti, due al mese. 3: una
@@ -132,7 +132,8 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
   test("centinaia di ricevute: si apre l'anno di oggi, e gli altri si aprono uno per volta; i mesi passati aspettano ancora", async ({ browser }) => {
     const pagina = await marta(browser);
     const main = pagina.getByRole("main");
-    await expect(main).toContainText("I soldi di 120 mesi ti aspettano in agenzia.");
+    // Insieme sono più di 5.000 €: in contanti non si può (sessione 6e).
+    await expect(main).toContainText("I soldi di 120 mesi arrivano con bonifico.");
     await pagina.goto(`/casa/${casaN(5)}`);
     await expect(main).toContainText(new RegExp(`${ilMese(mesiPrima(1))}[ \\d]*: 864,50\\s€ ti aspettano in agenzia`));
     await expect(main).toContainText(new RegExp(`${ilMese(PRIMO)}: 864,50\\s€ ti aspettano in agenzia dal 4 ${MESE}\\. Passa quando vuoi`));
