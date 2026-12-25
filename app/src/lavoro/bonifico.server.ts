@@ -4,7 +4,7 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { mesiCheMancano } from "../notte/canoni.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
-import { cosaImpedisceIlBonifico, forseGiaContati, leggiLArrivo, type ImpedimentoDelBonifico, type SoldiScritti } from "./bonifico.ts";
+import { cosaImpedisceIlBonifico, forseGiaContati, leggiLArrivo, type CampiDelBonifico, type ImpedimentoDelBonifico, type SoldiScritti } from "./bonifico.ts";
 import { UUID } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { meseDopo } from "./correzione.ts";
@@ -13,13 +13,16 @@ import {
   avvisaDelPagamento,
   bloccaChiPaga,
   chiLiHaPagati,
+  eAppenaEntrata,
   importoScritto,
   mesiScelti,
   registratoIn,
+  registratoInJson,
   scriviLIncasso,
   valido,
   type DiChi,
   type MeseDellIncasso,
+  type Registrato,
 } from "./incasso.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { conLaSuaRicevuta, type SenzaRicevuta } from "./ricevuta.server.ts";
@@ -37,14 +40,14 @@ export type DelBonifico = DiChi & { locazioneId: string | null };
 // Chi paga è un inquilino di quell'affitto, anche già finito o non ancora cominciato (scelta D), o la società inquilina che
 // rappresenta oggi. Le date non contano: il bonifico dell'ultimo mese può arrivare dopo l'uscita.
 const chiPaga = (operatore: Operatore, { personaId, casaId, locazioneId }: Omit<DelBonifico, "modulo">, oggi: string) => sql`
-  select x.persona_id, x.societa_id, x.locazione_id, l.dal, l.al, parte.chi
+  select x.persona_id, x.societa_id, x.locazione_id, x.dal, x.al, l.dal as comincia, parte.chi
   from locazione l join inquilino x on x.locazione_id = l.id
     cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where l.casa_id = ${casaId} and l.agenzia_id = ${operatore.agenziaId} and (${locazioneId}::uuid is null or l.id = ${locazioneId}::uuid)
     and (x.persona_id = ${personaId} or x.societa_id in (
       select r.societa_id from rappresentante r
       where r.persona_id = ${personaId} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)))
-  order by (l.dal <= ${oggi}::date and (l.al is null or l.al >= ${oggi}::date)) desc nulls last, l.dal desc nulls last, x.persona_id nulls last, x.creato_il, x.id
+  order by (x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) desc nulls last, l.dal desc nulls last, x.persona_id nulls last, x.creato_il, x.id
   limit 1`;
 
 type Situazione = Indirizzo & {
@@ -52,15 +55,17 @@ type Situazione = Indirizzo & {
   societaId: string | null;
   locazioneId: string;
   chi: string;
-  // Dell'affitto: per dire «finito il …» o «comincia il …».
+  // Di chi paga: per dire «finito il …» o «comincia il …».
   dal: string;
   al: string | null;
   // La casa è attiva e l'incarico in vigore, firmato da tutti, fa passare i soldi da ƎE: in agenzia o sul suo conto.
   siRegistra: boolean;
+  dovePaga: "agenzia" | "bonifico-ee" | "bonifico-proprietario" | null;
   versione: number | null;
   parziali: boolean;
   // Entro quanti giorni dall'arrivo ƎE consegna.
   termine: number | null;
+  appenaEntrata: boolean;
   mesi: MeseDellIncasso[];
   scritti: SoldiScritti[];
 };
@@ -68,14 +73,16 @@ type Situazione = Indirizzo & {
 // Quanto indietro si guardano i soldi già scritti: l'anno in cui può cadere il giorno d'arrivo, più i giorni della domanda. Quelli
 // dei mesi ancora aperti si leggono tutti, di qualunque giorno.
 const INDIETRO = 386;
+// Di chi è uscito prima degli altri inquilini, solo i mesi fino alla sua uscita.
+const entroLUscita = (mese: string) => sql.raw(`coalesce(${mese} <= (select al from paga), true)`);
 const aRoma = (quando: string) => sql.raw(`(${quando} at time zone 'Europe/Rome')::date`);
 const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi: string) => sql`
   with paga as (${chiPaga(operatore, di, oggi)}),
-    ${mesiCheMancano(oggi, { fino: sql`select greatest(${meseDopo(oggi)}::date, dal) from paga`, soloDi: sql`(select locazione_id from paga)` })},
+    ${mesiCheMancano(oggi, { fino: sql`select greatest(${meseDopo(oggi)}::date, comincia) from paga`, soloDi: sql`(select locazione_id from paga)` })},
     aperti as (
       select k.id, k.mese, t.scadenza, t.dovuto, t.pagato, k.aggiunto_il
       from canone_del_mese k cross join lateral conto_del_mese(k.id) t
-      where k.locazione_id = (select locazione_id from paga) and t.pagato < t.dovuto),
+      where k.locazione_id = (select locazione_id from paga) and ${entroLUscita("k.mese")} and t.pagato < t.dovuto),
     -- I soldi già scritti per questa casa, di chiunque, su tutti e due i conti; e i bonifici di chi paga per le altre sue case.
     soldi as (
       select i.id, i.mezzo as come, i.giorno as arrivato, ${aRoma("i.registrato_il")} as scritto, i.registrato_il as il, i.importo, i.locazione_id,
@@ -100,12 +107,12 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
   select paga.persona_id as "personaId", paga.societa_id as "societaId", paga.locazione_id as "locazioneId", paga.chi, paga.dal, paga.al,
     c.via, c.civico, c.interno, c.comune,
     coalesce(c.attiva_dal <= ${oggi}::date and i.dove_paga in ('agenzia', 'bonifico-ee') and incarico_firmato_da_tutti(c.id, ${oggi}::date), false) as "siRegistra",
-    i.versione, coalesce(i.parziali, false) as parziali, i.termine_giorni as termine,
+    i.dove_paga as "dovePaga", i.versione, coalesce(i.parziali, false) as parziali, i.termine_giorni as termine, ${eAppenaEntrata(sql`paga.dal`, oggi)} as "appenaEntrata",
     (select coalesce(json_agg(m order by m.mese), '[]') from (
       select a.mese, a.scadenza, a.dovuto, a.pagato, true as aperto, v.canone, v.oneri, a.aggiunto_il as "daPrima"
       from aperti a cross join lateral (select canone, oneri from versioni_del_mese(a.id) order by posto desc limit 1) v
       union all
-      select mese, scadenza, canone + oneri, 0, false, canone, oneri, null from mesi) m) as mesi,
+      select mese, scadenza, canone + oneri, 0, false, canone, oneri, null from mesi where ${entroLUscita("mese")}) m) as mesi,
     (select coalesce(json_agg(json_build_object('id', x.id, 'come', x.come, 'arrivato', x.arrivato, 'scritto', x.scritto, 'importo', x.importo,
         'mesi', case when x.come = 'mandato'
           then (select coalesce(json_agg(distinct k.mese order by k.mese), '[]') from incasso y join parte_dell_incasso p on p.incasso_id = y.id join canone_del_mese k on k.id = p.canone_del_mese_id where y.consegna_id = x.id)
@@ -122,24 +129,20 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
 export type PaginaDelBonifico = Omit<Situazione, "personaId" | "societaId">;
 const delBonifico = (di: DelBonifico) => valido(di) && (di.locazioneId === null || UUID.test(di.locazioneId));
 
-// La pagina: i mesi che può pagare e i soldi già scritti, o «registrato» se questo modulo è già arrivato: la conferma è quella
-// dell'incasso (paginaDellaRicevuta). Una richiesta sola; null se la persona non è, e non è stata, in affitto in questa casa.
-export async function paginaDelBonifico(db: Database, operatore: Operatore, di: DelBonifico, oggi = oggiARoma()): Promise<{ registrato: true } | { registrato: false; daPagare: PaginaDelBonifico } | null> {
+// La pagina: i mesi che può pagare e i soldi già scritti, o il bonifico già registrato con questo modulo. Una richiesta sola; null se la persona non è, e non è stata, in affitto in questa casa.
+export async function bonificoDaRegistrare(db: Database, operatore: Operatore, di: DelBonifico, oggi = oggiARoma()): Promise<{ registrato: Registrato } | { registrato: null; daPagare: PaginaDelBonifico } | null> {
   if (!delBonifico(di)) return null;
   const [riga] = (
-    await db.execute<{ registrato: boolean; daPagare: Situazione | null }>(sql`
-      select exists (select 1 ${registratoIn(operatore, di)}) as registrato,
+    await db.execute<{ registrato: Registrato | null; daPagare: Situazione | null }>(sql`
+      select ${registratoInJson(operatore, di)} as registrato,
         (select to_json(s) from (${situazione(operatore, di, oggi)}) s) as "daPagare"`)
   ).rows;
-  if (riga?.registrato) return { registrato: true };
+  if (riga?.registrato) return { registrato: riga.registrato };
   if (!riga?.daPagare) return null;
-  const { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, versione, parziali, termine, mesi, scritti } = riga.daPagare;
-  return { registrato: false, daPagare: { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, versione, parziali, termine, mesi, scritti } };
+  const { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, dovePaga, versione, parziali, termine, appenaEntrata, mesi, scritti } = riga.daPagare;
+  return { registrato: null, daPagare: { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, dovePaga, versione, parziali, termine, appenaEntrata, mesi, scritti } };
 }
 
-// Il modulo: ogni mese con quanto mancava quando la pagina si è aperta, l'importo e il giorno scritti dalla banca, e i soldi già
-// scritti per cui chi registra ha risposto «Sono altri soldi».
-export type CampiDelBonifico = { mesi: string[]; importo: string; arrivato: string; visti: string[] };
 export type EsitoDelBonifico =
   // Anche lo stesso modulo inviato di nuovo.
   | { esito: "registrato" }

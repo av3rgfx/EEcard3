@@ -203,14 +203,14 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
             <Riquadro
               id="senza-ricevuta"
               testo={`La consegna non è registrata: ${
-                risposta.nonSiStampa ? daRiscrivere(risposta.nonSiStampa) : "la ricevuta non si è preparata. Riprova; se non riesce ancora, i soldi restano in agenzia finché non si registra."
+                risposta.nonSiStampa ? daRiscrivere(risposta.nonSiStampa) : "la ricevuta non si è preparata. Riprova; se non riesce ancora, i soldi restano a ƎE finché non si registra."
               }`}
             />
           )}
           {inSospeso && ora.incassi.length > 0 && ora.siConsegna && <p className={daControllare}>{inSospeso}</p>}
           {ora.incassi.length === 0 ? (
             <Niente titolo="Niente da consegnare" casa={casa}>
-              <p className="text-base">Quando in agenzia si incassa un canone di questa casa, qui c&apos;è quanto consegnare.</p>
+              <p className="text-base">Quando ƎE incassa un canone di questa casa, in agenzia o con un bonifico, qui c&apos;è quanto consegnare.</p>
               {!gia && !daUnAltro && ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
             </Niente>
           ) : ora.siConsegna ? (

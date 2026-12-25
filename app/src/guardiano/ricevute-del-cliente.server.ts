@@ -3,7 +3,7 @@ import { inizioDelleRicevuteInSql, type InizioDelleRicevute } from "../clienti/t
 import type { Database } from "../db.server.ts";
 import type { Indirizzo } from "../lavoro/chi-e-dove.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
-import type { MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
+import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
 import { CHI_RICEVE, fontiDi, I_SUOI_RAPPORTI, LA_CONFERMA, nomeDi, RAPPORTI_IN_JSON, type ConfermaLetta, type ContoDellaConsegna, type RapportoLetto } from "./case-del-cliente.server.ts";
 import { decidi, leggeIlMese, leggeLaContabile, leggeLaRicevuta, rappresentaOggi, type Fonti } from "./tabella.ts";
 
@@ -23,7 +23,7 @@ export type ElencoLetto = { rapporti: RapportoLetto[]; case: (Indirizzo & { id: 
 type Comune = { agenziaId: string; giorno: string; registrata: string; importo: number; da: string; casa: Indirizzo };
 type DelCanoneLetta = NumeroDellaRicevuta &
   DaDecidere &
-  Comune & { di: "canone"; id: string; chi: string; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number; aEE: number }[] };
+  Comune & { di: "canone"; id: string; chi: string; mezzo: MezzoDellIncasso; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number; aEE: number }[] };
 // «id» e il numero sono vuoti se la consegna non ha una ricevuta. «chi»: la persona che ha ritirato, o che ha dato la delega.
 type DellaConsegnaLetta = DaDecidere &
   Comune & {
@@ -68,7 +68,7 @@ export const lElencoInSql = (oggi: string): SQL<ElencoLetto> => sql<ElencoLetto>
 // Le ricevute per intero, da dove dice «canone» e «consegna», dalla più recente.
 const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(x.ricevuta order by x.giorno desc, x.registrato_il desc, x.di desc, x.numero desc), '[]') from (
   select 'canone' as di, i.giorno, i.registrato_il, r.numero, json_build_object('di', 'canone', 'id', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
-      'agenziaId', r.agenzia_id, 'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'giorno', i.giorno,
+      'agenziaId', r.agenzia_id, 'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'giorno', i.giorno, 'mezzo', i.mezzo,
       'registrata', (i.registrato_il at time zone 'Europe/Rome')::date, 'importo', i.importo, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
       'da', ${CHI_REGISTRA(sql`i.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`l.casa_id`)},
       'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'importo', p.importo, 'scadenza', t.scadenza, 'dovuto', t.dovuto, 'pagato', t.pagato,

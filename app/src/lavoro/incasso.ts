@@ -114,13 +114,13 @@ export const entroQuando = (m: Pick<MeseDaIncassare, "mese" | "scadenza" | "paga
   `${inAnticipo(m, oggi) ? "in anticipo, " : m.scadenza < oggi ? "era da pagare " : ""}${entroIl(m.scadenza)}${m.daPrima ? ", da prima di Connetto" : ""}${m.pagato > 0 ? `, già arrivati ${euro(m.pagato)}` : ""}`;
 
 // Con un acconto: quanto resta di ogni mese spuntato. Null se la somma li copre tutti.
-export function restaDaPagare(importo: number, mesi: readonly MeseDaIncassare[]): string | null {
+export function restaDaPagare(importo: number, mesi: readonly MeseDaIncassare[], comeDirlo = "Restano da pagare"): string | null {
   const parti = dividi(importo, mesi);
   const resti = mesi.flatMap((m) => {
     const resta = manca(m) - (parti.find((p) => p.mese === m.mese)?.importo ?? 0);
     return resta > 0 ? [`${euro(resta)} di ${meseDi(m.mese)}`] : [];
   });
-  return resti.length > 0 ? `Restano da pagare ${elenco.format(resti)}.` : null;
+  return resti.length > 0 ? `${comeDirlo} ${elenco.format(resti)}.` : null;
 }
 
 export function inParole(i: Impedimento, chi: string): string {

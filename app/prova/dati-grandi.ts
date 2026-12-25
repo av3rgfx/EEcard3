@@ -716,7 +716,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // su cinque a dicembre e uno su venti a novembre, e dove l'incarico lo ammette uno su dieci è pagato a metà. Le righe
     // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una. Un incasso su
     // quaranta ha una ricevuta di carta, con il numero del blocchetto (sessione 5e). Dalla sessione 7a anche dove si paga con
-    // bonifico sul conto di ƎE, che ha la stessa ricevuta e la stessa consegna: il database quei bonifici li accetta dalla 7b.
+    // bonifico sul conto di ƎE, che ha la stessa ricevuta e la stessa consegna (sessione 7b).
     const DEGLI_INCASSI = ["incasso", "arrivo", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`

@@ -96,13 +96,13 @@ describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
     const manca = DOVUTO - arrivati;
     expect(await conto()).toEqual({ dovuto: DOVUTO, pagato: arrivati });
 
-    // Chi abita la casa: il titolo dice pagato, quanto manca o quando si paga; le voci dicono le stesse cifre.
+    // Chi abita la casa: il titolo dice pagato, che ne manca una parte o quando si paga; le voci dicono le stesse cifre.
     const diChiara = await laCasa(CHIARA);
     if (arrivati === 0) expect(diChiara).toMatchObject({ titolo: "Febbraio: paghi entro venerdì 5", totale: euro(DOVUTO) });
     else if (manca === 0) expect([diChiara.titolo, diChiara.totale, diChiara.importi, diChiara.dove]).toEqual(["Febbraio è pagato", euro(DOVUTO), [], null]);
     else {
-      expect(diChiara).toMatchObject({ titolo: `Febbraio: mancano ${euro(manca)}`, totale: null });
-      expect(diChiara.importi).toEqual(["canone 1.200,00 €", "spese 75,00 €", `già arrivati ${euro(arrivati)}`, `mancano ${euro(manca)}`]);
+      expect(diChiara).toMatchObject({ titolo: "Febbraio: manca ancora una parte", totale: euro(manca) });
+      expect(diChiara.importi).toEqual(["canone 1.200,00 €", "spese 75,00 €", `già arrivati ${euro(arrivati)}`]);
     }
 
     // Chi possiede.

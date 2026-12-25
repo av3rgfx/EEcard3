@@ -83,7 +83,7 @@ export function ricevutaInPagina(r: RicevutaCheSiApre): RicevutaInPagina {
   return {
     ...comune,
     // Prima chi ha pagato: con «Ricevuti da ƎE …, da Luca» i due clienti simulati che l'hanno letta credevano i soldi dati da ƎE (5f).
-    testo: `Pagati da ${r.chi} in contanti, in agenzia, ${quando}. Li ha ricevuti ƎE.`,
+    testo: r.mezzo === "bonifico" ? `Pagati da ${r.chi} con bonifico, arrivato sul conto di ƎE ${quando}.` : `Pagati da ${r.chi} in contanti, in agenzia, ${quando}. Li ha ricevuti ƎE.`,
     righe: r.mesi.map((m) => ({ nome: `${meseEAnno(m.mese)}${m.aggiunto ? ", da prima di Connetto" : ""}`, valore: euro(m.importo) })),
     registrata: Object.values(registrataEOriginale({ ...r, giorno: r.registrata })).join(" "),
   };

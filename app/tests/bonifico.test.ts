@@ -8,7 +8,7 @@ import { FILE_FINTI } from "../prova/file-finti";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, CARTELLA_MIGRAZIONI, type Database } from "../src/db.server";
-import { paginaDelBonifico, registraIlBonifico, type EsitoDelBonifico } from "../src/lavoro/bonifico.server";
+import { bonificoDaRegistrare, registraIlBonifico, type EsitoDelBonifico } from "../src/lavoro/bonifico.server";
 import { ilRiepilogo } from "../src/lavoro/consegna";
 import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.server";
 import { registraLIncasso } from "../src/lavoro/incasso.server";
@@ -65,7 +65,7 @@ const registra = ({ casa = 1, chi = casa, modulo = randomUUID(), locazione = nul
     adesso,
   );
 const pagina = (di: { casa?: number; chi?: number; modulo?: string; locazione?: string | null; da?: Operatore; oggi?: string } = {}) =>
-  paginaDelBonifico(prova.db, di.da ?? sara, { personaId: personaN(di.chi ?? di.casa ?? 1), casaId: casaN(di.casa ?? 1), locazioneId: di.locazione ?? null, modulo: di.modulo ?? randomUUID() }, di.oggi ?? OGGI);
+  bonificoDaRegistrare(prova.db, di.da ?? sara, { personaId: personaN(di.chi ?? di.casa ?? 1), casaId: casaN(di.casa ?? 1), locazioneId: di.locazione ?? null, modulo: di.modulo ?? randomUUID() }, di.oggi ?? OGGI);
 const daPagare = async (di: Parameters<typeof pagina>[0] = {}) => {
   const letta = await pagina(di);
   return letta && !letta.registrato ? letta.daPagare : null;
@@ -209,7 +209,7 @@ describe("una volta sola", () => {
     expect(esiti(await Promise.all([registra({ modulo }), registra({ modulo }), registra({ modulo })]))).toEqual(["registrato", "registrato", "registrato"]);
     expect(await registra({ modulo, da: elena, importo: "100,00" })).toEqual({ esito: "registrato" });
     expect(await incassi()).toEqual([{ giorno: IERI, importo: DOVUTO, mezzo: "bonifico", altri: false }]);
-    expect(await pagina({ modulo })).toEqual({ registrato: true });
+    expect(await pagina({ modulo })).toMatchObject({ registrato: { mezzo: "bonifico", giorno: IERI, importo: DOVUTO, daConsegnareEntro: "2027-03-14", casaId: casaN(1) } });
   });
 
   test("Sara ed Elena scrivono insieme lo stesso mese intero: ne resta uno, e chi arriva seconda legge chi, quando e quanto", async () => {
@@ -341,7 +341,8 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     const consegna = { casaId: casaN(2), modulo: randomUUID() };
     const letta = await paginaDellaConsegna(prova.db, sara, consegna, "2027-02-26");
     if (!letta || letta.registrata) throw new Error("La consegna non si apre");
-    const campi = { incassi: [primo], fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "bonifico" as const, contabile: "", preferenza: "agenzia" as const };
+    const [contabile] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, '%PDF-finto') returning id", [casaN(2), ID_AGENZIA, ID_SARA]);
+    const campi = { incassi: [primo], fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "bonifico" as const, contabile: contabile?.id ?? "", preferenza: "agenzia" as const };
     expect(await registraLaConsegna(prova.db, sara, consegna, { ...campi, visto: ilRiepilogo(letta.daConsegnare, campi).visto }, new Date("2027-02-26T09:00:00Z"))).toEqual({ esito: "registrato" });
     expect((await daPagare({ casa: 2 }))?.scritti).toMatchObject([
       { come: "mandato", arrivato: "2027-02-26", chi: "Marta Ferri", mesi: [FEBBRAIO], ricevuta: null },

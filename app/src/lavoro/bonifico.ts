@@ -2,7 +2,7 @@ import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
-import { cosaImpedisce, esiste, inParole, manca, numeroDellaRicevuta, quantoManca, type Impedimento, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
+import { cosaImpedisce, esiste, inParole, numeroDellaRicevuta, quantoManca, restaDaPagare, type Impedimento, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
 
 // «Registra il bonifico», arrivato sul conto di ƎE (pezzo 7, sessione 7b; PRODUCT.md §10.3; proposte 1 e 3 e scelte A–D del ticket
 // .scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md; ARCHITECTURE.md, «Esiti della sessione 7b»): il giorno in cui è
@@ -59,6 +59,24 @@ export function leggiLArrivo(scritto: string, oggi: string): { arrivato: string;
   return { arrivato: scritto, errore: null };
 }
 
+export const primoGiornoDArrivo = (oggi: string) => new Date(Date.parse(oggi) - UN_ANNO * 86_400_000).toISOString().slice(0, 10);
+
+// Il modulo: ogni mese con quanto mancava quando la pagina si è aperta, la cifra e il giorno scritti dalla banca, e i soldi già
+// scritti per cui chi registra ha risposto «Sono altri soldi».
+export type CampiDelBonifico = { mesi: string[]; importo: string; arrivato: string; visti: string[] };
+export function campiDelBonifico(modulo: Pick<FormData, "get" | "getAll">): CampiDelBonifico {
+  const campo = (nome: string, lungo: number) => {
+    const valore = modulo.get(nome);
+    return typeof valore === "string" ? valore.slice(0, lungo) : "";
+  };
+  return {
+    mesi: modulo.getAll("mesi").filter((m) => typeof m === "string"),
+    importo: campo("importo", 200),
+    arrivato: campo("arrivato", 20),
+    visti: campo("altri-soldi", 20_000).split(",").filter(Boolean),
+  };
+}
+
 // Che cosa impedisce di registrarlo, o null. Che sia di meno non lo decide l'incarico: i soldi sono già arrivati (proposta 1). Di più
 // si rifiuta, finché Connetto non sa tenere ciò che avanza (pezzo 8); prima però si guarda se sono soldi già scritti, perché chi
 // ne trova «troppi» spesso sta riscrivendo un bonifico già registrato.
@@ -68,8 +86,10 @@ export function cosaImpedisceIlBonifico({ mesi, importo, arrivato, daGuardare }:
   return arrivato.errore ?? (daGuardare ? { perche: "altri-soldi" } : soldi);
 }
 
-export function bonificoInParole(i: ImpedimentoDelBonifico, chi: string): string {
+export function bonificoInParole(i: ImpedimentoDelBonifico | { perche: "altri-soldi" }, chi: string): string {
   switch (i.perche) {
+    case "altri-soldi":
+      return "Guarda i soldi già scritti qui sopra. Se questi sono altri, spunta «Sono altri soldi»; se sono gli stessi, non registrarli.";
     case "importo":
       return "Scrivi quanto è arrivato, come lo dice la banca: per esempio 790,00.";
     case "troppo":
@@ -85,14 +105,14 @@ export function bonificoInParole(i: ImpedimentoDelBonifico, chi: string): string
   }
 }
 
-// Con meno di quanto manca: quanto mancherà, e perché si registra lo stesso se l'incarico i parziali non li ammette.
+// Con meno di quanto manca: quanto mancherà, e perché si registra lo stesso se l'incarico i parziali non li ammette. Con più mesi
+// spuntati si dice di quali, anche di uno a cui la somma non arriva.
 export function mancheranno(importo: number, mesi: readonly MeseDaIncassare[], parziali: boolean): string | null {
   const resta = quantoManca(mesi) - importo;
   if (resta <= 0) return null;
-  return `Mancheranno ${euro(resta)}.${parziali ? "" : " L'incarico non ammette i parziali, ma questi soldi sono già arrivati: si registrano così, e il resto resta da pagare."}`;
+  const quanto = mesi.length > 1 ? restaDaPagare(importo, mesi, "Mancheranno") : `Mancheranno ${euro(resta)}.`;
+  return `${quanto ?? ""}${parziali ? "" : " L'incarico non ammette i parziali, ma questi soldi sono già arrivati: si registrano così, e il resto resta da pagare."}`;
 }
-// Uno spuntato a cui la somma non arriva non c'entra ancora: si toglie, se no sembra pagato.
-export const nonCiArriva = (importo: number, mesi: readonly MeseDaIncassare[]) => mesi.length > 1 && importo <= quantoManca(mesi) - manca(mesi.at(-1) ?? { dovuto: 0, pagato: 0 });
 
 // --- Le parole di ciò che è già scritto: la cifra, da dove viene e chi l'ha scritto.
 const nelGiorno = (giorno: string, oggi: string) => ilGiorno(giorno).replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
@@ -117,3 +137,7 @@ export function consegnaInRitardo(arrivato: string, termine: number | null, oggi
   const entro = new Date(Date.parse(arrivato) + termine * 86_400_000).toISOString().slice(0, 10);
   return entro < oggi ? entro : null;
 }
+
+// Dove si registra. «da»: la scheda della casa, se si è partiti da lì.
+export const paginaDelBonifico = ({ personaId, casaId, locazioneId, modulo, daCasa = false }: { personaId: string; casaId: string; locazioneId: string | null; modulo?: string; daCasa?: boolean }) =>
+  `/lavoro/persone/${encodeURIComponent(personaId)}/bonifico?${new URLSearchParams({ casa: casaId, ...(locazioneId && { locazione: locazioneId }), ...(daCasa && { da: "casa" }), ...(modulo && { modulo }) }).toString()}`;

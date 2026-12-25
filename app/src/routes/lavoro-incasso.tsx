@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
-import { ilGiorno } from "../guardiano/parole.ts";
-import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
-import { maiuscola, nomeDeiMesi } from "../lavoro/correzione.ts";
-import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE } from "../lavoro/foglio.tsx";
-import { euro, importoScritto, leggiImporto } from "../lavoro/importi.ts";
+import { conIlFoglio, IlFoglio, PRIMA_DI_RIDISEGNARE } from "../lavoro/foglio.tsx";
+import { importoScritto, leggiImporto } from "../lavoro/importi.ts";
+import { IncassoRegistrato, titoloRegistrato } from "../lavoro/incasso-registrato.tsx";
 import {
   cartaDalModulo,
   cartaGiaRegistrata,
   cosaImpedisce,
-  entroQuando,
   giaPagato,
   giaScritto,
   inAnticipo,
@@ -21,7 +18,6 @@ import {
   leggiIlFoglio,
   manca,
   numeroDellaRicevuta,
-  quandoRegistrato,
   quantoManca,
   paginaDellaRicevuta,
   restaDaPagare,
@@ -29,8 +25,9 @@ import {
   type CampiDellaCarta,
   type Impedimento,
 } from "../lavoro/incasso.ts";
-import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso, type Registrato } from "../lavoro/incasso.server.ts";
-import { daRiscrivere, ORIGINALE_DI_CARTA, vuoleLaMarca } from "../lavoro/ricevuta.ts";
+import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso } from "../lavoro/incasso.server.ts";
+import { MeseDaPrima, MesiDaSpuntare, Niente, valoreDi } from "../lavoro/modulo-dell-incasso.tsx";
+import { daRiscrivere } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
@@ -49,7 +46,7 @@ const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
 
 export function meta({ loaderData: caricato }: Route.MetaArgs) {
-  return [{ title: `${caricato.registrato ? "Incasso registrato" : "Registra l'incasso"} · Connetto` }];
+  return [{ title: `${caricato.registrato ? titoloRegistrato(caricato.registrato) : "Registra l'incasso"} · Connetto` }];
 }
 
 const indirizzoDi = (personaId: string, casaId: string, modulo: string) => paginaDellaRicevuta({ personaId, casaId, modulo });
@@ -200,13 +197,13 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
           )}
           {!inAgenzia ? (
             <Niente
-              persona={persona}
+              torna={{ a: persona, testo: "Torna alla persona" }}
               titolo="Qui non si incassa in agenzia"
               testo="Si incassa dove l'incarico, firmato da tutti, dice che si paga in agenzia. Il modo si legge nella scheda della casa."
             />
           ) : mesi.length === 0 ? (
             <>
-              <Niente persona={persona} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
+              <Niente torna={{ a: persona, testo: "Torna alla persona" }} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
               {pagina.appenaEntrata && <MeseDaPrima />}
             </>
           ) : (
@@ -233,33 +230,6 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
         )}
       </div>
     </>
-  );
-}
-
-function Niente({ persona, titolo, testo }: { persona: string; titolo: string; testo: string }) {
-  return (
-    <>
-      <div className="flex flex-col gap-1">
-        <h2 className="text-sezione">{titolo}</h2>
-        <p className="text-base">{testo}</p>
-      </div>
-      <Link to={persona} className={`${secondarioNelFoglio} ${comeCollegamento} laterale:flex-none laterale:self-start`}>
-        Torna alla persona
-      </Link>
-    </>
-  );
-}
-
-// Una casa appena entrata può avere un mese ancora aperto che Connetto non conosce: si aggiunge dalla scheda della casa.
-function MeseDaPrima() {
-  const [indirizzo] = useSearchParams();
-  return (
-    <p className="text-secondario text-testo-secondario">
-      Manca un mese di prima che la casa fosse in Connetto?{" "}
-      <Link to={`/lavoro/case/${encodeURIComponent(indirizzo.get("casa") ?? "")}?foglio=mese`} className="inline-flex min-h-6 items-center font-forte text-rame underline underline-offset-4">
-        Aggiungilo dalla casa
-      </Link>
-    </p>
   );
 }
 
@@ -291,7 +261,6 @@ function Modulo({
   ridisegna: (foglio: { a: string | null; diCarta: boolean }) => void;
 }) {
   const [indirizzo] = useSearchParams();
-  const valoreDi = (m: (typeof mesi)[number]) => `${m.mese}/${String(manca(m))}`;
   const [spuntati, setSpuntati] = useState(() => campi?.mesi ?? mesi.filter((m) => !inAnticipo(m, oggi)).map(valoreDi));
   const scelti = mesi.filter((m) => spuntati.includes(valoreDi(m)));
   const [scritto, setScritto] = useState(() => campi?.importo ?? importoScritto(quantoManca(scelti) || null));
@@ -356,36 +325,16 @@ function Modulo({
     >
       <fieldset disabled={controllo === "controllo"} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa paga</legend>
-        {mesi.map((m) => {
-          const valore = valoreDi(m);
-          return (
-            <label key={m.mese} className="flex min-h-14 items-center gap-3 border-b border-linea-leggera py-3 last:border-b-0">
-              <input
-                type="checkbox"
-                name="mesi"
-                value={valore}
-                checked={spuntati.includes(valore)}
-                onChange={(evento) => {
-                  // La somma segue i mesi spuntati; chi riceve di meno la cambia dopo.
-                  const nuovi = evento.target.checked ? [...spuntati, valore] : spuntati.filter((s) => s !== valore);
-                  setSpuntati(nuovi);
-                  setScritto(importoScritto(quantoManca(mesi.filter((x) => nuovi.includes(valoreDi(x)))) || null));
-                }}
-                className="size-6 shrink-0 accent-rame"
-              />
-              <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-base font-forte">{nomeDeiMesi([m.mese])}</span>
-                  <span className="text-secondario text-testo-secondario">{entroQuando(m, oggi)}</span>
-                </span>
-                <span className="text-base font-forte tabular-nums">
-                  {m.pagato > 0 && <span className="font-testo text-testo-secondario">mancano </span>}
-                  <span className="whitespace-nowrap">{euro(manca(m))}</span>
-                </span>
-              </span>
-            </label>
-          );
-        })}
+        <MesiDaSpuntare
+          mesi={mesi}
+          oggi={oggi}
+          spuntati={spuntati}
+          cambia={(nuovi) => {
+            // La somma segue i mesi spuntati; chi riceve di meno la cambia dopo.
+            setSpuntati(nuovi);
+            setScritto(importoScritto(quantoManca(mesi.filter((x) => nuovi.includes(valoreDi(x)))) || null));
+          }}
+        />
         {appenaEntrata && (
           <div className="pt-3">
             <MeseDaPrima />
@@ -501,97 +450,5 @@ function Modulo({
         </div>
       )}
     </Form>
-  );
-}
-
-function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; persona: string; oggi: string }) {
-  // Il fuoco va sul titolo della pagina nuova, e lo screen reader legge esito e numero (DESIGN.md, «Annunci e fuoco»).
-  const titolo = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    titolo.current?.focus();
-  }, []);
-  const file = `/lavoro/ricevute/${incasso.ricevutaId}`;
-  const numero = numeroDellaRicevuta(incasso);
-  const diCarta = Boolean(incasso.carta);
-  return (
-    <div className={conIlFoglio}>
-      <section aria-labelledby="registrato" className={carta}>
-        <div className="flex flex-col gap-3">
-          <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
-            <Icona nome="spunta" spessa className="size-6" />
-          </span>
-          <h1 ref={titolo} id="registrato" tabIndex={-1} className="text-titolo outline-offset-4 wrap-anywhere">
-            Incasso registrato · ricevuta {numero}
-          </h1>
-          <p className="text-base text-testo-secondario wrap-anywhere">
-            {incasso.chi} · {indirizzoBreve(incasso)}
-          </p>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Importo testo={euro(incasso.importo)}>
-            <span className="text-base text-testo-secondario">in contanti</span>
-          </Importo>
-          <ul className="flex flex-col">
-            {incasso.parti.map((p) => (
-              <li key={p.mese} className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-linea-leggera py-3">
-                <span className="flex min-w-0 items-center gap-2 text-base">
-                  <Icona nome={p.manca > 0 ? "orologio" : "spunta"} spessa className={`size-4 ${p.manca > 0 ? "text-ambra" : "text-verde"}`} />
-                  <span>
-                    <span className="font-forte">{nomeDeiMesi([p.mese])}</span>
-                    {p.manca > 0 ? <span className="text-ambra">
-                        {" "}
-                        · mancano <span className="whitespace-nowrap">{euro(p.manca)}</span>
-                      </span> : <span className="text-verde"> · pagato</span>}
-                  </span>
-                </span>
-                {(incasso.parti.length > 1 || p.manca > 0) && <span className="text-base tabular-nums">{euro(p.importo)}</span>}
-              </li>
-            ))}
-          </ul>
-          {diCarta && (
-            <p className="border-t border-linea-leggera pt-3 text-base wrap-anywhere">
-              Data in agenzia {ilGiorno(incasso.giorno)}. {ORIGINALE_DI_CARTA}
-            </p>
-          )}
-          <p className={`text-secondario text-testo-secondario wrap-anywhere ${diCarta ? "" : "border-t border-linea-leggera pt-3"}`}>
-            {maiuscola(`registrato da ${incasso.da} ${quandoRegistrato(incasso.il, oggi)}.`)}
-          </p>
-          <a href={`${file}/ricevuta.pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4">
-            Apri la copia in PDF per i clienti
-          </a>
-        </div>
-        {/* L'originale di una ricevuta di carta è già firmato e consegnato: non c'è niente da fare sulla carta. */}
-        {!diCarta && (
-          <div className="flex flex-col gap-4 border-t border-linea pt-6">
-            <h2 className="text-sezione">Adesso, sul foglio</h2>
-            <ol className="flex flex-col gap-4">
-              <Passo n={1} conPulsante>
-                <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${principaleNelFoglio} ${comeCollegamento} laterale:flex-none`}>
-                  Stampa la ricevuta
-                </a>
-                <span className="text-secondario text-testo-secondario">Il foglio si apre in un&apos;altra scheda: da lì premi Stampa.</span>
-              </Passo>
-              <Passo n={2}>Firma per ƎE, in fondo al foglio.</Passo>
-              {vuoleLaMarca(incasso.importo) && <Passo n={3}>Applica una marca da bollo da 2,00&nbsp;€.</Passo>}
-              <Passo n={vuoleLaMarca(incasso.importo) ? 4 : 3}>Consegna il foglio a {incasso.chi}.</Passo>
-            </ol>
-          </div>
-        )}
-        <div className={filaDelFoglio}>
-          <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
-            Torna alla coda
-          </Link>
-          <Link to={persona} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
-            Torna alla persona
-          </Link>
-        </div>
-      </section>
-      <IlFoglio
-        salvata
-        a={`${file}/anteprima.png`}
-        didascalia={diCarta ? `Copia della ricevuta ${numero}` : `Ricevuta ${numero}, da firmare`}
-        testo={diCarta ? `La copia della ricevuta ${numero}` : `Il foglio della ricevuta ${numero}`}
-      />
-    </div>
   );
 }

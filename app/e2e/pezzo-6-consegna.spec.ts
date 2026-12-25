@@ -354,7 +354,7 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await saraEntra(page, context);
     await page.goto(`/lavoro/persone/${idDi("proprietario")}`);
     const carta = page.getByRole("region", { name: /^Via dei Tigli 14, int\. 3/ }).filter({ hasText: "Da consegnare" });
-    await expect(carta).toContainText(`1.211,25 €Da consegnare: ${MESE} ${ANNO}, in agenzia dal 12 ${MESE}`);
+    await expect(carta).toContainText(`1.211,25 €Da consegnare: ${MESE} ${ANNO}, a ƎE dal 12 ${MESE}`);
     await guarda(page, "p6-s1-3-al-banco");
     await ancheA(page, "p6-s1-3-al-banco");
     await carta.getByRole("link", { name: /^Registra la consegna/ }).click();

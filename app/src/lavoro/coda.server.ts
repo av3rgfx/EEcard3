@@ -10,6 +10,7 @@ import { A_CHI_E_ANDATA, primeDaConsegnareInJson, tutteDaConsegnare } from "./co
 import { euro } from "./importi.ts";
 import type { IncassoInElenco } from "./incassi.tsx";
 import { numeroDellaRicevuta, paginaDellaRicevuta, type NumeroDellaRicevuta } from "./incasso.ts";
+import type { MezzoDellIncasso } from "./ricevuta.ts";
 import { cosaMancaPerAttivare, type DatoDelCanone, type Firmatario } from "./incarico.ts";
 import { datiDelCanoneMancanti, firmatariInJson } from "./incarico.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
@@ -30,11 +31,13 @@ import { parteDellAgenzia } from "./persone.server.ts";
 //   dagli stessi fatti di oggi, senza un'altra lettura del quaderno; l'elenco del registrato di oggi dice solo il resto.
 //   Sono i contanti arrivati oggi: una ricevuta di carta con un altro giorno, segnata oggi, sta nel registrato di oggi e non
 //   in questo totale (sessione 5e; ARCHITECTURE.md, «Esiti della sessione 5e»).
+// - «bonifici registrati oggi» (sessione 7b): in un elenco a parte, con il giorno in cui sono arrivati. Nella cassa non ci sono.
 export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
 export type ConsegnaDaFare = { casaId: string; indirizzo: string; chi: string | null; dal: string; netto: number | null; conBonifico: boolean; mancaLaRegola: boolean };
 export type Registrato = { id: string; ora: string; cosa: string; dove: string; chi: string; a: string };
 export type Coda = {
   incassiDiOggi: { quanti: number; totale: string; elenco: IncassoInElenco[]; altri: number };
+  bonificiDiOggi: { quanti: number; elenco: IncassoInElenco[]; altri: number };
   vociInCoda: number;
   registratoOggi: number;
   consegne: { quante: number; elenco: ConsegnaDaFare[] };
@@ -49,6 +52,7 @@ const ATTIVAZIONI = 10;
 const CONSEGNE = 10;
 const REGISTRATI = 10;
 const INCASSI = 10;
+const BONIFICI = 5;
 
 type RigaDelFatto = {
   id: string;
@@ -178,8 +182,8 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       attivazioni: (Indirizzo & { id: string; chi: string | null; firmatari: Firmatario[]; dati_mancanti: DatoDelCanone[] })[];
       registrato: number;
       registrati: RigaDelFatto[];
-      incassi: { quanti: number; totale: number };
-      elenco: (Indirizzo & NumeroDellaRicevuta & { id: string; importo: number; chi: string; persona_id: string | null; casa_id: string; il: string })[];
+      incassi: { quanti: number; totale: number; bonifici: number };
+      elenco: (Indirizzo & NumeroDellaRicevuta & { id: string; importo: number; chi: string; persona_id: string | null; casa_id: string; il: string; giorno: string; mezzo: MezzoDellIncasso })[];
     }>(
       // La locazione e la casa di ogni riga, una per volta: con «join» bastavano statistiche appena diverse perché PostgreSQL le
       // leggesse tutte (fine del pezzo 6).
@@ -199,8 +203,9 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           and ((f.persona_id is null and f.societa_id is null) or parte.chi is not null)
           and (coalesce(f.casa_id, l.casa_id) is null or c.id is not null)
       ), incassi as (
-        select i.id, i.importo, i.persona_id, i.societa_id, o.il, o.casa_id, o.via, o.civico, o.interno, o.comune
-        from di_oggi o join incasso i on i.id = o.incasso_id and i.giorno = ${oggi}::date
+        select i.id, i.importo, i.persona_id, i.societa_id, i.giorno, i.mezzo, o.il, o.casa_id, o.via, o.civico, o.interno, o.comune,
+          row_number() over (partition by i.mezzo order by o.il desc, i.id desc) as posto
+        from di_oggi o join incasso i on i.id = o.incasso_id and (i.giorno = ${oggi}::date or i.mezzo = 'bonifico')
       ), da_consegnare as materialized (${tutteDaConsegnare(agenzia)})
       select
         (select count(*)::int from da_consegnare) as quante_consegne,
@@ -223,31 +228,35 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
           left join persona p on p.id = x.persona_id left join societa s on s.id = x.societa_id
           where not exists (select from incassi i where i.id = o.incasso_id)
           order by o.il desc, o.id desc limit ${REGISTRATI}) r) as registrati,
-        (select json_build_object('quanti', count(*)::int, 'totale', coalesce(sum(importo), 0)::int) from incassi) as incassi,
+        (select json_build_object('quanti', count(*) filter (where mezzo <> 'bonifico'), 'totale', coalesce(sum(importo) filter (where mezzo <> 'bonifico'), 0),
+          'bonifici', count(*) filter (where mezzo = 'bonifico')) from incassi) as incassi,
         -- La pagina di una ricevuta si apre dalla persona: per una società, da chi la rappresenta oggi.
         (select coalesce(json_agg(x order by x.il desc, x.id desc), '[]') from (
-          select i.id, i.importo, i.il, i.casa_id, i.via, i.civico, i.interno, i.comune, r.numero, r.anno, r.carta, r.blocchetto, parte.chi,
+          select i.id, i.importo, i.il, i.giorno, i.mezzo, i.casa_id, i.via, i.civico, i.interno, i.comune, r.numero, r.anno, r.carta, r.blocchetto, parte.chi,
             coalesce(i.persona_id, (select rp.persona_id from rappresentante rp where rp.societa_id = i.societa_id
               and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date) order by rp.dal limit 1)) as persona_id
           from incassi i join ricevuta r on r.incasso_id = i.id cross join lateral (
             select p.nome || ' ' || p.cognome as chi from persona p where p.id = i.persona_id
             union all select s.ragione_sociale from societa s where s.id = i.societa_id) parte
-          order by i.il desc, i.id desc limit ${INCASSI}) x) as elenco`)
+          where i.posto <= case i.mezzo when 'bonifico' then ${BONIFICI}::int else ${INCASSI}::int end) x) as elenco`)
   ).rows;
   if (!riga) throw new Error("La coda non si legge");
   const registrati = riga.registrati.map((r) => ({ id: r.id, ora: oraDi(new Date(r.il)), chi: r.chi, ...cosaDice(r) }));
-  const elenco = riga.elenco.map((i) => ({
+  const inElencoDi = (quali: typeof riga.elenco) => quali.map((i) => ({
     id: i.id,
     importo: euro(i.importo),
     ricevuta: numeroDellaRicevuta(i),
     cosa: i.chi,
     dove: indirizzoBreve(i),
-    quando: `alle ${oraDi(new Date(i.il))}`,
+    quando: `${i.mezzo === "bonifico" ? `arrivato ${ilGiorno(i.giorno)}, registrato ` : ""}alle ${oraDi(new Date(i.il))}`,
     a: i.persona_id ? paginaDellaRicevuta({ personaId: i.persona_id, casaId: i.casa_id, modulo: i.id }) : `/lavoro/case/${i.casa_id}`,
   }));
-  const { quanti, totale } = riga.incassi;
+  const { quanti, totale, bonifici } = riga.incassi;
+  const contanti = inElencoDi(riga.elenco.filter((i) => i.mezzo !== "bonifico"));
+  const conBonifico = inElencoDi(riga.elenco.filter((i) => i.mezzo === "bonifico"));
   return {
-    incassiDiOggi: { quanti, totale: euro(totale), elenco, altri: quanti - elenco.length },
+    incassiDiOggi: { quanti, totale: euro(totale), elenco: contanti, altri: quanti - contanti.length },
+    bonificiDiOggi: { quanti: bonifici, elenco: conBonifico, altri: bonifici - conBonifico.length },
     vociInCoda: riga.quante_consegne + riga.quante_attivazioni,
     registratoOggi: riga.registrato,
     consegne: {
@@ -259,6 +268,6 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       elenco: riga.attivazioni.map((a) => ({ id: a.id, indirizzo: indirizzoBreve(a), chi: a.chi, manca: cosaMancaPerAttivare(a.firmatari, a.dati_mancanti) })),
     },
     registrati,
-    altriRegistrati: riga.registrato - quanti - registrati.length,
+    altriRegistrati: riga.registrato - quanti - bonifici - registrati.length,
   };
 }

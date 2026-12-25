@@ -36,6 +36,8 @@ export default [
   route("lavoro/persone/:persona/adesione", "routes/lavoro-adesione.tsx"),
   route("lavoro/persone/:persona/dove-si-paga", "routes/lavoro-dove-si-paga.tsx"),
   route("lavoro/persone/:persona/incasso", "routes/lavoro-incasso.tsx"),
+  // Il bonifico arrivato sul conto di ƎE (pezzo 7, sessione 7b).
+  route("lavoro/persone/:persona/bonifico", "routes/lavoro-bonifico.tsx"),
   // Solo file, senza una pagina intorno (sessione 5c).
   route("lavoro/persone/:persona/incasso/anteprima", "routes/lavoro-incasso-anteprima.ts"),
   route("lavoro/case/:casa/consegna/anteprima", "routes/lavoro-consegna-anteprima.ts"),

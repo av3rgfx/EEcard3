@@ -117,6 +117,7 @@ const persona = (tipo: Tipo) => {
 const MARTA = persona("proprietario").id;
 // Luca, inquilino di Via dei Tigli 14 («Dove si paga» già consegnato) e della casa da attivare (incarico non firmato).
 const LUCA = persona("inquilino").id;
+const DAVIDE = "00000000-0000-4000-8000-000000000535";
 
 // La pagina di una ricevuta e il suo file si aprono alle stesse persone, nello stesso ordine delle righe qui sotto.
 const RICEVUTE_DEI_CLIENTI = (file: string) =>
@@ -365,6 +366,21 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     ["/lavoro/ricevute/1%20or%201=1/foglio.pdf", [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   // Il foglio prima di registrare (sessione 5c): dei mesi e dell'importo dell'indirizzo, ricontrollati.
+  // «Registra il bonifico» (sessione 7b): come l'incasso, e anche per chi ci abitava prima. Davide paga sul conto di ƎE.
+  "/lavoro/persone/:persona/bonifico": [
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${DAVIDE}/bonifico?casa=${ID_GLICINI_8}&modulo=${ID_MODULO}&da=casa`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${persona("ex inquilino").id}/bonifico?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Il numero di un pagamento già registrato apre la sua conferma, solo dalla persona che ha pagato.
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_TIGLI}&modulo=${RICEVUTA_DI_LUCA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, A, A, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_TIGLI}&locazione=${ID_CHE_NON_ESISTE}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_TIGLI}&locazione=1%20or%201=1&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}/bonifico?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_CHE_NON_ESISTE}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/bonifico?casa=${ID_TIGLI}&modulo=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_CHE_NON_ESISTE}/bonifico?casa=${ID_TIGLI}&modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
   "/lavoro/persone/:persona/incasso/anteprima": [
     [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [NE, NE, NE, NE, NE, NE, NE, P, NT, NE, NE, NE, NE]],
     [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=12&blocchetto=`, [NE, NE, NE, NE, NE, NE, NE, P, NT, NE, NE, NE, NE]],
@@ -619,6 +635,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       "/lavoro/persone/:persona/adesione",
       "/lavoro/persone/:persona/dove-si-paga",
       "/lavoro/persone/:persona/incasso",
+      "/lavoro/persone/:persona/bonifico",
       "/lavoro/societa/:societa",
     ]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
@@ -1283,8 +1300,9 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
   // Sessione 5b: l'incasso lo registra solo l'operatore della sua agenzia, dalle pagine di Connetto. Per ultima Sara, con lo
   // stesso modulo, due volte: un incasso solo, così si vede che il modulo delle altre prove era giusto. Dicembre apre anche i
   // mesi prima, dal febbraio 2024.
-  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, registra un incasso; Sara sì, una volta sola", async () => {
-    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona/incasso")?.file ?? "")?.action;
+  // Dalla 7b lo stesso per il bonifico, dal suo indirizzo: è lo stesso incasso, con un altro mezzo.
+  test.each(["incasso", "bonifico"])("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, registra un %s; Sara sì, una volta sola", async (quale) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === `/lavoro/persone/:persona/${quale}`)?.file ?? "")?.action;
     if (!action) throw new Error("manca l'invio della pagina dell'incasso");
     const incassi = async () =>
       (
@@ -1298,8 +1316,8 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const [mese] = (
       await prova.pool.query<{ dovuto: number }>("select canone + oneri as dovuto from locazione where id = $1", [ID_LOCAZIONE_IN_CORSO])
     ).rows;
-    const indirizzo = `/lavoro/persone/${LUCA}/incasso?casa=${ID_TIGLI}&modulo=${ID_MODULO}`;
-    const modulo = { mesi: `2026-12-01/${String(mese?.dovuto)}`, importo: String((mese?.dovuto ?? 0) / 100) };
+    const indirizzo = `/lavoro/persone/${LUCA}/${quale}?casa=${ID_TIGLI}&modulo=${ID_MODULO}`;
+    const modulo = { mesi: `2026-12-01/${String(mese?.dovuto)}`, importo: String((mese?.dovuto ?? 0) / 100), arrivato: "2026-12-14" };
     const manda = (r: Request) => esitoDi(() => action({ request: r, params: { persona: LUCA }, context: {} }));
     const prima = await incassi();
     // Al banco e con una ricevuta di carta (sessione 5e): la risposta è la stessa.
@@ -1316,7 +1334,8 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       for (const volta of ["la prima", "la seconda"]) {
         const { esito, dati } = await manda(richiesta(indirizzo, "operatore", modulo));
         expect([esito, dati], volta).toEqual([P, expect.any(Response)]);
-        expect((dati as Response).headers.get("location")).toBe(indirizzo);
+        // Registrato, tutti e due hanno la stessa pagina: quella della ricevuta.
+        expect((dati as Response).headers.get("location")).toBe(indirizzo.replace("/bonifico?", "/incasso?"));
         expect(await incassi()).toBe("1/1/1/2/1/35");
       }
     } finally {

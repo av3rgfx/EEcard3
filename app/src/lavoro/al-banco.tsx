@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Form, Link } from "react-router";
 import { campoDiTesto, filaDelFoglio, Numero, pallino, principaleNelFoglio, Riquadro, scelta, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
-import { dalGiorno, giornoConIlPrimo } from "../guardiano/parole.ts";
+import { dalGiorno, giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
+import { paginaDelBonifico } from "./bonifico.ts";
 import { CampiDellaRegola, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
 import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
@@ -29,7 +30,7 @@ import {
 } from "./incarico.ts";
 import { euro } from "./importi.ts";
 import { entroQuando } from "./incasso.ts";
-import type { DaIncassare } from "./incasso.server.ts";
+import type { AffittoDaPagare, DaIncassare } from "./incasso.server.ts";
 import type { ErroriDellaFirma, ErroriDellIncarico, ModuloDellIncarico } from "./incarico.server.ts";
 
 // «Da chiudere con … per …» nella pagina della persona (DESIGN.md, «Al banco», 27/10 e 21/12/2026; scelte dell'agente
@@ -431,43 +432,86 @@ export function DaChiudereDaInquilino({
   );
 }
 
-// «Registra l'incasso» in cima, l'azione più probabile per chi è in affitto (sessione 5b): una carta per casa, con il mese
-// più vecchio che manca. Pagato tutto, resta il mese che viene, in anticipo. «principale» è la prima con un mese da pagare.
-export function RegistraLIncasso({ personaId, casa: c, oggi, principale }: { personaId: string; casa: DaIncassare; oggi: string; principale: boolean }) {
-  const id = `incasso-${c.casaId}`;
-  const casa = indirizzoBreve(c);
-  const { mese } = c;
+// Quanto manca di un affitto, e da qui si registra: una carta con il mese più vecchio che manca e i pulsanti.
+function CartaDelCanone({ id, titolo, affitto: { mese, altri }, quando, oggi, children }: { id: string; titolo: string; affitto: Pick<DaIncassare, "mese" | "altri">; quando?: string | null; oggi: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-wrap items-center gap-4 rounded-carta bg-carta p-6 shadow-carta">
       <DisegnoDellaCasa className="size-16" />
       <div className="flex min-w-0 flex-[1_1_13rem] flex-col gap-1">
         <h2 id={id} className="text-base text-testo-secondario wrap-anywhere">
-          {casa}
-          {c.societa && ` · per ${c.societa}`}
+          {titolo}
         </h2>
         {mese ? (
           <>
             <p className="text-titolo tabular-nums">{euro(mese.manca)}</p>
             <p className="text-base">
               <span className="font-forte">{nomeDeiMesi([mese.mese])}</span>, {entroQuando(mese, oggi)}
-              {c.altri > 0 && ` · e ${c.altri === 1 ? "un altro mese" : `altri ${String(c.altri)} mesi`} da pagare`}
+              {altri > 0 && ` · e ${altri === 1 ? "un altro mese" : `altri ${String(altri)} mesi`} da pagare`}
             </p>
           </>
         ) : (
-          <p className="flex items-center gap-2 text-base font-forte text-verde">
-            <Icona nome="spunta" spessa className="size-4" />
-            Nessun mese da pagare
-          </p>
+          // Di chi deve ancora entrare non c'è niente di pagato da dire: basta quando comincia.
+          !quando && (
+            <p className="flex items-center gap-2 text-base font-forte text-verde">
+              <Icona nome="spunta" spessa className="size-4" />
+              Nessun mese da pagare
+            </p>
+          )
         )}
+        {quando && <p className="text-base text-testo-secondario">{quando}</p>}
       </div>
-      <Link
-        to={`/lavoro/persone/${personaId}/incasso?casa=${c.casaId}`}
-        className={`${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} flex items-center justify-center laterale:w-auto laterale:flex-none`}
-      >
-        {mese ? "Registra l'incasso" : "Incassa in anticipo"}
+      <div className="flex w-full flex-col gap-3 laterale:w-auto laterale:flex-none">{children}</div>
+    </section>
+  );
+}
+const azione = (principale: boolean) => `${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} flex items-center justify-center laterale:w-auto laterale:flex-none`;
+
+// «Registra l'incasso» in cima, l'azione più probabile per chi è in affitto (sessione 5b): una carta per casa, con il mese
+// più vecchio che manca. Pagato tutto, resta il mese che viene, in anticipo. «principale» è la prima con un mese da pagare.
+// Dalla 7b, sotto, il bonifico di chi di solito paga in agenzia: «bonifico» è il suo affitto.
+export function RegistraLIncasso({ personaId, casa: c, bonifico, oggi, principale }: { personaId: string; casa: DaIncassare; bonifico?: AffittoDaPagare; oggi: string; principale: boolean }) {
+  const casa = indirizzoBreve(c);
+  return (
+    <CartaDelCanone id={`incasso-${c.casaId}`} titolo={`${casa}${c.societa ? ` · per ${c.societa}` : ""}`} affitto={c} oggi={oggi}>
+      <Link to={`/lavoro/persone/${personaId}/incasso?casa=${c.casaId}`} className={azione(principale)}>
+        {c.mese ? "Registra l'incasso" : "Incassa in anticipo"}
         <span className="sr-only"> per {casa}</span>
       </Link>
-    </section>
+      {bonifico && (
+        <Link to={paginaDelBonifico({ personaId, casaId: c.casaId, locazioneId: bonifico.locazioneId })} className={azione(false)}>
+          Registra il bonifico
+          <span className="sr-only"> per {casa}</span>
+        </Link>
+      )}
+    </CartaDelCanone>
+  );
+}
+
+// «Registra il bonifico» (sessione 7b): una carta per affitto che paga sul conto di ƎE, e per chi è già uscito o deve ancora
+// entrare. In cima ad «Al banco» il titolo è la casa; nella scheda della casa è chi abita, con un pulsante per ciascuno.
+export function RegistraIlBonifico({ inquilini, titolo, oggi, principale, daCasa = false }: { inquilini: readonly AffittoDaPagare[]; titolo: string; oggi: string; principale: boolean; daCasa?: boolean }) {
+  const [primo] = inquilini;
+  if (!primo) return null;
+  const quando = primo.al && primo.al < oggi ? `Affitto finito ${ilGiorno(primo.al)}` : primo.dal > oggi ? `L'affitto comincia ${ilGiorno(primo.dal)}` : null;
+  return (
+    <CartaDelCanone id={`bonifico-${primo.locazioneId}`} titolo={titolo} affitto={primo} quando={quando} oggi={oggi}>
+      {inquilini.map((a, n) =>
+        a.personaId ? (
+          <Link key={a.chi + a.personaId} to={paginaDelBonifico({ personaId: a.personaId, casaId: a.casaId, locazioneId: a.locazioneId, daCasa })} className={azione(principale && n === 0)}>
+            {inquilini.length > 1 ? `Registra il bonifico di ${a.chi}` : "Registra il bonifico"}
+            {!daCasa && <span className="sr-only"> per {indirizzoBreve(a)}</span>}
+          </Link>
+        ) : (
+          <p key={a.societaId} className="max-w-xs rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
+            {a.chi} non ha un rappresentante oggi:{" "}
+            <Link to={`/lavoro/societa/${a.societaId ?? ""}`} className="font-forte underline underline-offset-4">
+              aggiungilo nella sua pagina
+            </Link>
+            .
+          </p>
+        ),
+      )}
+    </CartaDelCanone>
   );
 }
 
@@ -485,7 +529,7 @@ export function RegistraLaConsegna({ casa: c, titolo, principale, cambia }: { ca
         </h2>
         <p className="text-titolo tabular-nums">{euro(c.netto ?? c.incassato)}</p>
         <p className="text-base">
-          <span className="font-forte">{c.mancaLaRegola ? "Incassato, da consegnare" : "Da consegnare"}{c.conBonifico && " con bonifico"}</span>: {c.mesi.length > 2 ? `${String(c.mesi.length)} mesi` : nomeDeiMesi(c.mesi).toLowerCase()}, in agenzia {dalGiorno(c.dal)}
+          <span className="font-forte">{c.mancaLaRegola ? "Incassato, da consegnare" : "Da consegnare"}{c.conBonifico && " con bonifico"}</span>: {c.mesi.length > 2 ? `${String(c.mesi.length)} mesi` : nomeDeiMesi(c.mesi).toLowerCase()}, a ƎE {dalGiorno(c.dal)}
         </p>
         {cambia && (
           <p className="flex flex-wrap items-center gap-x-3 text-base">

@@ -84,7 +84,7 @@ test.describe("Pezzo 5, ricevute difficili", () => {
 
   test("chi ha pagato in parte legge che cosa è arrivato e che cosa manca, e la ricevuta dei tre mesi", async ({ browser }) => {
     const pagina = await entra(browser, CHI_PAGA);
-    await expect(pagina.getByRole("heading", { level: 1, name: `${ilMese(PRIMO)}: mancano 730,00 €` })).toBeVisible();
+    await expect(pagina.getByRole("heading", { level: 1, name: `${ilMese(PRIMO)}: manca ancora una parte` })).toBeVisible();
     await expect(pagina.getByRole("main")).toContainText("già arrivati 180,00 €");
     await guarda(pagina, "p5-difficile-casa-acconto");
     await pagina.getByRole("link", { name: /^Vedi la ricevuta/ }).click();

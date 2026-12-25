@@ -37,7 +37,7 @@ import {
   type MeseAggiunto,
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
-import { RegistraLaConsegna } from "../lavoro/al-banco.tsx";
+import { RegistraIlBonifico, RegistraLaConsegna } from "../lavoro/al-banco.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import {
   cambiDellaCorrezione,
@@ -642,6 +642,16 @@ export default function Casa() {
 
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
       {scheda.daConsegnare && <RegistraLaConsegna casa={scheda.daConsegnare} titolo={`A ${scheda.daConsegnare.chi ?? ""}`} principale={!scheda.daConsegnare.mancaLaRegola} />}
+      {[...Map.groupBy(scheda.perIlBonifico, (a) => a.locazioneId).values()].map((inquilini, n) => (
+        <RegistraIlBonifico
+          key={inquilini[0]?.locazioneId}
+          inquilini={inquilini}
+          titolo={`In affitto: ${inElenco(inquilini.map((a) => a.chi))}`}
+          oggi={pagina.oggi}
+          principale={n === 0 && inquilini[0]?.dovePaga === "bonifico-ee" && inquilini[0].mese !== null && !scheda.daConsegnare}
+          daCasa
+        />
+      ))}
 
       {/* Schede da leggere: un contorno, senza l'ombra di ciò che si tocca. */}
       <div className="grid gap-6 due-colonne:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
