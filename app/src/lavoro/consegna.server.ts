@@ -62,7 +62,13 @@ const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
     ${mesiInJson(sql`c.id`)} as mesi,
     (select coalesce(json_agg(json_build_object('id', b.id, 'da', d.nome || ' ' || d.cognome, 'mia', d.id = ${operatore.accountDiLavoroId}, 'il', b.caricata_il) order by b.caricata_il), '[]')
       from contabile_della_consegna b join account_di_lavoro d on d.id = b.da_lavoro_id
-      where b.casa_id = c.id and b.agenzia_id = c.agenzia_id and b.consegna_id is null) as caricate,
+      where b.casa_id = c.id and b.agenzia_id = c.agenzia_id and b.consegna_id is null
+        -- Lo stesso PDF di una consegna già registrata di questa casa: scelto per sbaglio, non è un bonifico in sospeso. Resta un
+        -- dubbio se già allora c'era altro da consegnare: un bonifico solo può essere di due mesi, e se n'è registrato uno.
+        and not exists (select from contabile_della_consegna g join consegna u on u.id = g.consegna_id
+          where g.agenzia_id = b.agenzia_id and g.impronta = b.impronta and g.casa_id = b.casa_id
+            and not exists (select from locazione l join incasso y on y.locazione_id = l.id
+              where l.casa_id = c.id and y.consegna_id is null and y.registrato_il < u.registrata_il))) as caricate,
     (select json_build_object('modulo', u.id, 'giorno', u.giorno, 'importo', u.importo, 'ritira', ${A_CHI_E_ANDATA})
       from consegna u where u.casa_id = c.id order by u.registrata_il desc limit 1) as ultima
   from casa c join lateral ${incaricoInVigore(sql`c.id`)} x on true cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
@@ -220,11 +226,12 @@ export type EsitoConsegna =
 async function controlla(db: Esecutore, casaId: string, ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string) {
   const spariti = campi.incassi.filter((id) => !ora.incassi.some((i) => i.id === id));
   if (spariti.length > 0) return { spariti };
+  // Prima il conto: se con lui è cambiato altro, la pagina riletta lo dice da sé, ma una cifra nuova dietro un altro motivo no.
+  const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
+  if (visto !== campi.visto) return { cambiato: true };
   if ((ora.preferenza ?? "agenzia") !== campi.preferenza) return { altraPreferenza: true };
   const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await contabileSparita(db, casaId, campi)) ?? (await delegaGiaUsata(db, casaId, ora, campi, oggi));
   if (impedimento) return { impedimento };
-  const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
-  if (visto !== campi.visto) return { cambiato: true };
   const { mezzo } = campi;
   return {
     registra: { righe, netto, mezzo, fattura: compenso ? pulito(campi.fattura) : null, delega: conDelega(campi) ? delegaDi(campi) : null, contabile: mezzo === "bonifico" ? campi.contabile : null },

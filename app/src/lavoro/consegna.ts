@@ -140,6 +140,18 @@ export function mezzoDaUsare(ora: Pick<DaConsegnare, "contantiOggi" | "preferenz
   return { mezzo: soloBonifico ? "bonifico" : (scelto ?? (ora.preferenza === "bonifico" ? "bonifico" : "contanti")), soloBonifico };
 }
 
+// Dopo un invio che non si è registrato, che cosa nella pagina riletta non è più com'era quando Sara ha premuto: «il conto e il
+// mezzo». Vuoto se è tutto uguale, e allora basta riprovare (fine del pezzo 6).
+const insieme = new Intl.ListFormat("it-IT", { type: "conjunction" });
+export function cambiatoIntanto(ora: DaConsegnare, inviati: CampiDellaConsegna): string {
+  const { netto, visto } = ilRiepilogo(ora, inviati);
+  return insieme.format([
+    ...(visto === inviati.visto ? [] : ["il conto"]),
+    ...((ora.preferenza ?? "agenzia") === inviati.preferenza ? [] : [`come ${ora.chi} riceve i soldi`]),
+    ...(mezzoDaUsare(ora, netto, inviati.mezzo).mezzo === inviati.mezzo ? [] : ["il mezzo"]),
+  ]);
+}
+
 // Una casa con qualcosa da consegnare, com'è in coda, in cima ad «Al banco» di chi riceve e nella scheda della casa: tutto ciò
 // che c'è da consegnare, e quanto resta tolto il compenso. Null se manca la regola.
 export type DaConsegnareInElenco = Indirizzo & {
@@ -177,9 +189,10 @@ export function consegnatoAMano(incassi: readonly Pick<IncassoDaConsegnare, "car
     ? `Pagato con la ricevuta di carta ${numeri}: controlla che non sia già stato consegnato a mano.`
     : `Pagati con le ricevute di carta ${numeri}: controlla che non siano già stati consegnati a mano.`;
 }
-// La cifra fissa si prende intera dal primo incasso: di un mese da prima di Connetto può essere già stata trattenuta.
-export const vaControllatoIlCompenso = (ora: Pick<DaConsegnare, "trattenuto" | "regola">, mese: Pick<MeseDaConsegnare, "daPrima" | "prima">) =>
-  ora.trattenuto && ora.regola.come === "fisso" && mese.daPrima && mese.prima.incassato === 0;
+// La cifra fissa si prende intera dal primo incasso: di un mese da prima di Connetto può essere già stata trattenuta. Il dubbio
+// resta finché se ne propone ancora una parte («calcolato»), anche dopo un primo acconto più basso.
+export const vaControllatoIlCompenso = (ora: Pick<DaConsegnare, "trattenuto" | "regola">, mese: Pick<MeseDaConsegnare, "daPrima">, calcolato: number | null) =>
+  ora.trattenuto && ora.regola.come === "fisso" && mese.daPrima && (calcolato ?? 0) > 0;
 
 // --- Che cosa impedisce di registrare, nell'ordine della pagina.
 type DelMese = { meseId: string; mese: string };

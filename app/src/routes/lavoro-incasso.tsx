@@ -92,6 +92,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return data(
         {
           esito: "gia-pagato" as const,
+          carta: campi.carta,
           mesi: esito.mesi.map((m) => ({ testo: giaPagato(m, oggi), a: indirizzoDi(m.personaId ?? di.personaId, di.casaId, m.modulo), numero: numeroDellaRicevuta(m) })),
         },
         { status: 409 },
@@ -109,11 +110,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     case "impedito":
       return data({ esito: "impedito" as const, campi }, { status: 400 });
     default:
-      return data({ esito: esito.esito }, { status: 409 });
+      return data({ esito: esito.esito, carta: campi.carta }, { status: 409 });
   }
 }
 
-export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaUnaVolta(serverAction);
+export async function clientAction({ request, serverAction }: Route.ClientActionArgs) {
+  const carta = cartaDalModulo(await request.clone().formData());
+  const esito = await inviaUnaVolta(serverAction);
+  return esito.esito === "incerto" ? { ...esito, carta } : esito;
+}
 
 export const shouldRevalidate = rileggiDopoUnRifiuto;
 
@@ -138,6 +143,11 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
   const { mesi, inAgenzia } = pagina;
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
   const [foglio, setFoglio] = useState<{ a: string | null; diCarta: boolean }>();
+  // Se quanto manca è cambiato il modulo riparte dalle cifre di adesso, ma il foglio di carta che Sara ha in mano è lo stesso:
+  // senza, un tocco farebbe una ricevuta nuova. Si ricorda qui, perché quando la pagina si rilegge la risposta sparisce.
+  const inviato = risposta && { foglio: ("campi" in risposta ? risposta.campi.carta : risposta.carta) ?? null };
+  const [foglioInviato, setFoglioInviato] = useState(inviato?.foglio ?? null);
+  if (inviato && inviato.foglio !== foglioInviato) setFoglioInviato(inviato.foglio);
   return (
     <>
       <div className="flex min-w-0 flex-col gap-1">
@@ -198,6 +208,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
               persona={persona}
               oggi={oggi}
               campi={risposta && "campi" in risposta ? risposta.campi : null}
+              foglioInviato={foglioInviato}
               invio={invio}
               ridisegna={setFoglio}
             />
@@ -258,6 +269,7 @@ function Modulo({
   persona,
   oggi,
   campi,
+  foglioInviato,
   invio,
   ridisegna,
 }: {
@@ -265,6 +277,7 @@ function Modulo({
   persona: string;
   oggi: string;
   campi: { mesi: string[]; importo: string; carta: CampiDellaCarta | null } | null;
+  foglioInviato: CampiDellaCarta | null;
   invio: ReturnType<typeof useControllo>;
   ridisegna: (foglio: { a: string | null; diCarta: boolean }) => void;
 }) {
@@ -275,8 +288,8 @@ function Modulo({
   const [scritto, setScritto] = useState(() => campi?.importo ?? importoScritto(quantoManca(scelti) || null));
   const letto = leggiImporto(scritto);
   const importo = "centesimi" in letto ? letto.centesimi : null;
-  const [diCarta, setDiCarta] = useState(() => Boolean(campi?.carta));
-  const [sulFoglio, setSulFoglio] = useState(() => campi?.carta ?? FOGLIO_VUOTO);
+  const [diCarta, setDiCarta] = useState(() => Boolean(foglioInviato));
+  const [sulFoglio, setSulFoglio] = useState(() => foglioInviato ?? FOGLIO_VUOTO);
   const { foglio: lettoDalFoglio, errori } = leggiIlFoglio(sulFoglio, { oggi, dal });
   // I contanti e gli incassi uguali si guardano nel giorno scritto sul foglio, quando c'è.
   const giorno = diCarta ? (lettoDalFoglio?.giorno ?? sulFoglio.giorno) : oggi;
@@ -318,13 +331,19 @@ function Modulo({
 
   const [controllo] = invio;
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
+  // Rinato mentre si controllava un invio: quanto manca è cambiato, e la cifra qui sopra non è più quella scritta da Sara.
+  const [rinato, setRinato] = useState(controllo !== null);
+  const cambiato = rinato && controllo === "non-registrato";
 
   return (
     <Form
       method="post"
       aria-label="Incasso"
       className="flex flex-col gap-6"
-      onSubmit={onSubmit}
+      onSubmit={(evento) => {
+        setRinato(false);
+        onSubmit(evento);
+      }}
     >
       <fieldset disabled={controllo === "controllo"} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa paga</legend>
@@ -446,7 +465,12 @@ function Modulo({
         <Controllo cosa="l'incasso è registrato" />
       ) : (
         <div ref={esito} className="flex flex-col gap-3">
-          {controllo === "non-registrato" && <Riquadro id="non-registrato" testo="Non è registrato: riprova. La rete si è interrotta prima che arrivasse." />}
+          {controllo === "non-registrato" && (
+            <Riquadro
+              id="non-registrato"
+              testo={cambiato ? "Non è registrato, e intanto quanto manca è cambiato: ricontrolla prima di registrare." : "Non è registrato: riprova. La rete si è interrotta prima che arrivasse."}
+            />
+          )}
           {dellaSocieta && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-base">Se chi paga vuole la fattura, la fa la società: avvisala subito.</p>
           )}
@@ -454,7 +478,7 @@ function Modulo({
           <div className={filaDelFoglio}>
             <PulsanteConPerche
               id="perche-spento"
-              testo={controllo === "non-registrato" ? "Riprova" : diCarta ? "Registra la ricevuta di carta" : "Registra e prepara la ricevuta"}
+              testo={controllo === "non-registrato" && !cambiato ? "Riprova" : diCarta ? "Registra la ricevuta di carta" : "Registra e prepara la ricevuta"}
               perche={conJavaScript ? motivo : null}
               occupato={occupato}
             />

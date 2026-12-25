@@ -334,6 +334,8 @@ describe("nessuna doppia consegna (scelta A)", () => {
 
   test("se il conto non è più quello della pagina non si registra: si rilegge", async () => {
     expect(await consegna({ visto: "94000/89301" })).toEqual({ esito: "cambiato" });
+    // Anche se manca altro: chiedere solo la fattura nasconderebbe la cifra nuova (fine del pezzo 6).
+    expect(await consegna({ visto: "94000/94000", fattura: "" })).toEqual({ esito: "cambiato" });
     expect(await consegna({ incassi: [randomUUID()], visto: "94000/89300" })).toEqual({ esito: "cambiato" });
     expect(await consegna({ incassi: ["ieri"], visto: "94000/89300" })).toEqual({ esito: "cambiato" });
     expect(await quante()).toEqual(NESSUNA);

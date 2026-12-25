@@ -232,6 +232,26 @@ describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)",
     expect(Math.max(...arrivati.map((p) => p.length))).toBe(1024 * 1024);
   });
 
+  test("sei aperte insieme si leggono due pezzi per volta, e arrivano tutte", async () => {
+    const ricevutaId = await caricaPer(unPdf({ peso: 3 * 1024 * 1024 }));
+    let insieme = 0;
+    let massimo = 0;
+    const contato = new Proxy(prova.db, {
+      get: (db, nome) =>
+        nome === "execute"
+          ? async (domanda: Parameters<typeof db.execute>[0]) => {
+              massimo = Math.max(massimo, ++insieme);
+              return await db.execute(domanda).finally(() => insieme--);
+            }
+          : (Reflect.get(db, nome) as unknown),
+    });
+    const risposte = [];
+    for (let n = 0; n < 6; n++) risposte.push(await rispostaConLaContabile(contato, sara, ricevutaId));
+    const pesi = await Promise.all(risposte.map(async (r) => (await r?.arrayBuffer())?.byteLength));
+    expect(new Set(pesi)).toEqual(new Set([Number(risposte[0]?.headers.get("Content-Length"))]));
+    expect(massimo).toBe(2);
+  });
+
   test("non resta nel browser, dice che cos'è, e non può funzionare come una pagina", async () => {
     const file = unPdf();
     const risposta = await rispostaConLaContabile(prova.db, sara, await caricaPer(file));

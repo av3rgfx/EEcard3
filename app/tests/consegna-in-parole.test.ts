@@ -1,7 +1,9 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { compensoDaTrattenere } from "../src/lavoro/compenso";
 import {
   appenaRegistrata,
+  cambiatoIntanto,
   campiDalModulo,
   campoDi,
   chiHaRitirato,
@@ -308,12 +310,40 @@ describe("prima di mandare altri soldi (fine del pezzo 6)", () => {
   test("un mese da prima di Connetto con la cifra fissa: il compenso può essere già stato preso", () => {
     const fisso = { trattenuto: true, regola: { come: "fisso", valore: 5_000, iva: "compresa" } } as const;
     const daPrima = { ...FEBBRAIO, daPrima: true };
-    expect(vaControllatoIlCompenso(fisso, daPrima)).toBe(true);
-    expect(vaControllatoIlCompenso(fisso, FEBBRAIO)).toBe(false);
-    // Una percentuale segue ciò che è arrivato in Connetto; e se una parte del mese è già consegnata, il conto parte da lì.
-    expect(vaControllatoIlCompenso(PRATELLO, daPrima)).toBe(false);
-    expect(vaControllatoIlCompenso(fisso, { ...daPrima, prima: { incassato: 40_000, preso: 5_000 } })).toBe(false);
-    expect(vaControllatoIlCompenso({ ...fisso, trattenuto: false }, daPrima)).toBe(false);
+    expect(vaControllatoIlCompenso(fisso, daPrima, 5_000)).toBe(true);
+    expect(vaControllatoIlCompenso(fisso, FEBBRAIO, 5_000)).toBe(false);
+    // Una percentuale segue ciò che è arrivato in Connetto.
+    expect(vaControllatoIlCompenso(PRATELLO, daPrima, 4_700)).toBe(false);
+    expect(vaControllatoIlCompenso({ ...fisso, trattenuto: false }, daPrima, 0)).toBe(false);
+    // Una parte del mese è già consegnata: se la cifra fissa è già tutta contata non c'è niente da controllare; se il primo
+    // acconto era più basso, quello che manca si propone adesso, e il dubbio torna.
+    const dopo = (incassato: number, preso: number) => ({ ...daPrima, prima: { incassato, preso } });
+    const propone = (mese: typeof daPrima) => compensoDaTrattenere(fisso.regola, mese, mese.prima, 40_000);
+    expect(vaControllatoIlCompenso(fisso, dopo(40_000, 5_000), propone(dopo(40_000, 5_000)))).toBe(false);
+    expect(propone(dopo(3_000, 3_000))).toBe(2_000);
+    expect(vaControllatoIlCompenso(fisso, dopo(3_000, 3_000), propone(dopo(3_000, 3_000)))).toBe(true);
+  });
+});
+
+// Fine del pezzo 6: un invio non è arrivato, o è stato rifiutato per un altro motivo, e la pagina riletta non è più quella.
+describe("che cosa è cambiato intanto", () => {
+  const inviati = campi({ visto: ilRiepilogo(PRATELLO, campi()).visto });
+  const DI_MARZO = { id: "i2", giorno: "2027-03-03", chi: "Chiara Monti", carta: null, parti: [{ meseId: "marzo", importo: 94_000 }] };
+
+  test("niente, anche se intanto c'è un altro mese da consegnare o è cambiato ciò che non riguarda questi soldi", () => {
+    expect(cambiatoIntanto(PRATELLO, inviati)).toBe("");
+    expect(cambiatoIntanto({ ...PRATELLO, mesi: [FEBBRAIO, MARZO], incassi: [...PRATELLO.incassi, DI_MARZO] }, inviati)).toBe("");
+    expect(cambiatoIntanto({ ...PRATELLO, contantiOggi: 100_000 }, inviati)).toBe("");
+    // Mai scelta o «in agenzia» è lo stesso.
+    expect(cambiatoIntanto({ ...PRATELLO, preferenza: null }, inviati)).toBe("");
+  });
+
+  test("il conto, come chi riceve vuole i soldi, o il mezzo che non si può più usare", () => {
+    expect(cambiatoIntanto({ ...PRATELLO, regola: { come: "percentuale-canone-e-spese", valore: 600, iva: "compresa" } }, inviati)).toBe("il conto");
+    expect(cambiatoIntanto({ ...PRATELLO, preferenza: "bonifico" }, inviati)).toBe("come Marta Ferri riceve i soldi");
+    // Elena le ha dato altri contanti per un'altra casa: questi possono andare solo con bonifico.
+    expect(cambiatoIntanto({ ...PRATELLO, contantiOggi: 450_000 }, inviati)).toBe("il mezzo");
+    expect(cambiatoIntanto({ ...PRATELLO, incassi: [], preferenza: "bonifico" }, inviati)).toBe("il conto e come Marta Ferri riceve i soldi");
   });
 });
 

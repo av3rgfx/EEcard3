@@ -88,7 +88,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {casa.prossimo && (
             <dl className="flex flex-col gap-1 border-t border-linea pt-4">
               <dt className="text-secondario text-testo-secondario">Prossimo pagamento</dt>
-              <dd className="text-base font-forte">{casa.prossimo}</dd>
+              <dd className="text-base font-forte">{unita(casa.prossimo)}</dd>
             </dl>
           )}
           {casa.dove && (
@@ -127,11 +127,11 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
             {casa.chiFaCosa.map((f) => (
               <Dato key={f.nome} nome={f.nome}>
                 {f.righe.length === 1 ? (
-                  f.righe[0]
+                  unita(f.righe[0] ?? "")
                 ) : (
                   <ul>
                     {f.righe.map((riga, n) => (
-                      <li key={`${String(n)}-${riga}`}>{riga}</li>
+                      <li key={`${String(n)}-${riga}`}>{unita(riga)}</li>
                     ))}
                   </ul>
                 )}

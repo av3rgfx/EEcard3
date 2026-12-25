@@ -23,6 +23,7 @@ import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import {
   anteprimaDellaRicevuta,
   appenaRegistrata,
+  cambiatoIntanto,
   campiDalModulo,
   campoDi,
   chiHaRitirato,
@@ -49,7 +50,7 @@ import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from
 import { CampoDellaContabile, useContabile, VUOTO } from "../lavoro/carica-la-contabile.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
-import { euro, importoScritto } from "../lavoro/importi.ts";
+import { euro, importoScritto, unita } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, quandoRegistrato } from "../lavoro/incasso.ts";
 import { daRiscrivere, type MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
@@ -114,7 +115,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaUnaVolta(serverAction);
+// Se non si sa come è andata, i campi inviati restano: intanto il conto può cambiare, e il modulo che rinasce deve avere ciò
+// che è partito, non tutto quello che c'è da consegnare adesso (rilettura della 6f).
+export async function clientAction({ request, serverAction }: Route.ClientActionArgs) {
+  const campi = campiDalModulo(await request.clone().formData());
+  const esito = await inviaUnaVolta(serverAction);
+  return esito.esito === "incerto" ? { ...esito, campi } : esito;
+}
 
 export const shouldRevalidate = rileggiDopoUnRifiuto;
 
@@ -137,12 +144,17 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   const invio = useControllo(risposta);
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
   const gia = risposta?.esito === "gia-consegnato" ? risposta.consegne : null;
-  const [campi, setCampi] = useState<FormData | null>();
-  const foglio = useFoglioDelModulo(anteprimaDellaRicevuta(casaId), campi);
+  // I campi dell'ultimo invio. Si ricordano qui, perché quando il controllo rilegge la pagina React Router butta la risposta.
+  const [inviati, setInviati] = useState(risposta?.campi ?? null);
+  if (risposta && risposta.campi !== inviati) setInviati(risposta.campi);
+  const [daVedere, setDaVedere] = useState<FormData | null>();
+  const foglio = useFoglioDelModulo(anteprimaDellaRicevuta(casaId), daVedere);
   // Delle mie contano solo le contabili che c'erano già: quella che carico adesso è di questa consegna.
   const [giaCaricate] = useState(() => ora.caricate.map((c) => c.id));
   // Qui e non nel modulo, che riparte quando il conto cambia: la contabile resta, con il suo avviso (fine del pezzo 6).
-  const contabile = useContabile(casaId, risposta && "campi" in risposta ? risposta.campi.contabile : "");
+  const contabile = useContabile(casaId, inviati?.contabile ?? "");
+  // L'invio non è arrivato, e intanto un'altra persona ha consegnato gli stessi incassi: i soldi possono essere usciti due volte.
+  const daUnAltro = invio[0] === "non-registrato" && Boolean(inviati?.incassi.some((id) => !ora.incassi.some((i) => i.id === id)));
   const inSospeso = contabileInSospeso(ora.caricate.filter((c) => !c.mia || giaCaricate.includes(c.id)), oggi);
   return (
     <>
@@ -171,7 +183,17 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
           {risposta?.esito === "cambiato" && (
             <Riquadro id="cambiato" testo="Il conto è cambiato, e la consegna non è registrata. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
           )}
-          {risposta?.esito === "preferenza-cambiata" && (
+          {risposta?.esito === "impedito" && risposta.impedimento.perche === "contanti" && (
+            // Il mezzo qui sotto è già diventato «Bonifico»: senza dirlo, con una contabile già caricata nessuno se ne accorge.
+            <Riquadro id="non-in-contanti" testo={`La consegna non è registrata. ${inParole(risposta.impedimento, ora.chi)}`} />
+          )}
+          {daUnAltro && (
+            <GiaConsegnati>
+              {ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
+              {ora.incassi.length > 0 && <p className="text-base">Qui sotto c&apos;è quello che resta da consegnare.</p>}
+            </GiaConsegnati>
+          )}
+          {(risposta?.esito === "preferenza-cambiata" || (risposta?.esito === "cambiato" && risposta.campi.preferenza !== (ora.preferenza ?? "agenzia"))) && (
             <Riquadro
               id="preferenza-cambiata"
               testo={`Intanto è cambiato come ${ora.chi} riceve i soldi: adesso ${ora.preferenza === "bonifico" ? "con bonifico" : "in agenzia"}. La consegna non è registrata: controlla il mezzo qui sotto.`}
@@ -189,7 +211,7 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
           {ora.incassi.length === 0 ? (
             <Niente titolo="Niente da consegnare" casa={casa}>
               <p className="text-base">Quando in agenzia si incassa un canone di questa casa, qui c&apos;è quanto consegnare.</p>
-              {!gia && ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
+              {!gia && !daUnAltro && ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
             </Niente>
           ) : ora.siConsegna ? (
             // Quando gli incassi o la regola cambiano, il modulo riparte da quelli nuovi.
@@ -198,11 +220,12 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
               ora={ora}
               casa={casa}
               oggi={oggi}
-              campi={risposta && "campi" in risposta ? risposta.campi : null}
+              campi={inviati}
               delServer={risposta?.esito === "impedito" ? risposta.impedimento : null}
               invio={invio}
+              daUnAltro={daUnAltro}
               contabile={contabile}
-              ridisegna={setCampi}
+              ridisegna={setDaVedere}
             />
           ) : (
             <Niente titolo="Adesso non si può consegnare" casa={casa}>
@@ -224,6 +247,22 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   );
 }
 
+// Compare quando la pagina si rilegge, senza una risposta del server: il fuoco ci va da qui.
+function GiaConsegnati({ children }: { children: ReactNode }) {
+  const riquadro = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    riquadro.current?.focus();
+  }, []);
+  return (
+    <div ref={riquadro} role="alert" tabIndex={-1} className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
+      <p className="text-base text-ambra wrap-anywhere">
+        La tua consegna non è registrata: intanto questi soldi risultano già consegnati. Controlla che non siano stati dati due volte.
+      </p>
+      {children}
+    </div>
+  );
+}
+
 function Niente({ titolo, casa, children }: { titolo: string; casa: string; children: ReactNode }) {
   return (
     <>
@@ -241,7 +280,7 @@ function Niente({ titolo, casa, children }: { titolo: string; casa: string; chil
 const LUltima = ({ consegna: u, casaId }: { consegna: UltimaConsegna; casaId: string }) => (
   <div className="flex flex-col">
     <p className="text-base wrap-anywhere">
-      L&apos;ultima: {euro(u.importo)} a {u.ritira}, {ilGiorno(u.giorno)}.
+      L&apos;ultima: {unita(euro(u.importo))} a {u.ritira}, {ilGiorno(u.giorno)}.
     </p>
     <Link to={indirizzoDi(casaId, u.modulo)} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
       Apri la consegna
@@ -269,6 +308,7 @@ function Modulo({
   campi,
   delServer,
   invio,
+  daUnAltro,
   contabile: { caricamento: arrivata, carica },
   ridisegna,
 }: {
@@ -278,6 +318,7 @@ function Modulo({
   campi: CampiDellaConsegna | null;
   delServer: Impedimento | null;
   invio: ReturnType<typeof useControllo>;
+  daUnAltro: boolean;
   contabile: ReturnType<typeof useContabile>;
   ridisegna: (campi: FormData | null) => void;
 }) {
@@ -328,6 +369,9 @@ function Modulo({
   });
 
   const [controllo] = invio;
+  // L'invio non è arrivato, e la pagina riletta può dire altro da ciò che Sara aveva davanti.
+  const nonRegistrata = controllo === "non-registrato" ? campi : null;
+  const intanto = nonRegistrata && cambiatoIntanto(ora, nonRegistrata);
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
   const fermo = controllo === "controllo";
   const conFattura = ora.trattenuto && !senzaRegola && compenso !== 0;
@@ -552,13 +596,18 @@ function Modulo({
         <Controllo cosa="la consegna è registrata" />
       ) : (
         <div ref={esito} className="flex flex-col gap-3">
-          {controllo === "non-registrato" && <Riquadro id="non-registrato" testo="Non è registrata: riprova. La rete si è interrotta prima che arrivasse." />}
+          {nonRegistrata && !daUnAltro && (
+            <Riquadro
+              id="non-registrato"
+              testo={intanto ? `Non è registrata, e intanto è cambiato ${intanto}: ricontrolla prima di registrare.` : "Non è registrata: riprova. La rete si è interrotta prima che arrivasse."}
+            />
+          )}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}
           <div className={filaDelFoglio}>
             <div className="flex flex-col laterale:flex-1">
               <PulsanteConPerche
                 id="perche-spento"
-                testo={controllo === "non-registrato" ? "Riprova" : "Registra la consegna"}
+                testo={nonRegistrata && !intanto ? "Riprova" : "Registra la consegna"}
                 perche={conJavaScript ? motivo : null}
                 occupato={occupato}
               />
@@ -631,7 +680,7 @@ function Mese({
           </div>
         )}
       </dl>
-      {delMese && vaControllatoIlCompenso(ora, delMese) && correzione === undefined && (
+      {delMese && vaControllatoIlCompenso(ora, delMese, r.calcolato) && correzione === undefined && (
         <p className={daControllare}>{maiuscola(mese)} è un mese da prima di Connetto: se il suo compenso era già stato trattenuto, correggilo qui sotto.</p>
       )}
       {ora.trattenuto && regola && (

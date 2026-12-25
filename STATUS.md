@@ -14,15 +14,15 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 *Differenze dal testo approvato:* i mesi e i giorni si contano da oggi, e i numeri delle ricevute sono quelli che il database dà in quel momento.
 
 **Lista di fine pezzo, con gli esiti** (sessione cloud, solo dati inventati):
-- **Controlli completi verdi** sulla versione finale: tipi e regole di scrittura, **1.754 prove su 1.754** su PostgreSQL 17 (62 file), costruzione, 39 PDF come attesi con veraPDF, **152 prove nel browser su 152, con axe**. Nel giro diviso in due per fare prima quattro erano uscite rosse: per un mio errore le due metà usavano lo stesso database; da sole sono verdi.
-- **Velocità: 48 controlli su 48, in quattro giri di fila; nessun limite né tetto alzato.** Coda 21,2–23,2 ms su 30 (su GitHub nella 6e 20,5 e 16,0), pagina di una persona 20,4–21,9 su 33, «Oggi» 13,4–14,4 su 36. Prima della correzione qui sotto la coda usciva rossa per caso.
+- **Controlli completi verdi** sulla versione finale: tipi e regole di scrittura, **1.759 prove su 1.759** su PostgreSQL 17 (62 file), costruzione, 39 PDF come attesi con veraPDF, **154 prove nel browser su 154, con axe**.
+- **Velocità: 48 controlli su 48 su GitHub (commit prima delle ultime correzioni; quello finale si guarda prima di unire); nessun limite né tetto alzato.** Lì la coda è a 21,9 ms su 30, la pagina di una persona a 19,5 su 33, «Oggi» a 12,4 su 36. *Nella sessione cloud* i primi giri interi erano tutti verdi (coda 21,2–26,6). Più tardi la macchina è rallentata: degli ultimi 23 giri sei sono usciti rossi, tutti per la coda (fino a 32,1) e uno anche per la pagina di una persona (35,8). Non è il codice: misurati a turno negli stessi minuti, il ramo principale fa 28,8–32,6 e questa versione 27,2–31,4. **La coda resta la pagina con meno margine:** da guardare prima di aggiungerci altro.
 - **Memoria** (contenitore simile, non Scalingo): con il tetto di 256 MB, contabili da 20 MB caricate e aperte insieme mentre si lavorava **spegnevano l'app**. Corretto: picco **176 MB su 256** e 180 su 512, nello stesso carico.
 - **Denaro sotto sforzo:** 37.842 operazioni in quattro giri, poi 12.852 dopo le correzioni e 2.363 con le ricevute vere: incassi, consegne in contanti e con bonifico, correzioni, «Cambia», «Ricevuto» e lavoro notturno negli stessi secondi. Nessun numero saltato o doppio, nessun incasso consegnato due volte, totali che tornano al centesimo.
 - **Sicurezza** (`sentry-security-review` sul pezzo intero): **nessun difetto critico o alto**; i medi e i bassi sono corretti, con prove viste rosse, o scritti sotto fra ciò che resta fuori: il canone corretto dopo un acconto, il tetto di memoria del programma che apre i PDF, il bonifico fatto e mai scritto in Connetto.
 - **Browser e dati limite** (`break-ui`): a 360, 390, 768 e 1440 px, testo al 200%, sola tastiera, scuro e movimento ridotto nessuna pagina esce di lato; anche con 48 incassi di 24 mesi in una consegna sola.
-- **Tabella di §10.7:** le righe del pezzo coprono tutte le 13 colonne; mancavano Andrea in quelle della 6e e quattro indirizzi, aggiunti.
+- **Tabella di §10.7:** le righe del pezzo coprono tutte le 13 colonne; mancavano Andrea in quelle della 6e e tre indirizzi, aggiunti.
 - **Prova piccola con i clienti simulati** (cinque sub-agenti che vedono solo lo schermo). **Superata: nessun «blocca» aperto,** nessuno vede cose non sue. I quattro «blocca» sono corretti e verificati con le prove nel browser, non con un secondo giro di clienti simulati. Sotto, che cosa hanno detto.
-- **Revisione OCR** delegata: 30 file rivedibili su 30, 26 letti da un lettore indipendente e tutti riletti dall'agente nella versione finale. Nessun difetto critico o alto; due medi e cinque bassi, corretti con una prova.
+- **Revisione OCR** delegata: 31 file rivedibili su 31, 26 letti da un lettore indipendente e tutti riletti dall'agente. Nessun difetto critico o alto; due medi e cinque bassi, corretti. Poi **due riletture indipendenti** prima di unire: la prima ha trovato una regressione sui soldi nata qui, la seconda, sulla correzione, un medio e quattro bassi. Tutto corretto, con prove viste rosse.
 - **Revisione delle schermate** (`ui-ux-breccia`, procedura A), sotto.
 
 **Che cosa hanno detto i clienti simulati** (programmi, non persone: sono indizi, non prove):
@@ -39,14 +39,16 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 - **chi apre la contabile:** Paolo ci ha letto l'IBAN intero di Marta. È coerente con la scelta della 6e, ma va deciso sapendolo (sotto, punto 1);
 - **il «Ricevuto» che manca:** era un problema vero per Sara. Corretto in «Oggi», non nella coda.
 
-*Corretto in questa sessione,* ogni volta con una prova vista rossa sul codice di prima:
+*Corretto in questa sessione,* con una prova vista rossa sul codice di prima, salvo l'indice che cerca lo stesso PDF (0032), che non ha una prova sua:
 - l'app che si spegneva con le contabili grandi; un modulo enorme mandato apposta, che la fermava (adesso massimo 100 KB);
 - i «Ricevuto» dei clienti che potevano far aspettare chi registra al banco: adesso hanno una fila loro;
-- due incarichi degli stessi proprietari firmati insieme, che il database fermava con un errore;
+- due case degli stessi proprietari: firmati insieme i due incarichi, il database ne fermava uno con un errore;
 - due «Cambia» quasi insieme, che nello storico potevano finire al contrario;
 - la coda, lenta per caso dopo che il database rifaceva le sue statistiche;
 - tre avvisi **prima di mandare altri soldi:** una contabile caricata e mai registrata, un canone pagato con ricevuta di carta, il compenso fisso di un mese da prima di Connetto; e uno se si carica lo stesso PDF per un'altra consegna;
 - «Oggi» con i bonifici senza «Ricevuto», lo «Storico» con le ultime consegne, in ordine anche nello stesso giorno;
+- la **rete che cade mentre il conto cambia,** trovata da una rilettura indipendente prima di unire e nata in questa sessione: la contabile da 900 € restava valida e il modulo rinasceva con due mesi, 1.800 €, da registrare con «Riprova». Ora torna ciò che era partito, e se la cifra o il mezzo sono cambiati lo si legge;
+- **cinque casi vicini,** trovati facendo rileggere anche quella correzione (uno medio, quattro bassi): se intanto gli stessi soldi li ha consegnati un'altra persona, Sara legge che possono essere usciti due volte; il mezzo che diventa «bonifico» da solo si dice; una cifra nuova non resta più nascosta dietro un altro motivo; lo stesso PDF resta un dubbio se può valere per due mesi; in «Registra l'incasso», dove i difetti c'erano dal pezzo 5, l'avviso dice che quanto manca è cambiato e il numero della ricevuta di carta non si perde;
 - le parole nate dai clienti simulati (DESIGN.md); il salto dello schermo di «Cambia»; un elenco di 24 mesi; «€» da solo a capo.
 
 **Revisione delle schermate** (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, 200%, dati limite). Compiti assunti: Marta vuole sapere se i soldi sono partiti e confermarli; Sara deve registrare senza pagare due volte, e rispondere a chi telefona. Nessun problema bloccante o alto.
@@ -54,6 +56,8 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 |---|---|---|---|
 | media | «Cambia», testo al 200% | aprendolo lo schermo saltava di circa 550 px e le scelte restavano fuori | corretto |
 | media | «Registra la consegna» | l'avviso sullo stesso PDF spariva se il conto cambiava | corretto |
+| media | «Registra la consegna» e «Registra l'incasso» | con la rete caduta e il conto cambiato intanto, il pulsante «Riprova» non diceva che la cifra era un'altra | corretto: lo dice accanto al pulsante |
+| media | «Registra la consegna» | se intanto la consegna l'ha fatta un'altra persona, si leggeva solo «Niente da consegnare» | corretto: «La tua consegna non è registrata…», con il collegamento all'altra |
 | bassa | casa di chi possiede | 24 mesi elencati uno per uno in una frase | corretto: «da … a …» |
 | bassa | casa, «Storico» | «€» da solo a capo | corretto |
 | bassa | «Registra la consegna» | l'avviso in ambra è attaccato a «La contabile è caricata.» | lasciato: si legge come una cosa sola, ed è quella giusta |
@@ -62,7 +66,7 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 
 ### Ciò che resta fuori dal pezzo 6 (chi lo decide, o in quale pezzo arriva)
 - **Decide l'utente:**
-  1. **chi apre la contabile** (scelta della 6e). La aprono tutti quelli che possedevano la casa il giorno del bonifico: così Paolo legge l'IBAN intero di Marta. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
+  1. **chi apre la contabile** (scelta della 6e). La apre chi possiede la casa **oggi e la possedeva già il giorno del bonifico**: così Paolo legge l'IBAN intero di Marta. Non la apre più chi l'ha venduta, e non la apre chi l'ha comprata dopo. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
   2. **«Chi fa cosa» dice a Luca che ƎE consegna a Marta** e che conferma lei. È una decisione approvata nel pezzo 4; Luca simulato se ne è stupito. *Raccomandazione:* lasciarlo;
   3. **le parole già approvate** che i clienti simulati hanno capito male: «Parte tra pochi secondi», «Invia», «contabile», «la consegna è arrivata», e quando arriva un bonifico scritto dentro «Non lo vedi ancora?». Le proposte sono in DESIGN.md, sessione 6f;
   4. **un bonifico fatto in banca di cui in Connetto non c'è niente:** se Sara si dimentica anche di caricare la contabile, un'altra persona non può saperlo. *Alternativa:* un segno «bonifico in corso» prima di andare in banca, cioè un passo in più ogni volta. *Raccomandazione:* chiedere prima al collaboratore di ƎE come fanno oggi;
@@ -75,11 +79,14 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
   - pezzi 8 e 10: chi vende la casa dopo un bonifico non può più premere «Ricevuto», e la consegna resta «Inviata»;
   - pezzo 10: la consegna in ritardo, e se serve il gruppo nella coda;
   - pezzo 13: i testi in attesa;
-  - pezzo 17-bis: a chi vanno i soldi di prima di una vendita, e la delega sul foglio aggiornato;
+  - pezzo 17-bis: a chi vanno i soldi di prima di una vendita, e la delega sul foglio aggiornato; con due affitti nello stesso mese lo «Storico» scriverebbe «Febbraio e febbraio 2027» (oggi dall'app non ci si arriva);
   - con i servizi veri di email e SMS: messaggi salvati nella scheda e rimandati.
 - **Limiti lasciati com'erano, con il perché:**
   - il messaggio guarda una casa per volta: chi ha più case che insieme arrivano a 5.000 € legge «puoi ritirarlo», e al banco una parte va con bonifico. Rimediare vuol dire leggere le altre case a ogni incasso, e la pagina di Sara lo dice comunque;
   - senza la regola del compenso la pagina dice «Passa quando vuoi» anche se ƎE non può ancora consegnare: è la scelta K del ticket, perché in agenzia si firma l'incarico aggiornato e poi si ritira;
+  - l'avviso su una contabile mai registrata esce per niente, al massimo per 7 giorni, se Sara ha scelto un file sbagliato e poi un altro. Resta: Connetto non lo distingue da un bonifico già partito. Non esce più se quel PDF è già in una consegna della stessa casa;
+  - dopo «è cambiato il conto» la contabile caricata resta, e tocca a Sara guardare che la cifra sia ancora quella: Connetto la leggerà nel pezzo 7;
+  - in «Registra l'incasso», se la rete cade e intanto un'altra persona incassa tutto ciò che resta, si legge «Niente da pagare» e non che il proprio incasso non c'è. È raro, perché di solito resta il mese dopo da pagare in anticipo; arriva dal pezzo 5;
   - il tetto di memoria del programma che apre i PDF manca senza dirlo se la macchina non lo sa mettere: da guardare quando si accende Scalingo;
   - se il compenso prende tutto, la casa resta nella coda con 0,00 €.
 - **Suggerimenti raccolti, per chi rifà quelle pagine:** la ricevuta del canone e quella della consegna con lo stesso numero; la divisione fra canone e spese solo nel PDF; i riquadri gialli «da inserire» nel PDF; «Entra con la passkey» spento per venti secondi; un PDF che non c'è mostra la pagina del browser.

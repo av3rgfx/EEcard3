@@ -70,8 +70,8 @@ async function operatore(idDiLavoro: string): Promise<Operatore> {
 }
 
 // Una contabile già caricata: come si carica è in contabile.test.ts.
-const contabile = async (n = 1, { da = ID_SARA, agenzia = ID_AGENZIA } = {}) => {
-  const [c] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, '%PDF-finto') returning id", [casaN(n), agenzia, da]);
+const contabile = async (n = 1, { da = ID_SARA, agenzia = ID_AGENZIA, pdf = `%PDF-${randomUUID()}` } = {}) => {
+  const [c] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, $4) returning id", [casaN(n), agenzia, da, Buffer.from(pdf)]);
   return c?.id ?? "";
 };
 const daConsegnare = async (n = 1, oggi = OGGI) => {
@@ -297,6 +297,31 @@ describe("le contabili in sospeso", () => {
     expect(contabileInSospeso(ora?.caricate.filter((c) => !c.mia) ?? [], OGGI)).toContain("Elena Riva");
     await inviata({ contabile: diElena });
     expect((await daConsegnare())?.caricate.map((c) => c.id)).toEqual([diSara]);
+  });
+
+  // Rilettura indipendente: Sara sceglie per sbaglio il PDF del mese scorso, poi quello giusto. Il primo è già in una consegna.
+  test("lo stesso PDF di una consegna già registrata per quella casa non è un dubbio; per un'altra casa sì", async () => {
+    const pdf = "%PDF-del mese scorso";
+    await inviata({ contabile: await contabile(1, { pdf }) });
+    await contabile(1, { pdf });
+    await creaCasa(2);
+    const altrove = await contabile(2, { pdf });
+    expect((await daConsegnare())?.caricate).toEqual([]);
+    // Un bonifico solo può pagare due case: là può essere già partito.
+    expect((await daConsegnare(2))?.caricate.map((c) => c.id)).toEqual([altrove]);
+  });
+
+  // Rilettura della fine del pezzo 6: un bonifico solo per febbraio e marzo, registrato per errore solo per febbraio.
+  test("lo stesso PDF resta un dubbio se già allora c'era altro da consegnare; se è arrivato dopo, no", async () => {
+    await notte(MARZO);
+    const febbraio = (await daConsegnare())?.incassi.map((i) => i.id) ?? [];
+    const marzo = await incassa(1, { parti: [[MARZO, 94000]], giorno: OGGI });
+    const pdf = "%PDF-di due mesi";
+    await inviata({ contabile: await contabile(1, { pdf }), incassi: febbraio });
+    const ancora = await contabile(1, { pdf });
+    expect((await daConsegnare())?.caricate.map((c) => c.id)).toEqual([ancora]);
+    await prova.pool.query(`begin; set local session_replication_role = replica; update incasso set registrato_il = (select max(registrata_il) + interval '1 day' from consegna) where id = '${marzo}'; commit`);
+    expect((await daConsegnare())?.caricate).toEqual([]);
   });
 });
 
