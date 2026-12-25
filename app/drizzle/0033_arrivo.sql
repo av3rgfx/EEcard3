@@ -78,6 +78,8 @@ ALTER TABLE "parte_dell_incasso" ADD CONSTRAINT "parte_dell_arrivo_con_la_cifra_
 -- In un mese i soldi di una casa possono essere arrivati a questa persona o società: era indicata, con «bonifico sul conto di
 -- chi possiede», in una versione firmata dell'incarico valida in quel mese o dopo, e possiede ancora la casa. Chi ha comprato
 -- non conferma un mese finito prima che la casa fosse sua. La leggono il trigger e l'app: una regola sola.
+-- Una versione dopo la prima nasce già firmata da tutti, in una transazione sola (0027), e vale dall'ultima di quelle firme: la
+-- firma aggiunta dopo da chi diventa proprietario non la fa ricominciare, e non ridà il canone a chi era indicato prima.
 CREATE FUNCTION puo_ricevere_il_canone(la_casa uuid, il_mese date, la_persona uuid, la_societa uuid, giorno date) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (
     SELECT 1 FROM incarico i JOIN proprieta p ON p.casa_id = i.casa_id AND (p.persona_id = i.indicata_persona_id OR p.societa_id = i.indicata_societa_id)
@@ -85,13 +87,15 @@ CREATE FUNCTION puo_ricevere_il_canone(la_casa uuid, il_mese date, la_persona uu
       AND EXISTS (SELECT 1 FROM firma_dell_incarico f WHERE f.incarico_id = i.id)
       AND NOT EXISTS (
         SELECT 1 FROM incarico x WHERE x.casa_id = i.casa_id AND x.versione > i.versione
-          AND (SELECT max(f.giorno) FROM firma_dell_incarico f WHERE f.incarico_id = x.id) <= il_mese)
+          AND (SELECT max(f.giorno) FROM firma_dell_incarico f WHERE f.incarico_id = x.id
+            AND f.creata_il = (SELECT min(n.creata_il) FROM firma_dell_incarico n WHERE n.incarico_id = x.id)) <= il_mese)
       AND p.dal < il_mese + interval '1 month' AND p.dal <= giorno AND (p.al IS NULL OR p.al >= giorno))
 $$;
 --> statement-breakpoint
 -- Un arrivo: la casa è attiva il giorno in cui lo si scrive; per una società lo dice chi la rappresenta quel giorno, e la
 -- società resta bloccata fino alla conferma. L'ordine dei blocchi è lo stesso dell'incasso: la casa (la blocca l'app), chi
--- riceve, il mese. A chi sono arrivati si controlla mese per mese, nella sua parte.
+-- riceve, il mese. A chi sono arrivati si controlla mese per mese, nella sua parte. Il giorno è quello di registrato_il, che
+-- mette l'app: qui ci si fida, come per l'incasso.
 CREATE FUNCTION arrivo_valido() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   quel_giorno date := (NEW.registrato_il AT TIME ZONE 'Europe/Rome')::date;
@@ -99,6 +103,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM locazione l JOIN casa c ON c.id = l.casa_id WHERE l.id = NEW.locazione_id AND c.attiva_dal <= quel_giorno) THEN
     RAISE EXCEPTION 'I soldi arrivati a chi possiede si scrivono per una casa attiva'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'arrivo_valido';
+  END IF;
+  IF NEW.da_lavoro_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM account_di_lavoro d WHERE d.id = NEW.da_lavoro_id AND d.agenzia_id = NEW.agenzia_id) THEN
+    RAISE EXCEPTION 'Lo scrive chi lavora nell''agenzia della casa'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'arrivo_scritto_dalla_sua_agenzia';
   END IF;
   PERFORM 1 FROM societa WHERE id = NEW.societa_id FOR NO KEY UPDATE;
   IF NEW.societa_id IS NOT NULL AND NOT EXISTS (
@@ -120,10 +129,16 @@ CREATE TRIGGER arrivo_conservata BEFORE UPDATE OR DELETE ON arrivo
 -- Come nella 0024, e in più la parte può essere di un arrivo: lo stesso blocco del mese e lo stesso divieto di superare il
 -- dovuto, per i due modi di pagare insieme. Di un arrivo si controllano anche a chi è andato e la cifra vista: quanto mancava un
 -- momento prima, con il mese già bloccato. Se intanto il canone è stato corretto, o è arrivato altro, non passa.
+-- Il blocco serve solo a chi dopo rilegge i conti di adesso. Con «repeatable read» o «serializable» chi ha aspettato conterebbe
+-- quelli di quando ha cominciato, e pagherebbe due volte: si rifiuta. L'app usa sempre l'isolamento normale.
 CREATE OR REPLACE FUNCTION parte_dell_incasso_valida() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   conto record;
 BEGIN
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'I soldi si scrivono leggendo i conti di adesso, non quelli di quando è cominciata la transazione'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'parte_con_i_conti_di_adesso';
+  END IF;
   PERFORM 1 FROM canone_del_mese k
     WHERE k.id = NEW.canone_del_mese_id AND k.locazione_id = coalesce(
       (SELECT i.locazione_id FROM incasso i WHERE i.id = NEW.incasso_id), (SELECT a.locazione_id FROM arrivo a WHERE a.id = NEW.arrivo_id))
@@ -178,9 +193,9 @@ DROP TRIGGER incasso_completo ON parte_dell_incasso;
 CREATE CONSTRAINT TRIGGER incasso_completo AFTER INSERT ON parte_dell_incasso
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.incasso_id IS NOT NULL) EXECUTE FUNCTION incasso_completo();
 --> statement-breakpoint
--- Come nella 0026, con due differenze. Il giorno dei soldi non è mai dopo quello in cui si registrano, anche al banco: prima lo
--- si confrontava con sé stesso, e chi scriveva nel database poteva mettere domani. E il mezzo «bonifico», che da questa
--- migrazione ha il suo posto nella tabella, si rifiuta finché non c'è la sua pagina (sessione 7b).
+-- Come nella 0026, con due differenze. Il giorno dei soldi non è mai dopo quello in cui si registrano (registrato_il, che mette
+-- l'app), anche al banco: prima lo si confrontava con sé stesso. E il mezzo «bonifico», che da questa migrazione ha il suo
+-- posto nella tabella, si rifiuta finché non c'è la sua pagina (sessione 7b).
 CREATE OR REPLACE FUNCTION incasso_valido() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   segnato date := (NEW.registrato_il AT TIME ZONE 'Europe/Rome')::date;

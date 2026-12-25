@@ -28,13 +28,16 @@ export type CampiDellArrivo = { mesi: string[]; importo?: string };
 // null se è chi li ha avuti. A un cliente non si dice il nome di chi lavora in agenzia: «ƎE».
 export type GiaScritto = { mese: string; il: string; importo: number; aChi: string | null; chi: string | null };
 export type EsitoArrivo =
-  // Anche lo stesso modulo inviato di nuovo.
+  // Anche lo stesso modulo inviato di nuovo, magari con un'altra cifra: vale quella scritta la prima volta. Quanto e per quali
+  // mesi, la pagina lo rilegge dal database, mai da ciò che ha inviato (sessione 7e).
   | { esito: "registrato" }
   | { esito: "gia-pagato"; mesi: GiaScritto[] }
   // Quanto manca non è più quello che la pagina diceva: si rilegge, e non si registra. «mesi»: di quelli cambiati, l'ultima cosa
   // scritta, se c'è; può essere anche solo il canone corretto.
   | { esito: "cambiato"; mesi: GiaScritto[] }
   | { esito: "impedito"; impedimento: Impedimento }
+  // Solo per chi lavora in agenzia: oggi nessuno rappresenta la società che ha avuto i soldi, e senza non si scrive.
+  | { esito: "senza-rappresentante" }
   // Anche per chi non c'entra: non deve sapere che la casa esiste.
   | { esito: "non-trovata" };
 
@@ -99,7 +102,8 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
         ).rows.length > 0,
       async registra(tx) {
         const [ora] = (await tx.execute<Situazione>(situazione(da, di, oggi))).rows;
-        if (!ora || (ora.dellaSocieta && !ora.rappresentanteId)) return { esito: "non-trovata" };
+        if (!ora) return { esito: "non-trovata" };
+        if (ora.dellaSocieta && !ora.rappresentanteId) return { esito: "senza-rappresentante" };
         // Un mese che non è suo, o che non c'è, non si distingue da una casa che non è sua.
         if (campi.mesi.some((scritto) => !ora.mesi.some((m) => m.mese === scritto.split("/")[0]))) return { esito: "non-trovata" };
         const { mesi, spariti, cambiati } = mesiScelti({ mesi: ora.mesi.filter((m) => manca(m) > 0) }, campi.mesi);

@@ -161,8 +161,11 @@ describe("i soldi arrivati a chi possiede", () => {
     expect(coda.consegne).toMatchObject({ quante: 0, elenco: [] });
     // Nemmeno scrivendo nel database: la ricevuta è di un incasso o di una consegna, e la consegna è di ciò che ƎE ha incassato.
     const [a] = await righe<{ id: string }>("select id from arrivo");
-    expect(await rifiutata("insert into ricevuta (incasso_id) values ($1)", [a?.id])).not.toBe("accettata");
-    expect(await registraLaConsegna(prova.db, sara, { casaId: casaN(1), modulo: randomUUID() }, DA_CONSEGNARE(a?.id ?? ""), ADESSO)).toMatchObject({ esito: expect.not.stringMatching("^registrato$") as string });
+    await expect(prova.pool.query("insert into ricevuta (incasso_id, agenzia_id, anno, numero) values ($1, $2, 2027, 1)", [a?.id, ID_AGENZIA])).rejects.toThrow(/agenzia_id/);
+    expect(await righe("select 1 from ricevuta")).toEqual([]);
+    // Anche se intanto la casa paga in agenzia, e una consegna si potrebbe fare.
+    await cambiaDovePaga(prova.pool, 1, "agenzia", "2027-02-03");
+    expect(await registraLaConsegna(prova.db, sara, { casaId: casaN(1), modulo: randomUUID() }, DA_CONSEGNARE(a?.id ?? ""), ADESSO)).toMatchObject({ esito: "cambiato" });
     expect(await righe("select 1 from consegna")).toEqual([]);
     await incassaIn(prova.pool, 2, { chi: 1, parti: [[FEBBRAIO, DOVUTO]] });
     expect(await righe("select numero, anno from ricevuta")).toEqual([{ numero: 1, anno: 2027 }]);
@@ -296,6 +299,26 @@ describe("mai due volte", () => {
     }
   });
 
+  // Con «repeatable read» o «serializable» chi arriva secondo conta i soldi di quando ha cominciato, e non vede quelli del primo.
+  test.each(["repeatable read", "serializable"])("scritto nel database con una fotografia vecchia dei conti (%s): il secondo è rifiutato", async (isolamento) => {
+    for (const primo of ["arrivo", "incasso"]) {
+      if (primo === "incasso") {
+        await prova.pool.query("truncate arrivo, incasso cascade");
+        await cambiaDovePaga(prova.pool, 1, "agenzia", "2027-02-03");
+      }
+      await conUnAltro(async (vecchio, chiudi) => {
+        await vecchio.query(`set transaction isolation level ${isolamento}`);
+        await vecchio.query("select count(*) from parte_dell_incasso");
+        await (primo === "arrivo" ? arrivaIn(prova.pool, 1, { parti: [[FEBBRAIO, DOVUTO]] }) : incassaIn(prova.pool, 1, { parti: [[FEBBRAIO, DOVUTO]] }));
+        const id = randomUUID();
+        await vecchio.query("insert into arrivo (id, locazione_id, agenzia_id, persona_id, importo, fonte, registrato_il) values ($1, $2, $3, $4, $5, 'piattaforma', $6)", [id, locazioneN(1), ID_AGENZIA, MARTA, DOVUTO, ADESSO]);
+        const secondo = vecchio.query("insert into parte_dell_incasso (arrivo_id, canone_del_mese_id, importo, mancava) select $1, id, $2, $2 from canone_del_mese where mese = $3", [id, DOVUTO, FEBBRAIO]).then(chiudi);
+        expect(await secondo.then(() => "accettata", vincolo)).toBe("parte_con_i_conti_di_adesso");
+      });
+      expect(await conti()).toMatchObject({ "2027-02": "127500/127500" });
+    }
+  });
+
   test("lo stesso numero di modulo scritto due volte nel database è rifiutato", async () => {
     const id = randomUUID();
     expect(await nelDatabase(1, { id, parti: [[FEBBRAIO, 1000]] })).toBe("accettata");
@@ -395,6 +418,24 @@ describe("chi può confermarlo", () => {
     expect(await conti()).toEqual({ "2027-02": "127500/127500", "2027-03": "127500/127500" });
   });
 
+  test("una firma aggiunta dopo alla versione nuova non ridà il canone a chi era indicato prima", async () => {
+    await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2020-01-01')", [casaN(1), PAOLO, ID_AGENZIA]);
+    await cambiaDovePaga(prova.pool, 1, "bonifico-proprietario", "2027-02-10", PAOLO);
+    await notte(MARZO);
+    // A marzo entra un terzo proprietario, che firma la stessa versione. Scritto da marzo, o come se ci fosse da febbraio.
+    for (const dal of ["2027-03-08", "2027-02-05"]) {
+      await righe("delete from proprieta where persona_id = $1", [GIORGIO]);
+      await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [casaN(1), GIORGIO, ID_AGENZIA, dal]);
+      if (dal === "2027-03-08")
+        await righe(`insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+          select id, agenzia_id, $2, $2, '2027-03-10', 'banco', $3 from incarico where casa_id = $1 order by versione desc limit 1`, [casaN(1), GIORGIO, ID_SARA]);
+      const dopo = new Date("2027-03-12T09:00:00Z");
+      expect(await conferma({ mesi: [[MARZO, DOVUTO]], adesso: dopo })).toEqual(NO);
+      expect(await nelDatabase(1, { parti: [[MARZO, DOVUTO]], il: dopo.toISOString() })).toBe("arrivo_a_chi_riceve_il_canone");
+    }
+    expect(await conferma({ da: { personaId: PAOLO }, aChi: PAOLO, mesi: [[MARZO, DOVUTO]], adesso: new Date("2027-03-12T09:00:00Z") })).toEqual({ esito: "registrato" });
+  });
+
   test("chi ha venduto non conferma più; chi ha comprato conferma dal suo primo mese, mai uno di prima", async () => {
     await notte(MARZO);
     await righe("update proprieta set al = '2027-02-20' where casa_id = $1", [casaN(1)]);
@@ -426,6 +467,15 @@ describe("chi può confermarlo", () => {
     expect(await conferma({ casa: 2, aChi: GLICINI, da: { personaId: GIORGIO }, adesso: domani })).toEqual({ esito: "cambiato", mesi: [{ ...DA_MARTA, importo: 50000, aChi: "Glicini Immobiliare S.r.l." }] });
     expect(await conferma({ casa: 2, aChi: GLICINI, da: daSara("banco"), mesi: [[FEBBRAIO, 77500]], adesso: domani })).toEqual({ esito: "registrato" });
     expect(await righe("select rappresentante_id as rappresentante from arrivo order by registrato_il desc limit 1")).toEqual([{ rappresentante: DI_GIORGIO }]);
+  });
+
+  test("se oggi nessuno rappresenta la società, Sara legge perché; a chi la rappresentava si risponde come se non ci fosse", async () => {
+    await creaCasa(2, { dellaSocieta: true });
+    await notte(FEBBRAIO);
+    await righe("update rappresentante set al = '2027-02-02' where id = $1", [GLICINI]);
+    expect(await conferma({ casa: 2, aChi: GLICINI, da: daSara() })).toEqual({ esito: "senza-rappresentante" });
+    expect(await conferma({ casa: 2, aChi: GLICINI })).toEqual(NO);
+    expect(await quanti()).toEqual(NESSUNO);
   });
 
   test("la vendita o il cambio di chi rappresenta, a metà: la conferma aspetta, poi rilegge se può ancora", async () => {
@@ -501,15 +551,17 @@ describe("l'arrivo nel database", () => {
   });
 
   test("chi lo scrive e da dove si corrispondono, e per una società c'è chi la rappresenta", async () => {
-    const scrivi = (campi: string) =>
-      rifiutata(`insert into arrivo (id, locazione_id, agenzia_id, persona_id, importo, fonte, da_lavoro_id, registrato_il) values (gen_random_uuid(), '${locazioneN(1)}', '${ID_AGENZIA}', '${MARTA}', ${campi}, '${ADESSO.toISOString()}')`);
+    const scrivi = (campi: string, agenzia = ID_AGENZIA) =>
+      rifiutata(`insert into arrivo (id, locazione_id, agenzia_id, persona_id, importo, fonte, da_lavoro_id, registrato_il) values (gen_random_uuid(), '${locazioneN(1)}', '${agenzia}', '${MARTA}', ${campi}, '${ADESSO.toISOString()}')`);
     expect(await scrivi("100, 'piattaforma', null")).toBe("arrivo_completo");
     expect(await scrivi(`100, 'piattaforma', '${ID_SARA}'`)).toBe("arrivo_chi_lo_scrive");
     expect(await scrivi("100, 'telefono', null")).toBe("arrivo_chi_lo_scrive");
     expect(await scrivi(`100, 'piano-carta', '${ID_SARA}'`)).toBe("arrivo_fonte");
     expect(await scrivi("0, 'piattaforma', null")).toBe("arrivo_importo");
-    // Di un'altra agenzia non si può.
-    expect(await rifiutata(`insert into arrivo (id, locazione_id, agenzia_id, persona_id, importo, fonte) values (gen_random_uuid(), '${locazioneN(1)}', '${ID_ALTRA_AGENZIA}', '${MARTA}', 100, 'piattaforma')`)).toMatch(/della_stessa_agenzia$|^arrivo_valido$/);
+    // Di un'altra agenzia non si può, e nemmeno scritto da chi ci lavora.
+    expect(await scrivi("100, 'piattaforma', null", ID_ALTRA_AGENZIA)).toBe("arrivo_locazione_della_stessa_agenzia");
+    expect(await scrivi(`100, 'telefono', '${ID_PAOLA}'`)).toBe("arrivo_scritto_dalla_sua_agenzia");
+    expect(await scrivi(`100, 'telefono', '${ID_SARA}'`)).toBe("arrivo_completo");
   });
 });
 

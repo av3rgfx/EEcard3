@@ -458,6 +458,7 @@ function aggiungiGliIncarichi(
 ) {
   const agenziaId = dati.agenzia.id;
   const proprietari = Map.groupBy(dati.proprieta, (p) => p.casaId);
+  const delleSocieta = Map.groupBy(dati.proprietaDelleSocieta, (p) => p.casaId);
   const alle10 = (numero: number) => new Date(numero * GIORNO + 9 * 3_600_000);
   dati.case.forEach((k, n) => {
     const attivaDal = k.attivaDal ?? null;
@@ -468,6 +469,8 @@ function aggiungiGliIncarichi(
     if (!primo) return;
     const dove = c.uno(["agenzia", "agenzia", "bonifico-ee", "bonifico-proprietario"] as const);
     const alProprietario = dove === "bonifico-proprietario";
+    // Dove fra chi possiede c'è una società, il conto è il suo (sessione 7a): i soldi li conferma chi la rappresenta.
+    const laSocieta = alProprietario ? delleSocieta.get(k.id)?.find((p) => p.dal <= quel)?.societaId : undefined;
     const incaricoId = c.id();
     const { daLavoroId } = t.dalBanco();
     const termineGiorni = alProprietario ? null : c.intero(5, 15);
@@ -483,7 +486,7 @@ function aggiungiGliIncarichi(
       compensoTrattenuto: trattenuto,
       ...(trattenuto === true ? regolaDelCompenso(n) : {}),
       dovePaga: dove,
-      indicataPersonaId: primo,
+      ...(laSocieta ? { indicataSocietaId: laSocieta } : { indicataPersonaId: primo }),
       numeroVisibile: alProprietario ? c.numero() < 0.5 : null,
       salvatoIl: alle10(giorno(quel)),
       salvatoDaLavoroId: daLavoroId,
@@ -738,8 +741,9 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id, il)
       select 'canone', 'incasso-registrato', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
     await tx.execute(sql.raw(FILE_FINTI));
-    // Sessione 7a: dove si paga sul conto di chi possiede, i soldi sono arrivati lì, senza ricevuta né consegna, con gli stessi
-    // mesi ancora da pagare. Uno su dieci è arrivato in due volte, uno su dieci solo a metà; due su tre li ha confermati chi li ha
+    // Sessione 7a: dove si paga sul conto di chi possiede, i soldi sono arrivati lì, senza ricevuta né consegna. Restano da pagare
+    // gli stessi mesi recenti, e quelli che il database non accetterebbe: di prima che la persona o la società indicata avesse la
+    // casa, o in cui nessuno rappresentava la società. Uno su dieci è arrivato in due volte, uno su dieci solo a metà; due su tre li ha confermati chi li ha
     // avuti, gli altri li ha scritti ƎE che l'ha sentito.
     await tx.execute(sql`
       with arrivati as (
