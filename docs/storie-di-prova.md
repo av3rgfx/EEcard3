@@ -229,12 +229,13 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 
 ### Storia 2. È arrivato di meno, e il resto si conferma una volta sola
 *All'inizio* (lo crea la prova): la casa della storia 1, con marzo pagato. Aprile 2027 è da pagare, 1.275,00 €. L'incarico non ammette i pagamenti parziali.
-1. Venerdì 2 aprile 2027 Luca manda solo il canone, 1.180,00 €, e carica il PDF della banca: nessun avviso, perché 1.180,00 € è la cifra del canone.
+1. Venerdì 2 aprile 2027 Luca manda solo il canone, 1.180,00 €, senza caricare niente.
 2. Mercoledì 7 Marta guarda il conto e preme «È arrivato di meno». Scrive 1.180,00: legge «mancano ancora 95,00 €» prima di confermare.
-3. Luca riceve il messaggio e legge «Aprile: manca ancora una parte», 95,00 €, senza rimproveri, con di nuovo dove pagare. Sara trova i 95,00 € nella scheda della casa e in «Oggi». A Luca non parte nessun sollecito.
-4. Giovedì 8 Luca manda 95,00 € e carica la seconda contabile.
-5. Lunedì 12 Marta telefona a Sara: «Sono arrivati». Sara apre «Soldi arrivati a Marta Ferri» e sceglie «Al telefono». Nello stesso istante Marta preme «Ricevuto» dal telefono. Ne resta uno solo: chi arriva secondo legge chi ha già confermato, quando e quanto.
-6. Aprile è pagato, in due parti, con due contabili. In agenzia un acconto in contanti per questa casa resta rifiutato.
+3. Mercoledì sera Luca carica la contabile di quei 1.180,00 €: nessun avviso, perché è la cifra del canone. Marta legge «Hai già confermato 1.180,00 € il 7 aprile: sono questi?» e sceglie «È quello che ho già confermato». Restano da pagare 95,00 €, non zero.
+4. Luca riceve il messaggio e legge «Aprile: manca ancora una parte», 95,00 €, senza rimproveri, con di nuovo dove pagare. Sara trova i 95,00 € nella scheda della casa e in «Oggi». A Luca non parte nessun sollecito.
+5. Giovedì 8 Luca manda 95,00 € e carica la seconda contabile.
+6. Lunedì 12 Marta telefona a Sara: «Sono arrivati». Sara apre «Soldi arrivati a Marta Ferri» e sceglie «Al telefono». Nello stesso istante Marta preme «Ricevuto» dal telefono. Ne resta uno solo: chi arriva secondo legge chi ha già confermato, quando e quanto.
+7. Aprile è pagato, in due parti, con due contabili. In agenzia un acconto in contanti per questa casa resta rifiutato.
 
 ### Storia 3. Davide paga sul conto di ƎE, e mancano 10 euro
 *All'inizio* (lo crea la prova): Via dei Glicini 8, Bologna, della Glicini Immobiliare S.r.l., rappresentata da Andrea Conti; inquilino Davide Russo, 800 €, «si paga entro il giorno 5». Nell'incarico il canone si paga con bonifico sul conto di ƎE, niente pagamenti parziali, e il compenso si trattiene (5%, regola inventata). Marzo 2027 è da pagare.

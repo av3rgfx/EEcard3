@@ -3,10 +3,10 @@
 ## Punto di ripresa (25 dicembre 2026, costruzione: revisione del pezzo 7)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 2 e 5). **Nessun codice dell'app.** Il dettaglio è in un posto solo, il ticket [Revisione del bonifico con la contabile](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md). **A che pezzo siamo:** pezzo 7, revisione finita; la prossima è la **sessione 7a «Un conto del mese solo»** (messaggio in START_HERE.md).
 
-*Ambiente:* la proposta della 6f ([#166](https://github.com/av3rgfx/EEcard3/pull/166)) è nel ramo principale, con i controlli verdi. `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» attivo; cinque lettori indipendenti (denaro, permessi, librerie, vita vera, dati e velocità), due contro-prove che cercavano di smentirli, e una rilettura finale da un lettore che non conosceva le conclusioni.
+*Ambiente:* la proposta della 6f ([#166](https://github.com/av3rgfx/EEcard3/pull/166)) è nel ramo principale, con i controlli verdi. `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» attivo; cinque lettori indipendenti (denaro, permessi, librerie, vita vera, dati e velocità), due contro-prove che cercavano di smentirli e hanno cambiato nove regole, e una rilettura finale da un lettore che non conosceva le conclusioni.
 
 **Che cosa c'è adesso:**
-- la **scheda** con sette proposte «prima e dopo», le scelte dell'agente, i testi, le prove da scrivere prima e la divisione in **dieci sessioni**, da 7a a 7j;
+- la **scheda** con sette proposte «prima e dopo», le scelte dell'agente, i testi, le prove da scrivere prima e la divisione in **dodici sessioni**, da 7a a 7l;
 - **tre storie di prova** (docs/storie-di-prova.md, «Pezzo 7»): Luca paga sul conto di Marta e la foto sbagliata non parte; è arrivato di meno e il resto si conferma una volta sola; Davide paga sul conto di ƎE e mancano 10 euro;
 - **dodici schermate disegnate,** telefono e computer, in [docs/schermate/7-revisione/](docs/schermate/7-revisione/). Sono disegni con i componenti dell'app, non pagine funzionanti;
 - le **librerie** controllate sulle fonti ufficiali: nessuna va cambiata; due versioni e alcune condizioni sì (ARCHITECTURE.md, «Revisione del pezzo 7»).
@@ -16,17 +16,19 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico 
 ### Da confermare (decide l'utente; fino ad allora valgono così)
 **Le più importanti,** perché toccano una decisione già presa o i soldi:
 1. un bonifico più basso **già arrivato a ƎE** si registra per la cifra vera, anche se l'incarico non ammette i parziali;
-2. **l'IBAN** entra in Connetto, scritto solo dall'operatore, e lo leggono in tre;
+2. **l'IBAN** entra in Connetto, scritto solo dall'operatore con la persona davanti, e lo leggono in tre;
 3. il canone è pagato anche se i soldi arrivano **sul conto diverso** da quello dell'incarico;
 4. **la contabile di Luca** la aprono in tre: chi l'ha caricata, chi conferma, ƎE. Da decidere insieme alla scelta della 6e sulla contabile di ƎE.
 
-*Le altre:* ciò che arriva in più; «Non è arrivato» segnato dall'operatore; le differenze in «Oggi» e non nella coda; le scelte A–O; i testi; le storie. Motivo e alternative nel ticket.
+*Le altre:* ciò che arriva in più; al massimo 5 foto per documento; «Non è arrivato» segnato dall'operatore; le differenze in «Oggi» e non nella coda; le scelte A–O; i testi; le storie. Motivo e alternative nel ticket.
 
 **Trovato guardando il codice, da correggere nella 7a:** la casa dei clienti calcola da sola quanto manca, e dopo un «Ricevuto» direbbe ancora «da pagare»; i dati grandi non hanno nemmeno un bonifico, perciò il controllo della velocità sarebbe verde senza guardare niente; il database non ferma una data futura per i soldi registrati al banco (oggi l'app mette sempre il giorno stesso).
 
 *Revisione delle schermate* (`ui-ux-breccia`): B per disegnarle, poi A sul risultato; due problemi alti e quattro medi trovati nei disegni, tutti corretti tranne uno, che è un testo approvato (tabella nel ticket). *Revisione OCR:* non dovuta, perché non c'è codice. *`sentry-security-review`:* non dovuta per lo stesso motivo; i permessi li ha guardati un lettore a parte.
 
-*Non provato:* le librerie dentro l'app; la memoria con le foto nel contenitore, che è la prima cosa della 7f; Safari, telefoni veri, Scalingo; persone.
+**Limite che resta fino al pezzo 8:** un «Ricevuto» premuto per sbaglio, o un bonifico scritto sulla casa sbagliata, non si può togliere.
+
+*Non provato:* le librerie dentro l'app; la memoria con le foto nel contenitore, che è la prima cosa della 7h; Safari, telefoni veri, Scalingo; persone.
 
 *Fatti da chiedere al collaboratore di ƎE e pareri:* nel ticket, «Fatti da verificare e dati mancanti», e in START_HERE.md, «A cura dell'utente».
 
