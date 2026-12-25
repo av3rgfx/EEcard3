@@ -20,7 +20,7 @@ Fatta la **sessione 6b «Una consegna sola»** del pezzo 6 «La consegna a Marta
 - *Lasciati:* con un incasso solo, mese e cifra si leggono due volte, nell'elenco e nel conto: con più incassi servono tutti e due. Oltre la soglia la pagina dice che serve un bonifico, che arriva con la 6e.
 - *Non provato con persone.*
 
-*Da confermare:* **la stessa delega vale, nello stesso giorno, anche per un'altra casa della stessa persona.** Ogni casa ha la sua consegna, ma chi ritira viene una volta sola. Non vale due volte per la stessa casa, né in un altro giorno.
+*Deciso dall'utente il 25/12/2026* (PRODUCT.md §12): **la stessa delega vale, nello stesso giorno, per tutte le case di chi l'ha data.** Mai due volte per la stessa casa, né in un altro giorno. Era già costruito così. Nessuna domanda aperta.
 
 *Differenza da una scelta scritta:* la scelta H metteva le consegne dopo ciò che aspetta già Sara. Stanno invece **sopra** «Attivazioni da completare», nell'ordine fisso dei «Punti fermi» di DESIGN.md.
 
@@ -37,7 +37,7 @@ Fatta la **sessione 6b «Una consegna sola»** del pezzo 6 «La consegna a Marta
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma chi ritira i contanti, e se a volte passa qualcun altro. Restano le altre domande dei punti di ripresa qui sotto.
 
-*Proposta:* [#162](https://github.com/av3rgfx/EEcard3/pull/162), senza unione automatica, perché tocca l'entrata dello spazio di lavoro (il numero accanto a «Coda») e le regole degli incassi nel database. **La unisce l'utente.** Che cosa guardare: la pagina «Registra la consegna», il gruppo nuovo nella coda e la regola della delega.
+*Proposta:* [#162](https://github.com/av3rgfx/EEcard3/pull/162), senza unione automatica, perché tocca l'entrata dello spazio di lavoro (il numero accanto a «Coda») e le regole degli incassi nel database. Il 25/12/2026 **l'utente ha chiesto di unirla**, con i controlli di GitHub verdi.
 
 *Prossimo passo:* la **sessione 6c «La ricevuta della consegna»** (messaggio in START_HERE.md).
 
