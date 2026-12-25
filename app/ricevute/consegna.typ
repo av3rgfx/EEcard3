@@ -59,8 +59,16 @@
 
     posto-del-testo-legale
 
-    // --- In fondo: sul foglio il posto del bollo e le due firme; nel PDF ciò che è già vero.
-    if foglio {
+    // --- In fondo: sul foglio il posto del bollo e le due firme; nel PDF ciò che è già vero. Con un bonifico (sessione 6e) non
+    // firma nessuno: il foglio dice come si conferma, il PDF a che punto è.
+    if foglio and d.conferma != none {
+      block(breakable: false, width: 100%, grid(columns: (26mm, 1fr), column-gutter: 8mm, bollo, {
+        v(2mm)
+        text(weight: 600, d.conferma.titolo)
+        parbreak()
+        d.conferma.testo
+      }))
+    } else if foglio {
       let (per-ee, per-ricevuta) = d.firme.map(f => riga-della-firma(con-ee(f.per), f.nome))
       block(breakable: false, width: 100%, grid(
         columns: (26mm, 1fr, 1fr),
@@ -74,7 +82,12 @@
         },
       ))
     } else {
-      registrato-e-originale
+      if d.conferma == none { registrato-e-originale } else {
+        riquadro(if d.conferma.arrivata { spunta } else { attesa }, {
+          par(text(weight: 600, d.conferma.testo))
+          par({ con-ee(d.registrato); [ ]; d.originale })
+        })
+      }
       block(above: 3mm, box(fill: da-inserire-fondo, inset: (x: 2pt), outset: (y: 2pt), radius: 1pt, text(size: 8.5pt)[Bollo? · in attesa del parere fiscale]))
     }
     // Insieme alle firme: da sola, in fondo, a volte finiva su un foglio in più.

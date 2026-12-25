@@ -96,7 +96,12 @@ export const CONSEGNA_A_MARTA: DatiDellaConsegna = {
   mesi: [GENNAIO_CONSEGNATO],
   trattenuto: true,
   fattura: "91/2026",
+  mezzo: "contanti",
+  conferma: null,
 };
+// La stessa somma con un bonifico (sessione 6e): in attesa del «Ricevuto», e dopo.
+export const CONSEGNA_CON_BONIFICO: DatiDellaConsegna = { ...CONSEGNA_A_MARTA, mezzo: "bonifico" };
+export const CONSEGNA_CONFERMATA: DatiDellaConsegna = { ...CONSEGNA_CON_BONIFICO, conferma: { da: "Marta Ferri", giorno: "2027-01-16" } };
 export const CONSEGNA_A_DAVIDE: DatiDellaConsegna = {
   ...CONSEGNA_A_MARTA,
   numero: { numero: 2, anno: 2027 },
@@ -163,5 +168,10 @@ export const CONSEGNE_DI_PROVA: Record<string, DatiDellaConsegna> = {
     ],
     trattenuto: true,
     fattura: "FPR-ELETTRONICA-2027/0000000000000001-BIS",
+    mezzo: "contanti",
+    conferma: null,
   },
 };
+CONSEGNE_DI_PROVA["consegna-con-bonifico"] = CONSEGNA_CON_BONIFICO;
+CONSEGNE_DI_PROVA["consegna-confermata"] = CONSEGNA_CONFERMATA;
+CONSEGNE_DI_PROVA["consegna-con-bonifico-e-nomi-lunghi"] = { ...(CONSEGNE_DI_PROVA["consegna-con-nomi-lunghi"] ?? CONSEGNA_A_MARTA), delega: null, mezzo: "bonifico" };

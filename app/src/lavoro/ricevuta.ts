@@ -65,6 +65,7 @@ export const registrataDa = (d: { da: string; giorno: string; registrataIl: stri
   d.registrataIl && `Registrata da ${d.da} ${ilGiorno(d.giorno)} alle ${ora.format(new Date(d.registrataIl))}.`;
 export const casaInParole = (c: DatiDellaRicevuta["casa"]) => `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}, ${c.cap ? `${c.cap} ` : ""}${c.comune}`;
 export const MEZZO = "Contanti, in agenzia";
+export type MezzoDellaConsegna = "contanti" | "bonifico";
 const somma = (mesi: readonly MeseInRicevuta[], quanto: (m: MeseInRicevuta) => number) => mesi.reduce((s, m) => s + quanto(m), 0);
 const dovuto = (m: MeseInRicevuta) => m.canone + m.oneri;
 const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;

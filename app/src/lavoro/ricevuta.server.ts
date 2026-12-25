@@ -17,7 +17,7 @@ import { mentreSiRegistra } from "./una-volta-sola.server.ts";
 // lo stesso la consegna (consegna.server.ts, ricevuta-della-consegna.ts e ricevute/consegna.typ).
 type Documento = { modello: string; parole: (uso: FileDellaRicevuta) => object; tipi: readonly FileDellaRicevuta[] };
 export const ricevutaDelCanone = (dati: DatiDellaRicevuta): Documento => ({ modello: "ricevuta.typ", parole: (uso) => inParole(dati, uso), tipi: fileDi(dati.numero) });
-export const ricevutaDellaConsegna = (dati: DatiDellaConsegna): Documento => ({ modello: "consegna.typ", parole: (uso) => laConsegnaInParole(dati, uso), tipi: FILE_DELLA_RICEVUTA });
+export const ricevutaDellaConsegna = (dati: DatiDellaConsegna): Documento => ({ modello: "consegna.typ", parole: (uso) => laConsegnaInParole(dati, uso), tipi: dati.conferma ? ["confermata"] : FILE_DELLA_RICEVUTA });
 
 // L'anteprima a schermo: 744 punti di larghezza, il doppio di come si vede.
 const PPI_DELL_ANTEPRIMA = 90;
