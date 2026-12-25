@@ -128,8 +128,8 @@ describe("i numeri in cima alla coda", () => {
     expect((await laCoda(prova.db, paola)).registratoOggi).toBe(1);
   });
 
-  // Al massimo 10 righe per gruppo (sessione 6d): il tempo della coda è quasi tutto nel disegnare le righe, e con 20 una
-  // macchina lenta arrivava al limite (ARCHITECTURE.md, «Esiti della sessione 6c»).
+  // Al massimo 10 righe per gruppo (sessione 6d): ogni riga in più costa, e con 20 una macchina lenta arrivava al limite
+  // (ARCHITECTURE.md, «Esiti della sessione 6d»).
   test("il numero conta tutte le case da attivare, anche oltre le 10 dell'elenco", async () => {
     await prova.pool.query(
       `insert into casa (agenzia_id, via, civico, comune)

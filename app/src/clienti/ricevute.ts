@@ -45,8 +45,12 @@ export type RicevuteInPagina = {
 export type RicevutaCheSiApre = RicevutaDelCanone | (ConsegnaDelCliente & { id: string });
 export const siApre = (r: RicevutaDelCliente): r is RicevutaCheSiApre => r.id !== null;
 const indirizzoDi = (r: RicevutaCheSiApre) => `/ricevute/${r.id}`;
-// Il titolo del foglio. «delCanone»: accanto a una ricevuta della consegna, che spesso ha lo stesso numero.
-const titoloDi = (r: RicevutaCheSiApre, delCanone = false) => `Ricevuta ${r.di === "consegna" ? "della consegna " : delCanone ? "del canone " : ""}${numeroDellaRicevuta(r)}`;
+// Il titolo del foglio. «delCanone»: accanto a una ricevuta della consegna, che spesso ha lo stesso numero. Una di carta si
+// distingue da sé.
+function titoloDi(r: RicevutaCheSiApre, delCanone = false) {
+  if (r.di === "consegna") return `Ricevuta della consegna ${numeroDellaRicevuta(r)}`;
+  return `Ricevuta ${delCanone && !r.carta ? "del canone " : ""}${numeroDellaRicevuta(r)}`;
+}
 const elenco = new Intl.ListFormat("it-IT");
 
 export function ricevutaInPagina(r: RicevutaCheSiApre): RicevutaInPagina {
@@ -63,10 +67,7 @@ export function ricevutaInPagina(r: RicevutaCheSiApre): RicevutaInPagina {
     return {
       ...comune,
       testo: `Consegnati a ${chiHaAvutoISoldi(r)} in contanti, in agenzia, ${quando}.${r.delegato && r.societa ? conIlPunto(` ${r.chi} rappresentava ${r.societa}`) : ""}`,
-      righe: r.mesi.map((m) => {
-        const conto = contoDellaConsegna(m, m.giaPreso);
-        return { nome: meseEAnno(m.mese), valore: euro(m.incassato - m.compenso), ...(conto && { conto }) };
-      }),
+      righe: r.mesi.map((m) => ({ nome: meseEAnno(m.mese), valore: euro(m.incassato - m.compenso), conto: contoDellaConsegna(m, m.giaPreso) })),
       ...(r.fattura && { fattura: `Fattura del compenso di ƎE: n.\u00a0${r.fattura}.` }),
       registrata: Object.values(laConsegnaRegistrata(r)).join(" "),
     };

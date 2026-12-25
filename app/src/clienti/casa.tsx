@@ -80,8 +80,8 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {/* Subito sotto le cifre che ha cambiato (sessione 5a). */}
           {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
-          {casa.consegna && <ConIlConto {...casa.consegna} />}
-          {/* Il canone è pagato; dove sono i soldi è un'altra cosa, e si legge a parte (PRODUCT.md §10.3). */}
+          {/* Il canone è pagato; dove sono i soldi è un'altra cosa, e si legge a parte (PRODUCT.md §10.3). Ciò che si può già
+              ritirare viene prima di ciò che deve ancora arrivare: spesso è la stessa cifra. */}
           {casa.soldi.length > 0 && (
             <section aria-labelledby="soldi" className="flex flex-col gap-3 rounded-interno border border-linea bg-tenue p-4">
               <h2 id="soldi" className="text-sezione">
@@ -92,6 +92,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
               ))}
             </section>
           )}
+          {casa.consegna && <ConIlConto {...casa.consegna} />}
           <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
           {casa.prossimo && (
@@ -193,6 +194,8 @@ function Pagamenti({
   conLaConsegna: boolean;
 }) {
   const pulsante = soloQui && pagamenti.length === 1;
+  // Come nei titoli di «Ricevute» (ricevute.ts): il numero di una ricevuta di carta la distingue già da quella della consegna.
+  const delCanone = (nome: string) => conLaConsegna && (pulsante || !nome.startsWith("di carta"));
   return pagamenti.map(({ testo, ricevuta, consegna }, n) => (
     <div key={`${String(n)}-${ricevuta?.href ?? ""}`} className={`flex flex-col ${pulsante ? "gap-4" : "gap-2"}`}>
       {testo && (
@@ -203,7 +206,7 @@ function Pagamenti({
       )}
       {ricevuta && (
         <Link to={ricevuta.href} className={pulsante ? `${pulsantePrincipale} text-center laterale:w-auto laterale:self-start laterale:px-8` : `${collegamento} ml-8`}>
-          Vedi la ricevuta{conLaConsegna ? " del canone" : ""}
+          Vedi la ricevuta{delCanone(ricevuta.nome) ? " del canone" : ""}
           {pulsante ? "" : ` ${ricevuta.nome}`}
         </Link>
       )}

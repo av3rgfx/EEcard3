@@ -98,7 +98,11 @@ describe("pagato con una ricevuta di carta", () => {
     expect(await laCasa(MARTA)).toMatchObject({
       titolo: "Gennaio: Karim Haddad ha pagato il 7 gennaio, in agenzia",
       pagamenti: [{ testo: null, ricevuta: { href: `/ricevute/${ricevuta}`, nome: DODICI } }],
-      soldi: [{ frase: "ƎE ti manda 712,50 € con bonifico entro il 17 gennaio. Non devi fare nulla.", conto: "750,00 € meno il compenso di ƎE, 37,50 €." }],
+      // Il foglio comprende dicembre: anche quei soldi aspettano, e prima della sessione 6d qui non si leggevano.
+      soldi: [
+        { frase: "Dicembre 2026: ƎE ti manda 712,50 € con bonifico entro il 17 gennaio.", conto: "750,00 € meno il compenso di ƎE, 37,50 €." },
+        { frase: "Gennaio: ƎE ti manda 712,50 € con bonifico entro il 17 gennaio. Non devi fare nulla.", conto: "750,00 € meno il compenso di ƎE, 37,50 €." },
+      ],
     });
   });
 

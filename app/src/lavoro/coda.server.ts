@@ -43,8 +43,8 @@ export type Coda = {
   altriRegistrati: number;
 };
 
-// Quante righe per gruppo, dieci (sessione 6d; prima venti): il tempo della coda è quasi tutto nel disegnarle, e con venti
-// una macchina lenta arrivava al limite. I numeri e «Altri N» contano sempre tutto (ARCHITECTURE.md, «Esiti della sessione 6d»).
+// Quante righe per gruppo, dieci (sessione 6d; prima venti): ogni riga in più costa, e con venti una macchina lenta arrivava
+// al limite. I numeri e «Altri N» contano sempre tutto (ARCHITECTURE.md, «Esiti della sessione 6d»).
 const ATTIVAZIONI = 10;
 const CONSEGNE = 10;
 const REGISTRATI = 10;

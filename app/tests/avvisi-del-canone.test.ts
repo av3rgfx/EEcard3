@@ -160,8 +160,11 @@ describe("le parole", () => {
       oggetto: "Canone consegnato",
       email:
         "Il canone di gennaio di Via dei Tigli 14 è consegnato: l'ha ritirato in agenzia chi ha la tua delega.\nChi l'ha ritirato, la cifra e la ricevuta sono in Connetto. Se non hai dato una delega, chiama l'agenzia.",
-      sms: "Connetto: il canone di gennaio di Via dei Tigli 14 è consegnato. L'ha ritirato in agenzia chi ha la tua delega. Se non l'hai data, chiama l'agenzia.",
+      sms: "Connetto: il canone di gennaio di Via dei Tigli 14 è consegnato in agenzia a chi ha la tua delega. Se non l'hai data, chiama l'agenzia.",
     });
+    // Fino a 160 lettere è un SMS solo: con l'indirizzo della storia 2 deve bastare.
+    const { sms } = avvisoDellaConsegna({ via: "Via del Pratello", civico: "12", interno: "2", mesi: [intero("2027-09-01")], oggi: "2027-09-14", perDelega: true });
+    expect(sms.length).toBeLessThanOrEqual(160);
     expect(dice([parte("2027-01-01")], false)).toMatchObject({ oggetto: "Acconto consegnato" });
     expect(dice([intero("2027-01-01"), parte("2027-02-01")], false).sms).toBe(
       "Connetto: il canone di gennaio e un acconto per febbraio di Via dei Tigli 14 sono consegnati. Li hai ritirati in agenzia.",
@@ -213,10 +216,44 @@ describe("«canone pagato»", () => {
     expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual(["Il canone di febbraio di Via del Pratello 2, int. 2, è pagato: puoi ritirarlo in agenzia."]);
   });
 
+  test("un acconto che va tutto al compenso, con un altro mese che aspetta: di questo si dice solo che è pagato", async () => {
+    await creaCasa(2, { parziali: true, regola: { come: "fisso", valore: 6000, iva: "compresa" } });
+    await paga({ casa: 2 });
+    svuotaMessaggiFinti();
+    await paga({ casa: 2, mesi: [[MARZO, 91000]], importo: "40,00" });
+    expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual(["Un acconto per il canone di marzo di Via del Pratello 2, int. 2, è pagato."]);
+  });
+
+  // In contanti si consegna fino a 4.999,99 €: da lì in su servirà il bonifico (sessione 6e), e «puoi ritirarlo» non è vero.
+  test.each([
+    ["4.999,99", "2.499,99", " puoi ritirarlo in agenzia."],
+    ["5.000,00", "2.500,00", ""],
+  ])("se aspettano %s €", async (_tutto, secondo, come) => {
+    await creaCasa(2, { parziali: true, canone: 600000, oneri: 0, nonTrattenuto: true });
+    await paga({ casa: 2, mesi: [[FEBBRAIO, 600000]], importo: "2.500,00" });
+    svuotaMessaggiFinti();
+    il("2027-02-04");
+    await paga({ casa: 2, mesi: [[FEBBRAIO, 350000]], importo: secondo });
+    expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual([`Un acconto per il canone di febbraio di Via del Pratello 2, int. 2, è pagato${come ? `:${come}` : "."}`]);
+  });
+
+  test("senza la regola del compenso il banco non può consegnare: si dice solo che è pagato", async () => {
+    await creaCasa(2, { senzaRegola: true });
+    await paga({ casa: 2 });
+    expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual(["Il canone di febbraio di Via del Pratello 2, int. 2, è pagato."]);
+  });
+
   test("chi preferisce il bonifico legge che arriverà così", async () => {
     await prova.pool.query("update casa set consegna_preferita = 'bonifico'");
     await paga();
     expect(arrivati().at(-1)).toMatchObject({ a: MARTA, testo: expect.stringContaining("è pagato: ti arriverà con bonifico.") as string });
+  });
+
+  test("con il bonifico, per la casa di una società non si dice «ti»: i soldi arrivano a lei", async () => {
+    await creaCasa(3, { dellaSocieta: true });
+    await prova.pool.query("update casa set consegna_preferita = 'bonifico'");
+    await paga({ casa: 3 });
+    expect(arrivati().at(-1)).toMatchObject({ a: MARTA, testo: expect.stringContaining("è pagato: arriverà con bonifico.") as string });
   });
 
   test("due mesi con un incasso: un messaggio solo", async () => {
@@ -249,8 +286,10 @@ describe("«canone pagato»", () => {
 
   test("senza account, con un recapito non verificato o con l'accesso fermato non parte niente, e l'incasso resta", async () => {
     await prova.pool.query("update account set fermato_il = now() where persona_id = $1", [idDi("proprietario")]);
-    await creaCasa(2);
-    expect(await paga({ casa: 2 })).toEqual(REGISTRATO);
+    for (const n of [2, 3]) await creaCasa(n);
+    await conAccount(personaN(3), { cellulare: "+393475550188" });
+    await prova.pool.query("update account set cellulare_verificato = false where persona_id = $1", [personaN(3)]);
+    for (const n of [2, 3]) expect(await paga({ casa: n })).toEqual(REGISTRATO);
     await prova.pool.query("update account set email_verificata = false where persona_id = $1", [personaN(1)]);
     expect(await paga()).toEqual(REGISTRATO);
     expect(aChi()).toEqual([]);
@@ -375,9 +414,12 @@ describe("«canone consegnato»", () => {
     expect(aChi()).toEqual([[MARTA, "canone-consegnato"]]);
   });
 
-  test("una società: a chi la rappresentava quel giorno", async () => {
-    await creaCasa(3, { dellaSocieta: true, proprietario: idDi("proprietario di un'altra casa") });
+  test("una società: a chi la rappresentava quel giorno, non a chi la rappresentava prima", async () => {
+    await creaCasa(3, { dellaSocieta: true });
     await paga({ casa: 3 });
+    await aMano(`update rappresentante set al = '2027-02-03' where societa_id = '${GLICINI}';
+      insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del)
+      values ('${GLICINI}', '${idDi("proprietario di un'altra casa")}', '${ID_AGENZIA}', '2027-02-04', 'visura-camerale', '2027-02-04')`);
     svuotaMessaggiFinti();
     il("2027-02-05");
     await consegna({ casa: 3 });

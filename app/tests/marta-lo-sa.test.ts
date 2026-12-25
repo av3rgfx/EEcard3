@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
-import type { RicevuteInPagina } from "../src/clienti/ricevute";
+import { annoAperto, type RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { oggiARoma } from "../src/guardiano/guardiano.server";
 import { ilRiepilogo, type CampiDellaConsegna, type DaConsegnare } from "../src/lavoro/consegna";
@@ -11,7 +11,7 @@ import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.
 import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
-import { casaN, creaCasa, GLICINI, personaN } from "./incassi";
+import { casaN, creaCasa, GLICINI, incaricoN, locazioneN, personaN } from "./incassi";
 import { iDispositivi } from "./pagine-dei-clienti";
 
 // «Marta lo sa» (pezzo 6, sessione 6d; docs/storie-di-prova.md, «Pezzo 6», storia 1, passo 5, e storia 2, passo 6;
@@ -42,9 +42,9 @@ const conAccount = (personaId: string, email: string) =>
 const aMano = (testo: string) => prova.pool.query(`begin; set local session_replication_role = replica; ${testo}; commit`);
 
 // Sara registra l'incasso; torna l'identificativo della sua ricevuta.
-async function paga(personaId: string, casaId: string, mesi: [string, number][], importo: string) {
+async function paga(personaId: string, casaId: string, mesi: [string, number][], importo: string, carta?: { giorno: string; numero: string; blocchetto: string }) {
   const modulo = randomUUID();
-  const esito = await registraLIncasso(prova.db, sara, { personaId, casaId, modulo }, { mesi: mesi.map(([m, visto]) => `${m}/${String(visto)}`), importo }, new Date());
+  const esito = await registraLIncasso(prova.db, sara, { personaId, casaId, modulo }, { mesi: mesi.map(([m, visto]) => `${m}/${String(visto)}`), importo, ...(carta && { carta }) }, new Date());
   expect(esito).toEqual({ esito: "registrato" });
   return (await righe<{ id: string }>("select id from ricevuta where incasso_id = $1", [modulo]))[0]?.id ?? "";
 }
@@ -458,6 +458,207 @@ describe("la casa di una società", () => {
   });
 });
 
+describe("un compenso tolto, o che prende tutto", () => {
+  beforeAll(() => il("2027-02-17"));
+
+  // Via del Pratello 10: ƎE rinuncia al compenso di febbraio sul primo acconto. Sul secondo il conto lo sa già, e la frase
+  // non può dire che è stato trattenuto.
+  test("tolto con il primo acconto, sul secondo non si dice «già trattenuto»", async () => {
+    await creaCasa(prova.pool, 10, { parziali: true, regola: { come: "fisso", valore: 5_000, iva: "compresa" } });
+    await notte("2027-02-17");
+    await paga(personaN(10), casaN(10), [["2027-02-01", 91_000]], "500,00");
+    await consegna(casaN(10), { corretto: { "2027-02-01": { compenso: "0,00", motivo: "omaggio di febbraio" } } });
+    await paga(personaN(10), casaN(10), [["2027-02-01", 41_000]], "300,00");
+    const SENZA = "Senza il compenso di ƎE.";
+    const conti = async () => (await laCasa(MARTA, casaN(10)))?.soldi.map((s) => s.conto);
+    const primo = `${SENZA} Il calcolo dava 50,00 €. Perché: omaggio di febbraio.`;
+    expect(await conti()).toEqual([primo, SENZA]);
+    await consegna(casaN(10));
+    expect(await conti()).toEqual([primo, SENZA]);
+    expect((await apre(MARTA, `/ricevute?casa=${casaN(10)}`)).dati.ricevuta?.righe).toEqual([{ nome: "Febbraio 2027", valore: "300,00 €", conto: SENZA }]);
+  });
+
+  // Via del Pratello 11: febbraio intero e 80,00 € di marzo, con un compenso fisso di 100,00 € al mese.
+  test("un mese andato tutto al compenso: anche la ricevuta dice quanto era", async () => {
+    await creaCasa(prova.pool, 11, { parziali: true, regola: { come: "fisso", valore: 10_000, iva: "compresa" } });
+    await notte("2027-02-17");
+    await paga(personaN(11), casaN(11), [["2027-02-01", 91_000], ["2027-03-01", 91_000]], "990,00");
+    await consegna(casaN(11));
+    expect((await apre(MARTA, `/ricevute?casa=${casaN(11)}&mese=2027-02`)).dati.ricevuta?.righe).toEqual([
+      { nome: "Febbraio 2027", valore: "810,00 €", conto: "910,00 € meno il compenso di ƎE, 100,00 €." },
+      { nome: "Marzo 2027", valore: "0,00 €", conto: "80,00 € meno il compenso di ƎE, 80,00 €." },
+    ]);
+  });
+});
+
+// Via del Pratello 12 e 13: soldi arrivati a fine mese, o in ritardo, che aspettano ancora quando il mese è cambiato.
+describe("i soldi di un mese passato, non ancora ritirati", () => {
+  const CONTO = "910,00 € meno il compenso di ƎE, 45,50 €.";
+  const PASSA = " Passa quando vuoi, negli orari di apertura.";
+  const riga = async (email: string, n: number) => (await apre(email)).dati.gruppi.flatMap((g) => g.case).find((c) => c.id === casaN(n))?.stato;
+  beforeAll(async () => {
+    il("2027-02-26");
+    for (const n of [12, 13]) await creaCasa(prova.pool, n, { parziali: true });
+    await prova.pool.query("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2020-01-01')", [casaN(12), idDi("coproprietario"), ID_AGENZIA]);
+    await prova.pool.query(
+      `insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id) values ($1, $2, $3, $3, '2020-01-02', 'banco', $4)`,
+      [incaricoN(12), ID_AGENZIA, idDi("coproprietario"), idDi("operatore")],
+    );
+    await notte("2027-02-26");
+    await paga(personaN(12), casaN(12), [["2027-02-01", 91_000]], "910,00");
+    await notte("2027-03-01");
+    il("2027-03-01");
+  });
+
+  test("aspettano ancora, e la pagina non dice che non c'è niente da fare", async () => {
+    expect(await laCasa(MARTA, casaN(12))).toMatchObject({
+      titolo: "Marzo: Chiara Monti paga entro venerdì 5",
+      calma: null,
+      soldi: [{ frase: `Febbraio: 864,50 € ti aspettano in agenzia dal 26 febbraio.${PASSA}`, conto: CONTO }],
+      consegna: { frase: "Quando Chiara Monti ha pagato, ritiri 864,50 € in agenzia. Ti avvisiamo noi." },
+      inAnticipo: [],
+    });
+    expect(await riga(MARTA, 12)).toBe("Chiara Monti paga entro venerdì 5. I soldi di febbraio ti aspettano in agenzia.");
+    expect((await laCasa(PAOLO, casaN(12)))?.soldi).toEqual([{ frase: "Febbraio: 864,50 € aspettano Marta Ferri in agenzia dal 26 febbraio.", conto: CONTO }]);
+    expect(await riga(PAOLO, 12)).toBe("Chiara Monti paga entro venerdì 5. I soldi di febbraio aspettano Marta Ferri in agenzia.");
+  });
+
+  test("con il bonifico si dice che arriva", async () => {
+    await prova.pool.query("update casa set consegna_preferita = 'bonifico' where id = $1", [casaN(12)]);
+    expect((await laCasa(MARTA, casaN(12)))?.soldi).toEqual([{ frase: "Febbraio: ƎE ti manda 864,50 € con bonifico entro l'8 marzo. Non devi fare nulla.", conto: CONTO }]);
+    expect(await riga(MARTA, 12)).toBe("Chiara Monti paga entro venerdì 5. I soldi di febbraio arrivano con bonifico.");
+    await prova.pool.query("update casa set consegna_preferita = null where id = $1", [casaN(12)]);
+  });
+
+  test("chi abita la casa non ne legge niente", async () => {
+    await conAccount(personaN(12), "chiara.dodici@esempio.it");
+    const { testo, dati } = await apre("chiara.dodici@esempio.it");
+    expect(dati.casa).toMatchObject({ titolo: "Marzo: paghi entro venerdì 5", soldi: [], inAnticipo: [] });
+    expect(testo).not.toMatch(/864,50|45,50|aspett|2027-02-01/);
+  });
+
+  test("pagato anche marzo, ogni riga dice il suo mese e «Passa quando vuoi» si legge una volta", async () => {
+    il("2027-03-03");
+    await paga(personaN(12), casaN(12), [["2027-03-01", 91_000]], "910,00");
+    expect((await laCasa(MARTA, casaN(12)))?.soldi).toEqual([
+      { frase: "Febbraio: 864,50 € ti aspettano in agenzia dal 26 febbraio.", conto: CONTO },
+      { frase: `Marzo: 864,50 € ti aspettano in agenzia dal 3 marzo.${PASSA}`, conto: CONTO },
+    ]);
+    expect(await riga(MARTA, 12)).toBe("Chiara Monti ha pagato il 3 marzo, in agenzia. I soldi di febbraio ti aspettano in agenzia.");
+  });
+
+  test("ritirato solo marzo, febbraio aspetta ancora; ritirato anche febbraio, resta in «Ricevute»", async () => {
+    il("2027-03-04");
+    await consegna(casaN(12), { quali: (incassi) => incassi.filter((i) => i.giorno === "2027-03-03") });
+    expect((await laCasa(MARTA, casaN(12)))?.soldi.map((s) => s.frase)).toEqual([
+      `Febbraio: 864,50 € ti aspettano in agenzia dal 26 febbraio.${PASSA}`,
+      "Marzo: consegnato in agenzia il 4 marzo: 864,50 €.",
+    ]);
+    await consegna(casaN(12));
+    expect((await laCasa(MARTA, casaN(12)))?.soldi.map((s) => s.frase)).toEqual(["Consegnato in agenzia il 4 marzo: 864,50 €."]);
+    expect(await riga(MARTA, 12)).toBe("Pagato il 3 marzo, consegnato il 4 marzo");
+    expect((await apre(MARTA, `/ricevute?casa=${casaN(12)}&mese=2027-02`)).dati.ricevuta).toMatchObject({ importo: "864,50 €", titolo: expect.stringContaining("della consegna") as string });
+  });
+
+  test("un acconto già ritirato non torna: di febbraio si legge solo ciò che aspetta, con il compenso che manca", async () => {
+    il("2027-02-26");
+    await paga(personaN(13), casaN(13), [["2027-02-01", 91_000]], "500,00");
+    await consegna(casaN(13));
+    il("2027-03-04");
+    await paga(personaN(13), casaN(13), [["2027-02-01", 41_000]], "410,00");
+    expect((await laCasa(MARTA, casaN(13)))?.soldi).toEqual([
+      { frase: `Febbraio: 389,50 € ti aspettano in agenzia dal 4 marzo.${PASSA}`, conto: "410,00 € meno il compenso di ƎE, 20,50 €." },
+    ]);
+  });
+
+  test("anche se l'affitto è finito, o chi l'ha pagato non abita più lì", async () => {
+    await aMano(`update locazione set al = '2027-03-04' where id = '${locazioneN(13)}'`);
+    il("2027-03-05");
+    expect(await laCasa(MARTA, casaN(13))).toMatchObject({
+      titolo: "Oggi la casa non è in affitto",
+      calma: null,
+      soldi: [{ frase: `Febbraio: 389,50 € ti aspettano in agenzia dal 4 marzo.${PASSA}` }],
+    });
+    expect(await riga(MARTA, 13)).toBe("Oggi la casa non è in affitto. I soldi di febbraio ti aspettano in agenzia.");
+  });
+
+  test("un mese dell'anno prima si legge con l'anno", async () => {
+    il("2028-01-03");
+    expect((await laCasa(MARTA, casaN(13)))?.soldi[0]?.frase).toBe(`Febbraio 2027: 389,50 € ti aspettano in agenzia dal 4 marzo.${PASSA}`);
+    il("2027-03-06");
+  });
+
+  // Via del Pratello 21: i soldi di dicembre, gennaio e febbraio sono ancora tutti in agenzia.
+  test("con più di due mesi, «Le mie case» dice quanti sono; nella casa ognuno ha la sua riga", async () => {
+    await creaCasa(prova.pool, 21, { dal: "2026-12-01", attivaDal: "2026-12-01" });
+    for (const mese of ["2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01"]) await notte(mese);
+    await paga(personaN(21), casaN(21), [["2026-12-01", 91_000], ["2027-01-01", 91_000], ["2027-02-01", 91_000]], "2.730,00");
+    expect(await riga(MARTA, 21)).toMatch(/^Non ancora pagato: .+\. I soldi di 3 mesi ti aspettano in agenzia\.$/);
+    expect((await laCasa(MARTA, casaN(21)))?.soldi.map((s) => s.frase.split(":")[0])).toEqual(["Dicembre 2026", "Gennaio", "Febbraio"]);
+  });
+});
+
+// La cifra che aspetta deve essere quella che Sara dà al banco, anche dopo un compenso corretto (Via del Pratello 14–19).
+describe("la pagina e il banco dicono la stessa cifra", () => {
+  const FEB = "2027-02-01";
+  const MAR = "2027-03-01";
+  const alBanco = async (n: number) => {
+    const letta = await paginaDellaConsegna(prova.db, sara, { casaId: casaN(n), modulo: randomUUID() }, oggiARoma());
+    if (!letta || letta.registrata) throw new Error("niente da consegnare");
+    const { incassi } = letta.daConsegnare;
+    return ilRiepilogo(letta.daConsegnare, { incassi: incassi.map((i) => i.id), correzioni: {} }).netto;
+  };
+  const inPagina = async (n: number) => (await laCasa(MARTA, casaN(n)))?.soldi ?? [];
+  beforeAll(async () => {
+    il("2027-02-08");
+    const fisso = { come: "fisso", valore: 5_000, iva: "compresa" } as const;
+    for (const n of [14, 15, 16, 17]) await creaCasa(prova.pool, n, { parziali: true });
+    for (const n of [18, 19]) await creaCasa(prova.pool, n, { parziali: true, regola: fisso });
+    await notte("2027-02-08");
+  });
+
+  // Contano il compenso calcolato e quello trattenuto, il più alto; e una consegna di due acconti conta una volta.
+  test.each([
+    [14, "abbassato", ["500,00"], "10,00", "389,50 €", 38_950],
+    [15, "alzato", ["500,00"], "40,00", "404,50 €", 40_450],
+    [16, "alzato, su due acconti consegnati insieme", ["300,00", "200,00"], "40,00", "404,50 €", 40_450],
+  ])("in Via del Pratello %i, con il compenso %s", async (n, _come, acconti, compenso, cifra, netto) => {
+    let manca = 91_000;
+    for (const acconto of acconti) {
+      await paga(personaN(n), casaN(n), [[FEB, manca]], acconto);
+      manca -= Number.parseInt(acconto, 10) * 100;
+    }
+    await consegna(casaN(n), { corretto: { [FEB]: { compenso, motivo: "chiavi nuove" } } });
+    await paga(personaN(n), casaN(n), [[FEB, manca]], "410,00");
+    expect((await inPagina(n)).at(-1)?.frase).toBe(`${cifra} ti aspettano in agenzia dall'8 febbraio. Passa quando vuoi, negli orari di apertura.`);
+    expect(await alBanco(n)).toBe(netto);
+  });
+
+  test("«Passa quando vuoi» sta su ciò che aspetta anche quando l'ultimo incasso è già ritirato; il giorno è quello dell'ultima consegna", async () => {
+    await paga(personaN(17), casaN(17), [[FEB, 91_000]], "500,00");
+    il("2027-02-09");
+    await paga(personaN(17), casaN(17), [[FEB, 41_000]], "410,00");
+    await consegna(casaN(17), { quali: (incassi) => incassi.filter((i) => i.giorno === "2027-02-09") });
+    expect((await inPagina(17))[0]?.frase).toBe("475,00 € ti aspettano in agenzia dall'8 febbraio. Passa quando vuoi, negli orari di apertura.");
+    expect(await alBanco(17)).toBe(47_500);
+    il("2027-02-10");
+    await consegna(casaN(17));
+    expect((await apre(MARTA)).dati.gruppi[0]?.case.find((c) => c.id === casaN(17))?.stato).toBe("Pagato, consegnato il 10 febbraio");
+  });
+
+  test("un mese andato tutto al compenso dice perché; chi ha ritirato il resto si legge sul mese in anticipo", async () => {
+    for (const n of [18, 19]) {
+      await paga(personaN(n), casaN(n), [[FEB, 91_000], [MAR, 91_000]], "1.820,00");
+      await consegna(casaN(n), { corretto: { [FEB]: { compenso: "910,00", motivo: "arretrati di gennaio" } }, ...(n === 19 && daDavide("2027-02-08")) });
+    }
+    const andati = "910,00 € sono andati tutti al compenso di ƎE, il 10 febbraio.";
+    const casa = await laCasa(MARTA, casaN(18));
+    expect(casa?.soldi).toMatchObject([{ frase: andati, conto: "Il calcolo dava 50,00 €. Perché: arretrati di gennaio." }]);
+    expect(casa?.inAnticipo[0]?.testo).toMatch(/Consegnato in agenzia il 10 febbraio: 860,00 €\..* L'hai ritirato tu\.$/);
+    expect((await laCasa(MARTA, casaN(19)))?.inAnticipo[0]?.testo).toMatch(/ Ha ritirato Davide Serra, per tua delega dell'8 febbraio\.$/);
+  });
+});
+
 // Via del Pratello 9: dicembre 2027 e gennaio 2028 pagati insieme a gennaio, e consegnati insieme.
 describe("una consegna a cavallo di due anni", () => {
   test("si trova in tutti e due gli anni, e l'anno aperto ha solo i suoi mesi", async () => {
@@ -477,6 +678,26 @@ describe("una consegna a cavallo di due anni", () => {
       expect(dati.ricevuta).toMatchObject({ id: ricevuta, titolo: "Ricevuta della consegna n.\u00a01/2028", righe: [{ nome: "Dicembre 2027" }, { nome: "Gennaio 2028" }] });
       expect(dati.altre).toMatchObject([{ titolo: "Ricevuta del canone n.\u00a01/2028" }]);
     }
+  });
+
+  // Accanto a quella della consegna «del canone» distingue due numeri uguali di Connetto: il foglio di carta si distingue da sé.
+  test("una ricevuta di carta si chiama allo stesso modo, prima e dopo la consegna", async () => {
+    await creaCasa(prova.pool, 20, { dal: "2028-01-01" });
+    await notte("2028-01-11");
+    await paga(personaN(20), casaN(20), [["2028-01-01", 91_000]], "910,00", { giorno: "2028-01-10", numero: "12", blocchetto: "B" });
+    const ricevute = async () => (await apre(MARTA, `/ricevute?casa=${casaN(20)}`)).dati;
+    const titolo = "Ricevuta di carta n.\u00a012 del blocchetto B";
+    expect((await ricevute()).ricevuta?.titolo).toBe(titolo);
+    await consegna(casaN(20));
+    expect((await ricevute()).altre.map((r) => r.titolo)).toEqual([titolo]);
+  });
+
+  test("si leggono per intero solo le ricevute dell'anno aperto", () => {
+    const voce = (id: string, mesi: string[]) => ({ id, casaId: "c", locazioneId: "l", personaId: null, societaId: null, carta: false, mesi });
+    const voci = [voce("gennaio", ["2027-01-01"]), voce("a cavallo", ["2026-12-01", "2027-01-01"]), voce("novembre", ["2026-11-01"])];
+    const quali = (q: string) => annoAperto({ case: [], voci }, new URLSearchParams(q))?.voci.map((v) => v.id);
+    expect(quali("anno=2027")).toEqual(["gennaio", "a cavallo"]);
+    expect(quali("anno=2026")).toEqual(["a cavallo", "novembre"]);
   });
 
   test("ogni casa ha il suo posto nella scelta, con le sue ricevute soltanto", async () => {

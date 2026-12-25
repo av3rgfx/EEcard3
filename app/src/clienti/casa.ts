@@ -171,21 +171,20 @@ function pagamentiDi(casa: CasaDelCliente, stato: Stato): PagamentoInPagina[] {
 type Resto = { resta: string | null; conto: string | null };
 const NON_SI_TRATTIENE = "Il compenso di ƎE non si trattiene dal canone.";
 const GIA_TRATTENUTO = "Il compenso di ƎE per questo mese è già stato trattenuto.";
+const SENZA_COMPENSO = "Senza il compenso di ƎE.";
 function cheCosaResta({ trattenuto, regola }: NonNullable<CasaDelCliente["consegna"]>, mese: MeseDellaCasa, incassi: readonly number[], consegne: readonly ConsegnaDelMese[] = []): Resto[] {
   if (!trattenuto) return incassi.map((i) => ({ resta: euro(i), conto: NON_SI_TRATTIENE }));
   if (!regola) return incassi.map((i) => ({ resta: `${euro(i)}, meno il compenso di ƎE,`, conto: null }));
   const consegnato = consegne.reduce((s, c) => ({ incassato: s.incassato + c.incassato, preso: s.preso + Math.max(c.calcolato, c.compenso) }), { incassato: 0, preso: 0 });
-  let prima = consegnato.preso;
+  // Per il conto vale la cifra più alta; per le parole solo ciò che è stato trattenuto davvero: un compenso tolto non è «già stato
+  // trattenuto». Una cifra fissa si prende una volta sola, dal primo incasso, e se non basta il resto dal seguente (scelta J).
+  let preso = consegne.reduce((s, c) => s + c.compenso, 0);
   return ilConto(regola, mese, incassi, consegnato).map(({ incassato, compenso, netto }) => {
-    // Una cifra fissa si prende una volta sola, dal primo incasso, e se non basta il resto dal seguente (scelta J).
-    const cominciato = regola.come === "fisso" && prima > 0;
-    prima += compenso;
+    const gia = preso > 0;
+    preso += compenso;
     if (netto === 0) return { resta: null, conto: null };
-    const conto =
-      cominciato && compenso === 0
-        ? GIA_TRATTENUTO
-        : `${euro(incassato)} meno il ${cominciato ? "resto del " : ""}compenso di ƎE, ${euro(compenso)}.`;
-    return { resta: euro(netto), conto };
+    if (compenso === 0) return { resta: euro(netto), conto: gia ? GIA_TRATTENUTO : SENZA_COMPENSO };
+    return { resta: euro(netto), conto: `${euro(incassato)} meno il ${gia && regola.come === "fisso" ? "resto del " : ""}compenso di ƎE, ${euro(compenso)}.` };
   });
 }
 
@@ -211,14 +210,13 @@ function aChiVanno(casa: CasaDelCliente) {
 const TUTTO_AL_COMPENSO = "vanno tutti al compenso di ƎE: da consegnare non resta niente.";
 
 // Il conto di un mese consegnato, com'è stato salvato, con la correzione e il suo perché: anche nella sua ricevuta
-// (ricevute.ts). «giaPreso»: il compenso di quel mese era già in un'altra consegna. Vuoto se non c'è niente da aggiungere.
-export function contoDellaConsegna(c: ContoDellaConsegna, giaPreso: boolean): string | null {
-  const corretto = c.motivo ? maiuscola(calcoloEPerche(c.calcolato, c.motivo)) : null;
-  if (c.compenso === c.incassato) return corretto;
+// (ricevute.ts). «giaPreso»: il compenso di quel mese era già in un'altra consegna.
+const laCorrezione = (c: ContoDellaConsegna) => (c.motivo ? maiuscola(calcoloEPerche(c.calcolato, c.motivo)) : null);
+export function contoDellaConsegna(c: ContoDellaConsegna, giaPreso: boolean): string {
+  const corretto = laCorrezione(c);
   let conto = `${euro(c.incassato)} meno il compenso di ƎE, ${euro(c.compenso)}.`;
   if (!c.trattenuto) conto = NON_SI_TRATTIENE;
-  else if (c.compenso === 0 && corretto) conto = "Senza il compenso di ƎE.";
-  else if (c.compenso === 0 && giaPreso) conto = GIA_TRATTENUTO;
+  else if (c.compenso === 0) conto = giaPreso && !corretto ? GIA_TRATTENUTO : SENZA_COMPENSO;
   return corretto ? `${conto} ${corretto}` : conto;
 }
 // Una consegna fatta, per un mese (sessione 6d; DESIGN.md, «Testi e forme dell'agente nella sessione 6d»): il giorno, quanto,
@@ -226,10 +224,9 @@ export function contoDellaConsegna(c: ContoDellaConsegna, giaPreso: boolean): st
 function consegnata(c: ConsegnaDelMese, prese: readonly ConsegnaDelMese[]): Soldi {
   const netto = c.incassato - c.compenso;
   const giorno = ilGiornoDelMese(c.giorno);
-  const conto = contoDellaConsegna(c, prese.some((p) => p.compenso > 0));
   const ricevuta = c.ricevuta ? { ricevuta: { href: `/ricevute/${c.ricevuta.id}`, nome: numeroDellaRicevuta({ ...c.ricevuta, carta: null, blocchetto: null }) } } : {};
-  if (netto === 0) return { frase: `${euro(c.incassato)} sono andati tutti al compenso di ƎE, ${giorno}.`, conto, ...ricevuta };
-  return { frase: `Consegnato in agenzia ${giorno}: ${euro(netto)}.`, conto, chi: chiHaRitirato(c), ...ricevuta };
+  if (netto === 0) return { frase: `${euro(c.incassato)} sono andati tutti al compenso di ƎE, ${giorno}.`, conto: laCorrezione(c), ...ricevuta };
+  return { frase: `Consegnato in agenzia ${giorno}: ${euro(netto)}.`, conto: contoDellaConsegna(c, prese.some((p) => p.compenso > 0)), chi: chiHaRitirato(c), ...ricevuta };
 }
 function chiHaRitirato({ giorno, chi, tu, societa, delegato, delegaDel }: ConsegnaDelMese): string {
   if (delegato && delegaDel) {
@@ -241,9 +238,9 @@ function chiHaRitirato({ giorno, chi, tu, societa, delegato, delegaDel }: Conseg
 }
 
 // Dopo il pagamento: il canone è pagato, e dove sono i soldi è un'altra cosa (PRODUCT.md §10.3). Una voce per incasso: ciò
-// che aspetta ha la sua riga, e che cosa può fare chi lo riceve si dice una volta, in fondo. Gli incassi consegnati insieme ne
-// hanno una sola, sull'ultimo: gli altri sono vuoti. «Ricevuto» arriva con la sessione 6e.
-function soldiPerIncasso(casa: CasaDelCliente, mese: MeseDellaCasa, conChePuoFare: boolean): (Soldi | null)[] {
+// che aspetta ha la sua riga («aspetta»: c'è qualcosa da dare a chi possiede). Gli incassi consegnati insieme ne hanno una
+// sola, sull'ultimo: gli altri sono vuoti. «Ricevuto» arriva con la sessione 6e.
+function soldiPerIncasso(casa: CasaDelCliente, mese: MeseDellaCasa): ({ soldi: Soldi; aspetta: boolean } | null)[] {
   const { pagamenti } = mese;
   const consegne = [...new Map(pagamenti.flatMap((p) => (p.consegna ? [[p.consegna.id, p.consegna] as const] : []))).values()];
   const aspettano = pagamenti.filter((p) => p.consegna === null);
@@ -253,32 +250,56 @@ function soldiPerIncasso(casa: CasaDelCliente, mese: MeseDellaCasa, conChePuoFar
     const { consegna } = p;
     if (consegna) {
       const ancora = pagamenti.slice(n + 1).some((altro) => altro.consegna?.id === consegna.id);
-      return ancora ? null : consegnata(consegna, consegne.filter((c) => c.id !== consegna.id));
+      return ancora ? null : { soldi: consegnata(consegna, consegne.filter((c) => c.id !== consegna.id)), aspetta: false };
     }
     if (!chi) return null;
     const { resta, conto } = resti[aspettano.indexOf(p)] ?? { resta: null, conto: null };
-    if (resta === null) return { frase: `${euro(p.importo)} ${TUTTO_AL_COMPENSO}`, conto };
-    const ultimo = conChePuoFare && chi.lui && p === aspettano.at(-1);
+    if (resta === null) return { soldi: { frase: `${euro(p.importo)} ${TUTTO_AL_COMPENSO}`, conto }, aspetta: false };
     if (chi.consegna.preferita === "bonifico") {
       const entro = ilGiornoDelMese(giorniDopo(p.giorno, chi.consegna.termine));
-      return { frase: `${chi.manda(resta)} entro ${entro}.${ultimo ? " Non devi fare nulla." : ""}`, conto };
+      return { soldi: { frase: `${chi.manda(resta)} entro ${entro}.`, conto }, aspetta: true };
     }
     const loAspettano = chi.lui ? `${chi.perLa} ti aspettano` : ` aspettano ${chi.nome}`;
-    const dal = articolato("dal", nudo(p.giorno));
-    return { frase: `${resta}${loAspettano} in agenzia ${dal}.${ultimo ? " Passa quando vuoi, negli orari di apertura." : ""}`, conto };
+    return { soldi: { frase: `${resta}${loAspettano} in agenzia ${articolato("dal", nudo(p.giorno))}.`, conto }, aspetta: true };
   });
 }
-const soldiDi = (casa: CasaDelCliente, mese: MeseDellaCasa): Soldi[] => soldiPerIncasso(casa, mese, true).filter((s) => s !== null);
+// Prima i mesi passati che aspettano ancora, poi il mese di oggi; se ci sono tutti e due, ogni riga dice il suo. Che cosa può
+// fare chi li riceve si dice una volta, sull'ultima riga che aspetta.
+function soldiDi(casa: CasaDelCliente, oggi: string): Soldi[] {
+  const mese = casa.affitto?.mese;
+  const daPrima = casa.daPrima.length > 0;
+  const righe = [...casa.daPrima, ...(mese ? [mese] : [])].flatMap((m) =>
+    soldiPerIncasso(casa, m).flatMap((voce, n) => {
+      // Di un mese passato, ciò che è già consegnato sta in «Ricevute».
+      if (!voce || (m !== mese && m.pagamenti[n]?.consegna)) return [];
+      return [{ ...voce, soldi: { ...voce.soldi, frase: daPrima ? `${meseConLAnno(m.mese, oggi)}: ${voce.soldi.frase.replace(/^C/, "c")}` : voce.soldi.frase } }];
+    }),
+  );
+  const ultima = casa.aChi?.lui ? righe.findLastIndex((r) => r.aspetta) : -1;
+  const chePuoFare = casa.consegna?.preferita === "bonifico" ? "Non devi fare nulla." : "Passa quando vuoi, negli orari di apertura.";
+  return righe.map(({ soldi }, n) => (n === ultima ? { ...soldi, frase: `${soldi.frase} ${chePuoFare}` } : soldi));
+}
+const meseConLAnno = (mese: string, oggi: string) => (mese.slice(0, 4) === oggi.slice(0, 4) ? meseDi(mese) : meseEAnno(mese));
+// In «Le mie case», dopo il fatto del mese: «I soldi di febbraio ti aspettano in agenzia.»; con più di due mesi, quanti sono.
+function daPrimaInBreve(casa: CasaDelCliente, oggi: string): string {
+  const mesi = casa.daPrima.filter((m) => soldiPerIncasso(casa, m).some((voce) => voce?.aspetta)).map((m) => meseConLAnno(m.mese, oggi).toLowerCase());
+  if (mesi.length === 0) return "";
+  const inAgenzia = casa.aChi?.lui ? "ti aspettano in agenzia" : `aspettano ${casa.aChi?.nome ?? ""} in agenzia`;
+  return ` I soldi di ${mesi.length > 2 ? `${String(mesi.length)} mesi` : inElenco(mesi)} ${casa.consegna?.preferita === "bonifico" ? "arrivano con bonifico" : inAgenzia}.`;
+}
 const giorniDopo = (giorno: string, giorni: number) => new Date(aMezzogiorno(giorno).getTime() + giorni * 86_400_000).toISOString().slice(0, 10);
 
 // I mesi dopo quello di oggi già arrivati, tutti o in parte. La ricevuta si apre da qui solo se non è già sopra; lo stesso
-// vale per quella della consegna, e per chi l'ha ritirata.
+// vale per quella della consegna; chi l'ha ritirata si dice qui se sopra non c'è (tutto andato al compenso).
 function inAnticipoDi(casa: CasaDelCliente): CasaInPagina["inAnticipo"] {
-  const sopra = new Set(casa.affitto?.mese?.pagamenti.map((p) => p.ricevutaId));
-  const consegneSopra = new Set(casa.affitto?.mese?.pagamenti.map((p) => p.consegna?.id));
+  const mese = casa.affitto?.mese;
+  const sopra = new Set(mese?.pagamenti.map((p) => p.ricevutaId));
+  const consegneSopra = new Set(mese?.pagamenti.map((p) => p.consegna?.id));
+  const soldiSopra = mese ? soldiPerIncasso(casa, mese) : [];
+  const chiSopra = new Set(mese?.pagamenti.filter((_, n) => soldiSopra[n]?.soldi.chi).map((p) => p.consegna?.id));
   return (casa.affitto?.inAnticipo ?? []).flatMap((m) => {
     const intero = m.manca === 0 && m.pagamenti.length === 1;
-    const soldi = soldiPerIncasso(casa, m, false);
+    const soldi = soldiPerIncasso(casa, m).map((voce) => voce?.soldi);
     return m.pagamenti.map((p, n) => {
       const stessa = p.ricevutaId !== null && sopra.has(p.ricevutaId);
       const nome = nomeDelMese.format(aMezzogiorno(m.mese));
@@ -292,10 +313,11 @@ function inAnticipoDi(casa: CasaDelCliente): CasaInPagina["inAnticipo"] {
       } else {
         const quando = stessa ? ", in anticipo, con la stessa ricevuta" : ` ${ilGiornoDelMese(p.giorno)}, in anticipo`;
         const suoi = soldi[n];
-        const giaDetta = p.consegna !== null && consegneSopra.has(p.consegna.id);
-        if (suoi && !giaDetta) consegna = suoi.ricevuta;
-        if (suoi && p.consegna) consegneSopra.add(p.consegna.id);
-        testo = [`${maiuscola(nome)}: ${p.chi} ha già pagato${intero ? "" : ` ${euro(p.importo)}`}${quando}.`, suoi?.frase, suoi?.conto, giaDetta ? null : suoi?.chi].filter(Boolean).join(" ");
+        if (suoi && !consegneSopra.has(p.consegna?.id)) consegna = suoi.ricevuta;
+        const chi = chiSopra.has(p.consegna?.id) ? null : suoi?.chi;
+        if (suoi) consegneSopra.add(p.consegna?.id);
+        if (chi) chiSopra.add(p.consegna?.id);
+        testo = [`${maiuscola(nome)}: ${p.chi} ha già pagato${intero ? "" : ` ${euro(p.importo)}`}${quando}.`, suoi?.frase, suoi?.conto, chi].filter(Boolean).join(" ");
       }
       return { testo, ricevuta: stessa ? null : laRicevuta(p), ...(consegna && { consegna }) };
     });
@@ -329,9 +351,10 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
   const arrivati =
     mese && stato === "in-parte" ? `Sono arrivati ${euro(mese.canone + mese.oneri - mese.manca)}, mancano ${euro(mese.manca)}: ` : "";
   // Con una parte già arrivata c'è forse qualcosa da ritirare: chi si muove lo dicono i soldi, come nel mese pagato.
-  const loDiconoISoldi = arrivati !== "" && mese !== undefined && mese !== null && soldiDi(casa, mese).length > 0;
+  // Lo stesso con i soldi di un mese passato che aspettano ancora.
+  const loDiconoISoldi = soldiDi(casa, oggi).length > 0;
   if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}.${loDiconoISoldi ? "" : ` ${NIENTE_DA_FARE}`}`;
-  if (!arrivati && stato !== "non-pagato") return NIENTE_DA_FARE;
+  if (!arrivati && stato !== "non-pagato") return loDiconoISoldi ? null : NIENTE_DA_FARE;
   const entro = `${arrivati ? `${arrivati}erano` : "Era"} da pagare entro ${conArticolo(scadenza)}.`;
   const persone = (casa.affitto?.inquilini.length ?? 0) > 1 ? ["agli inquilini", "gli inquilini"] : ["all'inquilino", "l'inquilino"];
   return `${entro} Connetto non manda solleciti ${persone[0] ?? ""}: se serve, è ƎE a sentire ${persone[1] ?? ""}.${loDiconoISoldi ? "" : " Non devi fare nulla."}`;
@@ -436,7 +459,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     dove,
     consegna: arrivato ? null : consegnaDi(casa),
     pagamenti: pagamentiDi(casa, stato),
-    soldi: mese ? soldiDi(casa, mese) : [],
+    soldi: soldiDi(casa, oggi),
     inAnticipo: inAnticipoDi(casa),
     prossimo: inquilino && pagato ? prossimoDi(casa) : null,
     chiFaCosa: chiFaCosa(casa),
@@ -467,10 +490,11 @@ export function leCaseInPagina(viste: LeCaseDelCliente, oggi: string): LeCaseInP
               id: c.casaId,
               href: indirizzoDellaPagina(viste.case, c),
               indirizzo: indirizzoBreve(c.indirizzo),
-              stato: fattoDi(c, oggi).breve,
+              stato: conDaPrima(fattoDi(c, oggi).breve, daPrimaInBreve(c, oggi)),
             })),
           },
         ];
+  const conDaPrima = (fatto: string, daPrima: string) => (daPrima ? `${conIlPunto(fatto)}${daPrima}` : fatto);
   const sue = viste.case.filter((c) => c.perLa === null);
   const piuDiUna = viste.case.length > 1;
   return {
@@ -490,7 +514,7 @@ export function leCaseInPagina(viste: LeCaseDelCliente, oggi: string): LeCaseInP
           ...viste.societa.flatMap((s) => gruppo(s.id, `Per ${s.ragioneSociale} · la rappresenti tu`, viste.case.filter((c) => c.perLa?.id === s.id))),
         ]
       : [],
-    calma: piuDiUna && viste.case.every((c) => c.ruolo === "proprietario" && !["senza-canone", "pagato", "in-parte"].includes(statoDi(c, oggi))) ? NIENTE_DA_FARE : null,
+    calma: piuDiUna && viste.case.every((c) => c.ruolo === "proprietario" && c.daPrima.length === 0 && !["senza-canone", "pagato", "in-parte"].includes(statoDi(c, oggi))) ? NIENTE_DA_FARE : null,
     abitate: viste.diPrima.map((c) => ({ indirizzo: indirizzoBreve(c.indirizzo), testo: affittoFinito(c) })),
     societa: viste.societa.map((s) => ({
       ...s,

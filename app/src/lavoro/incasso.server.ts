@@ -4,7 +4,7 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { apriIMesi, mesiCheMancano } from "../notte/canoni.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
-import { avvisoDelPagamento, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
+import { avvisoDelPagamento, type ComeLoRiceve, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
 import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
@@ -12,6 +12,7 @@ import { inElenco, type RigaInElenco } from "./consegna.ts";
 import { daConsegnareDellaCasaInJson } from "./consegna.server.ts";
 import { meseDopo } from "./correzione.ts";
 import {
+  SOGLIA_DEI_CONTANTI,
   cosaImpedisce,
   dividi,
   leggiIlFoglio,
@@ -333,8 +334,14 @@ async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: st
     ).rows;
     if (!y) return [];
     const conBonifico = y.dellaSocieta ? "bonifico-alla-societa" : "con-bonifico";
-    const resta = y.daConsegnare.some((casa) => inElenco(casa).netto !== 0);
-    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve: !resta ? null : y.preferita === "bonifico" ? conBonifico : "in-agenzia" }) };
+    // Quanto resta dei mesi pagati adesso, non degli altri che aspettano. Solo il fatto, senza «puoi ritirarlo», quando al banco
+    // non si può consegnare: tutto al compenso, regola del compenso mancante, contanti da 5.000 € in su (il bonifico è della 6e).
+    const pagatiAdesso = new Set(y.mesi.map((m) => m.mese));
+    const resta = y.daConsegnare.reduce((s, casa) => s + (inElenco({ ...casa, mesi: casa.mesi.filter((m) => pagatiAdesso.has(m.mese)) }).netto ?? 0), 0);
+    let comeLoRiceve: ComeLoRiceve | null = null;
+    if (resta > 0 && y.preferita === "bonifico") comeLoRiceve = conBonifico;
+    else if (resta > 0 && resta < SOGLIA_DEI_CONTANTI) comeLoRiceve = "in-agenzia";
+    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve }) };
     if (y.paga?.personaId === y.riceve?.personaId) return [chiRiceve];
     return [{ a: y.paga, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve: null }) }, chiRiceve];
   });

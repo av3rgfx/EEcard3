@@ -13,7 +13,7 @@ import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // «Marta lo sa» con i dati più difficili (pezzo 6, sessione 6d): nomi e indirizzi lunghissimi, sette mesi in una consegna,
 // un acconto, un compenso corretto con il motivo più lungo, centinaia di ricevute, una consegna di prima che ci fosse la sua
-// ricevuta. Le storie sono in pezzo-6-consegna.spec.ts. In un database suo, che alla fine sparisce.
+// ricevuta, i soldi di un mese passato che aspettano ancora. Le storie sono in pezzo-6-consegna.spec.ts. In un database suo, che alla fine sparisce.
 const APP = "http://localhost:3112";
 const LUNGO = "Wolfeschlegelsteinhausenbergerdorff-Pappenheimerstrassenmeier";
 const MOTIVO = `Accordo del ${"3 marzo con la proprietaria per i lavori del bagno, ".repeat(4)}`.slice(0, 199).trim();
@@ -60,7 +60,7 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
       expect(await registraLaConsegna(db, sara, { casaId, modulo: randomUUID() }, { ...campi, visto: ilRiepilogo(ora, campi).visto }, new Date(alleOre(giorno, "11:20")))).toEqual({ esito: "registrato" });
     };
     // 1: sette mesi in una consegna, l'ultimo è un acconto, con la delega. 2: dieci anni di acconti, due al mese. 3: una
-    // consegna senza ricevuta. 4: un acconto che va tutto al compenso.
+    // consegna senza ricevuta. 4: un acconto che va tutto al compenso. 5: il mese scorso e questo pagati, e non ritirati.
     const sette = [6, 5, 4, 3, 2, 1, 0].map(mesiPrima);
     const dieciAnni = Array.from({ length: 120 }, (_, n) => mesiPrima(119 - n));
     await creaCasa(pool, 1, { canone: 60_000, oneri: 6000, parziali: true, dal: sette[0] ?? PRIMO, attivaDal: sette[0] ?? PRIMO });
@@ -75,7 +75,11 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
     await consegna(1, delMese(3), { corretto: "10,00", altraPersona: true, nome: CHI_HA_LA_DELEGA, delegaDel: mesiPrima(1), controllata: true });
     for (const mese of dieciAnni)
       for (const [giorno, importo] of [[2, 50_000], [4, 41_000]] as const) await incassaIn(pool, 2, { giorno: piuGiorni(mese, giorno - 1), parti: [[mese, importo]] });
-    // I vecchi sono già consegnati, prima che Connetto ne facesse la ricevuta: qui basta che non aspettino più.
+    // Quelli della casa 2 non li ha mai ritirati nessuno: in «Le mie case» è il numero più lungo di mesi che aspettano.
+    await creaCasa(pool, 5, { dal: mesiPrima(1), attivaDal: mesiPrima(1) });
+    for (const mese of [mesiPrima(1), PRIMO]) await db.transaction((tx) => canoniDelMese.fai(tx, mese));
+    await incassaIn(pool, 5, { giorno: piuGiorni(PRIMO, -3), parti: [[mesiPrima(1), 91_000]] });
+    await incassaIn(pool, 5, { giorno: delMese(4), parti: [[PRIMO, 91_000]] });
     await incassaIn(pool, 3, { giorno: delMese(2), parti: [[PRIMO, 91_000]] });
     await consegna(3, delMese(4));
     await pool.query(`begin; set local session_replication_role = replica;
@@ -125,8 +129,15 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
     await pagina.context().close();
   });
 
-  test("centinaia di ricevute: si apre l'anno di oggi, e gli altri si aprono uno per volta", async ({ browser }) => {
+  test("centinaia di ricevute: si apre l'anno di oggi, e gli altri si aprono uno per volta; i mesi passati aspettano ancora", async ({ browser }) => {
     const pagina = await marta(browser);
+    const main = pagina.getByRole("main");
+    await expect(main).toContainText("I soldi di 119 mesi ti aspettano in agenzia.");
+    await pagina.goto(`/casa/${casaN(5)}`);
+    await expect(main).toContainText(new RegExp(`${ilMese(mesiPrima(1))}[ \\d]*: 864,50\\s€ ti aspettano in agenzia`));
+    await expect(main).toContainText(new RegExp(`${ilMese(PRIMO)}: 864,50\\s€ ti aspettano in agenzia dal 4 ${MESE}\\. Passa quando vuoi`));
+    await expect(main.getByText("Passa quando vuoi")).toHaveCount(1);
+    await guardaBene(pagina, "p6-difficile-mese-passato");
     await pagina.goto(`/ricevute?casa=${casaN(2)}`);
     const mesi = pagina.getByRole("navigation", { name: "Mesi con una ricevuta" }).getByRole("link");
     await expect(mesi).toHaveCount(Number(PRIMO.slice(5, 7)));

@@ -27,7 +27,7 @@ const DOVE_SI_LEGGE = "La cifra e la ricevuta sono in Connetto.";
 const conLePuntiDue = (testo: string, poi: string | null) => maiuscola(poi ? `${testo}: ${poi}.` : `${testo}.`);
 const inSms = (testo: string, poi: string | null) => `Connetto: ${testo}.${poi ? ` ${maiuscola(poi)}.` : ""}`;
 
-// A chi ha pagato, e a chi ha un acconto che va tutto al compenso, «comeLoRiceve» è null: solo il fatto.
+// «comeLoRiceve» è null, solo il fatto: a chi ha pagato, e a chi riceve quando non può ancora ritirarlo (incasso.server.ts).
 export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve | null }): Avviso {
   const { tanti, acconto, testo } = ilFatto(a, "pagat");
   const arriva = tanti ? "arriveranno" : "arriverà";
@@ -49,6 +49,7 @@ export function avvisoDellaConsegna(a: DiCheCosa & { perDelega: boolean }): Avvi
   return {
     oggetto,
     email: `${conLePuntiDue(testo, poi)}\nChi ${tanti ? "li ha ritirati" : "l'ha ritirato"}, la cifra e la ricevuta sono in Connetto. Se non hai dato una delega, chiama l'agenzia.`,
-    sms: `${inSms(testo, poi)} Se non l'hai data, chiama l'agenzia.`,
+    // Più corto dell'email: con un indirizzo normale sta in un SMS solo (160 lettere).
+    sms: `${inSms(`${testo} in agenzia a chi ha la tua delega`, null)} Se non l'hai data, chiama l'agenzia.`,
   };
 }

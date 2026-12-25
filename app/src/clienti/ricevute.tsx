@@ -101,8 +101,8 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
       </div>
       {piuMesi && (
         <ul className="flex flex-col border-y border-linea">
-          {ricevuta.righe.map((r) => (
-            <li key={r.nome} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-linea-leggera py-2 text-base last:border-b-0">
+          {ricevuta.righe.map((r, n) => (
+            <li key={`${String(n)}-${r.nome}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-linea-leggera py-2 text-base last:border-b-0">
               <span className="text-testo-secondario">{r.nome}</span> <span className="whitespace-nowrap tabular-nums">{r.valore}</span>
               <Conto testo={r.conto} />
             </li>
