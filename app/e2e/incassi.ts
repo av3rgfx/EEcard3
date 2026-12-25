@@ -8,7 +8,8 @@ import { AGENZIA, ID_SARA } from "./pratello.ts";
 export const ultimaRicevuta = (anno: string, ultimo: number) =>
   database((db) => db.query("insert into serie_delle_ricevute (agenzia_id, anno, ultimo) values ($1, $2, $3)", [AGENZIA, anno, ultimo]));
 
-// Tutti i mesi aperti di una locazione, prima di quello, già pagati in agenzia il giorno in cui scadevano.
+// Tutti i mesi aperti di una locazione, prima di quello, già pagati in agenzia il giorno in cui scadevano, e consegnati quel
+// giorno stesso a chi riceve, meno il compenso del 5%: se no aspetterebbero tutti, e insieme passano i 5.000 € (sessione 6e).
 export async function giaPagati(locazione: string, persona: string, primaDi: string) {
   await database(async (db) => {
     await db.query("begin");
@@ -22,6 +23,27 @@ export async function giaPagati(locazione: string, persona: string, primaDi: str
     const mesi = [rows.map((r) => r.id)];
     await db.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select id, id, importo from incasso where id = any($1)", mesi);
     await db.query("insert into ricevuta (incasso_id) select id from incasso where id = any($1) order by giorno", mesi);
+    // L'incarico delle prove è firmato oggi, dopo quei giorni: le regole del database qui si sospendono.
+    await db.query("set local session_replication_role = replica");
+    await db.query(
+      `with fatte as (
+         insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, fattura, da_lavoro_id, registrata_il)
+         select y.id, l.casa_id, y.agenzia_id, i.id, i.indicata_persona_id, y.giorno, y.importo - y.importo / 20, 'contanti', '1/' || extract(year from y.giorno), y.da_lavoro_id, y.registrato_il
+         from incasso y join locazione l on l.id = y.locazione_id
+           join lateral (select * from incarico i where i.casa_id = l.casa_id order by i.versione desc limit 1) i on true
+         where y.id = any($1) returning id, agenzia_id, extract(year from giorno) as anno, giorno
+       ), parti as (
+         insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso)
+         select id, id, importo, importo / 20, importo / 20 from incasso where id = any($1)
+       ), numerate as (
+         insert into ricevuta (consegna_id, agenzia_id, anno, numero)
+         select id, agenzia_id, anno, row_number() over (partition by anno order by giorno) from fatte returning agenzia_id, anno, numero
+       ), serie as (
+         insert into serie_delle_ricevute (agenzia_id, di, anno, ultimo) select agenzia_id, 'consegna', anno, max(numero) from numerate group by agenzia_id, anno
+       )
+       update incasso set consegna_id = id where id = any($1)`,
+      mesi,
+    );
     await db.query(FILE_FINTI);
     await db.query("commit");
   });

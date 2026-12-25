@@ -13,7 +13,7 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «invio»: si misura l'invio della pagina come lo fa la pagina stessa (ai dati, con i campi dopo «?» nel corpo, come la
 // ricerca dell'operatore, che non mette mai il testo nell'indirizzo), non la sua lettura.
 // «nonTrovata»: l'indirizzo è quello di una pagina che non c'è («/lavoro/*», sessione 2c): risponde 404, non 200, e si
-// misura con «/lavoro/non-esiste».
+// misura con «/lavoro/non-esiste». Così anche l'indirizzo che riceve la contabile (sessione 6e), aperto come una pagina.
 // «daVedere»: il benvenuto (sessione 4b), che si apre una volta sola: prima di ogni giro torna da vedere, fuori dal conto.
 // «statoDaVedere»: la prima apertura del mese (sessione 4c), che scrive la riga delle misure: prima di ogni giro si
 // toglie, fuori dal conto.
