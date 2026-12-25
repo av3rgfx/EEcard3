@@ -1334,8 +1334,8 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
       for (const volta of ["la prima", "la seconda"]) {
         const { esito, dati } = await manda(richiesta(indirizzo, "operatore", modulo));
         expect([esito, dati], volta).toEqual([P, expect.any(Response)]);
-        // Registrato, tutti e due hanno la stessa pagina: quella della ricevuta.
-        expect((dati as Response).headers.get("location")).toBe(indirizzo.replace("/bonifico?", "/incasso?"));
+        // Lo stesso indirizzo, che adesso mostra la conferma e la ricevuta.
+        expect((dati as Response).headers.get("location")).toBe(indirizzo);
         expect(await incassi()).toBe("1/1/1/2/1/35");
       }
     } finally {

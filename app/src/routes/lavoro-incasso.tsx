@@ -133,7 +133,7 @@ export default function Incasso() {
   return (
     <Telaio operatore={pagina.operatore} scheda="persone">
       {pagina.registrato ? (
-        <IncassoRegistrato incasso={pagina.registrato} persona={persona} oggi={oggi} />
+        <IncassoRegistrato incasso={pagina.registrato} torna={{ a: persona, testo: "Torna alla persona" }} oggi={oggi} />
       ) : (
         <DaRegistrare pagina={pagina.daPagare} persona={persona} oggi={oggi} />
       )}

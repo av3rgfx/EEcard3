@@ -1269,6 +1269,36 @@ Questa macchina è circa una volta e mezza più lenta di GitHub, e con i dati nu
 
 **I controlli su GitHub, oltre alla divisione delle prove nel browser:** sul ramo principale un'unione di soli documenti non ferma più il giro del codice entrato un momento prima; «saltato» vale come verde solo se il codice non è davvero cambiato; un file con un accento nel nome conta come codice.
 
+## Esiti della sessione 7b (25/12/2026, scelte dell'agente)
+Il bonifico arrivato sul conto di ƎE si registra ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), proposte 1, 3 (primo caso) e 5, scelte A–D, G e M). Testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7b»; verifiche in STATUS.md. Una migrazione (0034), nessuna libreria nuova, **una pagina nuova**: `/lavoro/persone/:persona/bonifico`.
+- **È un incasso come gli altri,** con il mezzo «bonifico»: stessa chiave (il numero del modulo), stessi blocchi nello stesso ordine, stessa divisione sui mesi, stessa ricevuta numerata, stessa consegna. Di suo ha solo chi paga, il giorno, il di meno e «Sono altri soldi» (`app/src/lavoro/bonifico.server.ts`; le regole senza database, uguali nel browser e sul server, in `bonifico.ts`).
+- **La migrazione 0034 aggiunge soltanto:** la colonna `incasso.altri_soldi` (vera solo per un bonifico) e due funzioni rifatte. `incasso_valido` apre il mezzo «bonifico»: giorno mai futuro; attivazione e firme il giorno della **registrazione**; case «in agenzia» o «sul conto di ƎE»; chi paga è un inquilino di quell'affitto, anche finito o non ancora cominciato. I contanti restano com'erano. `ricevuta_numerata`: l'anno della registrazione, a Roma, solo per il bonifico. Una prova carica i dati con lo schema della 0033, applica la 0034 e trova ogni riga identica, con i numeri che continuano.
+- **«Questi soldi li ho già contati?»** è una lettura sola, nella stessa richiesta della pagina: gli incassi e gli arrivi della casa, di chiunque; i bonifici di chi paga per le altre sue case; i bonifici mandati da ƎE con una consegna. Un anno indietro, e senza limite quelli dei mesi ancora aperti. Serve la risposta se quel mese ha già dei soldi o se fra i due arrivi passano meno di 20 giorni. **Il server la rilegge con la casa e chi paga bloccati,** e vale solo per le righe che chi ha risposto aveva davanti: se intanto ne è nata un'altra, la richiede. Che la risposta sia stata data resta in `altri_soldi`.
+- **Il database non controlla «Sono altri soldi»:** è una domanda, non una regola, e due bonifici uguali e veri devono poter entrare. Ciò che il database ferma da solo è il doppio pagamento: un mese non può ricevere più di quanto manca.
+- **Più del dovuto si rifiuta,** in pagina, sul server e nel database, con una frase che dice di non scrivere una cifra diversa da quella della banca. Prima però si guarda «Sono altri soldi»: chi trova «troppi» soldi spesso sta riscrivendo un bonifico già scritto. Fino al pezzo 8.
+- **La consegna** nasce come per i contanti e il termine parte dal giorno di **arrivo**. Registrato tardi può nascere già in ritardo: Sara lo legge prima di registrare e nella conferma, con «Registra la consegna»; niente blocco. L'avviso «canone consegnato» si salta se la consegna è dello stesso giorno in cui il bonifico è stato **registrato**: è quel giorno che è partito «canone pagato».
+- **I contanti del giorno** non contano i bonifici, né per la soglia dei 5.000 € né in «Incassi di oggi». Nella coda i bonifici registrati oggi hanno un elenco loro, al massimo cinque, letto dalla stessa richiesta di prima.
+- **Ogni incasso scrive `mancava`,** quanto mancava a quel mese; il database lo confronta con il conto vero (0033).
+- **I due difetti lasciati dalla 7a,** ognuno con la sua prova vista rossa: si apre ogni mese che riceve soldi e non è ancora aperto, non solo l'ultimo; «cambiato» dice chi ha scritto, quando e quanto, anche al banco.
+
+**Differenze dalla scheda della revisione,** *da confermare:*
+- **I bonifici mandati da ƎE** si vedono fra i soldi già scritti ma non fanno la domanda. *Motivo:* sono usciti dal conto, non entrati: non possono essere gli stessi soldi. *Alternativa:* chiedere anche per quelli; un tocco in più quasi ogni mese.
+- **Il giorno di arrivo non va oltre un anno fa.** *Motivo:* quasi sempre è l'anno sbagliato, e resta sulla ricevuta. *Alternativa:* nessun limite, o solo un avviso.
+- **Una pagina e un indirizzo suoi,** non una scelta dentro «Registra l'incasso». *Motivo:* al banco si contano i contanti davanti a chi paga; qui si copia dalla banca, senza nessuno davanti. Il controllo dell'ultimo istante resta semplice. *Alternativa:* un modulo solo con «In contanti» e «Con bonifico».
+- **Chi è uscito** si trova finché ha un mese aperto fino alla sua uscita; chi deve entrare sempre. *Alternativa:* tutti, per sempre.
+
+**Velocità.** Nessun limite e nessun tetto di richieste alzato; la coda ha le stesse cinque letture. *Trovato dalla misura e corretto:* la pagina nuova leggeva tutta la tabella degli affitti per dire «di un'altra casa»; ora li cerca uno per uno. Il controllo la misura su chi paga a ƎE e ha più soldi già scritti. In ms, nella sessione cloud, tre giri per parte, alternati e sugli stessi dati:
+
+| | prima | adesso | limite |
+|---|---|---|---|
+| la coda | 22,9–26,3 | 22,2–29,1 | 30 |
+| «Ricevute» | 26,4–33,0 | 28,6–31,2 | 42 |
+| la casa, di chi entra | 13,8–17,0 | 13,5–21,1 | 36 |
+| la scheda della casa | 15,9–23,8 | 19,7–20,9 | 39 |
+| la pagina di una persona | 20,7–25,0 | 21,1–29,8 | 33 |
+| «Registra l'incasso» | 14,7–16,4 | 13,8–20,5 | 39 |
+| «Registra il bonifico» | — | 17,7–21,6 | 39 |
+
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
 - Controlli del codice, aggiornamenti, migrazioni, lavori a orario, avvisi di guasto, piano carta e ambiente di prova: decisi il 1/11/2026 («Decisioni confermate», «Verifica operativa»).

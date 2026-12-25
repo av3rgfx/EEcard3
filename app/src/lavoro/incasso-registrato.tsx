@@ -16,7 +16,8 @@ import { ORIGINALE_DI_CARTA, vuoleLaMarca } from "./ricevuta.ts";
 // paga non è al banco, quindi non c'è niente da fare subito sul foglio.
 export const titoloRegistrato = ({ mezzo }: Pick<Registrato, "mezzo">) => (mezzo === "bonifico" ? "Bonifico registrato" : "Incasso registrato");
 
-export function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; persona: string; oggi: string }) {
+// «torna»: la pagina da cui si è partiti, la persona o la casa.
+export function IncassoRegistrato({ incasso, torna, oggi }: { incasso: Registrato; torna: { a: string; testo: string }; oggi: string }) {
   // Il fuoco va sul titolo della pagina nuova, e lo screen reader legge esito e numero (DESIGN.md, «Annunci e fuoco»).
   const titolo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -58,7 +59,8 @@ export function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registr
                       </span> : <span className="text-verde"> · pagato</span>}
                   </span>
                 </span>
-                {(incasso.parti.length > 1 || p.manca > 0) && <span className="text-base tabular-nums">{euro(p.importo)}</span>}
+                {/* Di un mese solo la cifra è già scritta sopra, in grande. */}
+                {incasso.parti.length > 1 && <span className="text-base tabular-nums">{euro(p.importo)}</span>}
               </li>
             ))}
           </ul>
@@ -117,8 +119,8 @@ export function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registr
           <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
             Torna alla coda
           </Link>
-          <Link to={persona} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
-            Torna alla persona
+          <Link to={torna.a} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+            {torna.testo}
           </Link>
         </div>
       </section>

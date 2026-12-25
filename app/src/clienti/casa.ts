@@ -498,7 +498,8 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
 
 // «Dove pagare» per l'inquilino (scelta D): dall'incarico firmato. I dati del conto non sono in Connetto fino al pezzo 7.
 // Dalla 7b chi paga sul conto di ƎE legge che cosa succede dopo: il bonifico lo segna ƎE, quando arriva.
-const LO_SEGNA_EE = "Se hai già fatto il bonifico non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.";
+// Se ne è arrivata solo una parte si parla del resto: il bonifico di prima l'ha già fatto, e qualcosa da fare c'è.
+const loSegnaEE = (inParte: boolean) => `Se hai già ${inParte ? "mandato anche il resto" : "fatto il bonifico"} non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.`;
 const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.";
 function doveDi(casa: CasaDelCliente, stato: Stato, agenzia: LeCaseDelCliente["agenzia"]): CasaInPagina["dove"] {
   // Un mese pagato non ha più niente da pagare da nessuna parte.
@@ -512,12 +513,12 @@ function doveDi(casa: CasaDelCliente, stato: Stato, agenzia: LeCaseDelCliente["a
     testo: `Con bonifico sul conto ${conto}: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.`,
     orari: null,
     inAgenzia: false,
-    ricevuta: casa.dove === "bonifico-ee" ? LO_SEGNA_EE : null,
+    ricevuta: casa.dove === "bonifico-ee" ? loSegnaEE(stato === "in-parte") : null,
   };
 }
 
-const giaPagatoDi = (dove: DovePaga | null) => {
-  if (dove === "bonifico-ee") return "Se l'hai fatto da più di due giorni lavorativi e qui non risulta, chiama ƎE: controllano con te.";
+const giaPagatoDi = (dove: DovePaga | null, inParte: boolean) => {
+  if (dove === "bonifico-ee") return `Se l'hai ${inParte ? "mandato" : "fatto"} da più di due giorni lavorativi e qui non risulta, chiama ƎE: controllano con te.`;
   if (dove === "bonifico-proprietario") return "Se hai fatto il bonifico e qui non risulta, chiama ƎE: controllano con te.";
   return "Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te.";
 };
@@ -598,7 +599,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
         ? `Da prima di Connetto: l'ha aggiunto ƎE ${ilGiornoDelMese(mese.aggiunto)}.`
         : null,
     nota: mese && inquilino && !pagato && (casa.affitto?.inquilini.length ?? 0) > 1 ? "È l'importo per tutta la casa, non a testa." : null,
-    giaPagato: inquilino && mese && (stato === "non-pagato" || stato === "in-parte") && oggi > mese.scadenza ? giaPagatoDi(casa.dove) : null,
+    giaPagato: inquilino && mese && (stato === "non-pagato" || stato === "in-parte") && oggi > mese.scadenza ? giaPagatoDi(casa.dove, stato === "in-parte") : null,
     dove,
     consegna: arrivato ? null : consegnaDi(casa),
     pagamenti: pagamentiDi(casa),

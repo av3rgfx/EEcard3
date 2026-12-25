@@ -174,8 +174,14 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
     await expect(senza.getByRole("group", { name: "Questi soldi li hai già scritti?" })).toContainText("scritto da Sara Bianchi");
     await expect(perche(senza)).toContainText("se sono gli stessi, non registrarli.");
     await expect(senza.getByLabel("Quanto è arrivato")).toHaveValue("10,00");
-    await senza.close();
     expect(await incassi()).toHaveLength(1);
+
+    // Anche la conferma torna da dove si è partiti.
+    const [suo] = (await prova.pool.query<{ id: string }>("select id from incasso where importo = 79000")).rows;
+    await senza.goto(page.url().replace(/modulo=[^&]+/, `modulo=${suo?.id ?? ""}`));
+    await expect(senza.getByRole("heading", { level: 1 })).toContainText("Bonifico registrato");
+    await expect(senza.getByRole("link", { name: "Torna alla casa" })).toHaveAttribute("href", `/lavoro/case/${ID_GLICINI_8}`);
+    await senza.close();
 
     await page.getByRole("link", { name: "Annulla" }).click();
     await expect(page).toHaveURL(new RegExp(`/lavoro/case/${ID_GLICINI_8}$`));
@@ -187,6 +193,7 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
     await expect(casa).toContainText("Marzo: manca ancora una parte");
     await expect(casa).toContainText("10,00 €");
     await expect(casa).toContainText("790,00 € pagati con bonifico, arrivato a ƎE giovedì 4 marzo. Ricevuta n. 3/2027.");
+    await expect(casa).toContainText("Se hai già mandato anche il resto non devi fare altro");
     await guarda(davide, "p7-s3-6-davide");
     await davide.goto("/ricevute");
     await davide.getByRole("link", { name: /Marzo/ }).first().click();

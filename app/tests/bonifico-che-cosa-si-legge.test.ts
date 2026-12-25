@@ -123,7 +123,8 @@ describe("chi abita la casa", () => {
       totale: "10,00 €",
       importi: ["canone 800,00 €", "già arrivati 790,00 €"],
       pagamenti: [{ testo: "790,00 € pagati con bonifico, arrivato a ƎE giovedì 4 marzo. Ricevuta n.\u00a01/2027.", ricevuta: { href: `/ricevute/${ricevuta?.id ?? ""}` } }],
-      dove: { inAgenzia: false },
+      // «Se hai già fatto il bonifico» qui farebbe credere che i 10 € non servano più.
+      dove: { inAgenzia: false, ricevuta: "Se hai già mandato anche il resto non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi." },
     });
     // La ricevuta aperta: il giorno della banca e quello in cui è stato registrato, e nessun foglio firmato al banco.
     const { dati } = await (await dispositivo(DAVIDE))("/ricevute");

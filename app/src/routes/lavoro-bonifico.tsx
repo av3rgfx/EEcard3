@@ -69,7 +69,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   const esito = await registraIlBonifico(accesso.db, chi, di, campi);
   switch (esito.esito) {
     case "registrato":
-      return redirect(paginaDellaRicevuta(di));
+      // Lo stesso indirizzo mostra la conferma, e sa se si è partiti dalla casa.
+      return redirect(paginaDelBonifico(di));
     case "non-trovata":
       return nonTrovata();
     case "gia-pagato":
@@ -106,13 +107,13 @@ export const shouldRevalidate = rileggiDopoUnRifiuto;
 
 export default function Bonifico() {
   const pagina = useLoaderData<typeof loader>();
-  const persona = `/lavoro/persone/${pagina.personaId}`;
+  const torna = pagina.daCasa ? { a: `/lavoro/case/${pagina.casaId}`, testo: "Torna alla casa" } : { a: `/lavoro/persone/${pagina.personaId}`, testo: "Torna alla persona" };
   return (
     <Telaio operatore={pagina.operatore} scheda={pagina.daCasa ? "case" : "persone"}>
       {pagina.registrato ? (
-        <IncassoRegistrato incasso={pagina.registrato} persona={persona} oggi={pagina.oggi} />
+        <IncassoRegistrato incasso={pagina.registrato} torna={torna} oggi={pagina.oggi} />
       ) : (
-        <DaRegistrare pagina={pagina.daPagare} torna={pagina.daCasa ? { a: `/lavoro/case/${pagina.casaId}`, testo: "Torna alla casa" } : { a: persona, testo: "Torna alla persona" }} oggi={pagina.oggi} />
+        <DaRegistrare pagina={pagina.daPagare} torna={torna} oggi={pagina.oggi} />
       )}
     </Telaio>
   );
