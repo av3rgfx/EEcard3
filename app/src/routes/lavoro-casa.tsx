@@ -396,12 +396,13 @@ function chiRiceve({ attiva, incarico: { dati, firmatari } }: SchedaDellaCasa) {
 }
 
 // Le correzioni del canone, i mesi aggiunti, i cambi di come si consegna e, dalla fine del pezzo 6, le ultime consegne con la
-// loro pagina: chi risponde al telefono le ritrova da qui. Dal giorno più recente.
-type VoceDelloStorico = { chiave: string; giorno: string; chi: string; titolo: string; righe: string[]; nota: string; a?: { href: string; testo: string } };
+// loro pagina: chi risponde al telefono le ritrova da qui. Dalla più recente, anche nello stesso giorno.
+type VoceDelloStorico = { chiave: string; giorno: string; il: string; chi: string; titolo: string; righe: string[]; nota: string; a?: { href: string; testo: string } };
 function vociDelloStorico(scheda: SchedaDellaCasa, oggi: string): VoceDelloStorico[] {
   const correzioni = scheda.correzioni.map((c) => ({
     chiave: String(c.versione),
     giorno: c.giorno,
+    il: c.il,
     chi: c.chi,
     titolo: "Canone corretto",
     righe: cambiDellaCorrezione(c.prima, c.dopo),
@@ -410,26 +411,28 @@ function vociDelloStorico(scheda: SchedaDellaCasa, oggi: string): VoceDelloStori
   const aggiunti = scheda.aggiunti.map((m: MeseAggiunto) => ({
     chiave: m.mese,
     giorno: m.giorno,
+    il: m.il,
     chi: m.chi,
     titolo: "Mese aggiunto",
     righe: [`${nomeDeiMesi([m.mese])}: ${euro(m.importo)}`],
     nota: "Da prima di Connetto.",
   }));
   // Come si consegna il canone, dalla sessione 6e.
-  const preferenze = scheda.preferenze.map((p, n) => ({ chiave: `preferenza-${String(n)}`, giorno: p.giorno, chi: p.chi, titolo: "Come si consegna il canone", righe: [`Da qui in poi ${IN_CHE_MODO[p.dopo]}`], nota: DA_DOVE[p.fonte] }));
+  const preferenze = scheda.preferenze.map((p, n) => ({ chiave: `preferenza-${String(n)}`, giorno: p.giorno, il: p.il, chi: p.chi, titolo: "Come si consegna il canone", righe: [`Da qui in poi ${IN_CHE_MODO[p.dopo]}`], nota: DA_DOVE[p.fonte] }));
   const consegne = scheda.consegne
     .slice(0, CONSEGNE_NELLO_STORICO)
     .toReversed()
     .map((c) => ({
       chiave: c.id,
       giorno: c.giorno,
+      il: c.il,
       chi: c.da,
       titolo: "Canone consegnato",
       righe: [`${nomeDeiMesi(c.mesi)}: ${euro(c.importo)}`],
       nota: [chiHaRitirato(c), ...(c.mezzo === "bonifico" ? [statoDelBonifico(c, oggi)] : [])].join(" "),
       a: { href: paginaDellaConsegna(scheda.id, c.id), testo: `Apri la consegna${c.numero ? ` n.\u00a0${c.numero}` : ""}` },
     }));
-  return [...preferenze, ...consegne, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno));
+  return [...preferenze, ...consegne, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno) || Date.parse(b.il) - Date.parse(a.il));
 }
 
 function DaInserire() {

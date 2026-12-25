@@ -126,7 +126,7 @@ export default function Consegna() {
       {pagina.registrata ? (
         <Registrata consegna={pagina.registrata} appena={pagina.appena} casa={casa} oggi={pagina.oggi} />
       ) : (
-        <DaRegistrare ora={pagina.daConsegnare} casaId={pagina.casaId} casa={casa} oggi={pagina.oggi} />
+        <DaRegistrare key={pagina.casaId} ora={pagina.daConsegnare} casaId={pagina.casaId} casa={casa} oggi={pagina.oggi} />
       )}
     </Telaio>
   );
@@ -141,6 +141,8 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   const foglio = useFoglioDelModulo(anteprimaDellaRicevuta(casaId), campi);
   // Delle mie contano solo le contabili che c'erano già: quella che carico adesso è di questa consegna.
   const [giaCaricate] = useState(() => ora.caricate.map((c) => c.id));
+  // Qui e non nel modulo, che riparte quando il conto cambia: la contabile resta, con il suo avviso (fine del pezzo 6).
+  const contabile = useContabile(casaId, risposta && "campi" in risposta ? risposta.campi.contabile : "");
   const inSospeso = contabileInSospeso(ora.caricate.filter((c) => !c.mia || giaCaricate.includes(c.id)), oggi);
   return (
     <>
@@ -194,12 +196,12 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
             <Modulo
               key={JSON.stringify([ora.incassi.map((i) => i.id), ora.mesi, ora.regola])}
               ora={ora}
-              casaId={casaId}
               casa={casa}
               oggi={oggi}
               campi={risposta && "campi" in risposta ? risposta.campi : null}
               delServer={risposta?.esito === "impedito" ? risposta.impedimento : null}
               invio={invio}
+              contabile={contabile}
               ridisegna={setCampi}
             />
           ) : (
@@ -262,21 +264,21 @@ const rigaDelConto = "flex flex-wrap items-baseline justify-between gap-x-4 text
 
 function Modulo({
   ora,
-  casaId,
   casa,
   oggi,
   campi,
   delServer,
   invio,
+  contabile: { caricamento: arrivata, carica },
   ridisegna,
 }: {
   ora: DaConsegnare;
-  casaId: string;
   casa: string;
   oggi: string;
   campi: CampiDellaConsegna | null;
   delServer: Impedimento | null;
   invio: ReturnType<typeof useControllo>;
+  contabile: ReturnType<typeof useContabile>;
   ridisegna: (campi: FormData | null) => void;
 }) {
   const [spuntati, setSpuntati] = useState(() => ora.incassi.map((i) => i.id).filter((id) => !campi || campi.incassi.includes(id)));
@@ -289,7 +291,6 @@ function Modulo({
   };
   // Il mezzo scelto per questa volta: finché nessuno sceglie, segue ciò che chi riceve preferisce, anche se intanto cambia.
   const [scelto, setScelto] = useState(campi && campi.mezzo !== preferito(campi.preferenza) ? campi.mezzo : null);
-  const { caricamento: arrivata, carica } = useContabile(casaId, campi?.contabile ?? "");
   // Una contabile sparita la conosce solo il server: è come non averla caricata, e lo si dice finché non se ne sceglie un'altra.
   const sparita = delServer?.perche === "contabile" && arrivata.stato === "caricata" && arrivata.id === campi?.contabile;
   const caricamento = sparita ? VUOTO : arrivata;

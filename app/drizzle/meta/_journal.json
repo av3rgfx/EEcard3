@@ -225,6 +225,13 @@
       "when": 1798204181026,
       "tag": "0031_bonifici_da_confermare",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798205106555,
+      "tag": "0032_stessa_contabile",
+      "breakpoints": true
     }
   ]
 }

@@ -105,6 +105,14 @@ test.describe("Fine del pezzo 6", () => {
     await expect(page.getByRole("status").filter({ hasText: "La contabile è caricata." })).toBeVisible();
     await guarda(page, "f6-stesso-pdf");
     await page.setViewportSize(COMPUTER);
+    // Se intanto cambia la regola del compenso la consegna si rifiuta e il modulo riparte: la contabile resta, e il suo avviso anche.
+    await aMano(`update incarico set compenso_valore = compenso_valore + 100 where casa_id = '${casaN(2)}'`);
+    await page.getByLabel("Fattura del compenso").fill(`32/${ANNO}`);
+    await page.getByRole("button", { name: "Registra la consegna" }).click();
+    await expect(page.getByText("Il conto è cambiato, e la consegna non è registrata.")).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("883,60 €");
+    await expect(page.getByRole("status").filter({ hasText: "La contabile è caricata." })).toBeVisible();
+    await expect(page.getByText(/^Questo PDF è già la contabile di un'altra consegna/)).toBeVisible();
 
     // Clienti simulati: Sara al telefono non ritrovava la consegna, né sapeva quali «Ricevuto» mancano.
     await page.goto("/lavoro");
@@ -118,6 +126,14 @@ test.describe("Fine del pezzo 6", () => {
     await page.goto(`/lavoro/case/${casaN(1)}`);
     const storico = page.getByRole("region", { name: "Storico" });
     await expect(storico).toContainText(/Canone consegnato/);
+    // Due cose dello stesso giorno: sopra quella successa dopo, anche se è di un altro tipo.
+    await prova.pool.query(
+      `insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, prima, dopo, il)
+       select 'consegna', 'preferenza-cambiata', 'telefono', $1, casa_id, 'bonifico', 'agenzia', (giorno + time '23:59') at time zone 'Europe/Rome' from consegna where casa_id = $2`,
+      [ID_ELENA, casaN(1)],
+    );
+    await page.reload();
+    await expect(storico).toContainText(/Come si consegna il canone.*Canone consegnato/s);
     await guarda(page, "f6-storico");
     await page.setViewportSize(COMPUTER);
     await storico.getByRole("link", { name: /^Apri la consegna n\.\s1\// }).click();

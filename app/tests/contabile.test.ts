@@ -261,7 +261,7 @@ describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)",
 });
 
 describe("il lavoro notturno toglie quelle mai usate", () => {
-  test("dopo un giorno intero, solo quelle senza una consegna", async () => {
+  test("dopo una settimana, solo quelle senza una consegna", async () => {
     await carica(unPdf());
     const quando = async (istante: string) => {
       await prova.pool.query("alter table contabile_della_consegna disable trigger contabile_della_consegna_conservata");
@@ -269,11 +269,11 @@ describe("il lavoro notturno toglie quelle mai usate", () => {
       await prova.pool.query("alter table contabile_della_consegna enable trigger contabile_della_consegna_conservata");
     };
     const notte = (oggi: string) => prova.db.transaction((tx) => contabiliMaiUsate.fai(tx, oggi));
-    // Caricata alle 23:30 di venerdì 5, ora di Roma: la notte di sabato no, quella di domenica sì.
+    // Caricata alle 23:30 di venerdì 5, ora di Roma: lunedì chi apre la pagina deve ancora leggere l'avviso.
     await quando("2027-02-05T22:30:00Z");
-    expect(await notte("2027-02-06")).toEqual({ quante: 0 });
+    for (const giorno of ["2027-02-06", "2027-02-08", "2027-02-12"]) expect(await notte(giorno)).toEqual({ quante: 0 });
     expect(await salvate()).toHaveLength(1);
-    expect(await notte("2027-02-07")).toEqual({ quante: 1 });
+    expect(await notte("2027-02-13")).toEqual({ quante: 1 });
     expect(await salvate()).toEqual([]);
   });
 });

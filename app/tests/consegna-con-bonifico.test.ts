@@ -328,6 +328,17 @@ describe("chi risponde al telefono ritrova la consegna", () => {
     expect(await daSeguire(prova.db, sara, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
   });
 
+  // Revisione OCR della 6f: di una società senza chi la rappresenta nessuno può premerlo, finché non se ne segna un altro.
+  test("di una società senza chi la rappresenta, non finché nessuno può confermare", async () => {
+    await creaCasa(2, { dellaSocieta: true });
+    await notte();
+    await incassa(2);
+    const id = await inviata({ casa: 2 });
+    expect((await daSeguire(prova.db, sara, OGGI)).bonifici.map((b) => [b.id, b.chi])).toEqual([[id, "Glicini Immobiliare S.r.l."]]);
+    await righe("update rappresentante set al = '2027-02-07' where id = $1", [GLICINI]);
+    expect(await daSeguire(prova.db, sara, OGGI)).toMatchObject({ bonifici: [], quantiBonifici: 0 });
+  });
+
   test("una consegna in contanti non aspetta nessun «Ricevuto»", async () => {
     await preferisce(1, "agenzia");
     await inviata({ mezzo: "contanti", contabile: "" });
@@ -337,7 +348,7 @@ describe("chi risponde al telefono ritrova la consegna", () => {
   test("nella scheda della casa ci sono le consegne, con i mesi, a chi, e se è confermata", async () => {
     const consegnaId = await inviata();
     const scheda = async () => (await schedaDellaCasa(prova.db, sara, casaN(1), OGGI))?.consegne;
-    const questa = { id: consegnaId, mezzo: "bonifico", importo: 89300, giorno: OGGI, delegaDel: null, chi: "Marta Ferri", rappresentante: null, da: "Sara Bianchi", mesi: [FEBBRAIO], numero: "1/2027" };
+    const questa = { id: consegnaId, mezzo: "bonifico", importo: 89300, giorno: OGGI, delegaDel: null, chi: "Marta Ferri", rappresentante: null, da: "Sara Bianchi", mesi: [FEBBRAIO], numero: "1/2027", il: expect.any(String) as string };
     expect(await scheda()).toEqual([expect.objectContaining({ ...questa, conferma: null })]);
     await conferma(consegnaId);
     expect(await scheda()).toEqual([expect.objectContaining({ ...questa, conferma: { da: "Marta Ferri", il: expect.stringMatching(/^2027-02-10T/) as string } })]);
@@ -575,8 +586,8 @@ describe("«Cambia» (scelta E)", () => {
     const letta = await schedaDellaCasa(prova.db, sara, casaN(1), "2027-02-10");
     expect(letta?.incarico.preferenza).toBe("bonifico");
     expect(letta?.preferenze).toEqual([
-      { giorno: OGGI, chi: "Marta Ferri", fonte: "piattaforma", dopo: "agenzia" },
-      { giorno: "2027-02-10", chi: "Sara Bianchi", fonte: "telefono", dopo: "bonifico" },
+      { giorno: OGGI, il: expect.any(String) as string, chi: "Marta Ferri", fonte: "piattaforma", dopo: "agenzia" },
+      { giorno: "2027-02-10", il: expect.any(String) as string, chi: "Sara Bianchi", fonte: "telefono", dopo: "bonifico" },
     ]);
     expect((await laCoda(prova.db, sara, "2027-02-10")).registrati).toMatchObject([{ cosa: "Come si consegna il canone: da qui in poi con bonifico", dove: "Via del Pratello 1, int. 2, Bologna", a: `/lavoro/case/${casaN(1)}` }]);
     // Quello di Marta non è lavoro di chi sta al banco.

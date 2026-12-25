@@ -290,10 +290,10 @@ describe("prima di mandare altri soldi (fine del pezzo 6)", () => {
 
   test("una contabile caricata e mai registrata: il bonifico può essere già partito", () => {
     expect(contabileInSospeso([elena], "2027-02-08")).toBe(
-      "Elena Riva ha caricato una contabile per questa casa alle 11:12, e la consegna non è registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.",
+      "Elena Riva ha caricato una contabile per questa casa alle 11:12, e non è in nessuna consegna registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.",
     );
     expect(contabileInSospeso([elena, { ...elena, mia: true, il: "2027-02-08T11:00:00Z" }], "2027-02-09")).toBe(
-      "Hai caricato una contabile per questa casa l'8 febbraio alle 12:00, e la consegna non è registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.",
+      "Hai caricato una contabile per questa casa l'8 febbraio alle 12:00, e non è in nessuna consegna registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.",
     );
     expect(contabileInSospeso([], "2027-02-08")).toBeNull();
   });

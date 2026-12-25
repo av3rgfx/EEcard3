@@ -311,6 +311,28 @@ describe("i casi vicini", () => {
     expect(dopo.inAnticipo[0]?.testo).toMatch(/Inviato con bonifico l'8 febbraio: 864,50 €\. .*Consegnata, confermata da te l'8 febbraio\.$/);
   });
 
+  // Dati limite della fine del pezzo 6: due anni di mesi elencati uno per uno riempivano lo schermo del telefono.
+  test("un bonifico per più di tre mesi di fila dice il primo e l'ultimo; se ne salta uno, li dice tutti", async () => {
+    il("2027-04-01");
+    const MESI = ["2026-12-01", "2027-01-01", FEBBRAIO, MARZO, "2027-04-01"];
+    for (const [n, mesi, frase] of [
+      [31, MESI, "4.322,50 €, per i mesi da dicembre 2026 ad aprile."],
+      [32, MESI.toSpliced(2, 1), "3.458,00 €, per dicembre 2026, gennaio, marzo e aprile."],
+    ] as const) {
+      await creaCasa(prova.pool, n, { dal: "2026-12-01", attivaDal: "2026-12-02" });
+      for (const mese of MESI) await notte(mese);
+      await incassaIn(prova.pool, n, { giorno: "2027-04-01", parti: mesi.map((mese) => [mese, 91_000]) });
+      await preferisce(casaN(n), "bonifico");
+      il("2027-04-02");
+      await consegna(casaN(n));
+      expect((await laCasa(MARTA, casaN(n))).soldi[0]?.frase).toBe(`Inviato con bonifico il 2 aprile: ${frase}`);
+    }
+    // Una società che possiede con lei finisce già con il suo punto (revisione OCR della 6f).
+    await aMano(`insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ('00000000-0000-4000-8000-0000000003ee', '${ID_AGENZIA}', 'Tre Olmi S.r.l.', '12345678903', 'Via Riva di Reno', '41', 'Bologna');
+      insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ('${casaN(31)}', '00000000-0000-4000-8000-0000000003ee', '${ID_AGENZIA}', '2027-04-01', 'societa')`);
+    expect((await laCasa(MARTA, casaN(31))).chiFaCosa.find((v) => v.nome === "ƎE consegna il canone a")?.righe).toContain("Anche la parte di Tre Olmi S.r.l.");
+  });
+
   test("un bonifico per due mesi senza compenso non dice «meno 0,00 €»", async () => {
     il("2027-02-01");
     await creaCasa(prova.pool, 19, { dal: "2027-01-01", attivaDal: "2027-01-02" });

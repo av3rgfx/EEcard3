@@ -1,7 +1,7 @@
 import type { CasaDelCliente, ConsegnaDelMese, ContoDellaConsegna, LeCaseDelCliente, MeseDellaCasa, PagamentoDelMese, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
 import { affittoFinito, alGiorno, articolato, dalGiorno, delGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
-import { fraseDellaCorrezione } from "../lavoro/correzione.ts";
+import { daA, diFila, fraseDellaCorrezione } from "../lavoro/correzione.ts";
 import { ilConto, regolaInParole } from "../lavoro/compenso.ts";
 import { euro } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, SOGLIA_DEI_CONTANTI } from "../lavoro/incasso.ts";
@@ -301,6 +301,8 @@ function ilBonificoIntero(parti: ReturnType<typeof bonificiInteri>[number], casa
   const [c] = parti;
   if (!c) return [];
   const mesi = [...new Set(parti.map((p) => meseConLAnno(p.mese, oggi).toLowerCase()))];
+  // Molti mesi di fila non si elencano uno per uno: ognuno è nella ricevuta (fine del pezzo 6).
+  const quali = mesi.length > 3 && diFila([...new Set(parti.map((p) => p.mese))]) ? `i mesi ${daA(mesi[0] ?? "", mesi.at(-1) ?? "")}` : inElenco(mesi);
   const soloQuesto = casa.daPrima.length === 0 && parti.every((p) => p.mese === casa.affitto?.mese?.mese);
   const somma = (che: "incassato" | "compenso") => parti.reduce((s, p) => s + p[che], 0);
   const conto =
@@ -311,7 +313,7 @@ function ilBonificoIntero(parti: ReturnType<typeof bonificiInteri>[number], casa
           ? "Il compenso di ƎE per questi mesi è già stato trattenuto."
           : SENZA_COMPENSO
         : `${euro(somma("incassato"))} meno il compenso di ƎE, ${euro(somma("compenso"))}. Mese per mese è nella ricevuta.`;
-  return [{ frase: `Inviato con bonifico ${ilGiornoDelMese(c.giorno)}: ${euro(c.importo)}${soloQuesto ? "" : `, per ${inElenco(mesi)}`}.`, conto, ...delBonifico(c), ...laSuaRicevuta(c) }];
+  return [{ frase: `Inviato con bonifico ${ilGiornoDelMese(c.giorno)}: ${euro(c.importo)}${soloQuesto ? "" : `, per ${quali}`}.`, conto, ...delBonifico(c), ...laSuaRicevuta(c) }];
 }
 const quelliDaConfermare = (casa: CasaDelCliente, oggi: string) => bonificiInteri(casa, oggi).filter(([c]) => c?.tocca);
 // Le consegne che chi guarda può confermare in questa casa: la pagina chiede di loro com'è andata (routes/casa.tsx).
@@ -525,7 +527,7 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
   // Chi ritira in agenzia passa quando vuole: il termine, accanto, faceva pensare che dopo i soldi non ci fossero più.
   const giorni = consegna && arrivaConBonifico(casa).conBonifico ? `, entro ${inGiorni(consegna.termine)} dall'incasso` : "";
   const altri = proprietari.filter((p) => p !== aChi?.nome);
-  const perChi = altri.length > 0 ? [`Anche la parte di ${inElenco(altri)}.`] : [];
+  const perChi = altri.length > 0 ? [conIlPunto(`Anche la parte di ${inElenco(altri)}`)] : [];
   const compenso = consegna?.trattenuto ? `Si trattiene dal canone${consegna.regola ? `: ${regolaInParole(consegna.regola)}` : ""}` : "Non si trattiene dal canone";
   return [
     { nome: "Proprietà", righe: proprietari },

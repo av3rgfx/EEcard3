@@ -177,7 +177,11 @@ export function cheCosaCambia({
   ];
 }
 
-// «Febbraio 2027», «Novembre e dicembre 2026», «Da novembre 2026 a febbraio 2027», «Da febbraio ad aprile 2027».
+// Se i mesi sono uno dopo l'altro: una consegna può averne in mezzo uno che non c'è.
+export const diFila = (mesi: readonly string[]) => mesi.every((mese, n) => n === 0 || mese === meseDopo(mesi[n - 1] ?? ""));
+export const daA = (primo: string, ultimo: string) => `da ${primo} ${/^a/.test(ultimo) ? "ad" : "a"} ${ultimo}`;
+// «Febbraio 2027», «Novembre e dicembre 2026», «Da novembre 2026 a febbraio 2027», «Da febbraio ad aprile 2027»; non di fila,
+// «Gennaio 2027, marzo 2027 e aprile 2027».
 export function nomeDeiMesi(mesi: readonly string[]): string {
   const [primo = ""] = mesi;
   const ultimo = mesi.at(-1) ?? primo;
@@ -186,7 +190,7 @@ export function nomeDeiMesi(mesi: readonly string[]): string {
   if (mesi.length === 1) return maiuscola(conAnno(primo));
   const inizio = anno(primo) === anno(ultimo) ? meseDi(primo) : conAnno(primo);
   if (mesi.length === 2) return maiuscola(`${inizio} e ${conAnno(ultimo)}`);
-  return `Da ${inizio} ${/^a/.test(meseDi(ultimo)) ? "ad" : "a"} ${conAnno(ultimo)}`;
+  return maiuscola(diFila(mesi) ? daA(inizio, conAnno(ultimo)) : `${mesi.slice(0, -1).map(conAnno).join(", ")} e ${conAnno(ultimo)}`);
 }
 
 // Lo storico della casa: solo ciò che una correzione ha cambiato, con il totale che leggono i clienti.

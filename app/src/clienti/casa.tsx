@@ -220,7 +220,7 @@ function Pagamenti({
       {testo && (
         <p className="flex gap-3 text-base">
           <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
-          <span className="min-w-0 wrap-anywhere">{testo}</span>
+          <span className="min-w-0 wrap-anywhere">{unita(testo)}</span>
         </p>
       )}
       {ricevuta && (

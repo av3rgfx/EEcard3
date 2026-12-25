@@ -167,7 +167,7 @@ export function inElenco({ mesi, trattenuto, regola, ...casa }: RigaInElenco): D
 export function contabileInSospeso(caricate: readonly Omit<ContabileInSospeso, "id">[], oggi: string): string | null {
   const ultima = caricate.at(-1);
   if (!ultima) return null;
-  return `${ultima.mia ? "Hai" : `${ultima.da} ha`} caricato una contabile per questa casa ${quandoRegistrato(ultima.il, oggi)}, e la consegna non è registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.`;
+  return `${ultima.mia ? "Hai" : `${ultima.da} ha`} caricato una contabile per questa casa ${quandoRegistrato(ultima.il, oggi)}, e non è in nessuna consegna registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.`;
 }
 export function consegnatoAMano(incassi: readonly Pick<IncassoDaConsegnare, "carta">[]): string | null {
   const fogli = incassi.flatMap((i) => (i.carta === null ? [] : [String(i.carta)]));

@@ -87,15 +87,16 @@ export type ConsegnaDellaCasa = Pick<ConsegnaRegistrata, "mezzo" | "importo" | "
   id: string;
   mesi: string[];
   numero: string | null;
+  il: string;
 };
 export const consegneDellaCasaInJson = (casa: SQL) => sql`(
-  select coalesce(json_agg(json_build_object('id', u.id, ${CHI_L_HA_AVUTA}, 'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = u.da_lavoro_id),
+  select coalesce(json_agg(json_build_object('id', u.id, ${CHI_L_HA_AVUTA}, 'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = u.da_lavoro_id), 'il', u.registrata_il,
       'mesi', (select json_agg(k.mese order by k.mese) from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id),
       'numero', (select r.numero || '/' || r.anno from ricevuta r where r.consegna_id = u.id)) order by u.giorno desc, u.registrata_il desc), '[]')
   from (select * from consegna where casa_id = ${casa} order by giorno desc, registrata_il desc limit ${CONSEGNE_NELLO_STORICO + 1}) u)`;
 
 // In «Oggi»: i bonifici degli ultimi giorni non ancora confermati, dal più vecchio (fine del pezzo 6). Solo quelli che qualcuno
-// può ancora confermare: chi li ha avuti possiede ancora la casa. Le letture sono una riga per volta, ognuna con il suo indice:
+// può ancora confermare: chi li ha avuti possiede ancora la casa e, se è una società, qualcuno la rappresenta. Le letture sono una riga per volta, ognuna con il suo indice:
 // con «exists» e «join» PostgreSQL leggerebbe tutte le conferme e tutte le case.
 export type BonificoDaConfermare = Indirizzo & { id: string; casaId: string; chi: string; importo: number; giorno: string; quanti: number };
 export const bonificiDaConfermareInJson = (agenziaId: string, oggi: string, quante: number) => sql`(
@@ -107,6 +108,8 @@ export const bonificiDaConfermareInJson = (agenziaId: string, oggi: string, quan
         and (select k.consegna_id from conferma_della_consegna k where k.consegna_id = u.id) is null
         and (select true from proprieta q where q.casa_id = u.casa_id and (q.persona_id = u.persona_id or q.societa_id = u.societa_id)
           and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date) limit 1)
+        and (u.societa_id is null or (select true from rappresentante r where r.societa_id = u.societa_id
+          and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date) limit 1))
       order by u.giorno, u.registrata_il limit ${quante}) u
     cross join lateral (select * from casa where id = u.casa_id limit 1) c) b)`;
 
