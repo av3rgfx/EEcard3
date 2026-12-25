@@ -40,7 +40,7 @@ const aPezzi = (file: Buffer, pezzo = 64 * 1024) =>
       strada.close();
     },
   });
-const carica = (file: Buffer, { da = sara, casa = casaN(1), dichiarati = file.length as number | null } = {}) => riceviLaContabile(prova.db, da, casa, aPezzi(file), dichiarati);
+const carica = (file: Buffer, { da = sara, casa = casaN(1), dichiarati = file.length }: { da?: typeof sara; casa?: string; dichiarati?: number | null } = {}) => riceviLaContabile(prova.db, da, casa, aPezzi(file), dichiarati);
 const salvate = async () => (await prova.pool.query<{ casa: string; da: string; peso: number; consegna: string | null }>(
   "select casa_id as casa, da_lavoro_id as da, octet_length(contenuto) as peso, consegna_id as consegna from contabile_della_consegna order by caricata_il")).rows;
 const inSospeso = () => readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"));

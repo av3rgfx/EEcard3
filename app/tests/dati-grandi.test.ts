@@ -280,6 +280,23 @@ describe("dati grandi nel database", () => {
     expect(versioni).toBeGreaterThan(500);
     expect(fatti).toBe(versioni);
     expect(mesiCorretti).toBeGreaterThan(versioni);
+    // Sessione 6e: una consegna su tre è con bonifico, con la sua contabile, e quasi tutte sono confermate da chi le ha avute.
+    // Scritte senza le regole del database, che qui si guardano: ogni conferma è di chi ha avuto quei soldi.
+    const bonifici = await prova.pool.query<{ consegne: number; bonifici: number; contabili: number; conferme: number; rifatte: number; fatti: number; sbagliate: number }>(
+      `select (select count(*)::int from consegna) as consegne, (select count(*)::int from consegna where mezzo = 'bonifico') as bonifici,
+              (select count(*)::int from contabile_della_consegna b join consegna c on c.id = b.consegna_id and c.casa_id = b.casa_id and c.mezzo = 'bonifico') as contabili,
+              (select count(*)::int from conferma_della_consegna) as conferme,
+              (select count(*)::int from file_della_ricevuta where tipo = 'confermata') as rifatte, (select count(*)::int from fatto where tipo = 'consegna-ricevuta') as fatti,
+              (select count(*)::int from conferma_della_consegna k join consegna c on c.id = k.consegna_id
+               where c.persona_id is distinct from k.persona_id and k.rappresentante_id is distinct from c.rappresentante_id) as sbagliate`,
+    );
+    const b = bonifici.rows[0];
+    expect(b?.bonifici).toBeGreaterThan((b?.consegne ?? 0) / 4);
+    expect(b?.bonifici).toBeLessThan((b?.consegne ?? 0) / 2);
+    expect(b?.contabili).toBe(b?.bonifici);
+    expect(b?.conferme).toBeGreaterThan((b?.bonifici ?? 0) * 0.8);
+    expect(b?.conferme).toBeLessThan(b?.bonifici ?? 0);
+    expect([b?.rifatte, b?.fatti, b?.sbagliate]).toEqual([b?.conferme, b?.conferme, 0]);
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
   // Con le consegne (sessione 6b) i dati grandi si caricano in 33 secondi, e di più quando altre prove girano insieme.

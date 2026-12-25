@@ -18,6 +18,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «statoDaVedere»: la prima apertura del mese (sessione 4c), che scrive la riga delle misure: prima di ogni giro si
 // toglie, fuori dal conto.
 // «delModulo»: l'anteprima della consegna (sessione 6c), un file che si chiede con i campi della pagina, letti prima.
+// «conBonifico»: la contabile di un bonifico (sessione 6e), con un file di 1 MB. Una richiesta in più
+// degli altri file: prima quanto pesa, poi il file un pezzo per volta, per non tenerlo intero in memoria.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -29,6 +31,7 @@ export type Tetto = {
   daVedere?: boolean;
   statoDaVedere?: boolean;
   delModulo?: boolean;
+  conBonifico?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 

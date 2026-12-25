@@ -144,6 +144,30 @@ async function unaRicevuta(quale?: string) {
   }
 }
 
+// Un bonifico dell'agenzia dell'operatore, o uno che quel cliente ha avuto e può aprire ancora (sessione 6e): la sua contabile
+// qui pesa 1 MB, più di quella di una banca, perché nei dati grandi è finta.
+async function unBonifico(cliente?: string) {
+  const { rows } = await pool.query<{ id: string; consegna: string }>(
+    cliente
+      ? `select v.id, c.id as consegna from account a join rappresentante r on r.persona_id = a.persona_id and r.al is null
+         join proprieta x on x.societa_id = r.societa_id and x.al is null join consegna c on c.casa_id = x.casa_id and c.mezzo = 'bonifico'
+           and c.giorno >= x.dal join ricevuta v on v.consegna_id = c.id
+         where a.email = ${cliente} order by c.giorno desc, v.id limit 1`
+      : `select v.id, c.id as consegna from consegna c join ricevuta v on v.consegna_id = c.id where c.mezzo = 'bonifico'
+         and c.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff') order by v.id limit 1`,
+  );
+  const collegamento = await pool.connect();
+  try {
+    await collegamento.query("begin");
+    await collegamento.query("set local session_replication_role = replica");
+    await collegamento.query("update contabile_della_consegna set contenuto = $1 where consegna_id = $2", [Buffer.alloc(1024 * 1024, "%PDF-"), rows[0]?.consegna]);
+    await collegamento.query("commit");
+  } finally {
+    collegamento.release();
+  }
+  return rows[0]?.id;
+}
+
 // I campi dell'anteprima della consegna (sessione 6c): quelli che la pagina scrive nel suo modulo, più la fattura.
 async function campiDellaConsegna(casa: string, cookie: string) {
   const campi = new URLSearchParams({ fattura: "12/2026" });
@@ -274,7 +298,7 @@ describe("velocità delle pagine sui dati grandi", () => {
           )
         ).rows
       : [];
-    const ricevuta = percorso.includes(":ricevuta") ? await unaRicevuta(tetto.cliente ? await laSuaRicevuta(cliente, percorso.endsWith("della=consegna")) : undefined) : undefined;
+    const ricevuta = tetto.conBonifico ? await unBonifico(tetto.cliente ? cliente : undefined) : percorso.includes(":ricevuta") ? await unaRicevuta(tetto.cliente ? await laSuaRicevuta(cliente, percorso.endsWith("della=consegna")) : undefined) : undefined;
     // Di «:file» si dice quale dopo «?»: «?file=anteprima.png».
     const file = new URLSearchParams(percorso.split("?")[1]).get("file");
     const indirizzo = percorso
