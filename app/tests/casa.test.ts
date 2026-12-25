@@ -434,6 +434,8 @@ describe("una casa attiva non si cambia ancora dalla scheda: persone, e ciò che
 
 describe("coda e «Aperti di recente»", () => {
   test("le case non ancora attive sono «Attivazioni da completare», con il primo proprietario e cosa manca", async () => {
+    // La coda mostra le dieci case che aspettano da più tempo (sessione 6d), e le prove qui sopra ne hanno create di più.
+    await prova.pool.query("update casa set creata_il = creata_il - interval '1 day' where via = 'Via del Pratello' and civico = '12'");
     const voci = (await laCoda(prova.db, sara)).attivazioni.elenco;
     const pratello = voci.find((v) => v.indirizzo === "Via del Pratello 12, int. 2, Bologna");
     expect(pratello).toMatchObject({ chi: "Marta Ferri", manca: "mancano l'incarico di gestione e i dati del canone" });

@@ -441,6 +441,11 @@ describe("quaderno, coda e «Aperti di recente» (scelte G, H, I)", () => {
   });
 
   test("società creata e aggiunta fra i proprietari sono fatti del quaderno, e contano in «registrato oggi»", async () => {
+    // La coda mostra gli ultimi dieci fatti di oggi (sessione 6d): qui restano solo quelli della società e della sua casa.
+    await prova.pool.query(
+      `begin; set local session_replication_role = replica;
+       update fatto set il = il - interval '2 days' where societa_id is distinct from '${glicini}' and casa_id is distinct from '${glicini8}'; commit`,
+    );
     const { registrati } = await laCoda(prova.db, sara);
     expect(registrati).toEqual(
       expect.arrayContaining([
