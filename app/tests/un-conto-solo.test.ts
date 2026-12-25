@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
 import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import type { RicevuteInPagina } from "../src/clienti/ricevute";
