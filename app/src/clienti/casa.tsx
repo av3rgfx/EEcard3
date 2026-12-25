@@ -1,37 +1,22 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import { Importo, pulsantePrincipale } from "../componenti.tsx";
+import { Conferma, Importo, pulsantePrincipale } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
+import { collegamento, ConIlNumero } from "./chiama.tsx";
+import { ComePreferisci, Ricevuto } from "./ricevuto.tsx";
 
 // La casa dei clienti a inizio mese (sessione 4c; DESIGN.md, «Rifinitura delle schermate interne»): un solo riquadro in
 // cima, con il disegno, il fatto del mese, gli importi e dove pagare; sotto, elenchi puliti. Le parole arrivano già
 // scritte dal server (casa.ts).
-
-const collegamento = "inline-flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4";
-
-const CHIAMA = "chiama ƎE";
-// «chiama ƎE» con il numero, che si tocca e chiama, da quando ƎE lo dà (scelta dell'agente D del pezzo 4).
-export function ConIlNumero({ testo, telefono }: { testo: string; telefono: string | null }) {
-  const dove = testo.indexOf(CHIAMA) + CHIAMA.length;
-  if (!telefono || !testo.includes(CHIAMA)) return testo;
-  return (
-    <>
-      {testo.slice(0, dove)} al{" "}
-      <a href={`tel:${telefono.replace(/[^+\d]/g, "")}`} className="font-forte whitespace-nowrap text-rame underline underline-offset-4">
-        {telefono}
-      </a>
-      {testo.slice(dove)}
-    </>
-  );
-}
 
 // «canone 850,00 €» → «canone» e «850,00 €», per incolonnare gli importi.
 const VOCE = /^(.*?)\s(\d.*)$/;
 
 export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; telefono: string | null; conLaTessera: boolean }) {
   // Con due ricevute nella pagina, spesso con lo stesso numero, ognuna dice di che cosa è (revisione della 6d).
+  const daConfermare = casa.soldi.some((s) => s.bonifico?.conferma);
   const conLaConsegna = casa.soldi.some((s) => s.ricevuta) || casa.inAnticipo.some((p) => p.consegna);
   return (
     <>
@@ -88,12 +73,15 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
                 Dove sono i soldi
               </h2>
               {casa.soldi.map((soldi, n) => (
-                <ConIlConto key={`${String(n)}-${soldi.frase}`} {...soldi} />
+                // Un bonifico resta lo stesso dopo il «Ricevuto», anche se cambia posto: la conferma sta dov'era il pulsante.
+                <ConIlConto key={soldi.bonifico?.id ?? `${String(n)}-${soldi.frase}`} {...soldi} telefono={telefono} />
               ))}
             </section>
           )}
-          {casa.consegna && <ConIlConto {...casa.consegna} />}
-          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove} conLaConsegna={conLaConsegna} />
+          {casa.consegna && <ConIlConto {...casa.consegna} telefono={telefono} />}
+          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} />}
+          {/* L'arancione è uno solo: se c'è un «Ricevuto» da premere, è il suo. */}
+          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
           {casa.prossimo && (
             <dl className="flex flex-col gap-1 border-t border-linea pt-4">
@@ -158,7 +146,11 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
 export const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
 // La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.
 const LA_CIFRA = /\d[\d.]*,\d\d\u00a0€/;
-function ConIlConto({ frase, conto, chi, ricevuta }: Soldi) {
+function ConIlConto({ frase, conto, stato, chi, bonifico, ricevuta, telefono }: Soldi & { telefono: string | null }) {
+  // «Ricevuto» premuto qui: appena è registrato, la conferma prende il suo posto e resta finché si lascia la pagina.
+  const [premuto, setPremuto] = useState(false);
+  const arrivata = stato?.nome === "Consegnata";
+  const dettaglio = stato?.quando ?? (bonifico?.conferma && "aspetta il tuo «Ricevuto»");
   const testo = unita(frase);
   const cifra = conto === null ? undefined : LA_CIFRA.exec(testo)?.[0];
   const [prima = "", ...dopo] = cifra === undefined ? [testo] : testo.split(cifra);
@@ -170,8 +162,34 @@ function ConIlConto({ frase, conto, chi, ricevuta }: Soldi) {
         {dopo.join(cifra)}
       </p>
       {conto && <p className="text-secondario text-testo-secondario tabular-nums">{unita(conto)}</p>}
-      {/* Dopo la consegna: chi ha ritirato, e la sua ricevuta (sessione 6d). */}
+      {/* Di un bonifico (sessione 6e): a che punto è, «Ricevuto» per chi l'ha avuto, e la contabile. */}
+      {stato && (
+        <p className="flex gap-2 pt-1 text-base">
+          <Icona nome={arrivata ? "spunta" : "invia"} spessa={arrivata} className={`mt-0.5 size-5 shrink-0 ${arrivata ? "text-verde" : "text-testo-secondario"}`} />
+          <span className="min-w-0">
+            <span className="font-forte">{stato.nome}</span>
+            {dettaglio && `, ${dettaglio}`}
+          </span>
+        </p>
+      )}
+      {/* Dopo la consegna: chi ha ritirato, o a chi tocca, e la sua ricevuta (sessione 6d). */}
       {chi && <p className="text-base">{chi}</p>}
+      {bonifico?.conferma && (
+        <Ricevuto
+          consegna={bonifico.id}
+          contabile={bonifico.contabile}
+          telefono={telefono}
+          premuto={() => {
+            setPremuto(true);
+          }}
+        />
+      )}
+      {premuto && arrivata && <Conferma testo="Consegna confermata. Lo vede anche ƎE." />}
+      {bonifico?.contabile && !bonifico.conferma && (
+        <a href={bonifico.contabile} target="_blank" rel="noopener" className={collegamento}>
+          Vedi la contabile
+        </a>
+      )}
       {ricevuta && <RicevutaDellaConsegna {...ricevuta} />}
     </div>
   );

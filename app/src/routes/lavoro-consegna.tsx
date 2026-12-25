@@ -31,7 +31,9 @@ import {
   inParole,
   LUNGHEZZA_DELLA_FATTURA,
   LUNGHEZZA_DI_CHI_RITIRA,
+  mezzoDaUsare,
   paginaDellaConsegna as indirizzoDi,
+  statoDelBonifico,
   type CampiDellaConsegna,
   type DaConsegnare,
   type Impedimento,
@@ -39,11 +41,13 @@ import {
   type UltimaConsegna,
 } from "../lavoro/consegna.ts";
 import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from "../lavoro/consegna.server.ts";
+import { pallino, scelta } from "../lavoro/campi-dell-incarico.tsx";
+import { CampoDellaContabile, useContabile } from "../lavoro/carica-la-contabile.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
 import { euro, importoScritto } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, quandoRegistrato } from "../lavoro/incasso.ts";
-import { daRiscrivere } from "../lavoro/ricevuta.ts";
+import { daRiscrivere, type MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { senzaInvisibili } from "../lavoro/testo.ts";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
@@ -56,6 +60,7 @@ import type { Route } from "./+types/lavoro-consegna";
 // quel numero non è registrato c'è il modulo, dopo la conferma. Si apre dalla coda, da «Al banco» di chi riceve e dalla
 // scheda della casa. Le regole sono in consegna.ts e consegna.server.ts. Dalla 6c, accanto al modulo c'è la ricevuta come verrà
 // e, dopo, quella salvata, con i passi da fare sulle due copie (DESIGN.md, «Testi e forme dell'agente nella sessione 6c»).
+// Dalla 6e si sceglie il mezzo: con il bonifico c'è la contabile da caricare, e niente da stampare o da far firmare.
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
@@ -157,6 +162,12 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
           {risposta?.esito === "cambiato" && (
             <Riquadro id="cambiato" testo="Il conto è cambiato, e la consegna non è registrata. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
           )}
+          {risposta?.esito === "preferenza-cambiata" && (
+            <Riquadro
+              id="preferenza-cambiata"
+              testo={`Intanto è cambiato come ${ora.chi} riceve i soldi: adesso ${ora.preferenza === "bonifico" ? "con bonifico" : "in agenzia"}. La consegna non è registrata: controlla il mezzo qui sotto.`}
+            />
+          )}
           {risposta?.esito === "senza-ricevuta" && (
             <Riquadro
               id="senza-ricevuta"
@@ -175,6 +186,7 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
             <Modulo
               key={JSON.stringify([ora.incassi.map((i) => i.id), ora.mesi, ora.regola])}
               ora={ora}
+              casaId={casaId}
               casa={casa}
               oggi={oggi}
               campi={risposta && "campi" in risposta ? risposta.campi : null}
@@ -192,9 +204,9 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
           <IlFoglio
             a={foglio?.a}
             nonRiuscito={foglio?.nonRiuscito}
-            didascalia="La ricevuta, come verrà stampata in due copie"
+            didascalia="La ricevuta, come verrà"
             testo="Anteprima della ricevuta della consegna, con ciò che è scritto qui accanto"
-            quando="La ricevuta si vede qui quando il conto, la fattura e chi ritira sono a posto."
+            quando="La ricevuta si vede qui quando tutto è a posto e la consegna si può registrare."
           />
         )}
       </div>
@@ -229,10 +241,18 @@ const LUltima = ({ consegna: u, casaId }: { consegna: UltimaConsegna; casaId: st
 
 const etichetta = "text-base font-forte";
 const aiuto = "text-secondario text-testo-secondario";
+const conIlMezzo = (mezzo: MezzoDellaConsegna) => (mezzo === "bonifico" ? "con bonifico" : "in contanti");
+// Il mezzo della preferenza: «in agenzia» se nessuno l'ha mai segnata.
+const preferito = (preferenza: DaConsegnare["preferenza"]): MezzoDellaConsegna => (preferenza === "bonifico" ? "bonifico" : "contanti");
+const MEZZI = [
+  ["contanti", "Contanti"],
+  ["bonifico", "Bonifico"],
+] as const;
 const rigaDelConto = "flex flex-wrap items-baseline justify-between gap-x-4 text-base";
 
 function Modulo({
   ora,
+  casaId,
   casa,
   oggi,
   campi,
@@ -241,6 +261,7 @@ function Modulo({
   ridisegna,
 }: {
   ora: DaConsegnare;
+  casaId: string;
   casa: string;
   oggi: string;
   campi: CampiDellaConsegna | null;
@@ -256,14 +277,23 @@ function Modulo({
   const scrivi = (nuovi: Partial<typeof scritti>) => {
     setScritti({ ...scritti, ...nuovi });
   };
-  const adesso = { ...scritti, incassi: spuntati, visto: "" };
-  const { righe, incassato, compenso, netto, visto } = ilRiepilogo(ora, adesso);
+  // Il mezzo scelto per questa volta: finché nessuno sceglie, segue ciò che chi riceve preferisce, anche se intanto cambia.
+  const [scelto, setScelto] = useState(campi && campi.mezzo !== preferito(campi.preferenza) ? campi.mezzo : null);
+  const { caricamento, carica } = useContabile(casaId, campi?.contabile ?? "");
+  const { righe, incassato, compenso, netto, visto } = ilRiepilogo(ora, { ...scritti, incassi: spuntati });
+  const { mezzo, soloBonifico } = mezzoDaUsare(ora, netto, scelto);
+  const conBonifico = mezzo === "bonifico";
+  const contabile = conBonifico && caricamento.stato === "caricata" ? caricamento.id : "";
+  const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia" };
   // La delega già servita la conosce solo il server: vale finché nome e data restano quelli.
   const stessaDelega = campi?.altraPersona && scritti.altraPersona && campi.nome === scritti.nome && campi.delegaDel === scritti.delegaDel;
-  const impedimento = cosaImpedisce(ora, adesso, oggi) ?? (delServer?.perche === "delega-usata" && stessaDelega ? delServer : null);
+  const stessaContabile = contabile !== "" && campi?.contabile === contabile;
+  const loSaIlServer = (delServer?.perche === "delega-usata" && stessaDelega) || (delServer?.perche === "contabile" && stessaContabile);
+  const impedimento = cosaImpedisce(ora, adesso, oggi) ?? (loSaIlServer ? delServer : null);
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const conJavaScript = useConJavaScript();
-  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? inParole(impedimento, ora.chi) : null;
+  const inCaricamento = impedimento?.perche === "contabile" && caricamento.stato === "in-corso";
+  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? (inCaricamento ? "La contabile si sta caricando." : inParole(impedimento, ora.chi)) : null;
   const daCorreggere = impedimento && campoDi(impedimento);
   // Il campo a cui si riferisce il motivo: lo screen reader lo legge anche lì. Mentre si compila non è ancora un errore.
   const delModulo = (nome: string, valore: string, descritto?: string) => ({
@@ -304,6 +334,8 @@ function Modulo({
   return (
     <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
       <input type="hidden" name="visto" value={visto} />
+      <input type="hidden" name="preferenza" value={adesso.preferenza} />
+      <input type="hidden" name="contabile" value={contabile} />
       <fieldset disabled={fermo} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa consegni</legend>
         {ora.incassi.map((i) => (
@@ -354,7 +386,7 @@ function Modulo({
               <p className="text-titolo text-ambra">Da calcolare</p>
             ) : (
               <Importo testo={euro(netto)}>
-                <span className="text-base text-testo-secondario">in contanti</span>
+                <span className="text-base text-testo-secondario">{conIlMezzo(mezzo)}</span>
               </Importo>
             )}
             {righe.length > 1 && compenso ? (
@@ -363,9 +395,38 @@ function Modulo({
               </p>
             ) : null}
           </div>
-          {ora.preferenza === "bonifico" && (
-            <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">{ora.chi} preferisce il bonifico: qui si registra solo ciò che dai in contanti.</p>
-          )}
+        </fieldset>
+      )}
+
+      {righe.length > 0 && netto !== null && (
+        <fieldset disabled={fermo} aria-describedby="mezzo-aiuto" className="flex min-w-0 flex-col border-t border-linea-leggera pt-4">
+          <legend className="float-left pb-1 text-sezione">Come li consegni</legend>
+          <div className="clear-both flex flex-wrap gap-x-8">
+            {MEZZI.map(([valore, etichettaDelMezzo]) => (
+              <label key={valore} className={scelta}>
+                <input
+                  type="radio"
+                  name="mezzo"
+                  value={valore}
+                  checked={mezzo === valore}
+                  disabled={soloBonifico && valore === "contanti"}
+                  onChange={() => {
+                    setScelto(valore);
+                  }}
+                  className={pallino}
+                />
+                <span className={soloBonifico && valore === "contanti" ? "text-testo-secondario" : undefined}>
+                  {etichettaDelMezzo}
+                  {ora.preferenza && valore === preferito(ora.preferenza) && <span className="text-testo-secondario">, come preferisce</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p id="mezzo-aiuto" className={`${aiuto} wrap-anywhere`}>
+            {soloBonifico
+              ? inParole({ perche: "contanti", giaOggi: ora.contantiOggi }, ora.chi)
+              : ora.preferenza && mezzo !== preferito(ora.preferenza) && `Vale solo per questa volta: ${ora.chi} continua a preferire ${conBonifico ? "l'agenzia" : "il bonifico"}.`}
+          </p>
         </fieldset>
       )}
 
@@ -388,7 +449,18 @@ function Modulo({
         </div>
       )}
 
-      {!senzaRegola && (
+      {!senzaRegola && conBonifico && (
+        <CampoDellaContabile
+          caricamento={caricamento}
+          carica={carica}
+          fermo={fermo}
+          chi={ora.chi}
+          descritto={motivo !== null && daCorreggere === "contabile" && "perche-spento"}
+          sbagliata={impedimento?.perche === "contabile" && impedimento.sparita === true}
+        />
+      )}
+
+      {!senzaRegola && !conBonifico && (
         <fieldset disabled={fermo} aria-labelledby="chi-ritira" className="group/delega flex min-w-0 flex-col gap-4 border-t border-linea-leggera pt-4">
           <div className="flex flex-col gap-1">
             <p id="chi-ritira" className="text-sezione">
@@ -599,6 +671,7 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
     titolo.current?.focus();
   }, []);
   const { ricevuta } = c;
+  const conBonifico = c.mezzo === "bonifico";
   const numero = ricevuta && numeroDellaRicevuta(ricevuta);
   const file = ricevuta && `/lavoro/ricevute/${ricevuta.id}`;
   return (
@@ -617,13 +690,27 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
         </div>
         <div className="flex flex-col gap-2">
           <Importo testo={euro(c.importo)}>
-            <span className="text-base text-testo-secondario">in contanti</span>
+            <span className="text-base text-testo-secondario">{conIlMezzo(c.mezzo)}</span>
           </Importo>
           <p className="text-base wrap-anywhere">{chiHaRitirato(c, appena)}</p>
+          {conBonifico && <p className="text-base font-forte wrap-anywhere">{statoDelBonifico(c, oggi)}</p>}
           <p className={`${aiuto} wrap-anywhere`}>{maiuscola(`registrata da ${c.da} ${quandoRegistrato(c.il, oggi)}.`)}</p>
         </div>
         {/* Prima del conto: con più mesi il pulsante uscirebbe dallo schermo. */}
-        {file && !appena && (
+        {file && conBonifico && (
+          <div className="flex flex-col items-start gap-3 border-t border-linea pt-6">
+            <h2 className="text-sezione">{c.conferma ? "La contabile" : "Adesso tocca a chi riceve"}</h2>
+            {!c.conferma && (
+              <p className={`${aiuto} wrap-anywhere`}>
+                Niente da stampare o da far firmare: {c.rappresentante ? `chi rappresenta ${c.chi}` : c.chi} trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto.
+              </p>
+            )}
+            <a href={`${file}/contabile.pdf`} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+              Apri la contabile
+            </a>
+          </div>
+        )}
+        {file && !conBonifico && !appena && (
           <div className="flex flex-col items-start gap-3 border-t border-linea pt-6">
             <h2 className="text-sezione">Le due copie</h2>
             <p className={`${aiuto} wrap-anywhere`}>Firmate, una va a {c.ritira} e l&apos;altra resta in agenzia. Se ne manca una si stampano di nuovo: il numero non cambia.</p>
@@ -633,7 +720,7 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
             <p className={aiuto}>{COME_SI_STAMPA}</p>
           </div>
         )}
-        {file && appena && (
+        {file && !conBonifico && appena && (
           <div className="flex flex-col gap-4 border-t border-linea pt-6">
             <h2 className="text-sezione">Adesso, sulle due copie</h2>
             <ol className="flex flex-col gap-4">
@@ -676,6 +763,16 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
                 <a href={`${file}/ricevuta.pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4">
                   Apri la copia in PDF
                 </a>
+                {c.conferma && (
+                  <a
+                    href={`${file}/ricevuta-inviata.pdf`}
+                    target="_blank"
+                    rel="noopener"
+                    className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4"
+                  >
+                    Apri quella di prima del «Ricevuto»
+                  </a>
+                )}
               </li>
             ) : (
               <li className={aiuto}>Quando è stata registrata, Connetto non faceva ancora la ricevuta della consegna: non c&apos;è un foglio da stampare.</li>
@@ -691,7 +788,7 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
           </Link>
         </div>
       </section>
-      {file && <IlFoglio salvata a={`${file}/anteprima.png`} didascalia={`Ricevuta della consegna ${numero ?? ""}${appena ? ", da firmare" : ""}`} testo={`Il foglio della ricevuta della consegna ${numero ?? ""}`} />}
+      {file && <IlFoglio salvata a={`${file}/anteprima.png`} didascalia={`Ricevuta della consegna ${numero ?? ""}${appena && !conBonifico ? ", da firmare" : ""}`} testo={`Il foglio della ricevuta della consegna ${numero ?? ""}`} />}
     </div>
   );
 }

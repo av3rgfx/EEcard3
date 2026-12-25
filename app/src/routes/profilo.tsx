@@ -3,7 +3,7 @@ import { Form, Link, redirect, useLoaderData, useLocation, useNavigation } from 
 import { cancellaCookie, ERA_DENTRO } from "../accesso/cookie.server.ts";
 import { esci, esciDaTutti } from "../accesso/entrata.server.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { ConIlNumero } from "../clienti/casa.tsx";
+import { ConIlNumero } from "../clienti/chiama.tsx";
 import { profiloInPagina } from "../clienti/profilo.ts";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
 import { Fronte, RigaDellaTessera } from "../clienti/tessera.tsx";

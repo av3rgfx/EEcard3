@@ -9,7 +9,9 @@ import { messaggiFinti } from "../src/messaggi.server";
 // pagina e tutto ciò che manda al browser. DATABASE_URL deve già dire il database della prova.
 const ORIGINE = "http://localhost:5173";
 type Argomenti = { request: Request; params: Record<string, string>; context: unknown };
-type Pagina = { loader: (a: Argomenti) => Promise<unknown> };
+type Pagina = { loader: (a: Argomenti) => Promise<unknown>; action?: (a: Argomenti) => Promise<unknown> };
+// «invia»: i campi di un modulo, da un sito; senza, la pagina si apre.
+type Come = { invia?: Record<string, string>; metodo?: "HEAD"; origine?: string };
 export type RispostaDellaPagina<Dati> = { stato: number; verso: string | null; dati: Dati; testo: string };
 
 export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.Pool }) {
@@ -20,7 +22,9 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
   const ricevute = (await import("../src/routes/ricevute")) as unknown as Pagina;
   const ricevuta = (await import("../src/routes/ricevuta")) as unknown as Pagina;
   const file = (await import("../src/routes/ricevuta-file")) as unknown as Pagina;
+  const contabile = (await import("../src/routes/contabile-file")) as unknown as Pagina;
   const PAGINE: [RegExp, Pagina][] = [
+    [/^\/ricevute\/(?<ricevuta>[^/]+)\/contabile\.pdf$/, contabile],
     [/^\/casa$/, casa],
     [/^\/casa\/(?<casa>[^/]+)$/, casaDaVicino],
     [/^\/cosa-vedi(?:\/(?<casa>[^/]+))?$/, cosaVedi],
@@ -38,7 +42,7 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
     if (esito.esito !== "entrato") throw new Error(`${email}: ${esito.esito}`);
     const cookie = esito.intestazioni.getSetCookie().map((c) => c.split(";")[0] ?? "").join("; ");
     // «/casa», «/casa/<id>», «/ricevute/<id>/ricevuta.pdf»…: che cosa risponde la pagina a questo dispositivo.
-    return async (indirizzo: string): Promise<RispostaDellaPagina<Dati>> => {
+    return async (indirizzo: string, { invia, metodo, origine = ORIGINE }: Come = {}): Promise<RispostaDellaPagina<Dati>> => {
       const percorso = new URL(indirizzo, ORIGINE).pathname;
       const [forma, pagina] = PAGINE.find(([f]) => f.test(percorso)) ?? [];
       if (!forma || !pagina) throw new Error(`manca la pagina ${indirizzo}`);
@@ -46,13 +50,15 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
         (valore as string | undefined) === undefined ? [] : [[nome, decodeURIComponent(valore)] as const],
       );
       try {
-        const tornato = await pagina.loader({
-          request: new Request(`${ORIGINE}${indirizzo}`, { headers: { cookie } }),
+        const fai = invia ? pagina.action : pagina.loader;
+        if (!fai) throw new Error(`${indirizzo} non riceve moduli`);
+        const tornato = await fai({
+          request: new Request(`${ORIGINE}${indirizzo}`, invia ? { method: "POST", headers: { cookie, origin: origine }, body: new URLSearchParams(invia) } : { method: metodo ?? "GET", headers: { cookie } }),
           params: Object.fromEntries(params),
           context: {},
         });
         const dati = (tornato as { type?: string }).type === "DataWithResponseInit" ? (tornato as { data: unknown }).data : tornato;
-        return { stato: 200, verso: null, dati: dati as Dati, testo: JSON.stringify(dati) };
+        return { stato: (tornato as { init?: ResponseInit | null }).init?.status ?? 200, verso: null, dati: dati as Dati, testo: JSON.stringify(dati) };
       } catch (lanciato) {
         if (!(lanciato instanceof Response)) throw lanciato;
         return { stato: lanciato.status, verso: lanciato.headers.get("location"), dati: {} as Dati, testo: await lanciato.text() };

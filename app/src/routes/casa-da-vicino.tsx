@@ -1,9 +1,12 @@
 import { isRouteErrorResponse, Link, useLoaderData } from "react-router";
+import { stessaOrigine } from "../accesso/sessione.server.ts";
+import { azioneDellaCasa, richiediFraPoco } from "../clienti/azioni-della-casa.server.ts";
 import { segnaLoStatoVisto } from "../clienti/casa.server.ts";
 import { casaDaAprire, casaInPagina } from "../clienti/casa.ts";
 import { LaCasa, TornaAlleCase } from "../clienti/casa.tsx";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
-import { clienteConLeCase, nonTrovata } from "../guardiano/guardiano.server.ts";
+import { cliente, clienteConLeCase, nonTrovata } from "../guardiano/guardiano.server.ts";
+import { inviaUnaVolta, rileggiDopoUnRifiuto } from "../lavoro/una-volta-sola.tsx";
 import type { Route } from "./+types/casa-da-vicino";
 
 // Una casa da «Le mie case» (sessione 4c). Una casa che non c'è, una che non è sua, una non ancora attiva e una dove
@@ -19,6 +22,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { chi, accesso, telaio, tessere, oggi, viste } = await clienteConLeCase(request);
   const casa = casaDaAprire(viste.case, params.casa, new URL(request.url).searchParams.get("come"));
   if (!casa) nonTrovata();
+  richiediFraPoco(request, [casa], oggi);
   await segnaLoStatoVisto(accesso.db, chi.personaId, viste, [casa], oggi);
   return {
     telaio,
@@ -28,6 +32,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     conLaTessera: tessere.length > 0,
   };
 }
+
+// «Ricevuto» e «Cambia» (sessione 6e).
+export async function action({ request }: Route.ActionArgs) {
+  if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
+  return azioneDellaCasa(request, await cliente(request));
+}
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaUnaVolta(serverAction);
+export const shouldRevalidate = rileggiDopoUnRifiuto;
 
 export default function CasaDaVicino() {
   const { telaio, casa, telefono, piuDiUna, conLaTessera } = useLoaderData<typeof loader>();
