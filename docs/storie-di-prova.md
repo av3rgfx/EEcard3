@@ -213,3 +213,36 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 5. Mercoledì 10 vede i soldi sul conto e preme «Ricevuto»: «Consegnata, confermata da te il 10 febbraio». Luca non può aprire la contabile, nemmeno con l'indirizzo del file.
 
 *Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket, più: Marta che ritira di persona lo stesso giorno del pagamento, che non riceve il secondo messaggio; i contanti da 5.000 € in su; la casa di una società (Via dei Glicini 8), dove ritira chi la rappresenta quel giorno o chi ha la sua delega; gli acconti; un incarico senza compenso trattenuto; una casa già attiva a cui manca la regola del compenso.
+
+## Pezzo 7: Il bonifico con la contabile
+**Da confermare** (25/12/2026): scritte dall'agente nel ticket [Revisione del bonifico con la contabile](../.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md) e usate così finché l'utente non le guarda (autorizzazione del 25/12/2026, [PIANO.md](PIANO.md), «Regole di ogni pezzo», punto 5). IBAN, banche e contabili sono inventati. Lo stato d'inizio lo crea la prova: cambiare l'incarico di una casa attiva arriva con il pezzo 17-bis.
+
+### Storia 1. Luca paga sul conto di Marta, e la foto sbagliata non parte
+*All'inizio* (lo crea la prova): Via dei Tigli 14, int. 3, Bologna, di Marta Ferri e Paolo Gentile; inquilini Luca Benassi e Anna Galli, 1.180 € più 95 € di oneri, «si paga entro il giorno 5». Nell'incarico, firmato da tutti e due, il canone si paga con bonifico sul conto di Marta, niente pagamenti parziali. Sara ha scritto l'IBAN di Marta con lei davanti. Marzo 2027 è da pagare; febbraio è pagato.
+1. Martedì 2 marzo 2027 Luca, dal telefono, legge «Marzo: paghi entro venerdì 5», 1.275,00 €, e «Dove pagare: con bonifico a Marta Ferri» con intestatario, IBAN e causale. Tocca «Copia» accanto all'IBAN.
+2. Mercoledì 3 fa il bonifico dalla sua banca e in Connetto preme «Carica la contabile». Sceglie per sbaglio la foto di una bolletta: legge «Hai scelto il file giusto? Non troviamo l'importo dell'affitto (1.275,00 €)…». Sceglie un altro file: della bolletta non resta niente, e a Marta non è arrivato niente.
+3. Fotografa il foglio della banca, storto sul tavolo. «Controlla il foglio» lo raddrizza e trova 1.275,00 €. Preme «Invia a Marta Ferri».
+4. A Marta parte il messaggio «contabile da confermare», senza cifre. Luca legge «contabile da confermare» e che non deve fare altro. Anna e Paolo leggono che Luca ha mandato la contabile, senza poterla aprire; Paolo non ha «Ricevuto». Il mese non è pagato.
+5. Luca si accorge che nella foto manca il fondo del foglio e preme «Sostituisci la contabile». A Marta non parte un secondo messaggio; lei apre solo la nuova. Quella di prima resta, e la aprono solo Luca e Sara.
+6. Venerdì 5 Marta vede i soldi sul conto e preme «Ricevuto». Passati gli 8 secondi, Luca legge «Marzo è pagato» e che Marta l'ha confermato il 5 marzo; il messaggio «canone pagato» parte a tutti e due.
+7. Non esiste una ricevuta di ƎE, il prossimo numero della serie è lo stesso di prima, e nella coda di Sara non c'è nessuna consegna da fare.
+
+### Storia 2. È arrivato di meno, e il resto si conferma una volta sola
+*All'inizio* (lo crea la prova): la casa della storia 1, con marzo pagato. Aprile 2027 è da pagare, 1.275,00 €. L'incarico non ammette i pagamenti parziali.
+1. Venerdì 2 aprile 2027 Luca manda solo il canone, 1.180,00 €, e carica il PDF della banca: nessun avviso, perché 1.180,00 € è la cifra del canone.
+2. Mercoledì 7 Marta guarda il conto e preme «È arrivato di meno». Scrive 1.180,00: legge «mancano ancora 95,00 €» prima di confermare.
+3. Luca riceve il messaggio e legge «Aprile: manca ancora una parte», 95,00 €, senza rimproveri, con di nuovo dove pagare. Sara trova i 95,00 € nella scheda della casa e in «Oggi». A Luca non parte nessun sollecito.
+4. Giovedì 8 Luca manda 95,00 € e carica la seconda contabile.
+5. Lunedì 12 Marta telefona a Sara: «Sono arrivati». Sara apre «Soldi arrivati a Marta Ferri» e sceglie «Al telefono». Nello stesso istante Marta preme «Ricevuto» dal telefono. Ne resta uno solo: chi arriva secondo legge chi ha già confermato, quando e quanto.
+6. Aprile è pagato, in due parti, con due contabili. In agenzia un acconto in contanti per questa casa resta rifiutato.
+
+### Storia 3. Davide paga sul conto di ƎE, e mancano 10 euro
+*All'inizio* (lo crea la prova): Via dei Glicini 8, Bologna, della Glicini Immobiliare S.r.l., rappresentata da Andrea Conti; inquilino Davide Russo, 800 €, «si paga entro il giorno 5». Nell'incarico il canone si paga con bonifico sul conto di ƎE, niente pagamenti parziali, e il compenso si trattiene (5%, regola inventata). Marzo 2027 è da pagare.
+1. Lunedì 1° marzo 2027 Davide legge «Dove pagare: con bonifico a ƎE», con intestatario, IBAN e causale, e «Se hai già fatto il bonifico non devi fare altro». Non c'è «Carica la contabile».
+2. Martedì 2 fa il bonifico, ma scrive 790,00 €. Giovedì 4 i soldi sono sul conto di ƎE.
+3. Venerdì 5 Sara guarda il conto della banca, apre i «Bonifici attesi» e trova Davide. In «Registra il bonifico» marzo è già spuntato; senza il giorno di arrivo il pulsante è spento, con il perché, e una data di domani è rifiutata. Scrive 790,00 € e 4 marzo.
+4. Legge che mancheranno 10,00 € e registra, anche se l'incarico non ammette i parziali: i soldi sono già arrivati. Preme due volte e cade la rete: quando torna, il bonifico registrato è uno solo, con una ricevuta sola. La ricevuta dice «bonifico arrivato il 4 marzo 2027», registrato il 5, e il residuo.
+5. Lunedì 8 Elena Riva rilegge il conto e vede gli stessi 790,00 €. Prova a registrarli: legge che Sara l'ha già fatto venerdì. Se fossero altri soldi dovrebbe dirlo lei, con una spunta. Lascia stare.
+6. Davide legge «Marzo: manca ancora una parte», 10,00 €. Andrea legge che 750,50 € lo aspettano in agenzia (790,00 € meno 39,50 €), con le regole del pezzo 6. Giulia Neri, che rappresentava la società prima, non vede niente.
+
+*Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket.
