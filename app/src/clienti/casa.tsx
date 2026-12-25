@@ -31,6 +31,8 @@ export function ConIlNumero({ testo, telefono }: { testo: string; telefono: stri
 const VOCE = /^(.*?)\s(\d.*)$/;
 
 export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; telefono: string | null; conLaTessera: boolean }) {
+  // Con due ricevute nella pagina, spesso con lo stesso numero, ognuna dice di che cosa è (revisione della 6d).
+  const conLaConsegna = casa.soldi.some((s) => s.ricevuta) || casa.inAnticipo.some((p) => p.consegna);
   return (
     <>
       <div className="flex flex-col rounded-riquadro bg-carta p-3 shadow-carta due-colonne:flex-row">
@@ -73,7 +75,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
                 })}
               </ul>
             ) : (
-              <p className={`text-base tabular-nums ${casa.totale ? "text-testo-secondario" : ""}`}>{casa.importi.join(" e ")}</p>
+              <p className={`text-base tabular-nums ${casa.totale ? "text-testo-secondario" : ""}`}>{unita(casa.importi.join(" e "))}</p>
             ))}
           {/* Subito sotto le cifre che ha cambiato (sessione 5a). */}
           {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
@@ -90,8 +92,8 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
               ))}
             </section>
           )}
-          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove} />
-          <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} />
+          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove} conLaConsegna={conLaConsegna} />
+          <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
           {casa.prossimo && (
             <dl className="flex flex-col gap-1 border-t border-linea pt-4">
               <dt className="text-secondario text-testo-secondario">Prossimo pagamento</dt>
@@ -181,7 +183,15 @@ const RicevutaDellaConsegna = ({ href, nome, className = "" }: NonNullable<Soldi
 
 // I pagamenti arrivati (sessione 5d), ognuno con la sua ricevuta. Un pagamento solo, quando non c'è altro da fare, ha il
 // pulsante; se no restano collegamenti, e l'arancione è di «Apri la tessera».
-function Pagamenti({ pagamenti, soloQui }: { pagamenti: (CasaInPagina["pagamenti"][number] & Pick<CasaInPagina["inAnticipo"][number], "consegna">)[]; soloQui: boolean }) {
+function Pagamenti({
+  pagamenti,
+  soloQui,
+  conLaConsegna,
+}: {
+  pagamenti: (CasaInPagina["pagamenti"][number] & Pick<CasaInPagina["inAnticipo"][number], "consegna">)[];
+  soloQui: boolean;
+  conLaConsegna: boolean;
+}) {
   const pulsante = soloQui && pagamenti.length === 1;
   return pagamenti.map(({ testo, ricevuta, consegna }, n) => (
     <div key={`${String(n)}-${ricevuta?.href ?? ""}`} className={`flex flex-col ${pulsante ? "gap-4" : "gap-2"}`}>
@@ -193,7 +203,8 @@ function Pagamenti({ pagamenti, soloQui }: { pagamenti: (CasaInPagina["pagamenti
       )}
       {ricevuta && (
         <Link to={ricevuta.href} className={pulsante ? `${pulsantePrincipale} text-center laterale:w-auto laterale:self-start laterale:px-8` : `${collegamento} ml-8`}>
-          Vedi la ricevuta{pulsante ? "" : ` ${ricevuta.nome}`}
+          Vedi la ricevuta{conLaConsegna ? " del canone" : ""}
+          {pulsante ? "" : ` ${ricevuta.nome}`}
         </Link>
       )}
       {consegna && <RicevutaDellaConsegna {...consegna} className="ml-8" />}

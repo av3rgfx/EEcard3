@@ -45,7 +45,8 @@ export type RicevuteInPagina = {
 export type RicevutaCheSiApre = RicevutaDelCanone | (ConsegnaDelCliente & { id: string });
 export const siApre = (r: RicevutaDelCliente): r is RicevutaCheSiApre => r.id !== null;
 const indirizzoDi = (r: RicevutaCheSiApre) => `/ricevute/${r.id}`;
-const titoloDi = (r: RicevutaCheSiApre) => `Ricevuta ${r.di === "consegna" ? "della consegna " : ""}${numeroDellaRicevuta(r)}`;
+// Il titolo del foglio. «delCanone»: accanto a una ricevuta della consegna, che spesso ha lo stesso numero.
+const titoloDi = (r: RicevutaCheSiApre, delCanone = false) => `Ricevuta ${r.di === "consegna" ? "della consegna " : delCanone ? "del canone " : ""}${numeroDellaRicevuta(r)}`;
 const elenco = new Intl.ListFormat("it-IT");
 
 export function ricevutaInPagina(r: RicevutaCheSiApre): RicevutaInPagina {
@@ -103,6 +104,7 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
   const { casaId, mesi, scelto, anno } = aperto;
   const delMese = (mese: string) => ricevute.flatMap((r) => (r.di === "canone" ? r.mesi.filter((m) => m.mese === mese) : []));
   const [prima, ...altre] = ricevute.filter(siApre).filter((r) => r.mesi.some((m) => m.mese === scelto));
+  const conLaConsegna = [prima, ...altre].some((r) => r?.di === "consegna");
   const fatti = delMese(scelto)[0];
   const manca = fatti?.conto?.manca ?? 0;
   // Quanto è già stato consegnato, dalla prima volta; non se è tutto nella ricevuta aperta qui sopra.
@@ -135,7 +137,7 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
         }
       : null,
     ricevuta: prima ? ricevutaInPagina(prima) : null,
-    altre: altre.map((r) => ({ href: indirizzoDi(r), titolo: titoloDi(r), testo: `${euro(r.importo)} ${r.di === "consegna" ? "consegnati" : "ricevuti"} ${ilGiorno(r.giorno)}` })),
+    altre: altre.map((r) => ({ href: indirizzoDi(r), titolo: titoloDi(r, conLaConsegna), testo: `${euro(r.importo)} ${r.di === "consegna" ? "consegnati" : "ricevuti"} ${ilGiorno(r.giorno)}` })),
     altreDiCarta: tutte.voci.some((v) => v.carta),
   };
 }

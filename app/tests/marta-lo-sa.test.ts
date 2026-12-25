@@ -137,7 +137,7 @@ describe("gennaio consegnato a Marta, in Via dei Tigli 14 (storia 1)", () => {
       expect(dati).toMatchObject({
         mesi: [{ nome: "Gennaio", scelto: true, stato: "pagato" }],
         mese: { titolo: "Gennaio in breve", fatti: [{ nome: "Da pagare entro", valore: "5 gennaio 2027" }, { nome: "Canone e spese", valore: "1.275,00 €" }] },
-        altre: [{ titolo: "Ricevuta n.\u00a01/2027", testo: "1.275,00 € ricevuti il 12 gennaio 2027" }],
+        altre: [{ titolo: "Ricevuta del canone n.\u00a01/2027", testo: "1.275,00 € ricevuti il 12 gennaio 2027" }],
       });
       expect(dati.ricevuta).toEqual({
         id: ricevuta,
@@ -290,7 +290,7 @@ describe("un acconto", () => {
     expect([dati.ricevuta?.titolo, ...dati.altre.map((r) => `${r.titolo}: ${r.testo}`)]).toEqual([
       "Ricevuta n.\u00a04/2027",
       "Ricevuta della consegna n.\u00a03/2027: 475,00 € consegnati l'8 febbraio 2027",
-      "Ricevuta n.\u00a03/2027: 500,00 € ricevuti l'8 febbraio 2027",
+      "Ricevuta del canone n.\u00a03/2027: 500,00 € ricevuti l'8 febbraio 2027",
     ]);
     expect(dati.mese?.fatti.slice(-2)).toEqual([{ nome: "Arrivati a ƎE", valore: "910,00 €" }, { nome: "Consegnati in agenzia", valore: "475,00 € l'8 febbraio 2027" }]);
     // In «Le mie case» il mese è pagato, ma non tutto consegnato.
@@ -475,7 +475,7 @@ describe("una consegna a cavallo di due anni", () => {
       expect(dati.anni).toEqual([{ anno: "2028", scelto: quale === "2028" }, { anno: "2027", scelto: quale === "2027" }]);
       expect(dati.mesi.map((m) => m.nome)).toEqual([mese]);
       expect(dati.ricevuta).toMatchObject({ id: ricevuta, titolo: "Ricevuta della consegna n.\u00a01/2028", righe: [{ nome: "Dicembre 2027" }, { nome: "Gennaio 2028" }] });
-      expect(dati.altre).toMatchObject([{ titolo: "Ricevuta n.\u00a01/2028" }]);
+      expect(dati.altre).toMatchObject([{ titolo: "Ricevuta del canone n.\u00a01/2028" }]);
     }
   });
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { caricaViaDeiTigli, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
@@ -10,14 +10,14 @@ import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { TYPST } from "../src/typst.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, COMPUTER, database, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, database, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 import { ELENA, preparaElena } from "./incassi.ts";
 import { CASA, CHIARA, LOCAZIONE, preparaIlPratello } from "./pratello.ts";
 
 // Una consegna sola (pezzo 6, sessione 6b): le storie 1 e 2 del pezzo 6 in docs/storie-di-prova.md, fino a «Consegna
-// registrata» con la sua ricevuta (sessione 6c). Le pagine di Marta arrivano con la 6d. Ogni storia ha un database suo, che
-// alla fine sparisce. Febbraio 2027 è qui il mese prossimo (e2e/giorni.ts).
+// registrata» con la sua ricevuta (sessione 6c), e ciò che ne legge Marta (6d). Ogni storia ha un database suo, che alla
+// fine sparisce. Febbraio 2027 è qui il mese prossimo (e2e/giorni.ts).
 const MESE = ilMese(PRIMO).toLowerCase();
 const ANNO = PRIMO.slice(0, 4);
 const delMese = (n: number) => piuGiorni(PRIMO, n - 1);
@@ -69,6 +69,14 @@ async function paga(prova: Prova, di: { personaId: string; casaId: string }, cen
   if (!sara) throw new Error("manca Sara");
   const campi = { mesi: [`${PRIMO}/${String(centesimi)}`], importo: (centesimi / 100).toFixed(2).replace(".", ",") };
   expect(await registraLIncasso(prova.db, sara, { ...di, modulo: randomUUID() }, campi, new Date(quando))).toEqual({ esito: "registrato" });
+}
+// Un cliente sul suo telefono, che il benvenuto l'ha già visto.
+async function entra(browser: Browser, prova: Prova, app: string, email: string) {
+  await prova.pool.query("update account set benvenuto_visto_il = now()");
+  const pagina = await (await browser.newContext({ baseURL: app, viewport: TELEFONO })).newPage();
+  await clienteEntra(pagina, email);
+  await expect(pagina).toHaveURL(/\/casa$/);
+  return pagina;
 }
 const consegne = (prova: Prova) =>
   prova.pool
@@ -287,6 +295,30 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     // Una consegna, una ricevuta, un numero: due invii e due computer non ne hanno fatti altri.
     expect((await acceso.prova.pool.query("select numero from ricevuta where consegna_id is not null")).rows).toEqual([{ numero: 1 }]);
   });
+
+  test("6. Marta riceve il messaggio, e in Connetto legge che ha ritirato Davide, per sua delega, e perché il compenso è di 45,00 €", async ({ browser }) => {
+    const marta = await entra(browser, acceso.prova, APP, "marta.ferri@esempio.it");
+    // Il messaggio non fa cifre né il nome di chi ha ritirato.
+    const messaggio = await ultimoMessaggio(marta, "marta.ferri@esempio.it", "canone-consegnato");
+    expect(messaggio).toContain(`Il canone di ${MESE} di Via del Pratello 12, int. 2, è consegnato`);
+    expect(messaggio).toContain("l'ha ritirato in agenzia chi ha la tua delega.");
+    expect(messaggio).not.toMatch(/€|895|Davide|Serra/);
+
+    await marta.goto(`/casa/${CASA}`);
+    const main = marta.getByRole("main");
+    await expect(main).toContainText(`Consegnato in agenzia il 5 ${MESE}: 895,00 €.`);
+    await expect(main).toContainText(`940,00 € meno il compenso di ƎE, 45,00 €. Il calcolo dava 47,00 €. Perché: sconto di ${MESE}.`);
+    await expect(main).toContainText(`Ha ritirato Davide Serra, per tua delega del 4 ${MESE}.`);
+    await expect(main).not.toContainText("ti aspettano");
+    await guarda(marta, "p6-s2-6-marta");
+    await marta.setViewportSize(TELEFONO);
+    await marta.getByRole("link", { name: /^Vedi la ricevuta della consegna/ }).click();
+    await expect(marta.getByRole("heading", { level: 1, name: new RegExp(`^Ricevuta della consegna n\\.\\s1/${ANNO}$`) })).toBeVisible();
+    await expect(main).toContainText(`Consegnati a Davide Serra, per delega di Marta Ferri del 4 ${MESE} ${ANNO}, in contanti, in agenzia`);
+    await expect(main).toContainText(`Fattura del compenso di ƎE: n. 31/${ANNO}.`);
+    await guarda(marta, "p6-s2-6-ricevuta");
+    await marta.context().close();
+  });
 });
 
 test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili", () => {
@@ -394,6 +426,69 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
       ]);
     }
     expect(await consegne(acceso.prova)).toEqual([{ importo: 121_125, fattura: `8/${ANNO}`, delegato: null }]);
+  });
+
+  test("5. Marta legge che gennaio è consegnato e apre la ricevuta; Paolo vede lo stesso; Luca e Anna non ne vedono niente", async ({ browser }) => {
+    const MARTA = "marta.ferri@esempio.it";
+    const marta = await entra(browser, acceso.prova, APP, MARTA);
+    // Ha pagato martedì 12 e ritira giovedì 14: il messaggio parte, solo a lei e senza cifre.
+    expect(await ultimoMessaggio(marta, MARTA, "canone-consegnato")).toContain(`Il canone di ${MESE} di Via dei Tigli 14, int. 3, è consegnato: l'hai ritirato in agenzia.`);
+    await expect(marta.locator('li[data-tipo="canone-consegnato"]')).toHaveCount(1);
+    await expect(marta.locator('li[data-tipo="canone-consegnato"]')).not.toContainText("€");
+
+    const file = async (pagina: Page) => (await pagina.getByRole("link", { name: "Scarica" }).getAttribute("href")) ?? "";
+    const legge = async (pagina: Page, chi: string) => {
+      await pagina.goto(`/casa/${ID_TIGLI}`);
+      const main = pagina.getByRole("main");
+      await expect(main).toContainText(`Consegnato in agenzia il 14 ${MESE}: 1.211,25 €.`);
+      await expect(main).toContainText("1.275,00 € meno il compenso di ƎE, 63,75 €.");
+      await expect(main).toContainText(chi);
+      await expect(main).not.toContainText(/aspettano|da consegnare/i);
+      // Due ricevute con lo stesso numero: ognuna dice di che cosa è.
+      await expect(pagina.getByRole("link", { name: "Vedi la ricevuta del canone", exact: true })).toBeVisible();
+      await pagina.getByRole("link", { name: /^Vedi la ricevuta della consegna/ }).click();
+      await expect(pagina.getByRole("heading", { level: 1, name: new RegExp(`^Ricevuta della consegna n\\.\\s1/${ANNO}$`) })).toBeVisible();
+      await expect(main).toContainText("Consegnati a Marta Ferri in contanti, in agenzia, ");
+      const pdf = await pagina.request.get(await file(pagina));
+      expect([pdf.status(), pdf.headers()["content-type"], pdf.headers()["cache-control"]]).toEqual([200, "application/pdf", "no-store"]);
+      return pagina.url();
+    };
+    await marta.goto("/casa");
+    await expect(marta.getByRole("main")).toContainText(`Pagato il 12 ${MESE}, consegnato il 14 ${MESE}`);
+    await guarda(marta, "p6-s1-5-le-mie-case");
+    const ricevuta = await legge(marta, "L'hai ritirato tu.");
+    const pdf = await file(marta);
+    await guarda(marta, "p6-s1-5-ricevuta");
+    await marta.goto(`/casa/${ID_TIGLI}`);
+    await guarda(marta, "p6-s1-5-marta");
+    await ancheA(marta, "p6-s1-5-marta");
+    // «Ricevute»: la più recente è quella della consegna, quella del canone è fra le altre del mese.
+    await marta.goto(`/ricevute?casa=${ID_TIGLI}`);
+    await expect(marta.getByRole("heading", { level: 2, name: /^Ricevuta della consegna/ })).toBeVisible();
+    await expect(marta.getByRole("region", { name: "Altre ricevute di questo mese" }).getByRole("link")).toHaveCount(1);
+    await guarda(marta, "p6-s1-5-ricevute");
+    await ancheA(marta, "p6-s1-5-ricevute");
+
+    const paolo = await entra(browser, acceso.prova, APP, "paolo.gentile@esempio.it");
+    expect(await legge(paolo, "Ha ritirato Marta Ferri.")).toBe(ricevuta);
+    await paolo.context().close();
+
+    // «ƎE consegna il canone a Marta Ferri» lo leggono da sempre, in «Chi fa cosa»; che sia consegnato no.
+    const DELLA_CONSEGNA = /consegnat|ritirat|ricevuta della consegna|compenso|1\.211,25/i;
+    for (const email of ["luca.benassi@esempio.it", "anna.galli@esempio.it"]) {
+      const chi = await entra(browser, acceso.prova, APP, email);
+      const main = chi.getByRole("main");
+      await expect(main).toContainText(`${ilMese(PRIMO)} è pagato`);
+      expect(await chi.content()).not.toMatch(DELLA_CONSEGNA);
+      await chi.goto("/ricevute");
+      await expect(chi.getByRole("heading", { level: 2, name: /^Ricevuta n\./ })).toBeVisible();
+      expect(await chi.content()).not.toMatch(DELLA_CONSEGNA);
+      // Con l'indirizzo scritto a mano: come una ricevuta che non esiste.
+      expect((await chi.goto(ricevuta))?.status()).toBe(404);
+      expect((await chi.request.get(pdf)).status()).toBe(404);
+      await chi.context().close();
+    }
+    await marta.context().close();
   });
 
   test("senza la regola del compenso: il pulsante spento, il perché e la strada per aggiungerla (scelta K)", async ({ page, context }) => {
