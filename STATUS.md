@@ -1,5 +1,54 @@
 # Stato del progetto
 
+## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6e)
+Fatta la **sessione 6e «Il bonifico e il «Ricevuto»»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6e». **A che pezzo siamo:** pezzo 6, quinta sessione di sei. La prossima è la **6f, fine del pezzo e resoconto** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 6d ([#164](https://github.com/av3rgfx/EEcard3/pull/164)) è nel ramo principale dal 25/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
+
+*Costruito:*
+- **«Cambia»:** Marta sceglie dalla sua casa se ritirare in agenzia o ricevere un bonifico. Sara lo può cambiare da «Al banco» e dalla scheda della casa, dove dice come l'ha saputo. Ogni cambio resta con data, autore e com'era prima, e vale per i soldi non ancora consegnati.
+- **La consegna con bonifico:** il mezzo è già quello preferito, e Sara può cambiarlo per quella volta. Senza contabile il pulsante è spento, con il perché. Da 5.000 € in su resta solo il bonifico, e adesso lo dicono allo stesso modo la pagina di Marta, il messaggio, la coda e «Al banco».
+- **La contabile,** il primo file che entra in Connetto: solo un PDF vero, fino a 20 MB e 20 pagine, riconosciuto aprendolo e non dal nome. Una foto, un file rinominato, rotto o con la password si rifiutano, e la pagina dice che cosa serve. Si apre solo dal guardiano, non resta nella memoria del browser e non può funzionare come una pagina.
+- **«Inviata» e «Ricevuto»:** Marta legge «Inviata», apre la contabile e preme «Ricevuto», con «Annulla» per 8 secondi. Due tocchi, due dispositivi o la rete che cade danno una conferma sola. Gli altri proprietari leggono a chi tocca; per una società preme chi la rappresenta quel giorno. Alla conferma la ricevuta ha una copia nuova, e quelle di prima restano.
+- **Il messaggio** «canone consegnato» con il bonifico parte sempre, anche lo stesso giorno, e mai due volte. Solo nella posta finta delle prove.
+- **Il guardiano e la prova delle persone:** chi abita la casa, chi è di un'altra casa e chi possiede, fuori dal suo periodo, non vedono la consegna, non aprono la contabile e non premono «Ricevuto», nemmeno con l'indirizzo scritto a mano.
+
+*Revisione delle schermate* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compiti assunti: Marta riceve il messaggio, vuole sapere se i soldi sono partiti, vederne la prova e confermare quando arrivano; Sara ha fatto il bonifico in banca, carica la contabile e registra. Nessun problema bloccante o alto.
+- *Medio, corretto:* «Come preferisci ricevere i soldi» stava accanto al pulsante principale e gli rubava l'occhio. Ora è in fondo alla carta.
+- *Medio, corretto:* «Inviata» aveva la stessa icona di «Invia», che manda una ricevuta a qualcuno. Ora ha il trattino degli stati in attesa.
+- *Basso, corretto:* il foglio della preferenza si apriva senza il fuoco sulla scelta di adesso; «5.000,00 €» andava a capo.
+- *Lasciato:* il perché sotto «Registra la consegna» dice una cosa che manca per volta, come nel resto dell'app; il testo del pulsante che sceglie il file è nella lingua del browser, e non si può cambiare senza rifarlo a mano.
+- *Non provato con persone.*
+
+*Verifiche, solo dati inventati, sulla versione finale:* tipi e scrittura senza errori; **1733 prove su 1733** (62 file); 39 PDF come attesi (veraPDF 1.30.4); costruzione riuscita; velocità 48 su 48; **149 prove nel browser su 149** sui controlli di GitHub (qui passate a gruppi). Le prove delle regole nuove sono state viste rosse prima del codice.
+- **Revisione OCR in delega,** con due lettori indipendenti: 58 file su 58 letti, nessuno saltato (100%). *Uno alto:* dopo un caricamento fallito, riscegliere la stessa contabile non faceva niente. *Tre medi:* la seconda risposta persa di fila non si controllava; il fuoco si perdeva quando il «Ricevuto» era rifiutato; un errore nel foglio della preferenza non si annunciava. *Quattordici bassi:* tredici corretti, uno lasciato di proposito (ARCHITECTURE.md, «Limiti noti»: la previsione di un mese non pagato). Le correzioni sono state rilette: un medio nuovo (su Safari il fuoco poteva non arrivare su «Annulla») e tre bassi, corretti con una prova dove si può; nessun critico o alto rimasto.
+- **`sentry-security-review`:** nessuna vulnerabilità. Era il primo file che entra da fuori: provati file finti, rotti, protetti e fatti apposta per riempire la memoria, e l'accesso con l'indirizzo scritto a mano.
+- **Memoria,** con tetto a 256 MB: 96 a riposo, 197 con cinque contabili da 20 MB caricate insieme, 226 con dieci aperte insieme. Nessun arresto, ma il margine è di 30 MB.
+- **Velocità:** nessun limite alzato e nessuna lettura in più nella coda. **La coda sui controlli di GitHub: 20,5 e 16,0 ms su 30** (nella 6d 15,4–22,1). **Nella sessione cloud** 22,5–28,3 ms, con un giro a 31,5 nel confronto; il codice di prima, sugli stessi dati, fa uguale. «Ricevute» 22,7 e 17,7 ms su 42, la pagina di una persona 23,4 e 14,9 su 33.
+- **Un giro rosso su GitHub,** il primo della proposta, e lo stesso qui: due prove cercavano «compenso» in tutta la pagina di chi non deve leggerlo, e lo trovavano nel nome di un file del programma, creato dall'ultima costruzione. Nessun dato era uscito. Corrette le prove (ARCHITECTURE.md, «Cambi nei controlli»); il giro dopo è verde.
+
+*Limiti fino alle prossime sessioni:*
+- **un «Ricevuto» premuto da un cliente non compare nella coda:** Sara lo legge nella pagina della consegna;
+- il messaggio guarda una casa per volta: chi ha più case che insieme arrivano a 5.000 € legge «puoi ritirarlo», e al banco una parte va con bonifico. Già scritto nella 6d: rimediare vuol dire leggere le altre case a ogni incasso;
+- senza la regola del compenso la pagina dice «Passa quando vuoi» anche se ƎE non può ancora consegnare (scelta K del ticket: in agenzia si firma l'incarico aggiornato). Anche questo viene dalla 6d;
+- chi ha ricevuto un bonifico e poi non possiede più la casa non può più premere «Ricevuto»: la consegna resta «Inviata», e non blocca niente (pezzi 8 e 10);
+- la stessa contabile si può caricare per due consegne: Connetto non ne legge la cifra (pezzo 7). Foto, scanner e file di più pagine arrivano lì;
+- una consegna registrata per errore non si annulla da qui (pezzo 8); la consegna in ritardo è il pezzo 10;
+- **i messaggi** non sono salvati nella scheda della persona né rimandati se non partono: si fa con i servizi veri di email e SMS;
+- la contabile aperta in Safari e Firefox non è provata: qui c'è solo Chromium;
+- se, mentre il «Ricevuto» parte, Marta è già andata altrove nella pagina, il fuoco resta dov'è, e non è provato che ogni lettore di schermo le legga «Consegna confermata». Da provare con un lettore vero;
+- il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
+
+*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute. *Dalla 6e:* dove tiene il conto corrente dei proprietari, che Connetto non ha, e se la banca dà la contabile in PDF.
+
+*Proposta:* [#165](https://github.com/av3rgfx/EEcard3/pull/165), senza unione automatica, perché tocca il guardiano. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Schermate prima e dopo in [docs/schermate/6e/](docs/schermate/6e/).
+
+*Da confermare* (scelte dell'agente, con motivo e alternative):
+- in ARCHITECTURE.md, «Esiti della sessione 6e»: **chi apre la contabile,** che porta il conto corrente di chi riceve (solo chi possiede oggi e possedeva il giorno del bonifico); «Annulla» che ferma il «Ricevuto» prima che parta, e quindi la pagina da tenere aperta 8 secondi; al banco la fonte del «Cambia» sempre «di persona»; il «Ricevuto» che non compare nella coda;
+- in DESIGN.md, «Testi e forme dell'agente nella sessione 6e»: le parole nuove, fra cui «Parte tra pochi secondi. Resta su questa pagina.» e i rifiuti della contabile.
+
+*Prossimo passo:* la **sessione 6f**, controlli di fine pezzo e resoconto (messaggio in START_HERE.md).
+
 ## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6d)
 Fatta la **sessione 6d «Marta lo sa»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6d». **A che pezzo siamo:** pezzo 6, quarta sessione di sei. La prossima è la **6e «Il bonifico e il «Ricevuto»»** (messaggio in START_HERE.md).
 
