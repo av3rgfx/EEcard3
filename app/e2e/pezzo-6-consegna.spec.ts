@@ -286,7 +286,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await page.goBack();
     await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeVisible();
     await page.goto(`/lavoro/case/${CASA}/consegna`);
-    await expect(page.getByRole("main")).toContainText(`Niente da consegnareQuando in agenzia si incassa un canone di questa casa, qui c'è quanto consegnare.L'ultima: 895,00 € a Davide Serra`);
+    await expect(page.getByRole("main")).toContainText(`Niente da consegnareQuando ƎE incassa un canone di questa casa, in agenzia o con un bonifico, qui c'è quanto consegnare.L'ultima: 895,00 € a Davide Serra`);
     await guarda(page, "p6-s2-5-niente");
     await page.setViewportSize(COMPUTER);
     await page.goto("/lavoro/coda");
@@ -371,7 +371,7 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await registra(page).click();
     const avviso = page.getByRole("alert");
     await expect(avviso).toHaveText(
-      "La consegna non è registrata: la ricevuta non si è preparata. Riprova; se non riesce ancora, i soldi restano in agenzia finché non si registra.",
+      "La consegna non è registrata: la ricevuta non si è preparata. Riprova; se non riesce ancora, i soldi restano a ƎE finché non si registra.",
     );
     await expect(avviso).toBeFocused();
     await expect(fattura(page)).toHaveValue(`8/${ANNO}`);
