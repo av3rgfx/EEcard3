@@ -235,8 +235,9 @@ export type EsitoIncasso =
   | { esito: "gia-pagato"; mesi: GiaPagato[] }
   // Lo stesso foglio di carta è già registrato, per questi o per altri mesi.
   | { esito: "carta-gia-registrata"; gia: CartaGiaRegistrata }
-  // Quanto manca non è più quello che la pagina diceva: una correzione, un acconto. Si rilegge, e non si registra.
-  | { esito: "cambiato" }
+  // Quanto manca non è più quello che la pagina diceva: si rilegge, e non si registra. «mesi»: di quelli cambiati, gli ultimi soldi
+  // scritti, se ce ne sono (sessione 7b); può essere anche solo il canone corretto.
+  | { esito: "cambiato"; mesi: GiaPagato[] }
   | { esito: "impedito"; impedimento: Impedimento }
   | { esito: "non-si-incassa" }
   // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
@@ -394,9 +395,9 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
       const { mesi, spariti, cambiati } = mesiScelti(ora, campi.mesi);
       if (spariti.length > 0) {
         const giaPagati = await chiLiHaPagati(tx, ora.locazioneId, spariti);
-        return giaPagati.length > 0 ? { esito: "gia-pagato", mesi: giaPagati } : { esito: "cambiato" };
+        return { esito: giaPagati.length > 0 ? "gia-pagato" : "cambiato", mesi: giaPagati };
       }
-      if (cambiati.length > 0) return { esito: "cambiato" };
+      if (cambiati.length > 0) return { esito: "cambiato", mesi: await chiLiHaPagati(tx, ora.locazioneId, cambiati) };
       const importo = importoScritto(campi.importo);
       const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno), ...(giorno !== oggi && { foglioDel: giorno }) });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
@@ -444,20 +445,21 @@ async function stessoFoglio(db: Esecutore, operatore: Operatore, { giorno, carta
   return gia ? { ...gia, il: new Date(gia.il).toISOString() } : null;
 }
 
-// Le parti per mese di un incasso, o dei soldi arrivati a chi possiede, che dicono anche la cifra vista (sessione 7a). Si apre fino
-// all'ultimo mese che riceve qualcosa: uno spuntato a cui un acconto non arriva resta da aprire. Dal mese più vecchio, che è
-// l'ordine in cui il database li blocca.
+// Le parti per mese di un incasso, o dei soldi arrivati a chi possiede, ognuna con quanto mancava prima (sessioni 7a e 7b): il
+// database lo controlla. Si aprono i mesi che ricevono qualcosa e non sono ancora aperti, anche uno più vecchio degli altri: uno
+// spuntato a cui un acconto non arriva resta da aprire. Dal mese più vecchio, che è l'ordine in cui il database li blocca.
 export async function scriviLeParti(
   tx: Esecutore,
   di: { incassoId: string } | { arrivoId: string },
   { casaId, locazioneId, mesi, parti, oggi }: { casaId: string; locazioneId: string; mesi: readonly MeseDaIncassare[]; parti: readonly Parte[]; oggi: string },
 ) {
-  const ultimo = mesi.find((m) => m.mese === parti.at(-1)?.mese);
-  if (ultimo && !ultimo.aperto) {
-    await tx.execute(apriIMesi(oggi, { fino: ultimo.mese, soloDi: sql`${locazioneId}::uuid` }, sql`array[${casaId}::uuid]`));
+  const ricevono = parti.flatMap((p) => mesi.filter((m) => m.mese === p.mese).map((m) => ({ ...m, ...p, mancava: manca(m) })));
+  const daAprire = ricevono.findLast((m) => !m.aperto);
+  if (daAprire) {
+    await tx.execute(apriIMesi(oggi, { fino: daAprire.mese, soloDi: sql`${locazioneId}::uuid` }, sql`array[${casaId}::uuid]`));
   }
   const arrivo = "arrivoId" in di;
-  const righe = parti.map((p) => ({ ...p, mancava: arrivo ? mesi.filter((m) => m.mese === p.mese).map(manca)[0] : null }));
+  const righe = ricevono.map(({ mese, importo, mancava }) => ({ mese, importo, mancava }));
   await tx.execute(sql`
     insert into parte_dell_incasso (${arrivo ? sql`arrivo_id` : sql`incasso_id`}, canone_del_mese_id, importo, mancava)
     select ${arrivo ? di.arrivoId : di.incassoId}, k.id, p.importo, p.mancava

@@ -193,13 +193,13 @@ export type IncassoGiaScritto = { mese: string; il: string; importo: number; aCh
 // Se i soldi sono arrivati a chi possiede (sessione 7a) non c'è ricevuta: si dice chi li ha avuti e, se l'ha scritto ƎE, chi.
 export type ArrivoGiaScritto = { mese: string; il: string; importo: number; aChi: string; chi: string | null };
 export type GiaPagato = IncassoGiaScritto | ArrivoGiaScritto;
-export const giaPagato = (g: Omit<IncassoGiaScritto, "modulo" | "personaId" | "importo"> | ArrivoGiaScritto, oggi: string) => {
-  const quando = quandoRegistrato(g.il, oggi);
-  const come = g.aChi === undefined
-    ? `l'ha registrato ${g.chi} ${quando}, ricevuta ${numeroDellaRicevuta(g)}`
-    : `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quando}`;
-  return `${maiuscola(meseDi(g.mese))}${g.mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${g.mese.slice(0, 4)}`} è già pagato: ${come}.`;
-};
+const conLAnno = (mese: string, oggi: string) => `${maiuscola(meseDi(mese))}${mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${mese.slice(0, 4)}`}`;
+const haConfermato = (g: ArrivoGiaScritto, oggi: string) => `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quandoRegistrato(g.il, oggi)}`;
+export const giaPagato = (g: Omit<IncassoGiaScritto, "modulo" | "personaId" | "importo"> | ArrivoGiaScritto, oggi: string) =>
+  `${conLAnno(g.mese, oggi)} è già pagato: ${g.aChi === undefined ? `l'ha registrato ${g.chi} ${quandoRegistrato(g.il, oggi)}, ricevuta ${numeroDellaRicevuta(g)}` : haConfermato(g, oggi)}.`;
+// Lo stesso quando il mese non è ancora tutto pagato (sessione 7b): chi, quando e quanto, accanto a «quanto manca è cambiato».
+export const giaScritto = (g: Omit<IncassoGiaScritto, "modulo" | "personaId"> | ArrivoGiaScritto, oggi: string) =>
+  `${conLAnno(g.mese, oggi)}: ${g.aChi === undefined ? `${g.chi} ha registrato ${euro(g.importo)} ${quandoRegistrato(g.il, oggi)}, ricevuta ${numeroDellaRicevuta(g)}` : haConfermato(g, oggi)}.`;
 
 // Lo stesso foglio di carta segnato di nuovo: chi, quando, per chi e per quali mesi. «personaId» è null per una società.
 export type CartaGiaRegistrata = { chi: string; il: string; paga: string; mesi: string[]; modulo: string; personaId: string | null; casaId: string } & NumeroDellaRicevuta;

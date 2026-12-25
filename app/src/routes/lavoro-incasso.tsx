@@ -15,6 +15,7 @@ import {
   cosaImpedisce,
   entroQuando,
   giaPagato,
+  giaScritto,
   inAnticipo,
   inParole,
   leggiIlFoglio,
@@ -113,6 +114,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       return data({ esito: "senza-ricevuta" as const, campi, nonSiStampa: esito.nonSiStampa }, { status: 503 });
     case "impedito":
       return data({ esito: "impedito" as const, campi }, { status: 400 });
+    case "cambiato":
+      return data({ esito: "cambiato" as const, carta: campi.carta, scritti: esito.mesi.map((m) => giaScritto(m, oggiARoma())) }, { status: 409 });
     default:
       return data({ esito: esito.esito, carta: campi.carta }, { status: 409 });
   }
@@ -181,7 +184,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
             </div>
           )}
           {risposta?.esito === "cambiato" && (
-            <Riquadro id="cambiato" testo="Intanto quanto manca è cambiato, e l'incasso non è registrato. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
+            <Riquadro id="cambiato" testo={`Intanto quanto manca è cambiato, e l'incasso non è registrato. ${[...risposta.scritti, "Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare."].join(" ")}`} />
           )}
           {risposta?.esito === "senza-ricevuta" && (
             <Riquadro

@@ -6,7 +6,7 @@ import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, type Database } from "../src/db.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { correggiIlCanone } from "../src/lavoro/correzione.server";
-import { paginaDellIncasso, registraLIncasso, type EsitoIncasso } from "../src/lavoro/incasso.server";
+import { paginaDellIncasso, registraLIncasso, scriviLeParti, type EsitoIncasso } from "../src/lavoro/incasso.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
 import { casaN, creaCasa as creaCasaIn, locazioneN, personaN, societaN, type Casa } from "./incassi";
@@ -223,7 +223,7 @@ describe("l'incasso (storia 1, passi 2 e 3)", () => {
     expect(await notte(MARZO)).toMatchObject({ quante: 0 });
     expect(await righe("select id, mese::text, scadenza::text from canone_del_mese where locazione_id = $1 order by mese", [locazioneN(1)])).toEqual(primaDellaNotte);
     // Oltre il mese che viene non si paga: aprile non è fra i mesi della pagina, e il server non lo apre.
-    expect(await registra({ mesi: [["2027-04-01", 91000]] })).toEqual({ esito: "cambiato" });
+    expect(await registra({ mesi: [["2027-04-01", 91000]] })).toEqual({ esito: "cambiato", mesi: [] });
     expect(Object.keys(await conti())).toEqual(["2027-02", "2027-03"]);
   });
 
@@ -235,6 +235,58 @@ describe("l'incasso (storia 1, passi 2 e 3)", () => {
     // Quando la somma ci arriva, si apre.
     expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000], [MARZO, 91000]], importo: "410,01" })).toEqual({ esito: "registrato" });
     expect(await conti(2)).toEqual({ "2027-02": "91000/91000", "2027-03": "1/91000" });
+  });
+
+  // Con la scadenza corretta dal 5 al 28, gennaio torna dovuto a una casa attivata il 25: si apre quando qualcuno lo paga, anche
+  // insieme a febbraio, che è già aperto (sessione 7b: prima usciva un errore e non si registrava niente).
+  test.each<[string, [string, number][], string, Record<string, string>]>([
+    ["insieme a uno già aperto", [["2027-01-01", 91000], [FEBBRAIO, 91000]], "1820", { "2027-01": "91000/91000", "2027-02": "91000/91000" }],
+    ["da solo", [["2027-01-01", 91000]], "910", { "2027-01": "91000/91000", "2027-02": "0/91000" }],
+    ["fra gennaio e marzo, tutti e due da aprire", [["2027-01-01", 91000], [FEBBRAIO, 91000], [MARZO, 91000]], "2730", { "2027-01": "91000/91000", "2027-02": "91000/91000", "2027-03": "91000/91000" }],
+  ])("un mese vecchio non ancora aperto, %s", async (_come, mesi, importo, dopo) => {
+    await creaCasa(2, { dal: "2026-12-01", attivaDal: "2027-01-25" });
+    await notte(FEBBRAIO);
+    expect(await conti(2)).toEqual({ "2027-02": "0/91000" });
+    expect(await correggiIlCanone(prova.db, sara, casaN(2), { canone: "850", oneri: "60", giornoDiScadenza: "28", motivo: "il contratto dice 28", versione: "1" }, OGGI)).toEqual({ esito: "corretta" });
+    expect((await daPagare(2))?.mesi.map((m) => [m.mese, m.aperto])).toEqual([["2027-01-01", false], [FEBBRAIO, true], [MARZO, false]]);
+    expect(await registra({ casa: 2, mesi, importo })).toEqual({ esito: "registrato" });
+    expect(await conti(2)).toEqual(dopo);
+  });
+
+  // Chi scrive due mesi li blocca dal più vecchio, in qualunque ordine glieli diano: al contrario di un altro, i due si
+  // fermerebbero a vicenda.
+  test("le parti si scrivono dal mese più vecchio, anche se arrivano al contrario", async () => {
+    await creaCasa(2);
+    // Nel database marzo viene prima di febbraio, e senza indici PostgreSQL li legge così.
+    for (const mese of [MARZO, FEBBRAIO]) await righe("insert into canone_del_mese (locazione_id, mese, scadenza) values ($1, $2::date, $2::date + 4)", [locazioneN(2), mese]);
+    await righe("insert into riga_del_canone (canone_del_mese_id, voce, importo) select k.id, v.voce, v.importo from canone_del_mese k, (values ('canone', 85000), ('oneri', 6000)) v(voce, importo) where k.locazione_id = $1", [locazioneN(2)]);
+    const mesi = (await daPagare(2))?.mesi ?? [];
+    const parti = [{ mese: MARZO, importo: 91000 }, { mese: FEBBRAIO, importo: 91000 }];
+    const id = randomUUID();
+    let scritte: unknown[] = [];
+    await expect(
+      prova.db.transaction(async (tx) => {
+        for (const come of ["indexscan", "bitmapscan", "mergejoin"]) await tx.execute(`set local enable_${come} = off`);
+        await tx.execute(`insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
+          values ('${id}', '${locazioneN(2)}', '${ID_AGENZIA}', '${personaN(2)}', '${OGGI}', 182000, 'contanti', 'banco', '${ID_SARA}', '${ADESSO.toISOString()}')`);
+        await scriviLeParti(tx, { incassoId: id }, { casaId: casaN(2), locazioneId: locazioneN(2), mesi, parti, oggi: OGGI });
+        scritte = (await tx.execute<{ mese: string }>(`select k.mese::text from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = '${id}' order by p.ctid`)).rows.map((r) => r.mese);
+        throw new Error("basta così");
+      }),
+    ).rejects.toThrow("basta così");
+    expect(scritte).toEqual([FEBBRAIO, MARZO]);
+  });
+
+  test("ogni incasso scrive quanto mancava a ogni mese, anche a uno che si apre pagandolo", async () => {
+    await creaCasa(2, { parziali: true });
+    await notte(FEBBRAIO);
+    await registra({ casa: 2, importo: "500" });
+    await registra({ casa: 2, mesi: [[FEBBRAIO, 41000], [MARZO, 91000]], importo: "1.000,00" });
+    expect(await righe("select k.mese::text, p.importo, p.mancava from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id order by k.mese, p.mancava desc")).toEqual([
+      { mese: FEBBRAIO, importo: 50000, mancava: 91000 },
+      { mese: FEBBRAIO, importo: 41000, mancava: 41000 },
+      { mese: MARZO, importo: 59000, mancava: 91000 },
+    ]);
   });
 
   test("una società inquilina: chi paga è la società, dall'«Al banco» di chi la rappresenta", async () => {
@@ -481,7 +533,12 @@ describe("gli acconti", () => {
     expect(await dopo("2027-02-04")).toMatchObject({ daPagare: DI_PRIMA });
     expect(await dopo("2028-03-01")).toMatchObject({ daPagare: { incassi: [], contanti: [] } });
     // La pagina di Elena era aperta da prima dell'acconto: rilegge quanto manca.
-    expect(await registra({ casa: 2, importo: "910", da: elena })).toEqual({ esito: "cambiato" });
+    // Legge chi ha già scritto dei soldi, quando, quanto e con quale ricevuta (sessione 7b): non solo che è cambiato.
+    const [acconto] = await righe<{ id: string }>("select id from incasso");
+    expect(await registra({ casa: 2, importo: "910", da: elena })).toEqual({
+      esito: "cambiato",
+      mesi: [{ mese: FEBBRAIO, chi: "Sara Bianchi", il: ADESSO.toISOString(), importo: 50000, numero: 1, anno: 2027, carta: null, blocchetto: null, modulo: acconto?.id, personaId: personaN(2) }],
+    });
     expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000]], importo: "410" })).toEqual({ esito: "registrato" });
     expect(await conti(2)).toEqual({ "2027-02": "91000/91000" });
     expect(await numeri()).toEqual(["1/2027", "2/2027"]);
@@ -492,7 +549,10 @@ describe("gli acconti", () => {
     for (const importo of ["", "novecento", "-910", "0"]) expect(await registra({ importo })).toEqual({ esito: "impedito", impedimento: { perche: "importo" } });
     expect(await registraLIncasso(prova.db, sara, { personaId: personaN(1), casaId: casaN(1), modulo: randomUUID() }, { mesi: ["ieri", "2027-02-01", "/"], importo: "910" }, ADESSO)).toEqual({
       esito: "cambiato",
+      mesi: [],
     });
+    // Lo stesso mese scritto due volte non è una pagina di Connetto.
+    expect(await registra({ mesi: [[FEBBRAIO, 91000], [FEBBRAIO, 91000]] })).toEqual({ esito: "cambiato", mesi: [] });
     expect(await quanti()).toEqual(NESSUNO);
   });
 });
@@ -544,7 +604,8 @@ describe("la correzione del canone e l'incasso", () => {
       incasso = registra();
       expect(await Promise.race([incasso, attesa(300)])).toBe("ferma");
     });
-    expect(await incasso).toEqual({ esito: "cambiato" });
+    // Nessuno ha scritto dei soldi: è cambiato solo il canone.
+    expect(await incasso).toEqual({ esito: "cambiato", mesi: [] });
     expect(await quanti()).toEqual(NESSUNO);
     expect(await registra({ mesi: [[FEBBRAIO, 94000]], importo: "940" })).toEqual({ esito: "registrato" });
   });
