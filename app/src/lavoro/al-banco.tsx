@@ -5,7 +5,7 @@ import { dalGiorno, giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { paginaDelBonifico } from "./bonifico.ts";
 import { CampiDellaRegola, Scelte } from "./campi-dell-incarico.tsx";
-import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
+import { data as giorno, indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
 import { paginaDellaConsegna, type DaConsegnareInElenco } from "./consegna.ts";
 import { nomeDeiMesi } from "./correzione.ts";
@@ -466,13 +466,16 @@ function CartaDelCanone({ id, titolo, affitto: { mese, altri }, quando, oggi, ch
 }
 const azione = (principale: boolean) => `${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} flex items-center justify-center laterale:w-auto laterale:flex-none`;
 
+// La casa e, se chi paga lo fa per una società, quale: il titolo della carta, e il nome del pulsante per chi non la vede.
+export const conLaSocieta = (a: Indirizzo & { societa: string | null }) => `${indirizzoBreve(a)}${a.societa ? ` · per ${a.societa}` : ""}`;
+
 // «Registra l'incasso» in cima, l'azione più probabile per chi è in affitto (sessione 5b): una carta per casa, con il mese
 // più vecchio che manca. Pagato tutto, resta il mese che viene, in anticipo. «principale» è la prima con un mese da pagare.
 // Dalla 7b, sotto, il bonifico di chi di solito paga in agenzia: «bonifico» è il suo affitto.
 export function RegistraLIncasso({ personaId, casa: c, bonifico, oggi, principale }: { personaId: string; casa: DaIncassare; bonifico?: AffittoDaPagare; oggi: string; principale: boolean }) {
   const casa = indirizzoBreve(c);
   return (
-    <CartaDelCanone id={`incasso-${c.casaId}`} titolo={`${casa}${c.societa ? ` · per ${c.societa}` : ""}`} affitto={c} oggi={oggi}>
+    <CartaDelCanone id={`incasso-${c.casaId}`} titolo={conLaSocieta(c)} affitto={c} oggi={oggi}>
       <Link to={`/lavoro/persone/${personaId}/incasso?casa=${c.casaId}`} className={azione(principale)}>
         {c.mese ? "Registra l'incasso" : "Incassa in anticipo"}
         <span className="sr-only"> per {casa}</span>
@@ -499,7 +502,7 @@ export function RegistraIlBonifico({ inquilini, titolo, oggi, principale, daCasa
         a.personaId ? (
           <Link key={a.societaId ?? a.personaId} to={paginaDelBonifico({ personaId: a.personaId, casaId: a.casaId, locazioneId: a.locazioneId, societaId: a.societaId, daCasa })} className={azione(principale && n === 0)}>
             {inquilini.length > 1 ? `Registra il bonifico di ${a.chi}` : "Registra il bonifico"}
-            {!daCasa && <span className="sr-only"> per {indirizzoBreve(a)}</span>}
+            {!daCasa && <span className="sr-only"> per {conLaSocieta(a)}</span>}
           </Link>
         ) : (
           <p key={a.societaId} className="max-w-xs rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">

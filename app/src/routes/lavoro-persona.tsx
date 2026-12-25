@@ -35,6 +35,7 @@ import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts"
 import {
   DaChiudere,
   DaChiudereDaInquilino,
+  conLaSocieta,
   RegistraLaConsegna,
   RegistraIlBonifico,
   RegistraLIncasso,
@@ -300,7 +301,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       a: paginaDellaRicevuta({ personaId: scheda.personaId, casaId: p.casaId, modulo: p.modulo }),
       importo: euro(p.importo),
       cosa: nomeDeiMesi(p.mesi),
-      dove: tutti.some((x) => x.casaId !== p.casaId || x.societa) ? `${indirizzoBreve(p)}${p.societa ? ` · per ${p.societa}` : ""}` : null,
+      dove: tutti.some((x) => x.casaId !== p.casaId || x.societa) ? conLaSocieta(p) : null,
       quando: `${p.mezzo === "bonifico" ? "bonifico arrivato " : ""}il ${giorno(p.giorno)}`,
       ricevuta: numeroDellaRicevuta(p),
     })),
@@ -705,13 +706,13 @@ export default function Persona() {
         <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} bonifico={inAgenzia.get(c.casaId)} oggi={pagina.oggi} principale={c === daIncassare} />
       ))}
       {conLaSuaCarta.map((a) => (
-        <RegistraIlBonifico key={`bonifico-${a.locazioneId}-${a.societaId ?? ""}`} inquilini={[a]} titolo={`${indirizzoBreve(a)}${a.societa ? ` · per ${a.societa}` : ""}`} oggi={pagina.oggi} principale={a === daRegistrare} />
+        <RegistraIlBonifico key={`bonifico-${a.locazioneId}-${a.societaId ?? ""}`} inquilini={[a]} titolo={conLaSocieta(a)} oggi={pagina.oggi} principale={a === daRegistrare} />
       ))}
       {pagina.perConsegnare.map((c) => (
         <RegistraLaConsegna
           key={`consegna-${c.casaId}`}
           casa={c}
-          titolo={`${indirizzoBreve(c)}${c.societa ? ` · per ${c.societa}` : ""}`}
+          titolo={conLaSocieta(c)}
           principale={c === daConsegnare}
           cambia={`${qui}?foglio=preferenza&casa=${c.casaId}`}
         />

@@ -35,7 +35,7 @@ import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 // Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa risposta.
 
 // «locazioneId»: l'affitto, se nella stessa casa ne ha avuti più d'uno. Null: quello di oggi, se no il più recente.
-// «societaId»: per quale società paga, se la rappresenta. Null: chi paga è la persona, se è in affitto; se no la sua società.
+// «societaId»: per quale società paga, se la rappresenta. Null: la persona, se è in quell'affitto; se no la sua società.
 export type DelBonifico = DiChi & { locazioneId: string | null; societaId: string | null };
 
 const societaCheRappresenta = (personaId: string, oggi: string) => sql`
@@ -51,7 +51,7 @@ const chiPaga = (operatore: Operatore, { personaId, casaId, locazioneId, societa
   where l.casa_id = ${casaId} and l.agenzia_id = ${operatore.agenziaId} and (${locazioneId}::uuid is null or l.id = ${locazioneId}::uuid)
     and (${societaId}::uuid is null or x.societa_id = ${societaId}::uuid)
     and (x.persona_id = ${personaId} or x.societa_id in (${societaCheRappresenta(personaId, oggi)}))
-  order by (x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) desc nulls last, l.dal desc nulls last, x.persona_id nulls last, x.creato_il, x.id
+  order by (${locazioneId}::uuid is not null and x.persona_id is null), (x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) desc nulls last, l.dal desc nulls last, x.persona_id nulls last, x.creato_il, x.id
   limit 1`;
 
 type Situazione = Indirizzo & {
@@ -174,10 +174,12 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DelBonifico, c
     blocca: async (tx) => (await bloccaLaCasa(tx, operatore, di.casaId, oggi)) !== null,
     giaArrivato: async (esecutore) => (await esecutore.execute(sql`select 1 ${registratoIn(operatore, di)}`)).rows.length > 0,
     async registra(tx) {
-      if ((await tx.execute(chiPaga(operatore, di, oggi))).rows.length === 0) return { esito: "non-trovata" };
-      // Bloccata la persona, stanno fermi anche i bonifici per le altre case, suoi e delle società che rappresenta: una società ha un
-      // rappresentante alla volta, e il suo bonifico passa sempre da lui.
+      const [paga] = (await tx.execute<{ persona_id: string | null; societa_id: string | null }>(chiPaga(operatore, di, oggi))).rows;
+      if (!paga) return { esito: "non-trovata" };
+      // Bloccata la persona, stanno fermi anche i bonifici per le altre case, suoi e delle società che rappresenta. Poi la società che
+      // paga: se oggi cambia rappresentante, i suoi bonifici non passano più dalla stessa persona.
       await bloccaChiPaga(tx, { persona_id: di.personaId, societa_id: null });
+      if (paga.societa_id) await bloccaChiPaga(tx, paga);
       const [ora] = (await tx.execute<Situazione>(situazione(operatore, di, oggi))).rows;
       if (!ora) return { esito: "non-trovata" };
       if (!ora.siRegistra) return { esito: "non-si-registra" };

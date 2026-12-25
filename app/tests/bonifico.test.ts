@@ -92,7 +92,7 @@ const contanti = (a: { casa?: number; mesi: [string, number][]; importo: string;
     a.adesso ?? ADESSO,
   );
 // Chi scrive nel database senza passare dall'app: un bonifico con la sua parte, la sua ricevuta e due file finti.
-const nelDatabase = async (a: { importo?: number; mese?: string; casa?: number; chi?: string; societa?: string; giorno?: string; il?: Date | string; mezzo?: string; fonte?: string; altri?: boolean } = {}) => {
+const nelDatabase = async (a: { importo?: number; mese?: string; casa?: number; chi?: string; societa?: string; giorno?: string; il?: Date | string; mezzo?: string; fonte?: string; altri?: boolean; intanto?: () => Promise<void> } = {}) => {
   const { importo = DOVUTO, mese = MARZO, casa = 1, giorno = IERI, il = ADESSO, mezzo = "bonifico", fonte = "banco", altri = false } = a;
   const id = randomUUID();
   const c = await prova.pool.connect();
@@ -105,6 +105,7 @@ const nelDatabase = async (a: { importo?: number; mese?: string; casa?: number; 
     await c.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select $1, id, $3 from canone_del_mese where mese = $2 and locazione_id = $4", [id, mese, importo, locazioneN(casa)]);
     await c.query("insert into ricevuta (incasso_id) values ($1)", [id]);
     await c.query(FILE_FINTI);
+    await a.intanto?.();
     await c.query("commit");
     return "accettata";
   } catch (e) {
@@ -379,6 +380,22 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
       expect(esiti(tutti)).toEqual(["altri-soldi", "registrato"]);
       expect(await quanti()).toBe(1);
     }
+  });
+
+  // Se oggi la società cambia rappresentante, i suoi due bonifici non passano più dalla stessa persona: si aspettano sulla società.
+  test("un altro bonifico della società non ancora finito, non di Chiara: il suo lo aspetta, e poi chiede", async () => {
+    await creaCasa(2, { inquilino: 1, societa: true, dal: MARZO });
+    await creaCasa(3, { dal: MARZO });
+    await prova.pool.query("insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(3), societaN(1), ID_AGENZIA, MARZO]);
+    await notte(OGGI);
+    const fermi = async () => (await righe<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))[0]?.n;
+    let suo: Promise<EsitoDelBonifico> | undefined;
+    const intanto = async () => {
+      suo = registra({ casa: 3, chi: 1, societa: societaN(1) });
+      await expect.poll(fermi, { timeout: 5_000 }).toBe(1);
+    };
+    expect(await nelDatabase({ casa: 2, societa: societaN(1), intanto })).toBe("accettata");
+    expect(await suo).toMatchObject({ esito: "altri-soldi" });
   });
 
   test("i bonifici mandati da ƎE a chi possiede si vedono, e non chiedono niente", async () => {
