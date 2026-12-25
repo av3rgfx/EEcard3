@@ -126,12 +126,17 @@ CREATE TRIGGER conferma_della_consegna_conservata BEFORE UPDATE OR DELETE ON con
 -- ricevuta ci sono per rifarla alla conferma; e il PDF «confermata» c'è se e solo se chi riceve ha confermato.
 CREATE OR REPLACE FUNCTION consegna_completa() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-  quale uuid := CASE TG_TABLE_NAME
-    WHEN 'consegna' THEN to_jsonb(NEW) ->> 'id'
-    WHEN 'contabile_della_consegna' THEN (SELECT b.consegna_id::text FROM contabile_della_consegna b WHERE b.id = NEW.id)
-    WHEN 'file_della_ricevuta' THEN (SELECT r.consegna_id::text FROM ricevuta r WHERE r.id = (to_jsonb(NEW) ->> 'ricevuta_id')::uuid)
-    ELSE to_jsonb(NEW) ->> 'consegna_id' END;
+  quale uuid;
 BEGIN
+  -- La contabile può pesare 20 MB: qui non si trasforma tutta la riga, si legge solo la colonna che serve.
+  IF TG_TABLE_NAME = 'contabile_della_consegna' THEN
+    quale := NEW.consegna_id;
+  ELSE
+    quale := CASE TG_TABLE_NAME
+      WHEN 'consegna' THEN to_jsonb(NEW) ->> 'id'
+      WHEN 'file_della_ricevuta' THEN (SELECT r.consegna_id::text FROM ricevuta r WHERE r.id = (to_jsonb(NEW) ->> 'ricevuta_id')::uuid)
+      ELSE to_jsonb(NEW) ->> 'consegna_id' END;
+  END IF;
   IF TG_TABLE_NAME IN ('ricevuta', 'file_della_ricevuta', 'contabile_della_consegna') AND quale IS NULL THEN
     RETURN NULL;
   END IF;

@@ -63,7 +63,7 @@ async function consegna(casaId: string, { corretto = {}, quali = (tutti) => tutt
   if (!letta || letta.registrata) throw new Error("niente da consegnare");
   const ora = letta.daConsegnare;
   const correzioni = Object.fromEntries(ora.mesi.flatMap((m) => (corretto[m.mese] ? [[m.id, corretto[m.mese]]] : []))) as CampiDellaConsegna["correzioni"];
-  const campi = { incassi: quali(ora.incassi).map((i) => i.id), visto: "", fattura: "12/2027", correzioni, altraPersona: false, nome: "", delegaDel: "", controllata: false, ...altro };
+  const campi = { incassi: quali(ora.incassi).map((i) => i.id), visto: "", fattura: "12/2027", correzioni, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora?.preferenza ?? "agenzia", ...altro };
   expect(await registraLaConsegna(prova.db, sara, { casaId, modulo }, { ...campi, visto: ilRiepilogo(ora, campi).visto }, new Date())).toEqual({ esito: "registrato" });
   return (await righe<{ id: string }>("select id from ricevuta where consegna_id = $1", [modulo]))[0]?.id ?? "";
 }

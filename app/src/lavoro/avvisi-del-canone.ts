@@ -1,5 +1,6 @@
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { maiuscola, meseDi } from "./correzione.ts";
+import type { MezzoDellaConsegna } from "./ricevuta.ts";
 
 // Le parole dei messaggi «canone pagato» e «canone consegnato» (pezzo 6, sessione 6d; PRODUCT.md §10.5; DESIGN.md, «Testi e
 // forme dell'agente nella sessione 6d»): il fatto, il mese e la casa, mai un importo né un collegamento. La cifra e la ricevuta
@@ -13,7 +14,7 @@ export type Avviso = { oggetto: string; email: string; sms: string };
 const elenco = new Intl.ListFormat("it-IT", { type: "conjunction" });
 
 // «il canone di dicembre 2026 e un acconto per gennaio di Via dei Tigli 14 sono pagati». «tanti»: due cose, al plurale.
-function ilFatto({ via, civico, interno, mesi, oggi }: DiCheCosa, participio: "pagat" | "consegnat") {
+function ilFatto({ via, civico, interno, mesi, oggi }: DiCheCosa, participio: "pagat" | "consegnat" | "inviat") {
   const quali = (interi: boolean) =>
     elenco.format(mesi.filter((m) => m.intero === interi).map(({ mese }) => (mese.slice(0, 4) === oggi.slice(0, 4) ? meseDi(mese) : `${meseDi(mese)} ${mese.slice(0, 4)}`)));
   const [interi, acconti] = [quali(true), quali(false)];
@@ -36,9 +37,11 @@ export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve |
   return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${conLePuntiDue(testo, poi)}\n${DOVE_SI_LEGGE}`, sms: inSms(testo, poi) };
 }
 
+// Con un bonifico (sessione 6e) i soldi sono partiti, non ancora arrivati: «inviato», e che cosa fare quando si vedono.
 // Chi ha dato la delega non ci legge chi ha ritirato, che è una terza persona: lo legge in Connetto. Se non l'ha data lui, sa
 // subito che cosa fare.
-export function avvisoDellaConsegna(a: DiCheCosa & { perDelega: boolean }): Avviso {
+export function avvisoDellaConsegna(a: DiCheCosa & { mezzo: MezzoDellaConsegna; perDelega: boolean }): Avviso {
+  if (a.mezzo === "bonifico") return avvisoDelBonifico(a);
   const { tanti, acconto, testo } = ilFatto(a, "consegnat");
   const oggetto = acconto ? "Acconto consegnato" : "Canone consegnato";
   if (!a.perDelega) {
@@ -51,5 +54,15 @@ export function avvisoDellaConsegna(a: DiCheCosa & { perDelega: boolean }): Avvi
     email: `${conLePuntiDue(testo, poi)}\nChi ${tanti ? "li ha ritirati" : "l'ha ritirato"}, la cifra e la ricevuta sono in Connetto. Se non hai dato una delega, chiama l'agenzia.`,
     // Più corto dell'email: con un indirizzo normale sta in un SMS solo (160 lettere).
     sms: `${inSms(`${testo} in agenzia a chi ha la tua delega`, null)} Se non l'hai data, chiama l'agenzia.`,
+  };
+}
+
+function avvisoDelBonifico(a: DiCheCosa): Avviso {
+  const { tanti, acconto, testo } = ilFatto(a, "inviat");
+  return {
+    oggetto: acconto ? "Acconto inviato" : "Canone inviato",
+    email: `${conLePuntiDue(`${testo} con bonifico`, `di solito ${tanti ? "arrivano" : "arriva"} entro il giorno lavorativo dopo`)}\nQuando vedi il bonifico sul conto, premi «Ricevuto» in Connetto: lì trovi anche la cifra e la contabile.`,
+    // Senza virgolette basse: non sono nell'alfabeto degli SMS, e ne servirebbero due.
+    sms: inSms(`${testo} con bonifico`, "quando lo vedi sul conto, confermalo in Connetto"),
   };
 }

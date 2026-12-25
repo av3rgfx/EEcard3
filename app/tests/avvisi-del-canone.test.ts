@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { caricaViaDeiTigli, ID_AGENZIA, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
+import { confermaIlRicevuto } from "../src/clienti/ricevuto.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { oggiARoma } from "../src/guardiano/guardiano.server";
 import { ilRiepilogo, type CampiDellaConsegna } from "../src/lavoro/consegna";
@@ -61,12 +62,17 @@ const compila = async ({ casa = 1, quali = 9, modulo = randomUUID(), ...altro }:
   const letta = await paginaDellaConsegna(prova.db, sara, { casaId: casaN(casa), modulo }, oggiARoma());
   if (!letta || letta.registrata) throw new Error("niente da consegnare");
   const ora = letta.daConsegnare;
-  const campi = { incassi: ora.incassi.slice(0, quali).map((i) => i.id), visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, ...altro };
+  const campi = { incassi: ora.incassi.slice(0, quali).map((i) => i.id), visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora.preferenza ?? "agenzia", ...altro };
   return { di: { casaId: casaN(casa), modulo }, campi: { ...campi, visto: ilRiepilogo(ora, campi).visto } };
 };
 const consegna = async (c: Consegna = {}) => {
   const { di, campi } = await compila(c);
   return registraLaConsegna(prova.db, sara, di, campi, new Date());
+};
+// Con la contabile già caricata: come si carica è in contabile.test.ts.
+const conBonifico = async (c: Consegna = {}): Promise<Consegna> => {
+  const [caricata] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, '%PDF-finto') returning id", [casaN(c.casa ?? 1), ID_AGENZIA, idDi("operatore")]);
+  return { ...c, mezzo: "bonifico", contabile: caricata?.id ?? "" };
 };
 const DAVIDE = { altraPersona: true, nome: "Davide Serra", delegaDel: "2027-02-02", controllata: true };
 
@@ -150,7 +156,7 @@ describe("le parole", () => {
   });
 
   test("consegnato: a chi ha ritirato, e a chi ha dato la delega, che sa a chi dirlo se non l'ha data", () => {
-    const dice = (mesi: MeseNelMessaggio[], perDelega: boolean) => avvisoDellaConsegna({ ...casa, mesi, oggi: "2027-01-14", perDelega });
+    const dice = (mesi: MeseNelMessaggio[], perDelega: boolean) => avvisoDellaConsegna({ ...casa, mesi, oggi: "2027-01-14", mezzo: "contanti", perDelega });
     expect(dice([intero("2027-01-01")], false)).toEqual({
       oggetto: "Canone consegnato",
       email: "Il canone di gennaio di Via dei Tigli 14 è consegnato: l'hai ritirato in agenzia.\nLa cifra e la ricevuta sono in Connetto.",
@@ -163,12 +169,32 @@ describe("le parole", () => {
       sms: "Connetto: il canone di gennaio di Via dei Tigli 14 è consegnato in agenzia a chi ha la tua delega. Se non l'hai data, chiama l'agenzia.",
     });
     // Fino a 160 lettere è un SMS solo: con l'indirizzo della storia 2 deve bastare.
-    const { sms } = avvisoDellaConsegna({ via: "Via del Pratello", civico: "12", interno: "2", mesi: [intero("2027-09-01")], oggi: "2027-09-14", perDelega: true });
+    const { sms } = avvisoDellaConsegna({ via: "Via del Pratello", civico: "12", interno: "2", mesi: [intero("2027-09-01")], oggi: "2027-09-14", mezzo: "contanti", perDelega: true });
     expect(sms.length).toBeLessThanOrEqual(160);
     expect(dice([parte("2027-01-01")], false)).toMatchObject({ oggetto: "Acconto consegnato" });
     expect(dice([intero("2027-01-01"), parte("2027-02-01")], false).sms).toBe(
       "Connetto: il canone di gennaio e un acconto per febbraio di Via dei Tigli 14 sono consegnati. Li hai ritirati in agenzia.",
     );
+  });
+
+  test("con bonifico: è inviato, non ancora consegnato, e si dice quando arriva e come si conferma", () => {
+    const dice = (mesi: MeseNelMessaggio[]) => avvisoDellaConsegna({ ...casa, mesi, oggi: "2027-01-14", mezzo: "bonifico", perDelega: false });
+    expect(dice([intero("2027-01-01")])).toEqual({
+      oggetto: "Canone inviato",
+      email:
+        "Il canone di gennaio di Via dei Tigli 14 è inviato con bonifico: di solito arriva entro il giorno lavorativo dopo.\nQuando vedi il bonifico sul conto, premi «Ricevuto» in Connetto: lì trovi anche la cifra e la contabile.",
+      sms: "Connetto: il canone di gennaio di Via dei Tigli 14 è inviato con bonifico. Quando lo vedi sul conto, confermalo in Connetto.",
+    });
+    expect(dice([intero("2027-01-01"), parte("2027-02-01")])).toMatchObject({
+      oggetto: "Canone inviato",
+      email: expect.stringMatching(/^Il canone di gennaio e un acconto per febbraio di Via dei Tigli 14 sono inviati con bonifico: di solito arrivano entro /) as string,
+      sms: "Connetto: il canone di gennaio e un acconto per febbraio di Via dei Tigli 14 sono inviati con bonifico. Quando lo vedi sul conto, confermalo in Connetto.",
+    });
+    expect(dice([parte("2027-01-01")]).oggetto).toBe("Acconto inviato");
+    // Un SMS solo: 160 lettere, e nessuna fuori dall'alfabeto degli SMS (con «» diventerebbero due).
+    const { sms } = avvisoDellaConsegna({ via: "Via del Pratello", civico: "12", interno: "2", mesi: [intero("2027-09-01")], oggi: "2027-09-14", mezzo: "bonifico", perDelega: false });
+    expect(sms.length).toBeLessThanOrEqual(160);
+    expect(sms).not.toMatch(/[«»’]/);
   });
 });
 
@@ -224,17 +250,35 @@ describe("«canone pagato»", () => {
     expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual(["Un acconto per il canone di marzo di Via del Pratello 2, int. 2, è pagato."]);
   });
 
-  // In contanti si consegna fino a 4.999,99 €: da lì in su servirà il bonifico (sessione 6e), e «puoi ritirarlo» non è vero.
+  // In contanti si consegna fino a 4.999,99 €: da lì in su arriva con bonifico, anche a chi ritira in agenzia (sessione 6e).
   test.each([
     ["4.999,99", "2.499,99", " puoi ritirarlo in agenzia."],
-    ["5.000,00", "2.500,00", ""],
+    ["5.000,00", "2.500,00", " ti arriverà con bonifico."],
   ])("se aspettano %s €", async (_tutto, secondo, come) => {
     await creaCasa(2, { parziali: true, canone: 600000, oneri: 0, nonTrattenuto: true });
     await paga({ casa: 2, mesi: [[FEBBRAIO, 600000]], importo: "2.500,00" });
     svuotaMessaggiFinti();
     il("2027-02-04");
     await paga({ casa: 2, mesi: [[FEBBRAIO, 350000]], importo: secondo });
-    expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual([`Un acconto per il canone di febbraio di Via del Pratello 2, int. 2, è pagato${come ? `:${come}` : "."}`]);
+    expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual([`Un acconto per il canone di febbraio di Via del Pratello 2, int. 2, è pagato:${come}`]);
+  });
+
+  test("conta tutto ciò che aspetta nella casa, non solo i mesi pagati adesso", async () => {
+    await creaCasa(2, { parziali: true, canone: 300000, oneri: 0, nonTrattenuto: true });
+    await paga({ casa: 2, mesi: [[FEBBRAIO, 300000]], importo: "3.000,00" });
+    expect(arrivati().at(-1)).toMatchObject({ testo: expect.stringContaining(": puoi ritirarlo in agenzia.") as string });
+    il("2027-02-04");
+    await paga({ casa: 2, mesi: [[MARZO, 300000]], importo: "3.000,00" });
+    expect(arrivati().at(-1)).toMatchObject({ testo: expect.stringContaining("Il canone di marzo di Via del Pratello 2, int. 2, è pagato: ti arriverà con bonifico.") as string });
+  });
+
+  test("da 5.000 € in su, per la casa di una società non si dice «ti»", async () => {
+    await creaCasa(3, { dellaSocieta: true, parziali: true, canone: 600000, oneri: 0, nonTrattenuto: true });
+    await paga({ casa: 3, mesi: [[FEBBRAIO, 600000]], importo: "3.000,00" });
+    svuotaMessaggiFinti();
+    il("2027-02-04");
+    await paga({ casa: 3, mesi: [[FEBBRAIO, 300000]], importo: "3.000,00" });
+    expect(arrivati().at(-1)).toMatchObject({ testo: expect.stringContaining("è pagato: arriverà con bonifico.") as string });
   });
 
   test("senza la regola del compenso il banco non può consegnare: si dice solo che è pagato", async () => {
@@ -370,6 +414,34 @@ describe("«canone consegnato»", () => {
     const posta = arrivati();
     expect(posta).toMatchObject([{ a: MARTA, tipo: "canone-consegnato", testo: expect.stringContaining("l'ha ritirato in agenzia chi ha la tua delega") as string }]);
     expect(JSON.stringify(posta)).not.toMatch(/Davide|Serra|€|864/);
+  });
+
+  test("con bonifico parte sempre, anche lo stesso giorno del pagamento, a chi riceve e a nessun altro; premuto dieci volte, uno", async () => {
+    const { di, campi } = await compila(await conBonifico());
+    await Promise.all(Array.from({ length: 10 }, () => registraLaConsegna(prova.db, sara, di, campi, new Date())));
+    expect(await registraLaConsegna(prova.db, sara, di, campi, new Date())).toEqual(REGISTRATO);
+    const posta = arrivati();
+    expect(posta).toMatchObject([
+      { a: MARTA, canale: "email", tipo: "canone-consegnato", oggetto: "Canone inviato", testo: expect.stringContaining("Il canone di febbraio di Via del Pratello 1, int. 2, è inviato con bonifico: ") as string },
+    ]);
+    expect(JSON.stringify(posta)).not.toMatch(/€|910|864|http/);
+  });
+
+  test("con bonifico un altro giorno; il «Ricevuto» non manda niente", async () => {
+    il("2027-02-05");
+    const modulo = randomUUID();
+    expect(await consegna(await conBonifico({ modulo }))).toEqual(REGISTRATO);
+    expect(aChi()).toEqual([[MARTA, "canone-consegnato"]]);
+    expect(await confermaIlRicevuto(prova.db, idDi("proprietario"), modulo)).toEqual(REGISTRATO);
+    expect(aChi()).toEqual([]);
+  });
+
+  test("con bonifico a una società, a chi la rappresenta", async () => {
+    await creaCasa(3, { dellaSocieta: true });
+    await paga({ casa: 3 });
+    svuotaMessaggiFinti();
+    expect(await consegna(await conBonifico({ casa: 3 }))).toEqual(REGISTRATO);
+    expect(aChi()).toEqual([[MARTA, "canone-consegnato"]]);
   });
 
   test("lo stesso modulo dieci volte insieme, e poi ancora: uno solo", async () => {

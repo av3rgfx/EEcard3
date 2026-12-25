@@ -68,7 +68,7 @@ const daConsegnare = async (n = 1, oggi = OGGI) => {
 // Il modulo come lo manda la pagina: tutto spuntato, e la cifra che la pagina mostra.
 const compila = async (n: number, altro: Partial<CampiDellaConsegna> = {}): Promise<CampiDellaConsegna> => {
   const ora = await daConsegnare(n);
-  const campi = { incassi: ora?.incassi.map((i) => i.id) ?? [], visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, ...altro };
+  const campi = { incassi: ora?.incassi.map((i) => i.id) ?? [], visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora?.preferenza ?? "agenzia", ...altro };
   return { ...campi, visto: ora ? ilRiepilogo(ora, campi).visto : "" };
 };
 type Modulo = Partial<CampiDellaConsegna> & { casa?: number; modulo?: string; adesso?: Date };
