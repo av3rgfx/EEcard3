@@ -1,5 +1,37 @@
 # Stato del progetto
 
+## Punto di ripresa (25 dicembre 2026, costruzione: revisione del pezzo 7)
+Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 2 e 5). **Nessun codice dell'app.** Il dettaglio è in un posto solo, il ticket [Revisione del bonifico con la contabile](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md). **A che pezzo siamo:** pezzo 7, revisione finita; la prossima è la **sessione 7a «Un conto del mese solo»** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 6f ([#166](https://github.com/av3rgfx/EEcard3/pull/166)) è nel ramo principale, con i controlli verdi. `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» attivo; cinque lettori indipendenti (denaro, permessi, librerie, vita vera, dati e velocità), due contro-prove che cercavano di smentirli, e una rilettura finale da un lettore che non conosceva le conclusioni.
+
+**Che cosa c'è adesso:**
+- la **scheda** con sette proposte «prima e dopo», le scelte dell'agente, i testi, le prove da scrivere prima e la divisione in **dieci sessioni**, da 7a a 7j;
+- **tre storie di prova** (docs/storie-di-prova.md, «Pezzo 7»): Luca paga sul conto di Marta e la foto sbagliata non parte; è arrivato di meno e il resto si conferma una volta sola; Davide paga sul conto di ƎE e mancano 10 euro;
+- **dodici schermate disegnate,** telefono e computer, in [docs/schermate/7-revisione/](docs/schermate/7-revisione/). Sono disegni con i componenti dell'app, non pagine funzionanti;
+- le **librerie** controllate sulle fonti ufficiali: nessuna va cambiata; due versioni e alcune condizioni sì (ARCHITECTURE.md, «Revisione del pezzo 7»).
+
+**La regola che regge il resto:** conta dove i soldi sono arrivati davvero. Se arrivano a ƎE c'è ricevuta e consegna; se arrivano a chi possiede, no. Quanto resta da pagare è un conto solo per tutti.
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+**Le più importanti,** perché toccano una decisione già presa o i soldi:
+1. un bonifico più basso **già arrivato a ƎE** si registra per la cifra vera, anche se l'incarico non ammette i parziali;
+2. **l'IBAN** entra in Connetto, scritto solo dall'operatore, e lo leggono in tre;
+3. il canone è pagato anche se i soldi arrivano **sul conto diverso** da quello dell'incarico;
+4. **la contabile di Luca** la aprono in tre: chi l'ha caricata, chi conferma, ƎE. Da decidere insieme alla scelta della 6e sulla contabile di ƎE.
+
+*Le altre:* ciò che arriva in più; «Non è arrivato» segnato dall'operatore; le differenze in «Oggi» e non nella coda; le scelte A–O; i testi; le storie. Motivo e alternative nel ticket.
+
+**Trovato guardando il codice, da correggere nella 7a:** la casa dei clienti calcola da sola quanto manca, e dopo un «Ricevuto» direbbe ancora «da pagare»; i dati grandi non hanno nemmeno un bonifico, perciò il controllo della velocità sarebbe verde senza guardare niente; il database non ferma una data futura per i soldi registrati al banco (oggi l'app mette sempre il giorno stesso).
+
+*Revisione delle schermate* (`ui-ux-breccia`): B per disegnarle, poi A sul risultato; due problemi alti e quattro medi trovati nei disegni, tutti corretti tranne uno, che è un testo approvato (tabella nel ticket). *Revisione OCR:* non dovuta, perché non c'è codice. *`sentry-security-review`:* non dovuta per lo stesso motivo; i permessi li ha guardati un lettore a parte.
+
+*Non provato:* le librerie dentro l'app; la memoria con le foto nel contenitore, che è la prima cosa della 7f; Safari, telefoni veri, Scalingo; persone.
+
+*Fatti da chiedere al collaboratore di ƎE e pareri:* nel ticket, «Fatti da verificare e dati mancanti», e in START_HERE.md, «A cura dell'utente».
+
+*Prossimo passo:* la **sessione 7a «Un conto del mese solo»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (25 dicembre 2026, costruzione: fine del pezzo 6, sessione 6f)
 Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ricevuto»» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e misure in ARCHITECTURE.md, «Esiti della fine del pezzo 6»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6f». **A che pezzo siamo:** pezzo 6 **finito**, con la proposta qui sotto. Il prossimo passo è la **revisione del pezzo 7** «Il bonifico con la contabile» (messaggio in START_HERE.md).
 
@@ -74,7 +106,7 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 - **Dal collaboratore di ƎE** (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; il termine di consegna; che cosa firma chi ritira i contanti, e se passa qualcun altro; **dove tiene i conti correnti dei proprietari**; se la banca dà la contabile in PDF; ragione sociale, partita IVA e sede, ancora «da inserire»; **telefono e orari del banco**, cercati da Paolo e da una Marta accanto a «chiama ƎE»; il blocchetto e chi paga la marca da 2 €.
 - **Prima dei clienti veri:** il parere legale sul testo delle ricevute, sulla delega e sul compenso nell'incarico; il bollo; nel parere sulla privacy, chi apre la contabile e che chi compra una casa legga le consegne di prima.
 - **Con un altro pezzo:**
-  - pezzo 7: la cifra letta dalla contabile, che riconosce anche due PDF diversi dello stesso bonifico; foto, scanner e più pagine;
+  - pezzo 7: la cifra letta dalla contabile; foto, scanner e più pagine (*corretto il 25/12/2026:* la cifra **non** può riconoscere due PDF diversi dello stesso bonifico, perché l'affitto è uguale ogni mese);
   - pezzo 8: annullare una consegna registrata per errore; il canone corretto dopo un acconto già consegnato, che può far trattenere un compenso di troppo; una ricevuta di carta già consegnata a mano; il messaggio «puoi ritirarlo» per una ricevuta di carta segnata giorni dopo;
   - pezzi 8 e 10: chi vende la casa dopo un bonifico non può più premere «Ricevuto», e la consegna resta «Inviata»;
   - pezzo 10: la consegna in ritardo, e se serve il gruppo nella coda;
