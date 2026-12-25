@@ -299,6 +299,7 @@ Nessun promemoria ripetuto dei documenti mancanti, che restano nella pagina dell
 | Foglio dell'adesione, documento d'identità | il suo | il suo | sì |
 | Canone: dovuto, stati, ricevute | sì | i suoi | sì |
 | Consegna e riepilogo | sì | no | sì |
+| Contabile del bonifico di ƎE, con il conto di chi riceve (dal 25/12/2026, *da confermare*) | chi possiede oggi e possedeva il giorno del bonifico | no | sì |
 | Chi fa cosa nella casa: i nomi di proprietari e inquilini, a chi si consegna il canone e chi conferma (dal 21/12/2026) | sì | sì, durante la sua locazione | sì |
 | Scadenze della locazione | sì | quelle che lo riguardano | sì |
 | Contestazioni | le sue case | le sue | sì |

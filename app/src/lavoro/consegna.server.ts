@@ -96,8 +96,8 @@ export const consegneDellaCasaInJson = (casa: SQL) => sql`(
   from (select * from consegna where casa_id = ${casa} order by giorno desc, registrata_il desc limit ${CONSEGNE_NELLO_STORICO + 1}) u)`;
 
 // In «Oggi»: i bonifici degli ultimi giorni non ancora confermati, dal più vecchio (fine del pezzo 6). Solo quelli che qualcuno
-// può ancora confermare: chi li ha avuti possiede ancora la casa e, se è una società, qualcuno la rappresenta. Le letture sono una riga per volta, ognuna con il suo indice:
-// con «exists» e «join» PostgreSQL leggerebbe tutte le conferme e tutte le case.
+// può ancora confermare: chi li ha avuti possiede ancora la casa e, se è una società, qualcuno la rappresenta. Le letture sono
+// una riga per volta, ognuna con il suo indice: con «exists» e «join» PostgreSQL leggerebbe tutte le conferme e tutte le case.
 export type BonificoDaConfermare = Indirizzo & { id: string; casaId: string; chi: string; importo: number; giorno: string; quanti: number };
 export const bonificiDaConfermareInJson = (agenziaId: string, oggi: string, quante: number) => sql`(
   select coalesce(json_agg(b order by b.giorno, b.registrata_il), '[]') from (
