@@ -91,11 +91,13 @@ test.each(["bonifico-ee", "agenzia"] as const)("la persona e la sua società in 
 
 test.each(["bonifico-ee", "agenzia"] as const)("Chiara è uscita a febbraio e la sua società è rimasta (si paga: %s): il suo pulsante apre il suo febbraio", async (dovePaga) => {
   await insieme({ dovePaga }, FEBBRAIO, "2027-02-28");
-  for (const letti of [await nellaCasa(), await nellaPersona()])
+  for (const letti of [await nellaCasa(), await nellaPersona()]) {
     expect(letti.map(([, chi, mesi]) => [chi, mesi]).sort()).toEqual([
       [CHIARA, [FEBBRAIO]],
       [VERDI, [FEBBRAIO, MARZO, APRILE]],
     ]);
+    expect(new Set(letti.map(([nome]) => nome)).size).toBe(2);
+  }
 });
 
 test("Chiara entra ad aprile al posto della sua società: il suo pulsante apre aprile", async () => {

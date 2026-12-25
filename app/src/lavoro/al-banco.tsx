@@ -473,9 +473,9 @@ export const conLaSocieta = (a: Indirizzo & { societa: string | null }) => `${in
 // più vecchio che manca. Pagato tutto, resta il mese che viene, in anticipo. «principale» è la prima con un mese da pagare.
 // Dalla 7b, sotto, il bonifico di chi di solito paga in agenzia: «bonifico» è il suo affitto.
 export function RegistraLIncasso({ personaId, casa: c, bonifico, oggi, principale }: { personaId: string; casa: DaIncassare; bonifico?: AffittoDaPagare; oggi: string; principale: boolean }) {
-  const casa = indirizzoBreve(c);
+  const casa = conLaSocieta(c);
   return (
-    <CartaDelCanone id={`incasso-${c.casaId}`} titolo={conLaSocieta(c)} affitto={c} oggi={oggi}>
+    <CartaDelCanone id={`incasso-${c.casaId}`} titolo={casa} affitto={c} oggi={oggi}>
       <Link to={`/lavoro/persone/${personaId}/incasso?casa=${c.casaId}`} className={azione(principale)}>
         {c.mese ? "Registra l'incasso" : "Incassa in anticipo"}
         <span className="sr-only"> per {casa}</span>
