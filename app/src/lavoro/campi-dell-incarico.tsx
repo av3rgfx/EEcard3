@@ -1,13 +1,10 @@
 import { useState } from "react";
-import { campoDiTesto } from "../componenti.tsx";
+import { campoDiTesto, pallino, scelta } from "../componenti.tsx";
 import { ilConto, IVA_PER_CENTO, leggiLaRegola, regolaCompleta, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
 import { euro } from "./importi.ts";
 
 // I campi dell'incarico che servono in due posti: «Al banco», quando si scrive, e la scheda di una casa già attiva, quando
 // si aggiunge la regola del compenso (sessione 6a). Le regole sono in compenso.ts: qui solo la forma.
-
-export const scelta = "flex min-h-11 items-center gap-3 text-base";
-export const pallino = "size-5 shrink-0 accent-rame";
 
 // Una domanda con poche risposte, da scegliere.
 export function Scelte({

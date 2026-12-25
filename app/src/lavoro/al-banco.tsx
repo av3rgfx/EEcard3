@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
-import { campoDiTesto, filaDelFoglio, Numero, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, filaDelFoglio, Numero, pallino, principaleNelFoglio, Riquadro, scelta, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { dalGiorno, giornoConIlPrimo } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
-import { CampiDellaRegola, pallino, scelta, Scelte } from "./campi-dell-incarico.tsx";
+import { CampiDellaRegola, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
 import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
 import { paginaDellaConsegna, type DaConsegnareInElenco } from "./consegna.ts";

@@ -13,6 +13,9 @@ export const pulsanteSulFondo =
 export const pulsanteTesto = "min-h-11 rounded-full px-1 text-base font-forte text-rame underline underline-offset-4";
 export const campoDiTesto =
   "min-h-12 w-full rounded-interno border border-contorno bg-carta px-4 py-3 text-base text-testo aria-invalid:border-ambra";
+// Una risposta fra poche, da scegliere: la riga e il suo pallino.
+export const scelta = "flex min-h-11 items-center gap-3 text-base";
+export const pallino = "size-5 shrink-0 accent-rame";
 
 // Il riquadro ambra sotto il pulsante («Errore al suo posto»). Ciò che non è un errore di chi legge si annuncia senza
 // interrompere.

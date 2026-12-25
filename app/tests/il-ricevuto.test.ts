@@ -213,13 +213,13 @@ describe("storia 3: Marta sceglie il bonifico, e preme «Ricevuto»", () => {
       {
         frase: "Inviato con bonifico l'8 febbraio: 1.211,25 €.",
         conto: CONTO,
-        stato: { nome: "Consegnata", quando: "confermata da te oggi alle 10:42" },
+        stato: { nome: "Consegnata", quando: "confermata da te il 10 febbraio" },
         bonifico: { ...chePremeRicevuto(c), conferma: false },
         ricevuta: c.laRicevuta,
       },
     ]);
     const paolo = await laCasa(PAOLO, ID_TIGLI);
-    expect([paolo.titolo, paolo.soldi[0]?.stato, paolo.soldi[0]?.chi]).toEqual(["Febbraio: la consegna è arrivata", { nome: "Consegnata", quando: "confermata da Marta Ferri oggi alle 10:42" }, undefined]);
+    expect([paolo.titolo, paolo.soldi[0]?.stato, paolo.soldi[0]?.chi]).toEqual(["Febbraio: la consegna è arrivata", { nome: "Consegnata", quando: "confermata da Marta Ferri il 10 febbraio" }, undefined]);
   });
 
   test("il giorno dopo dice il giorno; «Le mie case» e «Ricevute» anche, e il PDF è quello che dice «confermata»", async () => {
@@ -264,7 +264,7 @@ describe("i casi vicini", () => {
     const inBreve = async () => (await apre(MARTA)).dati.gruppi[0]?.case.find((x) => x.id === casaN(2))?.stato;
     expect(await inBreve()).toBe("Chiara Monti paga entro venerdì 5. I soldi di febbraio sono inviati con bonifico: quando li vedi sul conto, premi «Ricevuto».");
     expect(await premeRicevuto(MARTA, casaN(2), c.id)).toMatchObject({ dati: { esito: "registrato" } });
-    expect((await laCasa(MARTA, casaN(2))).soldi).toMatchObject([{ stato: { nome: "Consegnata", quando: "confermata da te oggi alle 10:00" }, bonifico: { conferma: false } }]);
+    expect((await laCasa(MARTA, casaN(2))).soldi).toMatchObject([{ stato: { nome: "Consegnata", quando: "confermata da te il 2 marzo" }, bonifico: { conferma: false } }]);
     expect(await inBreve()).toBe("Chiara Monti paga entro venerdì 5");
     il("2027-03-03");
     expect((await laCasa(MARTA, casaN(2))).soldi).toEqual([]);

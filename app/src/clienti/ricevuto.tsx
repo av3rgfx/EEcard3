@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
-import { comeCollegamento, Conferma, filaDelFoglio, PulsanteConPerche, pulsanteSulFondo, secondarioNelFoglio } from "../componenti.tsx";
-import { pallino, scelta } from "../lavoro/campi-dell-incarico.tsx";
+import { comeCollegamento, Conferma, filaDelFoglio, pallino, PulsanteConPerche, pulsanteSulFondo, scelta, secondarioNelFoglio } from "../componenti.tsx";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { ConIlNumero } from "./chiama.tsx";
 
@@ -79,7 +78,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
     </a>
   );
   return (
-    <div ref={zona} className="flex flex-col gap-3 pt-1">
+    <div ref={zona} className="flex flex-col gap-3 pt-3">
       {momento === "attesa" ? (
         <div className="flex flex-col gap-3 overflow-hidden rounded-interno border border-linea bg-carta">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">

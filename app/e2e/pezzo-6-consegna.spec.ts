@@ -117,7 +117,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await expect(daConsegnare(page)).toHaveText("Da consegnare a Marta Ferri893,00 €in contanti");
 
     // Il foglio accanto dice quando si vedrà.
-    await expect(page.getByRole("figure")).toHaveText("La ricevuta, come verrà stampata in due copieLa ricevuta si vede qui quando il conto, la fattura e chi ritira sono a posto.");
+    await expect(page.getByRole("figure")).toHaveText("La ricevuta, come verràLa ricevuta si vede qui quando tutto è a posto e la consegna si può registrare.");
     const chieste: string[] = [];
     page.on("request", (richiesta) => chieste.push(richiesta.url()));
 
@@ -558,12 +558,16 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     const spunte = page.getByRole("group", { name: "Che cosa consegni" }).getByRole("checkbox");
     await expect(spunte).toHaveCount(8);
     // 5.200,03 € meno 260,00 €, dopo i 1.211,25 € che Marta ha già ritirato oggi.
-    await expect(registra(page)).toHaveAccessibleDescription(
+    // In contanti non si può: resta il bonifico, con il perché (sessione 6e).
+    await expect(page.getByRole("group", { name: "Come li consegni" })).toContainText(
       `In contanti si arriva al massimo a 4.999,99 € al giorno per persona, e oggi Marta ${LUNGO} ha già ricevuto 1.211,25 €. Per questa somma serve un bonifico.`,
     );
+    await expect(page.getByRole("radio", { name: /^Contanti/ })).toBeDisabled();
+    await expect(page.getByRole("radio", { name: /^Bonifico/ })).toBeChecked();
     await guarda(page, "p6-limite-contanti");
     await ancheA(page, "p6-limite-contanti");
     for (const n of [4, 5, 6, 7]) await spunte.nth(n).uncheck();
+    await expect(page.getByRole("radio", { name: /^Contanti/ })).toBeChecked();
     await fattura(page).fill("FATTPA-0000000000000000000000000000001/B");
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
     await expect(daConsegnare(page)).toContainText("2.470,00 €");

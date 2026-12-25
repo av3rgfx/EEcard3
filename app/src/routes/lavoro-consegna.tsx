@@ -12,6 +12,8 @@ import {
   Riquadro,
   secondarioNelFoglio,
   useFuocoSullErrore,
+  pallino,
+  scelta,
 } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { ilGiorno } from "../guardiano/parole.ts";
@@ -41,7 +43,6 @@ import {
   type UltimaConsegna,
 } from "../lavoro/consegna.ts";
 import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from "../lavoro/consegna.server.ts";
-import { pallino, scelta } from "../lavoro/campi-dell-incarico.tsx";
 import { CampoDellaContabile, useContabile } from "../lavoro/carica-la-contabile.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";

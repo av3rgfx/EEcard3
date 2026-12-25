@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icona } from "../icone.tsx";
 import { doveSiCarica, PRIMI_BYTE, rifiutoInParole, rifiutoSubito } from "./contabile.ts";
 
 // Il caricamento della contabile in «Registra la consegna» (pezzo 6, sessione 6e; DESIGN.md, «Testi e forme dell'agente nella
@@ -119,11 +120,16 @@ export function CampoDellaContabile({
           </p>
         )}
         <p role="status" className="text-base">
-          {stato === "caricata" && "La contabile è caricata."}
+          {stato === "caricata" && (
+            <span className="flex items-center gap-2">
+              <Icona nome="spunta" spessa className="size-5 shrink-0 text-verde" />
+              La contabile è caricata.
+            </span>
+          )}
         </p>
       </div>
       <p id="contabile-aiuto" className="text-secondario text-testo-secondario wrap-anywhere">
-        Il PDF scaricato dal sito della banca, fino a 20 MB. Lo apre anche {chi}.
+        Il PDF scaricato dal sito della banca, fino a 20&nbsp;MB. Lo apre anche {chi}.
       </p>
       <noscript>
         <p className="text-base">Per caricare la contabile serve JavaScript, che in questo browser è spento.</p>
