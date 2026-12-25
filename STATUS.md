@@ -32,17 +32,17 @@ Fatta la **sessione 7a «Un conto del mese solo»**, la prima di codice del pezz
 
 *Velocità su GitHub, in ms, prima e dopo i dati grandi con i bonifici:*
 
-| | prima (tre giri) | dopo (due giri) | limite |
+| | prima (tre giri) | dopo (tre giri) | limite |
 |---|---|---|---|
-| la coda | 15,6–20,2 | 22,3–23,2 | 30 |
-| «Ricevute» | 18,2–21,5 | 27,7–33,0 | 42 |
-| la casa, di chi entra | 13,4–13,9 | 16,4–19,7 | 36 |
-| la scheda della casa | 12,5–14,7 | 16,9–18,1 | 39 |
-| «Registra l'incasso» | 11,2–13,5 | 15,8–17,6 | 39 |
+| la coda | 15,6–20,2 | 13,3–23,2 | 30 |
+| «Ricevute» | 18,2–21,5 | 17,5–33,0 | 42 |
+| la casa, di chi entra | 13,4–13,9 | 9,7–19,7 | 36 |
+| la scheda della casa | 12,5–14,7 | 10,7–18,1 | 39 |
+| «Registra l'incasso» | 11,2–13,5 | 9,2–17,6 | 39 |
 
-I giri «dopo» sono capitati su macchine più lente: anche pagine mai toccate sono salite di circa un quinto. Nella sessione cloud, che è più lenta di GitHub, la coda passa il limite in quasi ogni giro, **con il codice nuovo e con quello di prima, sugli stessi dati**: la causa non è il codice nuovo. Perché cresce «Ricevute», in ARCHITECTURE.md.
+Le macchine di GitHub non sono tutte uguali: due giri «dopo» sono capitati su macchine lente, dove sono salite anche pagine mai toccate, il terzo su una veloce. Nella sessione cloud, che è più lenta di GitHub, la coda passa il limite in quasi ogni giro, **con il codice nuovo e con quello di prima, sugli stessi dati**: la causa non è il codice nuovo. Perché cresce «Ricevute», in ARCHITECTURE.md.
 
-**I controlli su GitHub sono divisi.** Un giro è stato fermato dal tetto di 20 minuti, senza prove rosse: su una macchina lenta le 156 prove nel browser, una dopo l'altra, non ci stavano più. Adesso girano su quattro macchine insieme, ciascuna con il suo database vuoto, e il giro intero dura circa sei minuti e mezzo invece di diciassette o diciannove. *Da confermare;* motivo e alternativa in ARCHITECTURE.md, «Esiti della sessione 1.2», «Controlli».
+**I controlli su GitHub sono divisi.** Un giro è stato fermato dal tetto di 20 minuti, senza prove rosse: su una macchina lenta le 156 prove nel browser, una dopo l'altra, non ci stavano più. Adesso girano su quattro macchine insieme, ciascuna con il suo database vuoto, e il giro intero dura circa sette minuti invece di diciassette o diciannove. *Da confermare;* motivo e alternativa in ARCHITECTURE.md, «Esiti della sessione 1.2», «Controlli».
 
 **Riletture.** Tre lettori indipendenti, uno dopo l'altro, ciascuno sulle correzioni nate dal precedente e senza conoscerne le conclusioni; nessuno ha trovato difetti critici. Corretti, ciascuno con la sua prova: **uno alto** (i soldi di un mese «da prima di Connetto» non si potevano scrivere, nemmeno da Sara), tre medi e i bassi che toccavano questa sessione. **Revisione OCR** in delega e **`sentry-security-review`**: nessun difetto critico, alto o medio, nessuna vulnerabilità. Dettaglio in ARCHITECTURE.md.
 
