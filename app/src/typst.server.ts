@@ -29,8 +29,8 @@ export class TypstNonRiuscito extends Error {
   }
 }
 
-// Come comincia un file riuscito.
-const INIZIO = { pdf: "%PDF-", png: "\x89PNG" } as const;
+// Come comincia un file riuscito; «si» è la risposta di haLaPagina.
+const INIZIO = { pdf: "%PDF-", png: "\x89PNG", si: "1" } as const;
 
 let accesi = 0;
 // Chi registra passa davanti alle anteprime, che sono un di più: con il server affaticato un incasso non fallisce per loro.
@@ -40,9 +40,17 @@ const libera = () => {
   (code.documenti.shift() ?? code.anteprime.shift())?.();
 };
 
+// Con un file che arriva da fuori, un tetto alla memoria: un PDF fatto apposta la prenderebbe tutta (provato: 3 GB da un file di
+// 3 MB), e l'app sta in 256 MB. Il tetto lo mette la shell, che poi diventa Typst; i suoi argomenti li scriviamo noi. 126 e 127
+// sono la shell che non trova il programma.
+const SHELL = "/bin/sh";
+const CON_POCA_MEMORIA = ["-c", 'ulimit -v 307200 2>/dev/null; exec "$0" "$@"'];
+const NON_PARTITO = [126, 127];
+
+type ComeSiLancia = { inizio: (typeof INIZIO)[keyof typeof INIZIO]; sorgente?: string; tempoMassimoMs?: number | undefined; daFuori?: boolean };
 // Fa partire Typst e ne raccoglie il file.
-function lancia(argomenti: string[], { inizio, sorgente = "", tempoMassimoMs = TEMPO_MASSIMO_MS }: { inizio: (typeof INIZIO)[keyof typeof INIZIO]; sorgente?: string; tempoMassimoMs?: number | undefined }) {
-  const coda = inizio === INIZIO.png ? code.anteprime : code.documenti;
+function lancia(argomenti: string[], { inizio, sorgente = "", tempoMassimoMs = TEMPO_MASSIMO_MS, daFuori = false }: ComeSiLancia) {
+  const coda = inizio === INIZIO.pdf ? code.documenti : code.anteprime;
   return new Promise<Buffer>((riuscito, fallito) => {
     let ferma = () => {
       // Ancora in coda: quando toccherà a lui, il posto passa al prossimo.
@@ -63,7 +71,9 @@ function lancia(argomenti: string[], { inizio, sorgente = "", tempoMassimoMs = T
       // Nessuna shell e nessuna variabile dell'app: a Typst non servono né il segreto né l'indirizzo del database.
       let programma: ChildProcessByStdio<Writable, Readable, null>;
       try {
-        programma = spawn(process.env.CONNETTO_TYPST ?? path.resolve(TYPST.programma), argomenti, { env: {}, stdio: ["pipe", "pipe", "ignore"] });
+        const typst = process.env.CONNETTO_TYPST ?? path.resolve(TYPST.programma);
+        const [comando, prima] = daFuori ? [SHELL, [...CON_POCA_MEMORIA, typst]] : [typst, []];
+        programma = spawn(comando, [...prima, ...argomenti], { env: {}, stdio: ["pipe", "pipe", "ignore"] });
       } catch {
         // Il sistema lo rifiuta subito (poca memoria, dati troppo lunghi). Chi era in coda parte da un altro programma che
         // finisce: qui un errore non preso spegnerebbe l'app.
@@ -98,7 +108,7 @@ function lancia(argomenti: string[], { inizio, sorgente = "", tempoMassimoMs = T
         uscito();
         const file = Buffer.concat(pezzi);
         if (codice !== 0 || peso > PESO_MASSIMO || file.subarray(0, inizio.length).toString("latin1") !== inizio) {
-          no("TYPST_USCITA");
+          no(daFuori && NON_PARTITO.includes(codice ?? 0) ? "TYPST_AVVIO" : "TYPST_USCITA");
           return;
         }
         clearTimeout(orologio);
@@ -143,4 +153,19 @@ export function componi({ modello, dati, quando, immagine, tempoMassimoMs }: {
 export function comeImmagine(pdf: Buffer, ppi = 90): Promise<Buffer> {
   const sorgente = `#set page(width: 210mm, height: 297mm, margin: 0pt)\n#image(bytes((${pdf.join(",")},)), format: "pdf", width: 100%)`;
   return lancia([...COMUNI, ...comePng(ppi), "-", "-"], { inizio: INIZIO.png, sorgente });
+}
+
+// Se un PDF che arriva da fuori (la contabile, sessione 6e) si apre davvero e ha quella pagina. La pagina non si disegna: basta
+// aprirlo, e un file fatto apposta non prende né tempo né memoria. Un file rovinato, travestito o con una password dà «no»; se
+// il controllo non si può fare, l'errore passa a chi chiama: non è colpa del file.
+export async function haLaPagina(file: string, pagina: number): Promise<boolean> {
+  const sorgente = `#image(${JSON.stringify(`/${path.basename(file)}`)}, format: "pdf", page: ${String(pagina)}, width: 1pt)`;
+  const argomenti = ["eval", "--root", path.dirname(file), "--ignore-system-fonts", "--ignore-embedded-fonts", "--jobs", "1", "query(image).len()", "--in", "-"];
+  try {
+    await lancia(argomenti, { inizio: INIZIO.si, sorgente, daFuori: true });
+    return true;
+  } catch (errore) {
+    if (errore instanceof TypstNonRiuscito && errore.code === "TYPST_USCITA") return false;
+    throw errore;
+  }
 }

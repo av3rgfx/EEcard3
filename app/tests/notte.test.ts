@@ -91,14 +91,14 @@ describe("il lavoro notturno apre il canone del mese (storia 1, passo 5; scelte 
     expect(await mesiDi(PRATELLO)).toEqual([]);
     expect(await giroDellaNotte(prova.db, "2027-02-01")).toMatchObject({
       esito: "girato",
-      compiti: [{ compito: "canoni-del-mese", esito: "fatto", quante: 1 }, { compito: "misure-del-pilota" }],
+      compiti: [{ compito: "canoni-del-mese", esito: "fatto", quante: 1 }, { compito: "misure-del-pilota" }, { compito: "contabili-mai-usate" }],
     });
     expect(await mesiDi(PRATELLO)).toEqual(["2027-02 entro 2027-02-05"]);
     expect(await righe("select voce, importo from riga_del_canone order by voce")).toEqual([
       { voce: "canone", importo: 85000 },
       { voce: "oneri", importo: 6000 },
     ]);
-    expect(await giroDellaNotte(prova.db, "2027-02-01")).toMatchObject({ compiti: [{ compito: "canoni-del-mese", esito: "niente-da-fare", quante: 0 }, {}] });
+    expect(await giroDellaNotte(prova.db, "2027-02-01")).toMatchObject({ compiti: [{ compito: "canoni-del-mese", esito: "niente-da-fare", quante: 0 }, {}, {}] });
     expect(await mesiDi(PRATELLO)).toEqual(["2027-02 entro 2027-02-05"]);
   });
 
@@ -181,7 +181,7 @@ describe("il lavoro notturno apre il canone del mese (storia 1, passo 5; scelte 
     // Non ancora attiva: la casa non ha canoni, e non è un dato che manca.
     expect(await mesiDi(MIMOSE)).toEqual([]);
     // Via Savena senza il canone e Via dei Tigli 14, qui senza il giorno.
-    expect(giro).toMatchObject({ compiti: [{ compito: "canoni-del-mese", esito: "fatto", quante: 1, lasciate: 2 }, {}] });
+    expect(giro).toMatchObject({ compiti: [{ compito: "canoni-del-mese", esito: "fatto", quante: 1, lasciate: 2 }, {}, {}] });
     // Arrivato il dato, il mese saltato si recupera.
     await prova.pool.query("update locazione set canone = 70000 where casa_id = $1", [SAVENA]);
     await giroDellaNotte(prova.db, "2027-03-01");
@@ -200,7 +200,7 @@ describe("il lavoro notturno apre il canone del mese (storia 1, passo 5; scelte 
       expect(await righe("select mancano_per_il_mese_della_casa($1, '2027-02-01') as mancano", [casa])).toEqual([{ mancano: attesi }]);
     }
     // Con Via dei Tigli 14, qui senza il giorno: un mese aperto, sedici affitti lasciati.
-    expect(await giroDellaNotte(prova.db, "2027-02-01")).toMatchObject({ compiti: [{ compito: "canoni-del-mese", quante: 1, lasciate: 16 }, {}] });
+    expect(await giroDellaNotte(prova.db, "2027-02-01")).toMatchObject({ compiti: [{ compito: "canoni-del-mese", quante: 1, lasciate: 16 }, {}, {}] });
     expect(await mesiDi("00000000-0000-4000-8000-000000000500")).toEqual(["2027-02 entro 2027-02-05"]);
     // Senza una locazione in corso mancano tutti: nessuna, o una già finita.
     await prova.pool.query("update locazione set al = '2027-01-31', dal = '2026-01-01' where casa_id = '00000000-0000-4000-8000-000000000501'");
@@ -251,7 +251,7 @@ describe("i compiti del giro (scelta L; vincolo 5 del percorso 3)", () => {
   });
 
   test("l'elenco ha i canoni e le misure, ciascuno con un nome suo", () => {
-    expect(COMPITI.map((c) => c.nome)).toEqual(["canoni-del-mese", "misure-del-pilota"]);
+    expect(COMPITI.map((c) => c.nome)).toEqual(["canoni-del-mese", "misure-del-pilota", "contabili-mai-usate"]);
   });
 });
 
@@ -274,7 +274,7 @@ describe("le misure del pilota dal giorno 10 (scelta K; PRODUCT.md §13)", () =>
     await giroDellaNotte(prova.db, "2027-03-09");
     expect(await numeri()).toEqual([]);
     expect(await righeRimaste()).toHaveLength(4);
-    expect(await giroDellaNotte(prova.db, "2027-03-10")).toMatchObject({ compiti: [{}, { compito: "misure-del-pilota", esito: "fatto", quante: 1 }] });
+    expect(await giroDellaNotte(prova.db, "2027-03-10")).toMatchObject({ compiti: [{}, { compito: "misure-del-pilota", esito: "fatto", quante: 1 }, {}] });
     // Marta conta una volta, anche con due case.
     expect(await numeri()).toEqual([{ mese: "2027-02-01", hanno_visto: 2, proprietari: 3 }]);
     expect(await righeRimaste()).toEqual([{ mese: "2027-03-01" }]);
@@ -284,7 +284,7 @@ describe("le misure del pilota dal giorno 10 (scelta K; PRODUCT.md §13)", () =>
     await febbraio();
     await giroDellaNotte(prova.db, "2027-03-11");
     expect(await numeri()).toEqual([{ mese: "2027-02-01", hanno_visto: 2, proprietari: 3 }]);
-    expect(await giroDellaNotte(prova.db, "2027-03-11")).toMatchObject({ compiti: [{}, { esito: "niente-da-fare", quante: 0 }] });
+    expect(await giroDellaNotte(prova.db, "2027-03-11")).toMatchObject({ compiti: [{}, { esito: "niente-da-fare", quante: 0 }, {}] });
     await giroDellaNotte(prova.db, "2027-03-12");
     expect(await numeri()).toEqual([{ mese: "2027-02-01", hanno_visto: 2, proprietari: 3 }]);
     // Mai due numeri per lo stesso mese, nemmeno scritti a mano, e il numero non cambia.
@@ -297,7 +297,7 @@ describe("le misure del pilota dal giorno 10 (scelta K; PRODUCT.md §13)", () =>
     vi.spyOn(console, "error").mockImplementation(() => {});
     await prova.pool.query("create trigger ferma before delete on stato_visto for each row execute function riga_conservata()");
     try {
-      expect(await giroDellaNotte(prova.db, "2027-03-10")).toMatchObject({ compiti: [{ esito: "niente-da-fare" }, { compito: "misure-del-pilota", esito: "errore" }] });
+      expect(await giroDellaNotte(prova.db, "2027-03-10")).toMatchObject({ compiti: [{ esito: "niente-da-fare" }, { compito: "misure-del-pilota", esito: "errore" }, { esito: "niente-da-fare" }] });
       expect(await numeri()).toEqual([]);
       expect(await righeRimaste()).toHaveLength(4);
     } finally {

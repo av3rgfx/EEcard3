@@ -1,0 +1,177 @@
+import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { UNA_FOTO, UNA_PAGINA_WEB, unPdf } from "../prova/pdf-finti";
+import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
+import type { Operatore } from "../src/accesso/banco.server";
+import { applicaMigrazioni } from "../src/db.server";
+import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, rifiutoInParole, rifiutoSubito } from "../src/lavoro/contabile";
+import { riceviLaContabile } from "../src/lavoro/contabile.server";
+import { contabiliMaiUsate } from "../src/notte/contabili.server";
+import { databaseVuoto } from "./aiuto";
+import { casaN, creaCasa } from "./incassi";
+
+// La contabile del bonifico di ƎE, il primo file che entra in Connetto da fuori (pezzo 6, sessione 6e; ARCHITECTURE.md,
+// «Documenti, foto e ricevute» e «Esiti della sessione 6e»): solo un PDF vero, riconosciuto dal contenuto, fino a 20 MB e 20
+// pagine. Si salva com'è arrivato; una che non è servita la toglie il lavoro notturno. Solo file inventati.
+
+const ID_SARA = "00000000-0000-4000-8000-000000000307";
+const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
+const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
+
+let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+let sara: Operatore;
+let paola: Operatore;
+const operatore = async (id: string) => {
+  const { rows } = await prova.pool.query<Operatore>(
+    `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome
+     from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
+    [id],
+  );
+  if (!rows[0]) throw new Error(`nessun operatore ${id}`);
+  return rows[0];
+};
+// Il file come arriva dalla rete, a pezzi.
+const aPezzi = (file: Buffer, pezzo = 64 * 1024) =>
+  new ReadableStream<Uint8Array>({
+    start(strada) {
+      for (let da = 0; da < file.length; da += pezzo) strada.enqueue(new Uint8Array(file.subarray(da, da + pezzo)));
+      strada.close();
+    },
+  });
+const carica = (file: Buffer, { da = sara, casa = casaN(1), dichiarati = file.length } = {}) => riceviLaContabile(prova.db, da, casa, aPezzi(file), dichiarati);
+const salvate = async () => (await prova.pool.query<{ casa: string; da: string; peso: number; consegna: string | null }>(
+  "select casa_id as casa, da_lavoro_id as da, octet_length(contenuto) as peso, consegna_id as consegna from contabile_della_consegna order by caricata_il")).rows;
+const inSospeso = () => readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"));
+
+beforeAll(async () => {
+  prova = await databaseVuoto();
+  await applicaMigrazioni(prova.db);
+  await caricaViaDeiTigli(prova.db);
+  await prova.pool.query(
+    `insert into agenzia (id, nome) values ('${ID_ALTRA_AGENZIA}', 'Altra agenzia');
+     insert into account_di_lavoro (id, agenzia_id, nome, cognome) values ('${ID_PAOLA}', '${ID_ALTRA_AGENZIA}', 'Paola', 'Neri');
+     insert into account (tipo, account_di_lavoro_id, email, email_verificata) values ('lavoro', '${ID_PAOLA}', 'paola.neri@altra-esempio.it', true);`,
+  );
+  sara = await operatore(ID_SARA);
+  paola = await operatore(ID_PAOLA);
+  await creaCasa(prova.pool, 1);
+});
+beforeEach(async () => {
+  await prova.pool.query("truncate contabile_della_consegna");
+});
+const typst = process.env.CONNETTO_TYPST;
+afterEach(() => {
+  if (typst === undefined) delete process.env.CONNETTO_TYPST;
+  else process.env.CONNETTO_TYPST = typst;
+});
+afterAll(async () => {
+  await prova.chiudi();
+});
+
+describe("che cosa si accetta", () => {
+  test("un PDF vero si salva com'è, con la casa, chi l'ha caricato e senza una consegna", async () => {
+    const file = unPdf();
+    const esito = await carica(file);
+    expect(esito).toEqual({ esito: "caricata", id: expect.any(String) as string });
+    expect(await salvate()).toEqual([{ casa: casaN(1), da: ID_SARA, peso: file.length, consegna: null }]);
+    const { rows } = await prova.pool.query<{ contenuto: Buffer }>("select contenuto from contabile_della_consegna");
+    expect(rows[0]?.contenuto.equals(file)).toBe(true);
+    expect(inSospeso()).toEqual([]);
+  });
+
+  test("20 pagine sì, 21 no", async () => {
+    expect(await carica(unPdf({ pagine: PAGINE_DELLA_CONTABILE }))).toMatchObject({ esito: "caricata" });
+    expect(await carica(unPdf({ pagine: PAGINE_DELLA_CONTABILE + 1 }))).toEqual({ esito: "rifiutata", perche: "troppe-pagine" });
+    expect(await salvate()).toHaveLength(1);
+  });
+
+  test("20 MB giusti sì, un byte in più no, anche se il peso dichiarato non lo dice", async () => {
+    const giusto = unPdf({ peso: PESO_DELLA_CONTABILE });
+    expect(giusto).toHaveLength(PESO_DELLA_CONTABILE);
+    expect(await carica(giusto)).toMatchObject({ esito: "caricata" });
+    const troppo = unPdf({ peso: PESO_DELLA_CONTABILE + 1 });
+    for (const dichiarati of [troppo.length, 10, null]) expect(await carica(troppo, { dichiarati })).toEqual({ esito: "rifiutata", perche: "troppo-grande" });
+    expect(await salvate()).toHaveLength(1);
+    expect(inSospeso()).toEqual([]);
+  });
+
+  test("una foto, una pagina web travestita, un file vuoto, uno rovinato e uno con la password non passano", async () => {
+    expect(await carica(UNA_FOTO)).toEqual({ esito: "rifiutata", perche: "non-pdf" });
+    expect(await carica(Buffer.alloc(0))).toEqual({ esito: "rifiutata", perche: "non-pdf" });
+    expect(await riceviLaContabile(prova.db, sara, casaN(1), null, null)).toEqual({ esito: "rifiutata", perche: "non-pdf" });
+    expect(await carica(UNA_PAGINA_WEB)).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
+    expect(await carica(unPdf().subarray(0, 300))).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
+    expect(await carica(unPdf({ protetto: true }))).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
+    expect(await salvate()).toEqual([]);
+    expect(inSospeso()).toEqual([]);
+  });
+
+  test("se il controllo non si può fare, il file non si salva e non si dice che è sbagliato", async () => {
+    process.env.CONNETTO_TYPST = "/non/esiste";
+    await expect(carica(unPdf())).rejects.toMatchObject({ code: "TYPST_AVVIO" });
+    expect(await salvate()).toEqual([]);
+    expect(inSospeso()).toEqual([]);
+  });
+
+  test("la rete cade a metà: niente si salva, e niente resta sul disco", async () => {
+    const interrotto = new ReadableStream<Uint8Array>({
+      pull(strada) {
+        strada.enqueue(new Uint8Array(unPdf()));
+        strada.error(new Error("rete caduta"));
+      },
+    });
+    await expect(riceviLaContabile(prova.db, sara, casaN(1), interrotto, null)).rejects.toThrow();
+    expect(await salvate()).toEqual([]);
+    expect(inSospeso()).toEqual([]);
+  });
+
+  test("solo per una casa della propria agenzia", async () => {
+    expect(await carica(unPdf(), { da: paola })).toEqual({ esito: "non-trovata" });
+    expect(await carica(unPdf(), { casa: randomUUID() })).toEqual({ esito: "non-trovata" });
+    expect(await carica(unPdf(), { casa: "ieri" })).toEqual({ esito: "non-trovata" });
+    expect(await salvate()).toEqual([]);
+  });
+
+  test("più caricamenti insieme: tutti a posto, uno per volta", async () => {
+    const tutti = await Promise.all([unPdf(), UNA_FOTO, unPdf({ pagine: 3 }), unPdf({ protetto: true })].map((f) => carica(f)));
+    expect(tutti.map((e) => (e.esito === "rifiutata" ? e.perche : e.esito))).toEqual(["caricata", "non-pdf", "caricata", "non-si-apre"]);
+  });
+});
+
+describe("le stesse regole nel browser, prima di mandare il file", () => {
+  test("il peso e i primi byte", () => {
+    const inizio = (file: Buffer) => new Uint8Array(file.subarray(0, 1024));
+    expect(rifiutoSubito(1000, inizio(unPdf()))).toBeNull();
+    expect(rifiutoSubito(1000, inizio(Buffer.concat([Buffer.from("\uFEFF\r\n"), unPdf()])))).toBeNull();
+    expect(rifiutoSubito(1000, inizio(UNA_FOTO))).toBe("non-pdf");
+    expect(rifiutoSubito(1000, inizio(Buffer.concat([Buffer.from("<html>"), unPdf()])))).toBe("non-pdf");
+    expect(rifiutoSubito(0, new Uint8Array())).toBe("non-pdf");
+    expect(rifiutoSubito(PESO_DELLA_CONTABILE + 1, inizio(unPdf()))).toBe("troppo-grande");
+  });
+  test("ogni rifiuto dice che cosa serve", () => {
+    expect(rifiutoInParole("non-pdf")).toBe("Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dal sito della banca: una foto o una schermata non vanno bene.");
+    expect(rifiutoInParole("non-si-apre")).toBe("Questo PDF non si apre: è rovinato, o protetto da una password. Scarica di nuovo la contabile dal sito della banca.");
+    expect(rifiutoInParole("troppo-grande")).toBe("Questo file pesa più di 20 MB. Serve solo la contabile di questo bonifico, com'è scaricata dal sito della banca.");
+    expect(rifiutoInParole("troppe-pagine")).toBe("Questo PDF ha più di 20 pagine. Serve solo la contabile di questo bonifico.");
+  });
+});
+
+describe("il lavoro notturno toglie quelle mai usate", () => {
+  test("dopo un giorno intero, solo quelle senza una consegna", async () => {
+    await carica(unPdf());
+    const quando = async (istante: string) => {
+      await prova.pool.query("alter table contabile_della_consegna disable trigger contabile_della_consegna_conservata");
+      await prova.pool.query("update contabile_della_consegna set caricata_il = $1", [istante]);
+      await prova.pool.query("alter table contabile_della_consegna enable trigger contabile_della_consegna_conservata");
+    };
+    const notte = (oggi: string) => prova.db.transaction((tx) => contabiliMaiUsate.fai(tx, oggi));
+    // Caricata alle 23:30 di venerdì 5, ora di Roma: la notte di sabato no, quella di domenica sì.
+    await quando("2027-02-05T22:30:00Z");
+    expect(await notte("2027-02-06")).toEqual({ quante: 0 });
+    expect(await salvate()).toHaveLength(1);
+    expect(await notte("2027-02-07")).toEqual({ quante: 1 });
+    expect(await salvate()).toEqual([]);
+  });
+});

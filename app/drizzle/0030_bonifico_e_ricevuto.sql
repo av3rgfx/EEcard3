@@ -3,8 +3,7 @@
 -- della preferenza. Solo aggiunte: le consegne in contanti già registrate restano com'erano. Le parti generate vengono da
 -- src/db/schema.ts; le regole in fondo sono scritte a mano.
 CREATE TABLE "conferma_della_consegna" (
-	"id" uuid PRIMARY KEY NOT NULL,
-	"consegna_id" uuid NOT NULL,
+	"consegna_id" uuid PRIMARY KEY NOT NULL,
 	"persona_id" uuid NOT NULL,
 	"rappresentante_id" uuid,
 	"confermata_il" timestamp with time zone DEFAULT now() NOT NULL
@@ -34,7 +33,6 @@ ALTER TABLE "conferma_della_consegna" ADD CONSTRAINT "conferma_della_consegna_ra
 ALTER TABLE "contabile_della_consegna" ADD CONSTRAINT "contabile_della_consegna_da_lavoro_id_account_di_lavoro_id_fk" FOREIGN KEY ("da_lavoro_id") REFERENCES "public"."account_di_lavoro"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contabile_della_consegna" ADD CONSTRAINT "contabile_della_consegna_consegna_id_consegna_id_fk" FOREIGN KEY ("consegna_id") REFERENCES "public"."consegna"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contabile_della_consegna" ADD CONSTRAINT "contabile_casa_della_stessa_agenzia" FOREIGN KEY ("casa_id","agenzia_id") REFERENCES "public"."casa"("id","agenzia_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "conferma_una_per_consegna" ON "conferma_della_consegna" USING btree ("consegna_id");--> statement-breakpoint
 CREATE INDEX "conferma_della_consegna_persona_id_indice" ON "conferma_della_consegna" USING btree ("persona_id");--> statement-breakpoint
 CREATE INDEX "conferma_della_consegna_rappresentante_id_indice" ON "conferma_della_consegna" USING btree ("rappresentante_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "contabile_una_per_consegna" ON "contabile_della_consegna" USING btree ("consegna_id");--> statement-breakpoint

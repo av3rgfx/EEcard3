@@ -4,6 +4,7 @@ import { esitoDelCompito, giroDellaNotte as giri, type ESITI_DEL_COMPITO } from 
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { rigaDelCompito, rigaDellErrore } from "../registro.server.ts";
 import { canoniDelMese } from "./canoni.server.ts";
+import { contabiliMaiUsate } from "./contabili.server.ts";
 import { misureDelPilota } from "./misure.server.ts";
 
 // Il lavoro notturno (pezzo 4, sessione 4a; ARCHITECTURE.md, «Lavori a orario» ed «Esiti della sessione 4a»; scelta L):
@@ -17,7 +18,7 @@ export type Transazione = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type Compito = { nome: string; fai: (tx: Transazione, oggi: string) => Promise<{ quante: number; lasciate?: number }> };
 export type EsitoDelCompito = { compito: string; esito: (typeof ESITI_DEL_COMPITO)[number]; quante: number; lasciate: number };
 
-export const COMPITI: readonly Compito[] = [canoniDelMese, misureDelPilota];
+export const COMPITI: readonly Compito[] = [canoniDelMese, misureDelPilota, contabiliMaiUsate];
 
 // Il numero del blocco consultivo di PostgreSQL: uno qualsiasi, purché sempre lo stesso e di nessun altro.
 const BLOCCO = 20261221;

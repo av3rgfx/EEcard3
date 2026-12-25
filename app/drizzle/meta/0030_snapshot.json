@@ -1,5 +1,5 @@
 {
-  "id": "e492eee8-c26d-4b8a-890a-1eb628b4db17",
+  "id": "ccb56246-2bf5-4afb-b827-9c4108cec1d9",
   "prevId": "2448df6c-6a3e-4559-a42b-00188efb6463",
   "version": "7",
   "dialect": "postgresql",
@@ -1192,16 +1192,10 @@
       "name": "conferma_della_consegna",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "consegna_id": {
           "name": "consegna_id",
           "type": "uuid",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true
         },
         "persona_id": {
@@ -1225,21 +1219,6 @@
         }
       },
       "indexes": {
-        "conferma_una_per_consegna": {
-          "name": "conferma_una_per_consegna",
-          "columns": [
-            {
-              "expression": "consegna_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "conferma_della_consegna_persona_id_indice": {
           "name": "conferma_della_consegna_persona_id_indice",
           "columns": [

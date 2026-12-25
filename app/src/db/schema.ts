@@ -1047,15 +1047,15 @@ export const contabileDellaConsegna = pgTable(
   ],
 );
 
-// Il «Ricevuto» di una consegna con bonifico (sessione 6e; PRODUCT.md §10.3): chi l'ha premuto e quando, una volta sola. Il suo
-// id è il numero del modulo, come per la consegna. Lo preme la persona a cui è andata o, per una società, chi la rappresenta
-// quel giorno (trigger conferma_valida, migrazione 0030). Finché non c'è, la consegna è «inviata». Non cambia e non si cancella.
+// Il «Ricevuto» di una consegna con bonifico (sessione 6e; PRODUCT.md §10.3): chi l'ha premuto e quando. Una riga per consegna,
+// quindi una volta sola, anche da due dispositivi insieme. Lo preme la persona a cui è andata o, per una società, chi la
+// rappresenta quel giorno (trigger conferma_valida, migrazione 0030). Finché non c'è, la consegna è «inviata». Non cambia e non
+// si cancella.
 export const confermaDellaConsegna = pgTable(
   "conferma_della_consegna",
   {
-    id: uuid("id").primaryKey(),
     consegnaId: uuid("consegna_id")
-      .notNull()
+      .primaryKey()
       .references(() => consegna.id),
     personaId: uuid("persona_id")
       .notNull()
@@ -1063,11 +1063,7 @@ export const confermaDellaConsegna = pgTable(
     rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
     confermataIl: creatoIl("confermata_il"),
   },
-  (t) => [
-    uniqueIndex("conferma_una_per_consegna").on(t.consegnaId),
-    indice("conferma_della_consegna", t.personaId),
-    indice("conferma_della_consegna", t.rappresentanteId),
-  ],
+  (t) => [indice("conferma_della_consegna", t.personaId), indice("conferma_della_consegna", t.rappresentanteId)],
 );
 
 // Un giro del lavoro notturno, con l'esito di ogni compito. «finito_il» vuoto: il giro si è fermato a metà, e per la pagina
