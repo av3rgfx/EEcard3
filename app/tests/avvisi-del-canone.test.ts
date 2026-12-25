@@ -249,6 +249,16 @@ describe("«canone pagato»", () => {
     expect(arrivati().at(-1)).toMatchObject({ a: MARTA, testo: expect.stringContaining("è pagato: ti arriverà con bonifico.") as string });
   });
 
+  test("con il bonifico si dice anche da 5.000 € in su: il limite è solo dei contanti", async () => {
+    await creaCasa(2, { parziali: true, canone: 600000, oneri: 0, nonTrattenuto: true });
+    await prova.pool.query("update casa set consegna_preferita = 'bonifico'");
+    await paga({ casa: 2, mesi: [[FEBBRAIO, 600000]], importo: "3.000,00" });
+    svuotaMessaggiFinti();
+    il("2027-02-04");
+    await paga({ casa: 2, mesi: [[FEBBRAIO, 300000]], importo: "3.000,00" });
+    expect(arrivati().map((m) => m.testo.split("\n")[0])).toEqual(["Il canone di febbraio di Via del Pratello 2, int. 2, è pagato: ti arriverà con bonifico."]);
+  });
+
   test("con il bonifico, per la casa di una società non si dice «ti»: i soldi arrivano a lei", async () => {
     await creaCasa(3, { dellaSocieta: true });
     await prova.pool.query("update casa set consegna_preferita = 'bonifico'");

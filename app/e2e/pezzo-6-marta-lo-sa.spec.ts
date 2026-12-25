@@ -132,7 +132,7 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
   test("centinaia di ricevute: si apre l'anno di oggi, e gli altri si aprono uno per volta; i mesi passati aspettano ancora", async ({ browser }) => {
     const pagina = await marta(browser);
     const main = pagina.getByRole("main");
-    await expect(main).toContainText("I soldi di 119 mesi ti aspettano in agenzia.");
+    await expect(main).toContainText("I soldi di 120 mesi ti aspettano in agenzia.");
     await pagina.goto(`/casa/${casaN(5)}`);
     await expect(main).toContainText(new RegExp(`${ilMese(mesiPrima(1))}[ \\d]*: 864,50\\s€ ti aspettano in agenzia`));
     await expect(main).toContainText(new RegExp(`${ilMese(PRIMO)}: 864,50\\s€ ti aspettano in agenzia dal 4 ${MESE}\\. Passa quando vuoi`));

@@ -214,8 +214,8 @@ export type CasaDelCliente = {
     inAnticipo: MeseDellaCasa[];
     prossimo: { mese: string; scadenza: string; manca: number; inParte: boolean } | null;
   } | null;
-  // I mesi prima di quello di oggi con soldi non ancora consegnati, dal più vecchio, anche di un affitto finito (sessione 6d).
-  // Solo a chi legge la consegna: per chi abita la casa è sempre vuoto.
+  // Gli altri mesi con soldi non ancora consegnati, dal più vecchio (sessione 6d): quelli prima di oggi, e tutti quelli di un
+  // affitto finito. Solo a chi legge la consegna: per chi abita la casa è sempre vuoto.
   daPrima: MeseDellaCasa[];
   // Dove si paga e a chi va il canone; la consegna (termine, compenso e come la vuole) solo per chi possiede; la regola manca se
   // l'incarico è stato firmato prima che la chiedesse (sessione 6a, scelta K). «lui»: è chi guarda, o la
@@ -325,8 +325,9 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
         const { incarico } = casa;
         const letti = (quali: readonly MeseLetto[]) =>
           quali.flatMap((m) => (leggeIlMese(sue, m.mese, oggi) ? (meseDellaCasa(m, sue, { chi, personaId }, oggi) ?? []) : []));
-        const mesi = letti(cominciato ? affitto.mesi.filter((m) => m.mese >= meseDiOggi(oggi)) : []);
-        const primaDiOggi = locazioni.flatMap((l) => l.mesi.filter((m) => m.mese < meseDiOggi(oggi) && m.incassi.some((i) => i.consegna === null)));
+        const daOggi = cominciato ? affitto.mesi.filter((m) => m.mese >= meseDiOggi(oggi)) : [];
+        const mesi = letti(daOggi);
+        const altriCheAspettano = locazioni.flatMap((l) => l.mesi.filter((m) => !daOggi.includes(m) && m.incassi.some((i) => i.consegna === null)));
         const inAnticipo = mesi.filter((m) => m.mese > oggi);
         return {
           casaId: casa.id,
@@ -345,7 +346,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
                   prossimo: cominciato ? prossimoMese(affitto, inAnticipo, sue, oggi) : null,
                 }
               : null,
-          daPrima: puo("consegna") ? letti(primaDiOggi).sort((a, b) => a.mese.localeCompare(b.mese)) : [],
+          daPrima: puo("consegna") ? letti(altriCheAspettano).sort((a, b) => a.mese.localeCompare(b.mese)) : [],
           dove: puo("verbale-e-luogo-del-pagamento") ? (incarico?.dove ?? null) : null,
           aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: incarico.indicataId === chi } : null,
           consegna:

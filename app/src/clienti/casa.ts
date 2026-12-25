@@ -263,14 +263,14 @@ function soldiPerIncasso(casa: CasaDelCliente, mese: MeseDellaCasa): ({ soldi: S
     return { soldi: { frase: `${resta}${loAspettano} in agenzia ${articolato("dal", nudo(p.giorno))}.`, conto }, aspetta: true };
   });
 }
-// Prima i mesi passati che aspettano ancora, poi il mese di oggi; se ci sono tutti e due, ogni riga dice il suo. Che cosa può
+// Prima gli altri mesi che aspettano ancora, poi il mese di oggi; se ci sono tutti e due, ogni riga dice il suo. Che cosa può
 // fare chi li riceve si dice una volta, sull'ultima riga che aspetta.
 function soldiDi(casa: CasaDelCliente, oggi: string): Soldi[] {
   const mese = casa.affitto?.mese;
   const daPrima = casa.daPrima.length > 0;
   const righe = [...casa.daPrima, ...(mese ? [mese] : [])].flatMap((m) =>
     soldiPerIncasso(casa, m).flatMap((voce, n) => {
-      // Di un mese passato, ciò che è già consegnato sta in «Ricevute».
+      // Degli altri mesi, ciò che è già consegnato sta in «Ricevute».
       if (!voce || (m !== mese && m.pagamenti[n]?.consegna)) return [];
       return [{ ...voce, soldi: { ...voce.soldi, frase: daPrima ? `${meseConLAnno(m.mese, oggi)}: ${voce.soldi.frase.replace(/^C/, "c")}` : voce.soldi.frase } }];
     }),
@@ -280,10 +280,17 @@ function soldiDi(casa: CasaDelCliente, oggi: string): Soldi[] {
   return righe.map(({ soldi }, n) => (n === ultima ? { ...soldi, frase: `${soldi.frase} ${chePuoFare}` } : soldi));
 }
 const meseConLAnno = (mese: string, oggi: string) => (mese.slice(0, 4) === oggi.slice(0, 4) ? meseDi(mese) : meseEAnno(mese));
-// In «Le mie case», dopo il fatto del mese: «I soldi di febbraio ti aspettano in agenzia.»; con più di due mesi, quanti sono.
-function daPrimaInBreve(casa: CasaDelCliente, oggi: string): string {
-  const mesi = casa.daPrima.filter((m) => soldiPerIncasso(casa, m).some((voce) => voce?.aspetta)).map((m) => meseConLAnno(m.mese, oggi).toLowerCase());
-  if (mesi.length === 0) return "";
+// I mesi di cui c'è qualcosa da dare a chi possiede, anche quelli in anticipo.
+function mesiCheAspettano(casa: CasaDelCliente): MeseDellaCasa[] {
+  const { mese = null, inAnticipo = [] } = casa.affitto ?? {};
+  return [...casa.daPrima, ...(mese ? [mese] : []), ...inAnticipo].filter((m) => soldiPerIncasso(casa, m).some((voce) => voce?.aspetta));
+}
+// In «Le mie case», dopo il fatto del mese: «I soldi di gennaio e febbraio ti aspettano in agenzia.»; con più di due mesi,
+// quanti sono. Se aspetta solo il mese di oggi basta il suo fatto. Due affitti nello stesso mese lo nominano una volta.
+function cheAspettanoInBreve(casa: CasaDelCliente, oggi: string): string {
+  const aspettano = mesiCheAspettano(casa);
+  if (aspettano.every((m) => m === casa.affitto?.mese)) return "";
+  const mesi = [...new Set(aspettano.map((m) => meseConLAnno(m.mese, oggi).toLowerCase()))];
   const inAgenzia = casa.aChi?.lui ? "ti aspettano in agenzia" : `aspettano ${casa.aChi?.nome ?? ""} in agenzia`;
   return ` I soldi di ${mesi.length > 2 ? `${String(mesi.length)} mesi` : inElenco(mesi)} ${casa.consegna?.preferita === "bonifico" ? "arrivano con bonifico" : inAgenzia}.`;
 }
@@ -351,8 +358,8 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
   const arrivati =
     mese && stato === "in-parte" ? `Sono arrivati ${euro(mese.canone + mese.oneri - mese.manca)}, mancano ${euro(mese.manca)}: ` : "";
   // Con una parte già arrivata c'è forse qualcosa da ritirare: chi si muove lo dicono i soldi, come nel mese pagato.
-  // Lo stesso con i soldi di un mese passato che aspettano ancora.
-  const loDiconoISoldi = soldiDi(casa, oggi).length > 0;
+  // Lo stesso con i soldi di un altro mese che aspettano ancora, anche di quello che viene.
+  const loDiconoISoldi = soldiDi(casa, oggi).length > 0 || mesiCheAspettano(casa).length > 0;
   if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}.${loDiconoISoldi ? "" : ` ${NIENTE_DA_FARE}`}`;
   if (!arrivati && stato !== "non-pagato") return loDiconoISoldi ? null : NIENTE_DA_FARE;
   const entro = `${arrivati ? `${arrivati}erano` : "Era"} da pagare entro ${conArticolo(scadenza)}.`;
@@ -490,11 +497,11 @@ export function leCaseInPagina(viste: LeCaseDelCliente, oggi: string): LeCaseInP
               id: c.casaId,
               href: indirizzoDellaPagina(viste.case, c),
               indirizzo: indirizzoBreve(c.indirizzo),
-              stato: conDaPrima(fattoDi(c, oggi).breve, daPrimaInBreve(c, oggi)),
+              stato: conChiAspetta(fattoDi(c, oggi).breve, cheAspettanoInBreve(c, oggi)),
             })),
           },
         ];
-  const conDaPrima = (fatto: string, daPrima: string) => (daPrima ? `${conIlPunto(fatto)}${daPrima}` : fatto);
+  const conChiAspetta = (fatto: string, aspettano: string) => (aspettano ? `${conIlPunto(fatto)}${aspettano}` : fatto);
   const sue = viste.case.filter((c) => c.perLa === null);
   const piuDiUna = viste.case.length > 1;
   return {
@@ -514,7 +521,7 @@ export function leCaseInPagina(viste: LeCaseDelCliente, oggi: string): LeCaseInP
           ...viste.societa.flatMap((s) => gruppo(s.id, `Per ${s.ragioneSociale} · la rappresenti tu`, viste.case.filter((c) => c.perLa?.id === s.id))),
         ]
       : [],
-    calma: piuDiUna && viste.case.every((c) => c.ruolo === "proprietario" && c.daPrima.length === 0 && !["senza-canone", "pagato", "in-parte"].includes(statoDi(c, oggi))) ? NIENTE_DA_FARE : null,
+    calma: piuDiUna && viste.case.every((c) => c.ruolo === "proprietario" && mesiCheAspettano(c).length === 0 && !["senza-canone", "pagato", "in-parte"].includes(statoDi(c, oggi))) ? NIENTE_DA_FARE : null,
     abitate: viste.diPrima.map((c) => ({ indirizzo: indirizzoBreve(c.indirizzo), testo: affittoFinito(c) })),
     societa: viste.societa.map((s) => ({
       ...s,
