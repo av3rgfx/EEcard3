@@ -234,7 +234,7 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 3. Mercoledì sera Luca carica la contabile di quei 1.180,00 €: nessun avviso, perché è la cifra del canone. Marta legge «Hai già confermato 1.180,00 € il 7 aprile: sono questi?» e sceglie «È quello che ho già confermato». Restano da pagare 95,00 €, non zero.
 4. Luca riceve il messaggio e legge «Aprile: manca ancora una parte», 95,00 €, senza rimproveri, con di nuovo dove pagare. Sara trova i 95,00 € nella scheda della casa e in «Oggi». A Luca non parte nessun sollecito.
 5. Giovedì 8 Luca manda 95,00 € e carica la seconda contabile.
-6. Lunedì 12 Marta telefona a Sara: «Sono arrivati». Sara apre «Soldi arrivati a Marta Ferri» e sceglie «Al telefono». Nello stesso istante Marta preme «Ricevuto» dal telefono. Ne resta uno solo: chi arriva secondo legge chi ha già confermato, quando e quanto.
+6. Lunedì 12 Marta telefona a Sara: «Sono arrivati». Sara apre «Soldi arrivati a Marta Ferri» e sceglie «Al telefono». Nello stesso istante Marta preme «Ricevuto» dal telefono. Tutte e due vedono i 1.180,00 € già scritti cinque giorni prima e rispondono «Sono altri soldi». Ne resta uno solo: chi arriva secondo legge chi ha già confermato, quando e quanto.
 7. Aprile è pagato, in due parti, con due contabili. In agenzia un acconto in contanti per questa casa resta rifiutato.
 
 ### Storia 3. Davide paga sul conto di ƎE, e mancano 10 euro
@@ -243,7 +243,7 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 2. Martedì 2 fa il bonifico, ma scrive 790,00 €. Giovedì 4 i soldi sono sul conto di ƎE.
 3. Venerdì 5 Sara guarda il conto della banca, apre i «Bonifici attesi» e trova Davide. In «Registra il bonifico» marzo è già spuntato; senza il giorno di arrivo il pulsante è spento, con il perché, e una data di domani è rifiutata. Scrive 790,00 € e 4 marzo.
 4. Legge che mancheranno 10,00 € e registra, anche se l'incarico non ammette i parziali: i soldi sono già arrivati. Preme due volte e cade la rete: quando torna, il bonifico registrato è uno solo, con una ricevuta sola. La ricevuta dice «bonifico arrivato il 4 marzo 2027», registrato il 5, e il residuo.
-5. Lunedì 8 Elena Riva rilegge il conto e vede gli stessi 790,00 €. Prova a registrarli: legge che Sara l'ha già fatto venerdì. Se fossero altri soldi dovrebbe dirlo lei, con una spunta. Lascia stare.
+5. Lunedì 8 Elena Riva rilegge il conto e vede gli stessi 790,00 €. Prova a registrarli: legge che Sara l'ha già fatto venerdì. Se fossero altri soldi dovrebbe dirlo lei, con «Sono altri soldi». Lascia stare.
 6. Davide legge «Marzo: manca ancora una parte», 10,00 €. Andrea legge che 750,50 € lo aspettano in agenzia (790,00 € meno 39,50 €), con le regole del pezzo 6. Giulia Neri, che rappresentava la società prima, non vede niente.
 
 *Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket.

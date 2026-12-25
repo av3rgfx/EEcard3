@@ -105,7 +105,7 @@ _Da evitare_: accesso a pagamento, pubblicazione
 ### Denaro
 
 **Canone del mese**:
-L'importo che l'inquilino deve per un mese di locazione, con le sue versioni. È pagato quando chi è incaricato di riceverlo lo ha ricevuto: l'agenzia, se il proprietario l'ha indicata, oppure il proprietario.
+L'importo che l'inquilino deve per un mese di locazione, con le sue versioni. È pagato quando chi è incaricato di riceverlo lo ha ricevuto: l'agenzia, se il proprietario l'ha indicata, oppure il proprietario. *Proposta del 25/12/2026, da confermare:* anche quando un bonifico arriva all'altro dei due (PRODUCT.md §12).
 _Da evitare_: affitto (indica la locazione), rata, mensilità
 
 **Oneri accessori**:
@@ -125,7 +125,7 @@ La conferma, data da chi ha ricevuto il denaro, che un importo è arrivato. Dire
 _Da evitare_: pagato (senza dire chi lo conferma), saldato
 
 **Arrivo** *(25/12/2026, nome da confermare; solo nel codice e nei documenti)*:
-L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona. Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €».
+L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona o ha visto l'estratto del suo conto. Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €».
 _Da evitare_: incasso (da solo, che è quello dell'agenzia), accredito
 
 **Consegna**:
