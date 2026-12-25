@@ -91,8 +91,7 @@ export async function clienteConLeRicevute(
   const letto = await richiediCliente(richiesta, lElencoInSql(oggi));
   const chi = dentro(letto, oggi);
   const elenco = lElencoDelCliente(letto.inPiu, letto.personaId, oggi);
-  const { ricevute, inizio } = await leAperte(chi.accesso.db, quali(elenco), letto.personaId, oggi);
-  return { ...chi, elenco, ricevute: leRicevuteDelCliente({ rapporti: letto.inPiu.rapporti, ricevute }, letto.personaId, oggi), inizio };
+  return { ...chi, elenco, ...(await leAperte(chi.accesso.db, quali(elenco), letto.inPiu.rapporti, letto.personaId, oggi)) };
 }
 
 // Con una ricevuta sola, per la sua pagina e per il suo PDF: null se non c'è, o se oggi non la legge.

@@ -10,13 +10,12 @@ import { decidi, leggeIlMese, leggeLaRicevuta, rappresentaOggi, type Fonti } fro
 // ARCHITECTURE.md, «Esiti della sessione 6d»): quelle del canone e quelle della consegna. Come le case, si leggono dentro la
 // richiesta di chi è entrato, poi si tiene solo ciò che la tabella gli dà oggi. L'elenco, la pagina di una ricevuta e il suo
 // PDF passano tutti da «fontiSeLaLegge»: la decisione è una.
-// La scheda «Ricevute» legge in due tempi: prima l'elenco, con ciò che serve a decidere e a scegliere casa e anno; poi le
-// ricevute dell'anno aperto. Chi ne apre una legge quella sola.
+// La scheda «Ricevute» legge in due tempi: prima l'elenco di quelle del canone, con ciò che serve a decidere e a scegliere
+// casa e anno; poi quelle dell'anno aperto, con le consegne di quei pagamenti. Chi ne apre una legge quella sola.
 
 // Ciò che serve a decidere. «personaId» e «societaId»: chi ha pagato; una consegna non li ha, e non ha una locazione sola.
 type DaDecidere = { di: "canone" | "consegna"; casaId: string; locazioneId: string | null; personaId: string | null; societaId: string | null };
-// Una riga dell'elenco. «id»: della ricevuta del canone, o della consegna, che può non avere una ricevuta (prima della 6c).
-type VoceLetta = DaDecidere & { id: string; mesi: string[]; carta: boolean };
+type VoceLetta = Omit<DaDecidere, "di"> & { id: string; mesi: string[]; carta: boolean };
 export type ElencoLetto = { rapporti: RapportoLetto[]; case: (Indirizzo & { id: string })[]; voci: VoceLetta[] };
 
 // «registrata»: il giorno in cui è stata registrata; di una ricevuta di carta può venire dopo. «da»: chi l'ha registrata per ƎE.
@@ -47,26 +46,21 @@ const DELLE_CASE_CHE_POSSIEDE = sql`any(array(select x.casa_id from rapporti x w
 const LA_CASA = (id: SQL) => sql`(select json_build_object('id', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune) from casa c where c.id = ${id})`;
 const CHI_REGISTRA = (id: SQL) => sql`(select a.nome || ' ' || a.cognome from account_di_lavoro a where a.id = ${id})`;
 
-// L'elenco, dal più recente; registrate nello stesso istante, la consegna viene dopo il suo incasso. Di chi possiede, le ricevute di ogni affitto della casa e le consegne; di chi abita o abitava, le
-// ricevute del suo affitto. Solo case attive (§10.7).
+// L'elenco delle ricevute del canone, dalla più recente: di chi possiede, quelle di ogni affitto della casa; di chi abita o
+// abitava, quelle del suo. Solo case attive (§10.7).
 export const lElencoInSql = (oggi: string): SQL<ElencoLetto> => sql<ElencoLetto>`(
-  with ${I_SUOI_RAPPORTI}, voci as (
-    select 'canone' as di, r.id, l.casa_id, l.id as locazione_id, i.persona_id, i.societa_id, i.giorno, i.registrato_il, r.numero, r.carta is not null as carta,
-      array(select k.mese from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = i.id) as mesi
-    from (
-      select l.id, l.casa_id from locazione l where l.casa_id = ${DELLE_CASE_CHE_POSSIEDE}
-      union
-      select l.id, l.casa_id from locazione l where l.id = any(array(select x.locazione_id from rapporti x where x.tipo = 'inquilino'))) l
-      join incasso i on i.locazione_id = l.id join ricevuta r on r.incasso_id = i.id
-    where l.casa_id = ${IN_CASE_ATTIVE(oggi)}
-    union all
-    select 'consegna', u.id, u.casa_id, null, null, null, u.giorno, u.registrata_il, null, false,
-      array(select k.mese from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id)
-    from consegna u where u.casa_id = ${DELLE_CASE_CHE_POSSIEDE} and u.casa_id = ${IN_CASE_ATTIVE(oggi)})
+  with ${I_SUOI_RAPPORTI}
   select json_build_object('rapporti', ${RAPPORTI_IN_JSON},
-    'case', (select coalesce(json_agg(${LA_CASA(sql`v.casa_id`)}), '[]') from (select distinct casa_id from voci) v),
-    'voci', (select coalesce(json_agg(json_build_object('di', v.di, 'id', v.id, 'casaId', v.casa_id, 'locazioneId', v.locazione_id, 'personaId', v.persona_id,
-        'societaId', v.societa_id, 'mesi', v.mesi, 'carta', v.carta) order by v.giorno desc, v.registrato_il desc, v.di desc, v.numero desc), '[]') from voci v)))`;
+    'case', (select coalesce(json_agg(${LA_CASA(sql`x.casa_id`)}), '[]') from (select distinct casa_id from rapporti) x),
+    'voci', (select coalesce(json_agg(json_build_object('id', r.id, 'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'carta', r.carta is not null,
+        'mesi', array(select k.mese from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = i.id))
+        order by i.giorno desc, i.registrato_il desc, r.numero desc), '[]')
+      from (
+        select l.id, l.casa_id from locazione l where l.casa_id = ${DELLE_CASE_CHE_POSSIEDE}
+        union
+        select l.id, l.casa_id from locazione l where l.id = any(array(select x.locazione_id from rapporti x where x.tipo = 'inquilino'))) l
+        join incasso i on i.locazione_id = l.id join ricevuta r on r.incasso_id = i.id
+      where l.casa_id = ${IN_CASE_ATTIVE(oggi)})))`;
 
 // Le ricevute per intero, da dove dice «canone» e «consegna», dalla più recente.
 const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(x.ricevuta order by x.giorno desc, x.registrato_il desc, x.di desc, x.numero desc), '[]') from (
@@ -95,16 +89,6 @@ export const unaRicevutaInSql = (oggi: string, id: string | null): SQL<LeRicevut
     sql`r.id = ${id}::uuid and u.casa_id = ${DELLE_CASE_CHE_POSSIEDE} and u.casa_id = ${IN_CASE_ATTIVE(oggi)}`,
   )}))`;
 
-// Quelle dell'elenco che si aprono, e da quando le ricevute stanno in Connetto: una richiesta sola per tutti e due.
-export async function leAperte(db: Database, aperte: readonly VoceDelCliente[], personaId: string, oggi: string): Promise<{ ricevute: RicevutaLetta[]; inizio: InizioDelleRicevute }> {
-  const di = (quali: VoceDelCliente["di"]) => sql`any(${sql.param(aperte.flatMap((v) => (v.di === quali ? [v.id] : [])))}::uuid[])`;
-  const { rows } = await db.execute<{ mese: string | null; primaDiCarta: boolean | null; ricevute: RicevutaLetta[] }>(
-    sql`select q.*, ${perIntero(sql`r.id = ${di("canone")}`, sql`u.id = ${di("consegna")}`)} as ricevute from (${inizioDelleRicevuteInSql(personaId, oggi)}) q`,
-  );
-  const [riga] = rows;
-  return { ricevute: riga?.ricevute ?? [], inizio: riga?.mese ? { mese: riga.mese, primaDiCarta: riga.primaDiCarta === true } : null };
-}
-
 // --- Che cosa ne legge oggi. Le ricevute del canone con la riga «Canone», mese per mese; quelle della consegna con la riga
 // «Consegna e riepilogo»: chi possiede la casa oggi le legge tutte, chi la abita nessuna, neanche se quel mese l'ha pagato lui.
 function fontiSeLaLegge(rapporti: readonly RapportoLetto[], r: DaDecidere, mesi: readonly string[], personaId: string, oggi: string): Fonti | null {
@@ -117,11 +101,11 @@ function fontiSeLaLegge(rapporti: readonly RapportoLetto[], r: DaDecidere, mesi:
   return leggeLaRicevuta(fonti, { mesi, haPagato }, oggi) ? fonti : null;
 }
 
-export type VoceDelCliente = Pick<VoceLetta, "di" | "id" | "casaId" | "mesi" | "carta">;
+export type VoceDelCliente = VoceLetta;
 export type ElencoDelCliente = { case: ElencoLetto["case"]; voci: VoceDelCliente[] };
 
 export function lElencoDelCliente({ rapporti, case: lette, voci }: ElencoLetto, personaId: string, oggi: string): ElencoDelCliente {
-  const sue = voci.filter((v) => fontiSeLaLegge(rapporti, v, v.mesi, personaId, oggi));
+  const sue = voci.filter((v) => fontiSeLaLegge(rapporti, { ...v, di: "canone" }, v.mesi, personaId, oggi));
   // Le case delle sole ricevute che legge, da quella con la più recente.
   const ordine = [...new Set(sue.map((v) => v.casaId))];
   return { case: ordine.flatMap((id) => lette.find((c) => c.id === id) ?? []), voci: sue };
@@ -152,4 +136,29 @@ export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, pe
       },
     ];
   });
+}
+
+// Quelle dell'elenco che si aprono, con le consegne dei loro incassi per chi le legge, e da quando le ricevute stanno in
+// Connetto: una richiesta sola per tutto.
+export async function leAperte(
+  db: Database,
+  aperte: readonly VoceDelCliente[],
+  rapporti: RapportoLetto[],
+  personaId: string,
+  oggi: string,
+): Promise<{ ricevute: RicevutaDelCliente[]; inizio: InizioDelleRicevute }> {
+  const una = (quali: readonly VoceDelCliente[]) => sql`any(${sql.param(quali.map((v) => v.id))}::uuid[])`;
+  const conLaConsegna = aperte.filter((v) => fontiSeLaLegge(rapporti, { ...v, di: "consegna" }, v.mesi, personaId, oggi));
+  const intere = perIntero(
+    sql`r.id = ${una(aperte)}`,
+    sql`u.id = any(array(select i.consegna_id from ricevuta r join incasso i on i.id = r.incasso_id where r.id = ${una(conLaConsegna)}))`,
+  );
+  const { rows } = await db.execute<{ mese: string | null; primaDiCarta: boolean | null; ricevute: RicevutaLetta[] }>(
+    sql`select q.*, ${intere} as ricevute from (${inizioDelleRicevuteInSql(personaId, oggi)}) q`,
+  );
+  const [riga] = rows;
+  return {
+    ricevute: leRicevuteDelCliente({ rapporti, ricevute: riga?.ricevute ?? [] }, personaId, oggi),
+    inizio: riga?.mese ? { mese: riga.mese, primaDiCarta: riga.primaDiCarta === true } : null,
+  };
 }

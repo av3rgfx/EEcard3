@@ -85,7 +85,7 @@ function chiHaAvutoISoldi({ chi, societa, delegato, delegaDel }: ConsegnaDelClie
 }
 
 // «?casa=», «?anno=» e «?mese=2027-01»: ciò che non c'è non si dice, e si apre il mese più recente fra quelli rimasti.
-// «voci»: quelle con un mese dell'anno aperto, in quella casa. Solo queste si leggono per intero.
+// «voci»: quelle con un mese dell'anno aperto, in quella casa. Solo queste, e le loro consegne, si leggono per intero.
 export function annoAperto({ voci }: ElencoDelCliente, q: URLSearchParams): { casaId: string; mesi: string[]; scelto: string; anno: string; voci: VoceDelCliente[] } | null {
   const casaId = voci.find((v) => v.casaId === q.get("casa"))?.casaId ?? voci[0]?.casaId;
   const sue = voci.filter((v) => v.casaId === casaId);
