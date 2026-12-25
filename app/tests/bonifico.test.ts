@@ -12,6 +12,7 @@ import { bonificoDaRegistrare, registraIlBonifico, type EsitoDelBonifico } from 
 import { ilRiepilogo } from "../src/lavoro/consegna";
 import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.server";
 import { registraLIncasso } from "../src/lavoro/incasso.server";
+import { intestazione, nomeDi, preparaIFile, ricevutaDelCanone } from "../src/lavoro/ricevuta.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
 import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, incassaIn, locazioneN, personaN, societaN, type Casa } from "./incassi";
@@ -308,6 +309,14 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     expect(await quanti()).toBe(2);
   });
 
+  test("lo stesso mese di un'altra casa sua, tre settimane dopo, non chiede niente: conta solo il mese di questo affitto", async () => {
+    await creaCasa(2, { inquilino: 1, dal: MARZO });
+    await notte(OGGI);
+    await registra();
+    const DOPO = new Date("2027-03-26T09:10:00Z");
+    expect(await registra({ casa: 2, chi: 1, arrivato: "2027-03-25", adesso: DOPO })).toEqual({ esito: "registrato" });
+  });
+
   test("i contanti di un'altra casa e i bonifici di un'altra persona, lì, non c'entrano", async () => {
     await creaCasa(2, { inquilino: 1, dal: MARZO, dovePaga: "agenzia" });
     await creaCasa(3, { dal: MARZO });
@@ -379,6 +388,25 @@ describe("i giorni (scelta D)", () => {
     expect(await registra({ arrivato: "2026-03-04" })).toEqual({ esito: "registrato" });
   });
 
+  test("un mese aperto da più di un anno: i soldi già scritti per quel mese si vedono e chiedono, anche se sono più vecchi di un anno", async () => {
+    await creaCasa(2, { dal: "2026-01-01", attivaDal: "2026-01-01" });
+    await creaCasa(3, { dal: "2026-01-01", attivaDal: "2026-01-01", dovePaga: "bonifico-proprietario" });
+    await notte(OGGI);
+    const GENNAIO = "2026-01-01";
+    await incassaIn(prova.pool, 2, { giorno: "2026-01-10", parti: [[GENNAIO, 30000]], mezzo: "bonifico" });
+    await arrivaIn(prova.pool, 3, { parti: [[GENNAIO, 30000]], il: "2026-01-10T09:00:00Z" });
+    await cambiaDovePaga(prova.pool, 3, "bonifico-ee", "2027-02-25");
+    for (const casa of [2, 3]) expect(await registra({ casa, mesi: [[GENNAIO, 61000]], importo: "610,00" })).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: 30000, scritto: "2026-01-10" }] });
+  });
+
+  test("il giorno più lontano che si può scrivere trova anche i soldi arrivati nei venti giorni prima", async () => {
+    await creaCasa(2, { dal: "2026-02-01", attivaDal: "2026-02-01" });
+    await notte(OGGI);
+    const FEBBRAIO_2026 = "2026-02-01";
+    await incassaIn(prova.pool, 2, { giorno: "2026-02-13", parti: [[FEBBRAIO_2026, DOVUTO]], mezzo: "bonifico" });
+    expect(await registra({ casa: 2, mesi: [["2026-03-01", DOVUTO]], arrivato: "2026-03-04" })).toMatchObject({ esito: "altri-soldi", scritti: [{ arrivato: "2026-02-13" }] });
+  });
+
   test("arrivato due giorni dopo l'uscita: lo paga chi abitava, per il suo mese", async () => {
     await finisce(1);
     const APRILE_3 = new Date("2027-04-03T09:00:00Z");
@@ -394,6 +422,17 @@ describe("i giorni (scelta D)", () => {
     expect(await nelDatabase({ casa: 2, giorno: "2027-04-02", il: APRILE_3 })).toBe("accettata");
   });
 
+  test("chi è uscito prima degli altri inquilini paga i mesi fino alla sua uscita, non quelli dopo", async () => {
+    await prova.pool.query("update inquilino set al = '2027-03-31' where locazione_id = $1", [locazioneN(1)]);
+    await prova.pool.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Karim', 'Haddad')", [personaN(9), ID_AGENZIA]);
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(1), personaN(9), ID_AGENZIA, MARZO]);
+    const oggi = "2027-04-02";
+    await notte(oggi);
+    expect((await daPagare({ oggi }))?.mesi.map((m) => m.mese)).toEqual([MARZO]);
+    expect((await daPagare({ chi: 9, oggi }))?.mesi.map((m) => m.mese)).toEqual([MARZO, APRILE, "2027-05-01"]);
+    expect(await registra({ mesi: [[APRILE, DOVUTO]], arrivato: "2027-04-01", adesso: new Date("2027-04-02T09:00:00Z") })).toMatchObject({ esito: "cambiato" });
+  });
+
   test("arrivato tre giorni prima dell'ingresso: il primo mese si apre e risulta pagato", async () => {
     await creaCasa(2, { dal: APRILE });
     expect((await daPagare({ casa: 2 }))?.mesi.map((m) => [m.mese, m.aperto])).toEqual([[APRILE, false]]);
@@ -402,6 +441,18 @@ describe("i giorni (scelta D)", () => {
     // Anche se l'affitto comincia fra due mesi: si vede il suo primo mese, e solo quello.
     await creaCasa(3, { dal: "2027-06-01" });
     expect((await daPagare({ casa: 3 }))?.mesi.map((m) => m.mese)).toEqual(["2027-06-01"]);
+  });
+
+  test("i due file conservati dicono «bonifico», il giorno in cui è arrivato e quello in cui si è registrato", async () => {
+    expect(await registra({ importo: "500,00" })).toEqual({ esito: "registrato" });
+    const { parte, ...testa } = await intestazione(prova.db, sara, { casaId: casaN(1), personaId: personaN(1), societaId: null }, OGGI);
+    const numero = { numero: 1, anno: 2027, carta: null, blocchetto: null };
+    const mesi = [{ mese: MARZO, canone: 85000, oneri: 6000, giaPagato: 0, pagato: 50000 }];
+    const dati = { ...testa, chiPaga: parte, numero, registrataIl: ADESSO.toISOString(), giorno: OGGI, arrivatoIl: IERI, da: nomeDi(sara), mesi };
+    const attesi = await preparaIFile(ricevutaDelCanone(dati), ADESSO);
+    const salvati = await righe<{ tipo: string; contenuto: Buffer }>("select tipo, contenuto from file_della_ricevuta");
+    expect(salvati).toHaveLength(2);
+    for (const { tipo, contenuto } of attesi) expect(salvati.find((f) => f.tipo === tipo)?.contenuto.equals(contenuto), tipo).toBe(true);
   });
 
   test("arrivato il 31 dicembre e registrato il 4 gennaio: il numero è dell'anno nuovo, quello vecchio resta fermo", async () => {

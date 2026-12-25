@@ -117,7 +117,7 @@ const contantiDel = (ora: Situazione, giorno: string) => ora.contanti.find((c) =
 // Gli affitti di cui si possono registrare dei soldi arrivati a ƎE, in agenzia o sul suo conto: per la pagina della persona e per la
 // scheda della casa (sessioni 5b e 7b). Una riga per inquilino, con il mese più vecchio che manca e quanti altri. Di chi è uscito
 // solo i mesi ancora aperti fino all'uscita, perché il suo bonifico può arrivare dopo; chi deve ancora entrare c'è, perché può
-// arrivare prima. Una sottorichiesta della stessa pagina.
+// arrivare prima. In uno stesso affitto viene prima chi ci abita ancora. Una sottorichiesta della stessa pagina.
 export type DaIncassare = Indirizzo & {
   casaId: string;
   societa: string | null;
@@ -147,7 +147,7 @@ export const affittiDaPagareInJson = (di: { persona: SQL } | { casa: SQL }, agen
   return sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
     'locazioneId', l.id, 'chi', parte.chi, 'personaId', x.da_chi, 'societaId', parte.societa_id, 'societa', parte.ragione_sociale, 'dal', x.dal, 'al', x.al, 'dovePaga', i.dove_paga,
-    'mese', m.mese, 'altri', coalesce(m.quanti - 1, 0)) order by c.creata_il, c.id, l.dal desc, x.persona_id nulls last, x.creato_il, x.id), '[]')
+    'mese', m.mese, 'altri', coalesce(m.quanti - 1, 0)) order by c.creata_il, c.id, l.dal desc, coalesce(x.al < ${oggi}::date, false), x.persona_id nulls last, x.creato_il, x.id), '[]')
   from (${inquilini}) x
     join locazione l on l.id = x.locazione_id
     join casa c on c.id = l.casa_id and c.attiva_dal <= ${oggi}::date

@@ -286,6 +286,15 @@ describe("da dove si registra", () => {
     expect(await dellaCasa(casaN(1), "2027-04-10")).toEqual([]);
   });
 
+  test("uno è uscito e l'altro è rimasto: nella scheda della casa viene prima chi ci abita ancora", async () => {
+    alle("2027-03-05T09:10:00Z");
+    await creaCasa(1, { dal: MARZO, dovePaga: "bonifico-ee" });
+    await aMano(`update inquilino set al = '2027-03-10' where locazione_id = '${locazioneN(1)}';
+      insert into persona (id, agenzia_id, nome, cognome) values ('${personaN(9)}', '${ID_AGENZIA}', 'Karim', 'Haddad');
+      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(1)}', '${personaN(9)}', '${ID_AGENZIA}', '${MARZO}')`);
+    expect((await dellaCasa(casaN(1), "2027-03-12"))?.map((r) => r[2])).toEqual(["Karim Haddad", "Chiara Monti"]);
+  });
+
   test("chi deve ancora entrare c'è: può pagare prima", async () => {
     alle("2027-03-05T09:10:00Z");
     await creaCasa(1, { dal: APRILE });
