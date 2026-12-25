@@ -144,6 +144,30 @@ async function unaRicevuta(quale?: string) {
   }
 }
 
+// I campi dell'anteprima della consegna (sessione 6c): quelli che la pagina scrive nel suo modulo, più la fattura.
+async function campiDellaConsegna(casa: string, cookie: string) {
+  const campi = new URLSearchParams({ fattura: "12/2026" });
+  const pagina = await rispondi(new Request(`${QUI}/lavoro/case/${casa}/consegna?modulo=${crypto.randomUUID()}`, { headers: { cookie } }));
+  for (const [campo] of (await pagina.text()).matchAll(/<input[^>]* name="(?:incassi|visto)"[^>]*>/g))
+    campi.append(/ name="([^"]+)"/.exec(campo)?.[1] ?? "", / value="([^"]*)"/.exec(campo)?.[1] ?? "");
+  return campi;
+}
+// La prima casa su cui la consegna si può registrare davvero: nei dati grandi a più di metà di quelle con un incasso da
+// consegnare manca qualcosa nell'incarico, e lì il foglio non c'è. Quale venga prima cambia a ogni giro, perché gli id sono a caso.
+async function unaDaConsegnare(cookie: string) {
+  const { rows } = await pool.query<{ casa: string }>(
+    `select l.casa_id as casa from incasso y join locazione l on l.id = y.locazione_id
+     where y.consegna_id is null and y.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+     group by l.casa_id order by count(*) desc, l.casa_id limit 60`,
+  );
+  for (const { casa } of rows) {
+    const campi = await campiDellaConsegna(casa, cookie);
+    const anteprima = new Request(`${QUI}/lavoro/case/${casa}/consegna/anteprima`, { method: "POST", headers: { cookie, origin: QUI }, body: campi });
+    if ((await rispondi(anteprima)).status === 200) return { casa, campi };
+  }
+  return undefined;
+}
+
 describe("velocità delle pagine sui dati grandi", () => {
   afterAll(chiudi);
 
@@ -191,18 +215,19 @@ describe("velocità delle pagine sui dati grandi", () => {
             )
           ).rows[0]?.id
         : undefined;
+    const daConsegnare = tetto.delModulo ? await unaDaConsegnare(cookie) : undefined;
     // «:casa» nel percorso: una casa con cui il cliente del controllo ha oggi un rapporto (proprietà o affitto in corso).
     const casa = inquilino
       ? inquilino.casa
+      : daConsegnare
+      ? daConsegnare.casa
       : percorso.includes("/consegna")
       ? (
           // «Registra la consegna» (sessione 6b) sulla casa dell'agenzia dell'operatore con più incassi da consegnare.
           await pool.query<{ id: string }>(
             `select l.casa_id as id from incasso y join locazione l on l.id = y.locazione_id
              where y.consegna_id is null and y.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-             group by l.casa_id having not $1 or sum(y.importo) < 500000 order by count(*) desc, l.casa_id limit 1`,
-            // Il foglio c'è solo se così si può registrare: sotto la soglia dei contanti.
-            [Boolean(tetto.delModulo)],
+             group by l.casa_id order by count(*) desc, l.casa_id limit 1`,
           )
         ).rows[0]?.id
       : percorso.includes(":casa")
@@ -263,13 +288,6 @@ describe("velocità delle pagine sui dati grandi", () => {
       .replace(":codice", codice ?? ":codice")
       .replace(":modulo", crypto.randomUUID())
       .replace("*", "non-esiste");
-    // I campi dell'anteprima sono quelli che la pagina ha appena scritto nel suo modulo, più la fattura.
-    const delModulo = new URLSearchParams({ fattura: "12/2026" });
-    if (tetto.delModulo) {
-      const pagina = await rispondi(new Request(`${QUI}${indirizzo.replace("/anteprima", `?modulo=${crypto.randomUUID()}`)}`, { headers: { cookie } }));
-      for (const [campo] of (await pagina.text()).matchAll(/<input[^>]* name="(?:incassi|visto)"[^>]*>/g))
-        delModulo.append(/ name="([^"]+)"/.exec(campo)?.[1] ?? "", / value="([^"]*)"/.exec(campo)?.[1] ?? "");
-    }
     // Un invio va ai dati della pagina, come lo manda la pagina, con i campi nel corpo.
     const [percorsoDellInvio = "", campi = ""] = indirizzo.split("?");
     const richiesta = () =>
@@ -279,8 +297,8 @@ describe("velocità delle pagine sui dati grandi", () => {
             headers: { cookie, origin: QUI, "content-type": "application/x-www-form-urlencoded" },
             body: campi,
           })
-        : tetto.delModulo
-          ? new Request(`${QUI}${indirizzo}`, { method: "POST", headers: { cookie, origin: QUI }, body: delModulo })
+        : daConsegnare
+          ? new Request(`${QUI}${indirizzo}`, { method: "POST", headers: { cookie, origin: QUI }, body: daConsegnare.campi })
           : new Request(`${QUI}${indirizzo}`, { headers: { cookie } });
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(richiesta());
