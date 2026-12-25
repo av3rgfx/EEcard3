@@ -3,8 +3,9 @@ import { inizioDelleRicevuteInSql, type InizioDelleRicevute } from "../clienti/t
 import type { Database } from "../db.server.ts";
 import type { Indirizzo } from "../lavoro/chi-e-dove.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
-import { CHI_RICEVE, fontiDi, I_SUOI_RAPPORTI, nomeDi, RAPPORTI_IN_JSON, type ContoDellaConsegna, type RapportoLetto } from "./case-del-cliente.server.ts";
-import { decidi, leggeIlMese, leggeLaRicevuta, rappresentaOggi, type Fonti } from "./tabella.ts";
+import type { MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
+import { CHI_RICEVE, fontiDi, I_SUOI_RAPPORTI, LA_CONFERMA, nomeDi, RAPPORTI_IN_JSON, type ConfermaLetta, type ContoDellaConsegna, type RapportoLetto } from "./case-del-cliente.server.ts";
+import { decidi, leggeIlMese, leggeLaContabile, leggeLaRicevuta, rappresentaOggi, type Fonti } from "./tabella.ts";
 
 // Le ricevute di un cliente (sessioni 5d e 6d; PRODUCT.md §10.3 e §10.7, righe «Canone» e «Consegna e riepilogo»;
 // ARCHITECTURE.md, «Esiti della sessione 6d»): quelle del canone e quelle della consegna. Come le case, si leggono dentro la
@@ -34,6 +35,8 @@ type DellaConsegnaLetta = DaDecidere &
     societa: string | null;
     delegato: string | null;
     delegaDel: string | null;
+    mezzo: MezzoDellaConsegna;
+    conferma: ConfermaLetta | null;
     fattura: string | null;
     // «giaPreso»: di quel mese il compenso era già in un'altra consegna.
     mesi: (ContoDellaConsegna & { mese: string; giaPreso: boolean })[];
@@ -75,7 +78,7 @@ const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(
   select 'consegna', u.giorno, u.registrata_il, r.numero, json_build_object('di', 'consegna', 'id', r.id, 'numero', r.numero, 'anno', r.anno,
       'agenziaId', u.agenzia_id, 'casaId', u.casa_id, 'locazioneId', null, 'personaId', null, 'societaId', null, 'giorno', u.giorno, 'registrata', u.giorno, 'importo', u.importo,
       'chi', (select n.nome || ' ' || n.cognome from persona n where n.id = ${CHI_RICEVE}), 'societa', (select s.ragione_sociale from societa s where s.id = u.societa_id),
-      'delegato', u.delegato, 'delegaDel', u.delega_del, 'fattura', u.fattura, 'da', ${CHI_REGISTRA(sql`u.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`u.casa_id`)},
+      'delegato', u.delegato, 'delegaDel', u.delega_del, 'mezzo', u.mezzo, 'conferma', ${LA_CONFERMA}, 'fattura', u.fattura, 'da', ${CHI_REGISTRA(sql`u.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`u.casa_id`)},
       'mesi', (select json_agg(json_build_object('mese', k.mese, 'trattenuto', n.compenso_trattenuto, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo,
           'giaPreso', exists(select from parte_della_consegna z where z.canone_del_mese_id = k.id and z.consegna_id <> u.id and z.compenso > 0)) order by k.mese)
         from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id)) as ricevuta
@@ -116,14 +119,15 @@ export type RicevutaDelCanone = Omit<DelCanoneLetta, "mesi"> & {
   // Quanto è andato a ogni mese, e com'è il mese adesso. «conto» è vuoto per un mese che non è suo, in una ricevuta pagata da lui.
   mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number } | null }[];
 };
-export type ConsegnaDelCliente = DellaConsegnaLetta;
+// «contabile»: del bonifico, se chi guarda la può aprire.
+export type ConsegnaDelCliente = DellaConsegnaLetta & { contabile: boolean };
 export type RicevutaDelCliente = RicevutaDelCanone | ConsegnaDelCliente;
 
 export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, personaId: string, oggi: string): RicevutaDelCliente[] {
   return ricevute.flatMap((letta): RicevutaDelCliente[] => {
     const fonti = fontiSeLaLegge(rapporti, letta, letta.mesi.map((m) => m.mese), personaId, oggi);
     if (!fonti) return [];
-    if (letta.di === "consegna") return [letta];
+    if (letta.di === "consegna") return [{ ...letta, contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, letta.giorno, oggi) }];
     return [
       {
         ...letta,

@@ -44,6 +44,7 @@ export type RicevuteInPagina = {
 // Una consegna di prima della sessione 6c non ha una ricevuta da aprire.
 export type RicevutaCheSiApre = RicevutaDelCanone | (ConsegnaDelCliente & { id: string });
 export const siApre = (r: RicevutaDelCliente): r is RicevutaCheSiApre => r.id !== null;
+export const siApreLaContabile = (r: RicevutaDelCliente) => r.di === "consegna" && r.contabile;
 const indirizzoDi = (r: RicevutaCheSiApre) => `/ricevute/${r.id}`;
 // Il titolo del foglio. «delCanone»: accanto a una ricevuta della consegna, che spesso ha lo stesso numero. Una di carta si
 // distingue da sé.

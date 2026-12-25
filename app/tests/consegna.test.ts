@@ -163,6 +163,8 @@ describe("la consegna in contanti (storie 1 e 2)", () => {
       civico: "1",
       interno: "2",
       comune: "Bologna",
+      mezzo: "contanti",
+      conferma: null,
       chi: "Marta Ferri",
       ritira: "Marta Ferri",
       delegaDel: null,
@@ -281,7 +283,7 @@ describe("nessuna doppia consegna (scelta A)", () => {
       attesa(20).then(() => registraLaConsegna(prova.db, elena, { casaId: casaN(1), modulo: randomUUID() }, campi, ADESSO)),
     ]);
     expect(prima).toEqual({ esito: "registrato" });
-    expect(seconda).toEqual({ esito: "gia-consegnato", consegne: [{ modulo: primo, da: "Sara Bianchi", il: ADESSO.toISOString(), importo: 89300, ritira: "Davide Serra" }] });
+    expect(seconda).toEqual({ esito: "gia-consegnato", consegne: [{ modulo: primo, da: "Sara Bianchi", il: ADESSO.toISOString(), importo: 89300, ritira: "Davide Serra", mezzo: "contanti" }] });
     const insieme = await Promise.all(Array.from({ length: 6 }, () => registraLaConsegna(prova.db, elena, { casaId: casaN(1), modulo: randomUUID() }, campi, ADESSO)));
     expect(esiti(insieme)).toEqual(Array.from({ length: 6 }, () => "gia-consegnato"));
     expect(await quante()).toEqual(UNA_SOLA);

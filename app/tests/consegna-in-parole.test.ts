@@ -334,7 +334,7 @@ describe("il modulo e chi arriva secondo", () => {
 });
 
 describe("la consegna registrata", () => {
-  const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null };
+  const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null, mezzo: "contanti" as const };
   test("«adesso» solo per chi l'ha appena registrata: riaperta dopo, o da un altro computer, non dice di dare i soldi", () => {
     const c = { mia: true, il: "2027-02-05T10:12:00Z" };
     expect(appenaRegistrata(c, new Date("2027-02-05T10:12:01Z"))).toBe(true);
@@ -350,7 +350,7 @@ describe("la consegna registrata", () => {
   test("chi ha ritirato, e per chi", () => {
     expect(chiHaRitirato(marta)).toBe("Ritirata da Marta Ferri.");
     expect(chiHaRitirato({ ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" })).toBe("Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");
-    const glicini = { chi: "Glicini Immobiliare S.r.l.", ritira: "Andrea Conti", delegaDel: null, rappresentante: "Andrea Conti" };
+    const glicini = { chi: "Glicini Immobiliare S.r.l.", ritira: "Andrea Conti", delegaDel: null, rappresentante: "Andrea Conti", mezzo: "contanti" as const };
     expect(chiHaRitirato(glicini)).toBe("Ritirata da Andrea Conti, per Glicini Immobiliare S.r.l.");
     expect(chiHaRitirato({ ...glicini, ritira: "Davide Serra", delegaDel: "2027-02-08" })).toBe("Ritirata da Davide Serra, per Glicini Immobiliare S.r.l., per delega di Andrea Conti dell'8 febbraio 2027.");
   });

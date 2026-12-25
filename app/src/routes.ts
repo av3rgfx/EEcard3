@@ -16,6 +16,7 @@ export default [
   route("ricevute/:ricevuta", "routes/ricevuta.tsx"),
   // Solo il file, senza una pagina intorno (sessione 5d).
   route("ricevute/:ricevuta/ricevuta.pdf", "routes/ricevuta-file.ts"),
+  route("ricevute/:ricevuta/contabile.pdf", "routes/contabile-file.ts"),
   route("tessera", "routes/tessera.tsx"),
   route("documenti", "routes/documenti.tsx"),
   route("profilo", "routes/profilo.tsx"),
@@ -38,6 +39,7 @@ export default [
   // Solo file, senza una pagina intorno (sessione 5c).
   route("lavoro/persone/:persona/incasso/anteprima", "routes/lavoro-incasso-anteprima.ts"),
   route("lavoro/case/:casa/consegna/anteprima", "routes/lavoro-consegna-anteprima.ts"),
+  route("lavoro/case/:casa/consegna/contabile", "routes/lavoro-consegna-contabile.ts"),
   route("lavoro/ricevute/:ricevuta/:file", "routes/lavoro-ricevuta-file.ts"),
   route("lavoro/societa/:societa", "routes/lavoro-societa.tsx"),
   // Ogni altro indirizzo /lavoro/…: «Pagina non trovata», dei clienti o dello spazio di lavoro secondo chi chiede.

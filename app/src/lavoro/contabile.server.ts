@@ -89,11 +89,11 @@ async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
 // --- La contabile di una consegna, per chi la può aprire: chi lavora nella sua agenzia, o chi ha la ricevuta di quella consegna
 // dal guardiano. Si legge a pezzi, uno per volta: dieci aperture insieme non tengono in memoria dieci file da 20 MB.
 const PEZZO = 1024 * 1024;
-export async function rispostaConLaContabile(db: Database, { agenziaId }: Pick<Operatore, "agenziaId">, ricevutaId: string, nome: string): Promise<Response | null> {
+export async function rispostaConLaContabile(db: Database, { agenziaId }: Pick<Operatore, "agenziaId">, ricevutaId: string): Promise<Response | null> {
   if (!UUID.test(ricevutaId)) return null;
   const [riga] = (
-    await db.execute<{ id: string; peso: number }>(sql`
-      select b.id, octet_length(b.contenuto) as peso from ricevuta r join contabile_della_consegna b on b.consegna_id = r.consegna_id
+    await db.execute<{ id: string; peso: number; numero: number; anno: number }>(sql`
+      select b.id, octet_length(b.contenuto) as peso, r.numero, r.anno from ricevuta r join contabile_della_consegna b on b.consegna_id = r.consegna_id
       where r.id = ${ricevutaId} and r.agenzia_id = ${agenziaId}`)
   ).rows;
   if (!riga) return null;
@@ -120,7 +120,7 @@ export async function rispostaConLaContabile(db: Database, { agenziaId }: Pick<O
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "script-src 'none'; frame-ancestors 'none'",
       "Cross-Origin-Resource-Policy": "same-origin",
-      "Content-Disposition": `inline; filename="${nome}"`,
+      "Content-Disposition": `inline; filename="Contabile-della-consegna-${String(riga.numero)}-${String(riga.anno)}.pdf"`,
       "Content-Length": String(riga.peso),
     },
   });

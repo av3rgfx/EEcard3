@@ -28,7 +28,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { persona as tabellaDellePersone } from "../src/db/schema";
 import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
 import { permesso, type Chi } from "../src/guardiano/guardiano.server";
-import { leggeIlMese, leggeLaRicevuta, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Voce } from "../src/guardiano/tabella";
+import { leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Voce } from "../src/guardiano/tabella";
 import { databaseVuoto } from "./aiuto";
 
 // La tabella di PRODUCT.md §10.7 per le 7 persone di Via dei Tigli 14 (ARCHITECTURE.md, «Dati e permessi», «Chi vede
@@ -271,6 +271,28 @@ describe("i mesi e le ricevute che ciascuno legge", () => {
     // Una ricevuta che non dice i suoi mesi non è di nessun cliente.
     expect(legge(ANNA, [], true)).toBe(false);
     expect(legge(con({ proprieta: [{ dal: "2016-03-01", al: null }] }), [])).toBe(false);
+  });
+});
+
+// Sessione 6e: la contabile di un bonifico dice il conto corrente di chi l'ha ricevuto.
+describe("la contabile: chi possiede la casa oggi, e la possedeva quel giorno", () => {
+  const GIORNO = "2026-11-10";
+  const con = (altre: Partial<Fonti>): Fonti => ({ ...NESSUNA_FONTE, casaAttiva: true, ...altre });
+  const societa = (al: string | null, dal = "2020-01-01") => con({ perLeSocieta: [{ rappresentanza: { dal, al }, proprieta: [{ dal: "2020-01-01", al: null }], inquilino: [] }] });
+  test.each<[string, Fonti, boolean]>([
+    ["chi la possiede da prima", con({ proprieta: [{ dal: "2016-03-01", al: null }] }), true],
+    ["chi l'ha comprata quel giorno", con({ proprieta: [{ dal: GIORNO, al: null }] }), true],
+    ["chi l'ha comprata dopo", con({ proprieta: [{ dal: "2026-11-11", al: null }] }), false],
+    ["chi l'ha venduta", con({ proprieta: [{ dal: "2016-03-01", al: "2026-12-14" }] }), false],
+    ["chi la abitava e la abita", con({ inquilino: [{ dal: "2016-03-01", al: null }] }), false],
+    ["chi la abita, e la possiede da dopo", con({ inquilino: [{ dal: "2016-03-01", al: null }], proprieta: [{ dal: "2026-12-01", al: null }] }), false],
+    ["chi rappresenta oggi la società, anche da dopo", societa(null, "2026-12-01"), true],
+    ["chi la rappresentava quel giorno, e non più", societa("2026-12-14"), false],
+    ["una casa non più attiva", con({ proprieta: [{ dal: "2016-03-01", al: null }], casaAttiva: false }), false],
+    ["chi lavora nella sua agenzia", { ...NESSUNA_FONTE, stessaAgenzia: true }, true],
+    ["nessuno", con({}), false],
+  ])("%s", (_chi, fonti, attesa) => {
+    expect(leggeLaContabile(fonti, GIORNO, OGGI)).toBe(attesa);
   });
 });
 

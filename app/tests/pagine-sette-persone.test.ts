@@ -20,6 +20,7 @@ import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lav
 import { applicaMigrazioni } from "../src/db.server";
 import { ilRiepilogo, type DaConsegnare } from "../src/lavoro/consegna";
 import { messaggiFinti } from "../src/messaggi.server";
+import { UNA_FOTO } from "../prova/pdf-finti";
 import { databaseVuoto } from "./aiuto";
 
 // La seconda rete del guardiano (ARCHITECTURE.md, «Dati e permessi», «Guardiano»): ogni pagina aperta come ognuna
@@ -48,6 +49,10 @@ const RICEVUTA_DI_CARTA = "00000000-0000-4000-8000-00000000ee06";
 const ID_CONSEGNA = "00000000-0000-4000-8000-00000000ec01";
 // La sua ricevuta (sessione 6c), con un numero suo: fino alla 6d la legge solo chi lavora nell'agenzia.
 const RICEVUTA_DELLA_CONSEGNA = "00000000-0000-4000-8000-00000000ec02";
+// Una consegna con bonifico (sessione 6e): l'incasso di ottobre 2025, inviata a Marta, con la sua ricevuta e la contabile.
+const ID_BONIFICO = "00000000-0000-4000-8000-00000000ec03";
+const RICEVUTA_DEL_BONIFICO = "00000000-0000-4000-8000-00000000ec04";
+const ID_CONTABILE = "00000000-0000-4000-8000-00000000ec05";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -131,6 +136,7 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
       [RICEVUTA_DI_STUDIO_VERDI, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, P, NT]],
       // La ricevuta della consegna (sessione 6d): chi possiede la casa oggi, mai chi la abita, nemmeno se ha pagato lui.
       [RICEVUTA_DELLA_CONSEGNA, [E, P, P, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
+      [RICEVUTA_DEL_BONIFICO, [E, P, P, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       // Il codice della consegna non è quello della sua ricevuta: non apre niente, nemmeno a Marta.
       [ID_CONSEGNA, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
       [ID_CHE_NON_ESISTE, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
@@ -140,6 +146,16 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
       [ID_TIGLI, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]],
     ] as [string, Esito[]][]
   ).map(([id, esiti]): [string, Esito[]] => [`/ricevute/${id}${file}`, esiti]);
+
+// La contabile del bonifico (sessione 6e): solo chi possiede la casa, e solo di una consegna con bonifico. Luca, che ha pagato quel
+// mese, no. Il codice della contabile o della consegna non apre niente.
+const CONTABILI_DEI_CLIENTI = [
+  [RICEVUTA_DEL_BONIFICO, [E, P, P, NT, NT, NT, NT, E, E, NT, NT, NT, NT]] as [string, Esito[]],
+  ...[RICEVUTA_DELLA_CONSEGNA, RICEVUTA_CON_ANNA, RICEVUTA_DI_LUCA, ID_BONIFICO, ID_CONTABILE, ID_TIGLI, ID_CHE_NON_ESISTE, "1%20or%201=1", "%00"].map((id): [string, Esito[]] => [
+    id,
+    [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT],
+  ]),
+].map(([id, esiti]): [string, Esito[]] => [`/ricevute/${id}/contabile.pdf`, esiti]);
 
 // Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola,
 // Andrea (rappresentante di oggi della Glicini), Giulia (che la rappresentava fino al 10/12/2026), Elena (rappresentante
@@ -159,6 +175,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // per 5 anni. Chi lavora in agenzia non entra dalle pagine dei clienti: ha le sue.
   "/ricevute/:ricevuta": RICEVUTE_DEI_CLIENTI(""),
   "/ricevute/:ricevuta/ricevuta.pdf": RICEVUTE_DEI_CLIENTI("/ricevuta.pdf"),
+  "/ricevute/:ricevuta/contabile.pdf": CONTABILI_DEI_CLIENTI,
   "/tessera": [["/tessera", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/documenti": [["/documenti", [E, P, P, P, P, P, P, E, E, P, P, P, P]]],
   "/profilo": [
@@ -221,6 +238,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   "/lavoro/case/:casa/consegna": [
     [`/lavoro/case/${ID_TIGLI}/consegna?modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_TIGLI}/consegna?modulo=${ID_CONSEGNA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/case/${ID_TIGLI}/consegna?modulo=${ID_BONIFICO}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_GLICINI_8}/consegna?modulo=${ID_CONSEGNA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_TIGLI}/consegna`, [EL, EL, EL, EL, EL, EL, EL, A, A, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_TIGLI}/consegna?modulo=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -231,6 +249,10 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // non c'è per nessuno.
   "/lavoro/case/:casa/consegna/anteprima": [
     [`/lavoro/case/${ID_TIGLI}/consegna/anteprima`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  // La contabile si carica con un invio, che è più sotto (sessione 6e): aperto come una pagina non c'è per nessuno.
+  "/lavoro/case/:casa/consegna/contabile": [
+    [`/lavoro/case/${ID_TIGLI}/consegna/contabile`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   // Il foglio dell'incarico da stampare (sessione 3a): solo l'operatore della sua agenzia; senza i dati, la pagina dice
   // che non si stampa ancora.
@@ -321,6 +343,14 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
         `/lavoro/ricevute/${ricevuta}/${file}`,
         [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL],
       ]),
+    ),
+    // Con un bonifico c'è anche la contabile (sessione 6e). Prima del «Ricevuto» non c'è una versione di prima.
+    ...["foglio.pdf", "ricevuta.pdf", "anteprima.png", "contabile.pdf"].map((file): [string, Esito[]] => [
+      `/lavoro/ricevute/${RICEVUTA_DEL_BONIFICO}/${file}`,
+      [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL],
+    ]),
+    ...[`${RICEVUTA_DEL_BONIFICO}/ricevuta-inviata.pdf`, `${RICEVUTA_DELLA_CONSEGNA}/contabile.pdf`, `${RICEVUTA_DI_LUCA}/contabile.pdf`, `${ID_CONTABILE}/contabile.pdf`, "1%20or%201=1/contabile.pdf"].map(
+      (file): [string, Esito[]] => [`/lavoro/ricevute/${file}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     ),
     // Di una ricevuta di carta c'è la copia, non un foglio da firmare (sessione 5e).
     [`/lavoro/ricevute/${RICEVUTA_DI_CARTA}/foglio.pdf`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -512,6 +542,17 @@ beforeAll(async () => {
     insert into ricevuta (id, consegna_id, agenzia_id, anno, numero) values ('${RICEVUTA_DELLA_CONSEGNA}', '${ID_CONSEGNA}', '${ID_AGENZIA}', 2020, 1);
     insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
       select '${RICEVUTA_DELLA_CONSEGNA}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo); commit`);
+  await prova.pool.query(`begin; set local session_replication_role = replica;
+    insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id)
+      select '${ID_BONIFICO}', casa_id, agenzia_id, incarico_id, persona_id, '2025-10-10', 90000, 'bonifico', da_lavoro_id from consegna where id = '${ID_CONSEGNA}';
+    insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso)
+      select '${ID_BONIFICO}', canone_del_mese_id, importo, 0, 0 from parte_dell_incasso where incasso_id = '${RICEVUTA_CON_ANNA}';
+    update incasso set consegna_id = '${ID_BONIFICO}' where id = '${RICEVUTA_CON_ANNA}';
+    insert into contabile_della_consegna (id, casa_id, agenzia_id, da_lavoro_id, contenuto, consegna_id)
+      values ('${ID_CONTABILE}', '${ID_TIGLI}', '${ID_AGENZIA}', '${persona("operatore").id}', decode('${PDF_PICCOLO.toString("hex")}', 'hex'), '${ID_BONIFICO}');
+    insert into ricevuta (id, consegna_id, agenzia_id, anno, numero, dati) values ('${RICEVUTA_DEL_BONIFICO}', '${ID_BONIFICO}', '${ID_AGENZIA}', 2020, 2, '{}');
+    insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+      select '${RICEVUTA_DEL_BONIFICO}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo); commit`);
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -765,6 +806,12 @@ describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione
     const { esito, dati } = await esitoDi(() => elenco?.({ request: richiesta("/ricevute?mese=2025-06", chi), params: {}, context: {} }));
     return { ...esiti, elenco: esito === P ? (JSON.stringify(dati).includes(ricevuta) ? "c'è" : "non c'è") : esito };
   };
+  const laContabile = (chi: Chi) =>
+    esitoDi(() =>
+      moduli
+        .get(pagine.find((p) => p.percorso === "/ricevute/:ricevuta/contabile.pdf")?.file ?? "")
+        ?.loader?.({ request: richiesta(`/ricevute/${RICEVUTA_DEL_BONIFICO}/contabile.pdf`, chi), params: { ricevuta: RICEVUTA_DEL_BONIFICO }, context: {} }),
+    );
   const tutte = (esito: Esito, elenco: string): Strade => ({ "/ricevute/:ricevuta": esito, "/ricevute/:ricevuta/ricevuta.pdf": esito, elenco });
 
   test("chi ha venduto la casa non legge più le ricevute dal giorno dopo; l'altro proprietario sì", async () => {
@@ -830,7 +877,39 @@ describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione
       "x-content-type-options": "nosniff",
     });
     expect(Buffer.from(await risposta.arrayBuffer()).equals(PDF_PICCOLO)).toBe(true);
-    expect(pagine.filter((p) => p.percorso.startsWith("/ricevute")).map((p) => p.percorso)).toEqual(["/ricevute", "/ricevute/:ricevuta", "/ricevute/:ricevuta/ricevuta.pdf"]);
+    expect(pagine.filter((p) => p.percorso.startsWith("/ricevute")).map((p) => p.percorso)).toEqual(["/ricevute", "/ricevute/:ricevuta", "/ricevute/:ricevuta/ricevuta.pdf", "/ricevute/:ricevuta/contabile.pdf"]);
+  });
+
+  // Sessione 6e: è un file che entra da fuori, quindi ha le sue difese (tests/contabile.test.ts), qui dalla strada vera.
+  test("la contabile per i clienti: mai nella cache, con il suo nome, e non può funzionare come una pagina", async () => {
+    const risposta = (await laContabile("proprietario")).dati as Response;
+    expect(Object.fromEntries(risposta.headers)).toMatchObject({
+      "cache-control": "no-store",
+      "content-type": "application/pdf",
+      "content-disposition": 'inline; filename="Contabile-della-consegna-2-2020.pdf"',
+      "x-content-type-options": "nosniff",
+      "content-security-policy": expect.stringContaining("script-src 'none'") as string,
+    });
+    expect(Buffer.from(await risposta.arrayBuffer()).equals(PDF_PICCOLO)).toBe(true);
+  });
+
+  test("chi ha comprato la casa dopo il bonifico legge la ricevuta, non la contabile con il conto di chi c'era prima; chi l'ha venduta, niente", async () => {
+    const possiede = (dal: string, al: string | null) => prova.pool.query("update proprieta set dal = $1, al = $2 where casa_id = $3 and persona_id = $4", [dal, al, ID_TIGLI, MARTA]);
+    const { rows } = await prova.pool.query<{ dal: string }>("select dal::text from proprieta where casa_id = $1 and persona_id = $2", [ID_TIGLI, MARTA]);
+    try {
+      for (const [dal, al, ricevuta, contabile] of [
+        ["2025-10-10", null, P, P],
+        ["2025-10-11", null, P, NT],
+        ["2020-01-01", "2026-12-15", P, P],
+        ["2020-01-01", "2026-12-14", NT, NT],
+      ] as const) {
+        await possiede(dal, al);
+        expect((await apre("proprietario", RICEVUTA_DEL_BONIFICO))["/ricevute/:ricevuta"], dal).toBe(ricevuta);
+        expect((await laContabile("proprietario")).esito, dal).toBe(contabile);
+      }
+    } finally {
+      await possiede(rows[0]?.dal ?? "2020-01-01", null);
+    }
   });
 });
 
@@ -1211,7 +1290,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const params = { casa: ID_TIGLI };
     const { dati } = await esitoDi(() => loader({ request: richiesta(indirizzo, "operatore"), params, context: {} }));
     const { daConsegnare } = (dati as { data: { daConsegnare: DaConsegnare } }).data;
-    const [incasso] = daConsegnare.incassi.filter((i) => i.id === RICEVUTA_CON_ANNA).map((i) => i.id);
+    const [incasso] = daConsegnare.incassi.filter((i) => i.id === RICEVUTA_A_CAVALLO).map((i) => i.id);
     const { visto } = ilRiepilogo(daConsegnare, { incassi: [incasso ?? ""], correzioni: {} });
     const modulo = { incassi: incasso ?? "", visto, fattura: "12/2025" };
     const manda = (r: Request) => esitoDi(() => action({ request: r, params, context: {} }));
@@ -1238,7 +1317,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         const { esito, dati: risposta } = await manda(richiesta(indirizzo, "operatore", modulo));
         expect([esito, risposta], volta).toEqual([P, expect.any(Response)]);
         expect((risposta as Response).headers.get("location")).toBe(indirizzo);
-        expect(await quante()).toBe("2/1/4/2/4");
+        expect(await quante()).toBe("3/1/3/3/6");
       }
     } finally {
       await prova.pool.query(`begin; set local session_replication_role = replica;
@@ -1247,6 +1326,31 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         delete from serie_delle_ricevute where di = 'consegna';
         delete from parte_della_consegna where consegna_id = '${ID_MODULO}'; delete from consegna where id = '${ID_MODULO}'; commit`);
     }
+  });
+
+  // Sessione 6e: il primo file che entra da fuori. Lo carica solo l'operatore della casa, dalle pagine di Connetto; il corpo è il
+  // file, e un rifiuto dice che cosa serve.
+  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, carica una contabile; Sara sì, e una foto no", async () => {
+    const { action } = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa/consegna/contabile")?.file ?? "") ?? {};
+    if (!action) throw new Error("manca il caricamento della contabile");
+    const quante = async () => (await prova.pool.query<{ n: number }>("select count(*)::int as n from contabile_della_consegna")).rows[0]?.n;
+    const carica = (chi: Chi, file: Buffer, { origine = ORIGINE, casa = ID_TIGLI } = {}) =>
+      esitoDi(() =>
+        action({
+          request: new Request(`${ORIGINE}/lavoro/case/${casa}/consegna/contabile`, { method: "POST", headers: { cookie: cookie.get(chi) ?? "", origin: origine }, body: new Uint8Array(file) }),
+          params: { casa },
+          context: {},
+        }),
+      );
+    for (const chi of CHI.filter((c) => c !== "operatore")) expect((await carica(chi, PDF_PICCOLO)).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : NE);
+    await expect(carica("operatore", PDF_PICCOLO, { origine: "https://altrove.esempio" })).rejects.toThrow("risposta 403");
+    expect((await carica("operatore", PDF_PICCOLO, { casa: ID_CHE_NON_ESISTE })).esito).toBe(NT);
+    const no = (await carica("operatore", UNA_FOTO)).dati as Response;
+    expect([no.status, no.headers.get("cache-control"), await no.json()]).toEqual([422, "no-store", { rifiuto: expect.stringContaining("Serve la contabile in PDF") as string }]);
+    expect(await quante()).toBe(1);
+    const si = (await carica("operatore", PDF_PICCOLO)).dati as Response;
+    expect([si.status, si.headers.get("cache-control"), await si.json()]).toEqual([200, "no-store", { id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string }]);
+    expect(await quante()).toBe(2);
   });
 
   // Come per l'adesione: «avviso» arriva dall'indirizzo e non aggiunge niente se non è un esito del messaggio.

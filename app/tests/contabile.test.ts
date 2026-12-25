@@ -7,7 +7,7 @@ import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, rifiutoInParole, rifiutoSubito } from "../src/lavoro/contabile";
-import { riceviLaContabile } from "../src/lavoro/contabile.server";
+import { riceviLaContabile, rispostaConLaContabile } from "../src/lavoro/contabile.server";
 import { contabiliMaiUsate } from "../src/notte/contabili.server";
 import { databaseVuoto } from "./aiuto";
 import { casaN, creaCasa } from "./incassi";
@@ -40,7 +40,7 @@ const aPezzi = (file: Buffer, pezzo = 64 * 1024) =>
       strada.close();
     },
   });
-const carica = (file: Buffer, { da = sara, casa = casaN(1), dichiarati = file.length } = {}) => riceviLaContabile(prova.db, da, casa, aPezzi(file), dichiarati);
+const carica = (file: Buffer, { da = sara, casa = casaN(1), dichiarati = file.length as number | null } = {}) => riceviLaContabile(prova.db, da, casa, aPezzi(file), dichiarati);
 const salvate = async () => (await prova.pool.query<{ casa: string; da: string; peso: number; consegna: string | null }>(
   "select casa_id as casa, da_lavoro_id as da, octet_length(contenuto) as peso, consegna_id as consegna from contabile_della_consegna order by caricata_il")).rows;
 const inSospeso = () => readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"));
@@ -155,6 +155,59 @@ describe("le stesse regole nel browser, prima di mandare il file", () => {
     expect(rifiutoInParole("non-si-apre")).toBe("Questo PDF non si apre: è rovinato, o protetto da una password. Scarica di nuovo la contabile dal sito della banca.");
     expect(rifiutoInParole("troppo-grande")).toBe("Questo file pesa più di 20 MB. Serve solo la contabile di questo bonifico, com'è scaricata dal sito della banca.");
     expect(rifiutoInParole("troppe-pagine")).toBe("Questo PDF ha più di 20 pagine. Serve solo la contabile di questo bonifico.");
+  });
+});
+
+describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)", () => {
+  // La consegna e la sua ricevuta, a mano: qui conta il file.
+  let numero = 0;
+  const usata = async (contabileId: string) => {
+    const [consegnaId, ricevutaId] = [randomUUID(), randomUUID()];
+    numero += 1;
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id)
+        select '${consegnaId}', casa_id, agenzia_id, id, indicata_persona_id, '2027-02-08', 90000, 'bonifico', '${ID_SARA}' from incarico where casa_id = '${casaN(1)}';
+      insert into ricevuta (id, consegna_id, agenzia_id, anno, numero, dati) select '${ricevutaId}', id, agenzia_id, 2027, ${String(numero)}, '{}' from consegna where id = '${consegnaId}';
+      update contabile_della_consegna set consegna_id = '${consegnaId}' where id = '${contabileId}'; commit`);
+    return ricevutaId;
+  };
+  const caricaPer = async (file: Buffer) => {
+    const esito = await carica(file);
+    return usata(esito.esito === "caricata" ? esito.id : "");
+  };
+
+  test("gli stessi byte che ha caricato Sara, anche da 20 MB e aperta da tre insieme", async () => {
+    const file = unPdf({ peso: PESO_DELLA_CONTABILE });
+    const ricevutaId = await caricaPer(file);
+    const letti = await Promise.all([1, 2, 3].map(async () => Buffer.from((await (await rispostaConLaContabile(prova.db, sara, ricevutaId))?.arrayBuffer()) ?? new ArrayBuffer())));
+    for (const letto of letti) expect(letto.equals(file)).toBe(true);
+  });
+
+  test("non resta nel browser, dice che cos'è, e non può funzionare come una pagina", async () => {
+    const file = unPdf();
+    const risposta = await rispostaConLaContabile(prova.db, sara, await caricaPer(file));
+    expect(Object.fromEntries(risposta?.headers ?? [])).toEqual({
+      "cache-control": "no-store",
+      "content-type": "application/pdf",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "script-src 'none'; frame-ancestors 'none'",
+      "cross-origin-resource-policy": "same-origin",
+      "content-disposition": `inline; filename="Contabile-della-consegna-${String(numero)}-2027.pdf"`,
+      "content-length": String(file.length),
+    });
+  });
+
+  test("chi smette di scaricare a metà non lascia niente acceso", async () => {
+    const lettore = (await rispostaConLaContabile(prova.db, sara, await caricaPer(unPdf({ peso: 5 * 1024 * 1024 }))))?.body?.getReader();
+    expect((await lettore?.read())?.value).toHaveLength(1024 * 1024);
+    await lettore?.cancel();
+    expect(prova.pool.idleCount).toBe(prova.pool.totalCount);
+  });
+
+  test("di un'altra agenzia, di una ricevuta senza contabile o con un numero inventato non c'è niente", async () => {
+    const ricevutaId = await caricaPer(unPdf());
+    expect(await rispostaConLaContabile(prova.db, paola, ricevutaId)).toBeNull();
+    for (const altro of [randomUUID(), "1", "' or 1=1 --"]) expect(await rispostaConLaContabile(prova.db, sara, altro)).toBeNull();
   });
 });
 

@@ -118,6 +118,11 @@ export const RAPPORTI_IN_JSON = sql`(select coalesce(json_agg(json_build_object(
 
 // Di una consegna «u»: la persona indicata nell'incarico o, per una società, chi la rappresentava quel giorno.
 export const CHI_RICEVE = sql`coalesce(u.persona_id, (select rp.persona_id from rappresentante rp where rp.id = u.rappresentante_id))`;
+// Il suo «Ricevuto», se è un bonifico (sessione 6e): chi l'ha premuto, il giorno e l'ora.
+export type ConfermaLetta = { personaId: string; da: string; giorno: string; ora: string };
+export const LA_CONFERMA = sql`(select json_build_object('personaId', z.persona_id, 'da', (select n.nome || ' ' || n.cognome from persona n where n.id = z.persona_id),
+    'giorno', to_char(z.confermata_il at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'ora', to_char(z.confermata_il at time zone 'Europe/Rome', 'HH24:MI'))
+  from conferma_della_consegna z where z.consegna_id = u.id)`;
 
 // Gli incassi di una locazione «l» della casa «c» non ancora consegnati, con il loro indice (migrazione 0028).
 const DA_CONSEGNARE = sql`incasso y where y.agenzia_id = c.agenzia_id and y.locazione_id = l.id and y.consegna_id is null`;
