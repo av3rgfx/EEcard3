@@ -75,7 +75,7 @@ const A_CHI_E_ANDATA = sql`case when u.mezzo = 'bonifico' and u.societa_id is no
 // «scelte»: una lettura con «casa_id» e «dal», il giorno dell'incasso più vecchio.
 const elencoInJson = (scelte: SQL, agenziaId: string) => sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
-    'chi', parte.chi, 'societa', parte.ragione_sociale, 'dal', scelta.dal, 'trattenuto', coalesce(x.compenso_trattenuto, false), 'regola', ${REGOLA},
+    'chi', parte.chi, 'societa', parte.ragione_sociale, 'dal', scelta.dal, 'preferenza', c.consegna_preferita, 'trattenuto', coalesce(x.compenso_trattenuto, false), 'regola', ${REGOLA},
     'mesi', ${mesiInJson(sql`c.id`)}) order by scelta.dal, c.id), '[]')
   from (${scelte}) scelta cross join lateral (select * from casa where id = scelta.casa_id and agenzia_id = ${agenziaId} limit 1) c
     join lateral ${incaricoInVigore(sql`c.id`)} x on true left join lateral ${parteDellAgenzia("x", agenziaId)} parte on true)`;

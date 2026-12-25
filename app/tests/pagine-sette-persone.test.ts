@@ -1093,6 +1093,52 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     expect(await incarichi()).toEqual(prima);
   });
 
+  // Sessione 6e: come chi riceve vuole i soldi. Dallo spazio di lavoro lo segna solo l'operatore della sua agenzia; dalla casa
+  // dei clienti solo chi li riceve, e lo stesso «Ricevuto»: a tutti gli altri si risponde come se non ci fosse niente. Marta
+  // qui non preme, per non confermare la consegna che le altre prove leggono: la sua strada è in il-ricevuto.test.ts.
+  const preferenze = async () =>
+    (
+      await prova.pool.query<{ r: string }>(
+        "select (select string_agg(concat_ws('|', id, consegna_preferita), ',' order by id) from casa) || '/' || (select count(*) from fatto) || '/' || (select count(*) from conferma_della_consegna) as r",
+      )
+    ).rows[0]?.r;
+  const spedisci = (percorso: string, indirizzo: string, params: Record<string, string>, chi: Chi, modulo: Record<string, string>) => {
+    const action = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "")?.action;
+    if (!action) throw new Error(`manca l'invio di ${percorso}`);
+    return esitoDi(() => action({ request: richiesta(indirizzo, chi, modulo), params, context: {} }));
+  };
+  test.each<[string, Chi, Esito]>([
+    ["Marta", "proprietario" as const, EL],
+    ["Luca, che ci abita", "inquilino" as const, EL],
+    ["nessuno", "nessuno" as const, EL],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, NT],
+    ...ALTRI_CLIENTI.map((c): [string, Chi, Esito] => [c, c, EL]),
+  ])("%s non cambia dallo spazio di lavoro come si consegna il canone di Via dei Tigli 14", async (_chi, chi, atteso) => {
+    const prima = await preferenze();
+    const modulo = { intento: "preferenza", casa: ID_TIGLI, preferenza: "bonifico", fonte: "banco" };
+    expect((await spedisci("/lavoro/case/:casa", `/lavoro/case/${ID_TIGLI}`, { casa: ID_TIGLI }, chi, modulo)).esito).toBe(atteso);
+    expect((await spedisci("/lavoro/persone/:persona", `/lavoro/persone/${MARTA}`, { persona: MARTA }, chi, modulo)).esito).toBe(atteso);
+    expect(await preferenze()).toEqual(prima);
+  });
+  test.each<[string, Chi, Esito]>([
+    ["Luca, che ci abita e ha pagato", "inquilino" as const, NT],
+    ["nessuno", "nessuno" as const, E],
+    ["Sara, che l'ha registrata", "operatore" as const, E],
+    ["l'operatrice di un'altra agenzia", "operatrice di un'altra agenzia" as const, E],
+    ...ALTRI_CLIENTI.map((c): [string, Chi, Esito] => [c, c, NT]),
+  ])("%s non preme «Ricevuto» sul bonifico di Marta e non cambia come lei riceve i soldi", async (_chi, chi, atteso) => {
+    const prima = await preferenze();
+    const moduliInviati: Record<string, string>[] = [
+      { intento: "ricevuto", consegna: ID_BONIFICO },
+      { intento: "preferenza", casa: ID_TIGLI, preferenza: "bonifico" },
+    ];
+    for (const modulo of moduliInviati) {
+      expect((await spedisci("/casa", "/casa", {}, chi, modulo)).esito, modulo.intento).toBe(atteso);
+      expect((await spedisci("/casa/:casa", `/casa/${ID_TIGLI}`, { casa: ID_TIGLI }, chi, modulo)).esito, modulo.intento).toBe(atteso);
+    }
+    expect(await preferenze()).toEqual(prima);
+  });
+
   // Sessione 3b: adesione e informativa le segna solo l'operatore della sua agenzia, dall'«Al banco» di chi firma. Marta
   // e Andrea non segnano «Firmata» né «Informativa consegnata» da soli; Paola, di un'altra agenzia, nemmeno: nessuna
   // adesione, nessuna informativa, nessun fatto, nessuna casa attivata.

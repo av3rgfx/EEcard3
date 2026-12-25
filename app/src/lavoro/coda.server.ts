@@ -31,7 +31,7 @@ import { parteDellAgenzia } from "./persone.server.ts";
 //   Sono i contanti arrivati oggi: una ricevuta di carta con un altro giorno, segnata oggi, sta nel registrato di oggi e non
 //   in questo totale (sessione 5e; ARCHITECTURE.md, «Esiti della sessione 5e»).
 export type AttivazioneDaCompletare = { id: string; indirizzo: string; chi: string | null; manca: string };
-export type ConsegnaDaFare = { casaId: string; indirizzo: string; chi: string | null; dal: string; netto: number | null; mancaLaRegola: boolean };
+export type ConsegnaDaFare = { casaId: string; indirizzo: string; chi: string | null; dal: string; netto: number | null; conBonifico: boolean; mancaLaRegola: boolean };
 export type Registrato = { id: string; ora: string; cosa: string; dove: string; chi: string; a: string };
 export type Coda = {
   incassiDiOggi: { quanti: number; totale: string; elenco: IncassoInElenco[]; altri: number };
@@ -130,6 +130,9 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
       const riga = diCasa(`Consegna registrata${r.consegnato !== null && r.ritira ? `: ${euro(r.consegnato)} a ${r.ritira}` : ""}`);
       return r.casa_id && r.consegna_id ? { ...riga, a: paginaDellaConsegna(r.casa_id, r.consegna_id) } : riga;
     }
+    // Come chi riceve vuole i soldi (sessione 6e): le scelte sono due, quella nuova è l'altra.
+    case "preferenza-cambiata":
+      return diCasa(`Consegna del canone: adesso ${r.prima === "agenzia" ? "con bonifico" : "in agenzia"}`);
     case "mese-aggiunto":
       return diCasa("Mese da prima di Connetto aggiunto");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
@@ -243,7 +246,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
     registratoOggi: riga.registrato,
     consegne: {
       quante: riga.quante_consegne,
-      elenco: riga.consegne.map(inElenco).map((c) => ({ casaId: c.casaId, indirizzo: indirizzoBreve(c), chi: c.chi, dal: c.dal, netto: c.netto, mancaLaRegola: c.mancaLaRegola })),
+      elenco: riga.consegne.map(inElenco).map((c) => ({ casaId: c.casaId, indirizzo: indirizzoBreve(c), chi: c.chi, dal: c.dal, netto: c.netto, conBonifico: c.conBonifico, mancaLaRegola: c.mancaLaRegola })),
     },
     attivazioni: {
       quante: riga.quante_attivazioni,

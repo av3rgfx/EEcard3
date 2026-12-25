@@ -5,6 +5,7 @@ import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
 import { daConsegnareDellaCasaInJson } from "./consegna.server.ts";
+import type { FonteDellaPreferenza } from "./preferenza.server.ts";
 import type { DatiDelCanone, MeseAperto } from "./correzione.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
@@ -324,7 +325,10 @@ export type Mancante =
   | "deposito"
   | "depositoPresso"
   | "assicurazioneMese";
+// Un cambio di come si consegna il canone (sessione 6e): chi l'ha scelto o segnato, e da dove.
+export type CambioDellaPreferenza = { giorno: string; chi: string; fonte: FonteDellaPreferenza | "piattaforma"; dopo: Preferenza };
 export type SchedaDellaCasa = Indirizzo & {
+  preferenze: CambioDellaPreferenza[];
   id: string;
   indirizzo: string;
   attiva: boolean;
@@ -402,6 +406,7 @@ export async function schedaDellaCasa(
         correzioni: Omit<CorrezioneDelCanone, "prima">[];
         attivaDal: string | null;
         aggiunti: MeseAggiunto[];
+        preferenze: CambioDellaPreferenza[];
         daConsegnare: RigaInElenco[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
@@ -428,6 +433,10 @@ export async function schedaDellaCasa(
           from canone_del_mese k cross join lateral conto_del_mese(k.id) t
             join fatto f on f.canone_del_mese_id = k.id join account_di_lavoro d on d.id = f.da_lavoro_id
           where k.locazione_id = (select id from l) and k.aggiunto_il is not null) as aggiunti,
+        (select coalesce(json_agg(json_build_object('giorno', (f.il at time zone 'Europe/Rome')::date, 'chi', coalesce(d.nome || ' ' || d.cognome, p.nome || ' ' || p.cognome),
+            'fonte', f.fonte, 'dopo', f.dopo) order by f.il, f.id), '[]')
+          from fatto f left join account_di_lavoro d on d.id = f.da_lavoro_id left join persona p on p.id = f.persona_id
+          where f.casa_id = c.id and f.tipo = 'preferenza-cambiata') as preferenze,
         ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
         ${
           conIMesi

@@ -44,6 +44,8 @@ import {
   type RispostaDellIncarico,
 } from "../lavoro/al-banco.tsx";
 import { data as giorno, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from "../lavoro/chi-e-dove.ts";
+import { confermaDellaPreferenza, FoglioDellaPreferenza } from "../lavoro/foglio-della-preferenza.tsx";
+import { cambiaLaPreferenza } from "../lavoro/preferenza.server.ts";
 import { consegnaInformativa, firmaAdesione, type Avviso } from "../lavoro/adesione.server.ts";
 import { chiNonHaFirmato, cosaMancaAllIncarico, cosaMancaPerAttivare, DOVE_PAGA_IN_PAROLE, inElenco } from "../lavoro/incarico.ts";
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
@@ -76,7 +78,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
   ];
 }
 
-const FOGLI = ["modifica", "ferma", "riapri", "cambia", "account"] as const;
+const FOGLI = ["modifica", "ferma", "riapri", "cambia", "account", "preferenza"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 const eCanale = (valore: string | null): valore is Canale => valore === "email" || valore === "cellulare";
 
@@ -156,8 +158,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (foglio === "cambia" && !eCanale(canale)) foglio = null;
   // Senza account non c'è un accesso da fermare o da cambiare: l'account nasce al banco, con «Crea l'account», solo con
   // un'adesione (sessione 3c).
-  if (!scheda.conAccount && foglio !== "modifica" && foglio !== "account") foglio = null;
+  if (!scheda.conAccount && foglio !== "modifica" && foglio !== "account" && foglio !== "preferenza") foglio = null;
   if (foglio === "account" && (scheda.conAccount || !scheda.puoAvereAccount)) foglio = null;
+  // «Cambia» come riceve i soldi (sessione 6e): solo di una casa con qualcosa da consegnarle.
+  const daCambiare = foglio === "preferenza" ? (scheda.perConsegnare.find((c) => c.casaId === q.get("casa")) ?? null) : null;
+  if (foglio === "preferenza" && !daCambiare) foglio = null;
   const inCorso = eCanale(canale) ? scheda.cambi.find((c) => c.canale === canale) : undefined;
 
   // La conferma al suo posto, dopo un'azione.
@@ -166,6 +171,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (fatto === "riaperto" && stato.tipo === "attivo")
     conferma = `Accesso riaperto. ${scheda.nome} può entrare di nuovo con il codice.`;
   if (fatto === "modificata") conferma = "Modifiche salvate.";
+  const cambiata = scheda.perConsegnare.find((c) => c.casaId === q.get("casa"));
+  if (cambiata) conferma = confermaDellaPreferenza(fatto, cambiata.preferenza, ` di ${indirizzoBreve(cambiata)}`);
   if (fatto === "cambiato" && eCanale(canale)) {
     const ultimo = scheda.modifiche.find((m) => m.tipo === "recapito-cambiato" && m.canale === canale);
     const riaperto = q.get("riaperto") === "1" && stato.tipo === "attivo";
@@ -284,6 +291,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     perLInquilino,
     perIncassare: scheda.perIncassare,
     perConsegnare: scheda.perConsegnare,
+    daCambiare,
     // La casa solo se serve a distinguerli: con una sola è già scritta in cima.
     ultimiPagamenti: scheda.ultimiPagamenti.map((p, _n, tutti): IncassoInElenco => ({
       id: p.modulo,
@@ -463,6 +471,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "errori") return diIncarico({ casaId, tipo: "salva", esito: "errori", errori: esito.errori, campi });
       if (esito.esito !== "salvato") return diIncarico({ casaId, tipo: "salva", esito: esito.esito });
       return redirect(`${qui}?fatto=incarico-salvato&casa=${encodeURIComponent(casaId)}`);
+    }
+    // Come riceve i soldi, detto di persona (sessione 6e).
+    case "preferenza": {
+      const scelta = campo("preferenza");
+      if (scelta !== "agenzia" && scelta !== "bonifico") throw new Response(null, { status: 400 });
+      const { esito } = await cambiaLaPreferenza(accesso.db, casaId, scelta, { operatore: chi, fonte: "banco" });
+      if (esito === "non-trovata") nonTrovata();
+      return redirect(`${qui}?fatto=${esito === "cambiata" ? "preferenza" : "preferenza-uguale"}&casa=${encodeURIComponent(casaId)}`);
     }
     case "incarico-firma": {
       const deleghe = modulo
@@ -687,6 +703,7 @@ export default function Persona() {
           casa={c}
           titolo={`${indirizzoBreve(c)}${c.societa ? ` · per ${c.societa}` : ""}`}
           principale={c === daConsegnare}
+          cambia={`${qui}?foglio=preferenza&casa=${c.casaId}`}
         />
       ))}
       {pagina.daChiudere.map((c) => (
@@ -950,6 +967,16 @@ export default function Persona() {
           key={pagina.passoDellAccount ? "codice" : "recapito"}
           pagina={pagina}
           errore={errore?.foglio === "account" ? errore : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.daCambiare && (
+        <FoglioDellaPreferenza
+          casaId={pagina.daCambiare.casaId}
+          chi={pagina.daCambiare.chi ?? nomeIntero}
+          preferenza={pagina.daCambiare.preferenza}
+          chiediLaFonte={false}
           chiudi={chiudi}
           occupato={occupato}
         />

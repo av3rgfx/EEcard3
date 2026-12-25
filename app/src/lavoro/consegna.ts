@@ -138,16 +138,19 @@ export type DaConsegnareInElenco = Indirizzo & {
   chi: string | null;
   societa: string | null;
   dal: string;
+  preferenza: Preferenza | null;
   mesi: string[];
   incassato: number;
   netto: number | null;
+  // Va mandato: chi riceve preferisce il bonifico, o sono 5.000 € o più (sessione 6e). Gli altri passano a ritirare.
+  conBonifico: boolean;
   mancaLaRegola: boolean;
 };
-export type RigaInElenco = Omit<DaConsegnareInElenco, "mesi" | "incassato" | "netto" | "mancaLaRegola"> & Pick<DaConsegnare, "mesi" | "trattenuto" | "regola">;
+export type RigaInElenco = Omit<DaConsegnareInElenco, "mesi" | "incassato" | "netto" | "conBonifico" | "mancaLaRegola"> & Pick<DaConsegnare, "mesi" | "trattenuto" | "regola">;
 export function inElenco({ mesi, trattenuto, regola, ...casa }: RigaInElenco): DaConsegnareInElenco {
   const tutto = { id: "", giorno: "", chi: "", parti: mesi.map((m) => ({ meseId: m.id, importo: m.incassato })) };
   const { incassato, netto } = ilRiepilogo({ mesi, trattenuto, regola, incassi: [tutto] }, { incassi: [""], correzioni: {} });
-  return { ...casa, mesi: mesi.map((m) => m.mese), incassato, netto, mancaLaRegola: netto === null };
+  return { ...casa, mesi: mesi.map((m) => m.mese), incassato, netto, conBonifico: casa.preferenza === "bonifico" || (netto ?? 0) >= SOGLIA_DEI_CONTANTI, mancaLaRegola: netto === null };
 }
 
 // --- Che cosa impedisce di registrare, nell'ordine della pagina.

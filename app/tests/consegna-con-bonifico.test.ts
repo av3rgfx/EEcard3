@@ -7,7 +7,9 @@ import { confermaIlRicevuto } from "../src/clienti/ricevuto.server";
 import { applicaMigrazioni, type Database } from "../src/db.server";
 import { ilRiepilogo, type CampiDellaConsegna, type Preferenza } from "../src/lavoro/consegna";
 import { anteprimaDellaConsegna, paginaDellaConsegna, registraLaConsegna, type EsitoConsegna } from "../src/lavoro/consegna.server";
-import { cambiaLaPreferenza } from "../src/lavoro/preferenza.server";
+import { schedaDellaCasa } from "../src/lavoro/case.server";
+import { laCoda } from "../src/lavoro/coda.server";
+import { cambiaLaPreferenza, type FonteDellaPreferenza } from "../src/lavoro/preferenza.server";
 import type { ParoleDellaConsegna } from "../src/lavoro/ricevuta-della-consegna";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import * as typst from "../src/typst.server";
@@ -394,7 +396,7 @@ describe("«Cambia» (scelta E)", () => {
     righe("select prima, dopo, fonte, persona_id as chi, da_lavoro_id as da, casa_id as casa, il from fatto where tipo = 'preferenza-cambiata' order by il, id");
   const come = async (n = 1) => (await righe<{ come: Preferenza | null }>("select consegna_preferita as come from casa where id = $1", [casaN(n)]))[0]?.come;
   const daMarta = (dopo: Preferenza, { chi = ID_MARTA, casa = casaN(1), adesso = ADESSO } = {}) => cambiaLaPreferenza(prova.db, casa, dopo, { personaId: chi }, adesso);
-  const daSara = (dopo: Preferenza, { operatore: chi = sara, fonte = "banco" as "banco" | "telefono" | "email", casa = casaN(1), adesso = ADESSO } = {}) =>
+  const daSara = (dopo: Preferenza, { operatore: chi = sara, fonte = "banco", casa = casaN(1), adesso = ADESSO }: { operatore?: typeof sara; fonte?: FonteDellaPreferenza; casa?: string; adesso?: Date } = {}) =>
     cambiaLaPreferenza(prova.db, casa, dopo, { operatore: chi, fonte }, adesso);
 
   test("da Marta, e da Sara con la fonte: ogni cambio resta con la data, chi, e com'era prima", async () => {
@@ -439,6 +441,20 @@ describe("«Cambia» (scelta E)", () => {
     expect(await daMarta("bonifico", { casa: casaN(3) })).toEqual(NON_TROVATA);
     await righe("update rappresentante set al = '2027-02-07' where id = $1", [GLICINI]);
     expect(await daMarta("agenzia", { casa: casaN(2) })).toEqual(NON_TROVATA);
+  });
+
+  test("la scheda della casa li tiene tutti, dal più vecchio, con chi e come l'ha detto; la coda dice i suoi a Sara", async () => {
+    await daMarta("agenzia");
+    await daSara("bonifico", { fonte: "telefono", adesso: MERCOLEDI });
+    const letta = await schedaDellaCasa(prova.db, sara, casaN(1), "2027-02-10");
+    expect(letta?.incarico.preferenza).toBe("bonifico");
+    expect(letta?.preferenze).toEqual([
+      { giorno: OGGI, chi: "Marta Ferri", fonte: "piattaforma", dopo: "agenzia" },
+      { giorno: "2027-02-10", chi: "Sara Bianchi", fonte: "telefono", dopo: "bonifico" },
+    ]);
+    expect((await laCoda(prova.db, sara, "2027-02-10")).registrati).toMatchObject([{ cosa: "Consegna del canone: adesso con bonifico", dove: "Via del Pratello 1, int. 2, Bologna", a: `/lavoro/case/${casaN(1)}` }]);
+    // Quello di Marta non è lavoro di chi sta al banco.
+    expect((await laCoda(prova.db, sara, OGGI)).registrati).toEqual([]);
   });
 
   test("premuto dieci volte insieme, un cambio solo; una consegna già inviata non cambia", async () => {
