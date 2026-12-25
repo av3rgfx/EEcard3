@@ -118,11 +118,11 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
           then (select coalesce(json_agg(distinct k.mese order by k.mese), '[]') from incasso y join parte_dell_incasso p on p.incasso_id = y.id join canone_del_mese k on k.id = p.canone_del_mese_id where y.consegna_id = x.id)
           else (select coalesce(json_agg(k.mese order by k.mese), '[]') from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = x.incasso_id or p.arrivo_id = x.arrivo_id) end,
         'stessoAffitto', coalesce(x.locazione_id = paga.locazione_id, false), 'chi', parte.chi, 'da', d.nome || ' ' || d.cognome,
-        'altraCasa', case when l.casa_id <> c.id then (select json_build_object('via', q.via, 'civico', q.civico, 'interno', q.interno, 'comune', q.comune) from casa q where q.id = l.casa_id) end,
+        'altraCasa', (select json_build_object('via', q.via, 'civico', q.civico, 'interno', q.interno, 'comune', q.comune) from locazione l join casa q on q.id = l.casa_id where l.id = x.locazione_id and q.id <> c.id),
         'ricevuta', case when r.id is not null then json_build_object('numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto) end)
         order by coalesce(x.arrivato, x.scritto) desc, x.il desc), '[]')
       from soldi x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
-        left join account_di_lavoro d on d.id = x.da_lavoro_id left join locazione l on l.id = x.locazione_id left join ricevuta r on r.incasso_id = x.incasso_id) as scritti
+        left join account_di_lavoro d on d.id = x.da_lavoro_id left join ricevuta r on r.incasso_id = x.incasso_id) as scritti
   from paga join casa c on c.id = ${di.casaId}
     left join lateral (select versione, dove_paga, parziali, termine_giorni from incarico where casa_id = c.id order by versione desc limit 1) i on true`;
 
