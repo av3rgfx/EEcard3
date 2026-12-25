@@ -151,6 +151,23 @@ Nessuna va cambiata. Le condizioni si scrivono in ARCHITECTURE.md.
 
 Peso confermato: circa 42 KB lo scanner, 0,5 MB per i PDF, 3,2 MB per le foto; **si scaricano solo quando arriva un file che ne ha bisogno**. *Non provato:* nessuna libreria è stata eseguita con l'app; Safari; la costruzione con vite 8. *Non raggiunti:* i siti di sharp, pdf.js e scanic, letti nei loro archivi su GitHub; i numeri di scaricamento.
 
+## Revisione delle schermate (`ui-ux-breccia`: B per disegnarle, poi A sul risultato)
+
+**Verdetto:** reggono; nessun problema bloccante o alto resta aperto. **Compiti assunti:** Luca, dal telefono, paga e vuole sapere quando è a posto; Marta, poco pratica, deve confermare solo soldi veri; Sara, con il telefono che suona, copia dall'estratto conto. **Visto:** dodici disegni a 390 e 1280 px, più 360 px, testo al 200% e scuro; niente esce di lato.
+**Primi 5 secondi:** quanto e a chi per Luca; «Vedi 1.275,00 € sul tuo conto?» per Marta; su quale conto per Sara. **Flusso di Luca:** copia, paga, sceglie il file, controlla, invia: due schermate in Connetto, un pulsante pieno in ciascuna.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Alta | 04, computer | gli angoli disegnati non stavano sul foglio: chi guarda corregge un foglio già giusto | corretto: angoli legati alla foto e non al riquadro; è anche una regola per la 7g | Integrazione, WCAG 1.3.1 per analogia |
+| 2 | Alta | 03, telefono | l'anteprima grande spingeva «Invia» fuori dallo schermo | corretto: anteprima più bassa | P03 (la prima domanda è «è il foglio giusto?») |
+| 3 | Media | 10 | «mancano 95,00 €» due volte, nel titolo e sotto | corretto: il titolo dice «manca ancora una parte», la cifra una volta | P02 |
+| 4 | Media | 03 e 04 | due nomi inventati per strumenti che ne hanno già uno approvato | corretto: «Usa così com'è»; gli angoli solo quando lo strumento non è sicuro | Integrazione, coerenza |
+| 5 | Media | 03 | «Invia a Marta Ferri» può sembrare l'invio dei soldi | non cambiato: è un testo approvato; proposta scritta sotto «Testi» | P03 |
+| 6 | Media | 12 | Sara non aveva dove scrivere il giorno detto da Marta | corretto: campo facoltativo | P10 |
+| 7 | Bassa | 08 e 09 | tre strade oltre a «Ricevuto» | tenute: sono approvate; «Ricevuto» resta l'unico pulsante pieno | P02 |
+
+**Da conservare:** il conto con il nome di chi riceve sopra l'IBAN; la frase «quando risulta pagato» accanto al pulsante; la stessa forma della consegna inviata. **Non verificabile da qui:** le interazioni, il fuoco, uno screen reader, un telefono vero, persone. **Da disegnare nella sessione che le costruisce:** «Bonifici attesi» e l'IBAN (7c), «Contabili da confermare» in «Oggi» (7e), la fila di più pagine e le attese (7g), il controllo che non parte (7h).
+
 ## Prove da scrivere prima del codice (viste rosse)
 
 - **Un conto solo del mese:** «quanto manca» è uguale nel database, nella casa di Luca, in quella di Marta, nella pagina della persona e al banco, per ogni modo di pagare: contanti, carta, bonifico a ƎE, «Ricevuto», «di meno», voce di Sara. Oggi la casa di Luca fa il conto da sola, e direbbe «da pagare» dopo il «Ricevuto».
