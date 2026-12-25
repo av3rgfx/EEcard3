@@ -22,8 +22,9 @@ Fatta la **sessione 6c «La ricevuta della consegna»** del pezzo 6 «La consegn
 - *Lasciato:* sul telefono il foglio non si vede prima di registrare, come per l'incasso: al banco si lavora al computer.
 - *Non provato con persone.*
 
-*Verifiche, solo dati inventati, sulla versione finale:* 1.455 prove sul server; 34 PDF come attesi con veraPDF; tipi e regole di scrittura. Le 130 prove nel browser erano verdi prima delle ultime correzioni, e si stanno rifacendo sulla versione finale. Le prove delle regole nuove sono state viste rosse prima del codice. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto; un medio e tre bassi, tutti corretti. Le righe cambiate dopo sono state rilette a mano.
-- **Velocità:** 43 controlli su 43 prima delle ultime correzioni, nessun limite alzato; da rimisurare sulla versione finale. La coda sta a 27–29 ms su 30 nella sessione cloud.
+*Verifiche, solo dati inventati, sulla versione finale:* 1.455 prove sul server; 130 nel browser; 34 PDF come attesi con veraPDF; tipi, regole di scrittura e costruzione. Le prove delle regole nuove sono state viste rosse prima del codice. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto; un medio e tre bassi, tutti corretti. Le righe cambiate dopo sono state rilette a mano.
+- **Velocità:** 43 controlli su 43, nessun limite alzato. **La coda resta al limite nella sessione cloud:** 26 ms su 30 nel giro intero. Misurata da sola, a server freddo, va da 30 a 37 e supera il limite. Questa sessione non le ha aggiunto letture.
+- **Come alleggerire la coda, misurato** (server freddo, mediana di cinque giri): com'è oggi 30,2 ms; dieci righe per gruppo invece di venti 27,8; senza gli elenchi di oggi, da aprire a richiesta, 27,5; cinque righe negli elenchi di oggi 28,7. Nessun taglio da solo la porta lontano dal limite.
 
 *Limiti fino alle prossime sessioni:*
 - **chi possiede non vede ancora la consegna né la ricevuta:** arrivano con la 6d;
@@ -34,7 +35,7 @@ Fatta la **sessione 6c «La ricevuta della consegna»** del pezzo 6 «La consegn
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute.
 
-*Proposta:* da aprire, senza unione automatica: la unisce l'utente, perché cambia nel database le regole delle ricevute già finite.
+*Proposta:* [#163](https://github.com/av3rgfx/EEcard3/pull/163), senza unione automatica: la unisce l'utente, perché cambia nel database le regole delle ricevute già finite.
 
 *Prossimo passo:* la **sessione 6d «Marta lo sa»** (messaggio in START_HERE.md).
 

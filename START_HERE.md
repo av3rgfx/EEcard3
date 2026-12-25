@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 6d «Marta lo sa» (pezzo 6)
 
-**Prossima sessione.** Il 25/12/2026 è fatta la **6c «La ricevuta della consegna»**: il numero in una serie sua, il foglio in due copie da firmare, il PDF salvato una volta e l'anteprima accanto al modulo (STATUS.md, primo punto di ripresa). La sua proposta è «Pezzo 6, sessione 6c», senza unione automatica: la unisci tu, perché cambia nel database le regole delle ricevute già finite. La 6d parte dal ramo principale con quella dentro.
+**Prossima sessione.** Il 25/12/2026 è fatta la **6c «La ricevuta della consegna»**: il numero in una serie sua, il foglio in due copie da firmare, il PDF salvato una volta e l'anteprima accanto al modulo (STATUS.md, primo punto di ripresa). La sua proposta è la [#163](https://github.com/av3rgfx/EEcard3/pull/163), senza unione automatica: la unisci tu, perché cambia nel database le regole delle ricevute già finite. La 6d parte dal ramo principale con quella dentro.
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3» con il messaggio qui sotto;
@@ -174,7 +174,7 @@ Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (t
 
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (proposte 5, 7 e 8, scelte dell'agente e, in «Prove da scrivere prima del codice», le voci «Messaggi», «Permessi» e «Velocità») e, in docs/storie-di-prova.md, le storie 1 (passi 2 e 5) e 2 (passo 6) del pezzo 6. In PRODUCT.md §10.5 (messaggi) e §10.7 (chi vede cosa); in DESIGN.md le pagine di chi possiede, «Ricevute» e i testi delle sessioni 6a e 6c; in ARCHITECTURE.md il guardiano, i messaggi e gli «Esiti» della fine del pezzo 5 (perché «Ricevute» pesa) e delle sessioni 6a e 6c. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della 6c sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Controlla l'ambiente e che la proposta della 6c ([#163](https://github.com/av3rgfx/EEcard3/pull/163)) sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Da costruire, con le prove scritte prima e viste rosse:
   - **le pagine di chi possiede:** «consegnato in agenzia il 14 gennaio» al posto di «ti aspettano in agenzia»; chi ha ritirato, se è un'altra persona, con il giorno della delega; il compenso di quel mese e, se è stato corretto, perché. Vale anche per un acconto e per una società. Paolo vede lo stesso di Marta;
   - **la ricevuta della consegna in «Ricevute»,** con il suo PDF: è il file già salvato dalla 6c, non si rifà. La vede chi possiede, con la stessa regola delle ricevute del canone, e mai chi abita la casa;
