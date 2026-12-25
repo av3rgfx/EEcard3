@@ -32,6 +32,8 @@ Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico 
 
 *Fatti da chiedere al collaboratore di ƎE e pareri:* nel ticket, «Fatti da verificare e dati mancanti», e in START_HERE.md, «A cura dell'utente».
 
+*Proposta:* [#167](https://github.com/av3rgfx/EEcard3/pull/167), solo documenti e disegni. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026).
+
 *Prossimo passo:* la **sessione 7a «Un conto del mese solo»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
 
 ## Punto di ripresa (25 dicembre 2026, costruzione: fine del pezzo 6, sessione 6f)
