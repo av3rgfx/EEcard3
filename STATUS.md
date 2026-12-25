@@ -18,19 +18,19 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 - **Velocità: 48 controlli su 48, in quattro giri di fila; nessun limite né tetto alzato.** Coda 21,2–23,2 ms su 30 (su GitHub nella 6e 20,5 e 16,0), pagina di una persona 20,4–21,9 su 33, «Oggi» 13,4–14,4 su 36. Prima della correzione qui sotto la coda usciva rossa per caso.
 - **Memoria** (contenitore simile, non Scalingo): con il tetto di 256 MB, contabili da 20 MB caricate e aperte insieme mentre si lavorava **spegnevano l'app**. Corretto: picco **176 MB su 256** e 180 su 512, nello stesso carico.
 - **Denaro sotto sforzo:** 37.842 operazioni in quattro giri, poi 12.852 dopo le correzioni e 2.363 con le ricevute vere: incassi, consegne in contanti e con bonifico, correzioni, «Cambia», «Ricevuto» e lavoro notturno negli stessi secondi. Nessun numero saltato o doppio, nessun incasso consegnato due volte, totali che tornano al centesimo.
-- **Sicurezza** (`sentry-security-review` sul pezzo intero): **nessun difetto critico o alto**; i medi e i bassi sono corretti, con prove viste rosse.
+- **Sicurezza** (`sentry-security-review` sul pezzo intero): **nessun difetto critico o alto**; i medi e i bassi sono corretti, con prove viste rosse, o scritti sotto fra ciò che resta fuori: il canone corretto dopo un acconto, il tetto di memoria del programma che apre i PDF, il bonifico fatto e mai scritto in Connetto.
 - **Browser e dati limite** (`break-ui`): a 360, 390, 768 e 1440 px, testo al 200%, sola tastiera, scuro e movimento ridotto nessuna pagina esce di lato; anche con 48 incassi di 24 mesi in una consegna sola.
 - **Tabella di §10.7:** le righe del pezzo coprono tutte le 13 colonne; mancavano Andrea in quelle della 6e e quattro indirizzi, aggiunti.
-- **Prova piccola con i clienti simulati** (cinque sub-agenti che vedono solo lo schermo). **Superata: nessun «blocca» aperto,** nessuno vede cose non sue. Sotto, che cosa hanno detto.
+- **Prova piccola con i clienti simulati** (cinque sub-agenti che vedono solo lo schermo). **Superata: nessun «blocca» aperto,** nessuno vede cose non sue. I quattro «blocca» sono corretti e verificati con le prove nel browser, non con un secondo giro di clienti simulati. Sotto, che cosa hanno detto.
 - **Revisione OCR** delegata: 30 file rivedibili su 30, 26 letti da un lettore indipendente e tutti riletti dall'agente nella versione finale. Nessun difetto critico o alto; due medi e cinque bassi, corretti con una prova.
 - **Revisione delle schermate** (`ui-ux-breccia`, procedura A), sotto.
 
 **Che cosa hanno detto i clienti simulati** (programmi, non persone: sono indizi, non prove):
 | Chi | Com'è andata | Che cosa è cambiato |
 |---|---|---|
-| Marta, poco pratica, aspetta il bonifico | Ha premuto «Ricevuto» solo con i soldi arrivati. Ha aspettato gli 8 secondi solo perché lo schermo lo diceva: «se non fosse cambiato avrei messo via il telefono convinta di averlo segnato» | Niente: la frase serve. Parole da decidere (sotto) |
+| Marta, poco pratica, aspetta il bonifico | Ha premuto «Ricevuto» solo con i soldi arrivati. Ha aspettato gli 8 secondi solo perché lo schermo lo diceva: «se non fosse cambiato avrei messo via il telefono convinta di averlo segnato». *Confonde:* «Parte tra pochi secondi», che cosa parte? | «Anche la parte di Paolo Gentile.»; le parole di «Annulla» sono da decidere (sotto) |
 | Marta, testo al 200%, vuole smettere di passare in agenzia | È passata al bonifico da sola. *Blocca:* non sapeva se ƎE ha il suo conto. «Cambia» le faceva saltare lo schermo | «Se non le hai mai dato l'IBAN, chiama ƎE.»; il salto corretto |
-| Paolo, l'altro proprietario, solo tastiera | Capito tutto sui soldi. *Blocca:* come si cambia chi li riceve | «Anche la parte di Paolo Gentile.» e «Per cambiare chi lo riceve, chiama ƎE.» |
+| Paolo, l'altro proprietario, solo tastiera | Capito tutto sui soldi. *Blocca:* come si cambia chi li riceve | «Per cambiare chi lo riceve, chiama ƎE.» |
 | Sara, di fretta, con la contabile come schermata del telefono | La foto è rifiutata e lo capisce. *Blocca:* nessun elenco dei «Ricevuto» che mancano; la consegna di ieri non si ritrova dalla casa | «Bonifici senza «Ricevuto»» in «Oggi»; «Canone consegnato» nello «Storico» |
 | Luca, inquilino curioso | Nessuna cifra e nessuno stato dei soldi di Marta, nemmeno con gli indirizzi scritti a mano | Niente |
 
@@ -67,7 +67,7 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
   3. **le parole già approvate** che i clienti simulati hanno capito male: «Parte tra pochi secondi», «Invia», «contabile», «la consegna è arrivata», e quando arriva un bonifico scritto dentro «Non lo vedi ancora?». Le proposte sono in DESIGN.md, sessione 6f;
   4. **un bonifico fatto in banca di cui in Connetto non c'è niente:** se Sara si dimentica anche di caricare la contabile, un'altra persona non può saperlo. *Alternativa:* un segno «bonifico in corso» prima di andare in banca, cioè un passo in più ogni volta. *Raccomandazione:* chiedere prima al collaboratore di ƎE come fanno oggi;
   5. la voce 6 di «Ciò che resta fuori dal pezzo 5» (il blocchetto) e le voci 2–5 del pezzo 4, ancora aperte.
-- **Dal collaboratore di ƎE** (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; il termine di consegna; che cosa firma chi ritira i contanti, e se passa qualcun altro; **dove tiene i conti correnti dei proprietari**; se la banca dà la contabile in PDF; ragione sociale, partita IVA e sede, ancora «da inserire»; **telefono e orari del banco**, cercati da due Marte su due accanto a «chiama ƎE»; il blocchetto e chi paga la marca da 2 €.
+- **Dal collaboratore di ƎE** (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; il termine di consegna; che cosa firma chi ritira i contanti, e se passa qualcun altro; **dove tiene i conti correnti dei proprietari**; se la banca dà la contabile in PDF; ragione sociale, partita IVA e sede, ancora «da inserire»; **telefono e orari del banco**, cercati da Paolo e da una Marta accanto a «chiama ƎE»; il blocchetto e chi paga la marca da 2 €.
 - **Prima dei clienti veri:** il parere legale sul testo delle ricevute, sulla delega e sul compenso nell'incarico; il bollo; nel parere sulla privacy, chi apre la contabile e che chi compra una casa legga le consegne di prima.
 - **Con un altro pezzo:**
   - pezzo 7: la cifra letta dalla contabile, che riconosce anche due PDF diversi dello stesso bonifico; foto, scanner e più pagine;

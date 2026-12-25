@@ -850,7 +850,7 @@ Decise dall'utente il 3/11/2026 nel [ticket](.scratch/architettura-percorso-1/is
     - **con lo schermo stretto e il testo al 200%** vanno a capo il titolo della ricevuta, i titoli delle altre ricevute del mese, la riga di un incasso di oggi e «mancano 1.175,00 €», dove resta unita solo la cifra. Prima uscivano di lato.
   - *Testi e forme dell'agente nella sessione 6f (25/12/2026, fine del pezzo 6), in attesa di conferma come gli altri del pezzo 13* (dalla prova con i clienti simulati, dai dati limite e dalle revisioni; regole in ARCHITECTURE.md, «Esiti della fine del pezzo 6»; dati inventati; riviste con `ui-ux-breccia`):
     - **«Bonifici senza «Ricevuto»» in «Oggi»:** «Degli ultimi 60 giorni, dal più vecchio. Li conferma chi li riceve, dalla sua casa in Connetto.» Ogni riga porta alla consegna: «Marta Ferri», «1.211,25 €, inviati l'8 febbraio 2027», e l'indirizzo. Oltre dieci: «E altri 3, più recenti: ognuno è nello «Storico» della sua casa.» *Motivo:* Sara simulata, con Marta al telefono, non trovava da nessuna parte quali «Ricevuto» mancano;
-    - **«Oggi» vuota** comincia con «Gli incassi e le consegne da fare sono in «Coda».»: Sara simulata leggeva «Niente da seguire» e credeva di avere finito;
+    - **«Oggi» vuota** comincia con «Gli incassi e le consegne da fare sono in «Coda».»: «Niente da seguire» da solo confondeva Sara simulata;
     - **«Canone consegnato» nello «Storico» della casa,** con mesi, cifra, a chi, ««Ricevuto» premuto da …» e «Apri la consegna n. 3/2027». Con più di dodici: «Delle consegne del canone qui ci sono le ultime 12.» Le voci dello stesso giorno sono nell'ordine in cui sono successe;
     - **il cambio di preferenza nello «Storico»:** «Come si consegna il canone» e «Da qui in poi con bonifico». *Prima* «Consegna del canone» e «Adesso con bonifico», che si leggeva come una consegna fatta;
     - **tre avvisi in ambra in «Registra la consegna»,** che non spengono il pulsante:
@@ -859,12 +859,12 @@ Decise dall'utente il 3/11/2026 nel [ticket](.scratch/architettura-percorso-1/is
       - «Gennaio è un mese da prima di Connetto: se il suo compenso era già stato trattenuto, correggilo qui sotto.»;
     - **lo stesso PDF due volte,** sotto «La contabile è caricata.»: «Questo PDF è già la contabile di un'altra consegna: n. 3/2027, l'8 gennaio 2027, Via dei Tigli 14, int. 3, Bologna. Controlla di aver scelto quello giusto.»;
     - **la casa, chi non deve premere** legge anche quando arriva: «Un bonifico arriva di solito entro il giorno lavorativo dopo.» **Chi deve premere:** «Premi «Ricevuto» solo quando vedi i soldi sul conto.»;
-    - **«Chi fa cosa», per chi possiede:** sotto «ƎE consegna il canone a Marta Ferri» ci sono «Anche la parte di Paolo Gentile.» e «Per cambiare chi lo riceve, chiama ƎE.» *Motivo:* Paolo simulato non capiva se la sua metà arrivasse a parte, né come cambiare;
-    - **«Cambia» con il bonifico:** «ƎE li manda sul tuo conto. Se non le hai mai dato l'IBAN, chiama ƎE.», e la seconda frase resta anche dopo aver salvato, con il numero. Sotto: «Vale per i soldi che ƎE non ti ha ancora consegnato e per i mesi dopo.» *Motivo:* Connetto non sa se ƎE ha il conto, e Marta simulata aspettava un bonifico che forse nessuno poteva fare;
+    - **«Chi fa cosa», per chi possiede:** sotto «ƎE consegna il canone a Marta Ferri» ci sono «Anche la parte di Paolo Gentile.» e «Per cambiare chi lo riceve, chiama ƎE.» *Motivo:* le due Marte simulate non trovavano scritto se ricevevano anche la parte di Paolo, e Paolo non trovava come si cambia;
+    - **«Cambia» con il bonifico:** «ƎE li manda sul tuo conto. Se non le hai mai dato l'IBAN, chiama ƎE.», e la seconda frase resta anche dopo aver salvato, con il numero. Sotto: «Vale per i soldi che ƎE non ti ha ancora consegnato e per i mesi dopo.» *Motivo:* Connetto non sa se ƎE ha il conto, e una delle Marte simulate, scelto il bonifico, non sapeva dove l'avrebbero mandato;
     - **più di tre mesi di fila in un bonifico:** «…, per i mesi da febbraio 2025 a gennaio.» *Prima* li elencava tutti, anche 24. Se in mezzo ne manca uno si elencano, perché «da … a …» sarebbe falso;
     - **una cifra non va più a capo prima di «€»** nella casa e nello «Storico».
     - ***Proposte dalla prova, che cambiano parole già approvate: decide l'utente.*** Non sono fatte.
-      - «Il tuo «Ricevuto» parte tra pochi secondi», al posto di «Parte tra pochi secondi»: Marta simulata non era sicura di che cosa partisse;
+      - «Il tuo «Ricevuto» parte tra pochi secondi», al posto di «Parte tra pochi secondi»: Marta simulata si è chiesta che cosa partiva, e per un attimo ha pensato a un pagamento suo;
       - quando arriva un bonifico, scritto accanto a «Ricevuto» e non dentro «Non lo vedi ancora?»;
       - «Invia la ricevuta» al posto di «Invia»: tre persone simulate su cinque non sapevano che cosa mandava, e a chi;
       - «ricevuta della banca» al posto di «contabile», per i clienti;
