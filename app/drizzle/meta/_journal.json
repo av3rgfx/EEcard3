@@ -232,6 +232,13 @@
       "when": 1798205106555,
       "tag": "0032_stessa_contabile",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798220642246,
+      "tag": "0033_arrivo",
+      "breakpoints": true
     }
   ]
 }

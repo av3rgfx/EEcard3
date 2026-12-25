@@ -24,7 +24,9 @@ export type RapportoLetto = {
   societaId: string | null;
   rappresentanza: Periodo | null;
 };
-type MeseLetto = { mese: string; aggiunto: string | null; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[] };
+// «manca» arriva dalla funzione conto_del_mese, come in ogni altra pagina: sommare qui gli incassi dimenticava i soldi arrivati a
+// chi possiede (sessione 7a).
+type MeseLetto = { mese: string; aggiunto: string | null; manca: number; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[] };
 type IncassoLetto = NumeroDellaRicevuta & {
   ricevutaId: string;
   personaId: string | null;
@@ -163,7 +165,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
                 from inquilino q where q.locazione_id = l.id and (q.al is null or q.al >= ${oggi}::date)),
-              'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il,
+              'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'manca', (select t.dovuto - t.pagato from conto_del_mese(k.id) t),
                   'versioni', (select json_agg(json_build_object('il', v.corretto_il,
                     'scadenza', v.scadenza, 'canone', v.canone, 'oneri', v.oneri) order by v.posto) from versioni_del_mese(k.id) v),
                   'incassi', (select coalesce(json_agg(json_build_object('ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
@@ -203,7 +205,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
 // Chi ha corretto e il motivo restano dell'operatore: la richiesta non li legge nemmeno.
 type CifreDelMese = { scadenza: string; canone: number; oneri: number };
 // Un pagamento di un mese (sessione 5d), e quanto manca ancora: chi, quando, quanto è andato a quel mese. Per ora sempre contanti, in agenzia
-// (incasso_mezzo e incasso_fonte, migrazione 0024). «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
+// (incasso_valido, migrazione 0033). I soldi arrivati a chi possiede stanno in «manca» e non qui: chi li ha confermati si dice con le sue pagine. «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
 // può mancare: dice anche mesi che chi guarda non può leggere (leggeLaRicevuta, nella tabella).
 // «consegna»: quando chi possiede ha avuto quei soldi, e da chi; vuota se aspettano ancora, e sempre per chi abita la casa.
 export type PagamentoDelMese = NumeroDellaRicevuta & { chi: string; lui: boolean; giorno: string; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
@@ -320,7 +322,7 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
     aggiunto: letto.aggiunto,
     ...cifre(ora),
     corretto: il && prima ? { il, prima: cifre(prima) } : null,
-    manca: ora.canone + ora.oneri - letto.incassi.reduce((somma, i) => somma + i.importo, 0),
+    manca: letto.manca,
     pagamenti: letto.incassi.map(({ ricevutaId, personaId, societaId, mesi, consegna, ...pagamento }) => {
       const lui = (personaId ?? societaId) === chi;
       return { ...pagamento, lui, consegna: consegna && leggeLaConsegna ? laConsegna(consegna) : null, ricevutaId: leggeLaRicevuta(sue, { mesi, haPagato: lui }, oggi) ? ricevutaId : null };
@@ -338,7 +340,7 @@ function prossimoMese(affitto: CasaLetta["locazioni"][number], inAnticipo: reado
   const scadenza = aperto?.scadenza ?? (giorno && scadenzaDelMese(mese, giorno));
   const manca = aperto?.manca ?? importo;
   if (!scadenza || manca === null || (affitto.al !== null && scadenza > affitto.al) || !leggeIlMese(sue, mese, oggi)) return null;
-  return { mese, scadenza, manca, inParte: (aperto?.pagamenti.length ?? 0) > 0 };
+  return { mese, scadenza, manca, inParte: aperto !== undefined && aperto.manca < aperto.canone + aperto.oneri };
 }
 
 export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: string): LeCaseDelCliente {

@@ -766,7 +766,9 @@ export const meseCorretto = pgTable(
 // una persona o una società inquilina. Non cambia e non si cancella (trigger incasso_conservata); alla conferma le sue parti
 // fanno il totale al centesimo e la sua ricevuta c'è (trigger incasso_completo, migrazione 0024). Dalla sessione 6b si scrive
 // una volta sola, e poi non cambia più, con quale consegna è andato a chi possiede: vuoto vuol dire «da consegnare».
-export const MEZZI_DELL_INCASSO = ["contanti"] as const;
+// Il bonifico sul conto di ƎE ha già il suo posto, per misurare le pagine con i dati grandi; finché non c'è la sua pagina
+// (sessione 7b) il trigger incasso_valido lo rifiuta.
+export const MEZZI_DELL_INCASSO = ["contanti", "bonifico"] as const;
 export const incasso = pgTable(
   "incasso",
   {
@@ -814,30 +816,87 @@ export const incasso = pgTable(
     // Le «Consegne da fare» della coda: pochi, letti per agenzia.
     index("incasso_da_consegnare_indice").on(t.agenziaId, t.locazioneId).where(sql`${t.consegnaId} is null`),
     check("incasso_importo", sql`${t.importo} > 0`),
-    check("incasso_mezzo", sql`${t.mezzo} in ('contanti')`),
+    check("incasso_mezzo", sql`${t.mezzo} in ('contanti', 'bonifico')`),
     check("incasso_fonte", sql`${t.fonte} in ('banco', 'piano-carta')`),
   ],
 );
 
-// Quanto di un incasso va a un mese. «Pagato», «pagato in parte» e «da pagare» si ricavano sempre da qui e dal dovuto
-// (funzione conto_del_mese), mai scritti a mano. Le parti di un mese non superano il dovuto, che si legge da
-// versioni_del_mese: è la terza difesa (trigger parte_dell_incasso_valida).
+// --- I soldi arrivati a chi possiede (pezzo 7, sessione 7a; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 7a»).
+
+// Un arrivo: soldi del canone andati direttamente sul conto di chi possiede. Il nome è solo del codice e dei documenti. Non è un
+// incasso di ƎE: niente ricevuta, numero, consegna o contanti del giorno. L'id è il numero del modulo, come per l'incasso. «A
+// chi» sono arrivati si scrive sempre: la persona indicata nell'incarico o la società, con chi la rappresentava quel giorno.
+// «fonte»: dalla piattaforma l'ha confermato chi li ha ricevuti; se no l'ha detto a ƎE, a voce o per email, e l'ha scritto
+// «da_lavoro_id». Non cambia e non si cancella; le sue parti fanno il totale (trigger arrivo_completo, migrazione 0033).
+export const FONTI_DELL_ARRIVO = ["piattaforma", "banco", "telefono", "email"] as const;
+export const arrivo = pgTable(
+  "arrivo",
+  {
+    // Senza valore di partenza: lo porta il modulo.
+    id: uuid("id").primaryKey(),
+    locazioneId: uuid("locazione_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    importo: integer("importo").notNull(),
+    fonte: text("fonte", { enum: FONTI_DELL_ARRIVO }).notNull(),
+    daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
+    registratoIl: creatoIl("registrato_il"),
+  },
+  (t) => [
+    diUnaPersonaODiUnaSocieta("arrivo_a_una_persona_o_a_una_societa", t),
+    foreignKey({
+      name: "arrivo_locazione_della_stessa_agenzia",
+      columns: [t.locazioneId, t.agenziaId],
+      foreignColumns: [locazione.id, locazione.agenziaId],
+    }),
+    foreignKey({
+      name: "arrivo_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "arrivo_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    index("arrivo_locazione_id_indice").on(t.locazioneId, t.agenziaId),
+    index("arrivo_persona_id_indice").on(t.personaId, t.agenziaId),
+    index("arrivo_societa_id_indice").on(t.societaId, t.agenziaId),
+    indice("arrivo", t.rappresentanteId),
+    indice("arrivo", t.daLavoroId),
+    check("arrivo_importo", sql`${t.importo} > 0`),
+    check("arrivo_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email')`),
+    check("arrivo_chi_lo_scrive", sql`(${t.daLavoroId} is null) = (${t.fonte} = 'piattaforma')`),
+    check("arrivo_chi_rappresenta_la_societa", sql`(${t.rappresentanteId} is null) = (${t.societaId} is null)`),
+  ],
+);
+
+// Quanto di un incasso, o di un arrivo, va a un mese. «Pagato», «pagato in parte» e «da pagare» si ricavano sempre da qui e dal
+// dovuto (funzione conto_del_mese), mai scritti a mano e mai rifatti da una pagina. Le parti di un mese non superano il dovuto,
+// che si legge da versioni_del_mese: è la terza difesa (trigger parte_dell_incasso_valida), una sola per i due modi di pagare.
+// «mancava»: quanto mancava a quel mese un momento prima, cioè la cifra che chi conferma aveva davanti. Per un arrivo c'è
+// sempre, e il database la controlla: si conferma solo la cifra che si è vista. Per un incasso è facoltativa.
 export const parteDellIncasso = pgTable(
   "parte_dell_incasso",
   {
     id: id(),
-    incassoId: uuid("incasso_id")
-      .notNull()
-      .references(() => incasso.id),
+    incassoId: uuid("incasso_id").references(() => incasso.id),
+    arrivoId: uuid("arrivo_id").references(() => arrivo.id),
     canoneDelMeseId: uuid("canone_del_mese_id")
       .notNull()
       .references(() => canoneDelMese.id),
     importo: integer("importo").notNull(),
+    mancava: integer("mancava"),
   },
   (t) => [
     uniqueIndex("parte_dell_incasso_una_per_mese").on(t.incassoId, t.canoneDelMeseId),
+    uniqueIndex("parte_dell_arrivo_una_per_mese").on(t.arrivoId, t.canoneDelMeseId),
     indice("parte_dell_incasso", t.canoneDelMeseId),
     check("parte_dell_incasso_importo", sql`${t.importo} > 0`),
+    check("parte_di_un_incasso_o_di_un_arrivo", sql`(${t.incassoId} is null) <> (${t.arrivoId} is null)`),
+    check("parte_dell_arrivo_con_la_cifra_vista", sql`${t.arrivoId} is null or ${t.mancava} is not null`),
   ],
 );
 
@@ -1396,7 +1455,8 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // chiude Connetto su tutti i suoi dispositivi dal profilo. L'ha fatto la persona del contenitore: «da_lavoro_id» è vuoto.
 // Dalla sessione 5a (scelta dell'agente L del pezzo 5): «canone-corretto» della locazione nella voce «canone», con la sua
 // riga («versione_del_canone_id»), dove stanno le cifre e il motivo. Dalla 5b «incasso-registrato», con il suo incasso
-// («incasso_id»): chi ha pagato, quanto e il giorno stanno lì.
+// («incasso_id»): chi ha pagato, quanto e il giorno stanno lì. Dalla 7a «arrivo-registrato», con il suo arrivo («arrivo_id»):
+// a chi sono arrivati i soldi, quanti e chi l'ha detto stanno lì; «da_lavoro_id» è vuoto se l'ha confermato chi li ha ricevuti.
 // Dalla sessione 6b «consegna-registrata» della casa nella voce «consegna», con la sua consegna («consegna_id»): l'inquilino
 // quella voce non la legge mai.
 export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento", "canone", "consegna"] as const;
@@ -1425,6 +1485,7 @@ export const TIPI_DEI_FATTI = [
   "uscita-da-tutti",
   "canone-corretto",
   "incasso-registrato",
+  "arrivo-registrato",
   "mese-aggiunto",
   "consegna-registrata",
   "consegna-ricevuta",
@@ -1462,6 +1523,8 @@ export const fatto = pgTable(
     versioneDelCanoneId: uuid("versione_del_canone_id").references(() => versioneDelCanone.id),
     // L'incasso registrato (sessione 5b).
     incassoId: uuid("incasso_id").references(() => incasso.id),
+    // I soldi arrivati a chi possiede (sessione 7a).
+    arrivoId: uuid("arrivo_id").references(() => arrivo.id),
     // Il mese aggiunto da prima di Connetto (sessione 5e).
     canoneDelMeseId: uuid("canone_del_mese_id").references(() => canoneDelMese.id),
     // La consegna registrata (sessione 6b) o ricevuta (sessione 6e): qui «persona_id» è chi ha premuto «Ricevuto».
@@ -1485,6 +1548,7 @@ export const fatto = pgTable(
     indice("fatto", t.adesioneId),
     indice("fatto", t.versioneDelCanoneId),
     indice("fatto", t.incassoId),
+    indice("fatto", t.arrivoId),
     indice("fatto", t.canoneDelMeseId),
     indice("fatto", t.consegnaId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
@@ -1495,6 +1559,7 @@ export const fatto = pgTable(
         and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata')
         and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto')
         and (${t.incassoId} is null) = (${t.tipo} <> 'incasso-registrato')
+        and (${t.arrivoId} is null) = (${t.tipo} <> 'arrivo-registrato')
         and (${t.canoneDelMeseId} is null) = (${t.tipo} <> 'mese-aggiunto')
         and (${t.consegnaId} is null) = (${t.tipo} not in ('consegna-registrata', 'consegna-ricevuta')) and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
@@ -1505,7 +1570,7 @@ export const fatto = pgTable(
         or (${t.voce} = 'contratto' and ${t.locazioneId} is not null and ${t.casaId} is null
             and ((${t.tipo} = 'locazione-salvata' and ${t.personaId} is null and ${t.societaId} is null)
               or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
-        or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato', 'mese-aggiunto') and ${t.locazioneId} is not null
+        or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato', 'arrivo-registrato', 'mese-aggiunto') and ${t.locazioneId} is not null
             and ${t.casaId} is null and ${t.personaId} is null and ${t.societaId} is null)
         or (${t.voce} = 'consegna' and ${t.casaId} is not null and ${t.locazioneId} is null and ${t.societaId} is null
             and ((${t.tipo} = 'consegna-registrata' and ${t.personaId} is null)
@@ -1525,10 +1590,10 @@ export const fatto = pgTable(
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null))`,
     ),
     check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
-    // Da sé, dalla piattaforma: «esci da tutti i dispositivi», «Ricevuto» e il «Cambia» di chi riceve.
+    // Da sé, dalla piattaforma: «esci da tutti i dispositivi», i due «Ricevuto» e il «Cambia» di chi riceve.
     check(
       "fatto_chi_lo_fa",
-      sql`(${t.daLavoroId} is null) = (${t.tipo} in ('uscita-da-tutti', 'consegna-ricevuta') or (${t.tipo} = 'preferenza-cambiata' and ${t.fonte} = 'piattaforma'))`,
+      sql`(${t.daLavoroId} is null) = (${t.tipo} in ('uscita-da-tutti', 'consegna-ricevuta') or (${t.tipo} in ('preferenza-cambiata', 'arrivo-registrato') and ${t.fonte} = 'piattaforma'))`,
     ),
     check(
       "fatto_accesso_completo",

@@ -1,0 +1,175 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
+import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
+import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
+import type { RicevuteInPagina } from "../src/clienti/ricevute";
+import { applicaMigrazioni } from "../src/db.server";
+import { schedaDellaCasa } from "../src/lavoro/case.server";
+import { euro } from "../src/lavoro/importi";
+import { paginaDellIncasso } from "../src/lavoro/incasso.server";
+import { canoniDelMese } from "../src/notte/canoni.server";
+import { databaseVuoto } from "./aiuto";
+import { arrivaIn, cambiaDovePaga, casaN, creaCasa, incassaIn, locazioneN, personaN } from "./incassi";
+import { iDispositivi, type RispostaDellaPagina } from "./pagine-dei-clienti";
+
+// Un conto del mese solo (pezzo 7, sessione 7a; docs/PIANO.md, «Regole di ogni pezzo», punto 3; ticket
+// .scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md): quanto manca a un mese lo dice conto_del_mese, e ogni
+// pagina dice la stessa cifra, comunque siano arrivati i soldi. Via del Pratello 1, int. 2, di Marta, con Chiara Monti in
+// affitto dal 1° febbraio 2027: 1.200 € più 75 € di spese, entro il 5. Solo dati inventati.
+
+const ADESSO = new Date("2027-02-03T08:42:00Z");
+const OGGI = "2027-02-03";
+const FEBBRAIO = "2027-02-01";
+const MARZO = "2027-03-01";
+const DOVUTO = 127500;
+const ID_SARA = "00000000-0000-4000-8000-000000000307";
+const [MARTA, CHIARA] = ["marta.ferri@esempio.it", "chiara.monti@esempio.it"];
+
+type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & RicevuteInPagina;
+let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+let sara: Operatore;
+let dispositivo: (email: string) => Promise<(indirizzo: string) => Promise<RispostaDellaPagina<Dati>>>;
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(ADESSO);
+  prova = await databaseVuoto();
+  await applicaMigrazioni(prova.db);
+  await caricaViaDeiTigli(prova.db);
+  const { rows } = await prova.pool.query<Operatore>(
+    `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome
+     from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
+    [ID_SARA],
+  );
+  if (!rows[0]) throw new Error("manca Sara");
+  sara = rows[0];
+  process.env.DATABASE_URL = prova.url;
+  dispositivo = await iDispositivi(prova);
+});
+beforeEach(async () => {
+  await prova.pool.query(`truncate casa, proprieta, incarico, locazione, inquilino, canone_del_mese, incasso, serie_delle_ricevute, societa cascade;
+    delete from account where email = '${CHIARA}'; delete from persona where id = '${personaN(1)}'`);
+});
+afterAll(async () => {
+  vi.useRealTimers();
+  await prova.chiudi();
+});
+
+const inAgenzia = (importo: number, giorno = OGGI, mese = FEBBRAIO) => incassaIn(prova.pool, 1, { giorno, parti: [[mese, importo]] });
+const aMarta = (importo: number, il = "2027-02-03T08:00:00Z", mese = FEBBRAIO) => arrivaIn(prova.pool, 1, { il, parti: [[mese, importo]] });
+const daOraInPoi = (dove: "agenzia" | "bonifico-proprietario") => cambiaDovePaga(prova.pool, 1, dove, "2027-02-02");
+
+// Ogni modo di pagare un mese che il database ammette, con quanto manca alla fine. «adesso»: dove si paga oggi.
+const MODI: { nome: string; prima: "agenzia" | "bonifico-proprietario"; adesso?: "agenzia" | "bonifico-proprietario"; arrivati: number; fai: () => Promise<unknown> }[] = [
+  { nome: "niente, in agenzia", prima: "agenzia", arrivati: 0, fai: () => Promise.resolve() },
+  { nome: "tutto in agenzia", prima: "agenzia", arrivati: DOVUTO, fai: () => inAgenzia(DOVUTO) },
+  { nome: "due acconti in agenzia", prima: "agenzia", arrivati: 80000, fai: async () => { await inAgenzia(50000, "2027-02-02"); await inAgenzia(30000); } },
+  { nome: "niente, sul conto di Marta", prima: "bonifico-proprietario", arrivati: 0, fai: () => Promise.resolve() },
+  { nome: "tutto sul conto di Marta", prima: "bonifico-proprietario", arrivati: DOVUTO, fai: () => aMarta(DOVUTO) },
+  { nome: "una parte sul conto di Marta", prima: "bonifico-proprietario", arrivati: 50000, fai: () => aMarta(50000) },
+  { nome: "tre arrivi sul conto di Marta, fino in fondo", prima: "bonifico-proprietario", arrivati: DOVUTO, fai: async () => { await aMarta(50000); await aMarta(50000); await aMarta(27500); } },
+  { nome: "una parte in agenzia e una sul conto di Marta", prima: "agenzia", adesso: "bonifico-proprietario", arrivati: 90000, fai: async () => { await inAgenzia(50000, "2027-02-01"); await daOraInPoi("bonifico-proprietario"); await aMarta(40000); } },
+  { nome: "prima sul conto di Marta e il resto in agenzia", prima: "bonifico-proprietario", adesso: "agenzia", arrivati: DOVUTO, fai: async () => { await aMarta(40000, "2027-02-01T08:00:00Z"); await daOraInPoi("agenzia"); await inAgenzia(87500); } },
+  { nome: "sul conto di Marta, e il resto manca in agenzia", prima: "bonifico-proprietario", adesso: "agenzia", arrivati: 40000, fai: async () => { await aMarta(40000, "2027-02-01T08:00:00Z"); await daOraInPoi("agenzia"); } },
+];
+
+const apri = async (oggi: string) => { await prova.db.transaction((tx) => canoniDelMese.fai(tx, oggi)); };
+async function prepara(dove: "agenzia" | "bonifico-proprietario") {
+  await creaCasa(prova.pool, 1, { canone: 120000, oneri: 7500, parziali: true, nonTrattenuto: true, dovePaga: dove });
+  await prova.pool.query("insert into account (tipo, persona_id, email, email_verificata, benvenuto_visto_il) values ('cliente', $1, $2, true, now())", [personaN(1), CHIARA]);
+  await apri(FEBBRAIO);
+}
+const conto = async (mese = FEBBRAIO) =>
+  (await prova.pool.query<{ dovuto: number; pagato: number }>("select t.dovuto, t.pagato from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = $1 and k.mese = $2", [locazioneN(1), mese])).rows[0];
+const laCasa = async (email: string) => {
+  const { dati } = await (await dispositivo(email))(`/casa/${casaN(1)}`);
+  if (!dati.casa) throw new Error(`${email} non vede la casa`);
+  return dati.casa;
+};
+
+describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
+  test.each(MODI)("$nome", async ({ prima, adesso = prima, arrivati, fai }) => {
+    await prepara(prima);
+    await fai();
+    const manca = DOVUTO - arrivati;
+    expect(await conto()).toEqual({ dovuto: DOVUTO, pagato: arrivati });
+
+    // Chi abita la casa: il titolo dice pagato, quanto manca o quando si paga; le voci dicono le stesse cifre.
+    const diChiara = await laCasa(CHIARA);
+    if (arrivati === 0) expect(diChiara).toMatchObject({ titolo: "Febbraio: paghi entro venerdì 5", totale: euro(DOVUTO) });
+    else if (manca === 0) expect([diChiara.titolo, diChiara.totale, diChiara.importi, diChiara.dove]).toEqual(["Febbraio è pagato", euro(DOVUTO), [], null]);
+    else {
+      expect(diChiara).toMatchObject({ titolo: `Febbraio: mancano ${euro(manca)}`, totale: null });
+      expect(diChiara.importi).toEqual(["canone 1.200,00 €", "spese 75,00 €", `già arrivati ${euro(arrivati)}`, `mancano ${euro(manca)}`]);
+    }
+
+    // Chi possiede.
+    const diMarta = await laCasa(MARTA);
+    if (arrivati === 0) expect(diMarta.titolo).toBe("Febbraio: Chiara Monti paga entro venerdì 5");
+    else if (manca === 0) expect(diMarta.titolo).toMatch(/^Febbraio è pagato$|^Febbraio: Chiara Monti ha pagato il 3 febbraio, in agenzia$/);
+    else {
+      expect(diMarta.titolo).toBe("Febbraio: pagato in parte");
+      expect(diMarta.calma).toContain(`Sono arrivati ${euro(arrivati)}, mancano ${euro(manca)}`);
+    }
+
+    // Chi lavora: la correzione del canone, il banco e il modulo dell'incasso.
+    const scheda = await schedaDellaCasa(prova.db, sara, casaN(1), OGGI, { conIMesi: true });
+    expect(scheda?.perCorreggere?.mesi.map((m) => [m.mese, m.canone + m.oneri - m.pagato])).toEqual([[FEBBRAIO, manca]]);
+    const pagina = await paginaDellIncasso(prova.db, sara, { personaId: personaN(1), casaId: casaN(1), modulo: randomUUID() }, OGGI);
+    const daPagare = pagina && !pagina.registrato ? pagina.daPagare.mesi.map((m) => [m.mese, m.dovuto - m.pagato]) : null;
+    expect(daPagare).toEqual([...(manca > 0 ? [[FEBBRAIO, manca]] : []), [MARZO, DOVUTO]]);
+    const alBanco = (await schedaDiAccesso(prova.db, sara, personaN(1), { oggi: OGGI }))?.perIncassare;
+    expect(alBanco?.map((c) => c.mese?.manca ?? 0)).toEqual(adesso === "agenzia" ? [manca] : []);
+
+    // «Ricevute»: il mese c'è se ƎE ne ha dato una; anche lì il conto è quello, e ƎE dice solo ciò che è arrivato a ƎE.
+    const { rows } = await prova.pool.query<{ aEE: number }>(`select coalesce(sum(importo), 0)::int as "aEE" from incasso`);
+    const aEE = rows[0]?.aEE ?? 0;
+    for (const chi of [CHIARA, MARTA]) {
+      const { dati } = await (await dispositivo(chi))("/ricevute");
+      expect(dati.mesi.map((m) => m.stato)).toEqual(aEE === 0 ? [] : [manca === 0 ? "pagato" : "in-parte"]);
+      const fatti = new Map(dati.mese?.fatti.map((f) => [f.nome, f.valore]));
+      expect(fatti.get("Mancano")).toBe(aEE === 0 || manca === 0 ? undefined : euro(manca));
+      if (aEE > 0 && aEE < DOVUTO) expect(fatti.get("Arrivati a ƎE")).toBe(euro(aEE));
+      expect(fatti.get("Arrivati a chi possiede")).toBe(aEE > 0 && arrivati > aEE ? euro(arrivati - aEE) : undefined);
+    }
+  });
+});
+
+describe("la casa dei clienti con soldi arrivati a chi possiede", () => {
+  test("con una parte in agenzia e una sul conto, il titolo non dice che ha pagato tutto in agenzia, e la consegna è solo di ciò che ha ƎE", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(40000, "2027-02-01T08:00:00Z");
+    await daOraInPoi("agenzia");
+    await inAgenzia(87500);
+    const diMarta = await laCasa(MARTA);
+    expect(diMarta.titolo).toBe("Febbraio è pagato");
+    expect(diMarta.pagamenti.map((p) => p.testo)).toEqual(["Chiara Monti ha pagato 875,00 € il 3 febbraio, in agenzia."]);
+    expect(diMarta.soldi.map((s) => s.frase).join(" ")).toContain("875,00 €");
+    const diChiara = await laCasa(CHIARA);
+    expect(diChiara.pagamenti.map((p) => p.testo)).toEqual([expect.stringMatching(/^875,00 € pagati in contanti, in agenzia, mercoledì 3 febbraio\./)]);
+  });
+
+  test("tutto sul conto di Marta: nessuna consegna, niente che aspetta, nessun bonifico di ƎE", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(DOVUTO);
+    const diMarta = await laCasa(MARTA);
+    expect(diMarta).toMatchObject({ titolo: "Febbraio è pagato", calma: null, consegna: null, soldi: [], pagamenti: [] });
+    expect(JSON.stringify(diMarta)).not.toMatch(/consegna è arrivata|ti aspettano|Ricevuta/);
+  });
+
+  test("il mese che viene già arrivato, tutto o in parte, si legge, e il prossimo da pagare è quello giusto", async () => {
+    await prepara("bonifico-proprietario");
+    await apri(MARZO);
+    await aMarta(DOVUTO);
+    await aMarta(50000, "2027-02-03T08:01:00Z", MARZO);
+    expect(await conto(MARZO)).toEqual({ dovuto: DOVUTO, pagato: 50000 });
+    const inParte = await laCasa(CHIARA);
+    expect(inParte.prossimo).toBe("Marzo: mancano 775,00 €, entro il 5");
+    expect(inParte.inAnticipo).toEqual([{ testo: "Di marzo sono già arrivati 500,00 €, in anticipo.", ricevuta: null }]);
+    await aMarta(77500, "2027-02-03T08:02:00Z", MARZO);
+    const intero = await laCasa(CHIARA);
+    expect(intero.prossimo).toBe("Aprile: 1.275,00 €, entro il 5");
+    for (const casa of [intero, await laCasa(MARTA)]) expect(casa.inAnticipo).toEqual([{ testo: "Marzo è già pagato, in anticipo.", ricevuta: null }]);
+  });
+});

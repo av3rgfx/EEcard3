@@ -90,14 +90,14 @@ const daPagare = async (casa: number) => {
   return letta && !letta.registrato ? letta.daPagare : null;
 };
 // Chi scrive nel database senza passare dall'app: un incasso con le sue parti e la sua ricevuta, in una transazione.
-const nelDatabase = async (a: { id?: string; importo?: number; parti?: [string, number][]; ricevuta?: boolean; casa?: number; giorno?: string } = {}) => {
-  const { id = randomUUID(), importo = 91000, parti = [[FEBBRAIO, 91000]], ricevuta = true, casa = 1, giorno = OGGI } = a;
+const nelDatabase = async (a: { id?: string; importo?: number; parti?: [string, number][]; ricevuta?: boolean; casa?: number; giorno?: string; il?: Date; mezzo?: string } = {}) => {
+  const { id = randomUUID(), importo = 91000, parti = [[FEBBRAIO, 91000]], ricevuta = true, casa = 1, giorno = OGGI, il = ADESSO, mezzo = "contanti" } = a;
   const c = await prova.pool.connect();
   try {
     await c.query("begin");
     await c.query(
-      "insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id) values ($1, $2, $3, $4, $5, $6, 'contanti', 'banco', $7)",
-      [id, locazioneN(casa), ID_AGENZIA, personaN(casa), giorno, importo, ID_SARA],
+      "insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il) values ($1, $2, $3, $4, $5, $6, $9, 'banco', $7, $8)",
+      [id, locazioneN(casa), ID_AGENZIA, personaN(casa), giorno, importo, ID_SARA, il, mezzo],
     );
     for (const [mese, quanto] of parti) {
       await c.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select $1, id, $3 from canone_del_mese where mese = $2 and locazione_id = $4", [
@@ -330,6 +330,16 @@ describe("nessun doppio pagamento", () => {
     ).toBe("incasso_completo");
   });
 
+  test("scritto nel database: i soldi di domani non sono arrivati, e un bonifico non è un incasso in agenzia", async () => {
+    // Il giorno si confrontava con sé stesso: domani passava (sessione 7a).
+    expect(await nelDatabase({ giorno: "2027-02-04" })).toBe("incasso_giorno_del_foglio");
+    // Alle 23:30 di mercoledì a Roma, in UTC è ancora mercoledì; mezz'ora dopo mezzanotte a Roma è già giovedì.
+    expect(await nelDatabase({ giorno: "2027-02-04", il: new Date("2027-02-03T22:30:00Z") })).toBe("incasso_giorno_del_foglio");
+    expect(await nelDatabase({ mezzo: "bonifico" })).toBe("incasso_mezzo");
+    expect(await quanti()).toEqual(NESSUNO);
+    expect(await nelDatabase({ giorno: "2027-02-04", il: new Date("2027-02-03T23:30:00Z") })).toBe("accettata");
+  });
+
   test("incassi, parti e ricevute non cambiano e non si cancellano", async () => {
     await registra();
     for (const tabella of ["incasso", "parte_dell_incasso", "ricevuta"]) {
@@ -436,8 +446,8 @@ describe("contanti da 5.000 € in su", () => {
     await notte(FEBBRAIO);
     await parte(2, "3000");
     const inserisci = (importo: number) =>
-      rifiutata(`insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
-        values (gen_random_uuid(), '${locazioneN(2)}', '${ID_AGENZIA}', '${personaN(2)}', '${OGGI}', ${String(importo)}, 'contanti', 'banco', '${ID_SARA}')`);
+      rifiutata(`insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
+        values (gen_random_uuid(), '${locazioneN(2)}', '${ID_AGENZIA}', '${personaN(2)}', '${OGGI}', ${String(importo)}, 'contanti', 'banco', '${ID_SARA}', '${ADESSO.toISOString()}')`);
     expect(await inserisci(200000)).toBe("incasso_contanti_del_giorno");
     // Sotto la soglia passa da qui, e si ferma solo perché gli mancano le parti e la ricevuta.
     expect(await inserisci(199999)).toBe("incasso_completo");
@@ -589,8 +599,8 @@ describe("chi non può, e dove non si paga in agenzia", () => {
       expect(await registra({ casa }), String(casa)).toEqual({ esito: "non-si-incassa" });
       expect(await daPagare(casa)).toMatchObject({ inAgenzia: false });
       expect(
-        await rifiutata(`insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
-          values (gen_random_uuid(), '${locazioneN(casa)}', '${ID_AGENZIA}', '${personaN(casa)}', '${OGGI}', 91000, 'contanti', 'banco', '${ID_SARA}')`),
+        await rifiutata(`insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
+          values (gen_random_uuid(), '${locazioneN(casa)}', '${ID_AGENZIA}', '${personaN(casa)}', '${OGGI}', 91000, 'contanti', 'banco', '${ID_SARA}', '${ADESSO.toISOString()}')`),
       ).toBe("incasso_valido");
     }
     expect(await quanti()).toEqual(NESSUNO);
