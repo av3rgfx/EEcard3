@@ -1,5 +1,104 @@
 # Stato del progetto
 
+## Punto di ripresa (25 dicembre 2026, costruzione: fine del pezzo 6, sessione 6f)
+Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ricevuto»» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e misure in ARCHITECTURE.md, «Esiti della fine del pezzo 6»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6f». **A che pezzo siamo:** pezzo 6 **finito**, con la proposta qui sotto. Il prossimo passo è la **revisione del pezzo 7** «Il bonifico con la contabile» (messaggio in START_HERE.md).
+
+*Ambiente:* [#165](https://github.com/av3rgfx/EEcard3/pull/165) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* un agente in sequenza, con sub-agenti solo per i cinque clienti simulati e per il secondo lettore del codice; il modo «ultracode» non risultava attivo.
+
+### Resoconto di fine pezzo
+**Le storie** (docs/storie-di-prova.md, pezzo 6), **in automatico nel browser, tutte e tre verdi**, su telefono e computer, in chiaro e in scuro, con il testo al 200%. Una schermata per ogni passo importante in [docs/schermate/6f/](docs/schermate/6f/) (`storia-1-…`, `storia-2-…`, `storia-3-…`): «prima» e «dopo» dove questa sessione ha cambiato la pagina, una sola dove è uguale. «Annulla» è solo sul telefono, perché dura 8 secondi.
+- *Storia 1, «Marta ritira gennaio in agenzia»:* prima legge quanto riceverà, poi «1.211,25 € ti aspettano in agenzia»; Sara registra con il numero della fattura, le due copie da firmare; Marta e Paolo trovano la ricevuta, Luca e Anna no.
+- *Storia 2, «Passa Davide al posto di Marta, e cade la rete»:* la delega controllata, il compenso corretto con il motivo, la rete che cade, una consegna sola, Elena che arriva seconda.
+- *Storia 3, «Marta passa al bonifico e preme «Ricevuto»»:* «Cambia», la foto rifiutata, la contabile, «Annulla» entro 8 secondi, «Consegnata, confermata da te».
+
+*Differenze dal testo approvato:* i mesi e i giorni si contano da oggi, e i numeri delle ricevute sono quelli che il database dà in quel momento.
+
+**Lista di fine pezzo, con gli esiti** (sessione cloud, solo dati inventati):
+- **Controlli completi verdi** sulla versione finale: tipi e regole di scrittura, **1.754 prove su 1.754** su PostgreSQL 17 (62 file), costruzione, 39 PDF come attesi con veraPDF, **152 prove nel browser su 152, con axe**. Nel giro diviso in due per fare prima quattro erano uscite rosse: per un mio errore le due metà usavano lo stesso database; da sole sono verdi.
+- **Velocità: 48 controlli su 48, in quattro giri di fila; nessun limite né tetto alzato.** Coda 21,2–23,2 ms su 30 (su GitHub nella 6e 20,5 e 16,0), pagina di una persona 20,4–21,9 su 33, «Oggi» 13,4–14,4 su 36. Prima della correzione qui sotto la coda usciva rossa per caso.
+- **Memoria** (contenitore simile, non Scalingo): con il tetto di 256 MB, contabili da 20 MB caricate e aperte insieme mentre si lavorava **spegnevano l'app**. Corretto: picco **176 MB su 256** e 180 su 512, nello stesso carico.
+- **Denaro sotto sforzo:** 37.842 operazioni in quattro giri, poi 12.852 dopo le correzioni e 2.363 con le ricevute vere: incassi, consegne in contanti e con bonifico, correzioni, «Cambia», «Ricevuto» e lavoro notturno negli stessi secondi. Nessun numero saltato o doppio, nessun incasso consegnato due volte, totali che tornano al centesimo.
+- **Sicurezza** (`sentry-security-review` sul pezzo intero): **nessun difetto critico o alto**; i medi e i bassi sono corretti, con prove viste rosse.
+- **Browser e dati limite** (`break-ui`): a 360, 390, 768 e 1440 px, testo al 200%, sola tastiera, scuro e movimento ridotto nessuna pagina esce di lato; anche con 48 incassi di 24 mesi in una consegna sola.
+- **Tabella di §10.7:** le righe del pezzo coprono tutte le 13 colonne; mancavano Andrea in quelle della 6e e quattro indirizzi, aggiunti.
+- **Prova piccola con i clienti simulati** (cinque sub-agenti che vedono solo lo schermo). **Superata: nessun «blocca» aperto,** nessuno vede cose non sue. Sotto, che cosa hanno detto.
+- **Revisione OCR** delegata: 30 file rivedibili su 30, 26 letti da un lettore indipendente e tutti riletti dall'agente nella versione finale. Nessun difetto critico o alto; due medi e cinque bassi, corretti con una prova.
+- **Revisione delle schermate** (`ui-ux-breccia`, procedura A), sotto.
+
+**Che cosa hanno detto i clienti simulati** (programmi, non persone: sono indizi, non prove):
+| Chi | Com'è andata | Che cosa è cambiato |
+|---|---|---|
+| Marta, poco pratica, aspetta il bonifico | Ha premuto «Ricevuto» solo con i soldi arrivati. Ha aspettato gli 8 secondi solo perché lo schermo lo diceva: «se non fosse cambiato avrei messo via il telefono convinta di averlo segnato» | Niente: la frase serve. Parole da decidere (sotto) |
+| Marta, testo al 200%, vuole smettere di passare in agenzia | È passata al bonifico da sola. *Blocca:* non sapeva se ƎE ha il suo conto. «Cambia» le faceva saltare lo schermo | «Se non le hai mai dato l'IBAN, chiama ƎE.»; il salto corretto |
+| Paolo, l'altro proprietario, solo tastiera | Capito tutto sui soldi. *Blocca:* come si cambia chi li riceve | «Anche la parte di Paolo Gentile.» e «Per cambiare chi lo riceve, chiama ƎE.» |
+| Sara, di fretta, con la contabile come schermata del telefono | La foto è rifiutata e lo capisce. *Blocca:* nessun elenco dei «Ricevuto» che mancano; la consegna di ieri non si ritrova dalla casa | «Bonifici senza «Ricevuto»» in «Oggi»; «Canone consegnato» nello «Storico» |
+| Luca, inquilino curioso | Nessuna cifra e nessuno stato dei soldi di Marta, nemmeno con gli indirizzi scritti a mano | Niente |
+
+*Sulle tre scelte da guardare:*
+- **«Annulla» per 8 secondi:** regge solo grazie a «Resta su questa pagina.». Chi chiude subito resta con «Inviata», e adesso Sara lo vede in «Oggi»;
+- **chi apre la contabile:** Paolo ci ha letto l'IBAN intero di Marta. È coerente con la scelta della 6e, ma va deciso sapendolo (sotto, punto 1);
+- **il «Ricevuto» che manca:** era un problema vero per Sara. Corretto in «Oggi», non nella coda.
+
+*Corretto in questa sessione,* ogni volta con una prova vista rossa sul codice di prima:
+- l'app che si spegneva con le contabili grandi; un modulo enorme mandato apposta, che la fermava (adesso massimo 100 KB);
+- i «Ricevuto» dei clienti che potevano far aspettare chi registra al banco: adesso hanno una fila loro;
+- due incarichi degli stessi proprietari firmati insieme, che il database fermava con un errore;
+- due «Cambia» quasi insieme, che nello storico potevano finire al contrario;
+- la coda, lenta per caso dopo che il database rifaceva le sue statistiche;
+- tre avvisi **prima di mandare altri soldi:** una contabile caricata e mai registrata, un canone pagato con ricevuta di carta, il compenso fisso di un mese da prima di Connetto; e uno se si carica lo stesso PDF per un'altra consegna;
+- «Oggi» con i bonifici senza «Ricevuto», lo «Storico» con le ultime consegne, in ordine anche nello stesso giorno;
+- le parole nate dai clienti simulati (DESIGN.md); il salto dello schermo di «Cambia»; un elenco di 24 mesi; «€» da solo a capo.
+
+**Revisione delle schermate** (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, 200%, dati limite). Compiti assunti: Marta vuole sapere se i soldi sono partiti e confermarli; Sara deve registrare senza pagare due volte, e rispondere a chi telefona. Nessun problema bloccante o alto.
+| Gravità | Dove | Problema | Esito |
+|---|---|---|---|
+| media | «Cambia», testo al 200% | aprendolo lo schermo saltava di circa 550 px e le scelte restavano fuori | corretto |
+| media | «Registra la consegna» | l'avviso sullo stesso PDF spariva se il conto cambiava | corretto |
+| bassa | casa di chi possiede | 24 mesi elencati uno per uno in una frase | corretto: «da … a …» |
+| bassa | casa, «Storico» | «€» da solo a capo | corretto |
+| bassa | «Registra la consegna» | l'avviso in ambra è attaccato a «La contabile è caricata.» | lasciato: si legge come una cosa sola, ed è quella giusta |
+| bassa | barra in basso dei clienti, testo al 200% | le etichette si toccano, senza coprirsi | lasciato: è di prima del pezzo, da vedere nel pezzo 13 |
+| bassa | scelta del file | «Choose File» è nella lingua del browser | lasciato: cambiarlo vuol dire rifare il pulsante a mano |
+
+### Ciò che resta fuori dal pezzo 6 (chi lo decide, o in quale pezzo arriva)
+- **Decide l'utente:**
+  1. **chi apre la contabile** (scelta della 6e). La aprono tutti quelli che possedevano la casa il giorno del bonifico: così Paolo legge l'IBAN intero di Marta. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
+  2. **«Chi fa cosa» dice a Luca che ƎE consegna a Marta** e che conferma lei. È una decisione approvata nel pezzo 4; Luca simulato se ne è stupito. *Raccomandazione:* lasciarlo;
+  3. **le parole già approvate** che i clienti simulati hanno capito male: «Parte tra pochi secondi», «Invia», «contabile», «la consegna è arrivata», e quando arriva un bonifico scritto dentro «Non lo vedi ancora?». Le proposte sono in DESIGN.md, sessione 6f;
+  4. **un bonifico fatto in banca di cui in Connetto non c'è niente:** se Sara si dimentica anche di caricare la contabile, un'altra persona non può saperlo. *Alternativa:* un segno «bonifico in corso» prima di andare in banca, cioè un passo in più ogni volta. *Raccomandazione:* chiedere prima al collaboratore di ƎE come fanno oggi;
+  5. la voce 6 di «Ciò che resta fuori dal pezzo 5» (il blocchetto) e le voci 2–5 del pezzo 4, ancora aperte.
+- **Dal collaboratore di ƎE** (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; il termine di consegna; che cosa firma chi ritira i contanti, e se passa qualcun altro; **dove tiene i conti correnti dei proprietari**; se la banca dà la contabile in PDF; ragione sociale, partita IVA e sede, ancora «da inserire»; **telefono e orari del banco**, cercati da due Marte su due accanto a «chiama ƎE»; il blocchetto e chi paga la marca da 2 €.
+- **Prima dei clienti veri:** il parere legale sul testo delle ricevute, sulla delega e sul compenso nell'incarico; il bollo; nel parere sulla privacy, chi apre la contabile e che chi compra una casa legga le consegne di prima.
+- **Con un altro pezzo:**
+  - pezzo 7: la cifra letta dalla contabile, che riconosce anche due PDF diversi dello stesso bonifico; foto, scanner e più pagine;
+  - pezzo 8: annullare una consegna registrata per errore; il canone corretto dopo un acconto già consegnato, che può far trattenere un compenso di troppo; una ricevuta di carta già consegnata a mano; il messaggio «puoi ritirarlo» per una ricevuta di carta segnata giorni dopo;
+  - pezzi 8 e 10: chi vende la casa dopo un bonifico non può più premere «Ricevuto», e la consegna resta «Inviata»;
+  - pezzo 10: la consegna in ritardo, e se serve il gruppo nella coda;
+  - pezzo 13: i testi in attesa;
+  - pezzo 17-bis: a chi vanno i soldi di prima di una vendita, e la delega sul foglio aggiornato;
+  - con i servizi veri di email e SMS: messaggi salvati nella scheda e rimandati.
+- **Limiti lasciati com'erano, con il perché:**
+  - il messaggio guarda una casa per volta: chi ha più case che insieme arrivano a 5.000 € legge «puoi ritirarlo», e al banco una parte va con bonifico. Rimediare vuol dire leggere le altre case a ogni incasso, e la pagina di Sara lo dice comunque;
+  - senza la regola del compenso la pagina dice «Passa quando vuoi» anche se ƎE non può ancora consegnare: è la scelta K del ticket, perché in agenzia si firma l'incarico aggiornato e poi si ritira;
+  - il tetto di memoria del programma che apre i PDF manca senza dirlo se la macchina non lo sa mettere: da guardare quando si accende Scalingo;
+  - se il compenso prende tutto, la casa resta nella coda con 0,00 €.
+- **Suggerimenti raccolti, per chi rifà quelle pagine:** la ricevuta del canone e quella della consegna con lo stesso numero; la divisione fra canone e spese solo nel PDF; i riquadri gialli «da inserire» nel PDF; «Entra con la passkey» spento per venti secondi; un PDF che non c'è mostra la pagina del browser.
+- **Non provato:** Scalingo; una stampante, un telefono e un lettore di schermo veri; la contabile in Safari e Firefox; persone.
+
+### Da confermare: tutte le scelte dell'agente nel pezzo 6
+Motivo e alternative di ognuna sono dov'è scritto fra parentesi. Sono tutte reversibili.
+- **6a** (ARCHITECTURE.md e DESIGN.md, «sessione 6a»): IVA al 22% e regola del compenso inventata, da avere da ƎE; per firmare un incarico con il compenso trattenuto serve la regola; «negli orari di apertura» senza gli orari.
+- **6b** (DESIGN.md): «Consegne da fare» sopra «Attivazioni da completare», al contrario della scelta H del ticket.
+- **6c** (ARCHITECTURE.md): dieci righe per gruppo nella coda invece di venti.
+- **6d** (ARCHITECTURE.md e DESIGN.md): chi compra legge anche le consegne di prima; i soldi di un mese passato restano in pagina finché aspettano; i messaggi solo a chi ha pagato e a chi riceve, per email o SMS, e uno solo se tutto accade lo stesso giorno; in «Ricevute» si apre la più recente; il numero della fattura visibile a chi possiede.
+- **6e** (ARCHITECTURE.md): chi apre la contabile; «Annulla» prima che il «Ricevuto» parta; al banco il «Cambia» sempre «di persona»; il «Ricevuto» che manca fuori dalla coda.
+- **6f** (ARCHITECTURE.md): «Bonifici senza «Ricevuto»» in «Oggi», ultimi 60 giorni e dieci righe; le ultime 12 consegne nello «Storico»; gli avvisi che non bloccano; lo stesso PDF ammesso con un avviso; una contabile mai registrata tenuta 7 giorni invece di uno; 100 KB al massimo per un modulo.
+- **I testi** di tutte e sei le sessioni (DESIGN.md, da «sessione 6a» a «sessione 6f»), insieme a quelli del pezzo 13.
+
+*Proposta:* [#166](https://github.com/av3rgfx/EEcard3/pull/166), senza unione automatica. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Due migrazioni, solo due indici; nessuna prova tolta, nessun limite alzato, controlli di GitHub uguali. Schermate prima, dopo e nuove in [docs/schermate/6f/](docs/schermate/6f/).
+
+*Prossimo passo:* la **revisione del pezzo 7** «Il bonifico con la contabile» (messaggio in START_HERE.md). Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6e)
 Fatta la **sessione 6e «Il bonifico e il «Ricevuto»»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6e». **A che pezzo siamo:** pezzo 6, quinta sessione di sei. La prossima è la **6f, fine del pezzo e resoconto** (messaggio in START_HERE.md).
 

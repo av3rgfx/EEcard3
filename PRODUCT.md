@@ -299,7 +299,6 @@ Nessun promemoria ripetuto dei documenti mancanti, che restano nella pagina dell
 | Foglio dell'adesione, documento d'identità | il suo | il suo | sì |
 | Canone: dovuto, stati, ricevute | sì | i suoi | sì |
 | Consegna e riepilogo | sì | no | sì |
-| Contabile del bonifico di ƎE, con il conto di chi riceve (dal 25/12/2026, *da confermare*) | chi possiede oggi e possedeva il giorno del bonifico | no | sì |
 | Chi fa cosa nella casa: i nomi di proprietari e inquilini, a chi si consegna il canone e chi conferma (dal 21/12/2026) | sì | sì, durante la sua locazione | sì |
 | Scadenze della locazione | sì | quelle che lo riguardano | sì |
 | Contestazioni | le sue case | le sue | sì |
@@ -308,6 +307,8 @@ Nessun promemoria ripetuto dei documenti mancanti, che restano nella pagina dell
 | Spazio delle bollette | no | sì (e chi riceve una condivisione delle bollette, §10.14) | **mai** |
 | Accesso: stato, email e cellulare, passkey, modifiche | il suo | il suo | sì |
 | Dati della società: ragione sociale, partita IVA, sede, chi la rappresenta e chi l'ha rappresentata prima, documento su cui è stato controllato (dal 20/12/2026) | i suoi, per il rappresentante di oggi | i suoi, per il rappresentante di oggi | sì |
+
+*Dentro «Consegna e riepilogo», dal 25/12/2026, da confermare:* la **contabile del bonifico di ƎE** porta il conto corrente di chi riceve, e fra i clienti la apre solo chi possiede la casa oggi e la possedeva il giorno del bonifico (ARCHITECTURE.md, «Esiti della sessione 6e»).
 
 I codici d'accesso non li vede nessuno. Il proprietario può rendere visibile all'inquilino un documento in più. *Dal 20/12/2026* (§12): quando proprietario o inquilino è una società, la colonna vale per il suo rappresentante finché la rappresenta; l'accesso, la passkey e il documento d'identità sono i suoi. *Dalla revisione del pezzo 2-bis* (20/12/2026, §12): i **dati della società** (ragione sociale, partita IVA, sede, chi la rappresenta e chi l'ha rappresentata prima, documento su cui è stato controllato) li vedono il suo rappresentante di oggi e ƎE; gli altri proprietari, gli inquilini e chi l'ha rappresentata prima no: è la riga «Dati della società» della tabella, scritta con il guardiano nella sessione 2-bis c. Chi rappresentava la società non vede più niente dal giorno dopo la fine, anche se la fine è segnata con una data già passata; chi ha più ruoli vede l'unione di ciò che ciascuno gli dà. Le regole vanno approvate da ƎE prima del pilota.
 
