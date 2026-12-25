@@ -155,7 +155,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
 const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
 // La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.
 const LA_CIFRA = /\d[\d.]*,\d\d\u00a0€/;
-function ConIlConto({ frase, conto }: Soldi) {
+function ConIlConto({ frase, conto, chi, ricevuta }: Soldi) {
   const testo = unita(frase);
   const cifra = conto === null ? undefined : LA_CIFRA.exec(testo)?.[0];
   const [prima = "", ...dopo] = cifra === undefined ? [testo] : testo.split(cifra);
@@ -167,15 +167,23 @@ function ConIlConto({ frase, conto }: Soldi) {
         {dopo.join(cifra)}
       </p>
       {conto && <p className="text-secondario text-testo-secondario tabular-nums">{unita(conto)}</p>}
+      {/* Dopo la consegna: chi ha ritirato, e la sua ricevuta (sessione 6d). */}
+      {chi && <p className="text-base">{chi}</p>}
+      {ricevuta && <RicevutaDellaConsegna {...ricevuta} />}
     </div>
   );
 }
+const RicevutaDellaConsegna = ({ href, nome, className = "" }: NonNullable<Soldi["ricevuta"]> & { className?: string }) => (
+  <Link to={href} className={`${collegamento} ${className}`}>
+    Vedi la ricevuta della consegna {nome}
+  </Link>
+);
 
 // I pagamenti arrivati (sessione 5d), ognuno con la sua ricevuta. Un pagamento solo, quando non c'è altro da fare, ha il
 // pulsante; se no restano collegamenti, e l'arancione è di «Apri la tessera».
-function Pagamenti({ pagamenti, soloQui }: { pagamenti: CasaInPagina["pagamenti"]; soloQui: boolean }) {
+function Pagamenti({ pagamenti, soloQui }: { pagamenti: (CasaInPagina["pagamenti"][number] & Pick<CasaInPagina["inAnticipo"][number], "consegna">)[]; soloQui: boolean }) {
   const pulsante = soloQui && pagamenti.length === 1;
-  return pagamenti.map(({ testo, ricevuta }, n) => (
+  return pagamenti.map(({ testo, ricevuta, consegna }, n) => (
     <div key={`${String(n)}-${ricevuta?.href ?? ""}`} className={`flex flex-col ${pulsante ? "gap-4" : "gap-2"}`}>
       {testo && (
         <p className="flex gap-3 text-base">
@@ -188,6 +196,7 @@ function Pagamenti({ pagamenti, soloQui }: { pagamenti: CasaInPagina["pagamenti"
           Vedi la ricevuta{pulsante ? "" : ` ${ricevuta.nome}`}
         </Link>
       )}
+      {consegna && <RicevutaDellaConsegna {...consegna} className="ml-8" />}
     </div>
   ));
 }

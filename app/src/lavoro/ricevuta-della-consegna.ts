@@ -62,6 +62,8 @@ type Voce = { etichetta: string; valori: string[] };
 
 // «n. 1/2027 del 12 gennaio 2027», «di carta n. 12 del blocchetto B, del 13 gennaio 2027».
 const conIlGiorno = (r: MeseConsegnato["ricevute"][number]) => `${numeroDellaRicevuta(r)}${r.blocchetto ? "," : ""} ${delGiorno(r.giorno)}`;
+// Un compenso diverso da quello della regola porta il suo perché (storia 2 del pezzo 6): le stesse parole nella pagina di chi possiede.
+export const calcoloEPerche = (calcolato: number, motivo: string) => `il calcolo dava ${euro(calcolato)}. Perché: ${motivo}${/[.!?…]$/.test(motivo) ? "" : "."}`;
 const somma = (mesi: readonly MeseConsegnato[], quale: "incassato" | "compenso") => mesi.reduce((s, m) => s + m[quale], 0);
 
 // Le parole del modello. «foglio» è anche l'anteprima, senza numero e senza ora.
@@ -85,10 +87,7 @@ export function inParole(d: DatiDellaConsegna, uso: FileDellaRicevuta) {
       ricevute: m.ricevute.map(conIlGiorno),
       cifre: [euro(m.incassato), d.trattenuto ? euro(m.compenso) : "nessuno", euro(m.incassato - m.compenso)],
     })),
-    // Un compenso diverso da quello della regola porta il suo perché (storia 2 del pezzo 6).
-    correzioni: d.mesi.flatMap((m) =>
-      m.motivo ? [`Compenso di ${nomeDeiMesi([m.mese]).toLowerCase()}: il calcolo dava ${euro(m.calcolato)}. Perché: ${m.motivo}${/[.!?…]$/.test(m.motivo) ? "" : "."}`] : [],
-    ),
+    correzioni: d.mesi.flatMap((m) => (m.motivo ? [`Compenso di ${nomeDeiMesi([m.mese]).toLowerCase()}: ${calcoloEPerche(m.calcolato, m.motivo)}`] : [])),
     sopraIlTotale: d.trattenuto
       ? [
           { etichetta: "Incassato", cifra: euro(incassato) },
