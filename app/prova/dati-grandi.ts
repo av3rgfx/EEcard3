@@ -388,7 +388,7 @@ function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
 // del seme. Ogni inquilino di oggi di una casa attiva ha ricevuto «Dove si paga» al banco, con il fatto nel quaderno: il
 // giorno dell'attivazione, o il primo giorno del suo affitto se è arrivato dopo, purché l'incarico in vigore sia firmato
 // da tutti i proprietari di quel giorno (come vuole il database). Chi resta senza (un proprietario arrivato dopo
-// l'attivazione, che non ha firmato, o una società proprietaria) ha la carta dell'inquilino nella sua pagina, come
+// l'attivazione, che non ha firmato, o una società che nessuno rappresentava) ha la carta dell'inquilino nella sua pagina, come
 // nell'app. Le società inquiline non sono nel pezzo 3.
 function aggiungiDoveSiPaga(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
   const agenziaId = dati.agenzia.id;
@@ -469,8 +469,13 @@ function aggiungiGliIncarichi(
     if (!primo) return;
     const dove = c.uno(["agenzia", "agenzia", "bonifico-ee", "bonifico-proprietario"] as const);
     const alProprietario = dove === "bonifico-proprietario";
-    // Dove fra chi possiede c'è una società, il conto è il suo (sessione 7a): i soldi li conferma chi la rappresenta.
-    const societaDiQuelGiorno = (delleSocieta.get(k.id) ?? []).filter((p) => p.dal <= quel);
+    // Le società che possiedono la casa quel giorno, con chi le rappresenta (sessione 7a): firmano anche loro, e dove si paga sul
+    // conto di chi possiede il conto è il loro. Senza chi la rappresenti una società non firma: quella casa nell'app non sarebbe
+    // ancora attiva, e qui resta com'era.
+    const societaDiQuelGiorno = (delleSocieta.get(k.id) ?? []).flatMap((p) => {
+      const chi = p.dal <= quel && dati.rappresentanti.find((r) => r.societaId === p.societaId && r.dal <= quel && (r.al === null || r.al >= quel));
+      return chi ? [{ id: p.id, societaId: p.societaId, chi }] : [];
+    });
     const laSocieta = alProprietario ? societaDiQuelGiorno[0]?.societaId : undefined;
     const incaricoId = c.id();
     const { daLavoroId } = t.dalBanco();
@@ -511,11 +516,9 @@ function aggiungiGliIncarichi(
       });
       dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, personaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
     }
-    // Anche per le società, se quel giorno qualcuno le rappresentava (sessione 7a). Il numero è quello del loro possesso, perché i
-    // dati di prima restino quelli del seme.
-    for (const { id, societaId } of societaDiQuelGiorno) {
-      const chi = dati.rappresentanti.find((r) => r.societaId === societaId && r.dal <= quel && (r.al === null || r.al >= quel));
-      if (!chi) continue;
+    // Il numero è quello del loro possesso, che c'è già. Con queste firme più case hanno «Dove si paga», e i dati che nascono dopo
+    // (account, adesioni) non sono più gli stessi di prima della sessione 7a.
+    for (const { id, societaId, chi } of societaDiQuelGiorno) {
       dati.firme.push({ id, incaricoId, agenziaId, perSocietaId: societaId, firmataDaPersonaId: chi.personaId, rappresentanteId: chi.id, giorno: quel, fonte: "banco", daLavoroId });
       dati.fatti.push({ id, voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, societaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
     }

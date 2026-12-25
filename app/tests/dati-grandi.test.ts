@@ -98,6 +98,10 @@ describe("dati grandi inventati", () => {
       const diQuelGiorno = dati.proprieta.filter((p) => p.casaId === k.id && p.dal <= (k.attivaDal ?? "") && (p.al === null || p.al >= (k.attivaDal ?? "")));
       for (const p of diQuelGiorno) expect(firmate.has(`${i?.id ?? ""}/${p.personaId ?? ""}`)).toBe(true);
     }
+    // Anche le società, se quel giorno qualcuno le rappresentava; quella che riceve il canone ha sempre firmato (sessione 7a).
+    const delleSocieta = new Set(dati.firme.filter((f) => f.perSocietaId).map((f) => `${f.incaricoId}/${f.perSocietaId ?? ""}`));
+    expect(delleSocieta.size).toBeGreaterThan(300);
+    for (const i of dati.incarichi.filter((x) => x.indicataSocietaId)) expect(delleSocieta.has(`${i.id}/${i.indicataSocietaId ?? ""}`)).toBe(true);
     const daAttivare = dati.case.filter((c) => c.attivaDal === null);
     expect(daAttivare.filter((k) => incarichi.has(k.id)).length).toBeGreaterThan(CASE_DA_ATTIVARE / 5);
     expect(dati.firme.filter((f) => daAttivare.some((k) => incarichi.get(k.id)?.id === f.incaricoId)).length).toBeGreaterThan(0);

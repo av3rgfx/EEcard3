@@ -1,5 +1,66 @@
 # Stato del progetto
 
+## Punto di ripresa (25 dicembre 2026, costruzione: sessione 7a)
+Fatta la **sessione 7a «Un conto del mese solo»**, la prima di codice del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7a». **A che pezzo siamo:** pezzo 7, una sessione di dieci; la prossima è la **7b «Il bonifico sul conto di ƎE»** (messaggio in START_HERE.md).
+
+*Ambiente:* [#167](https://github.com/av3rgfx/EEcard3/pull/167) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **«quanto manca» è un numero solo,** letto dallo stesso posto in tutte le pagine. *Prima* la casa dei clienti faceva il conto da sola: con i soldi già arrivati a Marta avrebbe detto a chi abita la casa di pagare ancora;
+- **i soldi arrivati a chi possiede** hanno il loro posto nel database, senza ricevuta né consegna, e la funzione che li registra. **Nessuna pagina la usa ancora:** «Ricevuto» arriva con la 7e;
+- **nessun doppio pagamento,** anche con dieci conferme nello stesso istante, con Sara e Marta insieme, o scrivendo direttamente nel database, compreso chi lo fa leggendo i conti di prima. Chi arriva secondo legge chi, quando e quanto;
+- **si conferma solo la cifra che si è vista:** se intanto il canone è stato corretto o è arrivato altro, non si registra niente;
+- il database ferma una **data futura** anche per i soldi presi al banco;
+- **i dati grandi hanno i bonifici:** 29.065 a ƎE e 30.935 a chi possiede, 9.112 dei quali a società. Prima erano zero, e il controllo della velocità non li vedeva;
+- gli incassi, le ricevute e le consegne già scritti restano identici: c'è una prova.
+
+**Pagine.** Nessuna nuova. Quattro di oggi cambiano parole **solo se ci sono soldi arrivati a chi possiede,** cosa che oggi nessuna pagina può creare. Prima e dopo, telefono e computer, in [docs/schermate/7a/](docs/schermate/7a/): la casa di Chiara, la casa di Marta, «Ricevute», «Registra l'incasso».
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Chiara, dal telefono, vuole sapere se è a posto; Sara, con il cliente davanti, sta per prendere dei soldi. **Primi 5 secondi:** «Febbraio è pagato» per Chiara; per Sara l'avviso in cima, con chi, quanto e quando.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Media | casa di Chiara, pagata in due posti | «Febbraio è pagato, 1.275,00 €» e sotto solo «500,00 € pagati in contanti»: degli altri 775,00 € non si dice niente | con la 7e, che scrive «Marta Ferri ha confermato 775,00 €»: è già nel suo compito, e fino ad allora il caso non può capitare | P35 (P) |
+| 2 | Bassa | casa di Chiara, tutto sul conto | nessuna prova da aprire sotto «è pagato» | con la 7e, la stessa riga | P36 (P) |
+| 3 | Bassa | «Registra l'incasso», dopo l'avviso | il modulo resta, con il mese che viene da spuntare | tenuto: è com'era, e Sara può voler prendere l'anticipo | P33 (P) |
+
+*Da conservare:* una cifra sola in grande; nessun pulsante che porta a una ricevuta che non esiste. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
+
+**Prove viste rosse.** *Prima della correzione:* 10 su 13 in `un-conto-solo.test.ts`, nove per il difetto vero. *Per l'arrivo* le prove sono nate insieme al codice: il rosso si è visto togliendo **una difesa per volta** in una copia dell'app, sedici su sedici, e poi altre quattordici su quattordici con le correzioni delle riletture. Due volte una prova restava verde (il blocco del mese; l'ora di Roma): la prima mancava, la seconda aveva l'esempio sbagliato. Adesso guardano ciò che dicono.
+
+**Controlli.** Tipi e scrittura senza errori; **1.819 prove su 1.819**; PDF come attesi (veraPDF); costruzione riuscita; **156 prove nel browser su 156**; velocità 48 su 48 su GitHub. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato.
+
+*Velocità su GitHub, in ms, prima e dopo i dati grandi con i bonifici:*
+
+| | prima (tre giri) | dopo (due giri) | limite |
+|---|---|---|---|
+| la coda | 15,6–20,2 | 22,3–23,2 | 30 |
+| «Ricevute» | 18,2–21,5 | 27,7–33,0 | 42 |
+| la casa, di chi entra | 13,4–13,9 | 16,4–19,7 | 36 |
+| la scheda della casa | 12,5–14,7 | 16,9–18,1 | 39 |
+| «Registra l'incasso» | 11,2–13,5 | 15,8–17,6 | 39 |
+
+I giri «dopo» sono capitati su macchine più lente: anche pagine mai toccate sono salite di circa un quinto. Nella sessione cloud, che è più lenta di GitHub, la coda passa il limite in quasi ogni giro, **con il codice nuovo e con quello di prima, sugli stessi dati**: la causa non è il codice nuovo. Perché cresce «Ricevute», in ARCHITECTURE.md.
+
+**I controlli su GitHub sono divisi.** Un giro è stato fermato dal tetto di 20 minuti, senza prove rosse: su una macchina lenta le 156 prove nel browser, una dopo l'altra, non ci stavano più. Adesso girano su quattro macchine insieme, ciascuna con il suo database vuoto, e il giro intero dura circa sei minuti e mezzo invece di diciassette o diciannove. *Da confermare;* motivo e alternativa in ARCHITECTURE.md, «Esiti della sessione 1.2», «Controlli».
+
+**Riletture.** Tre lettori indipendenti, uno dopo l'altro, ciascuno sulle correzioni nate dal precedente e senza conoscerne le conclusioni; nessuno ha trovato difetti critici. Corretti, ciascuno con la sua prova: **uno alto** (i soldi di un mese «da prima di Connetto» non si potevano scrivere, nemmeno da Sara), tre medi e i bassi che toccavano questa sessione. **Revisione OCR** in delega e **`sentry-security-review`**: nessun difetto critico, alto o medio, nessuna vulnerabilità. Dettaglio in ARCHITECTURE.md.
+
+**Lasciati scritti, non corretti** (nessuno può capitare dall'app di oggi):
+- *medio, dal pezzo 17-bis o dalla 7g:* se chi abita paga marzo in anticipo sul conto di Marta e il conto cambia prima della fine del 1° marzo, quei soldi non li può scrivere nessuno. Serve il giorno in cui sono arrivati, che arriva con la 7e e la 7f;
+- *bassi, solo scrivendo nel database:* una casa venduta e ricomprata dalla stessa persona; il giorno in cui la casa è diventata attiva, che si può ancora spostare; una voce di spese aggiunta a un mese già pagato (era così da prima); chi lavora in un'altra agenzia messo come autore di un incasso (era così da prima).
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+- **Dieci sessioni invece di quattordici.** *Motivo:* tre lettori indipendenti hanno trovato che molte righe erano casi rari aggiunti dalla revisione; si finisce prima il nucleo, e il resto va nel pezzo che riapre già quelle pagine, dove è scritto **obbligatorio prima dei clienti veri**. *Alternativa:* le quattordici di prima; se lo dici prima della fine della 7b si torna indietro senza rifare niente. Ordine e dettaglio nel [ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), «Dieci sessioni invece di quattordici»; cambiano due passi delle storie di prova. **Attenzione:** fino al pezzo 8 un bonifico più alto del dovuto non si può scrivere in Connetto.
+- **Come trovare in fretta i mesi pagati in parte** (serve al pezzo 9), le differenze dalla scheda della revisione e i testi: motivo e alternative in ARCHITECTURE.md e DESIGN.md.
+- Restano da confermare le sei scelte più importanti della revisione del pezzo 7 (qui sotto, sezione dopo).
+
+*Non provato:* Scalingo; persone; il «Ricevuto» vero, che non ha ancora una pagina.
+
+*Proposta:* [#168](https://github.com/av3rgfx/EEcard3/pull/168), da unire quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
+
+*Prossimo passo:* la **sessione 7b «Il bonifico sul conto di ƎE»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (25 dicembre 2026, costruzione: revisione del pezzo 7)
 Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 2 e 5). **Nessun codice dell'app.** Il dettaglio è in un posto solo, il ticket [Revisione del bonifico con la contabile](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md). **A che pezzo siamo:** pezzo 7, revisione finita; la prossima è la **sessione 7a «Un conto del mese solo»** (messaggio in START_HERE.md).
 

@@ -477,6 +477,24 @@ describe("chi può confermarlo", () => {
     expect(await conferma({ mesi: [[MARZO, DOVUTO]], adesso: new Date("2027-03-12T09:00:00Z") })).toEqual({ esito: "registrato" });
   });
 
+  // I giorni di confine, chiesti alla regola: ogni «prima di», «entro» e «dopo» della funzione ha il suo caso.
+  test.each<[che: string, prima: { dal?: string; al?: string; attivaDal?: string; nuovoConto?: string }, mese: string, giorno: string, puo: boolean]>([
+    ["conto nuovo scritto il 1° marzo: marzo non è più di Marta", { nuovoConto: "2027-03-01" }, MARZO, "2027-03-12", false],
+    ["conto nuovo scritto il 1° marzo: febbraio resta di Marta", { nuovoConto: "2027-03-01" }, FEBBRAIO, "2027-03-12", true],
+    ["comprata il 1° marzo: febbraio no", { dal: "2027-03-01" }, FEBBRAIO, "2027-03-12", false],
+    ["comprata il 28 febbraio: febbraio sì", { dal: "2027-02-28" }, FEBBRAIO, "2027-03-12", true],
+    ["aggiunta e attivata lo stesso giorno: anche i mesi di prima", { dal: "2027-01-25", attivaDal: "2027-01-25" }, "2026-12-01", "2027-02-12", true],
+    ["aggiunta il giorno dopo l'attivazione: i mesi di prima no", { dal: "2027-01-26", attivaDal: "2027-01-25" }, "2026-12-01", "2027-02-12", false],
+    ["comprata da domani: oggi no", { dal: "2027-03-13" }, MARZO, "2027-03-12", false],
+    ["l'ultimo giorno di chi vende: sì", { al: "2027-03-12" }, MARZO, "2027-03-12", true],
+    ["il giorno dopo la vendita: no", { al: "2027-03-12" }, MARZO, "2027-03-13", false],
+  ])("chi può ricevere, ai confini: %s", async (_che, { dal, al, attivaDal, nuovoConto }, mese, giorno, puo) => {
+    if (nuovoConto) await contoAPaolo(nuovoConto);
+    await righe("update proprieta set dal = coalesce($2::date, dal), al = $3 where casa_id = $1 and persona_id = $4", [casaN(1), dal ?? null, al ?? null, MARTA]);
+    if (attivaDal) await righe("update casa set attiva_dal = $2 where id = $1", [casaN(1), attivaDal]);
+    expect(await righe("select puo_ricevere_il_canone($1, $2, $3, null, $4) as puo", [casaN(1), mese, MARTA, giorno])).toEqual([{ puo }]);
+  });
+
   test("con l'incarico non firmato nessuno può dirlo", async () => {
     await creaCasa(2, { firmata: false });
     await notte(FEBBRAIO);
