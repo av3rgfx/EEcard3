@@ -290,7 +290,7 @@ function mesiCheAspettano(casa: CasaDelCliente): MeseDellaCasa[] {
 function cheAspettanoInBreve(casa: CasaDelCliente, oggi: string): string {
   const aspettano = mesiCheAspettano(casa);
   if (aspettano.every((m) => m === casa.affitto?.mese)) return "";
-  const mesi = [...new Set(aspettano.map((m) => meseConLAnno(m.mese, oggi).toLowerCase()))];
+  const mesi = [...new Set(aspettano.map((m) => m.mese).sort())].map((m) => meseConLAnno(m, oggi).toLowerCase());
   const inAgenzia = casa.aChi?.lui ? "ti aspettano in agenzia" : `aspettano ${casa.aChi?.nome ?? ""} in agenzia`;
   return ` I soldi di ${mesi.length > 2 ? `${String(mesi.length)} mesi` : inElenco(mesi)} ${casa.consegna?.preferita === "bonifico" ? "arrivano con bonifico" : inAgenzia}.`;
 }
@@ -359,7 +359,7 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
     mese && stato === "in-parte" ? `Sono arrivati ${euro(mese.canone + mese.oneri - mese.manca)}, mancano ${euro(mese.manca)}: ` : "";
   // Con una parte già arrivata c'è forse qualcosa da ritirare: chi si muove lo dicono i soldi, come nel mese pagato.
   // Lo stesso con i soldi di un altro mese che aspettano ancora, anche di quello che viene.
-  const loDiconoISoldi = soldiDi(casa, oggi).length > 0 || mesiCheAspettano(casa).length > 0;
+  const loDiconoISoldi = (stato === "in-parte" && soldiDi(casa, oggi).length > 0) || mesiCheAspettano(casa).length > 0;
   if (arrivati && !scaduto) return `${arrivati}da pagare entro ${conArticolo(scadenza)}.${loDiconoISoldi ? "" : ` ${NIENTE_DA_FARE}`}`;
   if (!arrivati && stato !== "non-pagato") return loDiconoISoldi ? null : NIENTE_DA_FARE;
   const entro = `${arrivati ? `${arrivati}erano` : "Era"} da pagare entro ${conArticolo(scadenza)}.`;

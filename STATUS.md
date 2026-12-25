@@ -22,14 +22,14 @@ Fatta la **sessione 6d «Marta lo sa»** del pezzo 6 «La consegna a Marta e il 
 - *Lasciato:* con una consegna di più mesi la casa mostra la cifra del mese, non il totale ritirato, che è nella ricevuta. Sotto «Altro registrato oggi» resta «E altri 4, più vecchi.».
 - *Non provato con persone.*
 
-*Verifiche, solo dati inventati, sulla versione finale:* tipi e scrittura senza errori; **1579 prove su 1579** (59 file); 34 PDF come attesi (veraPDF 1.30.4); costruzione riuscita; prove nel browser di questa sessione verdi, tutte e 135 sui controlli di GitHub. Le prove delle regole nuove sono state viste rosse prima del codice.
+*Verifiche, solo dati inventati, sulla versione finale:* tipi e scrittura senza errori; **1580 prove su 1580** (59 file); 34 PDF come attesi (veraPDF 1.30.4); costruzione riuscita; prove nel browser di questa sessione verdi, tutte e 135 sui controlli di GitHub. Le prove delle regole nuove sono state viste rosse prima del codice.
 - **Revisione OCR in delega,** fatta dall'agente e da due revisori indipendenti: tutti i file proposti letti (22 su 22, poi 8 su 8 sulle correzioni), nessun difetto critico o alto rimasto. **Quattro angoli di revisione e due sulle correzioni,** ogni rilievo riprodotto da un verificatore: 29 confermati, due smentiti. *Uno alto:* i soldi di un mese passato sparivano dalla pagina. *Medi:* gli stessi soldi con un affitto finito a metà mese; un compenso tolto detto «già trattenuto»; un mese andato tutto al compenso senza il suo conto nella ricevuta; mancava la prova che pagina e banco dicano la stessa cifra. Corretti tutti, con una prova; restano solo i limiti scritti sotto. Quindici errori messi apposta nelle correzioni sono visti tutti dalle prove nuove.
 - **`sentry-security-review`:** nessuna vulnerabilità. Provati otto casi di accesso con l'indirizzo scritto a mano, e ciò che arriva al browser di chi abita, di chi abitava, di chi ha venduto e di chi rappresentava la società.
 - **Velocità:** nessun limite alzato e nessuna richiesta in più. **La coda sui controlli di GitHub: da 23,8 e 25,3 ms a 15,4, 16,1 e 20,4, su 30.** Una parte del guadagno è delle macchine di quei giri, più veloci: a parità di macchina sono da 2 a 4 ms (misure in ARCHITECTURE.md, «Esiti della sessione 6d»). **Nella sessione cloud la coda resta a cavallo del limite:** da 24,8 a 35,8 ms a server freddo, 8 giri su 19 sopra 30 (prima 29,9–34,8). «Ricevute» sui controlli di GitHub: da 28,8–32,7 a 16,6–23,9 ms su 42.
 
 *Limiti fino alle prossime sessioni:*
 - **i messaggi** non sono ancora salvati nella scheda della persona né rimandati se non partono, e l'operatore non vede se sono partiti: si fa quando arrivano i servizi veri di email e SMS;
-- **il bonifico, «Cambia» e «Ricevuto»** arrivano con la 6e. Fino ad allora, da 5.000 € in su il messaggio dice solo che il canone è pagato, ma la pagina dice ancora «ti aspettano in agenzia», senza spiegare che in un giorno solo non si possono ritirare;
+- **il bonifico, «Cambia» e «Ricevuto»** arrivano con la 6e. Fino ad allora, da 5.000 € in su il messaggio dice solo che il canone è pagato, ma la pagina dice ancora «ti aspettano in agenzia», senza spiegare che in un giorno solo non si possono ritirare. Il messaggio guarda una casa per volta: con più case che insieme arrivano a 5.000 € se ne ritira solo una parte al giorno;
 - una consegna registrata per errore non si annulla da qui: è il pezzo 8;
 - il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
 
@@ -38,8 +38,8 @@ Fatta la **sessione 6d «Marta lo sa»** del pezzo 6 «La consegna a Marta e il 
 *Proposta:* [#164](https://github.com/av3rgfx/EEcard3/pull/164), senza unione automatica, perché tocca il guardiano. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Schermate prima e dopo in [docs/schermate/6d/](docs/schermate/6d/).
 
 *Da confermare* (scelte dell'agente, con motivo e alternative):
-- in ARCHITECTURE.md, «Esiti della sessione 6d»: le dieci righe della coda; a chi vanno i due messaggi, per email o SMS, e che cosa vuol dire «lo stesso giorno»; i soldi di un mese passato che restano nella pagina finché aspettano; chi compra la casa legge anche le consegne di prima;
-- in DESIGN.md, «Testi e forme dell'agente nella sessione 6d»: le parole nuove; in «Ricevute» si apre la più recente, cioè quella della consegna; il numero della fattura del compenso visibile a chi possiede.
+- in ARCHITECTURE.md, «Esiti della sessione 6d»: le dieci righe della coda; a chi vanno i due messaggi (meno persone di quante se ne possono leggere in PRODUCT.md §10.5), per email o SMS, e che cosa vuol dire «lo stesso giorno»; i soldi di un mese passato che restano nella pagina finché aspettano; chi compra la casa legge anche le consegne di prima;
+- in DESIGN.md, «Testi e forme dell'agente nella sessione 6d»: le parole nuove; in «Ricevute» si apre la più recente, di solito quella della consegna; il numero della fattura del compenso visibile a chi possiede.
 
 *Prossimo passo:* la **sessione 6e «Il bonifico e il «Ricevuto»»** (messaggio in START_HERE.md).
 

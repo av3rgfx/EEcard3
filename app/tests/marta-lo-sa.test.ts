@@ -736,9 +736,15 @@ describe("un affitto che finisce, un mese in anticipo, un acconto andato al comp
     return { calma, stati: gruppi.flatMap((g) => g.case.map((c) => c.stato)) };
   };
   const frasi = async (n: number) => (await laCasa(UGO, casaN(n)))?.soldi.map((s) => s.frase);
+  // Il nuovo affitto di una casa: Nora Bassi, 1.000,00 € entro il 20.
+  const entraNora = async (n: number, dal: string) => {
+    const locazione = locazioneN(n + 1000);
+    await prova.pool.query("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, 95000, 5000, 20)", [locazione, casaN(n), ID_AGENZIA, dal]);
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazione, personaN(91), ID_AGENZIA, dal]);
+  };
   beforeAll(async () => {
     il("2028-12-20");
-    await prova.pool.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Ugo', 'Riva')", [personaN(90), ID_AGENZIA]);
+    await prova.pool.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $3, 'Ugo', 'Riva'), ($2, $3, 'Nora', 'Bassi')", [personaN(90), personaN(91), ID_AGENZIA]);
     await conAccount(personaN(90), UGO);
     const sua = { proprietario: personaN(90), parziali: true, dal: DIC, attivaDal: DIC };
     await creaCasa(prova.pool, 22, sua);
@@ -752,7 +758,10 @@ describe("un affitto che finisce, un mese in anticipo, un acconto andato al comp
 
   test("un mese passato andato tutto al compenso non aspetta nessuno", async () => {
     expect(await leMieCase()).toEqual({ calma: NIENTE, stati: ["Chiara Monti paga entro venerdì 5", "Chiara Monti paga entro venerdì 5"] });
-    expect(await frasi(23)).toEqual(["Dicembre 2028: 40,00 € vanno tutti al compenso di ƎE: da consegnare non resta niente."]);
+    expect(await laCasa(UGO, casaN(23))).toMatchObject({
+      calma: NIENTE,
+      soldi: [{ frase: "Dicembre 2028: 40,00 € vanno tutti al compenso di ƎE: da consegnare non resta niente." }],
+    });
   });
 
   test("«Le mie case» nomina i mesi che aspettano, con l'anno se è un altro, e non dice che non c'è niente da fare", async () => {
@@ -788,9 +797,7 @@ describe("un affitto che finisce, un mese in anticipo, un acconto andato al comp
 
   test("con un affitto nuovo nello stesso mese i soldi di prima restano, e il mese si nomina una volta", async () => {
     await consegna(casaN(22), { quali: (incassi) => incassi.filter((i) => i.giorno === "2029-02-04") });
-    await prova.pool.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Nora', 'Bassi')", [personaN(91), ID_AGENZIA]);
-    await prova.pool.query("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, '2029-02-15', 95000, 5000, 20)", [locazioneN(91), casaN(22), ID_AGENZIA]);
-    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2029-02-15')", [locazioneN(91), personaN(91), ID_AGENZIA]);
+    await entraNora(22, "2029-02-15");
     await notte("2029-02-15");
     expect(await laCasa(UGO, casaN(22))).toMatchObject({
       titolo: "Febbraio: Nora Bassi paga entro martedì 20",
@@ -819,5 +826,22 @@ describe("un affitto che finisce, un mese in anticipo, un acconto andato al comp
     const casa = await laCasa(UGO, casaN(24));
     expect(casa).toMatchObject({ titolo: "Marzo: Chiara Monti paga entro lunedì 5", calma: null, soldi: [] });
     expect(casa?.inAnticipo[0]?.testo).toContain("864,50 € ti aspettano in agenzia dal 2 marzo.");
+  });
+
+  // Via del Pratello 25: aprile pagato in anticipo da chi è andato via, marzo da chi è appena entrato.
+  test("i mesi si nominano in ordine, di chiunque siano", async () => {
+    il("2029-03-10");
+    await creaCasa(prova.pool, 25, { proprietario: personaN(90), dal: MAR, attivaDal: MAR });
+    await notte("2029-03-10");
+    await paga(personaN(25), casaN(25), [[MAR, 91_000]], "910,00");
+    await consegna(casaN(25));
+    await paga(personaN(25), casaN(25), [[APR, 91_000]], "910,00");
+    await aMano(`update locazione set al = '2029-03-14' where id = '${locazioneN(25)}'`);
+    await entraNora(25, "2029-03-15");
+    il("2029-03-15");
+    await notte("2029-03-15");
+    await paga(personaN(91), casaN(25), [[MAR, 100_000]], "1.000,00");
+    expect((await leMieCase()).stati[3]).toBe("Nora Bassi ha pagato il 15 marzo, in agenzia. I soldi di marzo e aprile ti aspettano in agenzia.");
+    expect(await alBanco(25)).toBe(181_450);
   });
 });

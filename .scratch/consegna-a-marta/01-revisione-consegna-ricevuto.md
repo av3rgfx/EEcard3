@@ -106,8 +106,8 @@ Tre storie, approvate dall'utente il 24/12/2026 così come proposte; sono in [do
 - **6b «Una consegna sola»:** il modulo della consegna in contanti, la fattura, la correzione con il motivo, la delega, le tre difese, i contanti da 5.000 €, la coda. `sentry-security-review`.
 - **6c «La ricevuta della consegna»:** due copie da firmare e il PDF salvato una volta, con la sua serie di numeri. `sentry-security-review`.
 - **6d «Marta lo sa»:** le pagine di chi possiede, la ricevuta della consegna in «Ricevute», che legge solo l'anno aperto, i messaggi «canone pagato» e «canone consegnato», il guardiano. `sentry-security-review`. La unisce l'utente (tocca il guardiano). *Fatta il 25/12/2026; la unisce l'agente (autorizzazione dell'utente del 25/12/2026).*
-- **6e «Il bonifico e il «Ricevuto»»:** «Cambia», il PDF della contabile, «Inviata», «Ricevuto» con «Annulla». `sentry-security-review`. La unisce l'utente (tocca il guardiano, e porta il primo file caricato).
-- **6f fine del pezzo** e resoconto. La unisce l'utente.
+- **6e «Il bonifico e il «Ricevuto»»:** «Cambia», il PDF della contabile, «Inviata», «Ricevuto» con «Annulla». `sentry-security-review`. La unisce l'utente (tocca il guardiano, e porta il primo file caricato); *dal 25/12/2026 l'agente, con i controlli verdi (docs/PIANO.md, punto 5).*
+- **6f fine del pezzo** e resoconto. La unisce l'utente; *dal 25/12/2026 l'agente (come sopra).*
 
 ## Collocazioni nel piano (proposte dell'agente, presentate con le proposte 5 e 10)
 
