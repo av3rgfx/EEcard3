@@ -1293,13 +1293,15 @@ Il bonifico arrivato sul conto di ƎE si registra ([ticket](.scratch/bonifico-co
 
 | | prima | adesso | limite |
 |---|---|---|---|
-| la coda | 22,9–26,3 | 22,2–29,1 | 30 |
-| «Ricevute» | 26,4–33,0 | 28,6–31,2 | 42 |
-| la casa, di chi entra | 13,8–17,0 | 13,5–21,1 | 36 |
-| la scheda della casa | 15,9–23,8 | 19,7–20,9 | 39 |
-| la pagina di una persona | 20,7–25,0 | 21,1–29,8 | 33 |
-| «Registra l'incasso» | 14,7–16,4 | 13,8–20,5 | 39 |
-| «Registra il bonifico» | — | 17,7–21,6 | 39 |
+| la coda | 23,0–26,5 | 21,3–24,4 | 30 |
+| «Ricevute» | 27,8–32,8 | 28,1–33,3 | 42 |
+| la casa, di chi entra | 13,0–18,0 | 14,1–19,4 | 36 |
+| la scheda della casa | 16,0–23,6 | 18,6–22,4 | 39 |
+| la pagina di una persona | 22,0–26,8 | 22,1–26,2 | 33 |
+| «Registra l'incasso» | 15,9–20,7 | 15,8–21,2 | 39 |
+| «Registra il bonifico» | — | 17,6–19,7 | 39 |
+
+**Dalle revisioni,** in breve (il racconto è in STATUS.md): la ricevuta della consegna cita quella di un bonifico con la sua data; la domanda «Sono altri soldi» guarda insieme la persona e le società che rappresenta; la società sta nell'indirizzo; a chi paga prima di entrare il messaggio dice da che giorno trova la ricevuta (`avvisoDelPagamento`, campo `entra`), senza cambiare chi può leggere che cosa. *Da decidere con il subentro:* chi entra al posto di un altro, nello stesso affitto, trova fra i suoi mesi anche quelli di prima; oggi nessuna pagina fa entrare qualcuno a contratto in corso.
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).

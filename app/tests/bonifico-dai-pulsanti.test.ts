@@ -100,7 +100,7 @@ test.each(["bonifico-ee", "agenzia"] as const)("Chiara è uscita a febbraio e la
   }
 });
 
-test("Chiara entra ad aprile al posto della sua società: il suo pulsante apre aprile", async () => {
+test("Chiara entra ad aprile al posto della sua società: il suo pulsante apre i suoi mesi, aprile compreso", async () => {
   await insieme({ dovePaga: "bonifico-ee" }, APRILE);
   await prova.pool.query("update inquilino set al = '2027-03-31' where societa_id is not null");
   for (const letti of [await nellaCasa(), await nellaPersona()]) expect(letti.find(([, chi]) => chi === CHIARA)?.[2]).toContain(APRILE);
