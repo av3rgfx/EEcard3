@@ -208,11 +208,13 @@ export function PulsanteConPerche({
 
 // La conferma al suo posto (DESIGN.md, «Interazioni e stati (percorso 1)»): riquadro tenue verde con la spunta; il fuoco
 // va lì e lo screen reader la legge con calma.
-export function Conferma({ testo }: { testo: string }) {
+// «seLibero»: arriva da sola dopo un po', quindi il fuoco lo prende solo se nessuno intanto è andato altrove.
+export const fuocoLibero = (dentro?: Element | null) => document.activeElement === null || document.activeElement === document.body || dentro?.contains(document.activeElement) === true;
+export function Conferma({ testo, seLibero = false }: { testo: string; seLibero?: boolean }) {
   const riquadro = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    riquadro.current?.focus();
-  }, [testo]);
+    if (!seLibero || fuocoLibero()) riquadro.current?.focus();
+  }, [testo, seLibero]);
   return (
     <p
       ref={riquadro}

@@ -1,5 +1,5 @@
 import { Form, Link } from "react-router";
-import { AnnullaNelFoglio, filaDelFoglio, Foglio, principaleNelFoglio } from "../componenti.tsx";
+import { AnnullaNelFoglio, CampiDaCorreggere, filaDelFoglio, Foglio, principaleNelFoglio } from "../componenti.tsx";
 import { Scelte } from "./campi-dell-incarico.tsx";
 import type { Preferenza } from "./consegna.ts";
 import type { FonteDellaPreferenza } from "./preferenza.server.ts";
@@ -58,6 +58,7 @@ export function FoglioDellaPreferenza({
       <Form method="post" className="flex flex-col gap-5">
         <input type="hidden" name="intento" value="preferenza" />
         <input type="hidden" name="casa" value={casaId} />
+        <CampiDaCorreggere quanti={risposta ? 1 : 0} risposta={risposta} />
         <Scelte
           nome="preferenza"
           legenda="Come preferisce"

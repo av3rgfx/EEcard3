@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { UNA_FOTO, unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import type { Operatore } from "../src/accesso/banco.server.ts";
@@ -234,6 +234,7 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await expect(main.getByRole("status").filter({ hasText: "Parte tra pochi secondi. Resta su questa pagina." })).toBeVisible();
     const annulla = main.getByRole("button", { name: "Annulla" });
     await expect(annulla).toBeFocused();
+    await expect(annulla).toHaveAccessibleDescription("Parte tra pochi secondi. Resta su questa pagina.");
     const [bottone, barra] = [await annulla.boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
     expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p6-s3-4-annulla");
@@ -267,9 +268,13 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await ricevuto(marta).dblclick();
     await expect(marta.getByRole("button", { name: "Annulla" })).toBeVisible();
     await ricevuto(altra).click();
+    // Mentre aspetta, dal computer va altrove nella pagina: la conferma non le porta via il fuoco.
+    const altrove = altra.locator("summary", { hasText: "Come preferisci ricevere i soldi" });
+    await altrove.focus();
     await expect(marta.getByRole("status").filter({ hasText: "Controllo se il «Ricevuto» è arrivato…" })).toBeVisible({ timeout: 12_000 });
     await guarda(marta, "p6-s3-5-controllo");
     await expect(altra.getByText("Consegna confermata. Lo vede anche ƎE.")).toBeVisible({ timeout: 12_000 });
+    await expect(altrove).toBeFocused();
     await guarda(altra, "p6-s3-5-confermata");
     ceLa = true;
     const main = marta.getByRole("main");
@@ -310,6 +315,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
   test.describe.configure({ mode: "serial" });
   let prova: Prova;
   let spegni = () => Promise.resolve();
+  let giaEntrata: Awaited<ReturnType<BrowserContext["storageState"]>>;
   test.beforeAll(async () => {
     prova = await prepara(async (questa) => {
       const { pool, db } = questa;
@@ -362,6 +368,12 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta. Scegli di nuovo il file.");
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await page.unroute("**/consegna/contabile");
+    // Può essere lo stesso di prima: il campo si vuota, se no il browser non direbbe che è stato scelto.
+    const finestra = page.waitForEvent("filechooser");
+    await contabile(page).click();
+    await finestra;
+    await expect(contabile(page)).toHaveValue("");
+    await expect(no).toContainText("Scegli di nuovo il file.");
     await contabile(page).setInputFiles(unFile(`${"contabile è 李 «".repeat(12)}<b>&.pdf`, unPdf()));
     await expect(si).toBeVisible();
     await guarda(page, "p6-difficile-bonifico-modulo");
@@ -383,7 +395,16 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await page.setViewportSize(COMPUTER);
     // Il bonifico è già partito: si registra lo stesso, per questa volta, senza ricaricare il file.
     await page.getByRole("radio", { name: "Bonifico" }).check();
-    await expect(page.getByRole("status").filter({ hasText: "La contabile è caricata." })).toBeVisible();
+    const caricata = page.getByRole("status").filter({ hasText: "La contabile è caricata." });
+    await expect(caricata).toBeVisible();
+    // Se la contabile non c'è più (il lavoro notturno la toglie dopo un giorno), dice solo questo, finché non se ne sceglie un'altra.
+    await prova.pool.query("delete from contabile_della_consegna");
+    await registra(page).click();
+    await expect(page.getByText("La contabile non c'è più: caricala di nuovo.").first()).toBeVisible();
+    await expect(caricata).toHaveCount(0);
+    await contabile(page).setInputFiles(unFile("contabile.pdf", unPdf()));
+    await expect(caricata).toBeVisible();
+    await expect(page.getByText("La contabile non c'è più: caricala di nuovo.")).toHaveCount(0);
     await registra(page).click();
     await expect(page.getByRole("heading", { level: 1, name: /^Consegna registrata/ })).toBeVisible();
     await guarda(page, "p6-difficile-bonifico-registrata");
@@ -400,6 +421,8 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await page.setViewportSize(COMPUTER);
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(foglio.getByText("Scegli come l'ha detto: resta nello storico.")).toBeVisible();
+    await expect(foglio.getByRole("alert")).toHaveText("C'è un campo da correggere: è segnato qui sotto.");
+    await expect(foglio.getByRole("alert")).toBeFocused();
     await expect(foglio.getByRole("radio", { name: "Con bonifico" })).toBeChecked();
     await foglio.getByRole("radio", { name: "Al telefono" }).check();
     await foglio.getByRole("button", { name: "Salva" }).click();
@@ -431,10 +454,14 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await expect(ricevuto(marta)).toHaveCount(1);
     await guarda(marta, "p6-difficile-bonifico-inviata");
     await ancheA(marta, "p6-difficile-bonifico-inviata");
+    // Per la società che rappresenta, i soldi vanno sul conto della società.
+    await marta.goto(`/casa/${casaN(2)}`);
+    await marta.getByText("Come preferisci ricevere i soldi").first().click();
+    await expect(marta.getByText("ƎE li manda sul conto di Glicini Immobiliare S.r.l.", { exact: true })).toBeVisible();
     await marta.context().close();
   });
 
-  test("se la rete non c'è, «Ricevuto» non parte e lo dice; tornata, parte una volta", async ({ browser }) => {
+  test("se la rete non c'è, o il nome non si può stampare, «Ricevuto» non parte e lo dice", async ({ browser }) => {
     const marta = await entra(browser, APP, MARTA);
     await marta.goto(`/casa/${casaN(1)}`);
     const main = marta.getByRole("main");
@@ -449,7 +476,45 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await expect(ricevuto(marta)).toHaveAttribute("aria-disabled", "true", { timeout: 12_000 });
     await marta.context().setOffline(false);
     expect(await conferme(prova)).toBe(0);
+
+    // Un nome che la ricevuta non può stampare: riprovare non serve, e il fuoco resta sul pulsante.
+    await prova.pool.query("update persona set nome = 'Marta 李' where id = $1", [idDi("proprietario")]);
     await ricevuto(marta).click();
+    await expect(main.getByRole("alert")).toContainText("il tuo nome ha una lettera che sulla ricevuta non si può stampare", { timeout: 12_000 });
+    const riprova = main.getByRole("button", { name: "Riprova" });
+    await expect(riprova).toBeFocused();
+    await guarda(marta, "p6-difficile-bonifico-nome");
+    await prova.pool.query("update persona set nome = 'Marta' where id = $1", [idDi("proprietario")]);
+    expect(await conferme(prova)).toBe(0);
+    giaEntrata = await marta.context().storageState();
+    await marta.context().close();
+  });
+
+  test("la rete cade due volte di fila sull'invio: la prima non è arrivato niente, la seconda sì; dopo ognuna la pagina controlla", async ({ browser }) => {
+    // Senza chiedere un altro codice: ne arrivano pochi di fila (sessione 1.4b).
+    const marta = await (await browser.newContext({ baseURL: APP, viewport: TELEFONO, storageState: giaEntrata })).newPage();
+    await marta.goto(`/casa/${casaN(1)}`);
+    const main = marta.getByRole("main");
+    const riprova = main.getByRole("button", { name: "Riprova" });
+    let arriva = false;
+    await marta.route("**/casa/**", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      if (arriva) await route.fetch();
+      return route.abort("internetdisconnected");
+    });
+    const come = marta.locator("summary", { hasText: "Come preferisci ricevere i soldi" });
+    await come.click();
+    await main.getByRole("radio", { name: /^Con bonifico/ }).check();
+    await main.getByRole("button", { name: "Salva" }).click();
+    await expect(main.getByText("La scelta non è salvata. Riprova tra poco.")).toBeVisible();
+    await expect(main.getByRole("button", { name: "Salva" })).toBeFocused();
+    await come.click();
+    await ricevuto(marta).click();
+    await expect(main.getByRole("alert")).toContainText("Il collegamento si è interrotto: la consegna resta da confermare.", { timeout: 15_000 });
+    await expect(riprova).toBeFocused();
+    expect(await conferme(prova)).toBe(0);
+    arriva = true;
+    await riprova.click();
     await expect(main.getByText("Consegna confermata. Lo vede anche ƎE.")).toBeVisible({ timeout: 12_000 });
     await expect(main).toContainText(`confermata da te il 4 ${MESE}`);
     await guarda(marta, "p6-difficile-bonifico-confermata");
@@ -480,9 +545,10 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     const marta = await entra(browser, APP, MARTA);
     const senza = await browser.newContext({ baseURL: APP, viewport: TELEFONO, javaScriptEnabled: false, storageState: await marta.context().storageState() });
     const pagina = await senza.newPage();
-    await pagina.goto(`/casa/${casaN(3)}`);
+    await pagina.goto(`/casa/${casaN(3)}?come=proprietario`);
     await ricevuto(pagina).click();
     await expect(pagina.getByText("Hai visto i soldi sul conto?")).toBeVisible();
+    await expect(pagina.getByRole("link", { name: "Annulla" })).toHaveAttribute("href", `/casa/${casaN(3)}?come=proprietario`);
     // La stessa domanda con JavaScript: i controlli delle pagine ne hanno bisogno.
     await marta.goto(pagina.url());
     await expect(marta.getByText("Hai visto i soldi sul conto?")).toBeVisible();

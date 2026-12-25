@@ -197,8 +197,16 @@ describe("storia 3: Marta sceglie il bonifico, e preme «Ricevuto»", () => {
   test("se il PDF che dice «confermata» non si prepara, il «Ricevuto» non parte e lo si sa", async () => {
     vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
     componi.mockRejectedValueOnce(new typst.TypstNonRiuscito("TYPST_USCITA"));
-    expect(await premeRicevuto(MARTA, ID_TIGLI, c.id)).toMatchObject({ stato: 503, dati: { esito: "senza-ricevuta" } });
+    expect(await premeRicevuto(MARTA, ID_TIGLI, c.id)).toMatchObject({ stato: 503, dati: { esito: "senza-ricevuta", consegna: c.id } });
     expect(await conferme(c.id)).toBe(0);
+  });
+
+  test("se il nome di Marta, cambiato intanto, ha un carattere che non si stampa, riprovare non serve: deve chiamare ƎE", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    await righe("update persona set nome = 'Marta 李' where id = $1", [idDi("proprietario")]);
+    expect(await premeRicevuto(MARTA, ID_TIGLI, c.id)).toMatchObject({ stato: 422, dati: { esito: "nome-da-riscrivere", consegna: c.id } });
+    expect(await conferme(c.id)).toBe(0);
+    await righe("update persona set nome = 'Marta' where id = $1", [idDi("proprietario")]);
   });
 
   test("5. «Ricevuto», anche da due dispositivi insieme: una conferma sola, e tutte e due le pagine lo sanno", async () => {
@@ -294,7 +302,22 @@ describe("i casi vicini", () => {
     // Dopo, ogni mese dice la sua parte.
     await premeRicevuto(MARTA, casaN(3), c.id);
     il("2027-02-09");
-    expect((await iSoldi(MARTA, casaN(3))).map((s) => s.frase)).toEqual(["Inviato con bonifico l'8 febbraio: 864,50 €."]);
+    const dopo = await laCasa(MARTA, casaN(3));
+    expect(dopo.soldi.map((s) => s.frase)).toEqual(["Inviato con bonifico l'8 febbraio: 864,50 €."]);
+    // Anche il mese in anticipo dice che i soldi sono arrivati.
+    expect(dopo.inAnticipo[0]?.testo).toMatch(/Inviato con bonifico l'8 febbraio: 864,50 €\. .*Consegnata, confermata da te l'8 febbraio\.$/);
+  });
+
+  test("un bonifico per due mesi senza compenso non dice «meno 0,00 €»", async () => {
+    il("2027-02-01");
+    await creaCasa(prova.pool, 19, { dal: "2027-01-01", attivaDal: "2027-01-02" });
+    for (const mese of ["2027-01-01", FEBBRAIO]) await notte(mese);
+    await incassaIn(prova.pool, 19, { giorno: "2027-02-03", parti: [["2027-01-01", 91_000], [FEBBRAIO, 91_000]] });
+    await preferisce(casaN(19), "bonifico");
+    il("2027-02-08");
+    const c = await consegna(casaN(19));
+    await aMano(`update parte_della_consegna set compenso = 0, calcolato = 0 where consegna_id = '${c.id}'`);
+    expect((await iSoldi(MARTA, casaN(19)))[0]?.conto).toBe("Senza il compenso di ƎE.");
   });
 
   test("un acconto in contanti e il resto con bonifico: ognuno con la sua riga, e solo il bonifico ha «Ricevuto»", async () => {

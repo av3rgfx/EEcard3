@@ -302,11 +302,11 @@ function ilBonificoIntero(parti: ReturnType<typeof bonificiInteri>[number], casa
   const soloQuesto = casa.daPrima.length === 0 && parti.every((p) => p.mese === casa.affitto?.mese?.mese);
   const somma = (che: "incassato" | "compenso") => parti.reduce((s, p) => s + p[che], 0);
   const conto =
-    parti.length === 1
+    parti.length === 1 || !c.trattenuto
       ? contoDellaConsegna(c, c.prese)
-      : c.trattenuto
-        ? `${euro(somma("incassato"))} meno il compenso di ƎE, ${euro(somma("compenso"))}. Mese per mese è nella ricevuta.`
-        : NON_SI_TRATTIENE;
+      : somma("compenso") === 0
+        ? SENZA_COMPENSO
+        : `${euro(somma("incassato"))} meno il compenso di ƎE, ${euro(somma("compenso"))}. Mese per mese è nella ricevuta.`;
   return [{ frase: `Inviato con bonifico ${ilGiornoDelMese(c.giorno)}: ${euro(c.importo)}${soloQuesto ? "" : `, per ${inElenco(mesi)}`}.`, conto, ...delBonifico(c), ...laSuaRicevuta(c) }];
 }
 const quelliDaConfermare = (casa: CasaDelCliente, oggi: string) => bonificiInteri(casa, oggi).filter(([c]) => c?.tocca);
@@ -429,7 +429,7 @@ function inAnticipoDi(casa: CasaDelCliente, oggi: string): CasaInPagina["inAntic
         const chi = chiSopra.has(p.consegna?.id) ? null : suoi?.chi;
         if (suoi) consegneSopra.add(p.consegna?.id);
         if (chi) chiSopra.add(p.consegna?.id);
-        testo = [`${maiuscola(nome)}: ${p.chi} ha già pagato${intero ? "" : ` ${euro(p.importo)}`}${quando}.`, suoi?.frase, suoi?.conto, chi].filter(Boolean).join(" ");
+        testo = [`${maiuscola(nome)}: ${p.chi} ha già pagato${intero ? "" : ` ${euro(p.importo)}`}${quando}.`, suoi?.frase, suoi?.conto, suoi?.stato?.quando && `${suoi.stato.nome}, ${suoi.stato.quando}.`, chi].filter(Boolean).join(" ");
       }
       return { testo, ricevuta: stessa ? null : laRicevuta(p), ...(consegna && { consegna }) };
     });

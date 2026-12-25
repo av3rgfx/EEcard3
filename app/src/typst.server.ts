@@ -41,10 +41,10 @@ const libera = () => {
 };
 
 // Con un file che arriva da fuori, un tetto alla memoria: un PDF fatto apposta la prenderebbe tutta (provato: 3 GB da un file di
-// 3 MB), e l'app sta in 256 MB. Il tetto lo mette la shell, che poi diventa Typst; i suoi argomenti li scriviamo noi. 126 e 127
+// 3 MB), e l'app sta in 256 MB. Con 120 un file così si ferma a 82; una contabile vera da 20 MB passa anche con 80. Il tetto lo mette la shell, che poi diventa Typst; i suoi argomenti li scriviamo noi. 126 e 127
 // sono la shell che non trova il programma.
 const SHELL = "/bin/sh";
-const CON_POCA_MEMORIA = ["-c", 'ulimit -v 307200 2>/dev/null; exec "$0" "$@"'];
+const CON_POCA_MEMORIA = ["-c", 'ulimit -v 122880 2>/dev/null; exec "$0" "$@"'];
 const NON_PARTITO = [126, 127];
 
 type ComeSiLancia = { inizio: (typeof INIZIO)[keyof typeof INIZIO]; sorgente?: string; tempoMassimoMs?: number | undefined; daFuori?: boolean };

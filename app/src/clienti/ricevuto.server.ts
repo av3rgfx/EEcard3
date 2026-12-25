@@ -25,8 +25,14 @@ export async function confermaIlRicevuto(db: Database, personaId: string, conseg
   const suo = leiLHaRicevuto(personaId, oggi);
   return conLaSuaRicevuta(consegnaId, () =>
     unaVoltaSola<EsitoDelRicevuto>(db, {
-      // La casa, come chi registra la consegna: l'incarico, i proprietari e chi rappresenta la società non cambiano a metà.
-      blocca: async (tx) => (await tx.execute(sql`select 1 from casa c join consegna u on u.casa_id = c.id where u.id = ${consegnaId} and ${suo} for no key update of c`)).rows.length > 0,
+      // La casa e poi la società, come chi registra la consegna: i proprietari e chi rappresenta la società non cambiano a metà.
+      // Chi ha aspettato rilegge se può ancora.
+      async blocca(tx) {
+        const laCasa = await tx.execute(sql`select 1 from casa c join consegna u on u.casa_id = c.id where u.id = ${consegnaId} and ${suo} for no key update of c`);
+        if (laCasa.rows.length === 0) return false;
+        await tx.execute(sql`select 1 from societa where id = (select societa_id from consegna where id = ${consegnaId}) for no key update`);
+        return true;
+      },
       giaArrivato: async (esecutore) =>
         (await esecutore.execute(sql`select 1 from conferma_della_consegna k join consegna u on u.id = k.consegna_id where u.id = ${consegnaId} and ${suo}`)).rows.length > 0,
       async registra(tx) {

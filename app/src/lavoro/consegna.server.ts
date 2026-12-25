@@ -65,11 +65,11 @@ const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
   where c.id = ${casaId} and c.agenzia_id = ${operatore.agenziaId}`;
 
 // Chi ha preso i soldi di una consegna «u»: chi ha la delega, la persona indicata o chi rappresentava la società quel giorno.
-export const CHI_RITIRA = sql.raw(`coalesce(u.delegato, (select p.nome || ' ' || p.cognome from persona p
+const CHI_RITIRA = sql.raw(`coalesce(u.delegato, (select p.nome || ' ' || p.cognome from persona p
   where p.id = coalesce(u.persona_id, (select r.persona_id from rappresentante r where r.id = u.rappresentante_id))))`);
 
 // Lo stesso, dove si dice «a»: un bonifico va sul conto della società, non a chi la rappresenta.
-const A_CHI_E_ANDATA = sql`case when u.mezzo = 'bonifico' and u.societa_id is not null then (select s.ragione_sociale from societa s where s.id = u.societa_id) else ${CHI_RITIRA} end`;
+export const A_CHI_E_ANDATA = sql`case when u.mezzo = 'bonifico' and u.societa_id is not null then (select s.ragione_sociale from societa s where s.id = u.societa_id) else ${CHI_RITIRA} end`;
 
 // Le case con qualcosa da consegnare, per la coda, «Al banco» e la scheda della casa (inElenco in consegna.ts le conta).
 // «scelte»: una lettura con «casa_id» e «dal», il giorno dell'incasso più vecchio.

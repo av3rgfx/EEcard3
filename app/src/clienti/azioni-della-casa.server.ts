@@ -18,12 +18,16 @@ export async function azioneDellaCasa(request: Request, { chi, accesso }: Pick<C
   };
   switch (campo("intento")) {
     case "ricevuto": {
-      const esito = await confermaIlRicevuto(accesso.db, chi.personaId, campo("consegna"));
+      // Con il numero della consegna: senza JavaScript la risposta arriva a tutta la pagina, che ne può mostrare più di una.
+      const consegna = campo("consegna");
+      const esito = await confermaIlRicevuto(accesso.db, chi.personaId, consegna);
       if (esito.esito === "non-trovata") return nonTrovata();
-      if (esito.esito === "registrato") return data({ esito: esito.esito });
+      if (esito.esito === "registrato") return data({ esito: esito.esito, consegna });
       // Il PDF che dice «confermata» non si è preparato: nel registro il tipo dell'errore, mai i dati della ricevuta.
       console.error(rigaDellErrore(esito.errore, request));
-      return data({ esito: esito.esito }, { status: 503 });
+      // Con quei dati la ricevuta si era già stampata: di nuovo c'è solo il nome di chi conferma. Riprovare non serve.
+      if (esito.nonSiStampa) return data({ esito: "nome-da-riscrivere" as const, consegna }, { status: 422 });
+      return data({ esito: esito.esito, consegna }, { status: 503 });
     }
     case "preferenza": {
       const dopo = campo("preferenza");

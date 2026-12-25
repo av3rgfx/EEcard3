@@ -43,7 +43,7 @@ import {
   type UltimaConsegna,
 } from "../lavoro/consegna.ts";
 import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from "../lavoro/consegna.server.ts";
-import { CampoDellaContabile, useContabile } from "../lavoro/carica-la-contabile.tsx";
+import { CampoDellaContabile, useContabile, VUOTO } from "../lavoro/carica-la-contabile.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
 import { euro, importoScritto } from "../lavoro/importi.ts";
@@ -280,7 +280,10 @@ function Modulo({
   };
   // Il mezzo scelto per questa volta: finché nessuno sceglie, segue ciò che chi riceve preferisce, anche se intanto cambia.
   const [scelto, setScelto] = useState(campi && campi.mezzo !== preferito(campi.preferenza) ? campi.mezzo : null);
-  const { caricamento, carica } = useContabile(casaId, campi?.contabile ?? "");
+  const { caricamento: arrivata, carica } = useContabile(casaId, campi?.contabile ?? "");
+  // Una contabile sparita la conosce solo il server: è come non averla caricata, e lo si dice finché non se ne sceglie un'altra.
+  const sparita = delServer?.perche === "contabile" && arrivata.stato === "caricata" && arrivata.id === campi?.contabile;
+  const caricamento = sparita ? VUOTO : arrivata;
   const { righe, incassato, compenso, netto, visto } = ilRiepilogo(ora, { ...scritti, incassi: spuntati });
   const { mezzo, soloBonifico } = mezzoDaUsare(ora, netto, scelto);
   const conBonifico = mezzo === "bonifico";
@@ -288,9 +291,9 @@ function Modulo({
   const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia" };
   // La delega già servita la conosce solo il server: vale finché nome e data restano quelli.
   const stessaDelega = campi?.altraPersona && scritti.altraPersona && campi.nome === scritti.nome && campi.delegaDel === scritti.delegaDel;
-  const stessaContabile = contabile !== "" && campi?.contabile === contabile;
-  const loSaIlServer = (delServer?.perche === "delega-usata" && stessaDelega) || (delServer?.perche === "contabile" && stessaContabile);
-  const impedimento = cosaImpedisce(ora, adesso, oggi) ?? (loSaIlServer ? delServer : null);
+  const loSaIlServer = delServer?.perche === "delega-usata" && stessaDelega;
+  const daQui = cosaImpedisce(ora, adesso, oggi) ?? (loSaIlServer ? delServer : null);
+  const impedimento = daQui?.perche === "contabile" && sparita ? delServer : daQui;
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const conJavaScript = useConJavaScript();
   const inCaricamento = impedimento?.perche === "contabile" && caricamento.stato === "in-corso";

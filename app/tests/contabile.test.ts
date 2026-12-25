@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { UNA_FOTO, UNA_PAGINA_WEB, unPdf } from "../prova/pdf-finti";
+import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
@@ -106,6 +106,14 @@ describe("che cosa si accetta", () => {
     expect(await carica(unPdf({ protetto: true }))).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
     expect(await salvate()).toEqual([]);
     expect(inSospeso()).toEqual([]);
+  });
+
+  test("un PDF fatto apposta per riempire la memoria si ferma prima di togliere posto all'app", async () => {
+    expect(await carica(unPdfGonfio(1))).toMatchObject({ esito: "caricata" });
+    const gonfio = unPdfGonfio(40);
+    expect(gonfio.length).toBeLessThan(200_000);
+    expect(await carica(gonfio)).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
+    expect(await salvate()).toHaveLength(1);
   });
 
   test("se il controllo non si può fare, il file non si salva e non si dice che è sbagliato", async () => {

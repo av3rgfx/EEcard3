@@ -6,7 +6,7 @@ import { oggiARoma, VOCE_DELLA_SOCIETA, vociDelLavoro } from "../guardiano/guard
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { inElenco, paginaDellaConsegna, type RigaInElenco } from "./consegna.ts";
-import { CHI_RITIRA, primeDaConsegnareInJson, tutteDaConsegnare } from "./consegna.server.ts";
+import { A_CHI_E_ANDATA, primeDaConsegnareInJson, tutteDaConsegnare } from "./consegna.server.ts";
 import { euro } from "./importi.ts";
 import type { IncassoInElenco } from "./incassi.tsx";
 import { numeroDellaRicevuta, paginaDellaRicevuta, type NumeroDellaRicevuta } from "./incasso.ts";
@@ -212,7 +212,7 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
         (select count(*)::int from di_oggi) as registrato,
         (select coalesce(json_agg(r order by r.il desc, r.id desc), '[]') from (
           select o.*, x.persona_id as paga, coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale) as chi_paga, x.importo, x.giorno,
-            u.importo as consegnato, ${CHI_RITIRA} as ritira
+            u.importo as consegnato, ${A_CHI_E_ANDATA} as ritira
           from di_oggi o left join incasso x on x.id = o.incasso_id left join consegna u on u.id = o.consegna_id
           left join persona p on p.id = x.persona_id left join societa s on s.id = x.societa_id
           where not exists (select from incassi i where i.id = o.incasso_id)

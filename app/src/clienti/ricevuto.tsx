@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
-import { comeCollegamento, Conferma, filaDelFoglio, pallino, PulsanteConPerche, pulsanteSulFondo, scelta, secondarioNelFoglio } from "../componenti.tsx";
+import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, pulsanteSulFondo, scelta, secondarioNelFoglio } from "../componenti.tsx";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
+import { conIlPunto } from "./casa.ts";
 import { ConIlNumero } from "./chiama.tsx";
 
 // Ciò che fa chi riceve i soldi (pezzo 6, sessione 6e; DESIGN.md, «Consegna inviata», «Interazioni e stati (percorso 1)» e
 // «Testi e forme dell'agente nella sessione 6e»): «Ricevuto», con «Annulla» per 8 secondi, e «Cambia».
 
-type Esito = { esito: string };
+type Esito = { esito: string; consegna?: string };
 
 const quandoCambiaLaRete = (avvisa: () => void) => {
   window.addEventListener("online", avvisa);
@@ -23,9 +24,10 @@ const useInRete = () => useSyncExternalStore(quandoCambiaLaRete, () => navigator
 const ANNULLA_PER = 8_000;
 const SENZA_RETE = "Serve la rete per mandare il «Ricevuto». Torna attivo da solo quando la rete c'è.";
 const RIPROVA = "Riprova tra poco; se non va ancora, chiama ƎE.";
-const NON_PARTITO = {
+const NON_PARTITO: Partial<Record<string, string>> = {
   "non-registrato": `Il «Ricevuto» non è partito. Il collegamento si è interrotto: la consegna resta da confermare. ${RIPROVA}`,
   "senza-ricevuta": `Il «Ricevuto» non è partito: la consegna resta da confermare. ${RIPROVA}`,
+  "nome-da-riscrivere": "Il «Ricevuto» non è partito: il tuo nome ha una lettera che sulla ricevuta non si può stampare. Chiama ƎE: la correggono, poi premi di nuovo.",
 };
 
 // «Ricevuto» parte 8 secondi dopo il tocco, se la pagina è ancora aperta. Prima che la pagina abbia JavaScript il tocco non
@@ -33,7 +35,7 @@ const NON_PARTITO = {
 export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna: string; contabile: string | null; telefono: string | null; premuto: () => void }) {
   const invio = useFetcher<Esito>();
   const senzaJavaScript = useActionData<Esito>();
-  const risposta = invio.data ?? senzaJavaScript;
+  const risposta = invio.data ?? (senzaJavaScript?.consegna === consegna ? senzaJavaScript : undefined);
   const [controllo, daCapo] = useControllo(invio.data);
   const [attesa, setAttesa] = useState(false);
   const inRete = useInRete();
@@ -60,18 +62,21 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
     };
   }, [attesa]);
 
-  // Il fuoco: su «Annulla», poi di nuovo sul pulsante, anche quando diventa «Riprova».
+  // Il fuoco: su «Annulla», poi di nuovo sul pulsante, anche quando diventa «Riprova». Mai se intanto la persona è altrove
+  // nella pagina: gli 8 secondi passano da soli.
   const zona = useRef<HTMLDivElement>(null);
   const prima = useRef(momento);
   useEffect(() => {
-    if (prima.current !== momento && momento !== "controllo") zona.current?.querySelector<HTMLElement>("button")?.focus();
+    if (prima.current !== momento && momento !== "controllo" && fuocoLibero(zona.current)) zona.current?.querySelector<HTMLElement>("button")?.focus();
     prima.current = momento;
   }, [momento]);
+  // Finché la pagina si rilegge il pulsante è spento, e il fuoco non lo prende.
+  const rifiutato = !occupato && invio.data !== undefined && invio.data.esito in NON_PARTITO;
   useEffect(() => {
-    if (invio.data?.esito === "senza-ricevuta") zona.current?.querySelector<HTMLElement>("button")?.focus();
-  }, [invio.data]);
+    if (rifiutato && fuocoLibero(zona.current)) zona.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [rifiutato]);
 
-  const errore = occupato ? null : controllo === "non-registrato" ? NON_PARTITO["non-registrato"] : risposta?.esito === "senza-ricevuta" ? NON_PARTITO["senza-ricevuta"] : null;
+  const errore = occupato ? null : (NON_PARTITO[controllo ?? risposta?.esito ?? ""] ?? null);
   const laContabile = contabile && (
     <a href={contabile} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
       Vedi la contabile
@@ -82,12 +87,13 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
       {momento === "attesa" ? (
         <div className="flex flex-col gap-3 overflow-hidden rounded-interno border border-linea bg-carta">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
-            <p role="status" className="min-w-0 flex-1 basis-40 text-base">
+            <p role="status" id={`parte-${consegna}`} className="min-w-0 flex-1 basis-40 text-base">
               <span className="font-forte">Parte tra pochi secondi.</span> Resta su questa pagina.
             </p>
             <button
               type="button"
               className={pulsanteSulFondo}
+              aria-describedby={`parte-${consegna}`}
               onClick={() => {
                 setAttesa(false);
               }}
@@ -135,6 +141,10 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
 
 function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: ReturnType<typeof useFetcher>["Form"]; consegna: string; occupato: boolean; premuto: () => void }) {
   const { pathname } = useLocation();
+  // Chi vede la casa in due modi (?come=) resta in quello.
+  const [parametri] = useSearchParams();
+  const senzaLaDomanda = new URLSearchParams(parametri);
+  senzaLaDomanda.delete("ricevuto");
   return (
     <Modulo method="post" onSubmit={premuto} className="flex flex-col gap-3">
       <p className="text-base font-forte">Hai visto i soldi sul conto?</p>
@@ -142,7 +152,7 @@ function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: Re
       <input type="hidden" name="consegna" value={consegna} />
       <div className={filaDelFoglio}>
         <PulsanteConPerche id={`domanda-${consegna}`} testo="Sì, ricevuto" perche={null} occupato={occupato} />
-        <Link to={pathname} replace className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+        <Link to={{ pathname, search: senzaLaDomanda.toString() }} replace className={`${secondarioNelFoglio} ${comeCollegamento}`}>
           Annulla
         </Link>
       </div>
@@ -152,8 +162,11 @@ function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: Re
 
 // «Cambia» (PRODUCT.md §10.3, «Come il proprietario riceve la consegna»): chiuso è una riga. Funziona anche senza JavaScript.
 const COME = { agenzia: "In agenzia", bonifico: "Con bonifico" } as const;
-const CHE_COSA_VUOL_DIRE = { agenzia: "Passi a ritirarli in contanti, negli orari di apertura.", bonifico: "ƎE li manda sul tuo conto." } as const;
-export function ComePreferisci({ casa, preferenza }: { casa: string; preferenza: keyof typeof COME }) {
+export function ComePreferisci({ casa, preferenza, perLa }: { casa: string; preferenza: keyof typeof COME; perLa: string | null }) {
+  const cheCosaVuolDire = {
+    agenzia: "Passi a ritirarli in contanti, negli orari di apertura.",
+    bonifico: perLa ? conIlPunto(`ƎE li manda sul conto di ${perLa}`) : "ƎE li manda sul tuo conto.",
+  };
   const invio = useFetcher<Esito>();
   const [controllo, daCapo] = useControllo(invio.data);
   const conJavaScript = useConJavaScript();
@@ -162,6 +175,12 @@ export function ComePreferisci({ casa, preferenza }: { casa: string; preferenza:
   const occupato = invio.state !== "idle";
   const risposto = inviata !== null && !occupato && invio.data !== undefined && controllo !== "controllo";
   const salvata = risposto && preferenza === inviata;
+  // Il controllo aveva preso il posto del pulsante, con il fuoco.
+  const salva = useRef<HTMLButtonElement>(null);
+  const nonSalvata = controllo === "non-registrato" && !salvata;
+  useEffect(() => {
+    if (nonSalvata && fuocoLibero()) salva.current?.focus();
+  }, [nonSalvata]);
   return (
     <div className="flex flex-col gap-3 border-t border-linea pt-4">
       <details
@@ -200,7 +219,7 @@ export function ComePreferisci({ casa, preferenza }: { casa: string; preferenza:
                 <input type="radio" name="preferenza" value={come} defaultChecked={come === preferenza} className={`${pallino} mt-0.5`} />
                 <span className="flex min-w-0 flex-col">
                   <span>{COME[come]}</span>
-                  <span className="text-secondario text-testo-secondario">{CHE_COSA_VUOL_DIRE[come]}</span>
+                  <span className="text-secondario text-testo-secondario">{cheCosaVuolDire[come]}</span>
                 </span>
               </label>
             ))}
@@ -209,7 +228,7 @@ export function ComePreferisci({ casa, preferenza }: { casa: string; preferenza:
           {controllo === "controllo" ? (
             <Controllo cosa="la scelta è salvata" />
           ) : (
-            <button type="submit" disabled={occupato} className={`${pulsanteSulFondo} disabled:opacity-60 laterale:self-start laterale:px-8`}>
+            <button ref={salva} type="submit" disabled={occupato} className={`${pulsanteSulFondo} disabled:opacity-60 laterale:self-start laterale:px-8`}>
               Salva
             </button>
           )}

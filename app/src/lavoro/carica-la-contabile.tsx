@@ -7,7 +7,7 @@ import { doveSiCarica, PRIMI_BYTE, rifiutoInParole, rifiutoSubito } from "./cont
 // subito, e se la consegna non si registra il file non va rimandato.
 
 export type Caricamento = { stato: "vuoto" } | { stato: "in-corso"; percento: number } | { stato: "caricata"; id: string } | { stato: "rifiutata"; testo: string };
-const VUOTO: Caricamento = { stato: "vuoto" };
+export const VUOTO: Caricamento = { stato: "vuoto" };
 const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta. Scegli di nuovo il file.";
 const NON_RIUSCITA = "La contabile non si è caricata. Scegli di nuovo il file; se non riesce ancora, ricarica la pagina.";
 // Oltre, la rete è caduta senza dirlo.
@@ -101,6 +101,11 @@ export function CampoDellaContabile({
         disabled={fermo}
         aria-invalid={stato === "rifiutata" || sbagliata ? true : undefined}
         aria-describedby={["contabile-esito", "contabile-aiuto", descritto].filter(Boolean).join(" ")}
+        // Dopo un rifiuto, o se la contabile è sparita, si può riscegliere lo stesso file: se il campo lo tiene ancora, il browser
+        // non dice niente.
+        onClick={(evento) => {
+          if (stato === "rifiutata" || stato === "vuoto") evento.currentTarget.value = "";
+        }}
         onChange={(evento) => {
           void carica(evento.target.files?.[0]);
         }}

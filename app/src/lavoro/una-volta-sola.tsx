@@ -10,7 +10,8 @@ import { Rotella } from "../componenti.tsx";
 export const ATTESA_MASSIMA = 15_000;
 const FRA_UN_CONTROLLO_E_L_ALTRO = 2_000;
 export type Incerto = { esito: "incerto" };
-const INCERTO: Incerto = { esito: "incerto" };
+// Ogni volta una risposta nuova: due uguali di fila, per la pagina, sarebbero la stessa, e la seconda non la controllerebbe.
+const incerto = (): Incerto => ({ esito: "incerto" });
 
 // Per la «clientAction» della pagina. Una risposta del server passa com'è, anche un rimando o un «non trovata»; un errore
 // del server, la rete che cade e una risposta che non arriva lasciano il dubbio.
@@ -21,13 +22,13 @@ export async function inviaUnaVolta<Esito>(invia: () => Promise<Esito>): Promise
       invia(),
       new Promise<Incerto>((poi) => {
         sveglia = setTimeout(() => {
-          poi(INCERTO);
+          poi(incerto());
         }, ATTESA_MASSIMA);
       }),
     ]);
   } catch (errore) {
     if (errore instanceof Response || (isRouteErrorResponse(errore) && errore.status < 500)) throw errore;
-    return INCERTO;
+    return incerto();
   } finally {
     clearTimeout(sveglia);
   }

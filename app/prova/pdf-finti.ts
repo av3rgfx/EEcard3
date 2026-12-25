@@ -1,3 +1,5 @@
+import { deflateSync } from "node:zlib";
+
 // PDF piccoli e veri per le prove della contabile (sessione 6e), con dentro solo parole inventate: quante pagine si vuole, e un
 // peso preciso se serve. «protetto»: chiede una password che nessuno ha. Fatti a mano, senza una libreria: un PDF è testo, con
 // in fondo l'indice di dove comincia ogni pezzo.
@@ -35,6 +37,34 @@ export function unPdf({ pagine = 1, testo = "Bonifico di prova", peso = 0, prote
   let riempi = peso - vuoto;
   for (let giro = 0; giro < 5; giro += 1) riempi += peso - chiusura(riempi).length;
   return Buffer.from(chiusura(riempi), "latin1");
+}
+
+// Un PDF vero di una pagina, piccolo da mandare e grande da aprire: il suo indice sta in tre pezzi compressi, ognuno gonfio di
+// spazi. Quello da 40 MB per pezzo pesa 123 KB.
+export function unPdfGonfio(mbPerPezzo: number): Buffer {
+  const oggetti = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 1 /Kids [3 0 R] >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"];
+  const pezzi = [Buffer.from("%PDF-1.5\n")];
+  const dove: number[] = [];
+  const quanto = () => pezzi.reduce((peso, p) => peso + p.length, 0);
+  const metti = (numero: number, dice: string, contenuto: Buffer) => {
+    const stretto = deflateSync(contenuto, { level: 9 });
+    dove.push(quanto());
+    pezzi.push(Buffer.from(`${String(numero)} 0 obj\n<< ${dice} /Length ${String(stretto.length)} /Filter /FlateDecode >>\nstream\n`), stretto, Buffer.from("\nendstream\nendobj\n"));
+  };
+  oggetti.forEach((oggetto, n) => {
+    const inizio = `${String(n + 1)} 0 `;
+    metti(4 + n, `/Type /ObjStm /N 1 /First ${String(inizio.length)}`, Buffer.concat([Buffer.from(inizio + oggetto), Buffer.alloc(mbPerPezzo * 1024 * 1024, " ")]));
+  });
+  const riga = (tipo: number, a: number, b = 0) => {
+    const byte = Buffer.alloc(7);
+    byte[0] = tipo;
+    byte.writeUInt32BE(a, 1);
+    byte.writeUInt16BE(b, 5);
+    return byte;
+  };
+  const indice = quanto();
+  metti(7, "/Type /XRef /Size 8 /W [1 4 2] /Root 1 0 R", Buffer.concat([riga(0, 0, 65535), riga(2, 4), riga(2, 5), riga(2, 6), ...dove.map((d) => riga(1, d)), riga(1, indice)]));
+  return Buffer.concat([...pezzi, Buffer.from(`startxref\n${String(indice)}\n%%EOF\n`)]);
 }
 
 // Una foto: i primi byte di un JPEG, e poi altro.

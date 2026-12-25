@@ -263,6 +263,9 @@ describe("registrare un bonifico", () => {
     const modulo = randomUUID();
     expect(await consegna({ casa: 2, modulo })).toEqual(REGISTRATO);
     expect(await registrata(modulo, 2)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", ritira: "Marta Ferri", rappresentante: "Marta Ferri", conferma: null });
+    // I soldi sono andati sul conto della società, non a Marta: lo dice anche il registrato di oggi.
+    const [{ oggi } = { oggi: "" }] = await righe<{ oggi: string }>("select (now() at time zone 'Europe/Rome')::date::text as oggi");
+    expect((await laCoda(prova.db, sara, oggi)).registrati[0]?.cosa).toMatch(/ a Glicini Immobiliare S\.r\.l\.$/);
     await righe("update rappresentante set al = '2027-02-07' where id = $1", [GLICINI]);
     await notte(MARZO);
     await incassa(2, { parti: [[MARZO, 94000]], giorno: OGGI });
@@ -388,6 +391,23 @@ describe("«Ricevuto»", () => {
       expect(await Promise.race([premuto, attesa(300)])).toBe("ferma");
     });
     expect(await premuto).toEqual(REGISTRATO);
+  });
+
+  test("mentre cambia chi rappresenta la società, il «Ricevuto» aspetta: chi non la rappresenta più trova che non c'è", async () => {
+    await creaCasa(2, { dellaSocieta: true });
+    await notte();
+    await incassa(2);
+    const consegnaId = await inviata({ casa: 2 });
+    let premuto: Promise<{ esito: string }> = Promise.resolve(REGISTRATO);
+    await prova.db.transaction(async (tx) => {
+      // Come il cambio dalla scheda della società (rappresentante.server.ts), che chiude solo la società.
+      await tx.execute(`select 1 from societa where id = (select societa_id from consegna where id = '${consegnaId}') for no key update`);
+      premuto = conferma(consegnaId);
+      expect(await Promise.race([premuto, attesa(300)])).toBe("ferma");
+      await tx.execute(`update rappresentante set al = '2027-02-09' where id = '${GLICINI}'`);
+    });
+    expect(await premuto).toEqual(NON_TROVATA);
+    expect(await quante()).toMatchObject({ conferme: 0 });
   });
 });
 
