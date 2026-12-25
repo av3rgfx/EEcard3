@@ -8,6 +8,7 @@ import { chiAbita, chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaC
 import { codiceDellaTesseraCercato } from "../clienti/tessera.ts";
 import { partitaIvaCercata } from "./partita-iva.ts";
 import { daCercare, FACOLTATIVE, type ApertoDiRecente, type PersonaInElenco, type Ricerca, type SocietaInElenco } from "./ricerca.ts";
+import { senzaInvisibili } from "./testo.ts";
 
 export type { ApertoDiRecente, PersonaInElenco, Ricerca, SocietaInElenco };
 
@@ -149,7 +150,7 @@ const dalProssimoInquilino = (casaId: SQL, operatore: Operatore, oggi: string) =
   where l.casa_id = ${casaId} and x.agenzia_id = ${operatore.agenziaId} and x.dal > ${oggi}::date)`;
 
 export async function cerca(db: Database, operatore: Operatore, scritto: string, oggi = oggiARoma()): Promise<Ricerca> {
-  const testo = senzaControlli(scritto).trim().replace(/\s+/g, " ").slice(0, 100);
+  const testo = senzaInvisibili(scritto).trim().replace(/\s+/g, " ").slice(0, 100);
   if (!daCercare(testo)) return VUOTA;
   const recapito = leggiRecapito(testo);
   const partitaIva = partitaIvaCercata(testo);
@@ -325,10 +326,7 @@ export type EsitoModifica =
   | { esito: "modificata" }
   | { esito: "nome-mancante" | "cognome-mancante" | "forma-non-valida" | "non-trovata" };
 export const LUNGHEZZA_DEL_NOME = 60;
-// I caratteri di controllo non sono mai testo scritto da una persona: il carattere nullo farebbe fallire il database, e
-// l'errore porterebbe nei registri del server nomi e testo cercato (revisione di sicurezza della 2b, regola «Registri»).
-export const senzaControlli = (testo: string) => testo.replace(/\p{Cc}/gu, " ");
-export const nomePulito = (testo: string) => senzaControlli(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DEL_NOME);
+export const nomePulito = (testo: string) => senzaInvisibili(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DEL_NOME);
 
 export async function modificaLaPersona(
   db: Database,

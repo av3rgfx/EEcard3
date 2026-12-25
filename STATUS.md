@@ -9,33 +9,38 @@ Fatta la **sessione 6c «La ricevuta della consegna»** del pezzo 6 «La consegn
 - **Il numero:** le ricevute della consegna hanno una serie loro, separata da quelle del canone, che riparte ogni anno e non salta. Una consegna ha sempre una ricevuta e un numero, anche con due computer insieme; se la ricevuta non si fa, non è registrata nemmeno la consegna. Lo impone anche il database.
 - **Il foglio:** a chi è consegnata, la casa, ogni mese con la sua ricevuta del canone, incassato, compenso con la fattura, netto, il totale anche in lettere, il mezzo e, se il compenso è stato corretto, perché. Il conto è quello salvato con la consegna.
 - **Le firme:** «Per ƎE» e chi ritira, che può essere chi ha la delega (con il giorno e di chi) o chi rappresenta la società. Totale e firme stanno sempre sulla stessa pagina.
-- **«Consegna registrata»** è la pagina da cui si stampano le due copie, con i quattro passi da fare. Accanto al modulo, sul computer, si vede il foglio prima di registrare.
+- **«Consegna registrata»** è la pagina da cui si stampano le due copie, con i quattro passi da fare. Dopo mezz'ora, o per un'altra persona, i passi lasciano il posto a «Stampa di nuovo le due copie»: riletti il giorno dopo, avrebbero detto di dare i soldi un'altra volta. Accanto al modulo, sul computer, si vede il foglio prima di registrare.
 - **Il PDF,** fatto dai dati e salvato una volta. Lo apre solo chi lavora nell'agenzia, fino alla 6d.
 - **Ciò che manca si vede:** «Bollo?», il posto del testo legale, i dati di ƎE «da inserire».
-- **Un carattere che non si stampa** (un'emoji, una lettera cinese): la pagina dice quale togliere. Prima diceva solo «Riprova», e non sarebbe riuscita mai; l'incasso aveva lo stesso difetto.
+- **Un carattere che non si stampa** (un'emoji, una lettera cinese): la pagina dice quale togliere. Prima diceva solo «Riprova», e non sarebbe riuscita mai; l'incasso aveva lo stesso difetto. In un indirizzo si ferma già in «Nuova casa», perché dopo non si può ancora correggere.
 
 *Le consegne già registrate nell'ambiente di prova* restano senza ricevuta: nessun numero e nessun foglio fatto dopo, che nessuno ha firmato. La loro pagina lo dice, e la prima ricevuta nuova è la n. 1. Nessuna consegna vera è toccata: ci sono solo dati inventati.
 
 *Revisione delle schermate e del foglio* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compito assunto: Marta o Davide è al banco; Sara registra, stampa, fa firmare e consegna i contanti.
 - *Alto, corretto:* con più mesi «Stampa le due copie» finiva sotto il conto e usciva dallo schermo, proprio quando chi è al banco aspetta. Ora viene subito dopo la cifra, e il conto ha il suo titolo.
 - *Medi, corretti:* un carattere che non si stampa portava a «Riprova» senza via d'uscita; con il compenso già preso tutto da un acconto la pagina diceva «nessuno» e il foglio «0,00 €».
+- *Medi, corretti nell'ultima revisione:* la pagina riaperta diceva ancora «Consegna 895,00 €»; dopo un'ora di inattività l'anteprima faceva perdere la spiegazione «si entra di nuovo»; il campo «Perché» non diceva che si stampa sulla ricevuta.
 - *Lasciato:* sul telefono il foglio non si vede prima di registrare, come per l'incasso: al banco si lavora al computer.
 - *Non provato con persone.*
 
-*Verifiche, solo dati inventati, sulla versione finale:* 1.455 prove sul server; 130 nel browser; 34 PDF come attesi con veraPDF; tipi, regole di scrittura e costruzione. Le prove delle regole nuove sono state viste rosse prima del codice. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto; un medio e tre bassi, tutti corretti. Le righe cambiate dopo sono state rilette a mano.
-- **Velocità:** 43 controlli su 43, nessun limite alzato. **La coda resta al limite nella sessione cloud:** 26 ms su 30 nel giro intero. Misurata da sola, a server freddo, va da 30 a 37 e supera il limite. Questa sessione non le ha aggiunto letture.
+*Verifiche, solo dati inventati, sulla versione finale:* 1.493 prove sul server; 130 nel browser; 34 PDF come attesi con veraPDF; tipi, regole di scrittura e costruzione. Le prove delle regole nuove sono state viste rosse prima del codice. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto; un medio e tre bassi, tutti corretti. Poi due revisioni indipendenti (OCR, sicurezza, schermate), la seconda sulle sole correzioni della prima: 19 rilievi e poi altri cinque, nessuno critico o alto, tutti corretti con una prova dove si può; uno smentito. Le righe di quest'ultimo giro sono state rilette a mano.
+- **Un giro rosso su GitHub,** il primo della proposta: il controllo di velocità sceglieva una casa a caso, e a volte su quella la consegna non si può registrare. Corretto il controllo, non l'app; il giro dopo è verde.
+- **Velocità:** nessun limite alzato. Sui controlli di GitHub, che decidono, 43 su 43 nel secondo giro, con **la coda a 24,9 e 24,6 ms su 30** nei due giri (prima della 6b 9–17). **Nella sessione cloud la coda non è stabile:** in cinque giri da 26,3 a 32,5 ms, due rossi; tutto il resto è verde. Questa sessione non le ha aggiunto letture.
 - **Come alleggerire la coda, misurato** (server freddo, mediana di cinque giri): com'è oggi 30,2 ms; dieci righe per gruppo invece di venti 27,8; senza gli elenchi di oggi, da aprire a richiesta, 27,5; cinque righe negli elenchi di oggi 28,7. Nessun taglio da solo la porta lontano dal limite.
 
 *Limiti fino alle prossime sessioni:*
 - **chi possiede non vede ancora la consegna né la ricevuta:** arrivano con la 6d;
 - **il bonifico** arriva con la 6e;
 - una consegna registrata per errore non si annulla da qui: è il pezzo 8;
+- l'anteprima mostra solo la prima pagina: da otto mesi in su, o con molti compensi corretti, le firme sono sulla seconda;
 - il foglio non è stato provato su una stampante vera, né il PDF con uno screen reader vero;
 - il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
 
 *Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute.
 
-*Proposta:* [#163](https://github.com/av3rgfx/EEcard3/pull/163), senza unione automatica: la unisce l'utente, perché cambia nel database le regole delle ricevute già finite.
+*Proposta:* [#163](https://github.com/av3rgfx/EEcard3/pull/163), senza unione automatica, perché cambia nel database le regole delle ricevute già finite. Il 25/12/2026 **l'utente ha autorizzato l'agente a unirla** con tutti i controlli di GitHub verdi e nessun difetto critico o alto, e così le proposte dopo (ARCHITECTURE.md, «Unione delle proposte»).
+
+*Da confermare* (scelta dell'agente): **la coda più leggera**, dieci righe per gruppo invece di venti, prima cosa della 6d. Motivo, misure e alternative in ARCHITECTURE.md, «Esiti della sessione 6c».
 
 *Prossimo passo:* la **sessione 6d «Marta lo sa»** (messaggio in START_HERE.md).
 

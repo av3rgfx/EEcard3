@@ -61,10 +61,12 @@ const ID_LOCAZIONE_DA_ATTIVARE = "00000000-0000-4000-8000-0000000002d7";
 const ID_SOCIETA = ID_GLICINI;
 const ID_SOCIETA_LONTANA = "00000000-0000-4000-8000-0000000004f1";
 
-type Esito = "pagina" | "entra" | "entra al lavoro" | "non trovata" | "altrove";
+type Esito = "pagina" | "entra" | "entra al lavoro" | "non entrato" | "non trovata" | "altrove";
 const P = "pagina" as const;
 const E = "entra" as const;
 const EL = "entra al lavoro" as const;
+// Un'immagine che la pagina chiede da sola: senza rinvio all'entrata (sessione 6c).
+const NE = "non entrato" as const;
 const NT = "non trovata" as const;
 const A = "altrove" as const;
 
@@ -329,15 +331,15 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   ],
   // Il foglio prima di registrare (sessione 5c): dei mesi e dell'importo dell'indirizzo, ricontrollati.
   "/lavoro/persone/:persona/incasso/anteprima": [
-    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
-    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=12&blocchetto=`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [NE, NE, NE, NE, NE, NE, NE, P, NT, NE, NE, NE, NE]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=12&blocchetto=`, [NE, NE, NE, NE, NE, NE, NE, P, NT, NE, NE, NE, NE]],
     // Un giorno dopo oggi, o senza il numero: così non si registra.
-    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-16&numero=12`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
-    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
-    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
-    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
-    [`/lavoro/persone/${MARTA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
-    [`/lavoro/persone/1%20or%201=1/incasso/anteprima?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-16&numero=12`, [NE, NE, NE, NE, NE, NE, NE, NT, NT, NE, NE, NE, NE]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00&di-carta=si&giorno=2026-12-14&numero=`, [NE, NE, NE, NE, NE, NE, NE, NT, NT, NE, NE, NE, NE]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1`, [NE, NE, NE, NE, NE, NE, NE, NT, NT, NE, NE, NE, NE]],
+    [`/lavoro/persone/${LUCA}/incasso/anteprima?casa=${ID_TIGLI}`, [NE, NE, NE, NE, NE, NE, NE, NT, NT, NE, NE, NE, NE]],
+    [`/lavoro/persone/${MARTA}/incasso/anteprima?casa=${ID_TIGLI}&mesi=2026-12-01%2F127500&importo=1.275,00`, [NE, NE, NE, NE, NE, NE, NE, NT, NT, NE, NE, NE, NE]],
+    [`/lavoro/persone/1%20or%201=1/incasso/anteprima?casa=${ID_TIGLI}`, [NE, NE, NE, NE, NE, NE, NE, NT, NT, NE, NE, NE, NE]],
   ],
   // Un indirizzo dello spazio di lavoro che non c'è: per tutti «non trovata» (sessione 2c). Quale delle due pagine si
   // vede, dei clienti o dello spazio di lavoro, lo prova «un indirizzo /lavoro/… che non c'è» qui sotto.
@@ -389,6 +391,7 @@ async function esitoDi(chiama: () => unknown): Promise<{ esito: Esito; dati: unk
   } catch (lanciato) {
     if (!(lanciato instanceof Response)) throw lanciato;
     if (lanciato.status === 404) return { esito: "non trovata", dati: null };
+    if (lanciato.status === 401) return { esito: "non entrato", dati: null };
     const verso = lanciato.headers.get("location") ?? "";
     if (lanciato.status >= 300 && lanciato.status < 400) {
       if (verso.startsWith("/lavoro/entra")) return { esito: "entra al lavoro", dati: verso };
@@ -1204,7 +1207,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     // L'anteprima del foglio (sessione 6c) con gli stessi campi: la vede solo Sara, e non registra niente.
     const indirizzoDellAnteprima = `/lavoro/case/${ID_TIGLI}/consegna/anteprima`;
     const guarda = (chi: Chi, campi: Record<string, string>) => esitoDi(() => anteprima({ request: richiesta(indirizzoDellAnteprima, chi, campi), params, context: {} }));
-    for (const chi of CHI.filter((c) => c !== "operatore")) expect((await guarda(chi, modulo)).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : EL);
+    for (const chi of CHI.filter((c) => c !== "operatore")) expect((await guarda(chi, modulo)).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : NE);
     const foglioDaFuori = new Request(richiesta(indirizzoDellAnteprima, "operatore", modulo), { headers: { cookie: cookie.get("operatore") ?? "", origin: "https://altrove.esempio" } });
     await expect(esitoDi(() => anteprima({ request: foglioDaFuori, params, context: {} }))).rejects.toThrow("risposta 403");
     const foglio = (await guarda("operatore", modulo)).dati as Response;

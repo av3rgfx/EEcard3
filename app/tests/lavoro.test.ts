@@ -571,6 +571,22 @@ describe("la sessione di lavoro", () => {
     expect(rinvio.headers.get("location")).toBe("/lavoro/entra?torna=%2Flavoro%2Fpasskey%3Ftorna%3D%252Flavoro&uscita=1");
   });
 
+  test("passata l'ora, il foglio che la pagina chiede da sola non si prende la spiegazione: la legge chi registra", async () => {
+    const { b } = await saraConUnaPasskey();
+    await prova.pool.query("update sessione set ultimo_uso = now() - interval '61 minutes'");
+    const esito = (percorso: string, opzioni?: { daSola: true }) =>
+      richiediLavoro(accesso, new Request(`http://localhost:5173${percorso}`, { headers: b.richiesta().headers }), opzioni).then(
+        () => "dentro",
+        (errore: unknown) => (errore instanceof Response ? (errore.headers.get("location") ?? errore.status) : String(errore)),
+      );
+    // Senza rinvio: il browser lo seguirebbe da solo, e la pagina d'entrata chiude la sessione scaduta.
+    expect(await esito("/lavoro/case/x/consegna/anteprima", { daSola: true })).toBe(401);
+    expect(await esito("/lavoro/case/x/consegna")).toBe("/lavoro/entra?torna=%2Flavoro%2Fcase%2Fx%2Fconsegna&uscita=1");
+    // E adesso è chiusa davvero.
+    expect(await esito("/lavoro/case/x/consegna")).toBe("/lavoro/entra?torna=%2Flavoro%2Fcase%2Fx%2Fconsegna");
+    expect(await esito("/lavoro/case/x/consegna/anteprima", { daSola: true })).toBe(401);
+  });
+
   test("si torna solo alle pagine di lavoro, mai di nuovo all'entrata", () => {
     expect(percorsoDiLavoro("/lavoro/passkey")).toBe("/lavoro/passkey");
     expect(percorsoDiLavoro("/lavoro?giorno=2026-12-15")).toBe("/lavoro?giorno=2026-12-15");

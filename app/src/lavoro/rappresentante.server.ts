@@ -5,7 +5,8 @@ import { filtroDellePersone, filtroDelleSocieta, oggiARoma, VOCE_DELLA_SOCIETA }
 import { omonimiDi, personaNuova, UUID, type Esecutore, type EsitoPersonaNuova } from "./case.server.ts";
 import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData } from "./importi.ts";
-import { nomePulito, rappresentanzeInJson, rapportiInJson, senzaControlli } from "./persone.server.ts";
+import { nomePulito, rappresentanzeInJson, rapportiInJson } from "./persone.server.ts";
+import { senzaInvisibili } from "./testo.ts";
 
 // Il rappresentante di una società e il suo cambio (pezzo 2-bis, sessione 2-bis c; PRODUCT.md §10.2, DESIGN.md, «La casa
 // di una società», proposta 2, decisioni dell'utente del 20/12/2026; scelte dell'agente C, D, E, F, G e K del ticket
@@ -112,7 +113,7 @@ export async function cambiaRappresentante(
   const documento: Documento | null =
     modulo.documento === "visura-camerale" || modulo.documento === "altro" ? modulo.documento : null;
   if (!documento) errori.documento = "manca";
-  const nota = senzaControlli(modulo.nota).trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DELLA_NOTA);
+  const nota = senzaInvisibili(modulo.nota).trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DELLA_NOTA);
   if (documento === "altro" && !nota) errori.nota = "manca";
   const del = dataFinoAOggi(modulo.documentoDel, oggi);
   if ("errore" in del) errori.documentoDel = del.errore;

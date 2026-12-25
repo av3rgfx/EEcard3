@@ -62,4 +62,4 @@
     riga-della-firma([Per #ee], d.firma),
   ))
 } else { registrato-e-originale }
-#registrata
+#registrata(1fr)

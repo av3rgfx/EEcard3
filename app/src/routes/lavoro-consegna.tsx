@@ -20,11 +20,13 @@ import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import {
   anteprimaDellaRicevuta,
+  appenaRegistrata,
   campiDalModulo,
   campoDi,
   chiHaRitirato,
   cosaImpedisce,
   giaConsegnato,
+  ilCompenso,
   ilRiepilogo,
   inParole,
   LUNGHEZZA_DELLA_FATTURA,
@@ -43,6 +45,7 @@ import { euro, importoScritto } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, quandoRegistrato } from "../lavoro/incasso.ts";
 import { daRiscrivere } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
+import { senzaInvisibili } from "../lavoro/testo.ts";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
 import { rigaDellErrore } from "../registro.server.ts";
@@ -72,7 +75,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const oggi = oggiARoma();
   const pagina = await paginaDellaConsegna(accesso.db, chi, di, oggi);
   if (!pagina) nonTrovata();
-  return data({ ...pagina, casaId: di.casaId, operatore, oggi }, { headers: NIENTE_CACHE });
+  const appena = pagina.registrata !== null && appenaRegistrata(pagina.registrata, new Date());
+  return data({ ...pagina, appena, casaId: di.casaId, operatore, oggi }, { headers: NIENTE_CACHE });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -111,7 +115,7 @@ export default function Consegna() {
   return (
     <Telaio operatore={pagina.operatore} scheda="case">
       {pagina.registrata ? (
-        <Registrata consegna={pagina.registrata} casa={casa} oggi={pagina.oggi} />
+        <Registrata consegna={pagina.registrata} appena={pagina.appena} casa={casa} oggi={pagina.oggi} />
       ) : (
         <DaRegistrare ora={pagina.daConsegnare} casaId={pagina.casaId} casa={casa} oggi={pagina.oggi} />
       )}
@@ -273,7 +277,7 @@ function Modulo({
     ...delModulo(nome, valore, descritto),
     value: valore,
     onChange: (evento: { target: { value: string } }) => {
-      cambia(evento.target.value);
+      cambia(senzaInvisibili(evento.target.value));
     },
     className: campoDiTesto,
   });
@@ -353,11 +357,11 @@ function Modulo({
                 <span className="text-base text-testo-secondario">in contanti</span>
               </Importo>
             )}
-            {righe.length > 1 && compenso !== null && (
+            {righe.length > 1 && compenso ? (
               <p className={`${aiuto} tabular-nums`}>
                 {euro(incassato)} meno il compenso di ƎE, {euro(compenso)}
               </p>
-            )}
+            ) : null}
           </div>
           {ora.preferenza === "bonifico" && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-base wrap-anywhere">{ora.chi} preferisce il bonifico: qui si registra solo ciò che dai in contanti.</p>
@@ -528,7 +532,7 @@ function Mese({
             </span>
           </dt>
           <dd className="whitespace-nowrap">
-            {r.compenso !== null ? <>− {euro(r.compenso)}</> : <span className="text-ambra">{regola ? "da correggere" : "da inserire"}</span>}
+            {r.compenso !== null ? ilCompenso(ora.trattenuto, r.compenso) : <span className="text-ambra">{regola ? "da correggere" : "da inserire"}</span>}
           </dd>
         </div>
         {conNetto && r.compenso !== null && (
@@ -576,7 +580,7 @@ function Mese({
                 maxLength={LUNGHEZZA_DEL_MOTIVO}
               />
               <p id={`motivo-${r.id}-aiuto`} className={aiuto}>
-                Vale solo per {mese}, e resta scritto nella consegna.
+                Vale solo per {mese}. Si stampa sulla ricevuta: lo legge anche chi ritira.
               </p>
             </div>
           </div>
@@ -586,7 +590,9 @@ function Mese({
   );
 }
 
-function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata; casa: string; oggi: string }) {
+const COME_SI_STAMPA = "Si aprono in un'altra scheda: da lì premi Stampa, senza fronte-retro.";
+
+function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaRegistrata; appena: boolean; casa: string; oggi: string }) {
   // Il fuoco va sul titolo della pagina nuova, e lo screen reader legge l'esito (DESIGN.md, «Annunci e fuoco»).
   const titolo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -613,10 +619,21 @@ function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata;
           <Importo testo={euro(c.importo)}>
             <span className="text-base text-testo-secondario">in contanti</span>
           </Importo>
-          <p className="text-base wrap-anywhere">{chiHaRitirato(c)}</p>
+          <p className="text-base wrap-anywhere">{chiHaRitirato(c, appena)}</p>
+          <p className={`${aiuto} wrap-anywhere`}>{maiuscola(`registrata da ${c.da} ${quandoRegistrato(c.il, oggi)}.`)}</p>
         </div>
         {/* Prima del conto: con più mesi il pulsante uscirebbe dallo schermo. */}
-        {file && (
+        {file && !appena && (
+          <div className="flex flex-col items-start gap-3 border-t border-linea pt-6">
+            <h2 className="text-sezione">Le due copie</h2>
+            <p className={`${aiuto} wrap-anywhere`}>Firmate, una va a {c.ritira} e l&apos;altra resta in agenzia. Se ne manca una si stampano di nuovo: il numero non cambia.</p>
+            <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+              Stampa di nuovo le due copie
+            </a>
+            <p className={aiuto}>{COME_SI_STAMPA}</p>
+          </div>
+        )}
+        {file && appena && (
           <div className="flex flex-col gap-4 border-t border-linea pt-6">
             <h2 className="text-sezione">Adesso, sulle due copie</h2>
             <ol className="flex flex-col gap-4">
@@ -624,7 +641,7 @@ function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata;
                 <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${principaleNelFoglio} ${comeCollegamento} laterale:flex-none`}>
                   Stampa le due copie
                 </a>
-                <span className={aiuto}>Si aprono in un&apos;altra scheda: da lì premi Stampa, senza fronte-retro.</span>
+                <span className={aiuto}>{COME_SI_STAMPA}</span>
               </Passo>
               <Passo n={2}>Firma per ƎE, su tutte e due.</Passo>
               <Passo n={3}>
@@ -644,7 +661,7 @@ function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata;
                   <span>Incassato</span> <span className="whitespace-nowrap">{euro(p.incassato)}</span>
                 </span>
                 <span className={rigaDelConto}>
-                  <span>Compenso di ƎE</span> <span className="whitespace-nowrap">{!c.trattenuto ? "nessuno" : p.compenso ? `− ${euro(p.compenso)}` : euro(0)}</span>
+                  <span>Compenso di ƎE</span> <span className="whitespace-nowrap">{ilCompenso(c.trattenuto, p.compenso)}</span>
                 </span>
                 {p.motivo && (
                   <span className={`${aiuto} wrap-anywhere`}>
@@ -654,7 +671,6 @@ function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata;
               </li>
             ))}
             {c.fattura && <li className="border-t border-linea-leggera py-3 text-base wrap-anywhere">Fattura del compenso n. {c.fattura}</li>}
-            <li className={`${aiuto} border-t border-linea-leggera pt-3 wrap-anywhere`}>{maiuscola(`registrata da ${c.da} ${quandoRegistrato(c.il, oggi)}.`)}</li>
             {file ? (
               <li>
                 <a href={`${file}/ricevuta.pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4">
@@ -675,7 +691,7 @@ function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata;
           </Link>
         </div>
       </section>
-      {file && <IlFoglio a={`${file}/anteprima.png`} didascalia={`Ricevuta della consegna ${numero ?? ""}, da firmare`} testo={`Il foglio della ricevuta della consegna ${numero ?? ""}`} />}
+      {file && <IlFoglio salvata a={`${file}/anteprima.png`} didascalia={`Ricevuta della consegna ${numero ?? ""}${appena ? ", da firmare" : ""}`} testo={`Il foglio della ricevuta della consegna ${numero ?? ""}`} />}
     </div>
   );
 }

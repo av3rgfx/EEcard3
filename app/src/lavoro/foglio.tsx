@@ -14,8 +14,23 @@ const DUE_COLONNE = "(min-width: 1120px)";
 export const PRIMA_DI_RIDISEGNARE = 300;
 
 // Il foglio in piccolo: «undefined» prima di disegnarlo, «null» quando così non si registra. Lo schermo stretto non lo scarica
-// («lazy» su ciò che è nascosto). Allo screen reader dice solo che cos'è: le stesse cose sono scritte nella pagina.
-export function IlFoglio({ a, didascalia, testo, quando, nonRiuscito = false }: { a: string | null | undefined; didascalia: string; testo: string; quando?: string; nonRiuscito?: boolean }) {
+// («lazy» su ciò che è nascosto). Allo screen reader dice solo che cos'è: le stesse cose sono scritte nella pagina. «salvata»: la
+// ricevuta è già fatta.
+export function IlFoglio({
+  a,
+  didascalia,
+  testo,
+  quando,
+  nonRiuscito = false,
+  salvata = false,
+}: {
+  a: string | null | undefined;
+  didascalia: string;
+  testo: string;
+  quando?: string;
+  nonRiuscito?: boolean;
+  salvata?: boolean;
+}) {
   const [fallito, setFallito] = useState<string | null>(null);
   const guasto = nonRiuscito || (fallito !== null && fallito === a);
   return (
@@ -38,7 +53,8 @@ export function IlFoglio({ a, didascalia, testo, quando, nonRiuscito = false }: 
         ) : (
           a !== undefined && (
             <p className="max-w-56 text-center text-secondario text-testo-secondario">
-              {guasto ? "Il foglio in piccolo non si è caricato. Il resto funziona lo stesso." : quando}
+              {/* Se il server non sa disegnarlo, forse non sa fare nemmeno la ricevuta: solo di quella salvata si può dire che c'è. */}
+              {guasto ? `Il foglio in piccolo non si è caricato.${salvata ? " Il resto funziona lo stesso." : ""}` : quando}
             </p>
           )
         )}

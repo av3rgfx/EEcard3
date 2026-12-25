@@ -1,11 +1,13 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import {
+  appenaRegistrata,
   campiDalModulo,
   campoDi,
   chiHaRitirato,
   cosaImpedisce,
   giaConsegnato,
+  ilCompenso,
   ilRiepilogo,
   inParole,
   type CampiDellaConsegna,
@@ -254,11 +256,26 @@ describe("il modulo e chi arriva secondo", () => {
     expect([letto.fattura, letto.nome, letto.correzioni.gennaio?.motivo]).toEqual(["12/2027", "Davide Serra", "sconto di gennaio"]);
     modulo.set("fattura", "\u200B\u2069");
     expect(campiDalModulo(modulo).fattura).toBe("");
+    // Il segno che la tastiera delle emoji mette dopo «®»: non si vede, e il messaggio direbbe di togliere «».
+    modulo.set("motivo-gennaio", "sconto Vaillant\u00AE\uFE0F");
+    expect(campiDalModulo(modulo).correzioni.gennaio?.motivo).toBe("sconto Vaillant\u00AE");
   });
 });
 
 describe("la consegna registrata", () => {
   const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null };
+  test("«adesso» solo per chi l'ha appena registrata: riaperta dopo, o da un altro computer, non dice di dare i soldi", () => {
+    const c = { mia: true, il: "2027-02-05T10:12:00Z" };
+    expect(appenaRegistrata(c, new Date("2027-02-05T10:12:01Z"))).toBe(true);
+    expect(appenaRegistrata(c, new Date("2027-02-05T10:41:59Z"))).toBe(true);
+    expect(appenaRegistrata(c, new Date("2027-02-05T10:42:00Z"))).toBe(false);
+    expect(appenaRegistrata({ ...c, mia: false }, new Date("2027-02-05T10:12:01Z"))).toBe(false);
+    const davide = { ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" };
+    expect(chiHaRitirato(davide, true)).toBe("Ritira Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");
+  });
+  test("il compenso, come sul foglio: «nessuno» se non si trattiene, e mai un meno davanti allo zero", () => {
+    expect([ilCompenso(false, 0), ilCompenso(true, 0), ilCompenso(true, 4_700)]).toEqual(["nessuno", "0,00 €", "− 47,00 €"]);
+  });
   test("chi ha ritirato, e per chi", () => {
     expect(chiHaRitirato(marta)).toBe("Ritirata da Marta Ferri.");
     expect(chiHaRitirato({ ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" })).toBe("Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");

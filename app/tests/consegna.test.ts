@@ -171,6 +171,7 @@ describe("la consegna in contanti (storie 1 e 2)", () => {
       giorno: OGGI,
       il: expect.stringMatching(/^2027-02-05T/) as string,
       da: "Sara Bianchi",
+      mia: true,
       trattenuto: true,
       fattura: "12/2027",
       parti: [{ mese: FEBBRAIO, incassato: 94000, calcolato: 4700, compenso: 4700, motivo: null }],

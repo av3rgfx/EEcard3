@@ -554,6 +554,7 @@ function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; pe
         </div>
       </section>
       <IlFoglio
+        salvata
         a={`${file}/anteprima.png`}
         didascalia={diCarta ? `Copia della ricevuta ${numero}` : `Ricevuta ${numero}, da firmare`}
         testo={diCarta ? `La copia della ricevuta ${numero}` : `Il foglio della ricevuta ${numero}`}

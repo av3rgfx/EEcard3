@@ -154,6 +154,20 @@ describe("nessuna casa doppia", () => {
     expect(await conta("casa", `via ilike '%tigli%'`)).toBe(1);
   });
 
+  // L'indirizzo di una casa non si cambia ancora da nessuna pagina, e va su ogni ricevuta (sessione 6c).
+  test("un carattere che le ricevute non sanno stampare si ferma qui, e dice qual è", async () => {
+    const con = { via: "Via dell'Indipendenza", civico: "7", interno: "", comune: "Bologna" };
+    const nonSiStampa = { via: ["Via dell\u02BCIndipendenza", "\u02BC"], civico: ["7\u2032", "\u2032"], interno: ["scala ✔", "✔"], comune: ["Reggio\u2010Emilia", "\u2010"] } as const;
+    for (const [campo, [scritto, cosa]] of Object.entries(nonSiStampa))
+      expect(await creaCasa(prova.db, sara, { ...con, [campo]: scritto }), campo).toEqual({ esito: "non-si-stampa", campo, cosa });
+    // L'apostrofo tipografico e gli accenti sì.
+    expect(await creaCasa(prova.db, sara, { ...con, via: "Via dell\u2019Unit\u00e0" })).toMatchObject({ esito: "creata" });
+    // Un segno che non si vede non si può nemmeno indicare: si toglie. Dentro una parola farebbe nascere una seconda casa.
+    const prima = await creaCasa(prova.db, sara, { ...con, via: "Via dell'Indi\u00ADpendenza\uFE0F", civico: "7\u202E" });
+    expect(prima).toMatchObject({ esito: "creata" });
+    expect(await creaCasa(prova.db, sara, con)).toEqual({ esito: "gia-in-connetto", id: "id" in prima ? prima.id : "", indirizzo: "Via dell'Indipendenza 7, Bologna" });
+  });
+
   test("un altro interno o un altro civico è un'altra casa; senza via, civico o comune non si crea", async () => {
     const altroInterno = await creaCasa(prova.db, sara, { via: "Via dei Tigli", civico: "14", interno: "4", comune: "Bologna" });
     expect(altroInterno.esito).toBe("creata");

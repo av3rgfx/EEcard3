@@ -182,7 +182,9 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
   const conDavide = async (pagina: Page) => {
     await fattura(pagina).fill(`31/${ANNO}`);
     await pagina.getByRole("checkbox", { name: "Ritira un'altra persona" }).check();
-    await pagina.getByLabel("Nome e cognome di chi ritira").fill("Davide Serra");
+    // Incollato da un messaggio, con due segni che non si vedono: nella pagina non entrano, come sul server.
+    await pagina.getByLabel("Nome e cognome di chi ritira").fill("Davide\u200E Serra\u200B");
+    await expect(pagina.getByLabel("Nome e cognome di chi ritira")).toHaveValue("Davide Serra");
     await pagina.getByLabel("Data della delega").fill(delMese(4));
     await pagina.getByRole("checkbox", { name: "Ho controllato la delega e il documento d'identità" }).check();
     await pagina.getByRole("checkbox", { name: `Il compenso di ${MESE} in fattura è diverso` }).check();
@@ -230,7 +232,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     expect(rete.invii).toBe(1);
     expect(page.url()).toBe(modulo);
     const carta = page.getByRole("region", { name: "Consegna registrata" });
-    await expect(carta).toContainText(`Ritirata da Davide Serra, per delega di Marta Ferri del 4 ${MESE} ${ANNO}.`);
+    await expect(carta).toContainText(`Ritira Davide Serra, per delega di Marta Ferri del 4 ${MESE} ${ANNO}.`);
     await expect(carta).toContainText(/Incassato\s*940,00 €\s*Compenso di ƎE\s*− 45,00 €/);
     await expect(carta).toContainText(`Il calcolo dava 47,00 €. Perché: sconto di ${MESE}`);
     await expect(carta).toContainText(`Fattura del compenso n. 31/${ANNO}`);
@@ -256,6 +258,16 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await elena.setViewportSize(COMPUTER);
     await avviso.getByRole("link", { name: "Apri la consegna" }).click();
     await expect(ilTitolo(elena, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeFocused();
+    // I soldi sono già dati: niente «Consegna 895,00 €», solo le due copie da ristampare se ne manca una.
+    const riaperta = elena.getByRole("region", { name: "Consegna registrata" });
+    await expect(riaperta).toContainText(`Ritirata da Davide Serra, per delega di Marta Ferri del 4 ${MESE} ${ANNO}.`);
+    await expect(riaperta).toContainText(/Registrata da Sara Bianchi alle 11:\d\d\./);
+    await expect(iPassi(elena)).toHaveCount(0);
+    await expect(riaperta).not.toContainText("Adesso");
+    await expect(riaperta).toContainText("Si aprono in un'altra scheda: da lì premi Stampa, senza fronte-retro.");
+    await expect(riaperta.getByRole("link", { name: "Stampa di nuovo le due copie" })).toHaveAttribute("href", /\/foglio\.pdf$/);
+    await siVede(elena, /^Il foglio della ricevuta della consegna n\. 1\//);
+    await guarda(elena, "p6-s2-5-riaperta");
     await altroComputer.close();
 
     // Ricaricando, tornando indietro e riaprendo dalla casa: sempre quella.
@@ -344,7 +356,7 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await fattura(page).fill(`8/${ANNO}`);
     await registra(page).click();
     await expect(avviso).toHaveText(
-      "La consegna non è registrata: «李» sulla ricevuta non si può stampare. Riscrivi in lettere latine il nome o l'indirizzo che lo contiene, poi registra di nuovo.",
+      "La consegna non è registrata: «李» sulla ricevuta non si può stampare. Riscrivi in lettere latine il nome che lo contiene, poi registra di nuovo.",
     );
     expect(await consegne(acceso.prova)).toEqual([]);
     await guarda(page, "p6-s1-4-nome-da-riscrivere");
@@ -353,7 +365,7 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     writeFileSync(GUASTO, "");
     // Il foglio in piccolo è un di più: se non si disegna, il modulo resta com'è e lo dice.
     await fattura(page).fill(`9/${ANNO}`);
-    await expect(page.getByRole("figure")).toContainText("Il foglio in piccolo non si è caricato. Il resto funziona lo stesso.");
+    await expect(page.getByRole("figure")).toHaveText(/Il foglio in piccolo non si è caricato\.$/);
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
     rmSync(GUASTO);
     expect(existsSync(GUASTO)).toBe(false);
@@ -362,7 +374,7 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await fattura(page).press("Enter");
     await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeFocused();
     expect(page.url()).toBe(modulo);
-    await expect(page.getByRole("region", { name: "Consegna registrata" })).toContainText("1.211,25 €in contantiRitirata da Marta Ferri.");
+    await expect(page.getByRole("region", { name: "Consegna registrata" })).toContainText(/1\.211,25 €in contantiRitira Marta Ferri\.Registrata da Sara Bianchi alle 10:\d\d\./);
     await expect(iPassi(page)).toHaveText([
       /^1Stampa le due copieSi aprono in un'altra scheda: da lì premi Stampa, senza fronte-retro\.$/,
       "2Firma per ƎE, su tutte e due.",
@@ -429,7 +441,7 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await page.setViewportSize(COMPUTER);
     await registra(page).click();
     await expect(page.getByRole("region", { name: "Consegna registrata" })).toContainText(
-      `Ritirata da Davide Serra, per Glicini Immobiliare S.r.l., per delega di Marta Ferri del 10 ${MESE} ${ANNO}.`,
+      `Ritira Davide Serra, per Glicini Immobiliare S.r.l., per delega di Marta Ferri del 10 ${MESE} ${ANNO}.`,
     );
     await guarda(page, "p6-societa-registrata");
   });

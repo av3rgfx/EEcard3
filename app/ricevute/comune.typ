@@ -143,7 +143,8 @@
     par(d.originale)
   })
 })
-#let registrata = {
-  v(1fr)
+// «spazio»: in fondo alla pagina, o subito sotto le firme.
+#let registrata(spazio) = {
+  v(spazio)
   if d.registrata != none { text(size: 8pt, fill: secondario, d.registrata) }
 }

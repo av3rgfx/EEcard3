@@ -18,7 +18,7 @@ import {
   type Preferenza,
   type StatoDellIncarico,
 } from "./incarico.ts";
-import { senzaControlli } from "./persone.server.ts";
+import { senzaInvisibili } from "./testo.ts";
 
 // L'incarico di gestione al banco (sessione 3a; PRODUCT.md §10.2 e §12, 21/12/2026; DESIGN.md, «Al banco»; scelte
 // dell'agente A–D, J, K e M del ticket .scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md;
@@ -378,7 +378,7 @@ export async function firmaIncarico(
       if (Object.keys(errori).length > 0) return { esito: "errori", errori } as const;
 
       const fonte = modulo.riportato ? "foglio-riportato" : "banco";
-      const portatoDa = modulo.riportato ? senzaControlli(modulo.portatoDa).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DI_PORTATO_DA) : "";
+      const portatoDa = modulo.riportato ? senzaInvisibili(modulo.portatoDa).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, LUNGHEZZA_DI_PORTATO_DA) : "";
       const righe = [
         perLaSocieta
           ? { perPersona: null, perSocieta: modulo.societaId, delega: null }

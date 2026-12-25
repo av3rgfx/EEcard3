@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 6d «Marta lo sa» (pezzo 6)
 
-**Prossima sessione.** Il 25/12/2026 è fatta la **6c «La ricevuta della consegna»**: il numero in una serie sua, il foglio in due copie da firmare, il PDF salvato una volta e l'anteprima accanto al modulo (STATUS.md, primo punto di ripresa). La sua proposta è la [#163](https://github.com/av3rgfx/EEcard3/pull/163), senza unione automatica: la unisci tu, perché cambia nel database le regole delle ricevute già finite. La 6d parte dal ramo principale con quella dentro.
+**Prossima sessione.** Il 25/12/2026 è fatta la **6c «La ricevuta della consegna»**: il numero in una serie sua, il foglio in due copie da firmare, il PDF salvato una volta e l'anteprima accanto al modulo (STATUS.md, primo punto di ripresa). La sua proposta è la [#163](https://github.com/av3rgfx/EEcard3/pull/163), che l'agente unisce con i controlli verdi (autorizzazione dell'utente del 25/12/2026). La 6d parte dal ramo principale con quella dentro.
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3» con il messaggio qui sotto;
@@ -175,6 +175,7 @@ Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (t
 Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (proposte 5, 7 e 8, scelte dell'agente e, in «Prove da scrivere prima del codice», le voci «Messaggi», «Permessi» e «Velocità») e, in docs/storie-di-prova.md, le storie 1 (passi 2 e 5) e 2 (passo 6) del pezzo 6. In PRODUCT.md §10.5 (messaggi) e §10.7 (chi vede cosa); in DESIGN.md le pagine di chi possiede, «Ricevute» e i testi delle sessioni 6a e 6c; in ARCHITECTURE.md il guardiano, i messaggi e gli «Esiti» della fine del pezzo 5 (perché «Ricevute» pesa) e delle sessioni 6a e 6c. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
 - Controlla l'ambiente e che la proposta della 6c ([#163](https://github.com/av3rgfx/EEcard3/pull/163)) sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
+- Prima di tutto la coda: dieci righe per gruppo invece di venti (ARCHITECTURE.md, «Esiti della sessione 6c», scelta da confermare). Misurala prima e dopo, nella sessione e su GitHub.
 - Da costruire, con le prove scritte prima e viste rosse:
   - **le pagine di chi possiede:** «consegnato in agenzia il 14 gennaio» al posto di «ti aspettano in agenzia»; chi ha ritirato, se è un'altra persona, con il giorno della delega; il compenso di quel mese e, se è stato corretto, perché. Vale anche per un acconto e per una società. Paolo vede lo stesso di Marta;
   - **la ricevuta della consegna in «Ricevute»,** con il suo PDF: è il file già salvato dalla 6c, non si rifà. La vede chi possiede, con la stessa regola delle ricevute del canone, e mai chi abita la casa;
@@ -184,12 +185,13 @@ Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md,
 - Le consegne registrate prima della 6c non hanno una ricevuta: chi possiede legge la consegna, senza un file da aprire.
 - Dati limite: nomi lunghissimi, sette mesi in una consegna, un acconto, un compenso corretto con un motivo lungo, centinaia di ricevute, una consegna senza ricevuta.
 - Non in questa sessione: il bonifico, la contabile, «Cambia» e «Ricevuto» (6e); annullare una consegna (pezzo 8). Nessun messaggio vero: solo la posta finta delle prove.
-- La coda è vicina al suo limite di velocità: 27–29 ms su 30 nella sessione cloud (ARCHITECTURE.md, «Esiti della sessione 6b»). Non aggiungerle letture; se serve alzare un limite, chiedimelo.
+- La coda è vicina al suo limite di velocità: circa 25 ms su 30 sui controlli di GitHub, 26–28 nella sessione cloud (STATUS.md, primo punto di ripresa). Non aggiungerle letture; se serve alzare un limite, chiedimelo.
 - Se il collaboratore di ƎE ha risposto sul compenso, sulla fattura o su che cosa firma chi ritira, te lo scrivo qui; se no, si lavora con regole inventate.
 - Prima del commit finale: controlli completi, prove nel browser con i dati limite, revisione `ui-ux-breccia` delle pagine, `sentry-security-review` e revisione OCR (AGENTS.md).
-- Domande in chat, una alla volta, in parole semplici, con un esempio e la raccomandazione; nessuna pagina interattiva salvo che la chieda io. Nessun account, servizio reale o messaggio vero.
+- Nessuna domanda: vale la risposta che consiglieresti, segnata «da confermare» con motivo e alternative (docs/PIANO.md, «Regole di ogni pezzo», punto 5). Se serve una scelta non reversibile, fermati e scrivilo. Nessun account, servizio reale o messaggio vero.
+- Salva in `docs/schermate/6d/` le schermate nuove o cambiate, telefono e computer, prima e dopo se modificate, solo con dati inventati.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 6e «Il bonifico e il «Ricevuto»»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR. La unisco io, perché tocca il guardiano già finito.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 6e «Il bonifico e il «Ricevuto»»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR. Uniscila quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
 
 ---
 

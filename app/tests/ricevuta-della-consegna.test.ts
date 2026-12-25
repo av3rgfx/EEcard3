@@ -382,8 +382,14 @@ describe("se la ricevuta non si fa, la consegna non c'è", () => {
   });
 
   test("ogni carattere che la pagina lascia scrivere si stampa davvero", async () => {
-    const siStampa = Array.from({ length: 0x3000 }, (_, n) => String.fromCodePoint(n)).filter((c) => /\S/.test(c) && !/[\p{Cc}\p{Cf}]/u.test(c) && cheNonSiStampa(c) === null);
+    // Tutti, compresi quelli senza forma. Gli spazi no: in un nome salvato e nel modulo sono già spazi normali.
+    const siStampa = Array.from({ length: 0x110000 }, (_, n) => n)
+      .filter((n) => n < 0xd800 || n > 0xdfff)
+      .map((n) => String.fromCodePoint(n))
+      .filter((c) => /\S/.test(c) && !/\p{Cc}/u.test(c) && cheNonSiStampa(c) === null);
     expect(siStampa.length).toBeGreaterThan(600);
+    for (const c of ["\ufb01", "\u200e", "\u00ad"]) expect(siStampa).toContain(c);
+    for (const c of ["\u0600", "\u180f", "\ufff9"]) expect(siStampa).not.toContain(c);
     const dati = { ...CONSEGNA_A_DAVIDE, mesi: CONSEGNA_A_DAVIDE.mesi.map((m) => ({ ...m, motivo: siStampa.join(" ") })), delega: { nome: siStampa.join(" "), del: OGGI } };
     expect((await preparaIFile(ricevutaDellaConsegna(dati), ADESSO)).map((f) => f.tipo)).toEqual(["foglio", "pdf"]);
   });
@@ -426,6 +432,10 @@ describe("salvata una volta, nessuno la cambia", () => {
     expect(await rifiutata(`update file_della_ricevuta set contenuto = '%PDF-altro' where ${sua}`)).toBe("file_della_ricevuta_conservata");
     expect(await rifiutata(`delete from file_della_ricevuta where ${sua}`)).toBe("file_della_ricevuta_conservata");
     expect(await rifiutata("insert into ricevuta (consegna_id) select id from consegna")).toBe("ricevuta_una_per_consegna");
+    // Nemmeno saltando i doppioni: la riga non nascerebbe, ma il numero sarebbe perso.
+    for (const [di, sue] of [["consegna", "ricevuta_una_per_consegna"], ["incasso", "ricevuta_una_per_incasso"]] as const)
+      expect(await rifiutata(`insert into ricevuta (${di}_id) select id from ${di} on conflict do nothing`)).toBe(sue);
+    expect(await righe("select di, ultimo from serie_delle_ricevute order by di")).toEqual([{ di: "canone", ultimo: 1 }, { di: "consegna", ultimo: 1 }]);
   });
 
   test("una consegna senza la sua ricevuta, o senza tutti e due i file, non passa, nemmeno scritta nel database", async () => {
@@ -443,8 +453,11 @@ describe("salvata una volta, nessuno la cambia", () => {
     await consegna();
     expect(await rifiutata("insert into ricevuta (incasso_id, consegna_id) select i.id, c.id from incasso i, consegna c")).toBe("ricevuta_di_un_incasso_o_di_una_consegna");
     expect(await rifiutata(`insert into ricevuta (agenzia_id, anno, numero) values ('${ID_AGENZIA}', 2027, 1)`)).toBe("ricevuta_di_un_incasso_o_di_una_consegna");
-    expect(await rifiutata("insert into ricevuta (consegna_id, carta) select id, 12 from consegna")).toMatch(/^ricevuta_/);
     expect(await quante()).toEqual(UNA_SOLA);
+    // Su una consegna che non ha ancora la sua: altrimenti la fermerebbe prima «una per consegna».
+    await creaCasa(2);
+    await notte();
+    expect(await scriviNelDatabase(await incassa(2), "insert into ricevuta (consegna_id, carta) values ($1, 12)")).toBe("ricevuta_un_numero_solo");
   });
 
   test("resta identica, byte per byte, dopo un cambio della regola, del nome, della casa, dei dati di ƎE e del modello", async () => {

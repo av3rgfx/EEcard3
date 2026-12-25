@@ -11,7 +11,7 @@ import type { Route } from "./+types/lavoro-consegna-anteprima";
 // il nome di chi ritira e il motivo di una correzione. Non registra niente; se così non si registra, non c'è.
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso } = await lavoro(request, { daSola: true });
   const campi = campiDalModulo(await request.formData());
   try {
     const immagine = await anteprimaDellaConsegna(accesso.db, chi, params.casa, campi);

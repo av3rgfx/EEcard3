@@ -38,10 +38,11 @@ export async function action({ request }: Route.ActionArgs) {
   const scritto = { via: campo("via"), civico: campo("civico"), interno: campo("interno"), comune: campo("comune"), cap: campo("cap") };
   const esito = await creaCasa(accesso.db, chi, scritto);
   if (esito.esito === "creata") return redirect(`/lavoro/case/${esito.id}?fatto=creata`);
-  return data({ esito, scritto }, { status: esito.esito === "manca" ? 400 : 200 });
+  return data({ esito, scritto }, { status: esito.esito === "gia-in-connetto" ? 200 : 400 });
 }
 
 const COSA_MANCA = { via: "Scrivi la via per continuare.", civico: "Scrivi il numero civico per continuare.", comune: "Scrivi il comune per continuare.", cap: "Il CAP ha cinque cifre, per esempio 40122. Se non lo sai, lascialo vuoto." };
+const DOVE = { via: "dalla via", civico: "dal civico", interno: "dall'interno", comune: "dal comune" };
 
 export default function Case() {
   const { operatore, foglio } = useLoaderData<typeof loader>();
@@ -58,7 +59,11 @@ export default function Case() {
       eraAperto.current = false;
     }
   }, [foglio]);
-  const manca = risposta?.esito.esito === "manca" ? risposta.esito.campo : null;
+  const nonSiStampa = risposta?.esito.esito === "non-si-stampa" ? risposta.esito : null;
+  const manca = risposta?.esito.esito === "manca" ? risposta.esito.campo : (nonSiStampa?.campo ?? null);
+  const errore = nonSiStampa
+    ? `Togli «${nonSiStampa.cosa}» ${DOVE[nonSiStampa.campo]}: sulle ricevute non si può stampare. Se è un apostrofo o un trattino, riscrivilo con la tastiera.`
+    : risposta?.esito.esito === "manca" && COSA_MANCA[risposta.esito.campo];
   const gia = risposta?.esito.esito === "gia-in-connetto" ? risposta.esito : null;
   const valore = (nome: "via" | "civico" | "interno" | "comune" | "cap") => risposta?.scritto[nome] ?? "";
 
@@ -120,7 +125,16 @@ export default function Case() {
                 <label htmlFor="interno" className="text-base font-forte">
                   Interno <span className="font-testo text-testo-secondario">(se c&apos;è)</span>
                 </label>
-                <input id="interno" name="interno" defaultValue={valore("interno")} autoComplete="off" maxLength={20} className={campoDiTesto} />
+                <input
+                  id="interno"
+                  name="interno"
+                  defaultValue={valore("interno")}
+                  autoComplete="off"
+                  maxLength={20}
+                  aria-invalid={manca === "interno" || undefined}
+                  aria-describedby={manca === "interno" ? "nuova-casa-errore" : undefined}
+                  className={campoDiTesto}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -157,7 +171,7 @@ export default function Case() {
                 />
               </div>
             </div>
-            {manca && <Riquadro id="nuova-casa-errore" testo={COSA_MANCA[manca]} />}
+            {errore && <Riquadro id="nuova-casa-errore" testo={errore} />}
             {gia && (
               <div role="status" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 text-ambra">
                 <p className="text-base wrap-anywhere">{gia.indirizzo} è già in Connetto.</p>

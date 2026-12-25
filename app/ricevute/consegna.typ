@@ -77,8 +77,9 @@
       registrato-e-originale
       block(above: 3mm, box(fill: da-inserire-fondo, inset: (x: 2pt), outset: (y: 2pt), radius: 1pt, text(size: 8.5pt)[Bollo? · in attesa del parere fiscale]))
     }
+    // Insieme alle firme: da sola, in fondo, a volte finiva su un foglio in più.
+    registrata(4mm)
   })
-  registrata
 }
 
 #for (n, copia) in d.copie.enumerate() {

@@ -78,6 +78,13 @@ test.describe("Pezzo 2, storia 1. Sara inserisce in ufficio l'altra casa di Mart
     await expect(nuova.getByRole("link", { name: "Aprila" })).toBeVisible();
     await senzaErroriDiAccessibilita(sara);
     await schermata(sara, "s1-2-gia-in-connetto");
+    // Un apostrofo incollato da un documento, che le ricevute non sanno stampare: si ferma qui (sessione 6c).
+    await nuova.getByLabel("Via").fill("Via dell\u02BCIndipendenza");
+    await nuova.getByRole("button", { name: "Crea la scheda" }).click();
+    await expect(nuova.getByRole("alert")).toHaveText("Togli «\u02BC» dalla via: sulle ricevute non si può stampare. Se è un apostrofo o un trattino, riscrivilo con la tastiera.");
+    await expect(nuova.getByLabel("Via")).toHaveAttribute("aria-invalid", "true");
+    await senzaErroriDiAccessibilita(sara);
+    await schermata(sara, "s1-2-non-si-stampa");
     await nuova.getByLabel("Via").fill(PRATELLO);
     await nuova.getByLabel("Civico").fill("12");
     await nuova.getByLabel("Interno").fill("2");

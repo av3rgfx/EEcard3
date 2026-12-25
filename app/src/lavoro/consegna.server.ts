@@ -113,6 +113,8 @@ export type ConsegnaRegistrata = Indirizzo & {
   giorno: string;
   il: string;
   da: string;
+  // L'ha registrata chi guarda.
+  mia: boolean;
   // Il compenso di quell'incarico si trattiene dal canone, anche se di questi mesi era già stato preso tutto.
   trattenuto: boolean;
   fattura: string | null;
@@ -139,7 +141,7 @@ export async function paginaDellaConsegna(
         select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
           'chi', coalesce((select s.ragione_sociale from societa s where s.id = u.societa_id), (select p.nome || ' ' || p.cognome from persona p where p.id = u.persona_id)),
           'ritira', ${CHI_RITIRA}, 'delegaDel', u.delega_del,
-          'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome,
+          'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome, 'mia', d.id = ${operatore.accountDiLavoroId},
           'trattenuto', (select i.compenso_trattenuto from incarico i where i.id = u.incarico_id), 'fattura', u.fattura,
           'parti', (select json_agg(json_build_object('mese', k.mese, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo) order by k.mese)
             from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id),

@@ -5,6 +5,7 @@ import { LUNGHEZZA_DEL_MOTIVO, meseDi } from "./correzione.ts";
 import { euro, importoScritto, leggiData, leggiImporto } from "./importi.ts";
 import { quandoRegistrato, SOGLIA_DEI_CONTANTI } from "./incasso.ts";
 import { cheNonSiStampa } from "./ricevuta.ts";
+import { senzaInvisibili } from "./testo.ts";
 
 // La consegna in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; scelte A–C, J, K e L e proposte 6 e 9 del ticket
 // .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; ARCHITECTURE.md, «Esiti della sessione 6b»): il conto per
@@ -53,12 +54,10 @@ export type CampiDellaConsegna = {
 export const LUNGHEZZA_DELLA_FATTURA = 40;
 export const LUNGHEZZA_DI_CHI_RITIRA = 120;
 
-// Un segno che non si vede, copiato insieme al numero della fattura, può rovesciare la cifra accanto sulla ricevuta, che poi non
-// si cambia più (revisione di sicurezza della 6c): qui i caratteri senza forma si tolgono.
 export function campiDalModulo(modulo: Pick<FormData, "get" | "getAll">): CampiDellaConsegna {
   const campo = (nome: string, lungo = 100) => {
     const valore = modulo.get(nome);
-    return typeof valore === "string" ? valore.replace(/\p{Cc}/gu, " ").replace(/\p{Cf}/gu, "").slice(0, lungo) : "";
+    return typeof valore === "string" ? senzaInvisibili(valore).slice(0, lungo) : "";
   };
   const piu = (nome: string) => modulo.getAll(nome).filter((v) => typeof v === "string");
   return {
@@ -267,12 +266,20 @@ export function campoDi(i: Impedimento): string | null {
 }
 
 // Dopo: chi ha preso i soldi, e per chi. «Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.»
-export function chiHaRitirato(c: { chi: string; ritira: string; delegaDel: string | null; rappresentante: string | null }): string {
+export function chiHaRitirato(c: { chi: string; ritira: string; delegaDel: string | null; rappresentante: string | null }, adesso = false): string {
   const perLaSocieta = c.rappresentante ? `, per ${c.chi}` : "";
   const delega = c.delegaDel ? `, per delega di ${c.rappresentante ?? c.chi} ${delGiorno(c.delegaDel)}` : "";
   // «S.r.l.» ha già il suo punto.
-  return `Ritirata da ${c.ritira}${perLaSocieta}${delega}.`.replace(/\.\.$/, ".");
+  return `${adesso ? "Ritira" : "Ritirata da"} ${c.ritira}${perLaSocieta}${delega}.`.replace(/\.\.$/, ".");
 }
+
+// I passi con «Consegna … e fai firmare» sono per chi l'ha appena registrata. A chi la riapre più tardi, o da un altro computer,
+// direbbero di dare di nuovo dei soldi già dati (revisione della 6c).
+const APPENA_MS = 30 * 60_000;
+export const appenaRegistrata = (c: { mia: boolean; il: string }, adesso: Date) => c.mia && adesso.getTime() - new Date(c.il).getTime() < APPENA_MS;
+
+// Il compenso nel conto della pagina, come sul foglio.
+export const ilCompenso = (trattenuto: boolean, compenso: number) => (!trattenuto ? "nessuno" : compenso ? `− ${euro(compenso)}` : euro(0));
 
 export const paginaDellaConsegna = (casaId: string, modulo?: string) => `/lavoro/case/${encodeURIComponent(casaId)}/consegna${modulo ? `?modulo=${encodeURIComponent(modulo)}` : ""}`;
 // Dove la pagina chiede il foglio prima di registrare (lavoro-consegna-anteprima.ts).

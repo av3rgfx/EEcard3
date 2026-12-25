@@ -23,9 +23,14 @@ DECLARE
   la_fonte text;
   quale_serie text := CASE WHEN NEW.incasso_id IS NULL THEN 'consegna' ELSE 'canone' END;
 BEGIN
-  -- Di niente: la rifiuta il vincolo ricevuta_di_un_incasso_o_di_una_consegna.
+  -- Di niente: la rifiuta il vincolo ricevuta_di_un_incasso_o_di_una_consegna, come una di tutti e due.
   IF NEW.incasso_id IS NULL AND NEW.consegna_id IS NULL THEN
     RETURN NEW;
+  END IF;
+  -- Prima del numero: con «on conflict do nothing» la riga doppia non nasce, ma il suo numero sarebbe perso.
+  IF (NEW.incasso_id IS NULL OR NEW.consegna_id IS NULL) AND EXISTS (SELECT 1 FROM ricevuta r WHERE r.incasso_id = NEW.incasso_id OR r.consegna_id = NEW.consegna_id) THEN
+    RAISE EXCEPTION 'Una ricevuta sola'
+      USING ERRCODE = 'unique_violation', CONSTRAINT = CASE quale_serie WHEN 'canone' THEN 'ricevuta_una_per_incasso' ELSE 'ricevuta_una_per_consegna' END;
   END IF;
   IF quale_serie = 'canone' THEN
     SELECT i.agenzia_id, extract(year FROM i.giorno), i.fonte INTO NEW.agenzia_id, NEW.anno, la_fonte FROM incasso i WHERE i.id = NEW.incasso_id;
