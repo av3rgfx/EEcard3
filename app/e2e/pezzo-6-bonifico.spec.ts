@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 import { UNA_FOTO, unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import type { Operatore } from "../src/accesso/banco.server.ts";
@@ -240,6 +240,13 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await schermata(marta, "p6-s3-4-annulla");
     await annulla.click();
     await expect(ricevuto(marta)).toBeFocused();
+    // Su Safari un tocco non dà il fuoco al pulsante ma alla pagina intorno: su «Annulla» ci arriva lo stesso.
+    await ricevuto(marta).evaluate((pulsante) => {
+      document.querySelector("main")?.focus();
+      (pulsante as HTMLElement).click();
+    });
+    await expect(annulla).toBeFocused();
+    await annulla.click();
     // Passati gli 8 secondi non è partito niente.
     await marta.waitForTimeout(8_500);
     expect(inviati).toEqual([]);
@@ -268,10 +275,12 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await ricevuto(marta).dblclick();
     await expect(marta.getByRole("button", { name: "Annulla" })).toBeVisible();
     await ricevuto(altra).click();
-    // Mentre aspetta, dal computer va altrove nella pagina: la conferma non le porta via il fuoco.
-    const altrove = altra.locator("summary", { hasText: "Come preferisci ricevere i soldi" });
+    // Mentre aspetta va altrove nella pagina: né la conferma né il controllo le portano via il fuoco.
+    const [altrove, altroveDalTelefono] = [altra, marta].map((pagina) => pagina.locator("summary", { hasText: "Come preferisci ricevere i soldi" })) as [Locator, Locator];
     await altrove.focus();
+    await altroveDalTelefono.focus();
     await expect(marta.getByRole("status").filter({ hasText: "Controllo se il «Ricevuto» è arrivato…" })).toBeVisible({ timeout: 12_000 });
+    await expect(altroveDalTelefono).toBeFocused();
     await guarda(marta, "p6-s3-5-controllo");
     await expect(altra.getByText("Consegna confermata. Lo vede anche ƎE.")).toBeVisible({ timeout: 12_000 });
     await expect(altrove).toBeFocused();

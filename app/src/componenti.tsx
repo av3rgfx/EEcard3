@@ -208,12 +208,16 @@ export function PulsanteConPerche({
 
 // La conferma al suo posto (DESIGN.md, «Interazioni e stati (percorso 1)»): riquadro tenue verde con la spunta; il fuoco
 // va lì e lo screen reader la legge con calma.
-// «seLibero»: arriva da sola dopo un po', quindi il fuoco lo prende solo se nessuno intanto è andato altrove.
-export const fuocoLibero = (dentro?: Element | null) => document.activeElement === null || document.activeElement === document.body || dentro?.contains(document.activeElement) === true;
+// «seLibero»: arriva da sola dopo un po', quindi il fuoco lo prende solo se nessuno intanto è andato altrove. È libero anche
+// se sta su ciò che contiene la destinazione: su Safari un tocco dà il fuoco a <main>, non al pulsante.
+export const fuocoLibero = (dove: Element | null) => {
+  const adesso = document.activeElement;
+  return !adesso || !dove || adesso.contains(dove) || dove.contains(adesso);
+};
 export function Conferma({ testo, seLibero = false }: { testo: string; seLibero?: boolean }) {
   const riquadro = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (!seLibero || fuocoLibero()) riquadro.current?.focus();
+    if (!seLibero || fuocoLibero(riquadro.current)) riquadro.current?.focus();
   }, [testo, seLibero]);
   return (
     <p

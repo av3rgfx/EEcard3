@@ -320,6 +320,21 @@ describe("i casi vicini", () => {
     expect((await iSoldi(MARTA, casaN(19)))[0]?.conto).toBe("Senza il compenso di ƎE.");
   });
 
+  test("un bonifico per due mesi con il compenso già preso dagli acconti lo dice", async () => {
+    il("2027-02-01");
+    await creaCasa(prova.pool, 20, { dal: "2027-01-01", attivaDal: "2027-01-02", parziali: true });
+    for (const mese of ["2027-01-01", FEBBRAIO]) await notte(mese);
+    await incassaIn(prova.pool, 20, { giorno: "2027-02-03", parti: [["2027-01-01", 41_000], [FEBBRAIO, 41_000]] });
+    il("2027-02-04");
+    await consegna(casaN(20));
+    await incassaIn(prova.pool, 20, { giorno: "2027-02-05", parti: [["2027-01-01", 50_000], [FEBBRAIO, 50_000]] });
+    await preferisce(casaN(20), "bonifico");
+    il("2027-02-08");
+    const c = await consegna(casaN(20));
+    await aMano(`update parte_della_consegna set compenso = 0, calcolato = 0 where consegna_id = '${c.id}'`);
+    expect((await iSoldi(MARTA, casaN(20)))[0]?.conto).toBe("Il compenso di ƎE per questi mesi è già stato trattenuto.");
+  });
+
   test("un acconto in contanti e il resto con bonifico: ognuno con la sua riga, e solo il bonifico ha «Ricevuto»", async () => {
     il("2027-02-01");
     await creaCasa(prova.pool, 4, { dal: FEBBRAIO, attivaDal: FEBBRAIO, parziali: true });

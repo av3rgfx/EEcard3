@@ -294,3 +294,7 @@ export async function togliLaGlicini() {
     await db.query("delete from sms_del_giorno; delete from limite_richieste; delete from limite_di_accesso; update account_di_lavoro set aperti_di_recente = null");
   });
 }
+
+// Tutto ciò che è arrivato al browser, dati nascosti compresi, tranne i nomi dei file del programma: li sceglie la costruzione
+// dai nomi del codice («/assets/compenso-….js»), sono uguali per tutti e non dicono niente della casa.
+export const laPaginaIntera = async (pagina: Page) => (await pagina.content()).replaceAll(/\/assets\/[\w.-]+\.(?:js|css)/g, "");

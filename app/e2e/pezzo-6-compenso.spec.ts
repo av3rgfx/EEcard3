@@ -7,7 +7,7 @@ import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, REGOLA, saraEntra, schermata, scriviLaRegola, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, guarda, laPaginaIntera, nonEsceDiLato, REGOLA, saraEntra, schermata, scriviLaRegola, TELEFONO } from "./aiuto.ts";
 import { alleOre, conIlNome, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // La cifra del compenso (pezzo 6, sessione 6a). Due storie, in un database loro che alla fine sparisce: la regola aggiunta
@@ -162,7 +162,7 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     const davide = await entra(browser, "davide.russo@esempio.it");
     await expect(titolo(davide, `${ilMese(PRIMO)}: paghi entro ${conIlNome(piuGiorni(PRIMO, 4))}`)).toBeVisible();
     // Tutto ciò che è arrivato al browser, non solo ciò che si vede.
-    expect(await davide.content()).not.toMatch(/ompenso|ercentuale|760,00|40,00 €/);
+    expect(await laPaginaIntera(davide)).not.toMatch(/ompenso|ercentuale|760,00|40,00 €/);
     await davide.context().close();
   });
 
@@ -209,7 +209,7 @@ test.describe("Pezzo 6, la cifra del compenso", () => {
     await expect(titolo(luca, `${ilMese(PRIMO)} è pagato`)).toBeVisible();
     await expect(luca.getByRole("main")).toContainText(`Pagato in contanti, in agenzia, ${conIlNome(IL_TRE)} ${ilMese(PRIMO).toLowerCase()}. Ricevuta n. 1/${PRIMO.slice(0, 4)}.`);
     await expect(luca.getByRole("main")).toContainText(`Prossimo pagamento${ilMese(DOPO)}: 1.275,00 €, entro il 5`);
-    expect(await luca.content()).not.toMatch(/ompenso|63,75|1\.211,25/);
+    expect(await laPaginaIntera(luca)).not.toMatch(/ompenso|63,75|1\.211,25/);
     await guarda(luca, "p6-s1-2-luca");
     await luca.context().close();
   });

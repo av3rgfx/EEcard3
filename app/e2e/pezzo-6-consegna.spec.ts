@@ -10,7 +10,7 @@ import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { TYPST } from "../src/typst.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, database, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, database, guarda, laPaginaIntera, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 import { ELENA, preparaElena } from "./incassi.ts";
 import { CASA, CHIARA, LOCAZIONE, preparaIlPratello } from "./pratello.ts";
@@ -459,7 +459,11 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     const ricevuta = await legge(marta, "L'hai ritirato tu.");
     const pdf = await file(marta);
     await guarda(marta, "p6-s1-5-ricevuta");
+    // «ƎE consegna il canone a Marta Ferri» lo leggono da sempre, in «Chi fa cosa»; che sia consegnato no.
+    const DELLA_CONSEGNA = /consegnat|ritirat|ricevuta della consegna|compenso|1\.211,25/i;
     await marta.goto(`/casa/${ID_TIGLI}`);
+    // Marta le legge: la ricerca le trova, quando ci sono.
+    for (const parola of ["compenso", "1.211,25"]) expect(await laPaginaIntera(marta)).toContain(parola);
     await guarda(marta, "p6-s1-5-marta");
     await ancheA(marta, "p6-s1-5-marta");
     // «Ricevute»: la più recente è quella della consegna, quella del canone è fra le altre del mese.
@@ -473,16 +477,14 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     expect(await legge(paolo, "Ha ritirato Marta Ferri.")).toBe(ricevuta);
     await paolo.context().close();
 
-    // «ƎE consegna il canone a Marta Ferri» lo leggono da sempre, in «Chi fa cosa»; che sia consegnato no.
-    const DELLA_CONSEGNA = /consegnat|ritirat|ricevuta della consegna|compenso|1\.211,25/i;
     for (const email of ["luca.benassi@esempio.it", "anna.galli@esempio.it"]) {
       const chi = await entra(browser, acceso.prova, APP, email);
       const main = chi.getByRole("main");
       await expect(main).toContainText(`${ilMese(PRIMO)} è pagato`);
-      expect(await chi.content()).not.toMatch(DELLA_CONSEGNA);
+      expect(await laPaginaIntera(chi)).not.toMatch(DELLA_CONSEGNA);
       await chi.goto("/ricevute");
       await expect(chi.getByRole("heading", { level: 2, name: /^Ricevuta n\./ })).toBeVisible();
-      expect(await chi.content()).not.toMatch(DELLA_CONSEGNA);
+      expect(await laPaginaIntera(chi)).not.toMatch(DELLA_CONSEGNA);
       // Con l'indirizzo scritto a mano: come una ricevuta che non esiste.
       expect((await chi.goto(ricevuta))?.status()).toBe(404);
       expect((await chi.request.get(pdf)).status()).toBe(404);

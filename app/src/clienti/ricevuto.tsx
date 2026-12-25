@@ -27,7 +27,7 @@ const RIPROVA = "Riprova tra poco; se non va ancora, chiama ƎE.";
 const NON_PARTITO: Partial<Record<string, string>> = {
   "non-registrato": `Il «Ricevuto» non è partito. Il collegamento si è interrotto: la consegna resta da confermare. ${RIPROVA}`,
   "senza-ricevuta": `Il «Ricevuto» non è partito: la consegna resta da confermare. ${RIPROVA}`,
-  "nome-da-riscrivere": "Il «Ricevuto» non è partito: il tuo nome ha una lettera che sulla ricevuta non si può stampare. Chiama ƎE: la correggono, poi premi di nuovo.",
+  "nome-da-riscrivere": "Il «Ricevuto» non è partito: il tuo nome ha una lettera che sulla ricevuta non si può stampare. Per correggerla chiama ƎE, poi premi di nuovo.",
 };
 
 // «Ricevuto» parte 8 secondi dopo il tocco, se la pagina è ancora aperta. Prima che la pagina abbia JavaScript il tocco non
@@ -104,7 +104,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
           <span aria-hidden="true" className="si-accorcia h-1 bg-rame motion-reduce:invisible" />
         </div>
       ) : momento === "controllo" ? (
-        <Controllo cosa="il «Ricevuto» è arrivato" />
+        <Controllo cosa="il «Ricevuto» è arrivato" seLibero />
       ) : parametri.get("ricevuto") === consegna ? (
         <LaDomanda modulo={invio.Form} consegna={consegna} occupato={occupato} premuto={premuto} />
       ) : (
@@ -177,9 +177,9 @@ export function ComePreferisci({ casa, preferenza, perLa }: { casa: string; pref
   const salvata = risposto && preferenza === inviata;
   // Il controllo aveva preso il posto del pulsante, con il fuoco.
   const salva = useRef<HTMLButtonElement>(null);
-  const nonSalvata = controllo === "non-registrato" && !salvata;
+  const nonSalvata = risposto && controllo === "non-registrato" && !salvata;
   useEffect(() => {
-    if (nonSalvata && fuocoLibero()) salva.current?.focus();
+    if (nonSalvata && fuocoLibero(salva.current)) salva.current?.focus();
   }, [nonSalvata]);
   return (
     <div className="flex flex-col gap-3 border-t border-linea pt-4">

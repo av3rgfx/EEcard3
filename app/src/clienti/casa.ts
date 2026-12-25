@@ -305,7 +305,9 @@ function ilBonificoIntero(parti: ReturnType<typeof bonificiInteri>[number], casa
     parti.length === 1 || !c.trattenuto
       ? contoDellaConsegna(c, c.prese)
       : somma("compenso") === 0
-        ? SENZA_COMPENSO
+        ? parti.every((p) => p.prese && !p.motivo)
+          ? "Il compenso di ƎE per questi mesi è già stato trattenuto."
+          : SENZA_COMPENSO
         : `${euro(somma("incassato"))} meno il compenso di ƎE, ${euro(somma("compenso"))}. Mese per mese è nella ricevuta.`;
   return [{ frase: `Inviato con bonifico ${ilGiornoDelMese(c.giorno)}: ${euro(c.importo)}${soloQuesto ? "" : `, per ${inElenco(mesi)}`}.`, conto, ...delBonifico(c), ...laSuaRicevuta(c) }];
 }

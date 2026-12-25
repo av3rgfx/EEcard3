@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 import { isRouteErrorResponse, useNavigation, useRevalidator, type ShouldRevalidateFunctionArgs } from "react-router";
-import { Rotella } from "../componenti.tsx";
+import { fuocoLibero, Rotella } from "../componenti.tsx";
 
 // Il denaro si registra una volta sola: la parte della pagina (pezzo 5, sessione 5b; DESIGN.md, «Esito incerto»; la parte
 // del server è in una-volta-sola.server.ts). Quando non si sa se un invio è arrivato, la pagina non fa premere di nuovo:
@@ -114,11 +114,12 @@ export function useUnInvioSolo([controllo, daCapo]: ReturnType<typeof useControl
 }
 
 // Al posto del pulsante, mentre si controlla: «Controllo se l'incasso è registrato…».
-export function Controllo({ cosa }: { cosa: string }) {
+// «seLibero»: come in Conferma, per ciò che parte da solo dopo un po'.
+export function Controllo({ cosa, seLibero = false }: { cosa: string; seLibero?: boolean }) {
   const riquadro = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    riquadro.current?.focus();
-  }, []);
+    if (!seLibero || fuocoLibero(riquadro.current)) riquadro.current?.focus();
+  }, [seLibero]);
   return (
     <div ref={riquadro} tabIndex={-1} role="status" className="flex items-start gap-3 rounded-interno bg-tenue px-4 py-3 outline-offset-2">
       <Rotella className="mt-0.5 text-rame" />
