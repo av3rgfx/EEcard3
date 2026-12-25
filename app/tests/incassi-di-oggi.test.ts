@@ -82,12 +82,12 @@ test("chi lavora in un'altra agenzia non li vede", async () => {
   expect((await laCoda(prova.db, PAOLA, "2027-02-03")).incassiDiOggi).toEqual({ quanti: 0, totale: "0,00 €", elenco: [], altri: 0 });
 });
 
-test("oltre 20 l'elenco si ferma, il numero e il totale no", async () => {
+test("oltre 10 l'elenco si ferma, il numero e il totale no", async () => {
   for (let n = 10; n < 30; n += 1) await creaCasa(prova.pool, n);
   await prova.db.transaction((tx) => canoniDelMese.fai(tx, "2027-02-03"));
   for (let n = 10; n < 30; n += 1) await paga(n, [["2027-02-01", 91_000]], "910,00", "2027-02-03T11:00:00Z");
   const { quanti, totale, elenco, altri } = (await laCoda(prova.db, sara, "2027-02-03")).incassiDiOggi;
-  expect([quanti, totale, elenco.length, altri]).toEqual([22, "19.610,00 €", 20, 2]);
+  expect([quanti, totale, elenco.length, altri]).toEqual([22, "19.610,00 €", 10, 12]);
 }, 60_000);
 
 test("gli ultimi pagamenti della persona, dal più recente, ciascuno con i suoi mesi e la sua ricevuta: al massimo 5", async () => {

@@ -128,16 +128,16 @@ describe("i numeri in cima alla coda", () => {
     expect((await laCoda(prova.db, paola)).registratoOggi).toBe(1);
   });
 
-  // Al massimo 20 righe, come il registrato di oggi: con 50 la pagina della coda si disegnava sui dati grandi in più del
-  // doppio del suo tempo di riferimento (sessione 2c).
-  test("il numero conta tutte le case da attivare, anche oltre le 20 dell'elenco", async () => {
+  // Al massimo 10 righe per gruppo (sessione 6d): il tempo della coda è quasi tutto nel disegnare le righe, e con 20 una
+  // macchina lenta arrivava al limite (ARCHITECTURE.md, «Esiti della sessione 6c»).
+  test("il numero conta tutte le case da attivare, anche oltre le 10 dell'elenco", async () => {
     await prova.pool.query(
       `insert into casa (agenzia_id, via, civico, comune)
        select '${ID_ALTRA_AGENZIA}', 'Via Lunga', n::text, 'Modena' from generate_series(1, 25) n`,
     );
     const diPaola = await laCoda(prova.db, paola);
     expect(diPaola.vociInCoda).toBe(26);
-    expect(diPaola.attivazioni.elenco).toHaveLength(20);
+    expect(diPaola.attivazioni.elenco).toHaveLength(10);
     expect((await laCoda(prova.db, sara)).vociInCoda).toBe(1);
   });
 });
@@ -159,15 +159,15 @@ describe("il registrato di oggi, con la coda vuota", () => {
     expect((await laCoda(prova.db, paola)).registrati.map((r) => r.dove)).toEqual(["Via Lontana 3, Modena"]);
   });
 
-  test("al massimo 20 righe, con quante altre ci sono", async () => {
+  test("al massimo 10 righe, con quante altre ci sono", async () => {
     await prova.pool.query(
       `insert into fatto (voce, tipo, fonte, da_lavoro_id, persona_id, motivo)
        select 'accesso', 'riaperto', 'banco', '${ID_SARA}', '${MARTA}', 'chiesto' from generate_series(1, 20)`,
     );
     const coda = await laCoda(prova.db, sara);
     expect(coda.registratoOggi).toBe(26);
-    expect(coda.registrati).toHaveLength(20);
-    expect(coda.altriRegistrati).toBe(6);
+    expect(coda.registrati).toHaveLength(10);
+    expect(coda.altriRegistrati).toBe(16);
   });
 });
 

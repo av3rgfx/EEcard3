@@ -627,13 +627,13 @@ describe("dove Sara la trova", () => {
     expect((await coda()).elenco.map((c) => c.casaId)).toEqual([casaN(2), casaN(3)]);
   });
 
-  test("al massimo 20 righe, ma il numero le conta tutte", async () => {
-    for (let n = 2; n <= 23; n += 1) await creaCasa(n);
+  test("al massimo 10 righe, ma il numero le conta tutte", async () => {
+    for (let n = 2; n <= 13; n += 1) await creaCasa(n);
     await notte(FEBBRAIO);
-    for (let n = 2; n <= 23; n += 1) await incassa(n);
+    for (let n = 2; n <= 13; n += 1) await incassa(n);
     const letta = await coda();
-    expect(letta.quante).toBe(23);
-    expect(letta.elenco).toHaveLength(20);
+    expect(letta.quante).toBe(13);
+    expect(letta.elenco).toHaveLength(10);
   });
 
   test("nel registrato di oggi: quanto e a chi, e si apre la consegna", async () => {
