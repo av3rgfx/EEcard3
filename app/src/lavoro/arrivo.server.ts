@@ -103,7 +103,6 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
       async registra(tx) {
         const [ora] = (await tx.execute<Situazione>(situazione(da, di, oggi))).rows;
         if (!ora) return { esito: "non-trovata" };
-        if (ora.dellaSocieta && !ora.rappresentanteId) return { esito: "senza-rappresentante" };
         // Un mese che non è suo, o che non c'è, non si distingue da una casa che non è sua.
         if (campi.mesi.some((scritto) => !ora.mesi.some((m) => m.mese === scritto.split("/")[0]))) return { esito: "non-trovata" };
         const { mesi, spariti, cambiati } = mesiScelti({ mesi: ora.mesi.filter((m) => manca(m) > 0) }, campi.mesi);
@@ -112,6 +111,7 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
           return pagati.length > 0 ? { esito: "gia-pagato", mesi: pagati } : { esito: "cambiato", mesi: [] };
         }
         if (cambiati.length > 0) return { esito: "cambiato", mesi: await giaScritti(tx, cambiati) };
+        if (ora.dellaSocieta && !ora.rappresentanteId) return { esito: "senza-rappresentante" };
         // Che sia arrivato di meno non lo decide l'incarico: è un fatto, e si scrive. Contanti non ce ne sono.
         const importo = campi.importo === undefined ? mesi.reduce((somma, m) => somma + manca(m), 0) : importoScritto(campi.importo);
         const impedimento = cosaImpedisce({ mesi, importo, parziali: true, contantiOggi: null });

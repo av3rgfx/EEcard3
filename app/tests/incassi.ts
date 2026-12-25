@@ -146,8 +146,8 @@ export async function cambiaDovePaga(pool: pg.Pool, n: number, dove: "agenzia" |
   const diretto = dove === "bonifico-proprietario";
   await pool.query(
     `with ora as (select * from incarico where casa_id = $1 order by versione desc limit 1), nuova as (
-       insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, indicata_societa_id, numero_visibile, salvato_da_lavoro_id)
-       select casa_id, agenzia_id, versione + 1, $3, true, $4, $2, case when indicata_societa_id is null then coalesce($6, indicata_persona_id) end, indicata_societa_id, $5, salvato_da_lavoro_id from ora
+       insert into incarico (casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, dove_paga, indicata_persona_id, indicata_societa_id, numero_visibile, salvato_da_lavoro_id, creato_il)
+       select casa_id, agenzia_id, versione + 1, $3, true, $4, $2, case when indicata_societa_id is null then coalesce($6, indicata_persona_id) end, indicata_societa_id, $5, salvato_da_lavoro_id, $7::date + interval '10 hours' from ora
        returning id, casa_id, agenzia_id, salvato_da_lavoro_id)
      insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, per_societa_id, rappresentante_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
      select v.id, v.agenzia_id, p.persona_id, p.societa_id, r.id, coalesce(p.persona_id, r.persona_id), $7, 'banco', v.salvato_da_lavoro_id

@@ -76,10 +76,12 @@ ALTER TABLE "parte_dell_incasso" ADD CONSTRAINT "parte_di_un_incasso_o_di_un_arr
 ALTER TABLE "parte_dell_incasso" ADD CONSTRAINT "parte_dell_arrivo_con_la_cifra_vista" CHECK ("parte_dell_incasso"."arrivo_id" is null or "parte_dell_incasso"."mancava" is not null);--> statement-breakpoint
 -- Da qui in giù scritto a mano (pezzo 7, sessione 7a; ARCHITECTURE.md, «Esiti della sessione 7a»).
 -- In un mese i soldi di una casa possono essere arrivati a questa persona o società: era indicata, con «bonifico sul conto di
--- chi possiede», in una versione firmata dell'incarico valida in quel mese o dopo, e possiede ancora la casa. Chi ha comprato
--- non conferma un mese finito prima che la casa fosse sua. La leggono il trigger e l'app: una regola sola.
--- Una versione dopo la prima nasce già firmata da tutti, in una transazione sola (0027), e vale dall'ultima di quelle firme: la
--- firma aggiunta dopo da chi diventa proprietario non la fa ricominciare, e non ridà il canone a chi era indicato prima.
+-- chi possiede», in una versione firmata dell'incarico valida in quel mese o dopo, e possiede ancora la casa. La leggono il
+-- trigger e l'app: una regola sola.
+-- Una versione vale dal giorno in cui è scritta qui, già firmata da tutti (0027): fino al giorno prima Connetto diceva di pagare
+-- sul conto di prima, qualunque data abbiano le firme. Una firma aggiunta dopo non la fa ricominciare.
+-- Chi ha comprato non conferma un mese finito prima che la casa fosse sua. Di chi c'era già quando la casa è diventata attiva non
+-- si sa da quando la possiede («dal» è il giorno in cui è stato aggiunto qui): i mesi di prima li scrive ƎE, e valgono per lui.
 CREATE FUNCTION puo_ricevere_il_canone(la_casa uuid, il_mese date, la_persona uuid, la_societa uuid, giorno date) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (
     SELECT 1 FROM incarico i JOIN proprieta p ON p.casa_id = i.casa_id AND (p.persona_id = i.indicata_persona_id OR p.societa_id = i.indicata_societa_id)
@@ -87,9 +89,9 @@ CREATE FUNCTION puo_ricevere_il_canone(la_casa uuid, il_mese date, la_persona uu
       AND EXISTS (SELECT 1 FROM firma_dell_incarico f WHERE f.incarico_id = i.id)
       AND NOT EXISTS (
         SELECT 1 FROM incarico x WHERE x.casa_id = i.casa_id AND x.versione > i.versione
-          AND (SELECT max(f.giorno) FROM firma_dell_incarico f WHERE f.incarico_id = x.id
-            AND f.creata_il = (SELECT min(n.creata_il) FROM firma_dell_incarico n WHERE n.incarico_id = x.id)) <= il_mese)
-      AND p.dal < il_mese + interval '1 month' AND p.dal <= giorno AND (p.al IS NULL OR p.al >= giorno))
+          AND (x.creato_il AT TIME ZONE 'Europe/Rome')::date <= il_mese)
+      AND (p.dal < il_mese + interval '1 month' OR p.dal <= (SELECT c.attiva_dal FROM casa c WHERE c.id = la_casa))
+      AND p.dal <= giorno AND (p.al IS NULL OR p.al >= giorno))
 $$;
 --> statement-breakpoint
 -- Un arrivo: la casa è attiva il giorno in cui lo si scrive; per una società lo dice chi la rappresenta quel giorno, e la
@@ -129,16 +131,10 @@ CREATE TRIGGER arrivo_conservata BEFORE UPDATE OR DELETE ON arrivo
 -- Come nella 0024, e in più la parte può essere di un arrivo: lo stesso blocco del mese e lo stesso divieto di superare il
 -- dovuto, per i due modi di pagare insieme. Di un arrivo si controllano anche a chi è andato e la cifra vista: quanto mancava un
 -- momento prima, con il mese già bloccato. Se intanto il canone è stato corretto, o è arrivato altro, non passa.
--- Il blocco serve solo a chi dopo rilegge i conti di adesso. Con «repeatable read» o «serializable» chi ha aspettato conterebbe
--- quelli di quando ha cominciato, e pagherebbe due volte: si rifiuta. L'app usa sempre l'isolamento normale.
 CREATE OR REPLACE FUNCTION parte_dell_incasso_valida() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   conto record;
 BEGIN
-  IF current_setting('transaction_isolation') <> 'read committed' THEN
-    RAISE EXCEPTION 'I soldi si scrivono leggendo i conti di adesso, non quelli di quando è cominciata la transazione'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'parte_con_i_conti_di_adesso';
-  END IF;
   PERFORM 1 FROM canone_del_mese k
     WHERE k.id = NEW.canone_del_mese_id AND k.locazione_id = coalesce(
       (SELECT i.locazione_id FROM incasso i WHERE i.id = NEW.incasso_id), (SELECT a.locazione_id FROM arrivo a WHERE a.id = NEW.arrivo_id))
@@ -166,6 +162,25 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+--> statement-breakpoint
+-- Il blocco del mese serve solo a chi dopo rilegge i conti di adesso. Con «repeatable read» o «serializable» chi ha aspettato
+-- conterebbe quelli di quando ha cominciato: pagherebbe due volte, o correggerebbe un canone già pagato. Si rifiuta. L'app usa
+-- sempre l'isolamento normale.
+CREATE FUNCTION conti_di_adesso() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'I soldi si scrivono leggendo i conti di adesso, non quelli di quando è cominciata la transazione'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'conti_di_adesso';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER conti_di_adesso BEFORE INSERT ON parte_dell_incasso
+  FOR EACH STATEMENT EXECUTE FUNCTION conti_di_adesso();
+--> statement-breakpoint
+CREATE TRIGGER conti_di_adesso BEFORE INSERT ON mese_corretto
+  FOR EACH STATEMENT EXECUTE FUNCTION conti_di_adesso();
 --> statement-breakpoint
 -- Alla conferma le parti di un arrivo fanno il suo totale, al centesimo. Vale anche per una parte aggiunta dopo.
 CREATE FUNCTION arrivo_completo() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -470,7 +470,8 @@ function aggiungiGliIncarichi(
     const dove = c.uno(["agenzia", "agenzia", "bonifico-ee", "bonifico-proprietario"] as const);
     const alProprietario = dove === "bonifico-proprietario";
     // Dove fra chi possiede c'è una società, il conto è il suo (sessione 7a): i soldi li conferma chi la rappresenta.
-    const laSocieta = alProprietario ? delleSocieta.get(k.id)?.find((p) => p.dal <= quel)?.societaId : undefined;
+    const societaDiQuelGiorno = (delleSocieta.get(k.id) ?? []).filter((p) => p.dal <= quel);
+    const laSocieta = alProprietario ? societaDiQuelGiorno[0]?.societaId : undefined;
     const incaricoId = c.id();
     const { daLavoroId } = t.dalBanco();
     const termineGiorni = alProprietario ? null : c.intero(5, 15);
@@ -509,6 +510,14 @@ function aggiungiGliIncarichi(
         daLavoroId,
       });
       dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, personaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
+    }
+    // Anche per le società, se quel giorno qualcuno le rappresentava (sessione 7a). Il numero è quello del loro possesso, perché i
+    // dati di prima restino quelli del seme.
+    for (const { id, societaId } of societaDiQuelGiorno) {
+      const chi = dati.rappresentanti.find((r) => r.societaId === societaId && r.dal <= quel && (r.al === null || r.al >= quel));
+      if (!chi) continue;
+      dati.firme.push({ id, incaricoId, agenziaId, perSocietaId: societaId, firmataDaPersonaId: chi.personaId, rappresentanteId: chi.id, giorno: quel, fonte: "banco", daLavoroId });
+      dati.fatti.push({ id, voce: "incarico-di-gestione", tipo: "incarico-firmato", casaId: k.id, societaId, firmaId: id, fonte: "banco", daLavoroId, il: alle10(giorno(quel)) });
     }
   });
 }
@@ -742,9 +751,9 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       select 'canone', 'incasso-registrato', case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, locazione_id, incasso_id, giorno + interval '10 hours' from incassati`);
     await tx.execute(sql.raw(FILE_FINTI));
     // Sessione 7a: dove si paga sul conto di chi possiede, i soldi sono arrivati lì, senza ricevuta né consegna. Restano da pagare
-    // gli stessi mesi recenti, e quelli che il database non accetterebbe: di prima che la persona o la società indicata avesse la
-    // casa, o in cui nessuno rappresentava la società. Uno su dieci è arrivato in due volte, uno su dieci solo a metà; due su tre li ha confermati chi li ha
-    // avuti, gli altri li ha scritti ƎE che l'ha sentito.
+    // gli stessi mesi recenti, e quelli in cui la persona o la società indicata non aveva ancora la casa o non l'aveva più, o
+    // nessuno rappresentava la società. Uno su dieci è arrivato in due volte, uno su dieci solo a metà; due su tre li ha
+    // confermati chi li ha avuti, gli altri li ha scritti ƎE che l'ha sentito.
     await tx.execute(sql`
       with arrivati as (
         select gen_random_uuid() as id, k.id as canone_del_mese_id, k.locazione_id, l.agenzia_id, i.indicata_persona_id as persona_id, i.indicata_societa_id as societa_id,

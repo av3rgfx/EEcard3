@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { caricaViaDeiTigli, ID_AGENZIA, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, CARTELLA_MIGRAZIONI, type Database } from "../src/db.server";
+import { aggiungiIlMese } from "../src/lavoro/mese-da-prima.server";
 import { registraLArrivo, type ChiLoDice, type EsitoArrivo } from "../src/lavoro/arrivo.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { ilRiepilogo } from "../src/lavoro/consegna";
@@ -313,10 +314,26 @@ describe("mai due volte", () => {
         const id = randomUUID();
         await vecchio.query("insert into arrivo (id, locazione_id, agenzia_id, persona_id, importo, fonte, registrato_il) values ($1, $2, $3, $4, $5, 'piattaforma', $6)", [id, locazioneN(1), ID_AGENZIA, MARTA, DOVUTO, ADESSO]);
         const secondo = vecchio.query("insert into parte_dell_incasso (arrivo_id, canone_del_mese_id, importo, mancava) select $1, id, $2, $2 from canone_del_mese where mese = $3", [id, DOVUTO, FEBBRAIO]).then(chiudi);
-        expect(await secondo.then(() => "accettata", vincolo)).toBe("parte_con_i_conti_di_adesso");
+        expect(await secondo.then(() => "accettata", vincolo)).toBe("conti_di_adesso");
       });
       expect(await conti()).toMatchObject({ "2027-02": "127500/127500" });
     }
+    // Nemmeno il canone si corregge così: di un mese intanto pagato si richiederebbe la differenza.
+    await prova.pool.query("truncate arrivo, incasso cascade");
+    await conUnAltro(async (vecchio, chiudi) => {
+      await vecchio.query(`set transaction isolation level ${isolamento}`);
+      await vecchio.query("select count(*) from parte_dell_incasso");
+      await incassaIn(prova.pool, 1, { parti: [[FEBBRAIO, DOVUTO]] });
+      const corretto = vecchio
+        .query(
+          `with v as (insert into versione_del_canone (locazione_id, versione, canone, oneri, giorno_di_scadenza, motivo, giorno, da_lavoro_id) values ($1, 2, 200000, 7500, 5, 'copiato male', $2, $3) returning id)
+           insert into mese_corretto (canone_del_mese_id, versione_id) select k.id, v.id from v, canone_del_mese k where k.mese = $4`,
+          [locazioneN(1), OGGI, ID_SARA, FEBBRAIO],
+        )
+        .then(chiudi);
+      expect(await corretto.then(() => "accettata", vincolo)).toBe("conti_di_adesso");
+    });
+    expect(await conti()).toMatchObject({ "2027-02": "127500/127500" });
   });
 
   test("lo stesso numero di modulo scritto due volte nel database è rifiutato", async () => {
@@ -418,22 +435,53 @@ describe("chi può confermarlo", () => {
     expect(await conti()).toEqual({ "2027-02": "127500/127500", "2027-03": "127500/127500" });
   });
 
-  test("una firma aggiunta dopo alla versione nuova non ridà il canone a chi era indicato prima", async () => {
+  // Una versione nuova dell'incarico, scritta qui il giorno «scritta» con le sue firme: da lì il conto è di Paolo.
+  const contoAPaolo = async (scritta: string, firme: [diMarta: string, diPaolo: string] = [scritta, scritta]) => {
     await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2020-01-01')", [casaN(1), PAOLO, ID_AGENZIA]);
-    await cambiaDovePaga(prova.pool, 1, "bonifico-proprietario", "2027-02-10", PAOLO);
+    await cambiaDovePaga(prova.pool, 1, "bonifico-proprietario", scritta, PAOLO);
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      update firma_dell_incarico set giorno = case per_persona_id when '${MARTA}' then '${firme[0]}'::date else '${firme[1]}' end where incarico_id in (select id from incarico where versione = 2); commit`);
+  };
+
+  test("una firma aggiunta dopo alla versione nuova non ridà il canone a chi era indicato prima", async () => {
+    await contoAPaolo("2027-02-10");
     await notte(MARZO);
-    // A marzo entra un terzo proprietario, che firma la stessa versione. Scritto da marzo, o come se ci fosse da febbraio.
-    for (const dal of ["2027-03-08", "2027-02-05"]) {
-      await righe("delete from proprieta where persona_id = $1", [GIORGIO]);
-      await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [casaN(1), GIORGIO, ID_AGENZIA, dal]);
-      if (dal === "2027-03-08")
-        await righe(`insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
-          select id, agenzia_id, $2, $2, '2027-03-10', 'banco', $3 from incarico where casa_id = $1 order by versione desc limit 1`, [casaN(1), GIORGIO, ID_SARA]);
-      const dopo = new Date("2027-03-12T09:00:00Z");
+    const dopo = new Date("2027-03-12T09:00:00Z");
+    const nonMarta = async () => {
       expect(await conferma({ mesi: [[MARZO, DOVUTO]], adesso: dopo })).toEqual(NO);
       expect(await nelDatabase(1, { parti: [[MARZO, DOVUTO]], il: dopo.toISOString() })).toBe("arrivo_a_chi_riceve_il_canone");
-    }
-    expect(await conferma({ da: { personaId: PAOLO }, aChi: PAOLO, mesi: [[MARZO, DOVUTO]], adesso: new Date("2027-03-12T09:00:00Z") })).toEqual({ esito: "registrato" });
+    };
+    await nonMarta();
+    // A marzo entra un terzo proprietario, che firma la stessa versione.
+    await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-03-08')", [casaN(1), GIORGIO, ID_AGENZIA]);
+    await righe(`insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+      select id, agenzia_id, $2, $2, '2027-03-10', 'banco', $3 from incarico where casa_id = $1 order by versione desc limit 1`, [casaN(1), GIORGIO, ID_SARA]);
+    await nonMarta();
+    expect(await conferma({ da: { personaId: PAOLO }, aChi: PAOLO, mesi: [[MARZO, DOVUTO]], adesso: dopo })).toEqual({ esito: "registrato" });
+  });
+
+  test("un foglio firmato a febbraio e scritto qui a marzo non toglie marzo a chi l'ha avuto, e gli toglie aprile", async () => {
+    await contoAPaolo("2027-03-05", ["2027-02-24", "2027-02-26"]);
+    await notte(MARZO);
+    await notte(APRILE);
+    const dopo = new Date("2027-04-12T09:00:00Z");
+    expect(await conferma({ mesi: [[APRILE, DOVUTO]], adesso: dopo })).toEqual(NO);
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], adesso: dopo })).toEqual({ esito: "registrato" });
+  });
+
+  // I giorni si contano a Roma: alle 23:30 UTC del 1° marzo lì è già il 2, e il 1° il conto era ancora quello di Marta.
+  test("la versione nuova scritta nella notte fra il 1° e il 2 del mese lascia quel mese a chi era indicato prima", async () => {
+    await contoAPaolo("2027-03-02");
+    await prova.pool.query("begin; set local session_replication_role = replica; update incarico set creato_il = '2027-03-01T23:30:00Z' where versione = 2; commit");
+    await notte(MARZO);
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], adesso: new Date("2027-03-12T09:00:00Z") })).toEqual({ esito: "registrato" });
+  });
+
+  test("con l'incarico non firmato nessuno può dirlo", async () => {
+    await creaCasa(2, { firmata: false });
+    await notte(FEBBRAIO);
+    expect(await conferma({ casa: 2 })).toEqual(NO);
+    expect(await nelDatabase(2)).toBe("arrivo_a_chi_riceve_il_canone");
   });
 
   test("chi ha venduto non conferma più; chi ha comprato conferma dal suo primo mese, mai uno di prima", async () => {
@@ -476,6 +524,12 @@ describe("chi può confermarlo", () => {
     expect(await conferma({ casa: 2, aChi: GLICINI, da: daSara() })).toEqual({ esito: "senza-rappresentante" });
     expect(await conferma({ casa: 2, aChi: GLICINI })).toEqual(NO);
     expect(await quanti()).toEqual(NESSUNO);
+    // Se il mese è già pagato legge quello, e un mese che non c'è resta «non trovata»: sistemare la società non servirebbe.
+    expect(await conferma({ casa: 2, aChi: GLICINI, da: daSara(), mesi: [["2026-01-01", DOVUTO]] })).toEqual(NO);
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      with i as (insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il) values (gen_random_uuid(), '${locazioneN(2)}', '${ID_AGENZIA}', '${personaN(2)}', '${OGGI}', ${String(DOVUTO)}, 'contanti', 'banco', '${ID_SARA}', '${ADESSO.toISOString()}') returning id)
+      insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select i.id, k.id, ${String(DOVUTO)} from i, canone_del_mese k where k.mese = '${FEBBRAIO}' and k.locazione_id = '${locazioneN(2)}'; commit`);
+    expect(await conferma({ casa: 2, aChi: GLICINI, da: daSara() })).toMatchObject({ esito: "gia-pagato" });
   });
 
   test("la vendita o il cambio di chi rappresenta, a metà: la conferma aspetta, poi rilegge se può ancora", async () => {
@@ -498,6 +552,16 @@ describe("chi può confermarlo", () => {
       await chiudi();
       expect(await perLaGlicini).toEqual(NO);
     });
+    // Anche scrivendo nel database, senza il blocco dell'app.
+    await prova.pool.query("begin; set local session_replication_role = replica; update rappresentante set al = null; commit");
+    await conUnAltro(async (cambio, chiudi) => {
+      await cambio.query("select 1 from societa where id = $1 for no key update", [GLICINI]);
+      await cambio.query("update rappresentante set al = '2027-02-02' where id = $1", [GLICINI]);
+      const scritto = nelDatabase(2, { societa: { id: GLICINI, rappresentante: GLICINI } });
+      expect(await Promise.race([scritto, attesa(300)])).toBe("ferma");
+      await chiudi();
+      expect(await scritto).toBe("arrivo_del_rappresentante_di_quel_giorno");
+    });
     expect(await quanti()).toEqual(NESSUNO);
   });
 
@@ -506,6 +570,24 @@ describe("chi può confermarlo", () => {
     expect(await conferma()).toEqual(NO);
     expect(await conferma({ da: daSara() })).toEqual({ esito: "registrato" });
     expect(await conferma()).toEqual(NO);
+  });
+
+  // In Connetto chi possiede c'è dal giorno in cui si aggiunge, poco prima che la casa sia attiva: non è il giorno in cui ha comprato.
+  test("un mese aggiunto di prima che la casa fosse in Connetto lo scrive ƎE per chi la possedeva già, non per chi ha comprato dopo", async () => {
+    const DICEMBRE = "2026-12-01";
+    await creaCasa(2, { dal: "2026-10-01" });
+    await righe("update proprieta set dal = '2027-01-24' where casa_id = $1", [casaN(2)]);
+    await notte(FEBBRAIO);
+    expect(await aggiungiIlMese(prova.db, sara, casaN(2), { mese: DICEMBRE, canone: "1200", oneri: "75" }, ADESSO)).toEqual({ esito: "aggiunto" });
+    expect(await conferma({ casa: 2, mesi: [[DICEMBRE, DOVUTO]] })).toEqual(NO);
+    expect(await conferma({ casa: 2, mesi: [[DICEMBRE, DOVUTO]], importo: "500", da: daSara() })).toEqual({ esito: "registrato" });
+    // A febbraio la compra Giorgio.
+    await righe("update proprieta set al = '2027-02-20' where casa_id = $1", [casaN(2)]);
+    await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-02-21')", [casaN(2), GIORGIO, ID_AGENZIA]);
+    await cambiaDovePaga(prova.pool, 2, "bonifico-proprietario", "2027-02-21", GIORGIO);
+    const dopo = new Date("2027-03-02T09:00:00Z");
+    expect(await conferma({ casa: 2, aChi: GIORGIO, mesi: [[DICEMBRE, 77500]], da: daSara(), adesso: dopo })).toEqual(NO);
+    expect(await nelDatabase(2, { aChi: GIORGIO, parti: [[DICEMBRE, 77500]], il: dopo.toISOString() })).toBe("arrivo_a_chi_riceve_il_canone");
   });
 
   test("una casa non ancora attiva quel giorno non ha arrivi", async () => {
