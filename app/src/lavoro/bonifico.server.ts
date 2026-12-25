@@ -85,11 +85,12 @@ const aRoma = (quando: string) => sql.raw(`(${quando} at time zone 'Europe/Rome'
 const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi: string) => sql`
   with paga as (${chiPaga(operatore, di, oggi)}),
     -- Chi paga, chi divide l'affitto e le società che rappresentano oggi: sull'estratto conto i loro bonifici si confondono.
-    -- Di chi è uscito («fino») contano quelli arrivati entro i giorni della domanda.
+    -- Di chi è uscito («fino») contano quelli arrivati entro i giorni della domanda. «offset 0»: le società si cercano persona per persona,
+    -- con l'indice; senza, il database legge tutti i rappresentanti.
     persone as (select ${di.personaId}::uuid as id, null::date as fino union all ${personeDellAffitto(sql`(select locazione_id from paga)`, oggi)}),
     insieme as (
       select id as persona_id, null::uuid as societa_id, fino from persone
-      union all select null, r.societa_id, p.fino from persone p join rappresentante r on r.persona_id = p.id and ${rappresentaOggi(oggi)}),
+      union all select null, r.societa_id, p.fino from persone p cross join lateral (select r.societa_id from rappresentante r where r.persona_id = p.id and ${rappresentaOggi(oggi)} offset 0) r),
     ${mesiCheMancano(oggi, { fino: sql`select greatest(${meseDopo(oggi)}::date, comincia) from paga`, soloDi: sql`(select locazione_id from paga)` })},
     aperti as (
       select k.id, k.mese, t.scadenza, t.dovuto, t.pagato, k.aggiunto_il
