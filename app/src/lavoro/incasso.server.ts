@@ -1,10 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
-import { fila } from "../fila.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { apriIMesi, mesiCheMancano } from "../notte/canoni.server.ts";
-import { TypstNonRiuscito } from "../typst.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
@@ -25,9 +23,9 @@ import {
 } from "./incasso.ts";
 import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
-import { anteprimaDelFoglio, intestazione, preparaIFile } from "./ricevuta.server.ts";
+import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDelCanone, type SenzaRicevuta } from "./ricevuta.server.ts";
 import type { MeseInRicevuta } from "./ricevuta.ts";
-import { mentreSiRegistra, unaVoltaSola } from "./una-volta-sola.server.ts";
+import { unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra l'incasso» (pezzo 5, sessione 5b; PRODUCT.md §10.3 e §12, 22/12/2026; ARCHITECTURE.md, «Esiti della sessione
 // 5b»; scelte dell'agente A–G del ticket .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). Un incasso, le
@@ -235,7 +233,7 @@ export type EsitoIncasso =
   | { esito: "impedito"; impedimento: Impedimento }
   | { esito: "non-si-incassa" }
   // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
-  | { esito: "senza-ricevuta"; errore: TypstNonRiuscito }
+  | SenzaRicevuta
   | { esito: "non-trovata" };
 
 // I mesi del modulo fra quelli che mancano davvero, e quelli che non ci sono più. «cambiato»: quanto manca non è quello che
@@ -266,8 +264,6 @@ const giornoScritto = ({ carta }: CampiDellIncasso, oggi: string) => (carta && l
 const delFoglio = (foglio: FoglioDiCarta | null | undefined): NumeroDellaRicevuta | null =>
   foglio ? { numero: null, anno: Number(foglio.giorno.slice(0, 4)), carta: foglio.carta, blocchetto: foglio.blocchetto } : null;
 
-const nomeDi = (operatore: Operatore) => `${operatore.nome} ${operatore.cognome}`;
-
 // Il foglio come verrebbe con questi mesi e questo importo, in un'immagine (DESIGN.md, «Incasso al banco»). Niente si
 // scrive. Null se così non si può registrare: la pagina dice già perché.
 export async function anteprimaDellIncasso(
@@ -286,14 +282,11 @@ export async function anteprimaDellIncasso(
   const { mesi, cambiato } = mesiScelti(ora, campi.mesi);
   const importo = importoScritto(campi.importo);
   if (cambiato || importo === null || cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno) })) return null;
-  const testa = await intestazione(db, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
-  return anteprimaDelFoglio({ ...testa, numero: delFoglio(letto?.foglio), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) });
+  const { parte, ...testa } = await intestazione(db, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
+  return anteprimaDelFoglio(
+    ricevutaDelCanone({ ...testa, chiPaga: parte, numero: delFoglio(letto?.foglio), registrataIl: null, giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) }),
+  );
 }
-
-// Quanti incassi insieme tengono un collegamento al database, dei dieci che l'app ha (src/db.server.ts). Il numero della
-// ricevuta li mette comunque in fila, e chi ha il numero aspetta i suoi due file: senza questo limite, con Typst fermo il
-// banco pieno li occuperebbe tutti, e si fermerebbero anche le pagine dei clienti.
-const inFila = fila(4);
 
 export async function registraLIncasso(
   db: Database,
@@ -303,13 +296,7 @@ export async function registraLIncasso(
   adesso = new Date(),
 ): Promise<EsitoIncasso> {
   if (!valido(di)) return { esito: "non-trovata" };
-  try {
-    return await mentreSiRegistra(di.modulo, () => inFila(() => registraUnaVolta(db, operatore, di, campi, adesso)));
-  } catch (errore) {
-    // La transazione è già tornata indietro: niente incasso, e il numero è ancora libero.
-    if (errore instanceof TypstNonRiuscito) return { esito: "senza-ricevuta", errore };
-    throw errore;
-  }
+  return conLaSuaRicevuta(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
 }
 
 function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: CampiDellIncasso, adesso: Date) {
@@ -376,15 +363,15 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
           join canone_del_mese k on k.locazione_id = ${ora.locazioneId} and k.mese = p.mese`);
       // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
       // vuole il numero, cioè i due file.
-      const testa = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
+      const { parte, ...testa } = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
       const [numerata] = (
         await tx.execute<{ id: string } & NumeroDellaRicevuta>(sql`
           insert into ricevuta (incasso_id, carta, blocchetto) values (${di.modulo}, ${foglio?.carta ?? null}, ${foglio?.blocchetto ?? null})
           returning id, numero, anno, carta, blocchetto`)
       ).rows;
       if (!numerata) throw new Error("La ricevuta non ha preso il numero");
-      const dati = { ...testa, numero: numerata, registrataIl: adesso.toISOString(), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
-      const file = await preparaIFile(dati, adesso);
+      const dati = { ...testa, chiPaga: parte, numero: numerata, registrataIl: adesso.toISOString(), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
+      const file = await preparaIFile(ricevutaDelCanone(dati), adesso);
       await tx.execute(sql`
         with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
           values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})

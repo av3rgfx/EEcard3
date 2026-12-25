@@ -158,6 +158,10 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     // Se la ricevuta non si prepara l'incasso non c'è, e il numero nemmeno: si riprova con lo stesso modulo.
     const modulo = page.url();
     writeFileSync(GUASTO, "");
+    // Prima di registrare non si può dire che il resto funziona: qui la ricevuta non si fa (sessione 6c).
+    await page.reload();
+    await expect(page.getByRole("figure")).toHaveText(/Il foglio in piccolo non si è caricato\.$/);
+    await importo.fill("1275");
     await registra(page).click();
     const avviso = page.getByRole("alert");
     await expect(avviso).toHaveText(

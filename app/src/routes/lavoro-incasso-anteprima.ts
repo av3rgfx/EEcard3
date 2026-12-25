@@ -8,7 +8,7 @@ import type { Route } from "./+types/lavoro-incasso-anteprima";
 // Il foglio della ricevuta come verrebbe, in un'immagine accanto al modulo (pezzo 5, sessione 5c; DESIGN.md, «Incasso al
 // banco»). La casa, i mesi e l'importo stanno nell'indirizzo e si ricontrollano: se così non si registra, non c'è.
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { chi, accesso } = await lavoro(request);
+  const { chi, accesso } = await lavoro(request, { daSola: true });
   const q = new URL(request.url).searchParams;
   try {
     const immagine = await anteprimaDellIncasso(

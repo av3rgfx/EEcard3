@@ -739,7 +739,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.execute(sql.raw(FILE_FINTI));
     // Sessione 6b: ogni incasso è stato consegnato il giorno dopo alla persona o alla società indicata nell'incarico, con un
     // compenso del 5% dove si trattiene; uno su quaranta è corretto a mano, uno su trenta l'ha ritirato un'altra persona con
-    // la delega. Restano da consegnare quelli degli ultimi giorni: la coda di un'agenzia che consegna ogni settimana.
+    // la delega. Ogni consegna ha la sua ricevuta, in una serie sua (sessione 6c). Restano da consegnare quelli degli ultimi
+    // giorni: la coda di un'agenzia che consegna ogni settimana.
     const DELLE_CONSEGNE = ["consegna", "parte_della_consegna"];
     for (const tabella of DELLE_CONSEGNE) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`
@@ -761,11 +762,18 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       ), parti as (
         insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso, motivo)
         select consegna_id, canone_del_mese_id, importo, calcolato, compenso, case when compenso <> calcolato then 'sconto di quel mese' end from contate
+      ), numerate as (
+        insert into ricevuta (consegna_id, agenzia_id, anno, numero)
+        select consegna_id, agenzia_id, extract(year from giorno), row_number() over (partition by agenzia_id, extract(year from giorno) order by giorno, consegna_id)
+        from contate returning agenzia_id, anno, numero
+      ), serie as (
+        insert into serie_delle_ricevute (agenzia_id, di, anno, ultimo) select agenzia_id, 'consegna', anno, max(numero) from numerate group by agenzia_id, anno
       ), fatti as (
         insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, consegna_id, il)
         select 'consegna', 'consegna-registrata', 'banco', da_lavoro_id, casa_id, consegna_id, giorno + interval '10 hours' from contate
       )
       update incasso y set consegna_id = c.consegna_id from contate c where c.incasso_id = y.id`);
+    await tx.execute(sql.raw(FILE_FINTI));
     for (const tabella of [...DEGLI_INCASSI, ...DELLE_CONSEGNE]) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
     await misureDelPilota.fai(tx, OGGI);
     await tx.execute(sql`

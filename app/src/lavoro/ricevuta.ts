@@ -20,6 +20,14 @@ export const FILE_DELLA_RICEVUTA = ["foglio", "pdf"] as const;
 export type FileDellaRicevuta = (typeof FILE_DELLA_RICEVUTA)[number];
 export const fileDi = (numero: NumeroDellaRicevuta | null): readonly FileDellaRicevuta[] => (numero?.carta ? ["pdf"] : FILE_DELLA_RICEVUTA);
 
+// Tutto ciò che Manrope sa scrivere (ricevute/caratteri): con un altro carattere, un'emoji o una lettera cinese, Typst non fa il
+// PDF, e riprovare non serve. Anche i segni senza forma che capitano copiando un testo non lo fermano. Una prova li stampa tutti.
+const NON_SI_STAMPA =
+  /[^\s\x20-\x7e\xa0-\u0113\u0116-\u012b\u012e-\u0131\u0134-\u0137\u0139-\u013e\u0141-\u0148\u014a-\u014d\u0150-\u017e\u0192\u01a0\u01a1\u01af\u01b0\u0218-\u021b\u0259\u02c6\u02c7\u02d8-\u02dd\u0374\u0375\u037e\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u045f\u0490\u0491\u04ae\u04af\u04ba\u04bb\u04e8\u04e9\u1e80-\u1e85\u1e9e\u1ea0-\u1ef9\u200b-\u200f\u2011\u2013\u2014\u2018-\u201a\u201c-\u2022\u2026\u202a-\u202e\u2030\u2039\u203a\u2044\u2060-\u206f\u2070\u2074-\u2079\u2080-\u2089\u20a3\u20a9-\u20ac\u20ae\u20b1\u20b4\u20b9\u20ba\u20bd\u20bf\u2116\u2122\u2190-\u2193\u21b5\u2202\u2205\u220f\u2211\u2212\u2215\u221a\u221e\u222b\u2248\u2260\u2264\u2265\u25ca\ufb01\ufb02]+/u;
+export const cheNonSiStampa = (testo: string): string | null => NON_SI_STAMPA.exec(testo.normalize("NFC"))?.[0] ?? null;
+// Un nome già salvato: si corregge dov'è scritto, non qui. L'indirizzo si ferma quando nasce la casa (creaCasa).
+export const daRiscrivere = (cosa: string) => `«${cosa}» sulla ricevuta non si può stampare. Riscrivi in lettere latine il nome che lo contiene, poi registra di nuovo.`;
+
 export type ParteInRicevuta = { chi: string; forma: Forma; societa: boolean };
 // Un mese: quanto è dovuto (canone e oneri), quanto era già arrivato prima e quanto si paga con questa ricevuta.
 export type MeseInRicevuta = { mese: string; canone: number; oneri: number; giaPagato: number; pagato: number };
@@ -43,13 +51,18 @@ const RUOLI = {
   proprietario: { femminile: "proprietaria", maschile: "proprietario", nessuna: "proprietà" },
   inquilino: { femminile: "inquilina", maschile: "inquilino", nessuna: "in affitto" },
 } as const;
-const conIlRuolo = (p: ParteInRicevuta, ruolo: keyof typeof RUOLI) =>
+export const conIlRuolo = (p: ParteInRicevuta, ruolo: keyof typeof RUOLI) =>
   `${p.chi}, ${RUOLI[ruolo][p.societa ? "femminile" : (p.forma ?? "nessuna")]}`;
 
 // «di carta n. 12 del blocchetto», anche quando non si sa quale.
 const conIlBlocchetto = (n: NumeroDellaRicevuta) => `${numeroDellaRicevuta(n)}${n.blocchetto ? "" : " del blocchetto"}`;
 
 const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "numeric", minute: "2-digit" });
+// Il piede e l'indirizzo, uguali sulla ricevuta della consegna (ricevuta-della-consegna.ts). Senza l'ora, nell'anteprima, niente.
+export const registrataDa = (d: { da: string; giorno: string; registrataIl: string | null }) =>
+  d.registrataIl && `Registrata da ${d.da} ${ilGiorno(d.giorno)} alle ${ora.format(new Date(d.registrataIl))}.`;
+export const casaInParole = (c: DatiDellaRicevuta["casa"]) => `${c.via} ${c.civico}${c.interno ? `, int. ${c.interno}` : ""}, ${c.cap ? `${c.cap} ` : ""}${c.comune}`;
+export const MEZZO = "Contanti, in agenzia";
 const somma = (mesi: readonly MeseInRicevuta[], quanto: (m: MeseInRicevuta) => number) => mesi.reduce((s, m) => s + quanto(m), 0);
 const dovuto = (m: MeseInRicevuta) => m.canone + m.oneri;
 const residuo = (m: MeseInRicevuta) => dovuto(m) - m.giaPagato - m.pagato;
@@ -100,19 +113,19 @@ export function inParole(d: DatiDellaRicevuta, uso: FileDellaRicevuta) {
     chiPaga: conIlRuolo(d.chiPaga, "inquilino"),
     ricevutoPer: `Ricevuto da ƎE ${diUnaSocieta ? "in nome e " : ""}per conto di`,
     perContoDi: d.proprietari.map((p) => conIlRuolo(p, "proprietario")),
-    casa: `${d.casa.via} ${d.casa.civico}${d.casa.interno ? `, int. ${d.casa.interno}` : ""}, ${d.casa.cap ? `${d.casa.cap} ` : ""}${d.casa.comune}`,
+    casa: casaInParole(d.casa),
     colonne: colonne.map(([nome]) => nome),
     mesi: d.mesi.map((m) => ({ mese: nomeDeiMesi([m.mese]), cifre: colonne.map(([, quanto]) => euro(quanto(m))) })),
     sopraIlTotale: sopraIlTotale.map(([etichetta, cifra]) => ({ etichetta, cifra: euro(cifra) })),
     pagato: euro(pagato),
     inLettere: inLettere(pagato),
-    mezzo: "Contanti, in agenzia",
+    mezzo: MEZZO,
     nonEFattura: diUnaSocieta,
     bollo,
     firma: d.da,
     registrato,
     originale: diCarta ? null : originale,
-    registrata: d.registrataIl && `Registrata da ${d.da} ${ilGiorno(registrataNelGiorno)} alle ${ora.format(new Date(d.registrataIl))}.`,
+    registrata: registrataDa({ ...d, giorno: registrataNelGiorno }),
   };
 }
 export type ParoleDellaRicevuta = ReturnType<typeof inParole>;

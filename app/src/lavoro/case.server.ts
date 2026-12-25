@@ -11,7 +11,9 @@ import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
 import type { Firmatario, Preferenza, StatoDellIncarico } from "./incarico.ts";
 import { firmatariInJson, incaricoInJson, statoDellIncarico, type RigaDellIncarico } from "./incarico.server.ts";
 import type { PersonaDellaCasa, SocietaDellaCasa } from "./parti.ts";
-import { nomePulito, parteDellAgenzia, rappresentanzeInJson, rapportiInJson, senzaControlli } from "./persone.server.ts";
+import { cheNonSiStampa } from "./ricevuta.ts";
+import { senzaInvisibili } from "./testo.ts";
+import { nomePulito, parteDellAgenzia, rappresentanzeInJson, rapportiInJson } from "./persone.server.ts";
 
 // La casa nuova e le sue persone (DESIGN.md, «Spazio dell'operatore», «Attivazione», «come nasce una casa», decisione
 // dell'utente del 19/12/2026; scelte dell'agente D, F, G, L nel ticket
@@ -21,7 +23,7 @@ import { nomePulito, parteDellAgenzia, rappresentanzeInJson, rapportiInJson, sen
 // migrazione 0011). Una cosa che non c'è e una che non è tua danno la stessa risposta: «non-trovata».
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const riga = (testo: string, quanto: number) => senzaControlli(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, quanto);
+export const riga = (testo: string, quanto: number) => senzaInvisibili(testo).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, quanto);
 
 // --- Nuova casa: il primo passo chiede solo l'indirizzo. La stessa casa, scritta in un altro modo, è «già in Connetto»:
 // lo decide il database con la chiave dell'indirizzo (indice casa_indirizzo_unico), anche con due richieste insieme.
@@ -30,7 +32,9 @@ export type IndirizzoScritto = { via: string; civico: string; interno: string; c
 export type EsitoNuovaCasa =
   | { esito: "creata"; id: string }
   | { esito: "gia-in-connetto"; id: string; indirizzo: string }
-  | { esito: "manca"; campo: "via" | "civico" | "comune" | "cap" };
+  | { esito: "manca"; campo: "via" | "civico" | "comune" | "cap" }
+  // L'indirizzo va su ogni ricevuta, e dopo non si cambia ancora da nessuna pagina (sessione 6c).
+  | { esito: "non-si-stampa"; campo: "via" | "civico" | "interno" | "comune"; cosa: string };
 
 export async function creaCasa(db: Database, operatore: Operatore, scritto: IndirizzoScritto): Promise<EsitoNuovaCasa> {
   const via = riga(scritto.via, 100);
@@ -43,6 +47,10 @@ export async function creaCasa(db: Database, operatore: Operatore, scritto: Indi
   if (!comune) return { esito: "manca", campo: "comune" };
   const cap = riga(scritto.cap ?? "", 10) || null;
   if (cap && !/^[0-9]{5}$/.test(cap)) return { esito: "manca", campo: "cap" };
+  for (const [campo, testo] of [["via", via], ["civico", civico], ["interno", interno ?? ""], ["comune", comune]] as const) {
+    const cosa = cheNonSiStampa(testo);
+    if (cosa) return { esito: "non-si-stampa", campo, cosa };
+  }
   // La casa e il suo fatto nel quaderno in un'istruzione sola: la stessa casa scritta due volte non scrive niente.
   const [creata] = (
     await db.execute<{ id: string }>(sql`

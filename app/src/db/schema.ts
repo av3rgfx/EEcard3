@@ -841,7 +841,9 @@ export const parteDellIncasso = pgTable(
 );
 
 // L'ultimo numero dato, per agenzia e per anno: la riga resta bloccata fino alla fine della transazione dell'incasso, così
-// se qualcosa fallisce torna indietro anche il numero. Una sequenza del database ne salterebbe uno a ogni errore.
+// se qualcosa fallisce torna indietro anche il numero. Una sequenza del database ne salterebbe uno a ogni errore. Le ricevute
+// della consegna hanno una serie loro (sessione 6c; DESIGN.md, «Numeri»): incassi e consegne non si aspettano a vicenda.
+export const SERIE_DELLE_RICEVUTE = ["canone", "consegna"] as const;
 export const serieDelleRicevute = pgTable(
   "serie_delle_ricevute",
   {
@@ -849,29 +851,31 @@ export const serieDelleRicevute = pgTable(
     agenziaId: uuid("agenzia_id")
       .notNull()
       .references(() => agenzia.id),
+    di: text("di", { enum: SERIE_DELLE_RICEVUTE }).notNull().default("canone"),
     anno: integer("anno").notNull(),
     ultimo: integer("ultimo").notNull(),
   },
   (t) => [
-    uniqueIndex("serie_delle_ricevute_una_per_anno").on(t.agenziaId, t.anno),
+    uniqueIndex("serie_delle_ricevute_una_per_anno").on(t.agenziaId, t.di, t.anno),
+    check("serie_delle_ricevute_di", sql`${t.di} in ('canone', 'consegna')`),
     check("serie_delle_ricevute_ultimo", sql`${t.ultimo} >= 1`),
   ],
 );
 
-// La ricevuta numerata di un incasso, «n. 1/2027». Agenzia, anno e numero li scrive il database (trigger ricevuta_numerata),
+// La ricevuta numerata di un incasso o di una consegna (sessione 6c), «n. 1/2027», ognuna nella sua serie. Agenzia, anno e numero li scrive il database (trigger ricevuta_numerata),
 // chiunque la inserisca. Il foglio e il PDF stanno in fileDellaRicevuta, nella stessa transazione. Non cambia e non si
 // cancella.
 // Una ricevuta di carta (sessione 5e) ha il numero del foglio, «di carta n. 12», e non prende quello di Connetto. Lo stesso
 // foglio non si segna due volte: numero e, se c'è, blocchetto, nell'anno scritto sul foglio. Come ƎE numera il blocchetto non
 // si sa ancora: così passano un numero che riparte ogni anno e uno che riparte a ogni blocchetto (ARCHITECTURE.md, «Esiti
-// della sessione 5e»).
+// della sessione 5e»). Una consegna non ha ricevute di carta. Quelle registrate prima della 6c restano senza ricevuta: le
+// regole del database valgono per ciò che si scrive da allora (ARCHITECTURE.md, «Esiti della sessione 6c»).
 export const ricevuta = pgTable(
   "ricevuta",
   {
     id: id(),
-    incassoId: uuid("incasso_id")
-      .notNull()
-      .references(() => incasso.id),
+    incassoId: uuid("incasso_id").references(() => incasso.id),
+    consegnaId: uuid("consegna_id").references((): AnyPgColumn => consegna.id),
     agenziaId: uuid("agenzia_id")
       .notNull()
       .references(() => agenzia.id),
@@ -883,10 +887,15 @@ export const ricevuta = pgTable(
   },
   (t) => [
     uniqueIndex("ricevuta_una_per_incasso").on(t.incassoId),
-    uniqueIndex("ricevuta_numero_unico").on(t.agenziaId, t.anno, t.numero),
+    uniqueIndex("ricevuta_una_per_consegna").on(t.consegnaId),
+    index("ricevuta_agenzia_id_indice").on(t.agenziaId),
+    // Lo stesso numero può esserci una volta per serie.
+    uniqueIndex("ricevuta_numero_unico").on(t.agenziaId, t.anno, t.numero).where(sql`${t.incassoId} is not null`),
+    uniqueIndex("ricevuta_della_consegna_numero_unico").on(t.agenziaId, t.anno, t.numero).where(sql`${t.consegnaId} is not null`),
     // Senza blocchetto due fogli con lo stesso numero sono lo stesso: la migrazione 0026 aggiunge «nulls not distinct», che
     // drizzle-kit non sa scrivere.
     uniqueIndex("ricevuta_di_carta_unica").on(t.agenziaId, t.anno, t.carta, t.blocchetto).where(sql`${t.carta} is not null`),
+    check("ricevuta_di_un_incasso_o_di_una_consegna", sql`(${t.incassoId} is null) <> (${t.consegnaId} is null)`),
     check("ricevuta_numero", sql`${t.numero} >= 1`),
     check("ricevuta_carta", sql`${t.carta} >= 1`),
     check("ricevuta_blocchetto", sql`${t.blocchetto} is null or (${t.blocchetto} ~ '^[0-9A-Z]{1,10}$' and ${t.carta} is not null)`),
@@ -895,8 +904,8 @@ export const ricevuta = pgTable(
 );
 
 // I due file di una ricevuta (pezzo 5, sessione 5c; ARCHITECTURE.md, «Esiti della sessione 5c»): il foglio da stampare e il
-// PDF da scaricare, fatti una volta sola nella transazione dell'incasso, che senza non si conferma (trigger
-// incasso_completo, migrazione 0025). Una ricevuta di carta ha solo il PDF, la copia: il foglio firmato c'è già. Non
+// PDF da scaricare, fatti una volta sola nella transazione dell'incasso o della consegna, che senza non si conferma (trigger
+// incasso_completo, migrazione 0025, e consegna_completa, migrazione 0029). Una ricevuta di carta ha solo il PDF, la copia: il foglio firmato c'è già. Non
 // cambiano e non si cancellano, qualunque cosa cambi dopo; l'impronta SHA-256 la calcola il database da ciò che ha salvato.
 export const fileDellaRicevuta = pgTable(
   "file_della_ricevuta",
@@ -924,7 +933,8 @@ export const fileDellaRicevuta = pgTable(
 // l'incasso, il suo id è il numero del modulo. «importo» è il netto. Resta scritto con quale versione dell'incarico è stata
 // fatta: il conto si salva qui e nelle sue parti, e non si rifà più. Se ritira un'altra persona, il suo nome e la data della
 // delega scritta; per una società c'è sempre chi la rappresentava quel giorno. Non cambia e non si cancella. Il database
-// controlla tutto alla scrittura (consegna_valida) e alla conferma (consegna_completa, migrazione 0028).
+// controlla tutto alla scrittura (consegna_valida, migrazione 0028) e alla conferma (consegna_completa), che dalla sessione 6c
+// vuole anche la sua ricevuta con i due file (migrazione 0029).
 export const MEZZI_DELLA_CONSEGNA = ["contanti"] as const;
 export const consegna = pgTable(
   "consegna",

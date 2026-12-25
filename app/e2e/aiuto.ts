@@ -223,7 +223,7 @@ export async function togliGliIncassi(db: pg.Client, locazione: string) {
   await db.query(`delete from ricevuta where incasso_id in (${suoi})`, [locazione]);
   await db.query(`delete from parte_dell_incasso where incasso_id in (${suoi})`, [locazione]);
   await db.query("delete from incasso where locazione_id = $1", [locazione]);
-  await db.query("delete from serie_delle_ricevute s where not exists (select 1 from ricevuta r where r.agenzia_id = s.agenzia_id and r.anno = s.anno)");
+  await db.query("delete from serie_delle_ricevute s where s.di = 'canone' and not exists (select 1 from ricevuta r where r.incasso_id is not null and r.agenzia_id = s.agenzia_id and r.anno = s.anno)");
   await db.query("alter table fatto enable trigger quaderno_fisso");
   for (const tabella of DEGLI_INCASSI) await db.query(`alter table ${tabella} enable trigger ${tabella}_conservata`);
   await db.query("commit");

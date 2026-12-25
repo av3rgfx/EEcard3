@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { FILE_FINTI } from "../prova/file-finti";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
 import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, type Database } from "../src/db.server";
@@ -170,8 +171,11 @@ describe("la consegna in contanti (storie 1 e 2)", () => {
       giorno: OGGI,
       il: expect.stringMatching(/^2027-02-05T/) as string,
       da: "Sara Bianchi",
+      mia: true,
+      trattenuto: true,
       fattura: "12/2027",
       parti: [{ mese: FEBBRAIO, incassato: 94000, calcolato: 4700, compenso: 4700, motivo: null }],
+      ricevuta: { id: expect.any(String) as string, numero: 1, anno: 2027 },
     });
     // E un modulo nuovo non trova più niente, e ricorda l'ultima.
     expect(await daConsegnare()).toMatchObject({ incassi: [], mesi: [], ultima: { modulo, giorno: OGGI, importo: 89300, ritira: "Marta Ferri" } });
@@ -345,6 +349,9 @@ describe("scritto nel database", () => {
           [id, locazioneN(casa), incassato, calcolato, compenso, motivo],
         );
       for (const incasso of incassi) await c.query("update incasso set consegna_id = $1 where id = $2", [id, incasso]);
+      // Dalla 6c una consegna nasce con la sua ricevuta e i due file: il numero lo dà il database.
+      await c.query("insert into ricevuta (id, consegna_id) values ($1, $1)", [id]);
+      await c.query(FILE_FINTI);
       // Con la transazione ancora aperta: che cosa succede agli altri nel frattempo.
       await a.prima?.();
       await c.query("commit");

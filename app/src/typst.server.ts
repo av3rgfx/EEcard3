@@ -20,6 +20,8 @@ type Perche = "TYPST_AVVIO" | "TYPST_USCITA" | "TYPST_TEMPO";
 // Il messaggio non porta né i dati né ciò che ha scritto Typst: nei registri va solo il codice (src/registro.server.ts).
 export class TypstNonRiuscito extends Error {
   readonly code: Perche;
+  // Il carattere che l'ha fermato, se è per quello: lo cerca chi conosce i dati (ricevuta.server.ts), e nei registri non va.
+  nonSiStampa: string | null = null;
   constructor(perche: Perche) {
     super("Typst non ha fatto il file");
     this.name = "TypstNonRiuscito";

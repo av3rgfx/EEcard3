@@ -6,7 +6,7 @@ import { giudica, misura, TETTI } from "../prova/velocita";
 import { creaAccesso } from "../src/accesso/auth.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
 import { creaDatabase } from "../src/db.server";
-import { preparaIFile } from "../src/lavoro/ricevuta.server";
+import { preparaIFile, ricevutaDelCanone } from "../src/lavoro/ricevuta.server";
 import { messaggiFinti } from "../src/messaggi.server";
 
 // ARCHITECTURE.md, «Velocità con molti utenti»: ogni pagina principale, sui dati grandi, a ogni modifica proposta.
@@ -126,7 +126,7 @@ const laSuaRicevuta = async (cliente: string) =>
 
 // Una ricevuta dell'agenzia dell'operatore con i suoi due PDF veri (sessione 5c): nei dati grandi sono finti, e non pesano.
 async function unaRicevuta(quale?: string) {
-  const [foglio, pdf] = (await preparaIFile(RICEVUTA_DI_LUCA, new Date())).map((f) => f.contenuto);
+  const [foglio, pdf] = (await preparaIFile(ricevutaDelCanone(RICEVUTA_DI_LUCA), new Date())).map((f) => f.contenuto);
   const collegamento = await pool.connect();
   try {
     await collegamento.query("begin");
@@ -142,6 +142,30 @@ async function unaRicevuta(quale?: string) {
   } finally {
     collegamento.release();
   }
+}
+
+// I campi dell'anteprima della consegna (sessione 6c): quelli che la pagina scrive nel suo modulo, più la fattura.
+async function campiDellaConsegna(casa: string, cookie: string) {
+  const campi = new URLSearchParams({ fattura: "12/2026" });
+  const pagina = await rispondi(new Request(`${QUI}/lavoro/case/${casa}/consegna?modulo=${crypto.randomUUID()}`, { headers: { cookie } }));
+  for (const [campo] of (await pagina.text()).matchAll(/<input[^>]* name="(?:incassi|visto)"[^>]*>/g))
+    campi.append(/ name="([^"]+)"/.exec(campo)?.[1] ?? "", / value="([^"]*)"/.exec(campo)?.[1] ?? "");
+  return campi;
+}
+// La prima casa su cui la consegna si può registrare davvero: nei dati grandi a più di metà di quelle con un incasso da
+// consegnare manca qualcosa nell'incarico, e lì il foglio non c'è. Quale venga prima cambia a ogni giro, perché gli id sono a caso.
+async function unaDaConsegnare(cookie: string) {
+  const { rows } = await pool.query<{ casa: string }>(
+    `select l.casa_id as casa from incasso y join locazione l on l.id = y.locazione_id
+     where y.consegna_id is null and y.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+     group by l.casa_id order by count(*) desc, l.casa_id limit 60`,
+  );
+  for (const { casa } of rows) {
+    const campi = await campiDellaConsegna(casa, cookie);
+    const anteprima = new Request(`${QUI}/lavoro/case/${casa}/consegna/anteprima`, { method: "POST", headers: { cookie, origin: QUI }, body: campi });
+    if ((await rispondi(anteprima)).status === 200) return { casa, campi };
+  }
+  return undefined;
 }
 
 describe("velocità delle pagine sui dati grandi", () => {
@@ -191,9 +215,12 @@ describe("velocità delle pagine sui dati grandi", () => {
             )
           ).rows[0]?.id
         : undefined;
+    const daConsegnare = tetto.delModulo ? await unaDaConsegnare(cookie) : undefined;
     // «:casa» nel percorso: una casa con cui il cliente del controllo ha oggi un rapporto (proprietà o affitto in corso).
     const casa = inquilino
       ? inquilino.casa
+      : daConsegnare
+      ? daConsegnare.casa
       : percorso.includes("/consegna")
       ? (
           // «Registra la consegna» (sessione 6b) sulla casa dell'agenzia dell'operatore con più incassi da consegnare.
@@ -270,7 +297,9 @@ describe("velocità delle pagine sui dati grandi", () => {
             headers: { cookie, origin: QUI, "content-type": "application/x-www-form-urlencoded" },
             body: campi,
           })
-        : new Request(`${QUI}${indirizzo}`, { headers: { cookie } });
+        : daConsegnare
+          ? new Request(`${QUI}${indirizzo}`, { method: "POST", headers: { cookie, origin: QUI }, body: daConsegnare.campi })
+          : new Request(`${QUI}${indirizzo}`, { headers: { cookie } });
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(richiesta());
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);

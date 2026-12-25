@@ -191,8 +191,10 @@ export async function entraConLaPasskey(accesso: Accesso, richiesta: Request, ri
 // qui, con una sola istruzione che guarda e aggiorna insieme) o 12 ore dopo l'entrata (decisa quando nasce).
 // Con uso: false controlla senza far ripartire l'ora (le richieste che la pagina fa da sola). Un account fermo non è
 // dentro, come per i clienti (src/accesso/sessione.server.ts). Con conta: false non conta le voci in coda: le conta già la
-// pagina «Coda», e due volte nella stessa richiesta costano (sessione 6b).
-export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso = true, conta = true } = {}): Promise<Lavoro> {
+// pagina «Coda», e due volte nella stessa richiesta costano (sessione 6b). Con daSola: true (l'anteprima, che la pagina chiede
+// da sola) una sessione scaduta non apre niente ma resta scritta, e la risposta è 401 senza rinvio: il browser lo seguirebbe, e
+// l'entrata chiuderebbe la sessione senza che nessuno legga perché. Lo legge chi poi registra (sessione 6c).
+export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso = true, conta = true, daSola = false } = {}): Promise<Lavoro> {
   const { auth, db } = accesso;
   const letta = await auth.api.getSession({ headers: richiesta.headers });
   if (letta?.user.tipo !== "lavoro" || !letta.user.accountDiLavoroId) return { esito: "fuori" };
@@ -201,7 +203,7 @@ export async function lavoroEntrato(accesso: Accesso, richiesta: Request, { uso 
     ? await db.update(sessione).set({ ultimoUso: sql`now()` }).where(questa).returning({ id: sessione.id })
     : await db.select({ id: sessione.id }).from(sessione).where(questa);
   if (!usata) {
-    await db.delete(sessione).where(eq(sessione.id, letta.session.id));
+    if (!daSola) await db.delete(sessione).where(eq(sessione.id, letta.session.id));
     return { esito: "scaduta" };
   }
   const [chi] = await db
@@ -289,9 +291,10 @@ async function avvisa(db: Database, accountId: string, tipo: AvvisoDiLavoro, ric
 const fuoriDa = (chi: { esito: "scaduta" | "fuori" }): Fuori =>
   chi.esito === "scaduta" ? { esito: "scaduta" } : { esito: "non-permesso" };
 
-export async function richiediLavoro(accesso: Accesso, richiesta: Request, opzioni: { uso?: boolean; conta?: boolean } = {}) {
+export async function richiediLavoro(accesso: Accesso, richiesta: Request, opzioni: { uso?: boolean; conta?: boolean; daSola?: boolean } = {}) {
   const chi = await lavoroEntrato(accesso, richiesta, opzioni);
   if (chi.esito === "dentro") return chi;
+  if (opzioni.daSola) throw new Response(null, { status: 401 });
   const uscita = chi.esito === "scaduta" ? "&uscita=1" : "";
   throw redirect(`/lavoro/entra?torna=${encodeURIComponent(paginaDellaRichiesta(richiesta))}${uscita}`);
 }

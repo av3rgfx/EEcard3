@@ -1,10 +1,13 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import {
+  appenaRegistrata,
   campiDalModulo,
+  campoDi,
   chiHaRitirato,
   cosaImpedisce,
   giaConsegnato,
+  ilCompenso,
   ilRiepilogo,
   inParole,
   type CampiDellaConsegna,
@@ -188,6 +191,19 @@ describe("che cosa impedisce di registrare, nell'ordine della pagina", () => {
       "La delega è di prima del 15 gennaio 2027, quando Andrea Conti ha cominciato a rappresentare Glicini Immobiliare S.r.l.: ne serve una nuova.",
     );
   });
+  test("un carattere che la ricevuta non può stampare: la pagina dice quale togliere, prima di registrare", () => {
+    const corretto = (motivo: string) => ({ correzioni: { febbraio: { compenso: "45", motivo } } });
+    expect(dice(perche(corretto("sconto 👍🏽 di febbraio")))).toBe("Togli «👍🏽» da «Perché»: sulla ricevuta non si può stampare.");
+    expect(dice(perche({ fattura: "12/2027 ✔" }))).toBe("Togli «✔» dal numero della fattura: sulla ricevuta non si può stampare.");
+    expect(dice(perche({ ...DAVIDE, nome: "李 娜" }))).toBe("Scrivi il nome in lettere latine: «李» sulla ricevuta non si può stampare.");
+    expect(campoDi(perche(corretto("👍")) ?? { perche: "regola" })).toBe("motivo-febbraio");
+    expect(campoDi(perche({ fattura: "12/2027 ✔" }) ?? { perche: "regola" })).toBe("fattura");
+    // Ciò che si scrive davvero passa, anche con le lettere di un'altra lingua europea.
+    expect(perche({ ...DAVIDE, nome: "Ștefan Đorđević-Müller", ...corretto("10 € – «caldaia», n° 3 … ½") })).toBeNull();
+    // Dove non finisce sulla ricevuta non conta.
+    expect(perche({ correzioni: { febbraio: { compenso: "0", motivo: "sconto" } }, fattura: "✔" })).toBeNull();
+    expect(perche({ ...corretto("sconto"), nome: "李" })).toBeNull();
+  });
   test("una delega già usata (la dice il server)", () => {
     expect(inParole({ perche: "delega-usata", giorno: "2027-02-05" }, "Marta Ferri")).toBe("Questa delega è già servita il 5 febbraio 2027. Vale per un ritiro solo: ne serve una nuova.");
   });
@@ -229,10 +245,37 @@ describe("il modulo e chi arriva secondo", () => {
     expect(giaConsegnato(gia, OGGI)).toBe("Già consegnato: 895,00 € a Davide Serra. L'ha registrato Sara Bianchi alle 11:12.");
     expect(giaConsegnato(gia, "2027-02-08")).toBe("Già consegnato: 895,00 € a Davide Serra. L'ha registrato Sara Bianchi il 5 febbraio alle 11:12.");
   });
+
+  test("i caratteri che non si vedono non entrano: uno, copiato con il numero della fattura, rovescia la cifra sulla ricevuta", () => {
+    const modulo = new FormData();
+    modulo.append("correggi", "gennaio");
+    modulo.append("fattura", "12/2027\u202E");
+    modulo.append("nome", "Davide\u2066 Serra\u200B");
+    modulo.append("motivo-gennaio", "sconto\u200F di\tgennaio");
+    const letto = campiDalModulo(modulo);
+    expect([letto.fattura, letto.nome, letto.correzioni.gennaio?.motivo]).toEqual(["12/2027", "Davide Serra", "sconto di gennaio"]);
+    modulo.set("fattura", "\u200B\u2069");
+    expect(campiDalModulo(modulo).fattura).toBe("");
+    // Il segno che la tastiera delle emoji mette dopo «®»: non si vede, e il messaggio direbbe di togliere «».
+    modulo.set("motivo-gennaio", "sconto Vaillant\u00AE\uFE0F");
+    expect(campiDalModulo(modulo).correzioni.gennaio?.motivo).toBe("sconto Vaillant\u00AE");
+  });
 });
 
 describe("la consegna registrata", () => {
   const marta = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null };
+  test("«adesso» solo per chi l'ha appena registrata: riaperta dopo, o da un altro computer, non dice di dare i soldi", () => {
+    const c = { mia: true, il: "2027-02-05T10:12:00Z" };
+    expect(appenaRegistrata(c, new Date("2027-02-05T10:12:01Z"))).toBe(true);
+    expect(appenaRegistrata(c, new Date("2027-02-05T10:41:59Z"))).toBe(true);
+    expect(appenaRegistrata(c, new Date("2027-02-05T10:42:00Z"))).toBe(false);
+    expect(appenaRegistrata({ ...c, mia: false }, new Date("2027-02-05T10:12:01Z"))).toBe(false);
+    const davide = { ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" };
+    expect(chiHaRitirato(davide, true)).toBe("Ritira Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");
+  });
+  test("il compenso, come sul foglio: «nessuno» se non si trattiene, e mai un meno davanti allo zero", () => {
+    expect([ilCompenso(false, 0), ilCompenso(true, 0), ilCompenso(true, 4_700)]).toEqual(["nessuno", "0,00 €", "− 47,00 €"]);
+  });
   test("chi ha ritirato, e per chi", () => {
     expect(chiHaRitirato(marta)).toBe("Ritirata da Marta Ferri.");
     expect(chiHaRitirato({ ...marta, ritira: "Davide Serra", delegaDel: "2027-02-04" })).toBe("Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.");

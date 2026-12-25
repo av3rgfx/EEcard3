@@ -204,6 +204,13 @@
       "when": 1798153396159,
       "tag": "0028_consegna",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798163291255,
+      "tag": "0029_ricevuta_della_consegna",
+      "breakpoints": true
     }
   ]
 }

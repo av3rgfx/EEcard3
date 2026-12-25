@@ -34,6 +34,7 @@
   "/lavoro/case/:casa": { "richieste": 6, "riferimentoMs": 13, "lavoro": true },
   "/lavoro/case/:casa/incarico": { "richieste": 5, "riferimentoMs": 9, "lavoro": true },
   "/lavoro/case/:casa/consegna?modulo=:modulo": { "richieste": 5, "riferimentoMs": 11, "lavoro": true },
+  "/lavoro/case/:casa/consegna/anteprima": { "richieste": 7, "riferimentoMs": 60, "lavoro": true, "delModulo": true },
   "/lavoro/societa/:societa": { "richieste": 6, "riferimentoMs": 14, "lavoro": true },
   "/cosa-vedi/:casa?": { "richieste": 3, "riferimentoMs": 6, "cliente": true, "rimanda": true },
   "/lavoro/cosa-vedi": { "richieste": 4, "riferimentoMs": 9, "lavoro": true },
