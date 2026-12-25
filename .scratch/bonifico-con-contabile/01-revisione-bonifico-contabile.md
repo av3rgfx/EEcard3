@@ -269,7 +269,7 @@ La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **q
 |---|---|
 | **7b** | Prende dalla 7c la spunta del mese che viene. Se arriva più di quanto manca, la pagina e il database rifiutano, e la frase nuova dice di **non scrivere una cifra diversa da quella della banca**: quella di oggi, «il resto si dà indietro e non si registra», è falsa per un bonifico già arrivato |
 | **7d** | Senza «Bonifici attesi»: Sara cerca per nome |
-| **7e** | Non cambia. *Dalla 7a:* dopo «registrato» la pagina rilegge dal database quanto e per quali mesi, e non ripete ciò che ha inviato: se la rete è caduta e il modulo torna con un'altra cifra, vale la prima. La pagina passa dal guardiano e dalla sessione, come il «Ricevuto» del pezzo 6 |
+| **7e** | Non cambia. *Dalla 7a:* dopo «registrato» la pagina rilegge dal database quanto e per quali mesi, e non ripete ciò che ha inviato: se la rete è caduta e il modulo torna con un'altra cifra, vale la prima. La pagina passa dal guardiano e dalla sessione, come il «Ricevuto» del pezzo 6. Due testi da sistemare, in STATUS.md, sezione della 7a: il messaggio quando in agenzia c'è solo una parte, e «Arrivati a chi possiede» letto da un altro proprietario |
 | **7f** | Solo la conferma detta a voce o per email, anche per chi non ha l'account. *Dalla 7a:* se oggi nessuno rappresenta la società, il servizio risponde `senza-rappresentante`: serve la frase per Sara |
 | **7h** | Senza «arrivato a ƎE» e senza le contabili di chi non abita più lì. Lascia il posto a «Non è arrivato» e conserva il segno di riconoscimento del file com'è arrivato, prima di ogni riduzione: serve per riconoscere lo stesso file |
 | **7m** | Prova anche i rifiuti provvisori, dalla pagina e scrivendo nel database |

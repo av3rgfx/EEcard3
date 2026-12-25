@@ -50,6 +50,14 @@ Le macchine di GitHub non sono tutte uguali: due giri «dopo» sono capitati su 
 - *medio, dal pezzo 17-bis o dalla 7g:* se chi abita paga marzo in anticipo sul conto di Marta e il conto cambia prima della fine del 1° marzo, quei soldi non li può scrivere nessuno. Serve il giorno in cui sono arrivati, che arriva con la 7e e la 7f;
 - *bassi, solo scrivendo nel database:* una casa venduta e ricomprata dalla stessa persona; il giorno in cui la casa è diventata attiva, che si può ancora spostare; una voce di spese aggiunta a un mese già pagato (era così da prima); chi lavora in un'altra agenzia messo come autore di un incasso (era così da prima).
 
+**Dai tre lettori dell'orchestratrice** (sul codice unito: nessun difetto critico, alto o medio; il codice è rimasto quello riletto). Quattro cose basse:
+- **alla 7b,** *c'era già e può capitare oggi:* se il giorno di scadenza si corregge, per esempio da 5 a 28, un mese vecchio può diventare dovuto senza essere ancora aperto; incassandolo insieme a uno già aperto esce un errore e non si registra niente. Causa: `scriviLeParti` guarda se è aperto solo l'ultimo mese che riceve soldi, non ognuno;
+- **alla 7b,** *c'era già:* chi incassa e trova «cambiato» non legge chi ha scritto, quando e quanto (scelta A); `registraLArrivo` lo dice già;
+- **alla 7e:** il messaggio «il canone è pagato: puoi ritirarlo in agenzia» anche quando in agenzia ce n'è solo una parte, e il resto è già sul conto di chi lo riceve;
+- **alla 7e:** «Arrivati a chi possiede», letto da un altro proprietario o da chi ha comprato la casa, sembra riferito a lui.
+
+*Alla 7b anche le condizioni senza una prova che diventi rossa togliendole:* l'ordine dei mesi in `scriviLeParti`; in `giaArrivato`, il tipo di chi rimanda il modulo e se può ancora dirlo; lo stesso mese due volte nel modulo; tre frasi di `app/src/clienti/casa.ts`.
+
 ### Da confermare (decide l'utente; fino ad allora valgono così)
 - **Dieci sessioni invece di quattordici.** *Motivo:* tre lettori indipendenti hanno trovato che molte righe erano casi rari aggiunti dalla revisione; si finisce prima il nucleo, e il resto va nel pezzo che riapre già quelle pagine, dove è scritto **obbligatorio prima dei clienti veri**. *Alternativa:* le quattordici di prima; se lo dici prima della fine della 7b si torna indietro senza rifare niente. Ordine e dettaglio nel [ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), «Dieci sessioni invece di quattordici»; cambiano due passi delle storie di prova. **Attenzione:** fino al pezzo 8 un bonifico più alto del dovuto non si può scrivere in Connetto.
 - **Come trovare in fretta i mesi pagati in parte** (serve al pezzo 9), le differenze dalla scheda della revisione e i testi: motivo e alternative in ARCHITECTURE.md e DESIGN.md.
