@@ -54,7 +54,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md («Esiti della sessione 7b», 
 
 *Non provato:* Scalingo; persone; un estratto conto vero.
 
-*Proposta:* @@PR@@, da unire quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
+*Proposta:* [#169](https://github.com/av3rgfx/EEcard3/pull/169), da unire quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
 
 *Prossimo passo:* la **sessione 7d «Dove si paga»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
 
