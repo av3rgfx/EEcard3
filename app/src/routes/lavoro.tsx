@@ -7,7 +7,7 @@ import { lavoro } from "../guardiano/guardiano.server.ts";
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { paginaDellaConsegna } from "../lavoro/consegna.ts";
-import { euro } from "../lavoro/importi.ts";
+import { euro, unita } from "../lavoro/importi.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import type { Route } from "./+types/lavoro";
 
@@ -28,7 +28,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     passkey: chi.passkey,
     quanti,
     quantiBonifici,
-    bonifici: bonifici.map((b) => ({ a: paginaDellaConsegna(b.casaId, b.id), chi: b.chi, quanto: `${euro(b.importo)}, inviati ${ilGiorno(b.giorno)}`, dove: indirizzoBreve(b) })),
+    bonifici: bonifici.map((b) => ({ a: paginaDellaConsegna(b.casaId, b.id), chi: b.chi, quanto: unita(`${euro(b.importo)}, inviati ${ilGiorno(b.giorno)}`), dove: indirizzoBreve(b) })),
     fermi: fermi.map((f) => ({
       id: f.personaId,
       nome: `${f.nome} ${f.cognome}`,

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Conferma, Importo, pulsantePrincipale } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
+import { unita } from "../lavoro/importi.ts";
 import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
 import { collegamento, ConIlNumero } from "./chiama.tsx";
 import { ComePreferisci, Ricevuto } from "./ricevuto.tsx";
@@ -143,8 +144,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
   );
 }
 
-// Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a). Una cifra non va a capo prima di «€».
-export const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
+// Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a).
 // La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.
 const LA_CIFRA = /\d[\d.]*,\d\d\u00a0€/;
 function ConIlConto({ frase, conto, stato, chi, bonifico, ricevuta, telefono }: Soldi & { telefono: string | null }) {

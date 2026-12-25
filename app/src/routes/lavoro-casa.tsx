@@ -66,7 +66,7 @@ import { cambiaLaPreferenza, FONTI_DELLA_PREFERENZA } from "../lavoro/preferenza
 import { correggiIlCanone } from "../lavoro/correzione.server.ts";
 import { aggiungiIlMese } from "../lavoro/mese-da-prima.server.ts";
 import { Icona } from "../icone.tsx";
-import { euro, importoScritto } from "../lavoro/importi.ts";
+import { euro, importoScritto, unita } from "../lavoro/importi.ts";
 import {
   A_CHI_SI_CONSEGNA,
   adesioneDellaProprieta,
@@ -808,7 +808,7 @@ export default function Casa() {
                   <div className="flex min-w-0 flex-col gap-1">
                     <ul className="flex flex-col text-base tabular-nums">
                       {v.righe.map((riga) => (
-                        <li key={riga}>{riga}</li>
+                        <li key={riga}>{unita(riga)}</li>
                       ))}
                     </ul>
                     <p className="text-secondario text-testo-secondario wrap-anywhere">{v.nota}</p>
