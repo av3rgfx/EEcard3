@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, Numero, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { maiuscola, nomeDeiMesi } from "../lavoro/correzione.ts";
+import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE } from "../lavoro/foglio.tsx";
 import { euro, importoScritto, leggiImporto } from "../lavoro/importi.ts";
 import {
   cartaDalModulo,
@@ -28,7 +29,7 @@ import {
   type Impedimento,
 } from "../lavoro/incasso.ts";
 import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso, type Registrato } from "../lavoro/incasso.server.ts";
-import { ORIGINALE_DI_CARTA, vuoleLaMarca } from "../lavoro/ricevuta.ts";
+import { daRiscrivere, ORIGINALE_DI_CARTA, vuoleLaMarca } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
@@ -104,7 +105,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     case "senza-ricevuta":
       // Nel registro il tipo dell'errore e il suo codice: mai i dati della ricevuta.
       console.error(rigaDellErrore(esito.errore, request));
-      return data({ esito: "senza-ricevuta" as const, campi }, { status: 503 });
+      return data({ esito: "senza-ricevuta" as const, campi, nonSiStampa: esito.nonSiStampa }, { status: 503 });
     case "impedito":
       return data({ esito: "impedito" as const, campi }, { status: 400 });
     default:
@@ -130,10 +131,6 @@ export default function Incasso() {
     </Telaio>
   );
 }
-
-// La carta e, dove c'è posto, il foglio accanto, mai più stretto di 280 px: si stringe la carta. Sul telefono un A4 intero
-// non si leggerebbe: lì resta la carta sola.
-const conIlFoglio = "flex flex-col gap-6 due-colonne:flex-row due-colonne:items-start";
 
 function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; persona: string; oggi: string }) {
   const risposta = useActionData<typeof action>();
@@ -173,11 +170,13 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
           {risposta?.esito === "senza-ricevuta" && (
             <Riquadro
               id="senza-ricevuta"
-              testo={
-                risposta.campi.carta
-                  ? "La ricevuta di carta non è registrata: la copia non si è preparata. Riprova; se non riesce ancora, tieni il foglio e registralo più tardi."
-                  : "L'incasso non è registrato: la ricevuta non si è preparata. Riprova; se non riesce ancora, usa il blocchetto delle ricevute di carta."
-              }
+              testo={`${risposta.campi.carta ? "La ricevuta di carta non è registrata" : "L'incasso non è registrato"}: ${
+                risposta.nonSiStampa
+                  ? daRiscrivere(risposta.nonSiStampa)
+                  : risposta.campi.carta
+                    ? "la copia non si è preparata. Riprova; se non riesce ancora, tieni il foglio e registralo più tardi."
+                    : "la ricevuta non si è preparata. Riprova; se non riesce ancora, usa il blocchetto delle ricevute di carta."
+              }`}
             />
           )}
           {!inAgenzia ? (
@@ -214,44 +213,6 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
         )}
       </div>
     </>
-  );
-}
-
-// Dopo quanto tempo senza scrivere si ridisegna il foglio.
-const PRIMA_DI_RIDISEGNARE = 300;
-
-// Il foglio in piccolo, accanto alla carta: «undefined» prima di disegnarlo, «null» quando così non si registra. Lo schermo
-// stretto non lo scarica («lazy» su ciò che è nascosto). Allo screen reader dice solo che cos'è: le stesse cose sono scritte
-// nella pagina.
-function IlFoglio({ a, didascalia, testo, quando }: { a: string | null | undefined; didascalia: string; testo: string; quando?: string }) {
-  const [fallito, setFallito] = useState<string | null>(null);
-  const guasto = fallito !== null && fallito === a;
-  return (
-    <figure className="sticky top-6 hidden min-w-70 max-w-[23.25rem] flex-1 flex-col gap-2 due-colonne:flex">
-      <figcaption className="text-secondario text-testo-secondario">{didascalia}</figcaption>
-      <div className="grid aspect-[210/297] w-full place-items-center overflow-hidden rounded-miniatura border border-linea bg-tenue">
-        {a && !guasto ? (
-          <img
-            src={a}
-            alt={testo}
-            width={744}
-            height={1052}
-            loading="lazy"
-            decoding="async"
-            onError={() => {
-              setFallito(a);
-            }}
-            className="size-full"
-          />
-        ) : (
-          a !== undefined && (
-            <p className="max-w-56 text-center text-secondario text-testo-secondario">
-              {guasto ? "Il foglio in piccolo non si è caricato. Il resto funziona lo stesso." : quando}
-            </p>
-          )
-        )}
-      </div>
-    </figure>
   );
 }
 
@@ -598,17 +559,5 @@ function IncassoRegistrato({ incasso, persona, oggi }: { incasso: Registrato; pe
         testo={diCarta ? `La copia della ricevuta ${numero}` : `Il foglio della ricevuta ${numero}`}
       />
     </div>
-  );
-}
-
-// Un passo sul foglio, con il suo numero.
-function Passo({ n, conPulsante, children }: { n: number; conPulsante?: boolean; children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-3">
-      <div className={conPulsante ? "pt-2" : undefined}>
-        <Numero n={n} fatta={false} />
-      </div>
-      <div className={`flex min-w-0 flex-1 flex-col gap-2 text-base wrap-anywhere ${conPulsante ? "" : "pt-1"}`}>{children}</div>
-    </li>
   );
 }

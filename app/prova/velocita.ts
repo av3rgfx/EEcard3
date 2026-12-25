@@ -17,6 +17,7 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «daVedere»: il benvenuto (sessione 4b), che si apre una volta sola: prima di ogni giro torna da vedere, fuori dal conto.
 // «statoDaVedere»: la prima apertura del mese (sessione 4c), che scrive la riga delle misure: prima di ogni giro si
 // toglie, fuori dal conto.
+// «delModulo»: l'anteprima della consegna (sessione 6c), un file che si chiede con i campi della pagina, letti prima.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -27,6 +28,7 @@ export type Tetto = {
   nonTrovata?: boolean;
   daVedere?: boolean;
   statoDaVedere?: boolean;
+  delModulo?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 

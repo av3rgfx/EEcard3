@@ -7,6 +7,7 @@ import {
   comeCollegamento,
   filaDelFoglio,
   Importo,
+  principaleNelFoglio,
   PulsanteConPerche,
   Riquadro,
   secondarioNelFoglio,
@@ -18,6 +19,7 @@ import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import {
+  anteprimaDellaRicevuta,
   campiDalModulo,
   campoDi,
   chiHaRitirato,
@@ -36,17 +38,21 @@ import {
 } from "../lavoro/consegna.ts";
 import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from "../lavoro/consegna.server.ts";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
+import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
 import { euro, importoScritto } from "../lavoro/importi.ts";
-import { quandoRegistrato } from "../lavoro/incasso.ts";
+import { numeroDellaRicevuta, quandoRegistrato } from "../lavoro/incasso.ts";
+import { daRiscrivere } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
+import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/lavoro-consegna";
 
 // «Registra la consegna» in contanti e «Consegna registrata» (pezzo 6, sessione 6b; DESIGN.md, «Consegna» e «Testi e forme
 // dell'agente nella sessione 6b»). Come per l'incasso, un indirizzo solo: «?modulo=» nasce quando la pagina si apre; finché
 // quel numero non è registrato c'è il modulo, dopo la conferma. Si apre dalla coda, da «Al banco» di chi riceve e dalla
-// scheda della casa. Le regole sono in consegna.ts e consegna.server.ts.
+// scheda della casa. Le regole sono in consegna.ts e consegna.server.ts. Dalla 6c, accanto al modulo c'è la ricevuta come verrà
+// e, dopo, quella salvata, con i passi da fare sulle due copie (DESIGN.md, «Testi e forme dell'agente nella sessione 6c»).
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export const headers = () => NIENTE_CACHE;
@@ -84,6 +90,10 @@ export async function action({ request, params }: Route.ActionArgs) {
       const oggi = oggiARoma();
       return data({ esito: esito.esito, campi, consegne: esito.consegne.map((c) => ({ testo: giaConsegnato(c, oggi), a: indirizzoDi(di.casaId, c.modulo) })) }, { status: 409 });
     }
+    case "senza-ricevuta":
+      // Nel registro il tipo dell'errore e il suo codice: mai i dati della ricevuta.
+      console.error(rigaDellErrore(esito.errore, request));
+      return data({ esito: esito.esito, campi, nonSiStampa: esito.nonSiStampa }, { status: 503 });
     case "impedito":
       return data({ esito: esito.esito, campi, impedimento: esito.impedimento }, { status: 400 });
     default:
@@ -114,6 +124,8 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   const invio = useControllo(risposta);
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
   const gia = risposta?.esito === "gia-consegnato" ? risposta.consegne : null;
+  const [campi, setCampi] = useState<FormData | null>();
+  const foglio = useFoglioDelModulo(anteprimaDellaRicevuta(casaId), campi);
   return (
     <>
       <div className="flex min-w-0 flex-col gap-1">
@@ -122,44 +134,64 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
           {ora.chi} · {indirizzoBreve(ora)}
         </p>
       </div>
-      {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
-      <div ref={avviso} className={cartaDelModulo}>
-        {gia && (
-          <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
-            {gia.map((c) => (
-              <div key={c.a} className="flex flex-col">
-                <p className="text-base text-ambra wrap-anywhere">{c.testo}</p>
-                <Link to={c.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
-                  Apri la consegna
-                </Link>
-              </div>
-            ))}
-            {ora.incassi.length > 0 && <p className="text-base">Qui sotto c&apos;è quello che resta da consegnare.</p>}
-          </div>
-        )}
-        {risposta?.esito === "cambiato" && (
-          <Riquadro id="cambiato" testo="Il conto è cambiato, e la consegna non è registrata. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
-        )}
-        {ora.incassi.length === 0 ? (
-          <Niente titolo="Niente da consegnare" casa={casa}>
-            <p className="text-base">Quando in agenzia si incassa un canone di questa casa, qui c&apos;è quanto consegnare.</p>
-            {!gia && ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
-          </Niente>
-        ) : ora.siConsegna ? (
-          // Quando gli incassi o la regola cambiano, il modulo riparte da quelli nuovi.
-          <Modulo
-            key={JSON.stringify([ora.incassi.map((i) => i.id), ora.mesi, ora.regola])}
-            ora={ora}
-            casa={casa}
-            oggi={oggi}
-            campi={risposta && "campi" in risposta ? risposta.campi : null}
-            delServer={risposta?.esito === "impedito" ? risposta.impedimento : null}
-            invio={invio}
+      <div className={conIlFoglio}>
+        {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
+        <div ref={avviso} className={cartaDelModulo}>
+          {gia && (
+            <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
+              {gia.map((c) => (
+                <div key={c.a} className="flex flex-col">
+                  <p className="text-base text-ambra wrap-anywhere">{c.testo}</p>
+                  <Link to={c.a} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4">
+                    Apri la consegna
+                  </Link>
+                </div>
+              ))}
+              {ora.incassi.length > 0 && <p className="text-base">Qui sotto c&apos;è quello che resta da consegnare.</p>}
+            </div>
+          )}
+          {risposta?.esito === "cambiato" && (
+            <Riquadro id="cambiato" testo="Il conto è cambiato, e la consegna non è registrata. Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare." />
+          )}
+          {risposta?.esito === "senza-ricevuta" && (
+            <Riquadro
+              id="senza-ricevuta"
+              testo={`La consegna non è registrata: ${
+                risposta.nonSiStampa ? daRiscrivere(risposta.nonSiStampa) : "la ricevuta non si è preparata. Riprova; se non riesce ancora, i soldi restano in agenzia finché non si registra."
+              }`}
+            />
+          )}
+          {ora.incassi.length === 0 ? (
+            <Niente titolo="Niente da consegnare" casa={casa}>
+              <p className="text-base">Quando in agenzia si incassa un canone di questa casa, qui c&apos;è quanto consegnare.</p>
+              {!gia && ora.ultima && <LUltima consegna={ora.ultima} casaId={casaId} />}
+            </Niente>
+          ) : ora.siConsegna ? (
+            // Quando gli incassi o la regola cambiano, il modulo riparte da quelli nuovi.
+            <Modulo
+              key={JSON.stringify([ora.incassi.map((i) => i.id), ora.mesi, ora.regola])}
+              ora={ora}
+              casa={casa}
+              oggi={oggi}
+              campi={risposta && "campi" in risposta ? risposta.campi : null}
+              delServer={risposta?.esito === "impedito" ? risposta.impedimento : null}
+              invio={invio}
+              ridisegna={setCampi}
+            />
+          ) : (
+            <Niente titolo="Adesso non si può consegnare" casa={casa}>
+              <p className="text-base">{inParole({ perche: "incarico" }, ora.chi)} Che cosa manca si legge nella scheda della casa.</p>
+            </Niente>
+          )}
+        </div>
+        {ora.incassi.length > 0 && ora.siConsegna && (
+          <IlFoglio
+            a={foglio?.a}
+            nonRiuscito={foglio?.nonRiuscito}
+            didascalia="La ricevuta, come verrà stampata in due copie"
+            testo="Anteprima della ricevuta della consegna, con ciò che è scritto qui accanto"
+            quando="La ricevuta si vede qui quando il conto, la fattura e chi ritira sono a posto."
           />
-        ) : (
-          <Niente titolo="Adesso non si può consegnare" casa={casa}>
-            <p className="text-base">{inParole({ perche: "incarico" }, ora.chi)} Che cosa manca si legge nella scheda della casa.</p>
-          </Niente>
         )}
       </div>
     </>
@@ -202,6 +234,7 @@ function Modulo({
   campi,
   delServer,
   invio,
+  ridisegna,
 }: {
   ora: DaConsegnare;
   casa: string;
@@ -209,6 +242,7 @@ function Modulo({
   campi: CampiDellaConsegna | null;
   delServer: Impedimento | null;
   invio: ReturnType<typeof useControllo>;
+  ridisegna: (campi: FormData | null) => void;
 }) {
   const [spuntati, setSpuntati] = useState(() => ora.incassi.map((i) => i.id).filter((id) => !campi || campi.incassi.includes(id)));
   const [scritti, setScritti] = useState(() => {
@@ -249,8 +283,22 @@ function Modulo({
   const fermo = controllo === "controllo";
   const conFattura = ora.trattenuto && !senzaRegola && compenso !== 0;
 
+  // Il foglio accanto segue ciò che è scritto, appena così si può registrare.
+  const modulo = useRef<HTMLFormElement>(null);
+  const daVedere = impedimento ? null : JSON.stringify({ ...adesso, visto });
+  useEffect(() => {
+    // Mentre si controlla se è registrata i campi sono spenti, e un modulo spento si legge vuoto.
+    if (fermo) return;
+    const sveglia = setTimeout(() => {
+      ridisegna(daVedere && modulo.current ? new FormData(modulo.current) : null);
+    }, PRIMA_DI_RIDISEGNARE);
+    return () => {
+      clearTimeout(sveglia);
+    };
+  }, [daVedere, ridisegna, fermo]);
+
   return (
-    <Form method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
+    <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
       <input type="hidden" name="visto" value={visto} />
       <fieldset disabled={fermo} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa consegni</legend>
@@ -544,53 +592,90 @@ function Registrata({ consegna: c, casa, oggi }: { consegna: ConsegnaRegistrata;
   useEffect(() => {
     titolo.current?.focus();
   }, []);
+  const { ricevuta } = c;
+  const numero = ricevuta && numeroDellaRicevuta(ricevuta);
+  const file = ricevuta && `/lavoro/ricevute/${ricevuta.id}`;
   return (
-    <section aria-labelledby="registrata" className={cartaDelModulo}>
-      <div className="flex flex-col gap-3">
-        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
-          <Icona nome="spunta" spessa className="size-6" />
-        </span>
-        <h1 ref={titolo} id="registrata" tabIndex={-1} className="text-titolo outline-offset-4">
-          Consegna registrata
-        </h1>
-        <p className="text-base text-testo-secondario wrap-anywhere">
-          {c.chi} · {indirizzoBreve(c)}
-        </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Importo testo={euro(c.importo)}>
-          <span className="text-base text-testo-secondario">in contanti</span>
-        </Importo>
-        <p className="text-base wrap-anywhere">{chiHaRitirato(c)}</p>
-      </div>
-      <ul className="flex flex-col">
-        {c.parti.map((p) => (
-          <li key={p.mese} className="flex flex-col gap-1 border-t border-linea-leggera py-3 tabular-nums">
-            <span className="text-base font-forte">{nomeDeiMesi([p.mese])}</span>
-            <span className={rigaDelConto}>
-              <span>Incassato</span> <span className="whitespace-nowrap">{euro(p.incassato)}</span>
-            </span>
-            <span className={rigaDelConto}>
-              <span>Compenso di ƎE</span> <span className="whitespace-nowrap">− {euro(p.compenso)}</span>
-            </span>
-            {p.motivo && (
-              <span className={`${aiuto} wrap-anywhere`}>
-                Il calcolo dava {euro(p.calcolato)}. Perché: {p.motivo}
-              </span>
+    <div className={conIlFoglio}>
+      <section aria-labelledby="registrata" className={cartaDelModulo}>
+        <div className="flex flex-col gap-3">
+          <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
+            <Icona nome="spunta" spessa className="size-6" />
+          </span>
+          <h1 ref={titolo} id="registrata" tabIndex={-1} className="text-titolo outline-offset-4 wrap-anywhere">
+            Consegna registrata{numero && ` · ricevuta ${numero}`}
+          </h1>
+          <p className="text-base text-testo-secondario wrap-anywhere">
+            {c.chi} · {indirizzoBreve(c)}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Importo testo={euro(c.importo)}>
+            <span className="text-base text-testo-secondario">in contanti</span>
+          </Importo>
+          <p className="text-base wrap-anywhere">{chiHaRitirato(c)}</p>
+        </div>
+        {/* Prima del conto: con più mesi il pulsante uscirebbe dallo schermo. */}
+        {file && (
+          <div className="flex flex-col gap-4 border-t border-linea pt-6">
+            <h2 className="text-sezione">Adesso, sulle due copie</h2>
+            <ol className="flex flex-col gap-4">
+              <Passo n={1} conPulsante>
+                <a href={`${file}/foglio.pdf`} target="_blank" rel="noopener" className={`${principaleNelFoglio} ${comeCollegamento} laterale:flex-none`}>
+                  Stampa le due copie
+                </a>
+                <span className={aiuto}>Si aprono in un&apos;altra scheda: da lì premi Stampa, senza fronte-retro.</span>
+              </Passo>
+              <Passo n={2}>Firma per ƎE, su tutte e due.</Passo>
+              <Passo n={3}>
+                Consegna {euro(c.importo)} a {c.ritira} e fai firmare per ricevuta, su tutte e due.
+              </Passo>
+              <Passo n={4}>Una copia va a {c.ritira}, l&apos;altra resta in agenzia.</Passo>
+            </ol>
+          </div>
+        )}
+        <div className="flex flex-col gap-1 border-t border-linea pt-6">
+          <h2 className="text-sezione">Il conto</h2>
+          <ul className="flex flex-col">
+            {c.parti.map((p) => (
+              <li key={p.mese} className="flex flex-col gap-1 border-t border-linea-leggera py-3 tabular-nums first:border-t-0">
+                <span className="text-base font-forte">{nomeDeiMesi([p.mese])}</span>
+                <span className={rigaDelConto}>
+                  <span>Incassato</span> <span className="whitespace-nowrap">{euro(p.incassato)}</span>
+                </span>
+                <span className={rigaDelConto}>
+                  <span>Compenso di ƎE</span> <span className="whitespace-nowrap">{!c.trattenuto ? "nessuno" : p.compenso ? `− ${euro(p.compenso)}` : euro(0)}</span>
+                </span>
+                {p.motivo && (
+                  <span className={`${aiuto} wrap-anywhere`}>
+                    Il calcolo dava {euro(p.calcolato)}. Perché: {p.motivo}
+                  </span>
+                )}
+              </li>
+            ))}
+            {c.fattura && <li className="border-t border-linea-leggera py-3 text-base wrap-anywhere">Fattura del compenso n. {c.fattura}</li>}
+            <li className={`${aiuto} border-t border-linea-leggera pt-3 wrap-anywhere`}>{maiuscola(`registrata da ${c.da} ${quandoRegistrato(c.il, oggi)}.`)}</li>
+            {file ? (
+              <li>
+                <a href={`${file}/ricevuta.pdf`} target="_blank" rel="noopener" className="flex min-h-11 items-center self-start text-secondario font-forte text-rame underline underline-offset-4">
+                  Apri la copia in PDF
+                </a>
+              </li>
+            ) : (
+              <li className={aiuto}>Quando è stata registrata, Connetto non faceva ancora la ricevuta della consegna: non c&apos;è un foglio da stampare.</li>
             )}
-          </li>
-        ))}
-        {c.fattura && <li className="border-t border-linea-leggera py-3 text-base wrap-anywhere">Fattura del compenso n. {c.fattura}</li>}
-        <li className={`${aiuto} border-t border-linea-leggera pt-3 wrap-anywhere`}>{maiuscola(`registrata da ${c.da} ${quandoRegistrato(c.il, oggi)}.`)}</li>
-      </ul>
-      <div className={filaDelFoglio}>
-        <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
-          Torna alla coda
-        </Link>
-        <Link to={casa} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
-          Torna alla casa
-        </Link>
-      </div>
-    </section>
+          </ul>
+        </div>
+        <div className={filaDelFoglio}>
+          <Link to="/lavoro/coda" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+            Torna alla coda
+          </Link>
+          <Link to={casa} className={`${secondarioNelFoglio} ${comeCollegamento}`}>
+            Torna alla casa
+          </Link>
+        </div>
+      </section>
+      {file && <IlFoglio a={`${file}/anteprima.png`} didascalia={`Ricevuta della consegna ${numero ?? ""}, da firmare`} testo={`Il foglio della ricevuta della consegna ${numero ?? ""}`} />}
+    </div>
   );
 }

@@ -9,9 +9,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { haLImpronta, scarica } from "../comandi/scarica.ts";
 import { inParole } from "../src/lavoro/ricevuta.ts";
-import { preparaIFile } from "../src/lavoro/ricevuta.server.ts";
+import { inParole as laConsegnaInParole } from "../src/lavoro/ricevuta-della-consegna.ts";
+import { preparaIFile, ricevutaDelCanone, ricevutaDellaConsegna } from "../src/lavoro/ricevuta.server.ts";
 import { COMUNI, TYPST } from "../src/typst.server.ts";
-import { RICEVUTA_DI_LUCA, RICEVUTE_DI_PROVA } from "./ricevute.ts";
+import { CONSEGNA_A_MARTA, CONSEGNE_DI_PROVA, RICEVUTA_DI_LUCA, RICEVUTE_DI_PROVA } from "./ricevute.ts";
 
 // L'impronta SHA-256 dell'archivio ufficiale, che ha la firma GPG buona della chiave 13DD102B4DD69354D12DE5A83184863278B17FE7
 // (controllata il 23/12/2026), e quella del programma che installa.
@@ -66,25 +67,30 @@ const daControllare = (nome: string, pdf: Buffer, atteso: Record<Formato, "PASS"
   attesi.set(nome, atteso);
 };
 
-for (const [nome, dati] of Object.entries(RICEVUTE_DI_PROVA)) {
-  for (const { tipo, contenuto } of await preparaIFile(dati, new Date("2027-01-12T09:40:00Z"))) {
+const documenti = [
+  ...Object.entries(RICEVUTE_DI_PROVA).map(([nome, dati]) => [nome, ricevutaDelCanone(dati)] as const),
+  ...Object.entries(CONSEGNE_DI_PROVA).map(([nome, dati]) => [nome, ricevutaDellaConsegna(dati)] as const),
+];
+for (const [nome, documento] of documenti) {
+  for (const { tipo, contenuto } of await preparaIFile(documento, new Date("2027-01-12T09:40:00Z"))) {
     daControllare(`${nome}-${tipo}`, contenuto, { "2a": "PASS", ua1: "PASS" });
   }
 }
 
-// Le ricevute sbagliate apposta. Typst da solo si fermerebbe: qui non gli si chiede il formato che manca.
-function sbagliata(nome: string, modello: string, formati: string[], atteso: Record<Formato, "PASS" | "FAIL">) {
-  const dati = JSON.stringify(inParole(RICEVUTA_DI_LUCA, "foglio"));
-  const { stdout, status } = spawnSync(process.env.CONNETTO_TYPST ?? path.resolve(TYPST.programma), [...COMUNI, "--format", "pdf", ...formati, "--input", `dati=${dati}`, "-", "-"], { input: modello });
+// Le ricevute sbagliate apposta, una per modello. Typst da solo si fermerebbe: qui non gli si chiede il formato che manca.
+function sbagliata(nome: string, modello: string, parole: object, formati: string[], atteso: Record<Formato, "PASS" | "FAIL">) {
+  const { stdout, status } = spawnSync(process.env.CONNETTO_TYPST ?? path.resolve(TYPST.programma), [...COMUNI, "--format", "pdf", ...formati, "--input", `dati=${JSON.stringify(parole)}`, "-", "-"], { input: modello });
   if (status !== 0) throw new Error(`La ricevuta «${nome}» non si è fatta`);
   daControllare(nome, stdout, atteso);
 }
-const modello = readFileSync("ricevute/ricevuta.typ", "utf8");
-const senzaTitolo = modello.replace(/^#set document\(title: .*, author/m, "#set document(author");
-if (senzaTitolo === modello) throw new Error("Il titolo nel modello è cambiato: aggiorna la ricevuta sbagliata apposta");
-sbagliata("sbagliata-senza-formati", modello, [], { "2a": "FAIL", ua1: "FAIL" });
-// Si conserva bene, ma lo screen reader non sa come si chiama: i due controlli non sono lo stesso controllo.
-sbagliata("sbagliata-senza-titolo", senzaTitolo, ["--pdf-standard", "a-2a"], { "2a": "PASS", ua1: "FAIL" });
+for (const [file, parole] of [["ricevuta", inParole(RICEVUTA_DI_LUCA, "foglio")], ["consegna", laConsegnaInParole(CONSEGNA_A_MARTA, "foglio")]] as const) {
+  const modello = readFileSync(`ricevute/${file}.typ`, "utf8");
+  const senzaTitolo = modello.replace(/^#set document\(title: .*, author/m, "#set document(author");
+  if (senzaTitolo === modello) throw new Error(`Il titolo in ${file}.typ è cambiato: aggiorna la ricevuta sbagliata apposta`);
+  sbagliata(`${file}-sbagliata-senza-formati`, modello, parole, [], { "2a": "FAIL", ua1: "FAIL" });
+  // Si conserva bene, ma lo screen reader non sa come si chiama: i due controlli non sono lo stesso controllo.
+  sbagliata(`${file}-sbagliata-senza-titolo`, senzaTitolo, parole, ["--pdf-standard", "a-2a"], { "2a": "PASS", ua1: "FAIL" });
+}
 
 let problemi = 0;
 for (const formato of FORMATI) {

@@ -352,10 +352,20 @@ describe("la copia in PDF", () => {
     expect(await quanti()).toEqual(NESSUNO);
   });
 
+  test("il nome di chi paga ha una lettera che non si stampa: si legge quale, e corretto il nome si registra", async () => {
+    const [prima] = await righe<{ nome: string }>("select nome from persona where id = $1", [personaN(1)]);
+    await prova.pool.query("update persona set nome = '李' where id = $1", [personaN(1)]);
+    const modulo = randomUUID();
+    expect(await registra({ modulo })).toMatchObject({ esito: "senza-ricevuta", nonSiStampa: "李" });
+    expect(await quanti()).toEqual(NESSUNO);
+    await prova.pool.query("update persona set nome = $2 where id = $1", [personaN(1), prima?.nome]);
+    expect(await registra({ modulo })).toEqual(REGISTRATO);
+  });
+
   test("se la copia non si fa, il foglio non è segnato e si può riprovare", async () => {
     componi.mockRejectedValueOnce(new typst.TypstNonRiuscito("TYPST_USCITA"));
     const modulo = randomUUID();
-    expect(await registra({ modulo })).toMatchObject({ esito: "senza-ricevuta" });
+    expect(await registra({ modulo })).toMatchObject({ esito: "senza-ricevuta", nonSiStampa: null });
     expect(await quanti()).toEqual(NESSUNO);
     expect(await registra({ modulo })).toEqual(REGISTRATO);
   });

@@ -1,5 +1,43 @@
 # Stato del progetto
 
+## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6c)
+Fatta la **sessione 6c «La ricevuta della consegna»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6c». **A che pezzo siamo:** pezzo 6, terza sessione di sei. La prossima è la **6d «Marta lo sa»** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 6b ([#162](https://github.com/av3rgfx/EEcard3/pull/162)) è nel ramo principale dal 25/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
+
+*Costruito:*
+- **Il numero:** le ricevute della consegna hanno una serie loro, separata da quelle del canone, che riparte ogni anno e non salta. Una consegna ha sempre una ricevuta e un numero, anche con due computer insieme; se la ricevuta non si fa, non è registrata nemmeno la consegna. Lo impone anche il database.
+- **Il foglio:** a chi è consegnata, la casa, ogni mese con la sua ricevuta del canone, incassato, compenso con la fattura, netto, il totale anche in lettere, il mezzo e, se il compenso è stato corretto, perché. Il conto è quello salvato con la consegna.
+- **Le firme:** «Per ƎE» e chi ritira, che può essere chi ha la delega (con il giorno e di chi) o chi rappresenta la società. Totale e firme stanno sempre sulla stessa pagina.
+- **«Consegna registrata»** è la pagina da cui si stampano le due copie, con i quattro passi da fare. Accanto al modulo, sul computer, si vede il foglio prima di registrare.
+- **Il PDF,** fatto dai dati e salvato una volta. Lo apre solo chi lavora nell'agenzia, fino alla 6d.
+- **Ciò che manca si vede:** «Bollo?», il posto del testo legale, i dati di ƎE «da inserire».
+- **Un carattere che non si stampa** (un'emoji, una lettera cinese): la pagina dice quale togliere. Prima diceva solo «Riprova», e non sarebbe riuscita mai; l'incasso aveva lo stesso difetto.
+
+*Le consegne già registrate nell'ambiente di prova* restano senza ricevuta: nessun numero e nessun foglio fatto dopo, che nessuno ha firmato. La loro pagina lo dice, e la prima ricevuta nuova è la n. 1. Nessuna consegna vera è toccata: ci sono solo dati inventati.
+
+*Revisione delle schermate e del foglio* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compito assunto: Marta o Davide è al banco; Sara registra, stampa, fa firmare e consegna i contanti.
+- *Alto, corretto:* con più mesi «Stampa le due copie» finiva sotto il conto e usciva dallo schermo, proprio quando chi è al banco aspetta. Ora viene subito dopo la cifra, e il conto ha il suo titolo.
+- *Medi, corretti:* un carattere che non si stampa portava a «Riprova» senza via d'uscita; con il compenso già preso tutto da un acconto la pagina diceva «nessuno» e il foglio «0,00 €».
+- *Lasciato:* sul telefono il foglio non si vede prima di registrare, come per l'incasso: al banco si lavora al computer.
+- *Non provato con persone.*
+
+*Verifiche, solo dati inventati, sulla versione finale:* 1.455 prove sul server; 34 PDF come attesi con veraPDF; tipi e regole di scrittura. Le 130 prove nel browser erano verdi prima delle ultime correzioni, e si stanno rifacendo sulla versione finale. Le prove delle regole nuove sono state viste rosse prima del codice. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto; un medio e tre bassi, tutti corretti. Le righe cambiate dopo sono state rilette a mano.
+- **Velocità:** 43 controlli su 43 prima delle ultime correzioni, nessun limite alzato; da rimisurare sulla versione finale. La coda sta a 27–29 ms su 30 nella sessione cloud.
+
+*Limiti fino alle prossime sessioni:*
+- **chi possiede non vede ancora la consegna né la ricevuta:** arrivano con la 6d;
+- **il bonifico** arriva con la 6e;
+- una consegna registrata per errore non si annulla da qui: è il pezzo 8;
+- il foglio non è stato provato su una stampante vera, né il PDF con uno screen reader vero;
+- il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
+
+*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute.
+
+*Proposta:* da aprire, senza unione automatica: la unisce l'utente, perché cambia nel database le regole delle ricevute già finite.
+
+*Prossimo passo:* la **sessione 6d «Marta lo sa»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, sessione 6b)
 Fatta la **sessione 6b «Una consegna sola»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6b». **A che pezzo siamo:** pezzo 6, seconda sessione di sei. La prossima è la **6c «La ricevuta della consegna»** (messaggio in START_HERE.md).
 

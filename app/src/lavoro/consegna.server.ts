@@ -5,15 +5,18 @@ import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
-import { cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento } from "./consegna.ts";
+import { cosaImpedisce, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
 import { leggiData } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
-import { mentreSiRegistra, unaVoltaSola } from "./una-volta-sola.server.ts";
+import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "./ricevuta.server.ts";
+import type { DatiDellaConsegna, MeseConsegnato } from "./ricevuta-della-consegna.ts";
+import { unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra la consegna» in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 6b»;
 // scelte A–C, H, K e L e proposte 6 e 9 del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md). La
 // consegna, il suo conto per mese e gli incassi che ne fanno parte nascono nella stessa transazione, con la casa bloccata e
-// poi chi riceve. Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa
+// poi chi riceve. Dalla sessione 6c lì nascono anche il numero della ricevuta, il foglio e il PDF (ricevuta.server.ts): se non
+// si fanno, torna indietro tutto. Ogni lettura tocca solo l'agenzia di chi lavora; ciò che non c'è e ciò che non è suo danno la stessa
 // risposta.
 
 // L'incarico in vigore di una casa, con chi riceve al posto di «persona_id» e «societa_id» (parteDellAgenzia).
@@ -110,8 +113,12 @@ export type ConsegnaRegistrata = Indirizzo & {
   giorno: string;
   il: string;
   da: string;
+  // Il compenso di quell'incarico si trattiene dal canone, anche se di questi mesi era già stato preso tutto.
+  trattenuto: boolean;
   fattura: string | null;
   parti: { mese: string; incassato: number; calcolato: number; compenso: number; motivo: string | null }[];
+  // Null per una consegna registrata prima che Connetto facesse la ricevuta (sessione 6c): resta com'era.
+  ricevuta: { id: string; numero: number; anno: number } | null;
 };
 
 export type DiCasa = { casaId: string; modulo: string };
@@ -132,9 +139,11 @@ export async function paginaDellaConsegna(
         select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
           'chi', coalesce((select s.ragione_sociale from societa s where s.id = u.societa_id), (select p.nome || ' ' || p.cognome from persona p where p.id = u.persona_id)),
           'ritira', ${CHI_RITIRA}, 'delegaDel', u.delega_del,
-          'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome, 'fattura', u.fattura,
+          'rappresentante', (select p.nome || ' ' || p.cognome from rappresentante r join persona p on p.id = r.persona_id where r.id = u.rappresentante_id), 'importo', u.importo, 'giorno', u.giorno, 'il', u.registrata_il, 'da', d.nome || ' ' || d.cognome,
+          'trattenuto', (select i.compenso_trattenuto from incarico i where i.id = u.incarico_id), 'fattura', u.fattura,
           'parti', (select json_agg(json_build_object('mese', k.mese, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo) order by k.mese)
-            from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id))
+            from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id),
+          'ricevuta', (select json_build_object('id', r.id, 'numero', r.numero, 'anno', r.anno) from ricevuta r where r.consegna_id = u.id))
         from consegna u join casa c on c.id = u.casa_id join account_di_lavoro d on d.id = u.da_lavoro_id
         where u.id = ${di.modulo} and u.casa_id = ${di.casaId} and u.agenzia_id = ${operatore.agenziaId}) as registrata,
       (select to_json(s) from (${situazione(operatore, di.casaId, oggi)}) s) as "daConsegnare"`)
@@ -151,11 +160,79 @@ export type EsitoConsegna =
   // Il conto non è più quello che la pagina diceva. Si rilegge, e non si registra.
   | { esito: "cambiato" }
   | { esito: "impedito"; impedimento: Impedimento }
+  // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
+  | SenzaRicevuta
   | { esito: "non-trovata" };
+
+// Ciò che il modulo chiede, riletto adesso: il conto da salvare e chi ha la delega, oppure perché così non si registra.
+async function controlla(db: Esecutore, casaId: string, ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string) {
+  const spariti = campi.incassi.filter((id) => !ora.incassi.some((i) => i.id === id));
+  if (spariti.length > 0) return { spariti };
+  const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await delegaGiaUsata(db, casaId, ora, campi, oggi));
+  if (impedimento) return { impedimento };
+  const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
+  if (visto !== campi.visto) return { cambiato: true };
+  return { registra: { righe, netto, fattura: compenso ? pulito(campi.fattura) : null, delega: campi.altraPersona ? delegaDi(campi) : null } };
+}
+type DaRegistrare = NonNullable<Extract<Awaited<ReturnType<typeof controlla>>, { registra: unknown }>["registra"]>;
+
+// Che cosa va sulla ricevuta: il conto che si salva con la consegna, le ricevute del canone dei suoi mesi e, com'è oggi, a chi
+// va, di chi è la casa e i dati di ƎE. Senza il numero e l'ora, che nascono con la consegna.
+async function perLaRicevuta(
+  db: Esecutore,
+  operatore: Operatore,
+  casaId: string,
+  ora: DaConsegnare,
+  incassi: string[],
+  { righe, fattura, delega }: DaRegistrare,
+  oggi: string,
+): Promise<DatiDellaConsegna> {
+  const { parte: chiRiceve, ...testa } = await intestazione(db, operatore, { casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
+  const { rows } = await db.execute<{ id: string; ricevute: MeseConsegnato["ricevute"] }>(sql`
+    select p.canone_del_mese_id as id,
+      json_agg(json_build_object('numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'giorno', y.giorno) order by y.giorno, y.registrato_il) as ricevute
+    from incasso y join parte_dell_incasso p on p.incasso_id = y.id join ricevuta r on r.incasso_id = y.id
+    where y.id = any(${sql.param(incassi)}::uuid[]) group by 1`);
+  const mese = (r: RigaDellaConsegna): MeseConsegnato => {
+    const suo = ora.mesi.find((m) => m.id === r.id);
+    return {
+      mese: r.mese,
+      dovuto: (suo?.canone ?? 0) + (suo?.oneri ?? 0),
+      ricevute: rows.find((x) => x.id === r.id)?.ricevute ?? [],
+      incassato: r.incassato,
+      calcolato: r.calcolato ?? 0,
+      compenso: r.compenso ?? 0,
+      motivo: r.motivo,
+    };
+  };
+  return {
+    ...testa,
+    chiRiceve,
+    rappresentante: ora.societaId ? (ora.rappresentante?.chi ?? null) : null,
+    delega,
+    numero: null,
+    registrataIl: null,
+    giorno: oggi,
+    da: nomeDi(operatore),
+    mesi: righe.map(mese),
+    trattenuto: ora.trattenuto,
+    fattura,
+  };
+}
+
+// Il foglio come verrebbe con questo modulo, in un'immagine (DESIGN.md, «Consegna»). Niente si scrive. Null se così non si
+// può registrare: la pagina dice già perché.
+export async function anteprimaDellaConsegna(db: Database, operatore: Operatore, casaId: string, campi: CampiDellaConsegna, oggi = oggiARoma()): Promise<Buffer | null> {
+  if (!UUID.test(casaId)) return null;
+  const [ora] = (await db.execute<DaConsegnare>(situazione(operatore, casaId, oggi))).rows;
+  if (!ora) return null;
+  const { registra } = await controlla(db, casaId, ora, campi, oggi);
+  return registra ? anteprimaDelFoglio(ricevutaDellaConsegna(await perLaRicevuta(db, operatore, casaId, ora, campi.incassi, registra, oggi))) : null;
+}
 
 export async function registraLaConsegna(db: Database, operatore: Operatore, di: DiCasa, campi: CampiDellaConsegna, adesso = new Date()): Promise<EsitoConsegna> {
   if (!valido(di)) return { esito: "non-trovata" };
-  return mentreSiRegistra(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
+  return conLaSuaRicevuta(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
 }
 
 function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi: CampiDellaConsegna, adesso: Date) {
@@ -172,28 +249,35 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi:
       const [ora] = (await tx.execute<DaConsegnare>(situazione(operatore, di.casaId, oggi))).rows;
       if (!ora) return { esito: "non-trovata" };
 
-      const spariti = campi.incassi.filter((id) => !ora.incassi.some((i) => i.id === id));
-      if (spariti.length > 0) {
+      const { spariti, impedimento, registra } = await controlla(tx, di.casaId, ora, campi, oggi);
+      if (spariti) {
         const consegne = await chiLiHaConsegnati(tx, di.casaId, spariti);
         return consegne.length > 0 ? { esito: "gia-consegnato", consegne } : { esito: "cambiato" };
       }
-      const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await delegaGiaUsata(tx, di.casaId, ora, campi, oggi));
       if (impedimento) return { esito: "impedito", impedimento };
-      const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
-      if (visto !== campi.visto) return { esito: "cambiato" };
+      if (!registra) return { esito: "cambiato" };
+      const { righe, netto, fattura, delega } = registra;
 
-      const delega = campi.altraPersona ? delegaDi(campi) : null;
       await tx.execute(sql`
         insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo, mezzo, fattura, delegato, delega_del, da_lavoro_id, registrata_il)
         select ${di.modulo}, ${di.casaId}, ${operatore.agenziaId}, x.id, x.persona_id, x.societa_id, ${ora.rappresentante?.id ?? null}, ${oggi}::date, ${netto}, 'contanti',
-          ${compenso ? pulito(campi.fattura) : null}, ${delega?.nome ?? null}, ${delega?.del ?? null}::date, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz
+          ${fattura}, ${delega?.nome ?? null}, ${delega?.del ?? null}::date, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz
         from ${incaricoInVigore(sql`${di.casaId}`)} x`);
       await tx.execute(sql`
         with parti as (
           insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso, motivo)
           select ${di.modulo}, r.id, r.incassato, r.calcolato, r.compenso, r.motivo
-          from json_to_recordset(${JSON.stringify(righe)}::json) as r(id uuid, incassato integer, calcolato integer, compenso integer, motivo text)),
-        consegnati as (update incasso set consegna_id = ${di.modulo} where id = any(${sql.param(campi.incassi)}::uuid[]))
+          from json_to_recordset(${JSON.stringify(righe)}::json) as r(id uuid, incassato integer, calcolato integer, compenso integer, motivo text))
+        update incasso set consegna_id = ${di.modulo} where id = any(${sql.param(campi.incassi)}::uuid[])`);
+      // Prima del numero, che ferma le altre consegne dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
+      // vuole il numero, cioè i due file.
+      const dati = await perLaRicevuta(tx, operatore, di.casaId, ora, campi.incassi, registra, oggi);
+      const [numerata] = (await tx.execute<{ id: string; numero: number; anno: number }>(sql`insert into ricevuta (consegna_id) values (${di.modulo}) returning id, numero, anno`)).rows;
+      if (!numerata) throw new Error("La ricevuta non ha preso il numero");
+      const file = await preparaIFile(ricevutaDellaConsegna({ ...dati, numero: numerata, registrataIl: adesso.toISOString() }), adesso);
+      await tx.execute(sql`
+        with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+          values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})
         insert into fatto (voce, tipo, fonte, da_lavoro_id, casa_id, consegna_id)
         values ('consegna', 'consegna-registrata', 'banco', ${operatore.accountDiLavoroId}, ${di.casaId}, ${di.modulo})`);
       return { esito: "registrato" };
@@ -201,10 +285,12 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi:
   });
 }
 
-const delegaDi = ({ nome, delegaDel }: CampiDellaConsegna) => {
+// Solo dopo cosaImpedisce, che ha già letto la data.
+function delegaDi({ nome, delegaDel }: CampiDellaConsegna) {
   const letta = leggiData(delegaDel);
-  return { nome: pulito(nome), del: "giorno" in letta ? letta.giorno : null };
-};
+  if (!("giorno" in letta)) throw new Error("La data della delega non si legge");
+  return { nome: pulito(nome), del: letta.giorno };
+}
 
 // Una delega vale per un ritiro solo (delega_gia_usata, migrazione 0028).
 async function delegaGiaUsata(tx: Esecutore, casaId: string, ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string): Promise<Impedimento | null> {

@@ -6,7 +6,7 @@ import { giudica, misura, TETTI } from "../prova/velocita";
 import { creaAccesso } from "../src/accesso/auth.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
 import { creaDatabase } from "../src/db.server";
-import { preparaIFile } from "../src/lavoro/ricevuta.server";
+import { preparaIFile, ricevutaDelCanone } from "../src/lavoro/ricevuta.server";
 import { messaggiFinti } from "../src/messaggi.server";
 
 // ARCHITECTURE.md, «Velocità con molti utenti»: ogni pagina principale, sui dati grandi, a ogni modifica proposta.
@@ -126,7 +126,7 @@ const laSuaRicevuta = async (cliente: string) =>
 
 // Una ricevuta dell'agenzia dell'operatore con i suoi due PDF veri (sessione 5c): nei dati grandi sono finti, e non pesano.
 async function unaRicevuta(quale?: string) {
-  const [foglio, pdf] = (await preparaIFile(RICEVUTA_DI_LUCA, new Date())).map((f) => f.contenuto);
+  const [foglio, pdf] = (await preparaIFile(ricevutaDelCanone(RICEVUTA_DI_LUCA), new Date())).map((f) => f.contenuto);
   const collegamento = await pool.connect();
   try {
     await collegamento.query("begin");
@@ -200,7 +200,9 @@ describe("velocità delle pagine sui dati grandi", () => {
           await pool.query<{ id: string }>(
             `select l.casa_id as id from incasso y join locazione l on l.id = y.locazione_id
              where y.consegna_id is null and y.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-             group by l.casa_id order by count(*) desc, l.casa_id limit 1`,
+             group by l.casa_id having not $1 or sum(y.importo) < 500000 order by count(*) desc, l.casa_id limit 1`,
+            // Il foglio c'è solo se così si può registrare: sotto la soglia dei contanti.
+            [Boolean(tetto.delModulo)],
           )
         ).rows[0]?.id
       : percorso.includes(":casa")
@@ -261,6 +263,13 @@ describe("velocità delle pagine sui dati grandi", () => {
       .replace(":codice", codice ?? ":codice")
       .replace(":modulo", crypto.randomUUID())
       .replace("*", "non-esiste");
+    // I campi dell'anteprima sono quelli che la pagina ha appena scritto nel suo modulo, più la fattura.
+    const delModulo = new URLSearchParams({ fattura: "12/2026" });
+    if (tetto.delModulo) {
+      const pagina = await rispondi(new Request(`${QUI}${indirizzo.replace("/anteprima", `?modulo=${crypto.randomUUID()}`)}`, { headers: { cookie } }));
+      for (const [campo] of (await pagina.text()).matchAll(/<input[^>]* name="(?:incassi|visto)"[^>]*>/g))
+        delModulo.append(/ name="([^"]+)"/.exec(campo)?.[1] ?? "", / value="([^"]*)"/.exec(campo)?.[1] ?? "");
+    }
     // Un invio va ai dati della pagina, come lo manda la pagina, con i campi nel corpo.
     const [percorsoDellInvio = "", campi = ""] = indirizzo.split("?");
     const richiesta = () =>
@@ -270,7 +279,9 @@ describe("velocità delle pagine sui dati grandi", () => {
             headers: { cookie, origin: QUI, "content-type": "application/x-www-form-urlencoded" },
             body: campi,
           })
-        : new Request(`${QUI}${indirizzo}`, { headers: { cookie } });
+        : tetto.delModulo
+          ? new Request(`${QUI}${indirizzo}`, { method: "POST", headers: { cookie, origin: QUI }, body: delModulo })
+          : new Request(`${QUI}${indirizzo}`, { headers: { cookie } });
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(richiesta());
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);

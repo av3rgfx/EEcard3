@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { caricaViaDeiTigli, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
+import { TYPST } from "../src/typst.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
 import { accendiAllOra, COMPUTER, database, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO } from "./aiuto.ts";
@@ -12,7 +16,7 @@ import { ELENA, preparaElena } from "./incassi.ts";
 import { CASA, CHIARA, LOCAZIONE, preparaIlPratello } from "./pratello.ts";
 
 // Una consegna sola (pezzo 6, sessione 6b): le storie 1 e 2 del pezzo 6 in docs/storie-di-prova.md, fino a «Consegna
-// registrata». La ricevuta della consegna arriva con la 6c, le pagine di Marta con la 6d. Ogni storia ha un database suo, che
+// registrata» con la sua ricevuta (sessione 6c). Le pagine di Marta arrivano con la 6d. Ogni storia ha un database suo, che
 // alla fine sparisce. Febbraio 2027 è qui il mese prossimo (e2e/giorni.ts).
 const MESE = ilMese(PRIMO).toLowerCase();
 const ANNO = PRIMO.slice(0, 4);
@@ -20,9 +24,14 @@ const delMese = (n: number) => piuGiorni(PRIMO, n - 1);
 const ilTitolo = (pagina: Page, nome: string) => pagina.getByRole("heading", { level: 1, name: nome, exact: true });
 const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra la consegna" });
 const fattura = (pagina: Page) => pagina.getByLabel("Fattura del compenso");
+// Il foglio in piccolo è arrivato davvero, non solo il suo posto.
+const siVede = (pagina: Page, nome: RegExp) =>
+  expect.poll(() => pagina.getByRole("img", { name: nome }).evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth)).toBe(744);
+const ANTEPRIMA = /^Anteprima della ricevuta della consegna/;
+const iPassi = (pagina: Page) => pagina.getByRole("listitem").filter({ hasText: /^[1-4]/ });
 const daConsegnare = (pagina: Page) => pagina.getByRole("status").filter({ hasText: "Da consegnare a" });
 async function ancheA(pagina: Page, nome: string) {
-  for (const width of [360, 768]) {
+  for (const width of [360, 768, 1120]) {
     await pagina.setViewportSize({ width, height: 900 });
     await nonEsceDiLato(pagina);
     await schermata(pagina, `${nome}-${String(width)}`);
@@ -99,6 +108,11 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await expect(page.getByRole("region", { name: `${ilMese(PRIMO)} ${ANNO}` })).toContainText(/Incassato\s*940,00 €\s*Compenso di ƎE\s*5% di canone e spese, IVA compresa\s*− 47,00 €/);
     await expect(daConsegnare(page)).toHaveText("Da consegnare a Marta Ferri893,00 €in contanti");
 
+    // Il foglio accanto dice quando si vedrà.
+    await expect(page.getByRole("figure")).toHaveText("La ricevuta, come verrà stampata in due copieLa ricevuta si vede qui quando il conto, la fattura e chi ritira sono a posto.");
+    const chieste: string[] = [];
+    page.on("request", (richiesta) => chieste.push(richiesta.url()));
+
     // Niente si registra finché manca qualcosa, e il pulsante dice sempre che cosa.
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await expect(registra(page)).toHaveAccessibleDescription("Scrivi il numero della fattura del compenso.");
@@ -108,6 +122,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await fattura(page).fill(`31/${ANNO}`);
     await expect(fattura(page)).not.toHaveAttribute("aria-invalid", "true");
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
+    await siVede(page, ANTEPRIMA);
 
     const altra = page.getByRole("checkbox", { name: "Ritira un'altra persona" });
     const chiRitira = page.getByRole("group", { name: "Chi ritira" });
@@ -115,6 +130,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await altra.press("Space");
     await expect(chiRitira).toContainText("Chi ritiraUn'altra persona, al posto di Marta Ferri");
     await expect(registra(page)).toHaveAccessibleDescription("Scrivi nome e cognome di chi ritira.");
+    await expect(page.getByRole("img", { name: ANTEPRIMA })).toHaveCount(0);
     await page.getByLabel("Nome e cognome di chi ritira").fill("Davide Serra");
     await expect(registra(page)).toHaveAccessibleDescription("Scrivi la data della delega.");
     await page.getByLabel("Data della delega").fill(delMese(6));
@@ -142,6 +158,10 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await expect(registra(page)).toHaveAccessibleDescription(`Scrivi perché il compenso di ${MESE} cambia.`);
     await page.getByLabel("Perché").fill(`sconto di ${MESE}`);
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
+    await siVede(page, ANTEPRIMA);
+    // Il nome di chi ritira e il motivo non finiscono negli indirizzi, e il foglio non registra niente.
+    expect(chieste.some((indirizzo) => indirizzo.endsWith("/consegna/anteprima"))).toBe(true);
+    expect(chieste.join("\n")).not.toMatch(/davide|serra|sconto/i);
     await guarda(page, "p6-s2-3-pieno");
     await ancheA(page, "p6-s2-3-pieno");
     expect(await consegne(acceso.prova)).toEqual([]);
@@ -206,7 +226,7 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await guarda(page, "p6-s2-4-controllo");
     await page.setViewportSize(COMPUTER);
     rete.ceLa = true;
-    await expect(ilTitolo(page, "Consegna registrata")).toBeFocused();
+    await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeFocused();
     expect(rete.invii).toBe(1);
     expect(page.url()).toBe(modulo);
     const carta = page.getByRole("region", { name: "Consegna registrata" });
@@ -215,6 +235,14 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await expect(carta).toContainText(`Il calcolo dava 47,00 €. Perché: sconto di ${MESE}`);
     await expect(carta).toContainText(`Fattura del compenso n. 31/${ANNO}`);
     await expect(carta).toContainText(/Registrata da Sara Bianchi alle 11:\d\d\./);
+    // I passi sulle due copie, con chi ritira davvero.
+    await expect(iPassi(page)).toHaveText([
+      /^1Stampa le due copie/,
+      "2Firma per ƎE, su tutte e due.",
+      "3Consegna 895,00 € a Davide Serra e fai firmare per ricevuta, su tutte e due.",
+      "4Una copia va a Davide Serra, l'altra resta in agenzia.",
+    ]);
+    await siVede(page, /^Il foglio della ricevuta della consegna n\. 1\//);
     await guarda(page, "p6-s2-4-registrata");
     await ancheA(page, "p6-s2-4-registrata");
 
@@ -227,16 +255,16 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await guarda(elena, "p6-s2-5-gia-consegnato");
     await elena.setViewportSize(COMPUTER);
     await avviso.getByRole("link", { name: "Apri la consegna" }).click();
-    await expect(ilTitolo(elena, "Consegna registrata")).toBeFocused();
+    await expect(ilTitolo(elena, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeFocused();
     await altroComputer.close();
 
     // Ricaricando, tornando indietro e riaprendo dalla casa: sempre quella.
     await page.reload();
-    await expect(ilTitolo(page, "Consegna registrata")).toBeVisible();
+    await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeVisible();
     await page.getByRole("link", { name: "Torna alla casa" }).click();
     await expect(page.getByRole("link", { name: /^Registra la consegna/ })).toHaveCount(0);
     await page.goBack();
-    await expect(ilTitolo(page, "Consegna registrata")).toBeVisible();
+    await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeVisible();
     await page.goto(`/lavoro/case/${CASA}/consegna`);
     await expect(page.getByRole("main")).toContainText(`Niente da consegnareQuando in agenzia si incassa un canone di questa casa, qui c'è quanto consegnare.L'ultima: 895,00 € a Davide Serra`);
     await guarda(page, "p6-s2-5-niente");
@@ -244,6 +272,8 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     await page.goto("/lavoro/coda");
     await expect(page.getByText("Niente in coda")).toBeVisible();
     expect(await consegne(acceso.prova)).toEqual([{ importo: 89_500, fattura: `31/${ANNO}`, delegato: "Davide Serra" }]);
+    // Una consegna, una ricevuta, un numero: due invii e due computer non ne hanno fatti altri.
+    expect((await acceso.prova.pool.query("select numero from ricevuta where consegna_id is not null")).rows).toEqual([{ numero: 1 }]);
   });
 });
 
@@ -254,7 +284,14 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
   test.use({ baseURL: APP, viewport: COMPUTER });
   test.describe.configure({ mode: "serial" });
   let acceso: Awaited<ReturnType<typeof accendi>>;
+  // Typst con un guasto a comando: finché c'è il file «guasto» esce subito, con un errore.
+  const CARTELLA = mkdtempSync(join(tmpdir(), "eecard3-typst-"));
+  const GUASTO = join(CARTELLA, "guasto");
   test.beforeAll(async () => {
+    const programma = join(CARTELLA, "typst");
+    writeFileSync(programma, `#!/bin/sh\n[ -e '${GUASTO}' ] && exit 1\nexec '${resolve(TYPST.programma)}' "$@"\n`);
+    chmodSync(programma, 0o755);
+    process.env.CONNETTO_TYPST = programma;
     acceso = await accendi(IL_14, "10:00", 3110, async (prova) => {
       // La 31 è firmata senza la regola del compenso; la 32 è di una società, che rappresenta Marta.
       await creaCasa(prova.pool, 31, { senzaRegola: true, dal: PRIMO, attivaDal: PRIMO });
@@ -263,7 +300,11 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
       await paga(prova, { personaId: idDi("inquilino"), casaId: ID_TIGLI }, 127_500, alleOre(delMese(12), "10:40"));
     });
   });
-  test.afterAll(() => acceso.spegni());
+  test.afterAll(async () => {
+    await acceso.spegni();
+    delete process.env.CONNETTO_TYPST;
+    rmSync(CARTELLA, { recursive: true, force: true });
+  });
 
   test("3 e 4. Marta passa: tutto è già spuntato, manca solo il numero della fattura", async ({ page, context }) => {
     await saraEntra(page, context);
@@ -277,12 +318,69 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await expect(registra(page)).toHaveAccessibleDescription("Scrivi il numero della fattura del compenso.");
     await guarda(page, "p6-s1-3-modulo");
     await ancheA(page, "p6-s1-3-modulo");
+    await page.setViewportSize(COMPUTER);
+    // Se la ricevuta non si prepara la consegna non c'è, e il numero nemmeno: si riprova con lo stesso modulo.
+    await fattura(page).fill(`8/${ANNO}`);
+    await siVede(page, ANTEPRIMA);
+    const modulo = page.url();
+    writeFileSync(GUASTO, "");
+    await registra(page).click();
+    const avviso = page.getByRole("alert");
+    await expect(avviso).toHaveText(
+      "La consegna non è registrata: la ricevuta non si è preparata. Riprova; se non riesce ancora, i soldi restano in agenzia finché non si registra.",
+    );
+    await expect(avviso).toBeFocused();
+    await expect(fattura(page)).toHaveValue(`8/${ANNO}`);
+    expect(await consegne(acceso.prova)).toEqual([]);
+    await guarda(page, "p6-s1-4-senza-ricevuta");
+    await page.setViewportSize(COMPUTER);
+    // Un carattere che la ricevuta non può stampare: nel modulo si dice prima di registrare, in un nome già salvato dopo.
+    await fattura(page).fill(`8/${ANNO} ✔`);
+    await expect(registra(page)).toHaveAccessibleDescription("Togli «✔» dal numero della fattura: sulla ricevuta non si può stampare.");
+    await guarda(page, "p6-s1-4-non-si-stampa");
+    await page.setViewportSize(COMPUTER);
+    rmSync(GUASTO);
+    await acceso.prova.pool.query("update persona set nome = '李' where id = $1", [idDi("proprietario")]);
+    await fattura(page).fill(`8/${ANNO}`);
+    await registra(page).click();
+    await expect(avviso).toHaveText(
+      "La consegna non è registrata: «李» sulla ricevuta non si può stampare. Riscrivi in lettere latine il nome o l'indirizzo che lo contiene, poi registra di nuovo.",
+    );
+    expect(await consegne(acceso.prova)).toEqual([]);
+    await guarda(page, "p6-s1-4-nome-da-riscrivere");
+    await page.setViewportSize(COMPUTER);
+    await acceso.prova.pool.query("update persona set nome = 'Marta' where id = $1", [idDi("proprietario")]);
+    writeFileSync(GUASTO, "");
+    // Il foglio in piccolo è un di più: se non si disegna, il modulo resta com'è e lo dice.
+    await fattura(page).fill(`9/${ANNO}`);
+    await expect(page.getByRole("figure")).toContainText("Il foglio in piccolo non si è caricato. Il resto funziona lo stesso.");
+    await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
+    rmSync(GUASTO);
+    expect(existsSync(GUASTO)).toBe(false);
     // Con la sola tastiera: il numero, e Invio registra.
     await fattura(page).fill(`8/${ANNO}`);
     await fattura(page).press("Enter");
-    await expect(ilTitolo(page, "Consegna registrata")).toBeFocused();
+    await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 1/${ANNO}`)).toBeFocused();
+    expect(page.url()).toBe(modulo);
     await expect(page.getByRole("region", { name: "Consegna registrata" })).toContainText("1.211,25 €in contantiRitirata da Marta Ferri.");
+    await expect(iPassi(page)).toHaveText([
+      /^1Stampa le due copieSi aprono in un'altra scheda: da lì premi Stampa, senza fronte-retro\.$/,
+      "2Firma per ƎE, su tutte e due.",
+      "3Consegna 1.211,25 € a Marta Ferri e fai firmare per ricevuta, su tutte e due.",
+      "4Una copia va a Marta Ferri, l'altra resta in agenzia.",
+    ]);
+    await siVede(page, /^Il foglio della ricevuta della consegna n\. 1\//);
     await guarda(page, "p6-s1-4-registrata");
+    await page.setViewportSize(COMPUTER);
+    // Il foglio da stampare e la copia in PDF si aprono in un'altra scheda; il nome del file dice di quale ricevuta è.
+    for (const [nome, salvato] of [["Stampa le due copie", "-da-firmare"], ["Apri la copia in PDF", ""]] as const) {
+      const collegamento = page.getByRole("link", { name: nome });
+      await expect(collegamento).toHaveAttribute("target", "_blank");
+      const file = await page.request.get((await collegamento.getAttribute("href")) ?? "");
+      expect([file.status(), file.headers()["content-type"], file.headers()["cache-control"], file.headers()["content-disposition"]]).toEqual([
+        200, "application/pdf", "no-store", `inline; filename="Ricevuta-della-consegna-1-${ANNO}${salvato}.pdf"`,
+      ]);
+    }
     expect(await consegne(acceso.prova)).toEqual([{ importo: 121_125, fattura: `8/${ANNO}`, delegato: null }]);
   });
 
@@ -365,7 +463,8 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     // Intanto arriva un altro incasso: non ferma la consegna, e resta da consegnare con gli altri quattro.
     await incassaIn(pool, 30, { parti: [[DOPO, 1]], giorno: delMese(13) });
     await registra(page).click();
-    await expect(ilTitolo(page, "Consegna registrata")).toBeFocused();
+    await expect(ilTitolo(page, `Consegna registrata · ricevuta n. 3/${ANNO}`)).toBeFocused();
+    await siVede(page, /^Il foglio della ricevuta della consegna n\. 3\//);
     await guarda(page, "p6-limite-registrata");
     await ancheA(page, "p6-limite-registrata");
     await page.goto(`/lavoro/case/${casaN(30)}/consegna`);
@@ -393,11 +492,27 @@ test.describe("Pezzo 6, storia 1. Marta ritira in agenzia, e le case difficili",
     await schermata(pagina, "p6-senza-javascript-cambiato");
     expect(await consegne(acceso.prova)).toHaveLength(prima);
     await registra(pagina).click();
-    await expect(ilTitolo(pagina, "Consegna registrata")).toBeVisible();
+    await expect(ilTitolo(pagina, `Consegna registrata · ricevuta n. 4/${ANNO}`)).toBeVisible();
+    await expect(pagina.getByRole("link", { name: "Stampa le due copie" })).toBeVisible();
     expect(await consegne(acceso.prova)).toHaveLength(prima + 1);
     await senza.close();
     // L'altro acconto resta, e il conto dice quanto compenso di quel mese è già contato (dopo uno sconto, la cifra piena).
     await page.goto(`/lavoro/case/${casaN(33)}/consegna`);
     await expect(page.getByRole("group", { name: "Il conto" })).toContainText(`5% di canone e spese, IVA compresa: di ${MESE}, 20,00 € già contati`);
+  });
+
+  // Le consegne registrate prima della 6c non hanno una ricevuta, e nessuna si inventa dopo: la pagina lo dice.
+  test("una consegna di prima della ricevuta: si legge com'è, senza niente da stampare", async ({ page, context }) => {
+    const { rows } = await acceso.prova.pool.query<{ id: string }>("select id from consegna where casa_id = $1", [ID_TIGLI]);
+    const id = rows[0]?.id ?? "";
+    await acceso.prova.pool.query(`begin; set local session_replication_role = replica;
+      delete from file_della_ricevuta where ricevuta_id in (select id from ricevuta where consegna_id = '${id}'); delete from ricevuta where consegna_id = '${id}'; commit`);
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/case/${ID_TIGLI}/consegna?modulo=${id}`);
+    await expect(ilTitolo(page, "Consegna registrata")).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("Quando è stata registrata, Connetto non faceva ancora la ricevuta della consegna: non c'è un foglio da stampare.");
+    await expect(page.getByRole("link", { name: /Stampa|PDF/ })).toHaveCount(0);
+    await expect(page.getByRole("figure")).toHaveCount(0);
+    await guarda(page, "p6-di-prima");
   });
 });

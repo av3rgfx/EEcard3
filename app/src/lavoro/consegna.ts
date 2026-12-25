@@ -4,6 +4,7 @@ import { compensoDaTrattenere, regolaCompleta, type ImportiDelMese, type PrimaDi
 import { LUNGHEZZA_DEL_MOTIVO, meseDi } from "./correzione.ts";
 import { euro, importoScritto, leggiData, leggiImporto } from "./importi.ts";
 import { quandoRegistrato, SOGLIA_DEI_CONTANTI } from "./incasso.ts";
+import { cheNonSiStampa } from "./ricevuta.ts";
 
 // La consegna in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; scelte A–C, J, K e L e proposte 6 e 9 del ticket
 // .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; ARCHITECTURE.md, «Esiti della sessione 6b»): il conto per
@@ -52,10 +53,12 @@ export type CampiDellaConsegna = {
 export const LUNGHEZZA_DELLA_FATTURA = 40;
 export const LUNGHEZZA_DI_CHI_RITIRA = 120;
 
+// Un segno che non si vede, copiato insieme al numero della fattura, può rovesciare la cifra accanto sulla ricevuta, che poi non
+// si cambia più (revisione di sicurezza della 6c): qui i caratteri senza forma si tolgono.
 export function campiDalModulo(modulo: Pick<FormData, "get" | "getAll">): CampiDellaConsegna {
   const campo = (nome: string, lungo = 100) => {
     const valore = modulo.get(nome);
-    return typeof valore === "string" ? valore.replace(/\p{Cc}/gu, " ").slice(0, lungo) : "";
+    return typeof valore === "string" ? valore.replace(/\p{Cc}/gu, " ").replace(/\p{Cf}/gu, "").slice(0, lungo) : "";
   };
   const piu = (nome: string) => modulo.getAll(nome).filter((v) => typeof v === "string");
   return {
@@ -149,6 +152,8 @@ export type Impedimento =
   | { perche: "delega-futura" }
   | { perche: "delega-prima"; dal: string; rappresentante: string }
   | { perche: "controllo" }
+  // Un carattere che la ricevuta non può stampare: senza dirlo, la consegna fallirebbe ogni volta.
+  | { perche: "non-si-stampa"; campo: `motivo-${string}` | "fattura" | "nome"; cosa: string }
   // Lo dice solo il server, che conosce le consegne di prima.
   | { perche: "delega-usata"; giorno: string };
 
@@ -157,15 +162,19 @@ export function cosaImpedisce(ora: DaConsegnare, campi: CampiDellaConsegna, oggi
   if (righe.length === 0) return { perche: "nessun-incasso" };
   if (!ora.siConsegna) return { perche: "incarico" };
   if (righe.some((r) => r.calcolato === null)) return { perche: "regola" };
-  for (const { id: meseId, mese, incassato, calcolato, errore } of righe) {
+  for (const { id: meseId, mese, incassato, calcolato, motivo, errore } of righe) {
     if (errore === "compenso") return { perche: "compenso", meseId, mese, calcolato: calcolato ?? 0 };
     if (errore === "troppo") return { perche: "compenso-troppo", meseId, mese, incassato };
     if (errore === "motivo") return { perche: "motivo", meseId, mese };
+    const cosa = cheNonSiStampa(motivo ?? "");
+    if (cosa) return { perche: "non-si-stampa", campo: `motivo-${meseId}`, cosa };
   }
   if (!netto) return { perche: "niente-da-consegnare" };
   if (ora.contantiOggi + netto >= SOGLIA_DEI_CONTANTI) return { perche: "contanti", giaOggi: ora.contantiOggi };
   const fattura = pulito(campi.fattura);
   if (compenso && !/\d/.test(fattura)) return { perche: "fattura", ...(!fattura && { manca: true as const }) };
+  const nellaFattura = compenso ? cheNonSiStampa(fattura) : null;
+  if (nellaFattura) return { perche: "non-si-stampa", campo: "fattura", cosa: nellaFattura };
   const { rappresentante } = ora;
   if (ora.societaId && !rappresentante) return { perche: "rappresentante" };
   return campi.altraPersona ? cosaMancaAllaDelega(campi, rappresentante, oggi) : null;
@@ -173,6 +182,8 @@ export function cosaImpedisce(ora: DaConsegnare, campi: CampiDellaConsegna, oggi
 
 function cosaMancaAllaDelega({ nome, delegaDel, controllata }: CampiDellaConsegna, rappresentante: DaConsegnare["rappresentante"], oggi: string): Impedimento | null {
   if (!/\p{L}.* .*\p{L}/u.test(pulito(nome))) return { perche: "nome" };
+  const cosa = cheNonSiStampa(nome);
+  if (cosa) return { perche: "non-si-stampa", campo: "nome", cosa };
   const del = leggiData(delegaDel);
   if (!("giorno" in del)) return { perche: "data-della-delega" };
   if (del.giorno > oggi) return { perche: "delega-futura" };
@@ -216,6 +227,10 @@ export function inParole(i: Impedimento, chi: string): string {
       return `La delega è di prima ${delGiorno(i.dal)}, quando ${i.rappresentante} ha cominciato a rappresentare ${chi}: ne serve una nuova.`;
     case "controllo":
       return "Spunta che hai controllato la delega e il documento d'identità.";
+    case "non-si-stampa":
+      return i.campo === "nome"
+        ? `Scrivi il nome in lettere latine: «${i.cosa}» sulla ricevuta non si può stampare.`
+        : `Togli «${i.cosa}» ${i.campo === "fattura" ? "dal numero della fattura" : "da «Perché»"}: sulla ricevuta non si può stampare.`;
     case "delega-usata":
       return `Questa delega è già servita ${ilGiorno(i.giorno)}. Vale per un ritiro solo: ne serve una nuova.`;
   }
@@ -244,6 +259,8 @@ export function campoDi(i: Impedimento): string | null {
       return "delega-del";
     case "controllo":
       return "controllata";
+    case "non-si-stampa":
+      return i.campo;
     default:
       return null;
   }
@@ -258,3 +275,5 @@ export function chiHaRitirato(c: { chi: string; ritira: string; delegaDel: strin
 }
 
 export const paginaDellaConsegna = (casaId: string, modulo?: string) => `/lavoro/case/${encodeURIComponent(casaId)}/consegna${modulo ? `?modulo=${encodeURIComponent(modulo)}` : ""}`;
+// Dove la pagina chiede il foglio prima di registrare (lavoro-consegna-anteprima.ts).
+export const anteprimaDellaRicevuta = (casaId: string) => `/lavoro/case/${encodeURIComponent(casaId)}/consegna/anteprima`;

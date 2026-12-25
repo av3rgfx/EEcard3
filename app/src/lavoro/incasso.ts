@@ -158,12 +158,13 @@ export function inParole(i: Impedimento, chi: string): string {
 export const paginaDellaRicevuta = ({ personaId, casaId, modulo }: { personaId: string; casaId: string; modulo: string }) =>
   `/lavoro/persone/${encodeURIComponent(personaId)}/incasso?${new URLSearchParams({ casa: casaId, modulo }).toString()}`;
 // Ogni ricevuta ha un numero solo: quello di Connetto, «n. 1/2027», o quello del foglio di carta, «di carta n. 12».
-export type NumeroDellaRicevuta = { numero: number | null; anno: number; carta?: number | null; blocchetto?: string | null };
+// Le ricevute della consegna hanno una serie loro (sessione 6c): «n. 1/2027» c'è due volte, e il file lo dice nel nome.
+export type NumeroDellaRicevuta = { numero: number | null; anno: number; carta?: number | null; blocchetto?: string | null; dellaConsegna?: boolean };
 export const numeroDellaRicevuta = (r: NumeroDellaRicevuta) =>
   r.carta ? `di carta n.\u00a0${String(r.carta)}${r.blocchetto ? ` del blocchetto ${r.blocchetto}` : ""}` : `n.\u00a0${String(r.numero)}/${String(r.anno)}`;
-// Il nome del file, senza spazi: «Ricevuta-1-2027», «Copia-ricevuta-di-carta-12-2027».
+// Il nome del file, senza spazi: «Ricevuta-1-2027», «Copia-ricevuta-di-carta-12-2027», «Ricevuta-della-consegna-1-2027».
 export const fileInParole = (r: NumeroDellaRicevuta) =>
-  [r.carta ? "Copia-ricevuta-di-carta" : "Ricevuta", ...(r.carta && r.blocchetto ? [r.blocchetto] : []), String(r.carta ?? r.numero), String(r.anno)].join("-");
+  [r.carta ? "Copia-ricevuta-di-carta" : r.dellaConsegna ? "Ricevuta-della-consegna" : "Ricevuta", ...(r.carta && r.blocchetto ? [r.blocchetto] : []), String(r.carta ?? r.numero), String(r.anno)].join("-");
 
 // Stessa casa, stesso giorno e stessa cifra: un avviso, non un blocco (ARCHITECTURE.md, «Nessun doppione»).
 // «foglioDel»: il giorno del foglio di carta, quando non è oggi.
