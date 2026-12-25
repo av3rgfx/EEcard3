@@ -513,6 +513,15 @@ describe("«Cambia» (scelta E)", () => {
   const daSara = (dopo: Preferenza, { operatore: chi = sara, fonte = "banco", casa = casaN(1), adesso = ADESSO }: { operatore?: typeof sara; fonte?: FonteDellaPreferenza; casa?: string; adesso?: Date } = {}) =>
     cambiaLaPreferenza(prova.db, casa, dopo, { operatore: chi, fonte }, adesso);
 
+  // L'ora si prende quando la richiesta arriva, il turno quando la casa è libera: chi ha chiesto prima può scrivere dopo
+  // (trovato dalla prova di sforzo, fine del pezzo 6).
+  test("due cambi quasi insieme restano nell'ordine in cui sono stati fatti, anche se il secondo aveva chiesto per primo", async () => {
+    const prima = new Date(ADESSO.getTime() - 40);
+    expect(await daMarta("agenzia")).toEqual({ esito: "cambiata" });
+    expect(await daSara("bonifico", { adesso: prima })).toEqual({ esito: "cambiata" });
+    expect(await fatti()).toMatchObject([{ prima: "bonifico", dopo: "agenzia" }, { prima: "agenzia", dopo: "bonifico" }]);
+  });
+
   test("da Marta, e da Sara con la fonte: ogni cambio resta con la data, chi, e com'era prima", async () => {
     expect(await daMarta("agenzia")).toEqual({ esito: "cambiata" });
     expect(await come()).toBe("agenzia");

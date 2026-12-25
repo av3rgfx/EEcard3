@@ -77,7 +77,7 @@ async function consegna(casaId: string, quali = (tutti: DaConsegnare["incassi"])
   return { id: modulo, ricevuta: ricevuta?.id ?? "", laRicevuta: { href: `/ricevute/${ricevuta?.id ?? ""}`, nome: `n.\u00a0${String(ricevuta?.numero)}/2027` } };
 }
 type Consegnata = Awaited<ReturnType<typeof consegna>>;
-const SOLO_QUANDO_LI_VEDI = "Premi «Ricevuto» solo quando vedi i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.";
+const SOLO_QUANDO_LI_VEDI = "Premi «Ricevuto» solo quando vedi i soldi sul conto.";
 const chePremeRicevuto = (c: Consegnata) => ({ id: c.id, conferma: true, contabile: `/ricevute/${c.ricevuta}/contabile.pdf` });
 
 beforeAll(async () => {

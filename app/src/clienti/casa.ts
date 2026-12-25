@@ -276,7 +276,7 @@ function consegnata(c: ConsegnaDelMese, prese: readonly ConsegnaDelMese[]): Sold
 const laSuaRicevuta = (c: ConsegnaDelMese) =>
   c.ricevuta ? { ricevuta: { href: `/ricevute/${c.ricevuta.id}`, nome: numeroDellaRicevuta({ ...c.ricevuta, carta: null, blocchetto: null }) } } : {};
 
-// Fine del pezzo 6: accanto a «Ricevuto», non solo sotto «Non lo vedi ancora?».
+// Per chi non deve premere: chi deve lo legge in «Non lo vedi ancora?» (ricevuto.tsx).
 const QUANDO_ARRIVA = "Un bonifico arriva di solito entro il giorno lavorativo dopo.";
 // Un bonifico (sessione 6e; DESIGN.md, «Consegna inviata» e «Stati, sempre parola e icona»): «Inviata» finché chi l'ha avuto non
 // preme «Ricevuto», poi «Consegnata» con chi e quando. A chi non può premerlo si dice a chi tocca.
@@ -287,7 +287,7 @@ function delBonifico(c: ConsegnaDelMese): Pick<Soldi, "stato" | "chi" | "bonific
   const aChi = c.aspetta ? `Il «Ricevuto» lo preme ${c.societa ? `chi rappresenta ${c.societa}` : c.chi}, quando vede i soldi sul conto. ${QUANDO_ARRIVA}` : conIlPunto(`È andato a ${c.societa ?? c.chi}`);
   return {
     stato: quando ? { nome: "Consegnata", quando } : { nome: "Inviata" },
-    ...(!quando && { chi: c.tocca ? `Premi «Ricevuto» solo quando vedi i soldi sul conto. ${QUANDO_ARRIVA}` : aChi }),
+    ...(!quando && { chi: c.tocca ? "Premi «Ricevuto» solo quando vedi i soldi sul conto." : aChi }),
     ...((c.tocca || contabile) && { bonifico: { id: c.id, conferma: c.tocca, contabile } }),
   };
 }

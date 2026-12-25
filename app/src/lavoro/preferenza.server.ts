@@ -33,10 +33,13 @@ export async function cambiaLaPreferenza(db: Database, casaId: string, dopo: Pre
     if (!ora) return { esito: "non-trovata" } as const;
     if (ora.come === dopo) return { esito: "uguale" } as const;
     const [persona, lavoro, fonte] = "personaId" in da ? [da.personaId, null, "piattaforma"] : [null, da.operatore.accountDiLavoroId, da.fonte];
+    // «adesso» è di quando la richiesta è arrivata: se ha aspettato la casa, un cambio arrivato dopo può essere già scritto. L'ora
+    // non viene mai prima di quella del cambio che segue, se no lo storico li direbbe al contrario.
     await tx.execute(sql`
       with cambiata as (update casa set consegna_preferita = ${dopo} where id = ${casaId})
       insert into fatto (voce, tipo, fonte, persona_id, da_lavoro_id, casa_id, prima, dopo, il)
-      values ('consegna', 'preferenza-cambiata', ${fonte}, ${persona}, ${lavoro}, ${casaId}, ${ora.come}, ${dopo}, ${adesso.toISOString()}::timestamptz)`);
+      values ('consegna', 'preferenza-cambiata', ${fonte}, ${persona}, ${lavoro}, ${casaId}, ${ora.come}, ${dopo}, greatest(${adesso.toISOString()}::timestamptz,
+        (select max(f.il) + interval '1 millisecond' from fatto f where f.casa_id = ${casaId} and f.tipo = 'preferenza-cambiata')))`);
     return { esito: "cambiata" } as const;
   });
 }

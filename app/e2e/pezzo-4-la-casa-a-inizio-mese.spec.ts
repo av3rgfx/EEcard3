@@ -209,7 +209,7 @@ test.describe("Pezzo 4, la casa a inizio mese", () => {
     await expect(fatti(marta).getByRole("definition")).toHaveText([
       "Marta FerriPaolo Gentile",
       "Chiara Monti",
-      "Marta Ferri",
+      "Marta FerriAnche la parte di Paolo Gentile.Per cambiare chi lo riceve, chiama ƎE.",
       "Marta Ferri",
       `Si trattiene dal canone: ${REGOLA}`,
     ]);

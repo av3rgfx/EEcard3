@@ -88,7 +88,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
         <div className="flex flex-col gap-3 overflow-hidden rounded-interno border border-linea bg-carta">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
             <p role="status" id={`parte-${consegna}`} className="min-w-0 flex-1 basis-40 text-base">
-              <span className="font-forte">Il tuo «Ricevuto» parte tra pochi secondi.</span> Resta su questa pagina.
+              <span className="font-forte">Parte tra pochi secondi.</span> Resta su questa pagina.
             </p>
             <button
               type="button"
@@ -132,7 +132,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer items-center self-start text-base font-forte text-rame underline underline-offset-4">Non lo vedi ancora?</summary>
         <p className="pb-2 text-base wrap-anywhere">
-          <ConIlNumero testo="Se dopo due giorni lavorativi non c'è, chiama ƎE. Intanto non devi fare nulla." telefono={telefono} />
+          <ConIlNumero testo="Un bonifico arriva di solito entro il giorno lavorativo dopo. Se dopo due giorni lavorativi non c'è, chiama ƎE. Intanto non devi fare nulla." telefono={telefono} />
         </p>
       </details>
     </div>

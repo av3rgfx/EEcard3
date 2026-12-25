@@ -1500,3 +1500,22 @@ describe("una persona ferma non vede niente, nemmeno con una sessione rimasta ap
     }
   });
 });
+
+// Dopo il «Ricevuto» c'è un file in più, la ricevuta com'era prima (sessione 6e). In fondo al file perché le prove sopra leggono
+// la consegna ancora da confermare; la conferma si scrive a mano, come quella consegna.
+describe("la ricevuta di prima del «Ricevuto» (fine del pezzo 6)", () => {
+  test("si apre solo a chi lavora nella sua agenzia, come gli altri file", async () => {
+    await prova.pool.query(`begin; set local session_replication_role = replica;
+      insert into conferma_della_consegna (consegna_id, persona_id) values ('${ID_BONIFICO}', '${MARTA}');
+      insert into file_della_ricevuta (ricevuta_id, tipo, contenuto) values ('${RICEVUTA_DEL_BONIFICO}', 'confermata', '%PDF-1.7 confermata'); commit`);
+    const loader = moduli.get(pagine.find((p) => p.percorso === "/lavoro/ricevute/:ricevuta/:file")?.file ?? "")?.loader;
+    for (const file of ["ricevuta-inviata.pdf", "ricevuta.pdf", "contabile.pdf"]) {
+      const indirizzo = `/lavoro/ricevute/${RICEVUTA_DEL_BONIFICO}/${file}`;
+      const visti = new Map<Chi, Esito>();
+      for (const chi of CHI) {
+        visti.set(chi, (await esitoDi(() => loader?.({ request: richiesta(indirizzo, chi), params: { ricevuta: RICEVUTA_DEL_BONIFICO, file }, context: {} }))).esito);
+      }
+      expect(Object.fromEntries(visti), file).toEqual(Object.fromEntries(CHI.map((chi) => [chi, chi === "operatore" ? P : DI_LAVORO.includes(chi) ? NT : EL])));
+    }
+  });
+});

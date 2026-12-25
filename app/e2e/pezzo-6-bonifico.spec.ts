@@ -231,10 +231,10 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     // Anche su un telefono piccolo «Annulla» è tutto in vista, sopra la barra in basso: dura 8 secondi.
     await marta.setViewportSize({ width: 360, height: 640 });
     await ricevuto(marta).click();
-    await expect(main.getByRole("status").filter({ hasText: "Il tuo «Ricevuto» parte tra pochi secondi. Resta su questa pagina." })).toBeVisible();
+    await expect(main.getByRole("status").filter({ hasText: "Parte tra pochi secondi. Resta su questa pagina." })).toBeVisible();
     const annulla = main.getByRole("button", { name: "Annulla" });
     await expect(annulla).toBeFocused();
-    await expect(annulla).toHaveAccessibleDescription("Il tuo «Ricevuto» parte tra pochi secondi. Resta su questa pagina.");
+    await expect(annulla).toHaveAccessibleDescription("Parte tra pochi secondi. Resta su questa pagina.");
     const [bottone, barra] = [await annulla.boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
     expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p6-s3-4-annulla");
@@ -466,7 +466,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     // Per la società che rappresenta, i soldi vanno sul conto della società.
     await marta.goto(`/casa/${casaN(2)}`);
     await marta.getByText("Come preferisci ricevere i soldi").first().click();
-    await expect(marta.getByText("ƎE li manda sul conto di Glicini Immobiliare S.r.l.", { exact: true })).toBeVisible();
+    await expect(marta.getByText("ƎE li manda sul conto di Glicini Immobiliare S.r.l. Se non le hai mai dato l'IBAN della società, chiama ƎE.", { exact: true })).toBeVisible();
     await marta.context().close();
   });
 

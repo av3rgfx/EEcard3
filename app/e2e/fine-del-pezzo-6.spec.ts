@@ -136,7 +136,7 @@ test.describe("Fine del pezzo 6", () => {
   test("con il testo al 200% «Cambia» si apre sotto il dito; e dice che cosa fare se ƎE non ha l'IBAN", async ({ browser }) => {
     const pagina = await marta(browser);
     const riga = inVista(pagina);
-    await expect(pagina.getByRole("main")).toContainText("Premi «Ricevuto» solo quando vedi i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.");
+    await expect(pagina.getByRole("main")).toContainText("Premi «Ricevuto» solo quando vedi i soldi sul conto.");
     await pagina.setViewportSize({ width: 360, height: 640 });
     await pagina.addStyleTag({ content: "html { font-size: 200% !important; }" });
     // Della riga resta in vista l'ultima parte, e lì si tocca. Con il mouse vero: «click» riporterebbe la riga in vista da sé.
