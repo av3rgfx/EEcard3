@@ -12,11 +12,18 @@ import { senzaInvisibili } from "./testo.ts";
 // mese, che cosa impedisce di registrarla e le parole per dirlo. Niente database: le stesse funzioni nel browser, per il
 // pulsante spento con il perché, e sul server, che decide.
 
-export type IncassoDaConsegnare = { id: string; giorno: string; chi: string; parti: { meseId: string; importo: number }[] };
+// «carta»: il numero del foglio, se è stato pagato con una ricevuta di carta.
+export type IncassoDaConsegnare = { id: string; giorno: string; chi: string; carta: number | null; parti: { meseId: string; importo: number }[] };
 // «incassato»: quanto ne è arrivato e non è ancora consegnato. «prima»: quanto ne è già stato consegnato, e quanto compenso
-// ne è già stato preso.
-export type MeseDaConsegnare = ImportiDelMese & { id: string; mese: string; incassato: number; prima: PrimaDiAdesso };
+// ne è già stato preso. «daPrima»: un mese da prima di Connetto, aggiunto dopo.
+export type MeseDaConsegnare = ImportiDelMese & { id: string; mese: string; incassato: number; prima: PrimaDiAdesso; daPrima: boolean };
+// Una contabile caricata per questa casa e non ancora in una consegna: chi l'ha caricata e quando.
+export type ContabileInSospeso = { id: string; da: string; mia: boolean; il: string };
 export type UltimaConsegna = { modulo: string; giorno: string; importo: number; ritira: string };
+// Quante consegne mostra lo «Storico» della scheda della casa, dalla più recente.
+export const CONSEGNE_NELLO_STORICO = 12;
+// Per quanti giorni «Oggi» fa seguire un bonifico a cui manca il «Ricevuto»: chi non entra mai in Connetto non resta lì per sempre.
+export const GIORNI_DEI_BONIFICI = 60;
 // Come chi riceve vuole i soldi (PRODUCT.md §10.3): sta nella casa e, se nessuno l'ha segnata, è «in agenzia».
 export type Preferenza = "agenzia" | "bonifico";
 export type DaConsegnare = Indirizzo & {
@@ -36,6 +43,8 @@ export type DaConsegnare = Indirizzo & {
   // Gli incassi non ancora consegnati, dal più vecchio, e i mesi che pagano.
   incassi: IncassoDaConsegnare[];
   mesi: MeseDaConsegnare[];
+  // Dalla più vecchia.
+  caricate: ContabileInSospeso[];
   ultima: UltimaConsegna | null;
 };
 
@@ -131,6 +140,18 @@ export function mezzoDaUsare(ora: Pick<DaConsegnare, "contantiOggi" | "preferenz
   return { mezzo: soloBonifico ? "bonifico" : (scelto ?? (ora.preferenza === "bonifico" ? "bonifico" : "contanti")), soloBonifico };
 }
 
+// Dopo un invio che non si è registrato, che cosa nella pagina riletta non è più com'era quando Sara ha premuto: «il conto e il
+// mezzo». Vuoto se è tutto uguale, e allora basta riprovare (fine del pezzo 6).
+const insieme = new Intl.ListFormat("it-IT", { type: "conjunction" });
+export function cambiatoIntanto(ora: DaConsegnare, inviati: CampiDellaConsegna): string {
+  const { netto, visto } = ilRiepilogo(ora, inviati);
+  return insieme.format([
+    ...(visto === inviati.visto ? [] : ["il conto"]),
+    ...((ora.preferenza ?? "agenzia") === inviati.preferenza ? [] : [`come ${ora.chi} riceve i soldi`]),
+    ...(mezzoDaUsare(ora, netto, inviati.mezzo).mezzo === inviati.mezzo ? [] : ["il mezzo"]),
+  ]);
+}
+
 // Una casa con qualcosa da consegnare, com'è in coda, in cima ad «Al banco» di chi riceve e nella scheda della casa: tutto ciò
 // che c'è da consegnare, e quanto resta tolto il compenso. Null se manca la regola.
 export type DaConsegnareInElenco = Indirizzo & {
@@ -148,10 +169,30 @@ export type DaConsegnareInElenco = Indirizzo & {
 };
 export type RigaInElenco = Omit<DaConsegnareInElenco, "mesi" | "incassato" | "netto" | "conBonifico" | "mancaLaRegola"> & Pick<DaConsegnare, "mesi" | "trattenuto" | "regola">;
 export function inElenco({ mesi, trattenuto, regola, ...casa }: RigaInElenco): DaConsegnareInElenco {
-  const tutto = { id: "", giorno: "", chi: "", parti: mesi.map((m) => ({ meseId: m.id, importo: m.incassato })) };
+  const tutto = { id: "", giorno: "", chi: "", carta: null, parti: mesi.map((m) => ({ meseId: m.id, importo: m.incassato })) };
   const { incassato, netto } = ilRiepilogo({ mesi, trattenuto, regola, incassi: [tutto] }, { incassi: [""], correzioni: {} });
   return { ...casa, mesi: mesi.map((m) => m.mese), incassato, netto, conBonifico: casa.preferenza === "bonifico" || (netto ?? 0) >= SOGLIA_DEI_CONTANTI, mancaLaRegola: netto === null };
 }
+
+// --- Prima di dare altri soldi (fine del pezzo 6). Connetto non può sapere se una consegna è già stata fatta e non registrata:
+// dove è possibile lo dice, e non ferma nessuno.
+export function contabileInSospeso(caricate: readonly Omit<ContabileInSospeso, "id">[], oggi: string): string | null {
+  const ultima = caricate.at(-1);
+  if (!ultima) return null;
+  return `${ultima.mia ? "Hai" : `${ultima.da} ha`} caricato una contabile per questa casa ${quandoRegistrato(ultima.il, oggi)}, e non è in nessuna consegna registrata. Prima di mandare altri soldi controlla se il bonifico è già partito.`;
+}
+export function consegnatoAMano(incassi: readonly Pick<IncassoDaConsegnare, "carta">[]): string | null {
+  const fogli = incassi.flatMap((i) => (i.carta === null ? [] : [String(i.carta)]));
+  if (fogli.length === 0) return null;
+  const numeri = `n.\u00a0${fogli.length === 1 ? "" : `${fogli.slice(0, -1).join(", ")} e `}${fogli.at(-1) ?? ""}`;
+  return fogli.length === 1
+    ? `Pagato con la ricevuta di carta ${numeri}: controlla che non sia già stato consegnato a mano.`
+    : `Pagati con le ricevute di carta ${numeri}: controlla che non siano già stati consegnati a mano.`;
+}
+// La cifra fissa si prende intera dal primo incasso: di un mese da prima di Connetto può essere già stata trattenuta. Il dubbio
+// resta finché se ne propone ancora una parte («calcolato»), anche dopo un primo acconto più basso.
+export const vaControllatoIlCompenso = (ora: Pick<DaConsegnare, "trattenuto" | "regola">, mese: Pick<MeseDaConsegnare, "daPrima">, calcolato: number | null) =>
+  ora.trattenuto && ora.regola.come === "fisso" && mese.daPrima && (calcolato ?? 0) > 0;
 
 // --- Che cosa impedisce di registrare, nell'ordine della pagina.
 type DelMese = { meseId: string; mese: string };

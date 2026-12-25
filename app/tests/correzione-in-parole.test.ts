@@ -7,6 +7,7 @@ import {
   fraseNelMese,
   giaCorretto,
   leggiLaCorrezione,
+  nomeDeiMesi,
   type LocazioneAttiva,
   type MeseAperto,
 } from "../src/lavoro/correzione";
@@ -132,6 +133,14 @@ test("l'operatore legge prima la frase dei clienti, solo per il mese di oggi e s
   expect(fraseNelMese(mesi, { ...ADESSO, canone: 88000, giornoDiScadenza: 31 }, "2027-02-03")).toBe("Corretto da ƎE il 3 febbraio: prima era 910,00 €.");
   expect(fraseNelMese(mesi, { ...ADESSO, giornoDiScadenza: 31 }, "2027-02-03")).toBeNull();
   expect(fraseNelMese(mesi, { ...ADESSO, canone: 88000 }, "2027-03-03")).toBeNull();
+});
+
+// Revisione OCR della 6f: una consegna può saltare un mese, e «da gennaio ad aprile» direbbe che c'è anche febbraio.
+test("i mesi di una consegna: di fila «da … a …», se no uno per uno", () => {
+  const nome = (...mesi: string[]) => nomeDeiMesi(mesi.map((m) => `${m}-01`));
+  expect(nome("2026-11", "2026-12", "2027-01")).toBe("Da novembre 2026 a gennaio 2027");
+  expect(nome("2027-02", "2027-03", "2027-04")).toBe("Da febbraio ad aprile 2027");
+  expect(nome("2027-01", "2027-03", "2027-04")).toBe("Gennaio 2027, marzo 2027 e aprile 2027");
 });
 
 describe("lo storico della casa", () => {

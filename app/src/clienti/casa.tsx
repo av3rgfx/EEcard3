@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Conferma, Importo, pulsantePrincipale } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
+import { unita } from "../lavoro/importi.ts";
 import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
 import { collegamento, ConIlNumero } from "./chiama.tsx";
 import { ComePreferisci, Ricevuto } from "./ricevuto.tsx";
@@ -83,11 +84,11 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
           {/* In fondo: aperto, il suo «Salva» non sta accanto a un altro pulsante. */}
-          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} perLa={casa.perLa} />}
+          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} perLa={casa.perLa} telefono={telefono} />}
           {casa.prossimo && (
             <dl className="flex flex-col gap-1 border-t border-linea pt-4">
               <dt className="text-secondario text-testo-secondario">Prossimo pagamento</dt>
-              <dd className="text-base font-forte">{casa.prossimo}</dd>
+              <dd className="text-base font-forte">{unita(casa.prossimo)}</dd>
             </dl>
           )}
           {casa.dove && (
@@ -126,11 +127,11 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
             {casa.chiFaCosa.map((f) => (
               <Dato key={f.nome} nome={f.nome}>
                 {f.righe.length === 1 ? (
-                  f.righe[0]
+                  unita(f.righe[0] ?? "")
                 ) : (
                   <ul>
                     {f.righe.map((riga, n) => (
-                      <li key={`${String(n)}-${riga}`}>{riga}</li>
+                      <li key={`${String(n)}-${riga}`}>{unita(riga)}</li>
                     ))}
                   </ul>
                 )}
@@ -143,8 +144,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
   );
 }
 
-// Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a). Una cifra non va a capo prima di «€».
-export const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
+// Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a).
 // La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.
 const LA_CIFRA = /\d[\d.]*,\d\d\u00a0€/;
 function ConIlConto({ frase, conto, stato, chi, bonifico, ricevuta, telefono }: Soldi & { telefono: string | null }) {
@@ -220,7 +220,7 @@ function Pagamenti({
       {testo && (
         <p className="flex gap-3 text-base">
           <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
-          <span className="min-w-0 wrap-anywhere">{testo}</span>
+          <span className="min-w-0 wrap-anywhere">{unita(testo)}</span>
         </p>
       )}
       {ricevuta && (

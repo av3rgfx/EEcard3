@@ -24,14 +24,16 @@ const PPI_DELL_ANTEPRIMA = 90;
 
 // Quanti incassi e consegne insieme tengono un collegamento al database, dei dieci che l'app ha (src/db.server.ts). Il
 // numero della ricevuta li mette comunque in fila, e chi ha il numero aspetta i suoi due file: senza questo limite, con
-// Typst fermo il banco pieno li occuperebbe tutti, e si fermerebbero anche le pagine dei clienti.
-const inFila = fila(4);
+// Typst fermo il banco pieno li occuperebbe tutti, e si fermerebbero anche le pagine dei clienti. Il «Ricevuto» dei clienti ha
+// la sua fila: molti premuti insieme non fanno aspettare chi sta al banco (fine del pezzo 6).
+const alBanco = fila(4);
+export const deiClienti = fila(2);
 
 // Registra «modulo» con la sua ricevuta: in fila con gli altri e, se la ricevuta non si fa, non è registrato niente. La
 // transazione è già tornata indietro, e il numero è ancora libero. «nonSiStampa»: il carattere che la ferma ogni volta, in un
 // nome o un indirizzo già salvato; null se vale la pena di riprovare.
 export type SenzaRicevuta = { esito: "senza-ricevuta"; errore: TypstNonRiuscito; nonSiStampa: string | null };
-export async function conLaSuaRicevuta<Esito>(modulo: string, registra: () => Promise<Esito>): Promise<Esito | SenzaRicevuta> {
+export async function conLaSuaRicevuta<Esito>(modulo: string, registra: () => Promise<Esito>, inFila = alBanco): Promise<Esito | SenzaRicevuta> {
   try {
     return await mentreSiRegistra(modulo, () => inFila(registra));
   } catch (errore) {

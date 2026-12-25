@@ -21,7 +21,9 @@ test("«Oggi» senza niente da seguire: la fascia della passkey e lo stato vuoto
   await expect(page.getByText("Hai una sola passkey: se perdi questo computer non entri.")).toBeVisible();
   await expect(page.getByText("Niente da seguire", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Qui arriveranno le chiamate avviate da Connetto, i messaggi non arrivati e le entrate ferme da sole."),
+    page.getByText(
+      "Gli incassi e le consegne da fare sono in «Coda». Qui arriveranno le chiamate avviate da Connetto, i messaggi non arrivati e le entrate ferme da sole.",
+    ),
   ).toBeVisible();
   await expect(page.getByText("Il lavoro di oggi arriverà qui presto", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Fermi da soli" })).toHaveCount(0);

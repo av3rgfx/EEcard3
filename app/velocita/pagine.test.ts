@@ -115,6 +115,16 @@ const unaGiornataPiena = () =>
       or consegna_id in (select id from consegna where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
         order by id limit ${String(CONSEGNE_DI_OGGI)}); commit`);
 
+// «Oggi» mostra i bonifici degli ultimi 60 giorni senza «Ricevuto» (fine del pezzo 6). I dati grandi si fermano al giorno delle
+// storie: qui i loro ultimi bonifici arrivano fino a oggi, se no dopo due mesi si misurerebbe un elenco vuoto.
+const bonificiFinoAOggi = async () => {
+  const daConfermare = `agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff') and mezzo = 'bonifico'
+    and not exists (select from conferma_della_consegna k where k.consegna_id = consegna.id)`;
+  await pool.query(`begin; set local session_replication_role = replica;
+    update consegna set giorno = giorno + ((now() at time zone 'Europe/Rome')::date - (select max(giorno) from consegna where ${daConfermare}))
+      where ${daConfermare} and giorno > (select max(giorno) - 60 from consegna where ${daConfermare}); commit`);
+};
+
 // Una ricevuta che quel cliente può leggere: del canone o, con «della=consegna» dopo «?», della consegna (sessione 6d).
 const laSuaRicevuta = async (cliente: string, dellaConsegna: boolean) =>
   (
@@ -207,7 +217,13 @@ describe("velocità delle pagine sui dati grandi", () => {
     const cliente = percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
     if (tetto.cliente) cookie = await cookieDiUnCliente(cliente);
     if (tetto.lavoro) cookie = await cookieDiLavoro();
-    if (percorso === "/lavoro/coda") await unaGiornataPiena();
+    if (percorso === "/lavoro/coda") {
+      await unaGiornataPiena();
+      // Con le statistiche appena rifatte PostgreSQL sceglieva di leggere tutte le case e tutte le locazioni (fine del pezzo 6): da
+      // solo le rifà quando vuole, e il controllo usciva rosso per caso.
+      await pool.query("analyze");
+    }
+    if (percorso === "/lavoro") await bonificiFinoAOggi();
     // L'inquilino al banco (sessione 3c): il foglio «Dove si paga» e l'adesione da inquilino si misurano su un inquilino
     // di oggi dell'agenzia dell'operatore che ha già «Dove si paga», con la sua casa, non su una pagina che non si stampa.
     // «Registra l'incasso» (sessione 5b) su chi paga in agenzia e ha più mesi da pagare.
@@ -327,7 +343,8 @@ describe("velocità delle pagine sui dati grandi", () => {
     const esito = await misura(pool, async () => {
       const risposta = await rispondi(richiesta());
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);
-      await risposta.text();
+      const testo = await risposta.text();
+      if (percorso === "/lavoro") expect(testo).toContain("Bonifici senza «Ricevuto»");
     }, 5, tetto.daVedere ? daVedere : tetto.statoDaVedere ? statoDaVedere : undefined);
     console.info(
       `${percorso}: ${String(Math.max(...esito.richiestePerGiro))} richieste, ${esito.medianaMs.toFixed(1)} ms ` +

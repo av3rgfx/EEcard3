@@ -44,6 +44,9 @@ export function euro(centesimi: number): string {
   return `${interi.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${decimali} €`;
 }
 
+// Una cifra in una frase non va a capo prima di «€».
+export const unita = (testo: string) => testo.replaceAll(" €", "\u00a0€");
+
 // Come sta già scritto in un campo: «1.180,50», vuoto se manca.
 export const importoScritto = (centesimi: number | null) => (centesimi === null ? "" : euro(centesimi).replace(" €", ""));
 

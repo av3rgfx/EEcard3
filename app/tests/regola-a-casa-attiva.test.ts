@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { ID_GLICINI, ID_GLICINI_8, caricaLeSocieta, idDella } from "../prova/societa-di-prova";
+import { ID_GLICINI, ID_GLICINI_8, ID_STUDIO_VERDI, caricaLeSocieta, idDella } from "../prova/societa-di-prova";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi, OGGI } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
@@ -123,6 +123,28 @@ describe("«Aggiungi la regola»", () => {
     expect(await aggiungiLaRegola(prova.db, sara, casaN(4), modulo([{ id: MARTA, giorno: "2026-12-10" }, { id: PAOLO, giorno: "2026-12-12" }]), OGGI)).toEqual({ esito: "aggiunta" });
     // Vale dal giorno in cui hanno firmato tutti.
     expect(regolaValeDal(await stato(casaN(4)))).toBe("2026-12-12");
+  });
+
+  // Fine del pezzo 6 (sessione 6f): ogni firma tiene ferma la società per cui è. Con i proprietari salvati in due ordini diversi le
+  // due transazioni si aspettavano a vicenda, e il database ne rifiutava una.
+  test("due case delle stesse due società, salvate insieme: entrano tutte e due", async () => {
+    for (const [n, societa] of [[15, [ID_GLICINI, ID_STUDIO_VERDI]], [16, [ID_STUDIO_VERDI, ID_GLICINI]]] as const) {
+      await creaCasa(prova.pool, n, { attivaDal: "2026-03-01", dal: "2026-03-01", senzaRegola: true });
+      for (const id of societa) await prova.pool.query("insert into proprieta (casa_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, '2020-01-01', 'societa')", [casaN(n), id, ID_AGENZIA]);
+    }
+    const inOrdine = await Promise.all([15, 16].map(async (n) => (await stato(casaN(n))).firmatari.map((f) => (f.tipo === "societa" ? f.societaId : f.personaId))));
+    const ferma = await prova.pool.connect();
+    try {
+      await ferma.query("begin");
+      await ferma.query("select 1 from societa for no key update");
+      const insieme = [15, 16].map((n, k) => aggiungiLaRegola(prova.db, sara, casaN(n), modulo((inOrdine[k] ?? []).map((id) => ({ id, giorno: OGGI }))), OGGI));
+      await expect.poll(async () => conta("pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()")).toBe(2);
+      await ferma.query("commit");
+      expect((await Promise.all(insieme)).map((e) => e.esito)).toEqual(["aggiunta", "aggiunta"]);
+    } finally {
+      ferma.release();
+    }
+    expect(inOrdine).toEqual([[MARTA, ID_GLICINI, ID_STUDIO_VERDI], [MARTA, ID_STUDIO_VERDI, ID_GLICINI]]);
   });
 
   test("per una società firma chi la rappresentava quel giorno", async () => {

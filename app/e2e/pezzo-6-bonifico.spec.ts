@@ -128,7 +128,7 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await expect(page.getByRole("region", { name: /^Via dei Tigli 14, int\. 3/ }).filter({ hasText: "Da consegnare con bonifico" })).toContainText("Preferisce riceverli con bonifico");
     await guarda(page, "p6-s3-2-al-banco");
     await page.goto(`/lavoro/case/${ID_TIGLI}`);
-    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Consegna del canone.*Marta Ferri.*Adesso con bonifico.*Scelto dalla sua casa in Connetto\./);
+    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Come si consegna il canone.*Marta Ferri.*Da qui in poi con bonifico.*Scelto dalla sua casa in Connetto\./);
     await guarda(page, "p6-s3-2-scheda");
     await page.setViewportSize(COMPUTER);
     await page.getByRole("link", { name: /^Registra la consegna/ }).click();
@@ -436,7 +436,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await foglio.getByRole("radio", { name: "Al telefono" }).check();
     await foglio.getByRole("button", { name: "Salva" }).click();
     await expect(page.getByText("Consegna del canone: adesso con bonifico.")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Sara Bianchi.*Adesso con bonifico.*Detto al telefono\./);
+    await expect(page.getByRole("region", { name: "Storico" })).toContainText(/Sara Bianchi.*Da qui in poi con bonifico.*Detto al telefono\./);
     await guarda(page, "p6-difficile-scheda");
     // Da «Al banco» di Marta, che la rappresenta: è lì, la fonte non si chiede.
     await page.setViewportSize(COMPUTER);
@@ -466,7 +466,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     // Per la società che rappresenta, i soldi vanno sul conto della società.
     await marta.goto(`/casa/${casaN(2)}`);
     await marta.getByText("Come preferisci ricevere i soldi").first().click();
-    await expect(marta.getByText("ƎE li manda sul conto di Glicini Immobiliare S.r.l.", { exact: true })).toBeVisible();
+    await expect(marta.getByText("ƎE li manda sul conto di Glicini Immobiliare S.r.l. Se non le hai mai dato l'IBAN della società, chiama ƎE.", { exact: true })).toBeVisible();
     await marta.context().close();
   });
 

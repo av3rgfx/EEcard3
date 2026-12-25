@@ -4,7 +4,7 @@ import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
-import { daConsegnareDellaCasaInJson } from "./consegna.server.ts";
+import { consegneDellaCasaInJson, daConsegnareDellaCasaInJson, type ConsegnaDellaCasa } from "./consegna.server.ts";
 import type { FonteDellaPreferenza } from "./preferenza.server.ts";
 import type { DatiDelCanone, MeseAperto } from "./correzione.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
@@ -308,7 +308,7 @@ export type LocazioneDellaCasa = {
   assicurazioneMese: number | null;
 };
 // Una correzione del canone nello storico della casa: chi, quando, perché, e i dati prima e dopo.
-export type CorrezioneDelCanone = { versione: number; giorno: string; chi: string; motivo: string; prima: DatiDelCanone; dopo: DatiDelCanone };
+export type CorrezioneDelCanone = { versione: number; giorno: string; il: string; chi: string; motivo: string; prima: DatiDelCanone; dopo: DatiDelCanone };
 export type Mancante =
   | "tipo"
   | "stipula"
@@ -326,9 +326,11 @@ export type Mancante =
   | "depositoPresso"
   | "assicurazioneMese";
 // Un cambio di come si consegna il canone (sessione 6e): chi l'ha scelto o segnato, e da dove.
-export type CambioDellaPreferenza = { giorno: string; chi: string; fonte: FonteDellaPreferenza | "piattaforma"; dopo: Preferenza };
+export type CambioDellaPreferenza = { giorno: string; il: string; chi: string; fonte: FonteDellaPreferenza | "piattaforma"; dopo: Preferenza };
 export type SchedaDellaCasa = Indirizzo & {
   preferenze: CambioDellaPreferenza[];
+  // Le ultime consegne del canone, dalla più recente: una in più di quante la scheda ne mostra (fine del pezzo 6).
+  consegne: ConsegnaDellaCasa[];
   id: string;
   indirizzo: string;
   attiva: boolean;
@@ -349,7 +351,7 @@ export type SchedaDellaCasa = Indirizzo & {
   // «daPrima»: aggiunto, e la correzione del canone non lo tocca.
   perCorreggere: { mesi: (MeseAperto & { daPrima: boolean })[] } | null;
 };
-export type MeseAggiunto = { mese: string; importo: number; giorno: string; chi: string };
+export type MeseAggiunto = { mese: string; importo: number; giorno: string; il: string; chi: string };
 
 // I dati di §10.2 che mancano, nell'ordine della scheda: sono anche quelli che si completano a casa attiva (sessione 4d).
 // L'assicurazione è «eventuale» e non manca mai, anche se a casa attiva si può ancora aggiungere; il suo mese sì, quando
@@ -407,6 +409,7 @@ export async function schedaDellaCasa(
         attivaDal: string | null;
         aggiunti: MeseAggiunto[];
         preferenze: CambioDellaPreferenza[];
+        consegne: ConsegnaDellaCasa[];
         daConsegnare: RigaInElenco[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
@@ -425,18 +428,19 @@ export async function schedaDellaCasa(
         (select coalesce(json_agg(${parte} || json_build_object('dal', x.dal, 'al', x.al)::jsonb order by x.creato_il, x.id), '[]')
           from inquilino x cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
           where x.locazione_id = (select id from l)) as inquilini,
-        (select coalesce(json_agg(json_build_object('versione', x.versione, 'giorno', x.giorno, 'chi', d.nome || ' ' || d.cognome,
+        (select coalesce(json_agg(json_build_object('versione', x.versione, 'giorno', x.giorno, 'il', x.creata_il, 'chi', d.nome || ' ' || d.cognome,
             'motivo', x.motivo, 'dopo', json_build_object(${datiDelCanone})) order by x.versione), '[]')
           from versione_del_canone x join account_di_lavoro d on d.id = x.da_lavoro_id where x.locazione_id = (select id from l)) as correzioni,
         c.attiva_dal::text as "attivaDal",
-        (select coalesce(json_agg(json_build_object('mese', k.mese, 'importo', t.dovuto, 'giorno', k.aggiunto_il, 'chi', d.nome || ' ' || d.cognome) order by f.il), '[]')
+        (select coalesce(json_agg(json_build_object('mese', k.mese, 'importo', t.dovuto, 'giorno', k.aggiunto_il, 'il', f.il, 'chi', d.nome || ' ' || d.cognome) order by f.il), '[]')
           from canone_del_mese k cross join lateral conto_del_mese(k.id) t
             join fatto f on f.canone_del_mese_id = k.id join account_di_lavoro d on d.id = f.da_lavoro_id
           where k.locazione_id = (select id from l) and k.aggiunto_il is not null) as aggiunti,
-        (select coalesce(json_agg(json_build_object('giorno', (f.il at time zone 'Europe/Rome')::date, 'chi', coalesce(d.nome || ' ' || d.cognome, p.nome || ' ' || p.cognome),
+        (select coalesce(json_agg(json_build_object('giorno', (f.il at time zone 'Europe/Rome')::date, 'il', f.il, 'chi', coalesce(d.nome || ' ' || d.cognome, p.nome || ' ' || p.cognome),
             'fonte', f.fonte, 'dopo', f.dopo) order by f.il, f.id), '[]')
           from fatto f left join account_di_lavoro d on d.id = f.da_lavoro_id left join persona p on p.id = f.persona_id
           where f.casa_id = c.id and f.tipo = 'preferenza-cambiata') as preferenze,
+        ${consegneDellaCasaInJson(sql`c.id`)} as consegne,
         ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
         ${
           conIMesi

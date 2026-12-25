@@ -132,7 +132,7 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     }
     // Come chi riceve vuole i soldi (sessione 6e): le scelte sono due, quella nuova è l'altra.
     case "preferenza-cambiata":
-      return diCasa(`Consegna del canone: adesso ${r.prima === "agenzia" ? "con bonifico" : "in agenzia"}`);
+      return diCasa(`Come si consegna il canone: da qui in poi ${r.prima === "agenzia" ? "con bonifico" : "in agenzia"}`);
     case "mese-aggiunto":
       return diCasa("Mese da prima di Connetto aggiunto");
     // L'incarico firmato al banco (sessione 3a): una riga per ogni firma, anche quella per delega o per la società.
@@ -177,7 +177,10 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
       registrati: RigaDelFatto[];
       incassi: { quanti: number; totale: number };
       elenco: (Indirizzo & NumeroDellaRicevuta & { id: string; importo: number; chi: string; persona_id: string | null; casa_id: string; il: string })[];
-    }>(sql`
+    }>(
+      // La locazione e la casa di ogni riga, una per volta: con «join» bastavano statistiche appena diverse perché PostgreSQL le
+      // leggesse tutte (fine del pezzo 6).
+      sql`
       with di_oggi as (
         select f.id, f.il, f.tipo, f.fonte, f.canale, f.prima, f.incasso_id, f.consegna_id, d.nome || ' ' || d.cognome as chi,
           parte.persona_id, parte.nome, parte.cognome, parte.societa_id, parte.ragione_sociale,
@@ -186,9 +189,9 @@ export async function laCoda(db: Database, operatore: Operatore, oggi = oggiARom
         join fatto f on f.da_lavoro_id = d.id
           and f.il >= (${oggi}::date::timestamp at time zone 'Europe/Rome')
           and f.il < ((${oggi}::date + 1)::timestamp at time zone 'Europe/Rome')
-        left join locazione l on l.id = f.locazione_id
+        left join lateral (select * from locazione where id = f.locazione_id limit 1) l on true
         left join lateral ${parteDellAgenzia("f", agenzia)} parte on true
-        left join casa c on c.id = coalesce(f.casa_id, l.casa_id) and c.agenzia_id = ${agenzia}
+        left join lateral (select * from casa where id = coalesce(f.casa_id, l.casa_id) and agenzia_id = ${agenzia} limit 1) c on true
         where d.agenzia_id = ${agenzia} and f.voce = any(${voci}::text[])
           and ((f.persona_id is null and f.societa_id is null) or parte.chi is not null)
           and (coalesce(f.casa_id, l.casa_id) is null or c.id is not null)

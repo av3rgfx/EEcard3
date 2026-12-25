@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { UUID } from "../lavoro/case.server.ts";
-import { conLaSuaRicevuta, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "../lavoro/ricevuta.server.ts";
+import { conLaSuaRicevuta, deiClienti, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "../lavoro/ricevuta.server.ts";
 import type { DatiDellaConsegna } from "../lavoro/ricevuta-della-consegna.ts";
 import { unaVoltaSola } from "../lavoro/una-volta-sola.server.ts";
 
@@ -23,7 +23,10 @@ export async function confermaIlRicevuto(db: Database, personaId: string, conseg
   if (!UUID.test(consegnaId) || !UUID.test(personaId)) return { esito: "non-trovata" };
   const oggi = oggiARoma(adesso);
   const suo = leiLHaRicevuto(personaId, oggi);
-  return conLaSuaRicevuta(consegnaId, () =>
+  // Prima di mettersi in fila: chi non c'entra ha subito la sua risposta e non prende il posto di nessuno. Con la casa bloccata
+  // si controlla di nuovo.
+  if ((await db.execute(sql`select 1 from consegna u where u.id = ${consegnaId} and ${suo}`)).rows.length === 0) return { esito: "non-trovata" };
+  const confermata = () =>
     unaVoltaSola<EsitoDelRicevuto>(db, {
       // La casa e poi la società, come chi registra la consegna: i proprietari e chi rappresenta la società non cambiano a metà.
       // Chi ha aspettato rilegge se può ancora.
@@ -53,6 +56,6 @@ export async function confermaIlRicevuto(db: Database, personaId: string, conseg
           select 'consegna', 'consegna-ricevuta', 'piattaforma', ${personaId}, casa_id, id, ${il} from consegna where id = ${consegnaId}`);
         return { esito: "registrato" };
       },
-    }),
-  );
+    });
+  return conLaSuaRicevuta(consegnaId, confermata, deiClienti);
 }

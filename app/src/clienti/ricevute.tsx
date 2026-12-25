@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Form, Link, useSubmit } from "react-router";
 import { Importo, pulsantePrincipale, pulsanteSecondario } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
-import { Dato, Sezione, TornaIndietro, unita } from "./casa.tsx";
+import { unita } from "../lavoro/importi.ts";
+import { Dato, Sezione, TornaIndietro } from "./casa.tsx";
 import { collegamento } from "./chiama.tsx";
 import type { RicevutaInPagina, RicevuteInPagina } from "./ricevute.ts";
 

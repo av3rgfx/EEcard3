@@ -980,6 +980,8 @@ export const consegna = pgTable(
     index("consegna_societa_id_indice").on(t.societaId, t.agenziaId, t.giorno),
     indice("consegna", t.rappresentanteId),
     indice("consegna", t.daLavoroId),
+    // I «Bonifici senza «Ricevuto»» di «Oggi»: quelli recenti di un'agenzia (fine del pezzo 6).
+    index("consegna_bonifico_giorno_indice").on(t.agenziaId, t.giorno).where(sql`${t.mezzo} = 'bonifico'`),
     check("consegna_importo", sql`${t.importo} > 0`),
     check("consegna_mezzo", sql`${t.mezzo} in ('contanti', 'bonifico')`),
     check("consegna_bonifico_senza_delega", sql`${t.mezzo} = 'contanti' or ${t.delegato} is null`),
@@ -1042,6 +1044,8 @@ export const contabileDellaConsegna = pgTable(
     uniqueIndex("contabile_una_per_consegna").on(t.consegnaId),
     index("contabile_della_consegna_casa_id_indice").on(t.casaId, t.agenziaId),
     indice("contabile_della_consegna", t.daLavoroId),
+    // Lo stesso file in un'altra consegna (contabile.server.ts, fine del pezzo 6).
+    index("contabile_della_consegna_impronta_indice").on(t.agenziaId, t.impronta),
     // 20 MB (src/lavoro/contabile.ts).
     check("contabile_peso", sql`octet_length(${t.contenuto}) between 1 and 20971520`),
   ],

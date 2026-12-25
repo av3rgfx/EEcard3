@@ -6,7 +6,7 @@ import { doveSiCarica, PRIMI_BYTE, rifiutoInParole, rifiutoSubito } from "./cont
 // sessione 6e»): il PDF parte appena scelto, con la sua barra, e il modulo manda solo il suo numero. Così un rifiuto si legge
 // subito, e se la consegna non si registra il file non va rimandato.
 
-export type Caricamento = { stato: "vuoto" } | { stato: "in-corso"; percento: number } | { stato: "caricata"; id: string } | { stato: "rifiutata"; testo: string };
+export type Caricamento = { stato: "vuoto" } | { stato: "in-corso"; percento: number } | { stato: "caricata"; id: string; avviso?: string } | { stato: "rifiutata"; testo: string };
 export const VUOTO: Caricamento = { stato: "vuoto" };
 const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta. Scegli di nuovo il file.";
 const NON_RIUSCITA = "La contabile non si è caricata. Scegli di nuovo il file; se non riesce ancora, ricarica la pagina.";
@@ -56,8 +56,8 @@ export function useContabile(casaId: string, prima: string) {
         seEAncoraLui({ stato: "in-corso", percento: total > 0 ? Math.floor((loaded / total) * 100) : 0 });
       };
       invio.onload = () => {
-        const { id, rifiuto } = risposta(invio.responseText);
-        seEAncoraLui(id ? { stato: "caricata", id } : { stato: "rifiutata", testo: rifiuto ?? NON_RIUSCITA });
+        const { id, avviso, rifiuto } = risposta(invio.responseText);
+        seEAncoraLui(id ? { stato: "caricata", id, ...(avviso && { avviso }) } : { stato: "rifiutata", testo: rifiuto ?? NON_RIUSCITA });
       };
       invio.onerror = invio.ontimeout = () => {
         seEAncoraLui({ stato: "rifiutata", testo: NON_ARRIVATA });
@@ -71,9 +71,10 @@ export function useContabile(casaId: string, prima: string) {
   );
   return { caricamento, carica };
 }
-function risposta(testo: string): { id?: string; rifiuto?: string } {
+type Risposta = { id?: string; avviso?: string | null; rifiuto?: string };
+function risposta(testo: string): Risposta {
   try {
-    return JSON.parse(testo) as { id?: string; rifiuto?: string };
+    return JSON.parse(testo) as Risposta;
   } catch {
     return {};
   }
@@ -122,6 +123,12 @@ export function CampoDellaContabile({
         {stato === "rifiutata" && (
           <p role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
             {caricamento.testo}
+          </p>
+        )}
+        {/* È arrivata, ma quel file è già di un'altra consegna: si può registrare lo stesso. */}
+        {stato === "caricata" && caricamento.avviso && (
+          <p role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
+            {caricamento.avviso}
           </p>
         )}
         <p role="status" className="text-base">
