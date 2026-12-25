@@ -10,13 +10,15 @@ export const ultimaRicevuta = (anno: string, ultimo: number) =>
 
 // Tutti i mesi aperti di una locazione, prima di quello, già pagati in agenzia il giorno in cui scadevano, e consegnati quel
 // giorno stesso a chi riceve, meno il compenso del 5%: se no aspetterebbero tutti, e insieme passano i 5.000 € (sessione 6e).
+// Dove si paga sul conto di ƎE sono bonifici (sessione 7b).
 export async function giaPagati(locazione: string, persona: string, primaDi: string) {
   await database(async (db) => {
     await db.query("begin");
     const { rows } = await db.query<{ id: string }>(
       `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-       select k.id, k.locazione_id, $2, $3, t.scadenza, t.dovuto, 'contanti', 'banco', $4, t.scadenza + interval '10 hours'
-       from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = $1 and k.mese < $5 returning id`,
+       select k.id, k.locazione_id, $2, $3, t.scadenza, t.dovuto, case i.dove_paga when 'bonifico-ee' then 'bonifico' else 'contanti' end, 'banco', $4, t.scadenza + interval '10 hours'
+       from canone_del_mese k cross join lateral conto_del_mese(k.id) t join locazione l on l.id = k.locazione_id
+         join lateral (select dove_paga from incarico where casa_id = l.casa_id order by versione desc limit 1) i on true where k.locazione_id = $1 and k.mese < $5 returning id`,
       [locazione, AGENZIA, persona, ID_SARA, primaDi],
     );
     // L'incasso ha lo stesso identificativo del suo mese.
@@ -27,8 +29,9 @@ export async function giaPagati(locazione: string, persona: string, primaDi: str
     await db.query("set local session_replication_role = replica");
     await db.query(
       `with fatte as (
-         insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, fattura, da_lavoro_id, registrata_il)
-         select y.id, l.casa_id, y.agenzia_id, i.id, i.indicata_persona_id, y.giorno, y.importo - y.importo / 20, 'contanti', '1/' || extract(year from y.giorno), y.da_lavoro_id, y.registrato_il
+         insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, societa_id, rappresentante_id, giorno, importo, mezzo, fattura, da_lavoro_id, registrata_il)
+         select y.id, l.casa_id, y.agenzia_id, i.id, i.indicata_persona_id, i.indicata_societa_id,
+           (select r.id from rappresentante r where r.societa_id = i.indicata_societa_id and r.dal <= y.giorno and (r.al is null or r.al >= y.giorno)), y.giorno, y.importo - y.importo / 20, 'contanti', '1/' || extract(year from y.giorno), y.da_lavoro_id, y.registrato_il
          from incasso y join locazione l on l.id = y.locazione_id
            join lateral (select * from incarico i where i.casa_id = l.casa_id order by i.versione desc limit 1) i on true
          where y.id = any($1) returning id, agenzia_id, extract(year from giorno) as anno, giorno
