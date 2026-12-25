@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import type pg from "pg";
+import { FILE_FINTI } from "../prova/file-finti";
 import { ID_AGENZIA } from "../prova/via-dei-tigli";
 import type { RegolaDelCompenso } from "../src/lavoro/compenso";
 
-// Le case su cui si incassa nelle prove del pezzo 5 (incasso.test.ts, ricevuta.test.ts): attive, con l'incarico firmato, un
-// inquilino di oggi e il canone. Solo dati inventati.
+// Le case su cui si incassa e si consegna nelle prove dei pezzi 5 e 6 (incasso, ricevuta, consegna): attive, con l'incarico
+// firmato, un inquilino di oggi e il canone. Solo dati inventati.
 const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_MARTA = "00000000-0000-4000-8000-000000000301";
 const FEBBRAIO = "2027-02-01";
@@ -28,6 +30,8 @@ export type Casa = {
   senzaRegola?: boolean;
   // Se non è il 5% di canone e spese, IVA compresa.
   regola?: RegolaDelCompenso;
+  // Il compenso non si trattiene dal canone: niente regola.
+  nonTrattenuto?: boolean;
   // Di chi è l'affitto: l'inquilino numero n, o la società numero n.
   inquilino?: number;
   societa?: boolean;
@@ -64,8 +68,8 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
   await righe("insert into proprieta (casa_id, persona_id, societa_id, agenzia_id, dal, regime_fiscale) values ($1, $2, $3, $4, '2020-01-01', $5)", [casaN(n), ...di, agenzia, c.dellaSocieta ? "societa" : null]);
   await righe(
     `insert into incarico (id, casa_id, agenzia_id, versione, termine_giorni, parziali, compenso_trattenuto, compenso_come, compenso_valore, compenso_iva, dove_paga, indicata_persona_id, indicata_societa_id, salvato_il, salvato_da_lavoro_id)
-     values ($1, $2, $3, 1, 10, $4, true, $9, $10, $11, $5, $6, $7, '2020-01-01T09:00:00Z', $8)`,
-    [incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", ...di, da, ...(c.senzaRegola ? [null, null, null] : [come, valore, iva])],
+     values ($1, $2, $3, 1, 10, $4, $12, $9, $10, $11, $5, $6, $7, '2020-01-01T09:00:00Z', $8)`,
+    [incaricoN(n), casaN(n), agenzia, c.parziali ?? false, c.dovePaga ?? "agenzia", ...di, da, ...(c.senzaRegola || c.nonTrattenuto ? [null, null, null] : [come, valore, iva]), !c.nonTrattenuto],
   );
   if (c.firmata ?? true) {
     if (c.senzaRegola) await pool.query("alter table firma_dell_incarico disable trigger firma_valida");
@@ -98,5 +102,33 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
     await righe("insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(n), societaN(chi), agenzia, dal]);
   } else {
     await righe("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(n), personaN(chi), agenzia, dal]);
+  }
+}
+
+// Un incasso già registrato, scritto nel database con le sue parti, la sua ricevuta e due file finti: per le prove che
+// partono da lì (la consegna). Ne dà il numero.
+export async function incassaIn(pool: pg.Pool, n: number, i: { giorno?: string; parti?: [mese: string, importo: number][]; chi?: number; daLavoro?: string } = {}) {
+  const id = randomUUID();
+  const parti = i.parti ?? [[FEBBRAIO, 91000]];
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    await c.query(
+      `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id)
+       select $1, l.id, l.agenzia_id, $3, $4, $5, 'contanti', 'banco', $6 from locazione l where l.id = $2`,
+      [id, locazioneN(n), personaN(i.chi ?? n), i.giorno ?? "2027-02-03", parti.reduce((somma, [, importo]) => somma + importo, 0), i.daLavoro ?? ID_SARA],
+    );
+    for (const [mese, importo] of parti) {
+      await c.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select $1, id, $3 from canone_del_mese where mese = $2 and locazione_id = $4", [id, mese, importo, locazioneN(n)]);
+    }
+    await c.query("insert into ricevuta (incasso_id) values ($1)", [id]);
+    await c.query(FILE_FINTI);
+    await c.query("commit");
+    return id;
+  } catch (errore) {
+    await c.query("rollback");
+    throw errore;
+  } finally {
+    c.release();
   }
 }

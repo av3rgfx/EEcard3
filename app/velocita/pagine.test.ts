@@ -101,15 +101,19 @@ const statoDaVedere = () =>
     and persona_id = (select persona_id from account where email = ${CLIENTE})`);
 
 // Una giornata piena al banco per la coda (sessione 5d): 80 incassi con la data di oggi. Nei dati grandi, che si fermano al
-// giorno delle storie, oggi non ce n'è nessuno, e il giorno più pieno di un mese ne ha 78.
+// giorno delle storie, oggi non ce n'è nessuno, e il giorno più pieno di un mese ne ha 78. Dalla sessione 6b anche 40
+// consegne; quelle da fare sono già nei dati grandi.
 const INCASSI_DI_OGGI = 80;
+const CONSEGNE_DI_OGGI = 40;
 const unaGiornataPiena = () =>
   pool.query(`begin; set local session_replication_role = replica;
     create temp table di_oggi on commit drop as
       select id from incasso where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
       order by id limit ${String(INCASSI_DI_OGGI)};
     update incasso set giorno = (now() at time zone 'Europe/Rome')::date, registrato_il = now() where id in (select id from di_oggi);
-    update fatto set il = now() where incasso_id in (select id from di_oggi); commit`);
+    update fatto set il = now() where incasso_id in (select id from di_oggi)
+      or consegna_id in (select id from consegna where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+        order by id limit ${String(CONSEGNE_DI_OGGI)}); commit`);
 
 // Una ricevuta che quel cliente può leggere.
 const laSuaRicevuta = async (cliente: string) =>
@@ -190,6 +194,15 @@ describe("velocità delle pagine sui dati grandi", () => {
     // «:casa» nel percorso: una casa con cui il cliente del controllo ha oggi un rapporto (proprietà o affitto in corso).
     const casa = inquilino
       ? inquilino.casa
+      : percorso.includes("/consegna")
+      ? (
+          // «Registra la consegna» (sessione 6b) sulla casa dell'agenzia dell'operatore con più incassi da consegnare.
+          await pool.query<{ id: string }>(
+            `select l.casa_id as id from incasso y join locazione l on l.id = y.locazione_id
+             where y.consegna_id is null and y.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
+             group by l.casa_id order by count(*) desc, l.casa_id limit 1`,
+          )
+        ).rows[0]?.id
       : percorso.includes(":casa")
       ? (
           await pool.query<{ id: string }>(

@@ -1,0 +1,260 @@
+import { delGiorno, ilGiorno } from "../guardiano/parole.ts";
+import type { Indirizzo } from "./chi-e-dove.ts";
+import { compensoDaTrattenere, regolaCompleta, type ImportiDelMese, type PrimaDiAdesso, type RegolaScritta } from "./compenso.ts";
+import { LUNGHEZZA_DEL_MOTIVO, meseDi } from "./correzione.ts";
+import { euro, importoScritto, leggiData, leggiImporto } from "./importi.ts";
+import { quandoRegistrato, SOGLIA_DEI_CONTANTI } from "./incasso.ts";
+
+// La consegna in contanti (pezzo 6, sessione 6b; PRODUCT.md §10.3; scelte A–C, J, K e L e proposte 6 e 9 del ticket
+// .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; ARCHITECTURE.md, «Esiti della sessione 6b»): il conto per
+// mese, che cosa impedisce di registrarla e le parole per dirlo. Niente database: le stesse funzioni nel browser, per il
+// pulsante spento con il perché, e sul server, che decide.
+
+export type IncassoDaConsegnare = { id: string; giorno: string; chi: string; parti: { meseId: string; importo: number }[] };
+// «incassato»: quanto ne è arrivato e non è ancora consegnato. «prima»: quanto ne è già stato consegnato, e quanto compenso
+// ne è già stato preso.
+export type MeseDaConsegnare = ImportiDelMese & { id: string; mese: string; incassato: number; prima: PrimaDiAdesso };
+export type UltimaConsegna = { modulo: string; giorno: string; importo: number; ritira: string };
+export type DaConsegnare = Indirizzo & {
+  // La persona indicata nell'incarico (PRODUCT.md, D6), o la società.
+  chi: string;
+  personaId: string | null;
+  societaId: string | null;
+  // Di una società: chi la rappresenta oggi, e da quando.
+  rappresentante: { id: string; chi: string; personaId: string; dal: string } | null;
+  // La casa è attiva, il suo incarico in vigore è firmato da tutti e chi riceve la possiede ancora.
+  siConsegna: boolean;
+  preferenza: "agenzia" | "bonifico" | null;
+  trattenuto: boolean;
+  regola: RegolaScritta;
+  // I contanti che chi riceve ha già ritirato oggi, su tutte le sue case.
+  contantiOggi: number;
+  // Gli incassi non ancora consegnati, dal più vecchio, e i mesi che pagano.
+  incassi: IncassoDaConsegnare[];
+  mesi: MeseDaConsegnare[];
+  ultima: UltimaConsegna | null;
+};
+
+// --- Il modulo, come arriva: gli incassi spuntati, la cifra che la pagina mostrava e ciò che si scrive.
+export type Correzione = { compenso: string; motivo: string };
+export type CampiDellaConsegna = {
+  incassi: string[];
+  // Il conto visto nella pagina (ilRiepilogo): se nel frattempo è cambiato, non si registra.
+  visto: string;
+  fattura: string;
+  // Per mese: il compenso di quel mese, se è diverso da quello calcolato.
+  correzioni: Record<string, Correzione>;
+  altraPersona: boolean;
+  nome: string;
+  delegaDel: string;
+  controllata: boolean;
+};
+export const LUNGHEZZA_DELLA_FATTURA = 40;
+export const LUNGHEZZA_DI_CHI_RITIRA = 120;
+
+export function campiDalModulo(modulo: Pick<FormData, "get" | "getAll">): CampiDellaConsegna {
+  const campo = (nome: string, lungo = 100) => {
+    const valore = modulo.get(nome);
+    return typeof valore === "string" ? valore.replace(/\p{Cc}/gu, " ").slice(0, lungo) : "";
+  };
+  const piu = (nome: string) => modulo.getAll(nome).filter((v) => typeof v === "string");
+  return {
+    incassi: piu("incassi"),
+    visto: campo("visto"),
+    fattura: campo("fattura", LUNGHEZZA_DELLA_FATTURA),
+    correzioni: Object.fromEntries(piu("correggi").map((mese) => [mese, { compenso: campo(`compenso-${mese}`), motivo: campo(`motivo-${mese}`, LUNGHEZZA_DEL_MOTIVO) }])),
+    altraPersona: campo("altra-persona") === "si",
+    nome: campo("nome", LUNGHEZZA_DI_CHI_RITIRA),
+    delegaDel: campo("delega-del"),
+    controllata: campo("controllata") === "si",
+  };
+}
+export const pulito = (scritto: string) => scritto.normalize("NFC").trim().replace(/\s+/g, " ");
+
+// --- Il conto. Una riga per mese: quanto se ne consegna adesso, il compenso calcolato e quello che si trattiene davvero.
+export type RigaDellaConsegna = {
+  id: string;
+  mese: string;
+  incassato: number;
+  calcolato: number | null;
+  compenso: number | null;
+  motivo: string | null;
+  errore: "compenso" | "troppo" | "motivo" | null;
+};
+export type Riepilogo = { righe: RigaDellaConsegna[]; incassato: number; compenso: number | null; netto: number | null; visto: string };
+
+function correggi(calcolato: number, incassato: number, { compenso, motivo }: Correzione): Pick<RigaDellaConsegna, "compenso" | "motivo" | "errore"> {
+  const letto = leggiImporto(compenso);
+  if (!("centesimi" in letto)) return { compenso: null, motivo: null, errore: "compenso" };
+  if (letto.centesimi > incassato) return { compenso: null, motivo: null, errore: "troppo" };
+  // La stessa cifra non è una correzione: il motivo non serve e non resta.
+  if (letto.centesimi === calcolato) return { compenso: calcolato, motivo: null, errore: null };
+  return { compenso: letto.centesimi, motivo: pulito(motivo) || null, errore: pulito(motivo) ? null : "motivo" };
+}
+
+export function ilRiepilogo(ora: Pick<DaConsegnare, "incassi" | "mesi" | "trattenuto" | "regola">, { incassi, correzioni }: Pick<CampiDellaConsegna, "incassi" | "correzioni">): Riepilogo {
+  const parti = ora.incassi.filter((i) => incassi.includes(i.id)).flatMap((i) => i.parti);
+  const regola = regolaCompleta(ora.regola);
+  const righe = ora.mesi.flatMap((m): RigaDellaConsegna[] => {
+    const incassato = parti.filter((p) => p.meseId === m.id).reduce((somma, p) => somma + p.importo, 0);
+    if (incassato === 0) return [];
+    const riga = { id: m.id, mese: m.mese, incassato };
+    if (!ora.trattenuto) return [{ ...riga, calcolato: 0, compenso: 0, motivo: null, errore: null }];
+    if (!regola) return [{ ...riga, calcolato: null, compenso: null, motivo: null, errore: null }];
+    const calcolato = compensoDaTrattenere(regola, m, m.prima, incassato);
+    const correzione = Object.hasOwn(correzioni, m.id) ? correzioni[m.id] : undefined;
+    return [{ ...riga, calcolato, ...(correzione ? correggi(calcolato, incassato, correzione) : { compenso: calcolato, motivo: null, errore: null }) }];
+  });
+  const incassato = righe.reduce((somma, r) => somma + r.incassato, 0);
+  const compenso = righe.reduce<number | null>((somma, r) => (somma === null || r.compenso === null ? null : somma + r.compenso), 0);
+  const netto = compenso === null ? null : incassato - compenso;
+  return { righe, incassato, compenso, netto, visto: `${String(incassato)}/${String(netto)}` };
+}
+
+// Una casa con qualcosa da consegnare, com'è in coda, in cima ad «Al banco» di chi riceve e nella scheda della casa: tutto ciò
+// che c'è da consegnare, e quanto resta tolto il compenso. Null se manca la regola.
+export type DaConsegnareInElenco = Indirizzo & {
+  casaId: string;
+  chi: string | null;
+  societa: string | null;
+  dal: string;
+  mesi: string[];
+  incassato: number;
+  netto: number | null;
+  mancaLaRegola: boolean;
+};
+export type RigaInElenco = Omit<DaConsegnareInElenco, "mesi" | "incassato" | "netto" | "mancaLaRegola"> & Pick<DaConsegnare, "mesi" | "trattenuto" | "regola">;
+export function inElenco({ mesi, trattenuto, regola, ...casa }: RigaInElenco): DaConsegnareInElenco {
+  const tutto = { id: "", giorno: "", chi: "", parti: mesi.map((m) => ({ meseId: m.id, importo: m.incassato })) };
+  const { incassato, netto } = ilRiepilogo({ mesi, trattenuto, regola, incassi: [tutto] }, { incassi: [""], correzioni: {} });
+  return { ...casa, mesi: mesi.map((m) => m.mese), incassato, netto, mancaLaRegola: netto === null };
+}
+
+// --- Che cosa impedisce di registrare, nell'ordine della pagina.
+type DelMese = { meseId: string; mese: string };
+export type Impedimento =
+  | { perche: "incarico" }
+  | { perche: "regola" }
+  | { perche: "nessun-incasso" }
+  | ({ perche: "compenso"; calcolato: number } & DelMese)
+  | ({ perche: "compenso-troppo"; incassato: number } & DelMese)
+  | ({ perche: "motivo" } & DelMese)
+  | { perche: "niente-da-consegnare" }
+  | { perche: "contanti"; giaOggi: number }
+  // «manca»: non è ancora scritto niente.
+  | { perche: "fattura"; manca?: true }
+  | { perche: "rappresentante" }
+  | { perche: "nome" }
+  | { perche: "data-della-delega" }
+  | { perche: "delega-futura" }
+  | { perche: "delega-prima"; dal: string; rappresentante: string }
+  | { perche: "controllo" }
+  // Lo dice solo il server, che conosce le consegne di prima.
+  | { perche: "delega-usata"; giorno: string };
+
+export function cosaImpedisce(ora: DaConsegnare, campi: CampiDellaConsegna, oggi: string): Impedimento | null {
+  const { righe, compenso, netto } = ilRiepilogo(ora, campi);
+  if (righe.length === 0) return { perche: "nessun-incasso" };
+  if (!ora.siConsegna) return { perche: "incarico" };
+  if (righe.some((r) => r.calcolato === null)) return { perche: "regola" };
+  for (const { id: meseId, mese, incassato, calcolato, errore } of righe) {
+    if (errore === "compenso") return { perche: "compenso", meseId, mese, calcolato: calcolato ?? 0 };
+    if (errore === "troppo") return { perche: "compenso-troppo", meseId, mese, incassato };
+    if (errore === "motivo") return { perche: "motivo", meseId, mese };
+  }
+  if (!netto) return { perche: "niente-da-consegnare" };
+  if (ora.contantiOggi + netto >= SOGLIA_DEI_CONTANTI) return { perche: "contanti", giaOggi: ora.contantiOggi };
+  const fattura = pulito(campi.fattura);
+  if (compenso && !/\d/.test(fattura)) return { perche: "fattura", ...(!fattura && { manca: true as const }) };
+  const { rappresentante } = ora;
+  if (ora.societaId && !rappresentante) return { perche: "rappresentante" };
+  return campi.altraPersona ? cosaMancaAllaDelega(campi, rappresentante, oggi) : null;
+}
+
+function cosaMancaAllaDelega({ nome, delegaDel, controllata }: CampiDellaConsegna, rappresentante: DaConsegnare["rappresentante"], oggi: string): Impedimento | null {
+  if (!/\p{L}.* .*\p{L}/u.test(pulito(nome))) return { perche: "nome" };
+  const del = leggiData(delegaDel);
+  if (!("giorno" in del)) return { perche: "data-della-delega" };
+  if (del.giorno > oggi) return { perche: "delega-futura" };
+  // La delega di una società la dà chi la rappresenta oggi.
+  if (rappresentante && del.giorno < rappresentante.dal) return { perche: "delega-prima", dal: rappresentante.dal, rappresentante: rappresentante.chi };
+  return controllata ? null : { perche: "controllo" };
+}
+
+// --- Le parole.
+export function inParole(i: Impedimento, chi: string): string {
+  switch (i.perche) {
+    case "incarico":
+      return "Si consegna solo con l'incarico firmato da tutti, a chi possiede ancora la casa.";
+    case "regola":
+      return "Manca la regola del compenso: senza, non si sa quanto consegnare.";
+    case "nessun-incasso":
+      return "Spunta che cosa consegni.";
+    case "compenso":
+      return `Scrivi il compenso di ${meseDi(i.mese)}, per esempio ${importoScritto(i.calcolato)}.`;
+    case "compenso-troppo":
+      return `Il compenso di ${meseDi(i.mese)} non può superare quanto è arrivato, ${euro(i.incassato)}.`;
+    case "motivo":
+      return `Scrivi perché il compenso di ${meseDi(i.mese)} cambia.`;
+    case "niente-da-consegnare":
+      return "Il compenso prende tutta la somma: non resta niente da consegnare. Si consegna con il prossimo incasso.";
+    case "contanti":
+      return `In contanti si arriva al massimo a ${euro(SOGLIA_DEI_CONTANTI - 1)} al giorno per persona${
+        i.giaOggi > 0 ? `, e oggi ${chi} ha già ricevuto ${euro(i.giaOggi)}` : ""
+      }. Per questa somma serve un bonifico.`;
+    case "fattura":
+      return i.manca ? "Scrivi il numero della fattura del compenso." : "Il numero della fattura ha almeno una cifra, per esempio 12/2027.";
+    case "rappresentante":
+      return `${chi} non ha un rappresentante oggi: senza, nessuno può ritirare.`;
+    case "nome":
+      return "Scrivi nome e cognome di chi ritira.";
+    case "data-della-delega":
+      return "Scrivi la data della delega.";
+    case "delega-futura":
+      return "La delega ha una data che deve ancora venire: ricontrollala sul foglio.";
+    case "delega-prima":
+      return `La delega è di prima ${delGiorno(i.dal)}, quando ${i.rappresentante} ha cominciato a rappresentare ${chi}: ne serve una nuova.`;
+    case "controllo":
+      return "Spunta che hai controllato la delega e il documento d'identità.";
+    case "delega-usata":
+      return `Questa delega è già servita ${ilGiorno(i.giorno)}. Vale per un ritiro solo: ne serve una nuova.`;
+  }
+}
+
+// A chi arriva secondo: quanto, a chi, chi l'ha registrato e quando (storia 2, passo 5).
+export type GiaConsegnato = { modulo: string; da: string; il: string; importo: number; ritira: string };
+export const giaConsegnato = (g: Omit<GiaConsegnato, "modulo">, oggi: string) =>
+  `Già consegnato: ${euro(g.importo)} a ${g.ritira}. L'ha registrato ${g.da} ${quandoRegistrato(g.il, oggi)}.`;
+
+// Il campo del modulo a cui si riferisce ogni motivo.
+export function campoDi(i: Impedimento): string | null {
+  switch (i.perche) {
+    case "compenso":
+    case "compenso-troppo":
+      return `compenso-${i.meseId}`;
+    case "motivo":
+      return `motivo-${i.meseId}`;
+    case "fattura":
+    case "nome":
+      return i.perche;
+    case "data-della-delega":
+    case "delega-futura":
+    case "delega-prima":
+    case "delega-usata":
+      return "delega-del";
+    case "controllo":
+      return "controllata";
+    default:
+      return null;
+  }
+}
+
+// Dopo: chi ha preso i soldi, e per chi. «Ritirata da Davide Serra, per delega di Marta Ferri del 4 febbraio 2027.»
+export function chiHaRitirato(c: { chi: string; ritira: string; delegaDel: string | null; rappresentante: string | null }): string {
+  const perLaSocieta = c.rappresentante ? `, per ${c.chi}` : "";
+  const delega = c.delegaDel ? `, per delega di ${c.rappresentante ?? c.chi} ${delGiorno(c.delegaDel)}` : "";
+  // «S.r.l.» ha già il suo punto.
+  return `Ritirata da ${c.ritira}${perLaSocieta}${delega}.`.replace(/\.\.$/, ".");
+}
+
+export const paginaDellaConsegna = (casaId: string, modulo?: string) => `/lavoro/case/${encodeURIComponent(casaId)}/consegna${modulo ? `?modulo=${encodeURIComponent(modulo)}` : ""}`;

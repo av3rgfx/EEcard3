@@ -197,6 +197,13 @@
       "when": 1798141176932,
       "tag": "0027_regola_del_compenso",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798153396159,
+      "tag": "0028_consegna",
+      "breakpoints": true
     }
   ]
 }

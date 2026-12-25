@@ -763,7 +763,8 @@ export const meseCorretto = pgTable(
 // Un incasso: quanto è arrivato, quando, da chi e chi l'ha registrato. Il suo id è il numero del modulo, che nasce quando la
 // pagina si apre: la chiave primaria lo accetta una volta sola, ed è la prima difesa contro il doppio pagamento. Chi paga è
 // una persona o una società inquilina. Non cambia e non si cancella (trigger incasso_conservata); alla conferma le sue parti
-// fanno il totale al centesimo e la sua ricevuta c'è (trigger incasso_completo, migrazione 0024).
+// fanno il totale al centesimo e la sua ricevuta c'è (trigger incasso_completo, migrazione 0024). Dalla sessione 6b si scrive
+// una volta sola, e poi non cambia più, con quale consegna è andato a chi possiede: vuoto vuol dire «da consegnare».
 export const MEZZI_DELL_INCASSO = ["contanti"] as const;
 export const incasso = pgTable(
   "incasso",
@@ -784,6 +785,7 @@ export const incasso = pgTable(
       .notNull()
       .references(() => accountDiLavoro.id),
     registratoIl: creatoIl("registrato_il"),
+    consegnaId: uuid("consegna_id").references((): AnyPgColumn => consegna.id),
   },
   (t) => [
     diUnaPersonaODiUnaSocieta("incasso_di_una_persona_o_di_una_societa", t),
@@ -807,6 +809,9 @@ export const incasso = pgTable(
     index("incasso_societa_id_indice").on(t.societaId, t.agenziaId, t.giorno),
     index("incasso_locazione_id_indice").on(t.locazioneId, t.agenziaId),
     indice("incasso", t.daLavoroId),
+    indice("incasso", t.consegnaId),
+    // Le «Consegne da fare» della coda: pochi, letti per agenzia.
+    index("incasso_da_consegnare_indice").on(t.agenziaId, t.locazioneId).where(sql`${t.consegnaId} is null`),
     check("incasso_importo", sql`${t.importo} > 0`),
     check("incasso_mezzo", sql`${t.mezzo} in ('contanti')`),
     check("incasso_fonte", sql`${t.fonte} in ('banco', 'piano-carta')`),
@@ -909,6 +914,87 @@ export const fileDellaRicevuta = pgTable(
   (t) => [
     uniqueIndex("file_della_ricevuta_uno_per_tipo").on(t.ricevutaId, t.tipo),
     check("file_della_ricevuta_tipo", sql`${t.tipo} in ('foglio', 'pdf')`),
+  ],
+);
+
+// --- La consegna a chi possiede (pezzo 6, sessione 6b; PRODUCT.md §10.3; ARCHITECTURE.md, «Esiti della sessione 6b»; scelte
+// A–C, J, K e L e proposte 6 e 9 del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md).
+
+// Una consegna: quanto è andato alla persona indicata nell'incarico (o alla società), quando e chi l'ha registrata. Come per
+// l'incasso, il suo id è il numero del modulo. «importo» è il netto. Resta scritto con quale versione dell'incarico è stata
+// fatta: il conto si salva qui e nelle sue parti, e non si rifà più. Se ritira un'altra persona, il suo nome e la data della
+// delega scritta; per una società c'è sempre chi la rappresentava quel giorno. Non cambia e non si cancella. Il database
+// controlla tutto alla scrittura (consegna_valida) e alla conferma (consegna_completa, migrazione 0028).
+export const MEZZI_DELLA_CONSEGNA = ["contanti"] as const;
+export const consegna = pgTable(
+  "consegna",
+  {
+    // Senza valore di partenza: lo porta il modulo.
+    id: uuid("id").primaryKey(),
+    casaId: uuid("casa_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    incaricoId: uuid("incarico_id").notNull(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    importo: integer("importo").notNull(),
+    mezzo: text("mezzo", { enum: MEZZI_DELLA_CONSEGNA }).notNull(),
+    // Il numero della fattura del compenso, se se ne trattiene (scelta L).
+    fattura: text("fattura"),
+    delegato: text("delegato"),
+    delegaDel: date("delega_del", { mode: "string" }),
+    daLavoroId: uuid("da_lavoro_id")
+      .notNull()
+      .references(() => accountDiLavoro.id),
+    registrataIl: creatoIl("registrata_il"),
+  },
+  (t) => [
+    diUnaPersonaODiUnaSocieta("consegna_a_una_persona_o_a_una_societa", t),
+    foreignKey({ name: "consegna_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    foreignKey({ name: "consegna_incarico_della_stessa_agenzia", columns: [t.incaricoId, t.agenziaId], foreignColumns: [incarico.id, incarico.agenziaId] }),
+    foreignKey({ name: "consegna_persona_della_stessa_agenzia", columns: [t.personaId, t.agenziaId], foreignColumns: [persona.id, persona.agenziaId] }),
+    foreignKey({ name: "consegna_societa_della_stessa_agenzia", columns: [t.societaId, t.agenziaId], foreignColumns: [societa.id, societa.agenziaId] }),
+    index("consegna_casa_id_indice").on(t.casaId, t.agenziaId, t.giorno),
+    index("consegna_incarico_id_indice").on(t.incaricoId, t.agenziaId),
+    // I contanti ritirati in un giorno si leggono dagli stessi indici.
+    index("consegna_persona_id_indice").on(t.personaId, t.agenziaId, t.giorno),
+    index("consegna_societa_id_indice").on(t.societaId, t.agenziaId, t.giorno),
+    indice("consegna", t.rappresentanteId),
+    indice("consegna", t.daLavoroId),
+    check("consegna_importo", sql`${t.importo} > 0`),
+    check("consegna_mezzo", sql`${t.mezzo} in ('contanti')`),
+    check("consegna_fattura", sql`length(btrim(${t.fattura})) between 1 and 40`),
+    check("consegna_rappresentante", sql`(${t.societaId} is null) = (${t.rappresentanteId} is null)`),
+    check(
+      "consegna_delega",
+      sql`(${t.delegato} is null) = (${t.delegaDel} is null) and (${t.delegato} is null or (length(btrim(${t.delegato})) between 3 and 120 and ${t.delegaDel} <= ${t.giorno}))`,
+    ),
+  ],
+);
+
+// Quanto di una consegna riguarda un mese: l'incassato, il compenso calcolato dalla regola (src/lavoro/compenso.ts) e quello
+// trattenuto davvero. Se sono diversi c'è il motivo, che vale solo per quel mese (storia 2 del pezzo 6).
+export const parteDellaConsegna = pgTable(
+  "parte_della_consegna",
+  {
+    id: id(),
+    consegnaId: uuid("consegna_id")
+      .notNull()
+      .references(() => consegna.id),
+    canoneDelMeseId: uuid("canone_del_mese_id")
+      .notNull()
+      .references(() => canoneDelMese.id),
+    incassato: integer("incassato").notNull(),
+    calcolato: integer("calcolato").notNull(),
+    compenso: integer("compenso").notNull(),
+    motivo: text("motivo"),
+  },
+  (t) => [
+    uniqueIndex("parte_della_consegna_una_per_mese").on(t.consegnaId, t.canoneDelMeseId),
+    indice("parte_della_consegna", t.canoneDelMeseId),
+    check("parte_della_consegna_importi", sql`${t.incassato} > 0 and ${t.calcolato} between 0 and ${t.incassato} and ${t.compenso} between 0 and ${t.incassato}`),
+    check("parte_della_consegna_motivo", sql`(${t.motivo} is null) = (${t.compenso} = ${t.calcolato}) and length(btrim(${t.motivo})) between 1 and 200`),
   ],
 );
 
@@ -1239,7 +1325,9 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // Dalla sessione 5a (scelta dell'agente L del pezzo 5): «canone-corretto» della locazione nella voce «canone», con la sua
 // riga («versione_del_canone_id»), dove stanno le cifre e il motivo. Dalla 5b «incasso-registrato», con il suo incasso
 // («incasso_id»): chi ha pagato, quanto e il giorno stanno lì.
-export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento", "canone"] as const;
+// Dalla sessione 6b «consegna-registrata» della casa nella voce «consegna», con la sua consegna («consegna_id»): l'inquilino
+// quella voce non la legge mai.
+export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento", "canone", "consegna"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
   "riaperto",
@@ -1266,6 +1354,7 @@ export const TIPI_DEI_FATTI = [
   "canone-corretto",
   "incasso-registrato",
   "mese-aggiunto",
+  "consegna-registrata",
 ] as const;
 export const fatto = pgTable(
   "fatto",
@@ -1301,6 +1390,8 @@ export const fatto = pgTable(
     incassoId: uuid("incasso_id").references(() => incasso.id),
     // Il mese aggiunto da prima di Connetto (sessione 5e).
     canoneDelMeseId: uuid("canone_del_mese_id").references(() => canoneDelMese.id),
+    // La consegna registrata (sessione 6b).
+    consegnaId: uuid("consegna_id").references(() => consegna.id),
     // I dettagli dei fatti dell'accesso. Per «fermato» il motivo scelto (con «altro» la riga scritta); per «riaperto»
     // il motivo del blocco tolto, o «fermo-da-solo» dopo 10 codici sbagliati di fila.
     motivo: text("motivo", { enum: [...MOTIVI_DEL_FERMO, "fermo-da-solo"] }),
@@ -1321,6 +1412,7 @@ export const fatto = pgTable(
     indice("fatto", t.versioneDelCanoneId),
     indice("fatto", t.incassoId),
     indice("fatto", t.canoneDelMeseId),
+    indice("fatto", t.consegnaId),
     // «Registrato oggi»: i fatti del giorno degli operatori di un'agenzia, letti per operatore e ora.
     index("fatto_da_lavoro_id_il_indice").on(t.daLavoroId, t.il),
     check(
@@ -1329,7 +1421,8 @@ export const fatto = pgTable(
         and (${t.adesioneId} is null) = (${t.tipo} <> 'adesione-firmata')
         and (${t.versioneDelCanoneId} is null) = (${t.tipo} <> 'canone-corretto')
         and (${t.incassoId} is null) = (${t.tipo} <> 'incasso-registrato')
-        and (${t.canoneDelMeseId} is null) = (${t.tipo} <> 'mese-aggiunto') and (
+        and (${t.canoneDelMeseId} is null) = (${t.tipo} <> 'mese-aggiunto')
+        and (${t.consegnaId} is null) = (${t.tipo} <> 'consegna-registrata') and (
         (${t.voce} = 'accesso' and ${t.tipo} in ('fermato', 'riaperto', 'recapito-cambiato', 'nome-cambiato', 'forma-cambiata', 'account-creato', 'uscita-da-tutti')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null)
         or (${t.voce} = 'incarico-di-gestione' and ${t.casaId} is not null and ${t.locazioneId} is null
@@ -1340,6 +1433,8 @@ export const fatto = pgTable(
               or (${t.tipo} in ('inquilino-aggiunto', 'dove-si-paga-consegnato') and (${t.personaId} is null) <> (${t.societaId} is null))))
         or (${t.voce} = 'canone' and ${t.tipo} in ('canone-corretto', 'incasso-registrato', 'mese-aggiunto') and ${t.locazioneId} is not null
             and ${t.casaId} is null and ${t.personaId} is null and ${t.societaId} is null)
+        or (${t.voce} = 'consegna' and ${t.tipo} = 'consegna-registrata' and ${t.casaId} is not null
+            and ${t.locazioneId} is null and ${t.personaId} is null and ${t.societaId} is null)
         or (${t.voce} = 'dati-della-societa'
             and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
             and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null

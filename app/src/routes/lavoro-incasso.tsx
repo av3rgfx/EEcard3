@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { data, Form, Link, redirect, type ShouldRevalidateFunctionArgs, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, filaDelFoglio, Importo, Numero, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, Numero, principaleNelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
@@ -31,7 +31,7 @@ import { paginaDellIncasso, registraLIncasso, type PaginaDellIncasso, type Regis
 import { ORIGINALE_DI_CARTA, vuoleLaMarca } from "../lavoro/ricevuta.ts";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
-import { Controllo, inviaUnaVolta, useControllo } from "../lavoro/una-volta-sola.tsx";
+import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
 import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/lavoro-incasso";
 
@@ -114,11 +114,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaUnaVolta(serverAction);
 
-// Dopo un rifiuto i mesi si rileggono sempre; quando non si sa come è andata, li rilegge il controllo, appena c'è la rete.
-export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
-  const esito = (actionResult as { esito?: string } | undefined)?.esito;
-  return esito === undefined ? defaultShouldRevalidate : esito !== "incerto";
-}
+export const shouldRevalidate = rileggiDopoUnRifiuto;
 
 export default function Incasso() {
   const pagina = useLoaderData<typeof loader>();
@@ -135,19 +131,13 @@ export default function Incasso() {
   );
 }
 
-// Vero da quando la pagina ha JavaScript: prima, il server non sa che cosa Sara spunta o scrive.
-const maiCambia = () => () => undefined;
-const useConJavaScript = () => useSyncExternalStore(maiCambia, () => true, () => false);
-
-const carta = "flex w-full max-w-2xl min-w-0 flex-col gap-6 rounded-carta bg-carta p-6 shadow-carta";
 // La carta e, dove c'è posto, il foglio accanto, mai più stretto di 280 px: si stringe la carta. Sul telefono un A4 intero
 // non si leggerebbe: lì resta la carta sola.
 const conIlFoglio = "flex flex-col gap-6 due-colonne:flex-row due-colonne:items-start";
-const comeCollegamento = "flex items-center justify-center";
 
 function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; persona: string; oggi: string }) {
   const risposta = useActionData<typeof action>();
-  const [controllo, daCapo] = useControllo(risposta);
+  const invio = useControllo(risposta);
   const { mesi, inAgenzia } = pagina;
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
   const [foglio, setFoglio] = useState<{ a: string | null; diCarta: boolean }>();
@@ -209,8 +199,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
               persona={persona}
               oggi={oggi}
               campi={risposta && "campi" in risposta ? risposta.campi : null}
-              controllo={controllo}
-              daCapo={daCapo}
+              invio={invio}
               ridisegna={setFoglio}
             />
           )}
@@ -308,16 +297,14 @@ function Modulo({
   persona,
   oggi,
   campi,
-  controllo,
-  daCapo,
+  invio,
   ridisegna,
 }: {
   pagina: PaginaDellIncasso;
   persona: string;
   oggi: string;
   campi: { mesi: string[]; importo: string; carta: CampiDellaCarta | null } | null;
-  controllo: "controllo" | "non-registrato" | null;
-  daCapo: () => void;
+  invio: ReturnType<typeof useControllo>;
   ridisegna: (foglio: { a: string | null; diCarta: boolean }) => void;
 }) {
   const [indirizzo] = useSearchParams();
@@ -349,7 +336,7 @@ function Modulo({
     };
   }, [foglio, diCarta, ridisegna]);
   const uguale = impedimento ? null : ugualeDiOggi(importo, incassi.filter((i) => i.giorno === giorno), foglioDel);
-  // Senza JavaScript il pulsante non si spegne, perché non potrebbe riaccendersi: decide il server, e il motivo torna scritto.
+  // Senza JavaScript decide il server, e il motivo torna scritto.
   const conJavaScript = useConJavaScript();
   const motivo = impedimento && (conJavaScript || campi) ? inParole(impedimento, chi) : null;
   // Il campo a cui si riferisce il motivo: lo screen reader lo legge anche lì. Mentre si compila non è ancora un errore.
@@ -368,31 +355,15 @@ function Modulo({
     };
   };
 
-  // Il secondo tocco non conta, nemmeno prima che il pulsante si spenga (PRODUCT.md §7.5).
-  const inviato = useRef(false);
-  const occupato = useNavigation().state !== "idle";
-  useEffect(() => {
-    if (!occupato) inviato.current = false;
-  }, [occupato]);
-
-  const nonRegistrato = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (controllo === "non-registrato") nonRegistrato.current?.querySelector<HTMLElement>("[data-fuoco-errore]")?.focus();
-  }, [controllo]);
+  const [controllo] = invio;
+  const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
 
   return (
     <Form
       method="post"
       aria-label="Incasso"
       className="flex flex-col gap-6"
-      onSubmit={(evento) => {
-        if (inviato.current) {
-          evento.preventDefault();
-          return;
-        }
-        inviato.current = true;
-        daCapo();
-      }}
+      onSubmit={onSubmit}
     >
       <fieldset disabled={controllo === "controllo"} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa paga</legend>
@@ -513,7 +484,7 @@ function Modulo({
       {controllo === "controllo" ? (
         <Controllo cosa="l'incasso è registrato" />
       ) : (
-        <div ref={nonRegistrato} className="flex flex-col gap-3">
+        <div ref={esito} className="flex flex-col gap-3">
           {controllo === "non-registrato" && <Riquadro id="non-registrato" testo="Non è registrato: riprova. La rete si è interrotta prima che arrivasse." />}
           {dellaSocieta && (
             <p className="rounded-interno bg-tenue px-4 py-3 text-base">Se chi paga vuole la fattura, la fa la società: avvisala subito.</p>

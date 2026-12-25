@@ -282,5 +282,6 @@ describe("dati grandi nel database", () => {
     expect(mesiCorretti).toBeGreaterThan(versioni);
     // Le passkey facoltative dei clienti: una su tre, perché PostgreSQL legga la tabella come quando saranno tante.
     expect(dati.passkey.length).toBeGreaterThan(dati.account.length / 4);
-  }, 60_000);
+  // Con le consegne (sessione 6b) i dati grandi si caricano in 33 secondi, e di più quando altre prove girano insieme.
+  }, 120_000);
 });

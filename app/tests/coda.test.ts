@@ -69,7 +69,7 @@ afterAll(async () => {
 describe("i numeri in cima alla coda", () => {
   test("con la coda vuota: nessuna voce e niente registrato oggi", async () => {
     const coda = await laCoda(prova.db, sara);
-    expect(coda).toMatchObject({ vociInCoda: 0, registratoOggi: 0, attivazioni: [], registrati: [], altriRegistrati: 0 });
+    expect(coda).toMatchObject({ vociInCoda: 0, registratoOggi: 0, consegne: { quante: 0, elenco: [] }, attivazioni: { quante: 0, elenco: [] }, registrati: [], altriRegistrati: 0 });
   });
 
   test("ogni passo della casa nuova è un fatto nel quaderno, una volta sola", async () => {
@@ -108,12 +108,12 @@ describe("i numeri in cima alla coda", () => {
     expect((await creaCasa(prova.db, paola, { via: "Via Lontana", civico: "3", interno: "", comune: "Modena" })).esito).toBe("creata");
     const diSara = await laCoda(prova.db, sara);
     expect(diSara.vociInCoda).toBe(1);
-    expect(diSara.attivazioni).toEqual([
+    expect(diSara.attivazioni.elenco).toEqual([
       { id: pratello, indirizzo: "Via del Pratello 12, int. 2, Bologna", chi: "Marta Ferri", manca: "mancano l'incarico di gestione e i dati del canone" },
     ]);
     const diPaola = await laCoda(prova.db, paola);
     expect(diPaola.vociInCoda).toBe(1);
-    expect(diPaola.attivazioni.map((a) => a.indirizzo)).toEqual(["Via Lontana 3, Modena"]);
+    expect(diPaola.attivazioni.elenco.map((a) => a.indirizzo)).toEqual(["Via Lontana 3, Modena"]);
   });
 
   test("«registrato oggi» conta i fatti di oggi dell'agenzia: non quelli di ieri né quelli di un'altra agenzia", async () => {
@@ -137,7 +137,7 @@ describe("i numeri in cima alla coda", () => {
     );
     const diPaola = await laCoda(prova.db, paola);
     expect(diPaola.vociInCoda).toBe(26);
-    expect(diPaola.attivazioni).toHaveLength(20);
+    expect(diPaola.attivazioni.elenco).toHaveLength(20);
     expect((await laCoda(prova.db, sara)).vociInCoda).toBe(1);
   });
 });

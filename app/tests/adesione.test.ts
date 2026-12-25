@@ -218,7 +218,7 @@ describe("Via del Pratello 12 si attiva con l'ultima firma (storia 1; scelta E)"
     expect(marta?.informativa).toBe("2016-03-01");
     expect(marta?.alBanco.find((c) => c.casaId === ID_PRATELLO)?.stato.firmatari.map((f) => f.adesione?.giorno ?? null)).toEqual(["2016-03-01", "2016-03-01"]);
     // Con l'adesione già firmata manca solo l'incarico.
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca l'incarico di gestione");
+    expect((await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca l'incarico di gestione");
   });
 
   test("il database non attiva a mano una casa con un proprietario che non ha firmato", async () => {
@@ -231,7 +231,7 @@ describe("Via del Pratello 12 si attiva con l'ultima firma (storia 1; scelta E)"
     expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_PRATELLO}'`)).toBe("casa_attivata_con_firme_e_adesione");
     // Nemmeno una casa senza incarico.
     expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_PRATELLO_20}'`)).toBe("casa_attivata_con_firme_e_adesione");
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca la firma di Paolo Gentile");
+    expect((await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === ID_PRATELLO)?.manca).toBe("manca la firma di Paolo Gentile");
   });
 
   test("Paolo firma: la casa si attiva da oggi nella stessa transazione, esce dalla coda e «Casa attivata» va nel quaderno", async () => {
@@ -243,7 +243,7 @@ describe("Via del Pratello 12 si attiva con l'ultima firma (storia 1; scelta E)"
     expect(await attivaDal(ID_PRATELLO)).toBe(OGGI);
     expect(await conta("fatto", `tipo = 'casa-attivata' and voce = 'incarico-di-gestione' and casa_id = '${ID_PRATELLO}'`)).toBe(1);
     const coda = await laCoda(prova.db, sara);
-    expect(coda.attivazioni.find((a) => a.id === ID_PRATELLO)).toBeUndefined();
+    expect(coda.attivazioni.elenco.find((a) => a.id === ID_PRATELLO)).toBeUndefined();
     expect(coda.registrati.filter((r) => r.dove === "Via del Pratello 12, int. 2, Bologna").map((r) => r.cosa)).toEqual(
       expect.arrayContaining(["Incarico firmato", "Casa attivata"]),
     );
@@ -303,7 +303,7 @@ describe("un proprietario aggiunto nello stesso istante dell'ultima firma (scelt
     );
     expect(firmata).toEqual({ esito: "firmato", nuove: 1, attivata: false });
     expect(await attivaDal(ID_PRATELLO_20)).toBeNull();
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_PRATELLO_20)?.manca).toBe("manca la firma di Luca Benassi");
+    expect((await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === ID_PRATELLO_20)?.manca).toBe("manca la firma di Luca Benassi");
     expect(await attiveConUnaFirmaMancante()).toBe(0);
   });
 });
@@ -313,7 +313,7 @@ describe("l'adesione della società la firma il rappresentante di oggi (storia 2
     expect(await salvaIncarico(prova.db, sara, ID_GLICINI_8, DATI_DELLA_SOCIETA(ID_GLICINI), OGGI)).toEqual({ esito: "salvato" });
     const diAndrea = await firma(ID_GLICINI_8, { personaId: ID_ANDREA, societaId: ID_GLICINI });
     expect(await firmaIncarico(prova.db, sara, ID_GLICINI_8, diAndrea, OGGI)).toEqual({ esito: "firmato", nuove: 1, attivata: false });
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_GLICINI_8)?.manca).toBe("manca l'adesione della proprietà");
+    expect((await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === ID_GLICINI_8)?.manca).toBe("manca l'adesione della proprietà");
     expect(await rifiutata(`update casa set attiva_dal = '${OGGI}' where id = '${ID_GLICINI_8}'`)).toBe("casa_attivata_con_firme_e_adesione");
   });
 
@@ -403,7 +403,7 @@ describe("una adesione per persona e per ruolo, conservata (scelta F)", () => {
     expect(await conta("fatto", `tipo = 'adesione-firmata' and voce = 'adesione-e-documento' and persona_id = '${ID_CHIARA}'`)).toBe(1);
     // Senza incarico la casa non si attiva, e la coda dice che manca l'incarico.
     expect(await attivaDal(ID_SAVENA_5)).toBeNull();
-    expect((await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === ID_SAVENA_5)?.manca).toBe("manca l'incarico di gestione");
+    expect((await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === ID_SAVENA_5)?.manca).toBe("manca l'incarico di gestione");
   });
 
   test("chi ha aderito da inquilino aderisce anche da proprietario: un ruolo nuovo è un'adesione nuova", async () => {
@@ -489,7 +489,7 @@ describe("«Adesione attiva» al finto servizio (scelta I; PRODUCT.md §10.5)", 
 
 describe("senza i dati del canone la casa non si attiva (pezzo 4, sessione 4a; decisioni dell'utente del 21/12/2026)", () => {
   const MANCA_IL_GIORNO = "manca il giorno entro cui si paga";
-  const nellaCoda = async (casaId: string) => (await laCoda(prova.db, sara)).attivazioni.find((a) => a.id === casaId)?.manca;
+  const nellaCoda = async (casaId: string) => (await laCoda(prova.db, sara)).attivazioni.elenco.find((a) => a.id === casaId)?.manca;
   const alBancoDiMarta = async (casaId: string) => (await schedaDiAccesso(prova.db, sara, ID_MARTA, { oggi: OGGI }))?.alBanco.find((c) => c.casaId === casaId);
   const LOCAZIONE = { decorrenza: `01/02/${ANNO}`, canone: "850", oneri: "60" };
   // Il canone della casa, per il conto del compenso «Al banco» (sessione 6a).
@@ -663,7 +663,7 @@ describe("un'adesione sola attiva tutte le case già pronte di chi l'ha firmata"
     expect(await aderisce(MIRTA_2, MIRTA)).toMatchObject({ esito: "firmata", attivata: true });
     expect(await Promise.all([MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA].map(attivaDal))).toEqual([OGGI, OGGI, null]);
     expect(await Promise.all([MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA].map(attivate))).toEqual([1, 1, 0]);
-    const inCoda = (await laCoda(prova.db, sara)).attivazioni;
+    const inCoda = (await laCoda(prova.db, sara)).attivazioni.elenco;
     expect(inCoda.filter((a) => [MIRTA_1, MIRTA_2, MIRTA_SENZA_FIRMA].includes(a.id)).map((a) => a.manca)).toEqual(["manca l'incarico di gestione"]);
   });
 

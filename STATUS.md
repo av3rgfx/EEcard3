@@ -1,5 +1,46 @@
 # Stato del progetto
 
+## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, sessione 6b)
+Fatta la **sessione 6b «Una consegna sola»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6b». **A che pezzo siamo:** pezzo 6, seconda sessione di sei. La prossima è la **6c «La ricevuta della consegna»** (messaggio in START_HERE.md).
+
+*Ambiente:* la proposta della 6a ([#161](https://github.com/av3rgfx/EEcard3/pull/161)) è nel ramo principale dal 24/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
+
+*Costruito:*
+- **«Registra la consegna» in contanti,** dalla coda, da «Al banco» o dalla scheda della casa: una consegna per casa, gli incassi già spuntati, e per ogni mese incassato, compenso e netto. Il conto si salva con la consegna e non si rifà più.
+- **La fattura,** obbligatoria solo se il compenso si trattiene, e **la correzione del compenso** di un mese, con il motivo.
+- **«Ritira un'altra persona»:** nome e cognome, data della delega e spunta sul controllo. Per una società ritira chi la rappresenta quel giorno, o chi ha la sua delega.
+- **Una consegna sola:** due pressioni, la rete che cade, la pagina ricaricata e due computer insieme danno sempre una consegna. Il secondo operatore legge chi ha già consegnato. Lo impone anche il database.
+- **I contanti da 5.000 € in su** sono bloccati: sul netto, per chi riceve, per giorno e su tutte le sue case, anche da due computer.
+- **La coda** ha il gruppo «Consegne da fare», dall'incasso più vecchio. Il numero accanto a «Coda» le conta.
+- **Senza la regola del compenso** il pulsante è spento, dice perché e porta al foglio per aggiungerla; lo dice anche la scheda della casa.
+
+*Revisione delle schermate* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compito assunto: Marta è al banco, Sara le consegna i contanti e registra. Nessun problema bloccante.
+- *Alto, corretto:* con un nome lunghissimo senza spazi e il testo al 200% la pagina usciva di lato sul telefono.
+- *Medi e bassi, corretti:* con la delega spuntata «Chi ritira» mostrava ancora il nome di Marta; al telefono la cifra del compenso finiva a sinistra; senza la regola la carta diceva «Da consegnare» con la cifra piena, che non è quella da dare; «già trattenuti» diventava falso dopo uno sconto, ora «già contati».
+- *Lasciati:* con un incasso solo, mese e cifra si leggono due volte, nell'elenco e nel conto: con più incassi servono tutti e due. Oltre la soglia la pagina dice che serve un bonifico, che arriva con la 6e.
+- *Non provato con persone.*
+
+*Deciso dall'utente il 25/12/2026* (PRODUCT.md §12): **la stessa delega vale, nello stesso giorno, per tutte le case di chi l'ha data.** Mai due volte per la stessa casa, né in un altro giorno. Era già costruito così. Nessuna domanda aperta.
+
+*Differenza da una scelta scritta:* la scelta H metteva le consegne dopo ciò che aspetta già Sara. Stanno invece **sopra** «Attivazioni da completare», nell'ordine fisso dei «Punti fermi» di DESIGN.md.
+
+*Verifiche, solo dati inventati, sulla versione finale:* 1.400 prove sul server; 129 nel browser; 18 PDF con veraPDF; tipi, regole di scrittura e costruzione. Le prove delle regole nuove sono state viste rosse prima del codice; poi 33 difese sono state tolte una alla volta, e ora le prove se ne accorgono (una è un doppione innocuo). `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto. Dopo quella revisione sono cambiate poche righe, rilette a mano: il conto della coda fatto una volta sola e una lettura più semplice.
+- **Velocità:** 42 controlli su 42 in cinque giri di seguito, nessun limite alzato. **La coda è vicina al limite nella sessione cloud:** 25–29 ms su 30, e prima delle ultime due modifiche qualche giro era rosso (31–32). Il gruppo nuovo le costa circa un terzo in più. Sui controlli di GitHub, che decidono, prima stava a 12–14 ms. Da tenere d'occhio nella 6c e nella 6d; per ora non serve alzare niente.
+
+*Limiti fino alle prossime sessioni:*
+- **chi possiede non vede ancora la consegna:** Marta continua a leggere che i soldi la aspettano in agenzia, fino alla 6d;
+- **non c'è ancora la ricevuta da firmare:** arriva con la 6c;
+- **il bonifico** arriva con la 6e: chi lo preferisce si vede, ma si registrano solo i contanti;
+- una consegna registrata per errore non si annulla da qui: è il pezzo 8;
+- i canoni consegnati fuori da Connetto restano fra le «Consegne da fare»;
+- se il compenso prende tutta la somma, la casa resta in coda con 0,00 € e si consegna con il prossimo incasso.
+
+*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma chi ritira i contanti, e se a volte passa qualcun altro. Restano le altre domande dei punti di ripresa qui sotto.
+
+*Proposta:* [#162](https://github.com/av3rgfx/EEcard3/pull/162), senza unione automatica, perché tocca l'entrata dello spazio di lavoro (il numero accanto a «Coda») e le regole degli incassi nel database. Il 25/12/2026 **l'utente ha chiesto di unirla**, con i controlli di GitHub verdi.
+
+*Prossimo passo:* la **sessione 6c «La ricevuta della consegna»** (messaggio in START_HERE.md).
+
 ## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, sessione 6a)
 Fatta la **sessione 6a «La cifra del compenso»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6a». **A che pezzo siamo:** pezzo 6, prima sessione di sei. La prossima è la **6b «Una consegna sola»** (messaggio in START_HERE.md).
 

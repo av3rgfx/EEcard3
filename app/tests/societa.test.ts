@@ -436,7 +436,7 @@ describe("la pagina della società (proposta 1, scelta B)", () => {
 
 describe("quaderno, coda e «Aperti di recente» (scelte G, H, I)", () => {
   test("nella coda la casa nomina la società", async () => {
-    const voci = (await laCoda(prova.db, sara)).attivazioni;
+    const voci = (await laCoda(prova.db, sara)).attivazioni.elenco;
     expect(voci.find((v) => v.id === glicini8)).toMatchObject({ chi: "Glicini Immobiliare S.r.l.", manca: "mancano incarico, adesione e dati del canone" });
   });
 

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
 import { campoDiTesto, filaDelFoglio, Numero, principaleNelFoglio, Riquadro, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
-import { giornoConIlPrimo } from "../guardiano/parole.ts";
+import { dalGiorno, giornoConIlPrimo } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { CampiDellaRegola, pallino, scelta, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve } from "./chi-e-dove.ts";
 import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
+import { paginaDellaConsegna, type DaConsegnareInElenco } from "./consegna.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { DisegnoDellaCasa } from "./disegno-della-casa.tsx";
 import {
@@ -464,6 +465,34 @@ export function RegistraLIncasso({ personaId, casa: c, oggi, principale }: { per
       >
         {mese ? "Registra l'incasso" : "Incassa in anticipo"}
         <span className="sr-only"> per {casa}</span>
+      </Link>
+    </section>
+  );
+}
+
+// «Registra la consegna» (sessione 6b): una carta per casa con qualcosa da consegnare, in cima ad «Al banco» di chi riceve e
+// nella scheda della casa. Quanto si consegna, tolto il compenso; senza la regola, quanto si è incassato e che cosa manca.
+export function RegistraLaConsegna({ casa: c, titolo, principale }: { casa: DaConsegnareInElenco; titolo: string; principale: boolean }) {
+  const id = `consegna-${c.casaId}`;
+  return (
+    <section aria-labelledby={id} className="flex flex-wrap items-center gap-4 rounded-carta bg-carta p-6 shadow-carta">
+      <DisegnoDellaCasa className="size-16" />
+      <div className="flex min-w-0 flex-[1_1_13rem] flex-col gap-1">
+        <h2 id={id} className="text-base text-testo-secondario wrap-anywhere">
+          {titolo}
+        </h2>
+        <p className="text-titolo tabular-nums">{euro(c.netto ?? c.incassato)}</p>
+        <p className="text-base">
+          <span className="font-forte">{c.mancaLaRegola ? "Incassato, da consegnare" : "Da consegnare"}</span>: {c.mesi.length > 2 ? `${String(c.mesi.length)} mesi` : nomeDeiMesi(c.mesi).toLowerCase()}, in agenzia {dalGiorno(c.dal)}
+        </p>
+        {c.mancaLaRegola && <p className="text-base font-forte text-ambra">Manca la regola del compenso</p>}
+      </div>
+      <Link
+        to={paginaDellaConsegna(c.casaId)}
+        className={`${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} flex items-center justify-center laterale:w-auto laterale:flex-none`}
+      >
+        Registra la consegna
+        <span className="sr-only"> per {indirizzoBreve(c)}</span>
       </Link>
     </section>
   );

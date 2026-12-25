@@ -1,5 +1,5 @@
-import { startTransition, useCallback, useEffect, useRef, useState } from "react";
-import { isRouteErrorResponse, useRevalidator } from "react-router";
+import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
+import { isRouteErrorResponse, useNavigation, useRevalidator, type ShouldRevalidateFunctionArgs } from "react-router";
 import { Rotella } from "../componenti.tsx";
 
 // Il denaro si registra una volta sola: la parte della pagina (pezzo 5, sessione 5b; DESIGN.md, «Esito incerto»; la parte
@@ -32,6 +32,18 @@ export async function inviaUnaVolta<Esito>(invia: () => Promise<Esito>): Promise
     clearTimeout(sveglia);
   }
 }
+
+// Per la «shouldRevalidate» della pagina. Dopo un rifiuto le cifre si rileggono sempre; quando non si sa come è andata, le
+// rilegge il controllo, appena c'è la rete.
+export function rileggiDopoUnRifiuto({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  const esito = (actionResult as { esito?: string } | undefined)?.esito;
+  return esito === undefined ? defaultShouldRevalidate : esito !== "incerto";
+}
+
+// Vero da quando la pagina ha JavaScript: prima, il server non sa che cosa Sara spunta o scrive, e il pulsante non si spegne
+// perché non potrebbe riaccendersi.
+const maiCambia = () => () => undefined;
+export const useConJavaScript = () => useSyncExternalStore(maiCambia, () => true, () => false);
 
 // Dopo una risposta incerta: «controllo» finché il server non risponde, poi «non-registrato» se la pagina, riletta, non ha
 // trovato l'azione (se l'ha trovata, mostra quella). «daCapo» a ogni nuovo invio.
@@ -75,6 +87,29 @@ export function useControllo(risposta: { esito: string } | null | undefined) {
     setStato(null);
   }, []);
   return [stato, daCapo] as const;
+}
+
+// Il secondo tocco non conta, nemmeno prima che il pulsante si spenga (PRODUCT.md §7.5). «esito» è il riferimento di ciò che
+// sta intorno al pulsante: quando si scopre che non è registrato, il fuoco va lì.
+export function useUnInvioSolo([controllo, daCapo]: ReturnType<typeof useControllo>) {
+  const inviato = useRef(false);
+  const occupato = useNavigation().state !== "idle";
+  useEffect(() => {
+    if (!occupato) inviato.current = false;
+  }, [occupato]);
+  const esito = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (controllo === "non-registrato") esito.current?.querySelector<HTMLElement>("[data-fuoco-errore]")?.focus();
+  }, [controllo]);
+  const onSubmit = (evento: SubmitEvent<HTMLFormElement>) => {
+    if (inviato.current) {
+      evento.preventDefault();
+      return;
+    }
+    inviato.current = true;
+    daCapo();
+  };
+  return { occupato, esito, onSubmit };
 }
 
 // Al posto del pulsante, mentre si controlla: «Controllo se l'incasso è registrato…».

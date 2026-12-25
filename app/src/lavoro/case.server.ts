@@ -3,6 +3,8 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
+import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
+import { daConsegnareDellaCasaInJson } from "./consegna.server.ts";
 import type { DatiDelCanone, MeseAperto } from "./correzione.ts";
 import { chiEDove, indirizzoBreve, type Indirizzo, type RapportoConLaCasa, type Rappresentanza } from "./chi-e-dove.ts";
 import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
@@ -329,6 +331,8 @@ export type SchedaDellaCasa = Indirizzo & {
   attivaDal: string | null;
   // I mesi aggiunti da prima di Connetto, dal primo aggiunto (sessione 5e).
   aggiunti: MeseAggiunto[];
+  // Che cosa c'è da consegnare a chi possiede, e a chi (sessione 6b). Null se non c'è niente.
+  daConsegnare: DaConsegnareInElenco | null;
   // Solo per i fogli «Correggi il canone» e «Aggiungi un mese da prima di Connetto»: i mesi aperti come sono adesso.
   // «daPrima»: aggiunto, e la correzione del canone non lo tocca.
   perCorreggere: { mesi: (MeseAperto & { daPrima: boolean })[] } | null;
@@ -390,6 +394,7 @@ export async function schedaDellaCasa(
         correzioni: Omit<CorrezioneDelCanone, "prima">[];
         attivaDal: string | null;
         aggiunti: MeseAggiunto[];
+        daConsegnare: RigaInElenco[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
     >(sql`
@@ -415,6 +420,7 @@ export async function schedaDellaCasa(
           from canone_del_mese k cross join lateral conto_del_mese(k.id) t
             join fatto f on f.canone_del_mese_id = k.id join account_di_lavoro d on d.id = f.da_lavoro_id
           where k.locazione_id = (select id from l) and k.aggiunto_il is not null) as aggiunti,
+        ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
         ${
           conIMesi
             ? sql`json_build_object('mesi', (
@@ -440,6 +446,7 @@ export async function schedaDellaCasa(
     ...resto,
     locazione: l && ultima ? { ...l, ...ultima.dopo, versione: ultima.versione } : l,
     correzioni,
+    daConsegnare: casa.daConsegnare.map(inElenco)[0] ?? null,
     indirizzo: indirizzoBreve(casa),
     mancanti: mancanti(casa),
     incarico: statoDellIncarico(incarico, firmatari, preferenza),

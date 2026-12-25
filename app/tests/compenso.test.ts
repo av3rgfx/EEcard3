@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { COME_SI_CALCOLA, compensoFinoA, ilConto, leggiLaRegola, regolaCompleta, regolaInParole, valoreScritto, type RegolaDelCompenso } from "../src/lavoro/compenso";
+import { COME_SI_CALCOLA, compensoDaTrattenere, compensoFinoA, ilConto, leggiLaRegola, regolaCompleta, regolaInParole, valoreScritto, type RegolaDelCompenso } from "../src/lavoro/compenso";
 
 // Il conto del compenso (pezzo 6, sessione 6a; scelta J del ticket .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md):
 // centesimi interi, un arrotondamento sul mese, acconti che insieme fanno il compenso del mese.
@@ -29,6 +29,23 @@ describe("il compenso di un mese pagato per intero", () => {
   });
 });
 
+// Una regola, un mese e da uno a tre incassi che lo pagano tutto.
+const mesePagato = fc
+  .record({
+    come: fc.constantFrom(...COME_SI_CALCOLA),
+    grezzo: fc.integer({ min: 1, max: 10_000 }),
+    iva: fc.constantFrom("compresa", "da-aggiungere"),
+    canone: fc.integer({ min: 1, max: 2_000_000 }),
+    oneri: fc.integer({ min: 0, max: 300_000 }),
+    tagli: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 2 }),
+  })
+  .map(({ come, grezzo, iva, canone, oneri, tagli }) => {
+    const dovuto = canone + oneri;
+    const fermate = [...tagli.map((t) => Math.floor(t * dovuto)), dovuto].sort((a, b) => a - b);
+    const incassi = fermate.map((f, n) => f - (fermate[n - 1] ?? 0)).filter((i) => i > 0);
+    return { regola: { come, valore: come === "fisso" ? grezzo * 20 : grezzo, iva }, mese: { canone, oneri }, incassi };
+  });
+
 describe("gli acconti", () => {
   test("la percentuale si calcola su tutto ciò che è arrivato, meno quanto già trattenuto", () => {
     expect(ilConto(regola("percentuale-canone-e-spese", 500), { canone: 85_000, oneri: 6_000 }, [50_000, 41_000])).toEqual([
@@ -50,23 +67,6 @@ describe("gli acconti", () => {
     ]);
   });
 
-  // Una regola, un mese e da uno a tre incassi che lo pagano tutto.
-  const mesePagato = fc
-    .record({
-      come: fc.constantFrom(...COME_SI_CALCOLA),
-      grezzo: fc.integer({ min: 1, max: 10_000 }),
-      iva: fc.constantFrom("compresa", "da-aggiungere"),
-      canone: fc.integer({ min: 1, max: 2_000_000 }),
-      oneri: fc.integer({ min: 0, max: 300_000 }),
-      tagli: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 2 }),
-    })
-    .map(({ come, grezzo, iva, canone, oneri, tagli }) => {
-      const dovuto = canone + oneri;
-      const fermate = [...tagli.map((t) => Math.floor(t * dovuto)), dovuto].sort((a, b) => a - b);
-      const incassi = fermate.map((f, n) => f - (fermate[n - 1] ?? 0)).filter((i) => i > 0);
-      return { regola: { come, valore: come === "fisso" ? grezzo * 20 : grezzo, iva }, mese: { canone, oneri }, incassi };
-    });
-
   test("compenso più netto fa sempre l'incassato, e il netto non è mai negativo", async () => {
     await fc.assert(
       fc.property(mesePagato, ({ regola: r, mese, incassi }) => {
@@ -85,6 +85,47 @@ describe("gli acconti", () => {
       fc.property(mesePagato, ({ regola: r, mese, incassi }) => {
         const insieme = ilConto(r, mese, incassi).reduce((s, p) => s + p.compenso, 0);
         expect(insieme).toBe(ilConto(r, mese, [mese.canone + mese.oneri])[0]?.compenso);
+      }),
+      { numRuns: 2_000 },
+    );
+  });
+});
+
+// Alla consegna (sessione 6b) il compenso di un mese si trattiene da ciò che si consegna, tenendo conto di quello già
+// trattenuto nelle consegne di prima («preso»).
+describe("il compenso alla consegna", () => {
+  const cinque = regola("percentuale-canone-e-spese", 500);
+  const PRATELLO = { canone: 88_000, oneri: 6_000 };
+  test("la prima consegna di un mese, e quella dell'acconto che lo chiude", () => {
+    expect(compensoDaTrattenere(cinque, PRATELLO, { incassato: 0, preso: 0 }, 94_000)).toBe(4_700);
+    expect(compensoDaTrattenere(cinque, PRATELLO, { incassato: 50_000, preso: 2_500 }, 44_000)).toBe(2_200);
+  });
+  test("ciò che è già stato preso in più non si prende due volte, e il compenso non scende sotto zero", () => {
+    expect(compensoDaTrattenere(cinque, PRATELLO, { incassato: 50_000, preso: 4_700 }, 44_000)).toBe(0);
+    expect(compensoDaTrattenere(cinque, PRATELLO, { incassato: 50_000, preso: 4_000 }, 44_000)).toBe(700);
+  });
+  test("mai più di ciò che si consegna adesso", () => {
+    expect(compensoDaTrattenere(regola("fisso", 5_000), PRATELLO, { incassato: 0, preso: 0 }, 3_000)).toBe(3_000);
+    expect(compensoDaTrattenere(regola("fisso", 5_000), PRATELLO, { incassato: 3_000, preso: 3_000 }, 91_000)).toBe(2_000);
+  });
+  test("comunque si raggruppino gli incassi in una o più consegne, le parti fanno il compenso del mese", async () => {
+    await fc.assert(
+      fc.property(mesePagato, fc.array(fc.boolean(), { minLength: 3, maxLength: 3 }), ({ regola: r, mese, incassi }, insieme) => {
+        // Vero: quell'incasso si consegna con il precedente.
+        const consegne: number[] = [];
+        incassi.forEach((i, n) => {
+          if (n > 0 && insieme[n]) consegne[consegne.length - 1] = (consegne.at(-1) ?? 0) + i;
+          else consegne.push(i);
+        });
+        const prima = { incassato: 0, preso: 0 };
+        for (const incassato of consegne) {
+          const compenso = compensoDaTrattenere(r, mese, prima, incassato);
+          expect(compenso).toBeGreaterThanOrEqual(0);
+          expect(compenso).toBeLessThanOrEqual(incassato);
+          prima.incassato += incassato;
+          prima.preso += compenso;
+        }
+        expect(prima.preso).toBe(compensoFinoA(r, mese, mese.canone + mese.oneri));
       }),
       { numRuns: 2_000 },
     );
