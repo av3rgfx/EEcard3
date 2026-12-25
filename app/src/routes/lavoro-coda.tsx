@@ -104,7 +104,7 @@ export default function Coda() {
                   Incassi di oggi
                 </h2>
                 <Incassi incassi={incassiDiOggi.elenco} />
-                <Altri quanti={incassiDiOggi.altri} />
+                <Altri quanti={incassiDiOggi.altri} cercando="chi ha pagato" />
               </section>
             )}
             {registrati.length > 0 && <RegistratoOggi registrati={registrati} altri={altriRegistrati} conIncassi={incassiDiOggi.quanti > 0} />}
@@ -165,9 +165,12 @@ const Manca = ({ children }: { children: string }) => (
 
 const titoloDellElenco = "border-b border-linea pb-2 text-sezione max-laterale:border-contorno/35";
 
-const Altri = ({ quanti }: { quanti: number }) =>
+const Altri = ({ quanti, cercando }: { quanti: number; cercando?: string }) =>
   quanti > 0 && (
-    <p className="pt-2 text-secondario text-testo-secondario">E {quanti === 1 ? "un altro, più vecchio" : `altri ${String(quanti)}, più vecchi`}.</p>
+    <p className="pt-2 text-secondario text-testo-secondario">
+      E {quanti === 1 ? "un altro, più vecchio" : `altri ${String(quanti)}, più vecchi`}
+      {cercando && `: ${quanti === 1 ? "lo" : "li"} trovi cercando ${cercando}`}.
+    </p>
   );
 
 // Il lavoro già fatto oggi, dal più recente: un elenco pulito, più leggero delle voci da fare. Gli incassi stanno sopra, una

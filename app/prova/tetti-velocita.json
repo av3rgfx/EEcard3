@@ -10,6 +10,8 @@
   "/ricevute": { "richieste": 4, "riferimentoMs": 14, "cliente": true },
   "/ricevute/:ricevuta": { "richieste": 3, "riferimentoMs": 12, "cliente": true },
   "/ricevute/:ricevuta/ricevuta.pdf": { "richieste": 4, "riferimentoMs": 12, "cliente": true },
+  "/ricevute/:ricevuta?della=consegna": { "richieste": 3, "riferimentoMs": 12, "cliente": true },
+  "/ricevute/:ricevuta/ricevuta.pdf?della=consegna": { "richieste": 4, "riferimentoMs": 12, "cliente": true },
   "/tessera": { "richieste": 3, "riferimentoMs": 12, "cliente": true },
   "/documenti": { "richieste": 3, "riferimentoMs": 11, "cliente": true },
   "/profilo": { "richieste": 3, "riferimentoMs": 11, "cliente": true },

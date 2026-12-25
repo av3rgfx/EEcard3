@@ -2,7 +2,7 @@ import { isRouteErrorResponse, Link, useLoaderData } from "react-router";
 import { ricevutaInPagina } from "../clienti/ricevute.ts";
 import { LaRicevuta, TornaAlleRicevute } from "../clienti/ricevute.tsx";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
-import { clienteConLeRicevute, nonTrovata } from "../guardiano/guardiano.server.ts";
+import { clienteConLaRicevuta, nonTrovata } from "../guardiano/guardiano.server.ts";
 import type { Route } from "./+types/ricevuta";
 
 // Una ricevuta aperta (sessione 5d): da «Vedi la ricevuta» della casa e da «Ricevute». Una che non c'è, una che non è sua e
@@ -14,8 +14,7 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { telaio, ricevute } = await clienteConLeRicevute(request, params.ricevuta);
-  const ricevuta = ricevute.find((r) => r.id === params.ricevuta);
+  const { telaio, ricevuta } = await clienteConLaRicevuta(request, params.ricevuta);
   if (!ricevuta) return nonTrovata();
   return { telaio, ricevuta: ricevutaInPagina(ricevuta) };
 }

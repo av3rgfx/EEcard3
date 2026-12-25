@@ -115,12 +115,12 @@ const unaGiornataPiena = () =>
       or consegna_id in (select id from consegna where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
         order by id limit ${String(CONSEGNE_DI_OGGI)}); commit`);
 
-// Una ricevuta che quel cliente può leggere.
-const laSuaRicevuta = async (cliente: string) =>
+// Una ricevuta che quel cliente può leggere: del canone o, con «della=consegna» dopo «?», della consegna (sessione 6d).
+const laSuaRicevuta = async (cliente: string, dellaConsegna: boolean) =>
   (
     await pool.query<{ id: string }>(`select v.id from account a join rappresentante r on r.persona_id = a.persona_id and r.al is null
       join proprieta x on x.societa_id = r.societa_id and x.al is null join casa c on c.id = x.casa_id and c.attiva_dal is not null
-      join locazione l on l.casa_id = c.id join incasso i on i.locazione_id = l.id join ricevuta v on v.incasso_id = i.id
+      join locazione l on l.casa_id = c.id join incasso i on i.locazione_id = l.id join ricevuta v on ${dellaConsegna ? "v.consegna_id = i.consegna_id" : "v.incasso_id = i.id"}
       where a.email = ${cliente} order by i.giorno, v.id limit 1`)
   ).rows[0]?.id;
 
@@ -274,7 +274,7 @@ describe("velocità delle pagine sui dati grandi", () => {
           )
         ).rows
       : [];
-    const ricevuta = percorso.includes(":ricevuta") ? await unaRicevuta(tetto.cliente ? await laSuaRicevuta(cliente) : undefined) : undefined;
+    const ricevuta = percorso.includes(":ricevuta") ? await unaRicevuta(tetto.cliente ? await laSuaRicevuta(cliente, percorso.endsWith("della=consegna")) : undefined) : undefined;
     // Di «:file» si dice quale dopo «?»: «?file=anteprima.png».
     const file = new URLSearchParams(percorso.split("?")[1]).get("file");
     const indirizzo = percorso

@@ -158,9 +158,9 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ---
 
-## Costruzione: sessione 6d «Marta lo sa» (pezzo 6)
+## Costruzione: sessione 6e «Il bonifico e il «Ricevuto»» (pezzo 6)
 
-**Prossima sessione.** Il 25/12/2026 è fatta la **6c «La ricevuta della consegna»**: il numero in una serie sua, il foglio in due copie da firmare, il PDF salvato una volta e l'anteprima accanto al modulo (STATUS.md, primo punto di ripresa). La sua proposta è la [#163](https://github.com/av3rgfx/EEcard3/pull/163), che l'agente unisce con i controlli verdi (autorizzazione dell'utente del 25/12/2026). La 6d parte dal ramo principale con quella dentro.
+**Prossima sessione.** Il 25/12/2026 è fatta la **6d «Marta lo sa»**: chi possiede legge la consegna, ne apre la ricevuta in «Ricevute» e riceve i due messaggi; la coda ha dieci righe per gruppo (STATUS.md, primo punto di ripresa). La sua proposta è la [#164](https://github.com/av3rgfx/EEcard3/pull/164), che l'agente unisce con i controlli verdi (autorizzazione dell'utente del 25/12/2026). La 6e parte dal ramo principale con quella dentro.
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3» con il messaggio qui sotto;
@@ -170,28 +170,28 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 Messaggio:
 
-Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (tappa 6): sessione **6d «Marta lo sa»** ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 6).
+Costruzione del percorso 1, pezzo 6 «La consegna a Marta e il «Ricevuto»» (tappa 6): sessione **6e «Il bonifico e il «Ricevuto»»** ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 6).
 
-Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (proposte 5, 7 e 8, scelte dell'agente e, in «Prove da scrivere prima del codice», le voci «Messaggi», «Permessi» e «Velocità») e, in docs/storie-di-prova.md, le storie 1 (passi 2 e 5) e 2 (passo 6) del pezzo 6. In PRODUCT.md §10.5 (messaggi) e §10.7 (chi vede cosa); in DESIGN.md le pagine di chi possiede, «Ricevute» e i testi delle sessioni 6a e 6c; in ARCHITECTURE.md il guardiano, i messaggi e gli «Esiti» della fine del pezzo 5 (perché «Ricevute» pesa) e delle sessioni 6a e 6c. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
+Leggi AGENTS.md, STATUS.md (solo il primo punto di ripresa) e, in docs/PIANO.md, «Regole di ogni pezzo» e la riga del pezzo 6. Leggi il ticket [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md) (schede 4 e 5, proposte 7, 8 e 10, scelte A, C ed E e, in «Prove da scrivere prima del codice», le voci ««Ricevuto»», «La contabile», «Messaggi» e «Permessi») e, in docs/storie-di-prova.md, la storia 3 del pezzo 6. In PRODUCT.md §10.3 (consegna e «Ricevuto»), §10.5 (messaggi) e §10.7 (chi vede cosa); in DESIGN.md la consegna con bonifico, «Inviata» e «Ricevuto» nelle pagine di chi possiede, la preferenza e i testi delle sessioni 6b e 6d; in ARCHITECTURE.md «Documenti, foto e ricevute» (regole dei file), «Dati e permessi» e gli «Esiti» delle sessioni 6b e 6d. Leggi a pezzi. Il repository è pulito per scelta: non cercare né riusare codice o decisioni di tentativi precedenti.
 
-- Controlla l'ambiente e che la proposta della 6c ([#163](https://github.com/av3rgfx/EEcard3/pull/163)) sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
-- Prima di tutto la coda: dieci righe per gruppo invece di venti (ARCHITECTURE.md, «Esiti della sessione 6c», scelta da confermare). Misurala prima e dopo, nella sessione e su GitHub.
+- Controlla l'ambiente e che la proposta della 6d ([#164](https://github.com/av3rgfx/EEcard3/pull/164)) sia nel ramo principale; se è ancora aperta, fermati e dimmi perché. Se la sessione è dopo lunedì 28/12, guarda se Dependabot ha aperto la sua proposta settimanale e se è entrata da sola; se no, perché.
 - Da costruire, con le prove scritte prima e viste rosse:
-  - **le pagine di chi possiede:** «consegnato in agenzia il 14 gennaio» al posto di «ti aspettano in agenzia»; chi ha ritirato, se è un'altra persona, con il giorno della delega; il compenso di quel mese e, se è stato corretto, perché. Vale anche per un acconto e per una società. Paolo vede lo stesso di Marta;
-  - **la ricevuta della consegna in «Ricevute»,** con il suo PDF: è il file già salvato dalla 6c, non si rifà. La vede chi possiede, con la stessa regola delle ricevute del canone, e mai chi abita la casa;
-  - **«Ricevute» più leggera** (proposta 5A): legge solo l'anno aperto, con le ricevute del canone e della consegna, dentro il limite di oggi;
-  - **i messaggi** «canone pagato» e «canone consegnato» (proposta 8A): partono subito, senza importi, mai due volte lo stesso. Chi ritira di persona lo stesso giorno del pagamento non riceve il secondo; lo riceve se ritira un altro giorno o se passa chi ha la delega;
-  - **il guardiano** e le righe nuove della prova delle persone: chi abita la casa non vede la consegna, il compenso né il file, nemmeno con l'indirizzo scritto a mano; lo stesso per chi è di un'altra casa e per chi possiede, fuori dal suo periodo.
-- Le consegne registrate prima della 6c non hanno una ricevuta: chi possiede legge la consegna, senza un file da aprire.
-- Dati limite: nomi lunghissimi, sette mesi in una consegna, un acconto, un compenso corretto con un motivo lungo, centinaia di ricevute, una consegna senza ricevuta.
-- Non in questa sessione: il bonifico, la contabile, «Cambia» e «Ricevuto» (6e); annullare una consegna (pezzo 8). Nessun messaggio vero: solo la posta finta delle prove.
-- La coda è vicina al suo limite di velocità: circa 25 ms su 30 sui controlli di GitHub, 26–28 nella sessione cloud (STATUS.md, primo punto di ripresa). Non aggiungerle letture; se serve alzare un limite, chiedimelo.
+  - **«Cambia»** (scelta E): la persona che riceve la consegna sceglie «in agenzia» o «con bonifico» dalla sua casa; Sara da «Al banco» e dalla scheda della casa, con la fonte. Ogni cambio resta con la data e chi l'ha fatto, e vale per le consegne non ancora fatte;
+  - **la consegna con bonifico:** il mezzo è già scelto dalla preferenza, e Sara può cambiarlo per quella volta senza cambiare la preferenza (PRODUCT.md §10.3); Sara carica il PDF della banca, e senza il pulsante è spento, con il perché. Da 5.000 € in su è la strada che resta, al posto dei contanti: oggi chi riceve legge «ti aspettano in agenzia» nella pagina e solo «è pagato» nel messaggio, e tutti e due devono dire che arriverà con bonifico (PRODUCT.md §10.3);
+  - **la contabile,** il primo file caricato in Connetto: solo un PDF vero, riconosciuto dal contenuto e non dal nome. Una foto, un file rinominato, un file rotto, oltre 20 MB o 20 pagine si rifiutano, con un messaggio che dice che cosa serve. Si apre solo attraverso il guardiano, senza copie nella memoria del browser e senza poter funzionare come una pagina;
+  - **«Inviata» e «Ricevuto»:** chi riceve legge «Inviata», apre la contabile e preme «Ricevuto», con «Annulla» per 8 secondi; premuto due volte, da due dispositivi o a rete caduta dà una conferma sola. Lo può premere solo la persona indicata: gli altri proprietari leggono a chi tocca, e chiunque altro riceve un rifiuto anche con l'indirizzo scritto a mano. Per una società lo preme chi la rappresenta quel giorno. «Non lo vedi ancora?» come approvato in DESIGN.md;
+  - **il messaggio** «canone consegnato» con il bonifico parte sempre, anche lo stesso giorno del pagamento, mai due volte;
+  - **le pagine e «Ricevute»:** i testi della 6d per una consegna con bonifico («Consegnato in agenzia» vale solo per i contanti), la ricevuta della consegna con quel mezzo, e la coda, con le stesse letture;
+  - **il guardiano** e le righe nuove della prova delle persone: chi abita la casa non apre la contabile, non vede la consegna e non preme «Ricevuto»; lo stesso per chi è di un'altra casa e per chi possiede, fuori dal suo periodo.
+- Dati limite: un PDF di 20 MB e uno di 20 pagine, un nome di file lunghissimo o con caratteri strani, un bonifico per più mesi, la preferenza cambiata mentre Sara ha il modulo aperto, chi riceve che cambia fra «Inviata» e «Ricevuto», nomi lunghissimi.
+- Non in questa sessione: foto, scanner, HEIC, più pagine e lettura automatica della cifra (pezzo 7); annullare o contestare una consegna (pezzo 8); la consegna in ritardo (pezzo 10). Nessun bonifico e nessun messaggio vero: solo dati inventati e la posta finta delle prove.
+- La coda resta vicina al suo limite di velocità nella sessione cloud (STATUS.md, primo punto di ripresa). Non aggiungerle letture; se serve alzare un limite, chiedimelo.
 - Se il collaboratore di ƎE ha risposto sul compenso, sulla fattura o su che cosa firma chi ritira, te lo scrivo qui; se no, si lavora con regole inventate.
-- Prima del commit finale: controlli completi, prove nel browser con i dati limite, revisione `ui-ux-breccia` delle pagine, `sentry-security-review` e revisione OCR (AGENTS.md).
+- Prima del commit finale: controlli completi, prove nel browser con i dati limite, revisione `ui-ux-breccia` delle pagine, `sentry-security-review` (è il primo file che entra da fuori) e revisione OCR (AGENTS.md).
 - Nessuna domanda: vale la risposta che consiglieresti, segnata «da confermare» con motivo e alternative (docs/PIANO.md, «Regole di ogni pezzo», punto 5). Se serve una scelta non reversibile, fermati e scrivilo. Nessun account, servizio reale o messaggio vero.
-- Salva in `docs/schermate/6d/` le schermate nuove o cambiate, telefono e computer, prima e dopo se modificate, solo con dati inventati.
+- Salva in `docs/schermate/6e/` le schermate nuove o cambiate, telefono e computer, prima e dopo se modificate, solo con dati inventati.
 
-Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 6e «Il bonifico e il «Ricevuto»»), poi fai commit e push sul branch della sessione e crea o aggiorna la PR. Uniscila quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
+Chiudi aggiornando STATUS.md e START_HERE.md (messaggio per la 6f, fine del pezzo 6), poi fai commit e push sul branch della sessione e crea o aggiorna la PR. Uniscila quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
 
 ---
 

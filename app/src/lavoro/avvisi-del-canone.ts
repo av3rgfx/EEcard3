@@ -1,0 +1,55 @@
+import type { Indirizzo } from "./chi-e-dove.ts";
+import { maiuscola, meseDi } from "./correzione.ts";
+
+// Le parole dei messaggi «canone pagato» e «canone consegnato» (pezzo 6, sessione 6d; PRODUCT.md §10.5; DESIGN.md, «Testi e
+// forme dell'agente nella sessione 6d»): il fatto, il mese e la casa, mai un importo né un collegamento. La cifra e la ricevuta
+// si leggono in Connetto, dopo l'accesso. «intero» è falso per un acconto. Chi li manda, e a chi, è in
+// avvisi-del-canone.server.ts, incasso.server.ts e consegna.server.ts.
+export type MeseNelMessaggio = { mese: string; intero: boolean };
+type DiCheCosa = Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: readonly MeseNelMessaggio[]; oggi: string };
+export type ComeLoRiceve = "in-agenzia" | "con-bonifico" | "bonifico-alla-societa";
+export type Avviso = { oggetto: string; email: string; sms: string };
+
+const elenco = new Intl.ListFormat("it-IT", { type: "conjunction" });
+
+// «il canone di dicembre 2026 e un acconto per gennaio di Via dei Tigli 14 sono pagati». «tanti»: due cose, al plurale.
+function ilFatto({ via, civico, interno, mesi, oggi }: DiCheCosa, participio: "pagat" | "consegnat") {
+  const quali = (interi: boolean) =>
+    elenco.format(mesi.filter((m) => m.intero === interi).map(({ mese }) => (mese.slice(0, 4) === oggi.slice(0, 4) ? meseDi(mese) : `${meseDi(mese)} ${mese.slice(0, 4)}`)));
+  const [interi, acconti] = [quali(true), quali(false)];
+  const tanti = interi !== "" && acconti !== "";
+  let cosa = interi ? `il canone di ${interi}` : `un acconto per il canone di ${acconti}`;
+  if (tanti) cosa += ` e un acconto per ${acconti}`;
+  const casa = `${via} ${civico}${interno ? `, int. ${interno},` : ""}`;
+  return { tanti, acconto: interi === "", testo: `${cosa} di ${casa} ${tanti ? "sono" : "è"} ${participio}${tanti ? "i" : "o"}` };
+}
+const DOVE_SI_LEGGE = "La cifra e la ricevuta sono in Connetto.";
+const conLePuntiDue = (testo: string, poi: string | null) => maiuscola(poi ? `${testo}: ${poi}.` : `${testo}.`);
+const inSms = (testo: string, poi: string | null) => `Connetto: ${testo}.${poi ? ` ${maiuscola(poi)}.` : ""}`;
+
+// «comeLoRiceve» è null, solo il fatto: a chi ha pagato, e a chi riceve quando non può ancora ritirarlo (incasso.server.ts).
+export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve | null }): Avviso {
+  const { tanti, acconto, testo } = ilFatto(a, "pagat");
+  const arriva = tanti ? "arriveranno" : "arriverà";
+  const come = { "in-agenzia": `puoi ritirar${tanti ? "li" : "lo"} in agenzia`, "con-bonifico": `ti ${arriva} con bonifico`, "bonifico-alla-societa": `${arriva} con bonifico` };
+  const poi = a.comeLoRiceve && come[a.comeLoRiceve];
+  return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${conLePuntiDue(testo, poi)}\n${DOVE_SI_LEGGE}`, sms: inSms(testo, poi) };
+}
+
+// Chi ha dato la delega non ci legge chi ha ritirato, che è una terza persona: lo legge in Connetto. Se non l'ha data lui, sa
+// subito che cosa fare.
+export function avvisoDellaConsegna(a: DiCheCosa & { perDelega: boolean }): Avviso {
+  const { tanti, acconto, testo } = ilFatto(a, "consegnat");
+  const oggetto = acconto ? "Acconto consegnato" : "Canone consegnato";
+  if (!a.perDelega) {
+    const poi = tanti ? "li hai ritirati in agenzia" : "l'hai ritirato in agenzia";
+    return { oggetto, email: `${conLePuntiDue(testo, poi)}\n${DOVE_SI_LEGGE}`, sms: inSms(testo, poi) };
+  }
+  const poi = `${tanti ? "li ha ritirati" : "l'ha ritirato"} in agenzia chi ha la tua delega`;
+  return {
+    oggetto,
+    email: `${conLePuntiDue(testo, poi)}\nChi ${tanti ? "li ha ritirati" : "l'ha ritirato"}, la cifra e la ricevuta sono in Connetto. Se non hai dato una delega, chiama l'agenzia.`,
+    // Più corto dell'email: con un indirizzo normale sta in un SMS solo (160 lettere).
+    sms: `${inSms(`${testo} in agenzia a chi ha la tua delega`, null)} Se non l'hai data, chiama l'agenzia.`,
+  };
+}

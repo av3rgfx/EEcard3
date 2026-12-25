@@ -1,72 +1,133 @@
 import { sql, type SQL } from "drizzle-orm";
+import { inizioDelleRicevuteInSql, type InizioDelleRicevute } from "../clienti/tessera.server.ts";
+import type { Database } from "../db.server.ts";
 import type { Indirizzo } from "../lavoro/chi-e-dove.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
-import { fontiDi, I_SUOI_RAPPORTI, nomeDi, RAPPORTI_IN_JSON, type RapportoLetto } from "./case-del-cliente.server.ts";
-import { leggeIlMese, leggeLaRicevuta, rappresentaOggi } from "./tabella.ts";
+import { CHI_RICEVE, fontiDi, I_SUOI_RAPPORTI, nomeDi, RAPPORTI_IN_JSON, type ContoDellaConsegna, type RapportoLetto } from "./case-del-cliente.server.ts";
+import { decidi, leggeIlMese, leggeLaRicevuta, rappresentaOggi, type Fonti } from "./tabella.ts";
 
-// Le ricevute di un cliente (sessione 5d; PRODUCT.md §10.3 e §10.7, riga «Canone»; ARCHITECTURE.md, «Esiti della sessione
-// 5d»): come le case, una lettura sola dentro quella di chi è entrato, poi leRicevuteDelCliente tiene solo quelle che la
-// tabella gli dà oggi. L'elenco, la pagina di una ricevuta e il suo PDF passano tutti da qui: la decisione è una.
+// Le ricevute di un cliente (sessioni 5d e 6d; PRODUCT.md §10.3 e §10.7, righe «Canone» e «Consegna e riepilogo»;
+// ARCHITECTURE.md, «Esiti della sessione 6d»): quelle del canone e quelle della consegna. Come le case, si leggono dentro la
+// richiesta di chi è entrato, poi si tiene solo ciò che la tabella gli dà oggi. L'elenco, la pagina di una ricevuta e il suo
+// PDF passano tutti da «fontiSeLaLegge»: la decisione è una.
+// La scheda «Ricevute» legge in due tempi: prima l'elenco di quelle del canone, con ciò che serve a decidere e a scegliere
+// casa e anno; poi quelle dell'anno aperto, con le consegne di quei pagamenti. Chi ne apre una legge quella sola.
 
-type RicevutaLetta = NumeroDellaRicevuta & {
-  id: string;
-  agenziaId: string;
-  casaId: string;
-  locazioneId: string;
-  personaId: string | null;
-  societaId: string | null;
-  giorno: string;
-  // Il giorno in cui è stata registrata: di una ricevuta di carta può venire dopo.
-  registrata: string;
-  importo: number;
-  // Chi ha pagato, e chi l'ha registrato per ƎE: tutti e due sono anche sul foglio.
-  chi: string;
-  da: string;
-  casa: Indirizzo;
-  mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number }[];
-};
+// Ciò che serve a decidere. «personaId» e «societaId»: chi ha pagato; una consegna non li ha, e non ha una locazione sola.
+type DaDecidere = { di: "canone" | "consegna"; casaId: string; locazioneId: string | null; personaId: string | null; societaId: string | null };
+type VoceLetta = Omit<DaDecidere, "di"> & { id: string; mesi: string[]; carta: boolean };
+export type ElencoLetto = { rapporti: RapportoLetto[]; case: (Indirizzo & { id: string })[]; voci: VoceLetta[] };
+
+// «registrata»: il giorno in cui è stata registrata; di una ricevuta di carta può venire dopo. «da»: chi l'ha registrata per ƎE.
+type Comune = { agenziaId: string; giorno: string; registrata: string; importo: number; da: string; casa: Indirizzo };
+type DelCanoneLetta = NumeroDellaRicevuta &
+  DaDecidere &
+  Comune & { di: "canone"; id: string; chi: string; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number }[] };
+// «id» e il numero sono vuoti se la consegna non ha una ricevuta. «chi»: la persona che ha ritirato, o che ha dato la delega.
+type DellaConsegnaLetta = DaDecidere &
+  Comune & {
+    di: "consegna";
+    id: string | null;
+    numero: number | null;
+    anno: number;
+    chi: string;
+    societa: string | null;
+    delegato: string | null;
+    delegaDel: string | null;
+    fattura: string | null;
+    // «giaPreso»: di quel mese il compenso era già in un'altra consegna.
+    mesi: (ContoDellaConsegna & { mese: string; giaPreso: boolean })[];
+  };
+export type RicevutaLetta = DelCanoneLetta | DellaConsegnaLetta;
 export type LeRicevuteLette = { rapporti: RapportoLetto[]; ricevute: RicevutaLetta[] };
 
-// Di chi possiede, quelle di ogni affitto della casa; di chi abita o abitava, quelle del suo. Solo case attive (§10.7).
-// «solo»: chi ne apre una legge quella, non le altre centinaia (sessione 5f). Chi può leggerla lo decide sempre
-// leRicevuteDelCliente. Il carattere nullo («%00» nell'indirizzo) si toglie: il database lo rifiuta.
-export const leRicevuteInSql = (oggi: string, solo?: string): SQL<LeRicevuteLette> => sql<LeRicevuteLette>`(
+const IN_CASE_ATTIVE = (oggi: string) => sql`any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))`;
+const DELLE_CASE_CHE_POSSIEDE = sql`any(array(select x.casa_id from rapporti x where x.tipo = 'proprieta'))`;
+const LA_CASA = (id: SQL) => sql`(select json_build_object('id', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune) from casa c where c.id = ${id})`;
+const CHI_REGISTRA = (id: SQL) => sql`(select a.nome || ' ' || a.cognome from account_di_lavoro a where a.id = ${id})`;
+
+// L'elenco delle ricevute del canone, dalla più recente: di chi possiede, quelle di ogni affitto della casa; di chi abita o
+// abitava, quelle del suo. Solo case attive (§10.7).
+export const lElencoInSql = (oggi: string): SQL<ElencoLetto> => sql<ElencoLetto>`(
   with ${I_SUOI_RAPPORTI}
   select json_build_object('rapporti', ${RAPPORTI_IN_JSON},
-    'ricevute', (select coalesce(json_agg(json_build_object('id', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'agenziaId', r.agenzia_id,
-        'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'giorno', i.giorno,
-        'registrata', (i.registrato_il at time zone 'Europe/Rome')::date, 'importo', i.importo,
-        'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
-        'da', (select a.nome || ' ' || a.cognome from account_di_lavoro a where a.id = i.da_lavoro_id),
-        'casa', (select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune) from casa c where c.id = l.casa_id),
-        'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'importo', p.importo, 'scadenza', t.scadenza, 'dovuto', t.dovuto, 'pagato', t.pagato) order by k.mese), '[]')
-          from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t
-          where p.incasso_id = i.id)) order by i.giorno desc, i.registrato_il desc, r.numero desc), '[]')
+    'case', (select coalesce(json_agg(${LA_CASA(sql`x.casa_id`)}), '[]') from (select distinct casa_id from rapporti) x),
+    'voci', (select coalesce(json_agg(json_build_object('id', r.id, 'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'carta', r.carta is not null,
+        'mesi', array(select k.mese from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = i.id))
+        order by i.giorno desc, i.registrato_il desc, r.numero desc), '[]')
       from (
-        select l.id, l.casa_id from locazione l where l.casa_id = any(array(select x.casa_id from rapporti x where x.tipo = 'proprieta'))
+        select l.id, l.casa_id from locazione l where l.casa_id = ${DELLE_CASE_CHE_POSSIEDE}
         union
         select l.id, l.casa_id from locazione l where l.id = any(array(select x.locazione_id from rapporti x where x.tipo = 'inquilino'))) l
         join incasso i on i.locazione_id = l.id join ricevuta r on r.incasso_id = i.id
-      where l.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))
-        ${solo === undefined ? sql`` : sql`and r.id::text = ${solo.replaceAll("\0", "")}`})))`;
+      where l.casa_id = ${IN_CASE_ATTIVE(oggi)})))`;
 
-export type RicevutaDelCliente = Omit<RicevutaLetta, "locazioneId" | "personaId" | "societaId" | "mesi"> & {
+// Le ricevute per intero, da dove dice «canone» e «consegna», dalla più recente.
+const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(x.ricevuta order by x.giorno desc, x.registrato_il desc, x.di desc, x.numero desc), '[]') from (
+  select 'canone' as di, i.giorno, i.registrato_il, r.numero, json_build_object('di', 'canone', 'id', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
+      'agenziaId', r.agenzia_id, 'casaId', l.casa_id, 'locazioneId', l.id, 'personaId', i.persona_id, 'societaId', i.societa_id, 'giorno', i.giorno,
+      'registrata', (i.registrato_il at time zone 'Europe/Rome')::date, 'importo', i.importo, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
+      'da', ${CHI_REGISTRA(sql`i.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`l.casa_id`)},
+      'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'importo', p.importo, 'scadenza', t.scadenza, 'dovuto', t.dovuto, 'pagato', t.pagato) order by k.mese), '[]')
+        from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t where p.incasso_id = i.id)) as ricevuta
+  from ricevuta r join incasso i on i.id = r.incasso_id join locazione l on l.id = i.locazione_id where ${canone}
+  union all
+  select 'consegna', u.giorno, u.registrata_il, r.numero, json_build_object('di', 'consegna', 'id', r.id, 'numero', r.numero, 'anno', r.anno,
+      'agenziaId', u.agenzia_id, 'casaId', u.casa_id, 'locazioneId', null, 'personaId', null, 'societaId', null, 'giorno', u.giorno, 'registrata', u.giorno, 'importo', u.importo,
+      'chi', (select n.nome || ' ' || n.cognome from persona n where n.id = ${CHI_RICEVE}), 'societa', (select s.ragione_sociale from societa s where s.id = u.societa_id),
+      'delegato', u.delegato, 'delegaDel', u.delega_del, 'fattura', u.fattura, 'da', ${CHI_REGISTRA(sql`u.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`u.casa_id`)},
+      'mesi', (select json_agg(json_build_object('mese', k.mese, 'trattenuto', n.compenso_trattenuto, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo,
+          'giaPreso', exists(select from parte_della_consegna z where z.canone_del_mese_id = k.id and z.consegna_id <> u.id and z.compenso > 0)) order by k.mese)
+        from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id where p.consegna_id = u.id)) as ricevuta
+  from consegna u join incarico n on n.id = u.incarico_id left join ricevuta r on r.consegna_id = u.id where ${consegna}) x)`;
+
+// Una ricevuta sola, del canone o della consegna, cercata per codice fra quelle delle sue case attive.
+// «id» vuoto: l'indirizzo non è un codice, e non se ne trova nessuna.
+export const unaRicevutaInSql = (oggi: string, id: string | null): SQL<LeRicevuteLette> =>
+  sql<LeRicevuteLette>`(with ${I_SUOI_RAPPORTI} select json_build_object('rapporti', ${RAPPORTI_IN_JSON}, 'ricevute', ${perIntero(
+    sql`r.id = ${id}::uuid and l.casa_id = ${IN_CASE_ATTIVE(oggi)}`,
+    sql`r.id = ${id}::uuid and u.casa_id = ${DELLE_CASE_CHE_POSSIEDE} and u.casa_id = ${IN_CASE_ATTIVE(oggi)}`,
+  )}))`;
+
+// --- Che cosa ne legge oggi. Le ricevute del canone con la riga «Canone», mese per mese; quelle della consegna con la riga
+// «Consegna e riepilogo»: chi possiede la casa oggi le legge tutte, chi la abita nessuna, neanche se quel mese l'ha pagato lui.
+function fontiSeLaLegge(rapporti: readonly RapportoLetto[], r: DaDecidere, mesi: readonly string[], personaId: string, oggi: string): Fonti | null {
+  const sulla = rapporti.filter((x) => (x.tipo === "proprieta" ? x.casaId === r.casaId : x.locazioneId !== null && x.locazioneId === r.locazioneId));
+  const fonti = fontiDi(sulla);
+  if (r.di === "consegna") return decidi("consegna", fonti, oggi) ? fonti : null;
+  const haPagato =
+    r.personaId === personaId ||
+    (r.societaId !== null && sulla.some((x) => x.societaId === r.societaId && x.rappresentanza !== null && rappresentaOggi(x.rappresentanza, oggi)));
+  return leggeLaRicevuta(fonti, { mesi, haPagato }, oggi) ? fonti : null;
+}
+
+export type VoceDelCliente = VoceLetta;
+export type ElencoDelCliente = { case: ElencoLetto["case"]; voci: VoceDelCliente[] };
+
+export function lElencoDelCliente({ rapporti, case: lette, voci }: ElencoLetto, personaId: string, oggi: string): ElencoDelCliente {
+  const sue = voci.filter((v) => fontiSeLaLegge(rapporti, { ...v, di: "canone" }, v.mesi, personaId, oggi));
+  // Le case delle sole ricevute che legge, da quella con la più recente.
+  const ordine = [...new Set(sue.map((v) => v.casaId))];
+  return { case: ordine.flatMap((id) => lette.find((c) => c.id === id) ?? []), voci: sue };
+}
+
+// Com'è letta, senza ciò che non è suo. Alle pagine ne arrivano solo le parole (src/clienti/ricevute.ts).
+export type RicevutaDelCanone = Omit<DelCanoneLetta, "mesi"> & {
   // Quanto è andato a ogni mese, e com'è il mese adesso. «conto» è vuoto per un mese che non è suo, in una ricevuta pagata da lui.
   mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number } | null }[];
 };
+export type ConsegnaDelCliente = DellaConsegnaLetta;
+export type RicevutaDelCliente = RicevutaDelCanone | ConsegnaDelCliente;
 
 export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, personaId: string, oggi: string): RicevutaDelCliente[] {
-  return ricevute.flatMap(({ locazioneId, personaId: chiPaga, societaId, mesi, ...ricevuta }) => {
-    const sulla = rapporti.filter((r) => (r.tipo === "proprieta" ? r.casaId === ricevuta.casaId : r.locazioneId === locazioneId));
-    const fonti = fontiDi(sulla);
-    const haPagato =
-      chiPaga === personaId ||
-      (societaId !== null && sulla.some((r) => r.societaId === societaId && r.rappresentanza !== null && rappresentaOggi(r.rappresentanza, oggi)));
-    if (!leggeLaRicevuta(fonti, { mesi: mesi.map((m) => m.mese), haPagato }, oggi)) return [];
+  return ricevute.flatMap((letta): RicevutaDelCliente[] => {
+    const fonti = fontiSeLaLegge(rapporti, letta, letta.mesi.map((m) => m.mese), personaId, oggi);
+    if (!fonti) return [];
+    if (letta.di === "consegna") return [letta];
     return [
       {
-        ...ricevuta,
-        mesi: mesi.map(({ mese, aggiunto, importo, scadenza, dovuto, pagato }) => ({
+        ...letta,
+        mesi: letta.mesi.map(({ mese, aggiunto, importo, scadenza, dovuto, pagato }) => ({
           mese,
           aggiunto,
           importo,
@@ -75,4 +136,29 @@ export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, pe
       },
     ];
   });
+}
+
+// Quelle dell'elenco che si aprono, con le consegne dei loro incassi per chi le legge, e da quando le ricevute stanno in
+// Connetto: una richiesta sola per tutto.
+export async function leAperte(
+  db: Database,
+  aperte: readonly VoceDelCliente[],
+  rapporti: RapportoLetto[],
+  personaId: string,
+  oggi: string,
+): Promise<{ ricevute: RicevutaDelCliente[]; inizio: InizioDelleRicevute }> {
+  const una = (quali: readonly VoceDelCliente[]) => sql`any(${sql.param(quali.map((v) => v.id))}::uuid[])`;
+  const conLaConsegna = aperte.filter((v) => fontiSeLaLegge(rapporti, { ...v, di: "consegna" }, v.mesi, personaId, oggi));
+  const intere = perIntero(
+    sql`r.id = ${una(aperte)}`,
+    sql`u.id = any(array(select i.consegna_id from ricevuta r join incasso i on i.id = r.incasso_id where r.id = ${una(conLaConsegna)}))`,
+  );
+  const { rows } = await db.execute<{ mese: string | null; primaDiCarta: boolean | null; ricevute: RicevutaLetta[] }>(
+    sql`select q.*, ${intere} as ricevute from (${inizioDelleRicevuteInSql(personaId, oggi)}) q`,
+  );
+  const [riga] = rows;
+  return {
+    ricevute: leRicevuteDelCliente({ rapporti, ricevute: riga?.ricevute ?? [] }, personaId, oggi),
+    inizio: riga?.mese ? { mese: riga.mese, primaDiCarta: riga.primaDiCarta === true } : null,
+  };
 }

@@ -14,6 +14,7 @@ import {
   schermata,
   TELEFONO,
   togliGliIncassi,
+  ultimoMessaggio,
 } from "./aiuto.ts";
 import { alleOre, conIlNome, ilMese, inLettere, meseEAnno, piuGiorni, PRIMO } from "./giorni.ts";
 import { giaPagati, ultimaRicevuta } from "./incassi.ts";
@@ -279,6 +280,13 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
 
   test("6. Marta legge chi ha pagato e quando, dove sono i soldi, e apre la stessa ricevuta", async ({ browser }) => {
     const marta = await entra(browser, "Marta");
+    // «Canone pagato» (sessione 6d): a Luca e a Marta, uno a testa e senza cifre; a lei dice anche che può passare.
+    const fatto = `Il canone di ${MESE.toLowerCase()} di Via dei Tigli 14, int. 3, è pagato`;
+    expect(await ultimoMessaggio(marta, "luca.benassi@esempio.it", "canone-pagato")).toContain(`${fatto}.`);
+    expect(await ultimoMessaggio(marta, "marta.ferri@esempio.it", "canone-pagato")).toContain(`${fatto}: puoi ritirarlo in agenzia.`);
+    await expect(marta.locator('li[data-tipo="canone-pagato"]')).toHaveCount(2);
+    await expect(marta.locator('li[data-tipo="canone-pagato"]').filter({ hasText: "€" })).toHaveCount(0);
+    await marta.goto("/casa");
     await titolo(marta, `${MESE}: Luca Benassi ha pagato il ${DODICI}, in agenzia`);
     await expect(marta.getByRole("main")).toContainText(`1.211,25 € ti aspettano in agenzia dal ${DODICI}. Passa quando vuoi, negli orari di apertura.1.275,00 € meno il compenso di ƎE, 63,75 €.`);
     await guarda(marta, "p5-s1-6-marta");

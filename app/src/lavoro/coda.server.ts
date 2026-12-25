@@ -43,10 +43,12 @@ export type Coda = {
   altriRegistrati: number;
 };
 
-const ATTIVAZIONI = 20;
-const CONSEGNE = 20;
-const REGISTRATI = 20;
-const INCASSI = 20;
+// Quante righe per gruppo, dieci (sessione 6d; prima venti): ogni riga in più costa, e con venti una macchina lenta arrivava
+// al limite. I numeri e «Altri N» contano sempre tutto (ARCHITECTURE.md, «Esiti della sessione 6d»).
+const ATTIVAZIONI = 10;
+const CONSEGNE = 10;
+const REGISTRATI = 10;
+const INCASSI = 10;
 
 type RigaDelFatto = {
   id: string;

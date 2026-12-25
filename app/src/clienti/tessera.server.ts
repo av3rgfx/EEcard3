@@ -38,12 +38,14 @@ export async function apriIlBenvenuto(db: Database, accountId: string): Promise<
 // Il giorno è quello che vale oggi (canone_in_vigore); un mese già aperto conta con la scadenza più tarda fra quella con
 // cui si è aperto e quella corretta: non si chiude più, e le sue ricevute staranno qui (sessione 5a).
 // «primaDiCarta»: il suo rapporto è cominciato prima di quel mese, quindi può avere ricevute di carta.
-export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: string): Promise<{ mese: string; primaDiCarta: boolean } | null> {
+// Dà una riga sola: si legge con le ricevute dell'anno aperto (src/guardiano/ricevute-del-cliente.server.ts).
+export type InizioDelleRicevute = { mese: string; primaDiCarta: boolean } | null;
+export function inizioDelleRicevuteInSql(personaId: string, oggi: string): SQL {
   const inCorso = sql`(r.al is null or r.al >= ${oggi}::date)`;
   // Gli elenchi con «any(array(…))»: il database li legge prima e poi va per indice (prova/velocita.ts).
   const societa = sql`any(array(select rp.societa_id from rappresentante rp
     where rp.persona_id = ${personaId} and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date)))`;
-  const { rows } = await db.execute<{ mese: string | null; primaDiCarta: boolean | null }>(sql`
+  return sql`
     with suoi as (
       select r.casa_id, null::uuid as locazione_id, r.dal from proprieta r where r.persona_id = ${personaId} and ${inCorso}
       union all select r.casa_id, null, r.dal from proprieta r where r.societa_id = ${societa} and ${inCorso}
@@ -63,7 +65,5 @@ export async function daQuandoLeRicevute(db: Database, personaId: string, oggi: 
       from inizi cross join lateral (
         select greatest(least(mese::date + coalesce(giorno, 1) - 1, (mese + interval '1 month')::date - 1),
           (select k.scadenza from canone_del_mese k where k.locazione_id = inizi.id and k.mese = inizi.mese::date)) as scadenza) s)
-    select min(mese)::text as mese, min(suo_dal) < min(mese) as "primaDiCarta" from primi where al is null or al >= mese`);
-  const [riga] = rows;
-  return riga?.mese ? { mese: riga.mese, primaDiCarta: riga.primaDiCarta === true } : null;
+    select min(mese)::text as mese, min(suo_dal) < min(mese) as "primaDiCarta" from primi where al is null or al >= mese`;
 }

@@ -4,10 +4,15 @@ import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { apriIMesi, mesiCheMancano } from "../notte/canoni.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
+import { avvisoDelPagamento, type ComeLoRiceve, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
+import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
+import { inElenco, type RigaInElenco } from "./consegna.ts";
+import { daConsegnareDellaCasaInJson } from "./consegna.server.ts";
 import { meseDopo } from "./correzione.ts";
 import {
+  SOGLIA_DEI_CONTANTI,
   cosaImpedisce,
   dividi,
   leggiIlFoglio,
@@ -25,7 +30,7 @@ import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDelCanone, type SenzaRicevuta } from "./ricevuta.server.ts";
 import type { MeseInRicevuta } from "./ricevuta.ts";
-import { unaVoltaSola } from "./una-volta-sola.server.ts";
+import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra l'incasso» (pezzo 5, sessione 5b; PRODUCT.md §10.3 e §12, 22/12/2026; ARCHITECTURE.md, «Esiti della sessione
 // 5b»; scelte dell'agente A–G del ticket .scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md). Un incasso, le
@@ -296,7 +301,50 @@ export async function registraLIncasso(
   adesso = new Date(),
 ): Promise<EsitoIncasso> {
   if (!valido(di)) return { esito: "non-trovata" };
-  return conLaSuaRicevuta(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
+  const esito = await conLaSuaRicevuta(di.modulo, () => registraUnaVolta(db, operatore, di, campi, adesso));
+  if (registratoAdesso(esito)) await avvisaDelPagamento(db, operatore, di.modulo, oggiARoma(adesso));
+  return esito;
+}
+
+// «Canone pagato» (sessione 6d; PRODUCT.md §10.5): a chi ha pagato e a chi riceve la consegna, se la casa è ancora sua. Per una
+// società a chi la rappresenta oggi. Se sono la stessa persona ne parte uno, quello che dice come riceve i soldi.
+async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: string, oggi: string) {
+  await avvisaChiPuo("canone-pagato", async () => {
+    const [y] = (
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & {
+        mesi: MeseNelMessaggio[];
+        preferita: "agenzia" | "bonifico" | null;
+        dellaSocieta: boolean;
+        daConsegnare: RigaInElenco[];
+        paga: Recapito | null;
+        riceve: Recapito | null;
+      }>(sql`
+        select c.via, c.civico, c.interno, c.consegna_preferita as preferita, x.indicata_societa_id is not null as "dellaSocieta",
+          (select json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto) order by k.mese)
+            from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto
+            where p.incasso_id = y.id) as mesi,
+          ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
+          ${recapitoInJson(sql`coalesce(y.persona_id, ${chiRappresenta(sql`y.societa_id`, oggi)})`)} as paga,
+          case when exists (select from proprieta q where q.casa_id = c.id and (q.persona_id = x.indicata_persona_id or q.societa_id = x.indicata_societa_id)
+              and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date))
+            then ${recapitoInJson(sql`coalesce(x.indicata_persona_id, ${chiRappresenta(sql`x.indicata_societa_id`, oggi)})`)} end as riceve
+        from incasso y join locazione l on l.id = y.locazione_id join casa c on c.id = l.casa_id
+          join lateral (select i.indicata_persona_id, i.indicata_societa_id from incarico i where i.casa_id = c.id order by i.versione desc limit 1) x on true
+        where y.id = ${modulo} and y.agenzia_id = ${operatore.agenziaId}`)
+    ).rows;
+    if (!y) return [];
+    const conBonifico = y.dellaSocieta ? "bonifico-alla-societa" : "con-bonifico";
+    // Quanto resta dei mesi pagati adesso, non degli altri che aspettano. Solo il fatto, senza «puoi ritirarlo», quando al banco
+    // non si può consegnare: tutto al compenso, regola del compenso mancante, contanti da 5.000 € in su (il bonifico è della 6e).
+    const pagatiAdesso = new Set(y.mesi.map((m) => m.mese));
+    const resta = y.daConsegnare.reduce((s, casa) => s + (inElenco({ ...casa, mesi: casa.mesi.filter((m) => pagatiAdesso.has(m.mese)) }).netto ?? 0), 0);
+    let comeLoRiceve: ComeLoRiceve | null = null;
+    if (resta > 0 && y.preferita === "bonifico") comeLoRiceve = conBonifico;
+    else if (resta > 0 && resta < SOGLIA_DEI_CONTANTI) comeLoRiceve = "in-agenzia";
+    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve }) };
+    if (y.paga?.personaId === y.riceve?.personaId) return [chiRiceve];
+    return [{ a: y.paga, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve: null }) }, chiRiceve];
+  });
 }
 
 function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: CampiDellIncasso, adesso: Date) {

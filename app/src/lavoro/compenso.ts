@@ -55,9 +55,9 @@ export const compensoDaTrattenere = (regola: RegolaDelCompenso, mese: ImportiDel
 export type ParteDelConto = { incassato: number; compenso: number; netto: number };
 
 // Un incasso per volta, in ordine (scelta J): gli acconti fanno insieme, al centesimo, il compenso del mese pagato in una
-// volta sola.
-export function ilConto(regola: RegolaDelCompenso, mese: ImportiDelMese, incassi: readonly number[]): ParteDelConto[] {
-  const prima = { incassato: 0, preso: 0 };
+// volta sola. «giaConsegnato»: da dove si parte, se una parte del mese è già consegnata.
+export function ilConto(regola: RegolaDelCompenso, mese: ImportiDelMese, incassi: readonly number[], giaConsegnato: PrimaDiAdesso = { incassato: 0, preso: 0 }): ParteDelConto[] {
+  const prima = { ...giaConsegnato };
   return incassi.map((incassato) => {
     const compenso = compensoDaTrattenere(regola, mese, prima, incassato);
     prima.incassato += incassato;
