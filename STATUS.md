@@ -40,7 +40,7 @@ Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall
 
 *Non fatto:* nessuna prova eseguita, perché non c'è codice. Il ramo parte da quello della 7b ([#169](https://github.com/av3rgfx/EEcard3/pull/169)).
 
-*Proposta:* #PROPOSTA, solo documenti.
+*Proposta:* [#170](https://github.com/av3rgfx/EEcard3/pull/170), solo documenti.
 
 *Prossimo passo:* la **sessione 7d «Dove si paga»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
 
