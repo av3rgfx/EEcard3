@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { unPdf } from "../prova/pdf-finti";
@@ -16,7 +14,7 @@ import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
-import { databaseVuoto } from "./aiuto";
+import { contabiliInArrivo, databaseVuoto } from "./aiuto";
 import { cambiaDovePaga, casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
 
 // Tutto insieme sulle stesse case (pezzo 7, sessione 7e; ARCHITECTURE.md, «Lo stesso denaro una volta sola»): «Ricevuto» di Marta da due
@@ -49,9 +47,11 @@ beforeAll(async () => {
     [[idDi("operatore"), ID_ELENA], idDi("operatore")],
   )) as [Operatore, Operatore];
 });
+const { inSospeso, via } = contabiliInArrivo();
 afterAll(async () => {
   vi.useRealTimers();
   await prova.chiudi();
+  via();
 });
 
 const arrivo = (casa: number, da: ChiLoDice, modulo = randomUUID(), mesi: string[] = [MARZO]) => async () => {
@@ -145,7 +145,7 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     // Un messaggio per ogni prima contabile, mai per una cambiata o mandata due volte. Per la società, a chi la rappresenta.
     const prime = await righe<{ n: number }>("select count(*)::int as n from contabile_di_chi_abita where sostituisce_id is null");
     expect(messaggiFinti().filter((m) => m.tipo === "contabile-da-confermare").length, `giro ${String(giro)}`).toBe(prime[0]?.n);
-    expect(readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"))).toEqual([]);
+    expect(inSospeso()).toEqual([]);
   }
   // Se un giorno tutto fosse rifiutato, la prova sarebbe verde senza provare niente.
   for (const esito of ["registrato", "gia-pagato", "corretta", "notte", "salvato", "contabile: registrato", "contabile: gia-mandata"]) expect(visti.get(esito) ?? 0, esito).toBeGreaterThanOrEqual(GIRI / 2);

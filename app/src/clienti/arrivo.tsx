@@ -175,15 +175,17 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   const senzaPulsante = parametri.get("ricevuto") === chiave(r);
   // La domanda «Questi sono altri soldi?» lo dice già.
   const ultimo = momento === "domanda" ? null : r.ultimo;
+  // Si parla della contabile, non di altri soldi: anche mentre si chiude.
+  const diLoro = momento === "gia" || chiude !== null;
   const confermaDi = (importo: string | null) => `Confermi ${unita(euro(importo === null ? r.manca : (centesimiDi(importo) ?? 0)))} per ${r.nome}.`;
   return (
     <section ref={zona} aria-labelledby={id} className={`flex flex-col gap-3 ${r.daFare ? "rounded-interno border border-linea bg-tenue p-4" : "border-t border-linea pt-4"}`}>
       <div className="flex flex-col gap-1">
         <h2 id={id} className={`wrap-anywhere ${r.daFare ? "text-sezione" : "text-base font-forte"}`}>
-          {unita(momento === "gia" ? mandate(r.contabili) : r.titolo)}
+          {unita(diLoro ? mandate(r.contabili) : r.titolo)}
         </h2>
         {r.contabili.length > 0 ? (
-          r.che && momento !== "gia" && <p className="text-base wrap-anywhere">{unita(r.che)}</p>
+          r.che && !diLoro && <p className="text-base wrap-anywhere">{unita(r.che)}</p>
         ) : (
           <p className="text-base wrap-anywhere">
             <strong className="font-forte whitespace-nowrap tabular-nums">{unita(r.cifra)}</strong>
@@ -363,10 +365,11 @@ const dicono = (contabili: RicevutoInPagina["contabili"]) => {
   return altre.length > 0 ? "Le contabili dicono che i bonifici sono partiti, non che sono arrivati." : `La contabile di ${c.di}, inviata ${c.inviata}, dice che il bonifico è partito, non che è arrivato.`;
 };
 const mandate = (contabili: RicevutoInPagina["contabili"]) => (contabili.length === 1 && contabili[0] ? `${contabili[0].di} ha mandato una contabile ${contabili[0].inviata}` : `Ci sono ${String(contabili.length)} contabili da confermare`);
+// Una persona ne ha al più una per lo stesso mese: il giorno serve solo se due hanno lo stesso nome.
 const LeContabili = ({ quali }: { quali: RicevutoInPagina["contabili"] }) =>
   quali.map((c) => (
     <a key={c.id} href={c.vedi} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento} text-center wrap-anywhere`}>
-      {quali.length > 1 ? `Vedi la contabile di ${c.di}, ${c.inviata}` : "Vedi la contabile"}
+      {quali.length === 1 ? "Vedi la contabile" : `Vedi la contabile di ${c.di}${quali.filter((x) => x.di === c.di).length > 1 ? `, inviata ${c.inviata}` : ""}`}
     </a>
   ));
 

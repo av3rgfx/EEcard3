@@ -67,9 +67,9 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
         const tornato = await fai({ request: new Request(`${ORIGINE}${indirizzo}`, domandaDellaPagina), params: Object.fromEntries(params), context: {} });
         // Un file, o la risposta a un file: è già tutta la risposta.
         if (tornato instanceof Response) {
-          const testo = Buffer.from(await tornato.arrayBuffer()).toString("latin1");
           const json = tornato.headers.get("content-type")?.startsWith("application/json");
-          return { stato: tornato.status, verso: null, dati: (json ? JSON.parse(Buffer.from(testo, "latin1").toString("utf8")) : { intestazioni: Object.fromEntries(tornato.headers) }) as Dati, testo };
+          const testo = Buffer.from(await tornato.clone().arrayBuffer()).toString(json ? "utf8" : "latin1");
+          return { stato: tornato.status, verso: null, dati: (json ? JSON.parse(testo) : tornato) as Dati, testo };
         }
         const dati = (tornato as { type?: string }).type === "DataWithResponseInit" ? (tornato as { data: unknown }).data : tornato;
         return { stato: (tornato as { init?: ResponseInit | null }).init?.status ?? 200, verso: null, dati: dati as Dati, testo: JSON.stringify(dati) };

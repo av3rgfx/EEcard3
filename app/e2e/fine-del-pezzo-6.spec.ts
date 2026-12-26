@@ -79,6 +79,9 @@ test.describe("Fine del pezzo 6", () => {
     // Senza essere entrati la contabile non si carica, ma non per il peso.
     expect(await manda(`/lavoro/case/${casaN(1)}/consegna/contabile`, { "content-length": 3 })).not.toBe(413);
     expect(await manda(`/lavoro/case/${casaN(1)}/consegna/contabile`, { "content-length": 5_000_000 })).not.toBe(413);
+    // Anche quella di chi abita (sessione 7h); la sua pagina, invece, è un modulo come gli altri.
+    expect(await manda(`/casa/${casaN(1)}/contabile/file?modulo=${casaN(1)}`, { "content-length": 5_000_000 })).not.toBe(413);
+    expect(await manda(`/casa/${casaN(1)}/contabile`, { "content-length": 5_000_000 })).toBe(413);
     expect((await fetch(`${APP}/entra`)).status).toBe(200);
   });
 

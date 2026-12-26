@@ -35,7 +35,7 @@ export async function conIlPdf<Esito>(corpo: ReadableStream<Uint8Array> | null, 
   try {
     const file = path.join(cartella, "contabile.pdf");
     const peso = await scrivi(corpo, file);
-    const perche = rifiutoSubito(peso, await inizioDi(file)) ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
+    const perche = rifiutoSubito(peso, await pezzoDi(file, 0)) ?? (finisce(await pezzoDi(file, peso - PRIMI_BYTE)) ? null : "non-si-apre") ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
     if (perche) return { esito: "rifiutata", perche };
     const aPezzi = async (tx: Esecutore) => {
       await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
@@ -65,15 +65,17 @@ async function scrivi(corpo: ReadableStream<Uint8Array>, file: string): Promise<
   return peso;
 }
 
-async function inizioDi(file: string): Promise<Uint8Array> {
+async function pezzoDi(file: string, da: number): Promise<Uint8Array> {
   const aperto = await open(file);
   try {
-    const { buffer, bytesRead } = await aperto.read(new Uint8Array(PRIMI_BYTE), 0, PRIMI_BYTE, 0);
+    const { buffer, bytesRead } = await aperto.read(new Uint8Array(PRIMI_BYTE), 0, PRIMI_BYTE, Math.max(0, da));
     return buffer.subarray(0, bytesRead);
   } finally {
     await aperto.close();
   }
 }
+// Scaricato a metà, chi lo apre lo «ripara» e mostra le pagine che trova. Un PDF finisce con questa parola, entro gli ultimi 1024 byte.
+const finisce = (fine: Uint8Array) => Buffer.from(fine).includes("%%EOF");
 
 async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
   if (!(await haLaPagina(file, 1))) return "non-si-apre";

@@ -1472,7 +1472,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         expect(await arrivi()).toBe("1/1/1");
       }
     } finally {
-      await aMano(`delete from fatto where tipo = 'arrivo-registrato'; delete from parte_dell_incasso where arrivo_id is not null; delete from arrivo;
+      await aMano(`delete from fatto where tipo = 'arrivo-registrato'; delete from parte_dell_incasso where arrivo_id is not null; delete from risposta_alla_contabile; delete from arrivo;
         delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01');
         delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01';
         update incarico i set dove_paga = v.dove_paga, compenso_trattenuto = v.compenso_trattenuto, compenso_come = v.compenso_come, compenso_valore = v.compenso_valore, compenso_iva = v.compenso_iva, termine_giorni = v.termine_giorni, numero_visibile = v.numero_visibile

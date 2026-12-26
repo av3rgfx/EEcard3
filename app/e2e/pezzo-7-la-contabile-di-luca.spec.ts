@@ -1,0 +1,342 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { unPdf } from "../prova/pdf-finti.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { applicaMigrazioni } from "../src/db.server.ts";
+import { canoniDelMese } from "../src/notte/canoni.server.ts";
+import { databaseVuoto } from "../tests/aiuto.ts";
+import { arrivaIn } from "../tests/incassi.ts";
+import { accendiAllOra, clienteEntra, guarda, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+
+// «La contabile di Luca» (pezzo 7, sessione 7h; docs/storie-di-prova.md, «Pezzo 7», storia 2): Luca manda il PDF della banca, se vuole, e
+// Marta lo guarda accanto a «Ricevuto». Mercoledì 3 marzo 2027 dalle 10, in un database suo che alla fine sparisce; ogni prova riparte da
+// marzo da pagare e senza contabili. Le stesse cose senza browser sono in tests/contabile-di-chi-abita.test.ts. Solo dati inventati.
+const APP = "http://localhost:3134";
+const [MARZO, MARTA, LUCA, ANNA, PAOLO] = ["2027-03-01", "marta.ferri@esempio.it", "luca.benassi@esempio.it", "anna.galli@esempio.it", "paolo.gentile@esempio.it"] as const;
+const LA_CASA = `/casa/${ID_TIGLI}`;
+const DOPO_GLI_8_SECONDI = { timeout: 12_000 };
+// Chi legge ci mette un momento: prima i pulsanti appena comparsi non ascoltano.
+const IL_TEMPO_DI_LEGGERE = 900;
+
+test.use({ baseURL: APP });
+test.describe.configure({ timeout: 90_000 });
+test.describe("la contabile di Luca", () => {
+  let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+  let spegni = () => Promise.resolve();
+  const diSolito = process.env.DATABASE_URL;
+  test.beforeAll(async () => {
+    prova = await databaseVuoto();
+    process.env.DATABASE_URL = prova.url;
+    const { pool, db } = prova;
+    await applicaMigrazioni(db);
+    await caricaViaDeiTigli(db);
+    await pool.query("update account set benvenuto_visto_il = now()");
+    await pool.query(`begin; set local session_replication_role = replica; truncate canone_del_mese cascade; update casa set attiva_dal = '${MARZO}';
+      update incarico set dove_paga = 'bonifico-proprietario', numero_visibile = false, termine_giorni = null, compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null; commit`);
+    await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
+    spegni = await accendiAllOra("2027-03-03T10:00:00+01:00", 3134);
+  });
+  test.beforeEach(() =>
+    prova.pool.query(`begin; set local session_replication_role = replica; truncate risposta_alla_contabile, mese_della_contabile, contabile_di_chi_abita, arrivo, parte_dell_incasso cascade;
+      delete from limite_di_accesso; delete from limite_richieste; commit`),
+  );
+  test.afterAll(async () => {
+    await spegni();
+    process.env.DATABASE_URL = diSolito;
+    await prova.chiudi();
+  });
+
+  const contabili = async () => (await prova.pool.query<{ risposta: string | null }>("select r.risposta from contabile_di_chi_abita b left join risposta_alla_contabile r on r.contabile_id = b.id order by b.inviata_il")).rows.map((r) => r.risposta);
+  const arrivi = async () => (await prova.pool.query<{ importo: number }>("select importo::int as importo from arrivo order by registrato_il")).rows.map((r) => r.importo);
+  const entra = async (browser: Browser, chi: string, indirizzo = LA_CASA, javaScriptEnabled = true) => {
+    const contesto = await browser.newContext({ baseURL: APP, viewport: TELEFONO, javaScriptEnabled });
+    const pagina = await contesto.newPage();
+    await clienteEntra(pagina, chi);
+    await pagina.waitForURL(/\/casa(\/|$)/);
+    await pagina.goto(indirizzo);
+    return pagina;
+  };
+  const scegliIlFile = (pagina: Page, buffer: Buffer, name = "bonifico marzo.pdf") => pagina.locator("input[type=file]").setInputFiles({ name, mimeType: "application/pdf", buffer });
+  const invia = (pagina: Page) => pagina.getByRole("button", { name: /^(Invia|Sostituisci)/ });
+  const ricevuto = (pagina: Page) => pagina.getByRole("button", { name: "Ricevuto", exact: true });
+  // Luca la manda, dalla sua casa. Resta sulla pagina che dice com'è andata.
+  const manda = async (pagina: Page, testo = "Bonifico di marzo") => {
+    await pagina.goto(LA_CASA);
+    await pagina.getByRole("link", { name: "Carica la contabile" }).click();
+    await scegliIlFile(pagina, unPdf({ testo }));
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(pagina).click();
+    await expect(pagina.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+  };
+  const apre = async (pagina: Page, indirizzo: string) => (await pagina.request.get(indirizzo)).status();
+
+  test("la guarda e la manda; Anna e Paolo leggono che c'è, Marta la apre e preme «Ricevuto»; in «Ricevute» resta con i soldi", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    await guarda(luca, "p7-7h-casa-di-luca");
+    await luca.getByRole("link", { name: "Carica la contabile" }).click();
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Contabile del bonifico");
+    await expect(luca.getByRole("radio", { name: /^marzo · 1\.275,00/ })).toBeChecked();
+    await guarda(luca, "p7-7h-carica");
+    const partiti: string[] = [];
+    luca.on("request", (r) => {
+      if (r.method() === "POST") partiti.push(r.url());
+    });
+    await scegliIlFile(luca, unPdf());
+    await expect(luca.getByRole("link", { name: "Guarda il file" })).toHaveAttribute("href", /^blob:/);
+    await expect(luca.getByText("bonifico marzo.pdf")).toBeVisible();
+    await guarda(luca, "p7-7h-scelta");
+    // Scegliere non manda niente: parte solo con il pulsante, e una volta sola anche con due tocchi.
+    expect(partiti).toEqual([]);
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).dblclick();
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Contabile di marzo");
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    await guarda(luca, "p7-7h-inviata");
+    expect(partiti.filter((u) => u.includes("/contabile/file"))).toHaveLength(1);
+    // Il nome del file non è partito.
+    expect(partiti.join()).not.toContain("marzo.pdf");
+    expect(await contabili()).toEqual([null]);
+    // Ricaricare la pagina dice la stessa cosa, e non ne manda un'altra.
+    await luca.reload();
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    expect(await contabili()).toEqual([null]);
+    await luca.getByRole("link", { name: "Torna alla casa" }).click();
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Marzo: contabile inviata a Marta Ferri");
+    await guarda(luca, "p7-7h-casa-di-luca-inviata");
+    const suo = (await luca.getByRole("link", { name: "Vedi la contabile" }).getAttribute("href")) ?? "";
+    expect(await apre(luca, suo)).toBe(200);
+
+    const posta = await browser.newPage({ baseURL: APP });
+    const messaggio = await ultimoMessaggio(posta, MARTA, "contabile-da-confermare");
+    expect(messaggio).toContain("Via dei Tigli 14");
+    expect(messaggio).not.toMatch(/\d,\d\d|IBAN|Luca/);
+    await posta.close();
+
+    for (const [chi, nome] of [[ANNA, "anna"], [PAOLO, "paolo"]] as const) {
+      const altri = await entra(browser, chi);
+      await expect(altri.getByRole("main")).toContainText("Luca Benassi ha mandato la contabile di marzo.");
+      await expect(altri.getByRole("link", { name: /Vedi la contabile/ })).toHaveCount(0);
+      expect(await altri.content()).not.toContain(suo.split("/")[2] ?? "manca");
+      expect(await apre(altri, suo)).toBe(404);
+      await guarda(altri, `p7-7h-casa-di-${nome}`);
+      await altri.context().close();
+    }
+
+    const marta = await entra(browser, MARTA);
+    await expect(marta.getByRole("main")).toContainText("dice che il bonifico è partito, non che è arrivato.");
+    await guarda(marta, "p7-7h-casa-di-marta");
+    const file = await marta.request.get(suo);
+    expect(file.headers()).toMatchObject({ "cache-control": "no-store", "content-type": "application/pdf" });
+    expect((await file.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    await ricevuto(marta).click();
+    await expect(marta.getByRole("status").filter({ hasText: "Hai confermato 1.275,00 € per marzo, il 3 marzo." })).toBeVisible(DOPO_GLI_8_SECONDI);
+    expect(await contabili()).toEqual(["arrivato"]);
+    expect(await arrivi()).toEqual([127_500]);
+    await marta.context().close();
+
+    await luca.goto("/ricevute");
+    await expect(luca.getByRole("main")).toContainText("Marta Ferri ha confermato 1.275,00 € il 3 marzo.");
+    await expect(luca.getByRole("main")).toContainText("Se ti serve una ricevuta firmata, chiedila a Marta Ferri.");
+    await expect(luca.getByRole("link", { name: /Vedi la tua contabile/ })).toHaveAttribute("href", suo);
+    await guarda(luca, "p7-7h-ricevute");
+    await luca.context().close();
+  });
+
+  test("la sostituisce: Marta vede solo la nuova", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    await manda(luca, "La prima");
+    await luca.getByRole("link", { name: "Torna alla casa" }).click();
+    const prima = (await luca.getByRole("link", { name: "Vedi la contabile" }).getAttribute("href")) ?? "";
+    await luca.getByRole("link", { name: "Sostituisci" }).click();
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Sostituisci la contabile di marzo");
+    await guarda(luca, "p7-7h-sostituisci");
+    await scegliIlFile(luca, unPdf({ testo: "Quella giusta" }));
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await luca.getByRole("button", { name: "Sostituisci la contabile" }).click();
+    await expect(luca.getByText("Contabile sostituita. Quella di prima la apri solo tu, e ƎE.")).toBeVisible();
+    const marta = await entra(browser, MARTA);
+    const nuova = (await marta.getByRole("link", { name: "Vedi la contabile" }).getAttribute("href")) ?? "";
+    expect(nuova).not.toBe(prima);
+    expect([await apre(marta, prima), await apre(marta, nuova), await apre(luca, prima)]).toEqual([404, 200, 200]);
+    await marta.context().close();
+    await luca.context().close();
+  });
+
+  test("un file che non va dice perché, e niente parte; se la rete cade a metà si preme di nuovo, e se ne salva una", async ({ browser }) => {
+    const luca = await entra(browser, LUCA, `${LA_CASA}/contabile`);
+    const partiti: string[] = [];
+    luca.on("request", (r) => {
+      if (r.method() === "POST") partiti.push(r.url());
+    });
+    const rifiuto = luca.getByRole("alert");
+    // Questi li ferma già la pagina.
+    for (const [file, perche] of [
+      [Buffer.from("\u0089PNG una foto con il nome di un PDF"), /PDF/],
+      [Buffer.alloc(0), /non è un PDF/],
+      [unPdf({ peso: 20 * 1024 * 1024 + 1 }), /20.MB/],
+    ] as const) {
+      await scegliIlFile(luca, file);
+      await expect(rifiuto).toHaveText(perche);
+      await expect(invia(luca)).toHaveCount(0);
+    }
+    await guarda(luca, "p7-7h-rifiutata");
+    expect(partiti).toEqual([]);
+    // Questi li apre il server.
+    for (const [file, perche] of [
+      [unPdf({ pagine: 21 }), /troppo lungo: al massimo 20 pagine/],
+      [unPdf({ protetto: true }), /non si apre/],
+      [unPdf().subarray(0, 400), /non si apre/],
+    ] as const) {
+      await scegliIlFile(luca, file);
+      await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+      await invia(luca).click();
+      await expect(rifiuto).toHaveText(perche);
+    }
+    expect(await contabili()).toEqual([]);
+
+    // La rete cade: il file resta scelto, e con lo stesso numero non se ne salvano due. Pesa quanto si può: nessun altro massimo lo ferma.
+    await scegliIlFile(luca, unPdf({ pagine: 20, peso: 20 * 1024 * 1024 }));
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await luca.route("**/contabile/file?**", (r) => r.abort("connectionfailed"), { times: 1 });
+    await invia(luca).click();
+    await expect(rifiuto).toHaveText("La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.", { timeout: 20_000 });
+    await guarda(luca, "p7-7h-rete-caduta");
+    // Poi il file arriva e si perde la risposta: la pagina lo scopre da sé.
+    await luca.route("**/contabile/file?**", async (r) => {
+      await r.fetch();
+      await r.abort("connectionreset");
+    }, { times: 1 });
+    await invia(luca).click();
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible({ timeout: 20_000 });
+    expect(await contabili()).toEqual([null]);
+    await luca.context().close();
+  });
+
+  test("Marta aveva già confermato una parte: «È quello che ho già confermato» chiude la contabile, e non aggiunge soldi", async ({ browser }) => {
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 118_000]], il: "2027-03-02T08:42:00Z" });
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    const marta = await entra(browser, MARTA);
+    const domanda = marta.getByRole("group", { name: "Sono gli stessi soldi?" });
+    await expect(domanda).toContainText("Hai già confermato 1.180,00 € per marzo, il 2 marzo.");
+    await guarda(marta, "p7-7h-sono-gli-stessi");
+    // «Sono arrivati altri soldi» lascia il posto a «Ricevuto»: due tocchi, o tre, non confermano niente da soli.
+    await marta.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await domanda.getByRole("link", { name: "Sono arrivati altri soldi" }).click({ clickCount: 3, delay: 120 });
+    await marta.waitForTimeout(9_000);
+    expect(await arrivi()).toEqual([118_000]);
+    expect(await contabili()).toEqual([null]);
+
+    await marta.goto(LA_CASA);
+    await marta.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await domanda.getByRole("button", { name: "È quello che ho già confermato" }).click();
+    await expect(marta.getByRole("main").getByRole("button", { name: "Annulla" })).toBeFocused();
+    await expect(marta.getByRole("heading", { name: "Luca Benassi ha mandato una contabile il 3 marzo" })).toBeVisible();
+    await guarda(marta, "p7-7h-gia-confermato-annulla");
+    await expect.poll(contabili, DOPO_GLI_8_SECONDI).toEqual(["gia-confermato"]);
+    await expect(domanda).toHaveCount(0);
+    await expect(marta.getByRole("status").filter({ hasText: /contabile/i })).toBeVisible();
+    await guarda(marta, "p7-7h-gia-confermato");
+    expect(await arrivi()).toEqual([118_000]);
+    await luca.goto(LA_CASA);
+    await expect(luca.getByRole("main")).toContainText("Marta Ferri ha risposto che sono soldi già confermati.");
+    await guarda(luca, "p7-7h-gia-confermato-luca");
+    await luca.context().close();
+    await marta.context().close();
+  });
+
+  // «Sono arrivati altri soldi» sparisce, e al suo posto possono comparire «Ricevuto» o «Vedi la contabile»: chi tocca tre volte, in qualunque
+  // punto del pulsante e a qualunque larghezza, non conferma niente. Ciò che parte davvero mostra «Parte tra pochi secondi».
+  test("tre tocchi veloci su «Sono arrivati altri soldi», a varie altezze e larghezze: non confermano niente da soli", async ({ browser }) => {
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 60_000]], il: "2027-03-02T08:42:00Z" });
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    await luca.context().close();
+    const marta = await entra(browser, MARTA);
+    const sotto = new Set<string>();
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 800]] as const)
+      for (const [punto, attesa] of [[0.08, 450], [0.5, 150], [0.92, 450]] as const) {
+        await marta.setViewportSize({ width, height });
+        await marta.goto(LA_CASA);
+        await marta.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+        // I tocchi partono dalla pagina, con il suo orologio.
+        const toccati = await marta.evaluate(
+          async ({ punto, attesa }) => {
+            const primo = [...document.querySelectorAll("main a")].find((a) => a.textContent === "Sono arrivati altri soldi");
+            primo?.scrollIntoView({ block: "center" });
+            const { x = 0, y = 0, width = 0, height = 0 } = primo?.getBoundingClientRect() ?? {};
+            const dove = { clientX: x + width / 2, clientY: y + height * punto };
+            const nomi: string[] = [];
+            for (let volta = 0; volta < 3; volta += 1) {
+              if (volta > 0) await new Promise((fatto) => setTimeout(fatto, attesa));
+              const li = document.elementFromPoint(dove.clientX, dove.clientY);
+              nomi.push(li?.closest("button, a")?.textContent ?? "");
+              li?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...dove }));
+            }
+            return nomi;
+          },
+          { punto, attesa },
+        );
+        const come = `${String(width)}×${String(height)}, a ${String(punto)} del pulsante`;
+        expect(toccati[0], come).toBe("Sono arrivati altri soldi");
+        for (const nome of toccati.slice(1)) sotto.add(nome);
+        await expect(ricevuto(marta), come).toBeVisible();
+        await expect(marta.getByText("Parte tra pochi secondi"), come).toHaveCount(0);
+        for (const altra of marta.context().pages().filter((x) => x !== marta)) await altra.close();
+      }
+    // In quei punti c'è davvero «Ricevuto»: se no la prova sarebbe verde senza guardare niente.
+    expect([...sotto]).toContain("Ricevuto");
+    expect(await arrivi()).toEqual([60_000]);
+    expect(await contabili()).toEqual([null]);
+    await marta.context().close();
+  });
+
+  test("due contabili: di quale sono i soldi lo dice Marta, e l'altra resta da confermare", async ({ browser }) => {
+    for (const chi of [LUCA, ANNA]) {
+      const pagina = await entra(browser, chi);
+      await manda(pagina, chi);
+      await pagina.context().close();
+    }
+    const marta = await entra(browser, MARTA);
+    await expect(marta.getByRole("link", { name: /^Vedi la contabile di (Luca Benassi|Anna Galli)$/ })).toHaveCount(2);
+    await guarda(marta, "p7-7h-due-contabili");
+    await marta.getByRole("link", { name: "È arrivato di meno" }).click();
+    await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).fill("637,50");
+    await marta.getByRole("radio", { name: "Luca Benassi, contabile inviata il 3 marzo" }).check();
+    await guarda(marta, "p7-7h-di-chi-sono");
+    // Dalla tastiera. Invio due volte: il secondo è già su «Annulla», e non si registra niente; la cifra e la scelta restano.
+    await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).focus();
+    await marta.keyboard.press("Enter");
+    await expect(marta.getByRole("main").getByRole("button", { name: "Annulla" })).toBeFocused();
+    await marta.keyboard.press("Enter");
+    await marta.waitForTimeout(8_500);
+    expect(await arrivi()).toEqual([]);
+    await expect(marta.getByRole("radio", { name: "Luca Benassi, contabile inviata il 3 marzo" })).toBeChecked();
+    await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).press("Enter");
+    await expect.poll(arrivi, DOPO_GLI_8_SECONDI).toEqual([63_750]);
+    await expect.poll(async () => (await contabili()).toSorted()).toEqual(["di-meno", null]);
+    await expect(marta.getByRole("heading", { level: 1 })).toHaveText("Marzo: Anna Galli ti ha mandato la contabile");
+    await expect(marta.getByRole("group", { name: "Sono gli stessi soldi?" })).toHaveCount(0);
+    await schermata(marta, "p7-7h-resta-anna");
+    // Quei soldi li ha già dati a Luca: la domanda lo dice, prima di qualunque risposta.
+    await ricevuto(marta).click();
+    await expect(marta.getByRole("group", { name: "Questi sono altri soldi?" })).toContainText("Erano della contabile di Luca Benassi.");
+    await marta.context().close();
+  });
+
+  test("senza JavaScript: Luca legge che può farne a meno, e Marta risponde lo stesso", async ({ browser }) => {
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 118_000]], il: "2027-03-02T08:42:00Z" });
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    await luca.context().close();
+    const senza = await entra(browser, ANNA, `${LA_CASA}/contabile`, false);
+    // Il browser della prova non mostra «noscript»: si guarda la pagina com'è arrivata.
+    expect(await (await senza.request.get(`${LA_CASA}/contabile`)).text()).toContain("Puoi farne a meno: il canone si conferma lo stesso quando i soldi arrivano sul conto.");
+    await senza.context().close();
+    const marta = await entra(browser, MARTA, LA_CASA, false);
+    await marta.getByRole("button", { name: "È quello che ho già confermato" }).click();
+    await expect(marta.getByRole("main")).toContainText("Contabile chiusa: sono i 1.180,00\u00a0€ già confermati il 2 marzo, e non se ne sono aggiunti altri.");
+    expect(await contabili()).toEqual(["gia-confermato"]);
+    expect(await arrivi()).toEqual([118_000]);
+    await marta.context().close();
+  });
+});

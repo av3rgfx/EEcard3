@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
@@ -15,7 +13,7 @@ import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
-import { databaseVuoto } from "./aiuto";
+import { contabiliInArrivo, databaseVuoto } from "./aiuto";
 import { casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
 import { iDispositivi } from "./pagine-dei-clienti";
 
@@ -29,7 +27,7 @@ const [ID_MARTA, ID_LUCA, ID_ANNA] = [idDi("proprietario"), idDi("inquilino"), i
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
 type LaPagina = { scelte: { valore: string; aId: string; a: string; mesi: string[]; cifra: string | null; nome: string }[]; inviata: { titolo: string; testo: string; poi: string; vedi: string } | null; modulo: string };
-type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & LaPagina & { esito?: string; perche?: string; rifiuto?: string; chiesti?: string[]; intestazioni?: Record<string, string> };
+type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & LaPagina & { esito?: string; perche?: string; rifiuto?: string; chiesti?: string[]; headers?: Headers };
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
 let sara: Operatore;
@@ -92,7 +90,7 @@ const daSara = (mese: string, visto: number, importo?: string, visti: string[] =
 const soldi = async () => (await righe<{ arrivi: number; totale: number }>("select count(*)::int as arrivi, coalesce(sum(importo), 0)::int as totale from arrivo"))[0];
 const risposte = async () => righe<{ id: string; risposta: string }>("select contabile_id as id, risposta from risposta_alla_contabile order by il, contabile_id");
 const salvate = async () => (await righe<{ n: number }>("select count(*)::int as n from contabile_di_chi_abita"))[0]?.n;
-const inSospeso = () => readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"));
+const { inSospeso, via } = contabiliInArrivo();
 const DOVE_SI_PAGA_A_CHI_POSSIEDE = `update incarico set dove_paga = 'bonifico-proprietario', numero_visibile = false, termine_giorni = null, compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null`;
 const conAccount = (personaId: string, email: string) => righe("insert into account (tipo, persona_id, email, email_verificata, benvenuto_visto_il) values ('cliente', $1, $2, true, now())", [personaId, email]);
 const DELL_ACCESSO = new Set<string>(["codice", "avviso-accesso"]);
@@ -127,6 +125,7 @@ beforeEach(async () => {
 afterAll(async () => {
   vi.useRealTimers();
   await prova.chiudi();
+  via();
 });
 
 describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () => {
@@ -346,7 +345,7 @@ describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
     const c = await manda(LUCA, { file });
     const aperta = await apre(MARTA, `/contabili/${c.id}/contabile.pdf`);
     expect(Buffer.from(aperta.testo, "latin1").equals(file)).toBe(true);
-    expect(aperta.dati.intestazioni).toMatchObject({ "content-type": "application/pdf", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-disposition": 'inline; filename="Contabile-2027-03.pdf"' });
+    expect(Object.fromEntries(aperta.dati.headers ?? [])).toMatchObject({ "content-type": "application/pdf", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-disposition": 'inline; filename="Contabile-2027-03.pdf"' });
     const [no, nessuna] = [await apre(PAOLO, `/contabili/${c.id}/contabile.pdf`), await apre(PAOLO, `/contabili/${NON_ESISTE}/contabile.pdf`)];
     expect(no).toEqual(nessuna);
     for (const id of ["1%20or%201=1", "%00", ID_TIGLI, ID_LOCAZIONE_IN_CORSO]) expect((await apre(MARTA, `/contabili/${id}/contabile.pdf`)).stato).toBe(404);
@@ -365,6 +364,9 @@ describe("i file finti, rotti, enormi", () => {
       [UNA_FOTO, /PDF/],
       [UNA_PAGINA_WEB, /non si apre|PDF/],
       [intero.subarray(0, 300), /non si apre/],
+      // Scaricato a metà: le prime pagine ci sono, la fine no.
+      [intero.subarray(0, Math.floor(intero.length * 0.7)), /non si apre/],
+      [intero.subarray(0, intero.length - 8), /non si apre/],
       [unPdf({ pagine: 21 }), /20 pagine/],
       [unPdf({ protetto: true }), /non si apre/],
       [Buffer.alloc(0), /./],
