@@ -188,6 +188,29 @@ test.describe("Soldi arrivati a Marta Ferri", () => {
     for (const p of [sara, marta]) await p.context().close();
   });
 
+  // Il browser non manda un modulo con una data a metà; se il campo è nascosto non può nemmeno dire perché, e «Registra» sembra rotto.
+  test("una data lasciata a metà nella scelta di prima non resta, e «Registra» funziona", async ({ browser }) => {
+    const sara = await banco(browser);
+    const [arrivato, accreditato] = [sara.getByLabel("Giorno in cui sono arrivati (facoltativo)"), sara.getByLabel("Giorno dell'accredito")];
+    const aMeta = (campo: typeof arrivato) => campo.evaluate((c) => (c as HTMLInputElement).validity.badInput);
+    await apri(sara, casaN(1));
+    await tutto(sara).check();
+    // Nei due versi: dal giorno detto all'estratto conto, e al contrario.
+    for (const [prima, campo, poi] of [[estratto(sara), accreditato, detto(sara)], [detto(sara), arrivato, estratto(sara)]] as const) {
+      await prima.check();
+      await campo.focus();
+      await sara.keyboard.type("0203");
+      expect(await aMeta(campo)).toBe(true);
+      await poi.check();
+      expect(await aMeta(campo)).toBe(false);
+    }
+    await accreditato.fill("2027-04-05");
+    await registra(sara).click();
+    await expect(conferma(sara)).toBeVisible();
+    expect(await diOggi()).toEqual(["91000 estratto-conto estratto-conto 2027-04-05"]);
+    await sara.context().close();
+  });
+
   test("cade la rete dopo l'invio: quando torna, Connetto controlla da solo e ne trova uno", async ({ browser }) => {
     const sara = await banco(browser);
     await apri(sara);

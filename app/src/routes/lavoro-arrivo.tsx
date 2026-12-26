@@ -232,6 +232,8 @@ function Modulo({
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
   const fermo = controllo === "controllo";
   const chiLHaDetto = rappresentante && societa ? `${rappresentante.nome}, che rappresenta ${aChi}` : aChi;
+  // «key={verifica.base}», più sotto: a ogni cambio di base il campo del giorno riparte vuoto. Una data lasciata a metà React non la vede, e in
+  // un campo nascosto il browser non manda il modulo senza poter dire perché.
   const giorno = (nome: "arrivato" | "accreditato", base: string, aiuto: string) => ({
     id: nome,
     name: nome,
@@ -366,7 +368,7 @@ function Modulo({
               <label htmlFor="arrivato" className="text-base font-forte">
                 Giorno in cui sono arrivati (facoltativo)
               </label>
-              <input {...giorno("arrivato", "detto", "arrivato-aiuto")} />
+              <input key={verifica.base} {...giorno("arrivato", "detto", "arrivato-aiuto")} />
               <p id="arrivato-aiuto" className="text-secondario text-testo-secondario">
                 Solo se te l&apos;ha detto.
               </p>
@@ -379,7 +381,7 @@ function Modulo({
             <label htmlFor="accreditato" className="pt-2 text-base font-forte">
               Giorno dell&apos;accredito
             </label>
-            <input {...giorno("accreditato", "estratto-conto", "accreditato-aiuto")} />
+            <input key={verifica.base} {...giorno("accreditato", "estratto-conto", "accreditato-aiuto")} />
             <p id="accreditato-aiuto" className="text-secondario text-testo-secondario">
               Quello scritto sull&apos;estratto conto, non oggi.
             </p>

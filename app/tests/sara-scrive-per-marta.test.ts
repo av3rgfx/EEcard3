@@ -348,6 +348,29 @@ describe("la pagina", () => {
     await inCorso;
     expect(await controlla()).toBe(200);
   });
+
+  test("e la registrazione vera è una di quelle: finché aspetta la casa, la pagina che controlla aspetta anche lei", async () => {
+    const modulo = randomUUID();
+    const controlla = async () => {
+      const risposta = await chiede(laPagina.loader, new Request(indirizzo(modulo), { method: "HEAD" }));
+      return risposta instanceof Response ? risposta.status : 200;
+    };
+    const unAltro = await prova.pool.connect();
+    try {
+      await unAltro.query("begin");
+      await unAltro.query("select from casa where id = $1 for update", [casaN(1)]);
+      const inCorso = scrive({ modulo });
+      await vi.waitFor(async () => {
+        expect(await controlla()).toBe(503);
+      });
+      await unAltro.query("commit");
+      expect(await inCorso).toEqual(REGISTRATO);
+    } finally {
+      await unAltro.query("rollback");
+      unAltro.release();
+    }
+    expect(await controlla()).toBe(200);
+  });
 });
 
 describe("chi paga prima che l'affitto cominci, sul conto di chi possiede", () => {
@@ -410,6 +433,20 @@ describe("gli stessi soldi, scritti due volte", () => {
     // Con il giorno di aprile non è una domanda: fra i due accrediti passa un mese.
     expect(await scrive({ ...aprile, da: estratto("2027-04-05", elena), modulo: randomUUID() })).toEqual(REGISTRATO);
     expect((await scritti()).map((a) => a.altri)).toEqual([false, false]);
+  });
+
+  test.each([
+    ["il 30 marzo", MARZO, "2027-03-30", APRILE, "2027-03-02"],
+    ["il 1° aprile, un altro mese del calendario", MARZO, "2027-04-01", APRILE, "2027-03-05"],
+    ["ad aprile, per aprile, e Sara li trova scritti a marzo", APRILE, "2027-04-05", MARZO, "2027-03-08"],
+  ])("Marta preme «Ricevuto» tardi, %s: due mesi dopo l'estratto conto dice lo stesso accredito, e si chiede", async (_, suo, quando, mese, accredito) => {
+    await notte(APRILE);
+    expect(await scrive({ da: daMarta, mesi: [[suo, DOVUTO]], adesso: il(`${quando}T09:00:00Z`) })).toEqual(REGISTRATO);
+    const sua = { mesi: [[mese, DOVUTO]] as [string, number][], adesso: il("2027-05-20T09:00:00Z"), da: estratto(accredito) };
+    const chiede = await scrive(sua);
+    expect(chiede).toMatchObject({ esito: "altri-soldi", scritti: [{ mesi: [suo], scritto: quando }] });
+    expect(await quanti()).toBe(1);
+    expect(await scrive({ ...sua, visti: visti(chiede) })).toEqual(REGISTRATO);
   });
 
   test("scritto tardi: fra i due si guarda il giorno della banca, non quello in cui Sara l'ha scritto", async () => {
@@ -546,6 +583,17 @@ describe("i messaggi", () => {
     const posta = messaggiFinti();
     expect(posta.map((m) => m.a)).toEqual(["marta.ferri@esempio.it"]);
     expect(JSON.stringify(posta)).not.toMatch(/Bianchi|Riva|1\.275|estratto|telefono/);
+    expect(posta[0]?.testo).toContain("La cifra e chi l'ha confermata sono in Connetto.");
+  });
+
+  test("prima che l'affitto cominci Marta in Connetto non lo legge ancora: il messaggio non le dice di guardarci", async () => {
+    await creaCasa(2, { dal: "2027-06-01", attivaDal: MARZO });
+    svuotaMessaggiFinti();
+    expect(await scrive({ casa: 2, mesi: [["2027-06-01", DOVUTO]] })).toEqual(REGISTRATO);
+    const posta = messaggiFinti();
+    expect(posta.map((m) => m.a)).toEqual(["marta.ferri@esempio.it"]);
+    expect(posta[0]?.testo).toMatch(/giugno/);
+    expect(posta[0]?.testo).not.toContain("in Connetto");
   });
 });
 
@@ -581,5 +629,20 @@ describe("le parole", () => {
     expect(forseGiaConfermati([uno], { ...con, accreditato: "2027-03-25" })).toEqual([]);
     expect(forseGiaConfermati([uno], con)).toEqual([]);
     expect(forseGiaConfermati([{ ...uno, aLui: false }], { ...con, accreditato: "2027-03-05" })).toEqual([]);
+    // Un bonifico mandato da ƎE ha il suo giorno, anche se è stato scritto molto dopo.
+    const mandato: SoldiGiaScritti = { ...uno, come: "mandati", accreditato: null, giorno: "2027-03-05", scritto: "2027-03-28", importo: 1 };
+    expect(forseGiaConfermati([mandato], { ...con, accreditato: "2027-03-24" })).toHaveLength(1);
+    expect(forseGiaConfermati([mandato], { ...con, accreditato: "2027-03-25" })).toEqual([]);
+  });
+
+  test("dell'altro non si sa il giorno: con la stessa cifra si chiede se è stato scritto nel mese dopo l'accredito", () => {
+    const con = { locazioneId: "l", mesi: [APRILE], importo: DOVUTO, oggi: "2027-05-20" };
+    const uno = { ...SCRITTO, giorno: "2027-04-05", scritto: "2027-04-05" };
+    const chiede = (accreditato: string, altro: Partial<SoldiGiaScritti> = {}, importo = DOVUTO) => forseGiaConfermati([{ ...uno, ...altro }], { ...con, importo, accreditato }).length === 1;
+    expect(["2027-03-05", "2027-03-04", "2027-04-24", "2027-04-25"].map((giorno) => chiede(giorno))).toEqual([true, false, true, false]);
+    // Un'altra cifra sono altri soldi; e se il giorno si sa, vale quello.
+    expect(chiede("2027-03-10", {}, 1)).toBe(false);
+    expect(chiede("2027-03-10", { accreditato: "2027-04-02" })).toBe(false);
+    expect(chiede("2027-03-10", { aLui: false })).toBe(false);
   });
 });

@@ -35,7 +35,7 @@ export type SoldiScritti = {
 };
 
 export const GIORNI_DEGLI_STESSI_SOLDI = 20;
-const giorniFra = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+export const giorniFra = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: il mese ne ha già, di qualunque giorno, o fra i
 // due arrivi passano meno di 20 giorni. Si contano fra gli arrivi, non da oggi: a fine mese si può rileggere un bonifico del 4. Se a

@@ -30,13 +30,13 @@ Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «
 
 *Da conservare:* nessuna base già segnata; la cifra nel pulsante; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
 
-**Prove viste rosse.** Prima del codice solo quelle dei tocchi veloci e della cifra che senza JavaScript poteva non essere quella registrata; le altre sono nate con il codice. Perciò alla fine **una difesa tolta per volta** in una copia dell'app, circa 60 volte: tutte hanno fatto diventare rossa almeno una prova. Tredici non ne avevano: scritte, e viste rosse. @@ROSSE@@
+**Prove viste rosse.** Prima del codice solo quelle dei tocchi veloci e della cifra che senza JavaScript poteva non essere quella registrata; le altre sono nate con il codice. Perciò alla fine **una difesa tolta per volta** in una copia dell'app, circa 60 volte: tutte hanno fatto diventare rossa almeno una prova. Quindici non ne avevano (tredici trovate così, due dal lettore indipendente): scritte, e viste rosse. Rosse prima della correzione anche quelle dei due difetti medi trovati dal lettore.
 
 **Controlli.** @@CONTROLLI@@
 
 **Velocità.** @@VELOCITASTATUS@@
 
-**Revisioni.** OCR in delega: 28 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente:** @@LETTORE@@
+**Revisioni.** OCR in delega: 28 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente:** nessun difetto critico o alto, **due medi, corretti:** (1) se Marta preme «Ricevuto» tardi, per esempio il 30 marzo per i soldi del 2, e poi Sara riscrive quell'accredito per aprile dall'estratto conto, la domanda «Questi soldi sono già scritti?» non usciva; (2) una data lasciata a metà nella scelta di prima fermava «Registra» senza dire perché. Corretto anche un basso: prima che l'affitto cominci il messaggio diceva a Marta di guardare in Connetto, dove ancora non leggeva niente. Gli altri bassi sono nella 7m (docs/PIANO.md, riga 7, voci 23–26). @@SECONDOSGUARDO@@
 
 ### Da confermare (decide l'utente; fino ad allora valgono così)
 Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7f». **Le più importanti:**
@@ -46,7 +46,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7f». 
 
 *Le altre:* la riga «Nessun inquilino ancora» non compare dove si paga a chi possiede; un arrivo resta 31 giorni nella scheda della casa se adesso si paga altrove; l'attesa contro i tocchi veloci vale anche in «Registra il bonifico».
 
-**Rimandato dal piano:** niente. *Limiti noti:* un arrivo scritto per sbaglio non si toglie, e se è arrivato di più non si scrive, fino al pezzo 8; gli stessi soldi riscritti dopo più di 20 giorni, per un altro mese e senza che nessuno abbia detto il giorno, non fanno uscire la domanda, ma restano in vista nella pagina (7m). @@LIMITI@@
+**Rimandato dal piano:** niente. *Limiti noti:* un arrivo scritto per sbaglio non si toglie, e se è arrivato di più non si scrive, fino al pezzo 8; gli stessi soldi riscritti dopo più di 20 giorni, per un altro mese e senza che nessuno abbia detto il giorno, non fanno uscire la domanda, ma restano in vista nella pagina (7m).
 
 *Non provato:* Scalingo; persone; un estratto conto vero.
 

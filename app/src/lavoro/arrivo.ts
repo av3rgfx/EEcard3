@@ -1,6 +1,6 @@
 import type { BASI_DELLA_VERIFICA, FONTI_DELL_ARRIVO } from "../db/schema.ts";
 import { delGiorno, ilGiorno } from "../guardiano/parole.ts";
-import { leggiLArrivo, pochiGiorni, stessoMese, type ImpedimentoDelBonifico } from "./bonifico.ts";
+import { giorniFra, leggiLArrivo, pochiGiorni, stessoMese, type ImpedimentoDelBonifico } from "./bonifico.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
 import { cosaImpedisce, inParole, quandoRegistrato, type MeseDaIncassare } from "./incasso.ts";
@@ -65,8 +65,13 @@ export type SoldiGiaScritti = {
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: quel mese ne ha già, di chiunque e di qualunque
 // giorno; oppure li ha avuti chi conferma, scritti da meno di 20 giorni o, con la stessa cifra, nello stesso mese del calendario. A chi
 // li riceve il giorno della banca non si chiede: si confrontano quelli in cui sono stati scritti (scelta C). Quando c'è, si
-// confrontano anche i giorni della banca (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, vale il giorno in cui
-// è stato scritto, che viene subito dopo.
+// confrontano anche i giorni della banca (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, si usa il giorno in cui
+// è stato scritto; e poiché «Ricevuto» si può premere tardi, con la stessa cifra si chiede se è stato scritto nel mese dopo l'accredito: il
+// canone è di ogni mese, e più in là ce n'è un altro più vicino.
+const GIORNI_PER_DIRLO = 31;
+const forseLoStessoAccredito = (s: SoldiGiaScritti, importo: number | null, accreditato: string) =>
+  pochiGiorni(s.accreditato ?? s.giorno, accreditato) ||
+  (s.come === "confermati" && s.accreditato === null && s.importo === importo && s.scritto >= accreditato && giorniFra(s.scritto, accreditato) <= GIORNI_PER_DIRLO);
 export const forseGiaConfermati = (
   scritti: readonly SoldiGiaScritti[],
   { locazioneId, mesi, importo, accreditato = null, oggi }: { locazioneId: string; mesi: readonly string[]; importo: number | null; accreditato?: string | null; oggi: string },
@@ -74,7 +79,7 @@ export const forseGiaConfermati = (
   scritti.filter(
     (s) =>
       (s.locazioneId === locazioneId && s.mesi.some((m) => mesi.includes(m))) ||
-      (s.aLui && (pochiGiorni(s.scritto, oggi) || (s.importo === importo && stessoMese(s.scritto, oggi)) || (accreditato !== null && pochiGiorni(s.accreditato ?? s.giorno, accreditato)))),
+      (s.aLui && (pochiGiorni(s.scritto, oggi) || (s.importo === importo && stessoMese(s.scritto, oggi)) || (accreditato !== null && forseLoStessoAccredito(s, importo, accreditato)))),
   );
 
 const senzaAnno = (detto: string, giorno: string, oggi: string) => detto.replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");

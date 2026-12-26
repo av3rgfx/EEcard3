@@ -291,12 +291,13 @@ export const affittiDaRicevereInJson = (casa: SQL, oggi: string) => sql`(
       or (u.ultimo ->> 'scritto')::date > ${oggi}::date - ${ULTIMI_GIORNI}::integer))`;
 
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
-// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo.
+// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo. Finché l'affitto non
+// comincia, chi riceve nella sua casa non lo legge (sessione 7f): il messaggio non gli dice di guardarci.
 async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [a] = (
-      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; abitavano: { a: Recapito | null; laVede: boolean }[] }>(sql`
-        select c.via, c.civico, c.interno, m.mesi, ${recapitoInJson(sql`coalesce(a.persona_id, ${chiRappresenta(sql`a.societa_id`, oggi)})`)} as riceve,
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; cominciato: boolean; abitavano: { a: Recapito | null; laVede: boolean }[] }>(sql`
+        select c.via, c.civico, c.interno, m.mesi, ${recapitoInJson(sql`coalesce(a.persona_id, ${chiRappresenta(sql`a.societa_id`, oggi)})`)} as riceve, l.dal <= ${oggi}::date as cominciato,
           (select coalesce(json_agg(json_build_object('a', ${recapitoInJson(sql`coalesce(q.persona_id, ${chiRappresenta(sql`q.societa_id`, oggi)})`)},
               'laVede', q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)) order by q.dal, q.creato_il, q.id), '[]')
             from inquilino q where q.locazione_id = a.locazione_id and q.dal < m.ultimo + interval '1 month' and (q.al is null or q.al >= m.primo)) as abitavano
@@ -307,7 +308,7 @@ async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
     ).rows;
     if (!a) return [];
     const persone = new Map<string, { a: Recapito; avviso: Avviso }>();
-    for (const { a: chi, loLegge } of [{ a: a.riceve, loLegge: true }, ...a.abitavano.map((q) => ({ a: q.a, loLegge: q.laVede }))])
+    for (const { a: chi, loLegge } of [{ a: a.riceve, loLegge: a.cominciato }, ...a.abitavano.map((q) => ({ a: q.a, loLegge: q.laVede }))])
       if (chi && !persone.has(chi.personaId)) persone.set(chi.personaId, { a: chi, avviso: avvisoDellArrivo({ ...a, oggi, loLegge }) });
     return [...persone.values()];
   });
