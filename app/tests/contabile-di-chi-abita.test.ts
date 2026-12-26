@@ -14,7 +14,7 @@ import { laCoda } from "../src/lavoro/coda.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { contabiliInArrivo, databaseVuoto } from "./aiuto";
-import { casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
+import { cambiaDovePaga, casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
 import { iDispositivi } from "./pagine-dei-clienti";
 
 // La contabile di Luca (pezzo 7, sessione 7h; docs/storie-di-prova.md, «Pezzo 7», storie 1 e 2; PRODUCT.md §10.3 e §10.7): chi la manda, chi
@@ -319,6 +319,25 @@ describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
     await aMano(`delete from proprieta where casa_id = '${ID_TIGLI}' and persona_id = '${idDi("proprietario di un'altra casa")}'`);
   });
 
+  test("dal 10 marzo si paga in agenzia: quella di marzo la apre e la conferma ancora Marta, e per aprile non se ne mandano", async () => {
+    const CHIARA = "chiara.tre@esempio.it";
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario" });
+    await conAccount(personaN(43), CHIARA);
+    await notte(MARZO);
+    il("2027-03-03");
+    const c = await manda(CHIARA, { casaId: casaN(43) });
+    await cambiaDovePaga(prova.pool, 43, "agenzia", "2027-03-10");
+    il("2027-03-12");
+    expect(await chiLaApre(c.id, [MARTA, CHIARA])).toEqual([MARTA, CHIARA]);
+    expect(await laCasa(CHIARA, casaN(43))).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", contabili: { daConfermare: [{ id: c.id }], carica: null } });
+    expect((await manda(CHIARA, { casaId: casaN(43), mesi: [APRILE] })).stato).toBe(409);
+    expect(await preme(MARTA, await daPremere(MARTA, casaN(43)), { casaId: casaN(43) })).toMatchObject({ stato: 200 });
+    expect(await risposte()).toEqual([{ id: c.id, risposta: "arrivato" }]);
+    // Pagata: resta di chi l'ha mandata e di chi riceveva quel mese.
+    expect(await chiLaApre(c.id, [MARTA, CHIARA])).toEqual([MARTA, CHIARA]);
+    expect((await laCasa(CHIARA, casaN(43))).contabili).toMatchObject({ daConfermare: [], carica: null });
+  });
+
   test("una società: la apre e la conferma chi la rappresenta oggi, non chi la rappresentava quando è partita", async () => {
     await creaCasa(prova.pool, 1, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", dellaSocieta: true });
     await conAccount(personaN(1), "chiara.monti@esempio.it");
@@ -385,6 +404,18 @@ describe("i file finti, rotti, enormi", () => {
     expect(avvisi()).toEqual([]);
     expect(await manda(LUCA)).toMatchObject(MANDATA);
   }, 60_000);
+
+  // Il file resta com'è arrivato: chi lo apre lo guarda come PDF, chiuso in sé e senza programmi (scelta dell'agente; ARCHITECTURE.md).
+  test("un PDF con un programma o con un allegato dentro si salva com'è, e si apre senza poter fare niente", async () => {
+    il("2027-03-03");
+    const conDentro = Buffer.from(unPdf().toString("latin1").replace("<< /Type /Catalog", "<< /OpenAction << /S /JavaScript /JS (app.alert\\(1\\)) >> /Type /Catalog"), "latin1");
+    const c = await manda(LUCA, { file: conDentro });
+    expect(c).toMatchObject(MANDATA);
+    const aperta = await apre(MARTA, `/contabili/${c.id}/contabile.pdf`);
+    expect(aperta.testo).toBe(conDentro.toString("latin1"));
+    expect(aperta.dati.headers?.get("content-security-policy")).toBe("script-src 'none'; frame-ancestors 'none'");
+    expect(aperta.dati.headers?.get("x-content-type-options")).toBe("nosniff");
+  });
 
   test("lo stesso invio due volte ne salva uno; lo stesso numero con un altro file no", async () => {
     il("2027-03-03");

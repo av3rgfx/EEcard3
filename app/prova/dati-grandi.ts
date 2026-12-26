@@ -837,6 +837,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       select 'canone', 'arrivo-registrato', fonte, da_lavoro_id, locazione_id, id, il from arrivati`);
     // Sessione 7h: chi abita ha mandato la sua contabile, finta, tre mesi su quattro, un giorno prima della conferma, che le risponde; una su
     // dieci era stata cambiata. Dove il mese è ancora aperto aspetta: è quello che pesa sulle pagine di chi riceve e di chi abita.
+    // Le statistiche prima: senza, il database rilegge tutto per ogni mese e ci mette quasi un minuto in più.
+    await tx.execute(sql.raw("analyze canone_del_mese, arrivo, parte_dell_incasso, incasso, versione_del_canone, riga_del_canone, mese_corretto, locazione, casa, incarico, inquilino, rappresentante"));
     await tx.execute(sql`
       with mandate as (
         select gen_random_uuid() as id, gen_random_uuid() as prima_id, k.mese, k.locazione_id, l.agenzia_id, i.indicata_persona_id as a_persona_id, i.indicata_societa_id as a_societa_id,
