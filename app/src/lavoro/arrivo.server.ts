@@ -292,7 +292,8 @@ export const affittiDaRicevereInJson = (casa: SQL, oggi: string) => sql`(
 
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
 // abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo. Finché l'affitto non
-// comincia, chi riceve nella sua casa non lo legge (sessione 7f): il messaggio non gli dice di guardarci.
+// comincia, chi riceve può non leggerlo ancora nella sua casa (lo legge solo se ce n'è un altro in corso; sessione 7f): il messaggio non gli
+// dice di guardarci.
 async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [a] = (

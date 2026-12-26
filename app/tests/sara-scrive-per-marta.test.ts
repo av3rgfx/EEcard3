@@ -594,6 +594,11 @@ describe("i messaggi", () => {
     expect(posta.map((m) => m.a)).toEqual(["marta.ferri@esempio.it"]);
     expect(posta[0]?.testo).toMatch(/giugno/);
     expect(posta[0]?.testo).not.toContain("in Connetto");
+    // Dal primo giorno d'affitto lo legge: a Roma è il 1° giugno, a Londra ancora il 31 maggio.
+    await prova.pool.query("truncate arrivo cascade");
+    svuotaMessaggiFinti();
+    expect(await scrive({ casa: 2, mesi: [["2027-06-01", DOVUTO]], adesso: il("2027-05-31T22:05:00Z") })).toEqual(REGISTRATO);
+    expect(messaggiFinti()[0]?.testo).toContain("La cifra e chi l'ha confermata sono in Connetto.");
   });
 });
 

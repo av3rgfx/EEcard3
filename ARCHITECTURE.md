@@ -1444,11 +1444,23 @@ Chi apre la contabile di ƎE, l'IBAN in Connetto e «Dove si paga» che torna da
 - **un arrivo resta 31 giorni nella scheda della casa** se adesso si paga altrove. *Alternativa:* finché c'è l'affitto: una riga che dopo un po' non serve più;
 - **i 700 ms anche in «Registra il bonifico»** (la spunta «Sono altri soldi»). *Alternativa:* solo nelle pagine di chi possiede.
 
-**Limiti noti, con il loro posto:** un arrivo scritto per sbaglio non si toglie fino al pezzo 8, e la conferma lo dice; se è arrivato di più non si scrive ancora (pezzo 8); dopo un arrivo solo per due mesi chi abita la casa legge la parte del mese in corso e, sotto, la cifra intera per tutti e due (7m); se chi l'ha detto non sa il giorno e Sara scrive tardi, l'accredito resta sconosciuto: riscritto dopo più di 20 giorni, in un altro mese del calendario e per un altro mese d'affitto, **la domanda non esce** se nessuno sa il giorno la seconda volta, o se la prima volta è stato scritto più di 31 giorni dopo l'accredito; i soldi già scritti restano però in vista nella pagina. La scheda della casa, dove si paga a chi possiede, ha una lettura più pesante dentro la stessa richiesta (sotto, «Velocità»): alleggerirla è nella 7m.
+**Limiti noti, con il loro posto:** un arrivo scritto per sbaglio non si toglie fino al pezzo 8, e la conferma lo dice; se è arrivato di più non si scrive ancora (pezzo 8); dopo un arrivo solo per due mesi chi abita la casa legge la parte del mese in corso e, sotto, la cifra intera per tutti e due (7m); se chi l'ha detto non sa il giorno e Sara scrive tardi, l'accredito resta sconosciuto: riscritto dopo più di 20 giorni, in un altro mese del calendario e per un altro mese d'affitto, **la domanda non esce** se nessuno sa il giorno la seconda volta, se la prima volta è stato scritto più di 31 giorni dopo l'accredito, o se con un accredito solo per due mesi ne era stato confermato tardi uno, con la sua metà; i soldi già scritti restano però in vista nella pagina. La scheda della casa, dove si paga a chi possiede, ha una lettura più pesante dentro la stessa richiesta (sotto, «Velocità»): alleggerirla è nella 7m.
 
-**Rilettura indipendente.** Nessun difetto critico o alto. Due medi, corretti, ognuno con la sua prova vista rossa: gli stessi soldi confermati tardi da chi li ha ricevuti (sopra), e **una data lasciata a metà** nella scelta di prima, che restava nel campo nascosto: il browser non mandava il modulo e non poteva dire perché, così «Registra» sembrava rotto. Adesso il campo del giorno riparte vuoto a ogni cambio di base. Corretto anche il messaggio a chi riceve prima che l'affitto cominci. Due difese non avevano una prova (la registrazione in corso, vista da chi controlla dopo una rete caduta; il giorno di un bonifico mandato da ƎE): scritte, e viste rosse senza la difesa. Gli altri bassi sono nella 7m (docs/PIANO.md).
+**Rilettura indipendente.** Nessun difetto critico o alto. Due medi, corretti, ognuno con la sua prova vista rossa: gli stessi soldi confermati tardi da chi li ha ricevuti (sopra), e **una data lasciata a metà** nella scelta di prima, che restava nel campo nascosto: il browser non mandava il modulo e non poteva dire perché, così «Registra» sembrava rotto. Adesso il campo del giorno riparte vuoto a ogni cambio di base. Corretto anche il messaggio a chi riceve prima che l'affitto cominci. Due difese non avevano una prova (la registrazione in corso, vista da chi controlla dopo una rete caduta; il giorno di un bonifico mandato da ƎE): scritte, e viste rosse senza la difesa. Un secondo sguardo dello stesso lettore sulle correzioni non ha trovato niente di critico, alto o medio. Gli altri bassi sono nella 7m (docs/PIANO.md).
 
-@@VELOCITA@@
+**Velocità.** Nessun limite e nessun tetto di richieste alzato; la coda non ha nessuna lettura in più. Due voci nuove in `tetti-velocita.json`: la scheda di una casa dove si paga a chi possiede e la pagina nuova, misurate sulla casa con più arrivi e un mese da pagare. In ms, nella sessione cloud, macchina senza altro in esecuzione, dati grandi: «prima» è il ramo principale a inizio sessione, «adesso» tre giri interi dell'ultima versione (53 controlli su 53 ogni volta).
+
+| Pagina | Limite | Prima | Adesso |
+|---|---|---|---|
+| scheda della casa | 39 | 22,7–25,5 | 24,4–29,7 |
+| scheda, dove si paga a chi possiede | 39 | non misurata | 28,6–29,5 |
+| «Soldi arrivati a…» | 39 | — | 26,5–30,1 |
+| la casa di chi riceve sul suo conto, e «Le mie case» | 36 | 27–31 | 23,7–29,3 |
+| la casa di chi abita (`/casa/:casa`) | 36 | — | 22,2–25,4 |
+| coda | 30 | 21,0–23,5 | 24,5–25,9 |
+| «Registra il bonifico» | 39 | — | 26,7–28,1 |
+
+La macchina va a momenti: la coda, che questa sessione non tocca, oscilla di 5 ms fra un'ora e l'altra; più presto, con altro in esecuzione, la scheda è arrivata a 35. Con la stessa macchina, senza la lettura nuova la scheda era più veloce di circa 1,5 ms. È la pagina che cresce di più da qui in poi: alleggerirla è nella 7m.
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
