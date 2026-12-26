@@ -58,3 +58,13 @@ test("con tutto salva, dice a chi ridare il foglio e non ristampa l'IBAN; un cam
     { numero: 2, intestatario: "ƎE Gestioni", verifica: "app della banca del titolare", scritto_da: "Franco Sole" },
   ]);
 }, 20_000);
+
+test("se il database rifiuta, dice che non ha salvato: né l'IBAN né la richiesta finiscono nel terminale", async () => {
+  await prova.pool.query("create function rotto() returns trigger language plpgsql as $$ begin raise exception 'rotto'; end $$; create trigger aaa_rotto before insert on conto_bancario for each row execute function rotto()");
+  const iban = ibanInventato("TERZO");
+  const { uscita, scritto } = await lancia(COMPLETO, iban);
+  await prova.pool.query("drop trigger aaa_rotto on conto_bancario; drop function rotto");
+  expect(scritto).not.toContain(iban);
+  expect(scritto).toContain("Il conto non è stato salvato");
+  expect(uscita).toBe(1);
+}, 20_000);

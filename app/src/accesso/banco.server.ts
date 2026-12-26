@@ -231,7 +231,7 @@ export async function schedaDiAccesso(
       // «Registra la consegna» (sessione 6b).
       perConsegnare: sql<RigaInElenco[]>`${daConsegnareAllaPersonaInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       // Il conto su cui riceve i soldi, e quello delle società che rappresenta (sessione 7d).
-      conto: sql<Parameters<typeof contoPerLaPagina>[0]>`${contoPerLaPaginaInSql(sql`${persona.id}`, sql`null::uuid`, oggi)}`,
+      conto: sql<Parameters<typeof contoPerLaPagina>[0]>`${contoPerLaPaginaInSql(sql`${persona.agenziaId}`, sql`${persona.id}`, sql`null::uuid`, oggi)}`,
       contiDelleSocieta: sql<ContoDellaSocieta[]>`${contiDelleSocietaInSql(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       ultimiPagamenti: sql<UltimoPagamento[]>`${ultimiPagamentiInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       adesioneDaInquilino: sql<string | null>`(select a.giorno::text from adesione a where a.persona_id = ${persona.id} and a.ruolo = 'inquilino')`,

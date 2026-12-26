@@ -709,11 +709,15 @@ describe("gli incassi, le ricevute e le consegne di prima della sessione 7a", ()
       for (const n of [1, 2]) await creaCasaIn(vecchio.pool, n, { parziali: true });
       await vecchio.db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
       const primo = await incassaIn(vecchio.pool, 1, { parti: [[FEBBRAIO, 50000]] });
+      // La consegna la scrive il codice di oggi, che legge anche il conto di chi riceve (sessione 7d): allora non c'era, e qui è finto e vuoto.
+      await vecchio.pool.query(`create table conto_bancario (id uuid, intestatario text, iban text, giorno date);
+        create function conto_in_vigore(uuid, uuid, uuid) returns uuid language sql as 'select null::uuid'`);
       const consegna = { casaId: casaN(1), modulo: randomUUID() };
       const letta = await paginaDellaConsegna(vecchio.db, sara, consegna, OGGI);
       if (!letta || letta.registrata) throw new Error("La consegna non si apre");
       const campi = { ...DA_CONSEGNARE(primo), fattura: "12/2027" };
       expect(await registraLaConsegna(vecchio.db, sara, consegna, { ...campi, visto: ilRiepilogo(letta.daConsegnare, campi).visto }, ADESSO)).toEqual({ esito: "registrato" });
+      await vecchio.pool.query("drop function conto_in_vigore; drop table conto_bancario");
       await incassaIn(vecchio.pool, 1, { parti: [[FEBBRAIO, 41000]] });
       await incassaIn(vecchio.pool, 2, { parti: [[FEBBRAIO, 91000], [MARZO, 20000]] });
 

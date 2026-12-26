@@ -62,6 +62,8 @@ export function rigaDellErrore(errore: unknown, richiesta: Pick<Request, "method
 
 // Lo stesso per un compito del lavoro notturno (sessione 4a), che non ha una richiesta: il nome del compito.
 export const rigaDelCompito = (compito: string, errore: unknown) => rigaDi(`Errore del lavoro notturno: ${compito}`, errore);
+// E per il comando che scrive il conto di ƎE (sessione 7d): il messaggio del database porterebbe nel terminale l'IBAN.
+export const rigaDelComando = (comando: string, errore: unknown) => rigaDi(`Errore del comando: ${comando}`, errore);
 
 function rigaDi(testa: string, errore: unknown): string {
   const parti = [testa, tipo(errore)];

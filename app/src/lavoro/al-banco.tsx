@@ -441,7 +441,7 @@ export function DaChiudereDaInquilino({
         : `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.`
       : null;
   const erroreDellAdesione = laMia?.tipo === "adesione-inquilino" ? `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.` : null;
-  const moduloDelDove = useFuocoSullErrore(erroreDelDove);
+  const moduloDelDove = useFuocoSullErrore(erroreDelDove && (laMia ?? erroreDelDove));
   const moduloDellAdesione = useFuocoSullErrore(erroreDellAdesione ? laMia : null);
   const adesione = persona.adesioneDaInquilino;
   return (

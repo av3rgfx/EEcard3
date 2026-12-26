@@ -35,11 +35,11 @@ export const riceveISoldiInSql = (persona: SQL, societa: SQL, oggi: string) => s
 // cifre, così nessuno copia un conto vecchio. Null se non riceve i soldi di nessuna casa. Dentro la richiesta della pagina.
 type RigaDelConto = { id: string; intestatario: string; iban: string; giorno: string; verificatoCon: ConCheCosaSiVerifica; davanti: string; da: string };
 export type ContoPerLaPagina = { adesso: RigaDelConto | null; prima: (Omit<RigaDelConto, "iban"> & { finale: string })[] };
-export const contoPerLaPaginaInSql = (persona: SQL, societa: SQL, oggi: string) => sql`case when ${riceveISoldiInSql(persona, societa, oggi)} then (
+export const contoPerLaPaginaInSql = (agenzia: SQL, persona: SQL, societa: SQL, oggi: string) => sql`case when ${riceveISoldiInSql(persona, societa, oggi)} then (
   select coalesce(json_agg(json_build_object('id', k.id, 'intestatario', k.intestatario, 'iban', k.iban, 'giorno', k.giorno, 'verificatoCon', k.verificato_con,
       'davanti', p.nome || ' ' || p.cognome, 'da', d.nome || ' ' || d.cognome) order by k.numero desc), '[]')
   from conto_bancario k join persona p on p.id = k.davanti_persona_id join account_di_lavoro d on d.id = k.da_lavoro_id
-  where k.persona_id = ${persona} or k.societa_id = ${societa}) end`;
+  where k.agenzia_id = ${agenzia} and (k.persona_id = ${persona} or k.societa_id = ${societa})) end`;
 export function contoPerLaPagina(righe: RigaDelConto[] | null): ContoPerLaPagina | null {
   if (righe === null) return null;
   const [adesso, ...prima] = righe;

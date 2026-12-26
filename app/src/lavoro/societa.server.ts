@@ -198,7 +198,7 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
         (select json_build_object('giorno', a.giorno, 'firmataDa', ap.nome || ' ' || ap.cognome)
           from adesione a join persona ap on ap.id = a.firmata_da_persona_id
           where a.societa_id = societa.id and a.ruolo = 'proprietario') as adesione,
-        ${contoPerLaPaginaInSql(sql`null::uuid`, sql`societa.id`, oggi)} as conto
+        ${contoPerLaPaginaInSql(sql`societa.agenzia_id`, sql`null::uuid`, sql`societa.id`, oggi)} as conto
       from societa
       where societa.id = ${societaId} and ${filtroDelleSocieta(comeChi(operatore))}`)
   ).rows;

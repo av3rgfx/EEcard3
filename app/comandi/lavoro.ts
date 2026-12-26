@@ -20,6 +20,7 @@ import { chiDeveRiavereIlFoglio, scriviIlContoDiEE } from "../src/lavoro/conto.s
 import type { ErroriDelConto } from "../src/lavoro/conto.ts";
 import { CARATTERI_DELL_IBAN, leggiIban } from "../src/lavoro/iban.ts";
 import { messaggiFinti } from "../src/messaggi.server.ts";
+import { rigaDelComando } from "../src/registro.server.ts";
 
 const USO = [
   "Uso:",
@@ -124,6 +125,12 @@ try {
   }
   // Nella prova gli avvisi arrivano al finto servizio di questo comando, non a quello dell'app: si vedono qui.
   for (const m of messaggiFinti()) console.log(`  (prova) avviso «${m.tipo}» a ${m.a}`);
+} catch (e) {
+  if (azione !== "iban-ee") throw e;
+  // Mai l'errore intero: porta con sé la richiesta, e l'IBAN.
+  console.error("Il conto non è stato salvato: il database ha risposto con un errore.");
+  console.error(rigaDelComando("iban-ee", e));
+  uscita = 1;
 } finally {
   await chiudi();
 }
