@@ -125,13 +125,16 @@ describe("chi legge l'IBAN", () => {
     const passaA = (dal: string) =>
       senzaRegole(`update rappresentante set al = '${dal}'::date - 1 where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("rappresentante della società ex inquilina")}';
         insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ('${ID_STUDIO_VERDI}', '${idDella("senza rapporti")}', '${ID_AGENZIA}', '${dal}', 'visura-camerale', '${dal}')`);
-    await inAffitto({ societa: ID_STUDIO_VERDI }, "2026-12-01", async () => {
-      await passaA("2026-12-04");
-      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, ELENA]);
-      il("2026-12-04");
-      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, TERESA]);
-    });
-    await senzaRegole(`delete from rappresentante where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("senza rapporti")}'; update rappresentante set al = null where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("rappresentante della società ex inquilina")}'`);
+    try {
+      await inAffitto({ societa: ID_STUDIO_VERDI }, "2026-12-01", async () => {
+        await passaA("2026-12-04");
+        expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, ELENA]);
+        il("2026-12-04");
+        expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, TERESA]);
+      });
+    } finally {
+      await senzaRegole(`delete from rappresentante where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("senza rapporti")}'; update rappresentante set al = null where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("rappresentante della società ex inquilina")}'`);
+    }
   });
 
   test("cambia la persona indicata: quello di prima non si mostra più, e si legge «chiama ƎE» finché manca quello nuovo", async () => {

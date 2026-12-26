@@ -20,6 +20,7 @@ const [MARTA, LUCA, SARA] = ["proprietario", "inquilino", "operatore"].map(idDi)
 const PRIMO = ibanInventato("MARTA 1");
 const SECONDO = ibanInventato("MARTA 2");
 const TERZO = ibanInventato("MARTA 3");
+const QUARTO = ibanInventato("MARTA 4");
 
 test.use({ baseURL: APP });
 
@@ -118,16 +119,18 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
       ["IBAN", PRIMO],
       ["Causale", "Affitto marzo 2027, Via dei Tigli 14 int. 3"],
     ] as const) {
-      // Ogni volta che si copia la pagina si rilegge: la prossima parte quando questa è tornata.
-      const riletta = luca.waitForResponse((r) => r.url().includes(".data"));
       await luca.getByRole("button", { name: `Copia: ${voce}` }).click();
       await expect(luca.getByRole("status").filter({ hasText: `Copiato: ${voce}` })).toBeVisible();
       expect(await luca.evaluate(() => navigator.clipboard.readText())).toBe(testo);
-      await riletta;
     }
     await expect(main(luca)).toContainText("ƎE non ti chiede mai per email o SMS di pagare su un altro conto.");
     await expect(main(luca)).not.toContainText("Conto cambiato");
 
+    // La rete cade subito dopo aver copiato, a metà del controllo: la pagina non sparisce, perché finché il conto è quello non si rilegge.
+    const riletture: string[] = [];
+    luca.on("request", (r) => {
+      if (r.url().includes(".data")) riletture.push(r.url());
+    });
     // Nell'ascensore la rete cade, o Connetto per un momento non risponde: copia, va nell'app della banca, torna, e i dati sono ancora lì.
     for (const [cade, torna] of [
       [() => luca.context().setOffline(true), () => luca.context().setOffline(false)],
@@ -145,6 +148,7 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
       await expect(main(luca)).toContainText(aGruppi(PRIMO));
       await torna();
     }
+    expect(riletture).toEqual([]);
 
     // Il conto cambia mentre la pagina di Luca è aperta: quello che copia è quello di prima, e la pagina glielo dice.
     await cambiaDaUnAltroComputer(SECONDO);
@@ -153,8 +157,21 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
     await expect(main(luca)).toContainText(aGruppi(SECONDO));
     await expect(main(luca)).toContainText("Conto cambiato il 3 marzo 2027: se in banca hai salvato quello di prima, cambialo.");
     await guarda(luca, "p7d-luca-conto-cambiato");
+    const controllata = luca.waitForResponse((r) => new URL(r.url()).pathname === "/casa");
     await luca.getByRole("button", { name: "Copia: IBAN" }).click();
     expect(await luca.evaluate(() => navigator.clipboard.readText())).toBe(SECONDO);
+    await (await controllata).finished();
+    // Cambia mentre è senza rete: copia quello di prima, e lo sa appena la rete torna, senza uscire dalla pagina.
+    await luca.context().setOffline(true);
+    await cambiaDaUnAltroComputer(QUARTO);
+    const senzaRete = luca.waitForEvent("requestfailed");
+    await luca.getByRole("button", { name: "Copia: IBAN" }).click();
+    await senzaRete;
+    await expect(luca.getByRole("status").filter({ hasText: "Copiato: IBAN" })).toBeVisible();
+    await luca.context().setOffline(false);
+    await expect(luca.getByRole("status").filter({ hasText: "IBAN è appena cambiato: copialo di nuovo." })).toBeVisible();
+    await expect(main(luca)).toContainText(aGruppi(QUARTO));
+    await cambiaDaUnAltroComputer(SECONDO);
 
     const marta = await cliente(browser, "marta.ferri@esempio.it");
     await expect(main(marta)).toContainText(aGruppi(SECONDO));

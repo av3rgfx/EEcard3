@@ -71,7 +71,8 @@ export function ConfermaDelConto({ esito: { fatto, case: tutte } }: { esito: Esi
           )}
           {/* A mese pagato «Dove pagare» non c'è, e con lui il conto nuovo: chi ha un bonifico automatico va avvisato adesso. */}
           <p className="text-secondario text-testo">
-            Chi ha già pagato questo mese legge questo conto, in Connetto, dal mese prossimo: se ha un bonifico automatico, avvisalo tu. Gli altri, se hanno l&apos;account, lo leggono già.
+            In Connetto questo conto lo legge chi ha l&apos;account, è già in affitto e deve ancora pagare. Chi ha già pagato lo trova dal primo mese da pagare: se ha un bonifico automatico,
+            avvisalo tu.
           </p>
           {societa.length > 0 && <p className="text-secondario text-testo">Per una società non resta scritto da nessuna parte: segnatela adesso.</p>}
         </section>
@@ -270,7 +271,12 @@ export function FoglioDelConto({
           aiuto="Se non ha né l'uno né l'altra, il conto si scrive un'altra volta."
           prefisso="conto"
         />
-        {adesso && <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra">Chi deve ancora pagare vede subito il conto nuovo; chi ha già pagato questo mese, dal prossimo. «Dove si paga» torna da consegnare.</p>}
+        {/* Qui non si sa se qualche casa paga su questo conto: può servire solo per le consegne. L'elenco arriva dopo il salvataggio. */}
+        {adesso && (
+          <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra">
+            Se qualcuno paga su questo conto, appena salvi trovi a chi ridare «Dove si paga» e chi avvisare. Chi ha l&apos;account legge il conto nuovo quando deve pagare.
+          </p>
+        )}
         <div className={filaDelFoglio}>
           <button type="submit" disabled={occupato} className={principaleNelFoglio}>
             {adesso ? "Cambia il conto" : "Salva il conto"}

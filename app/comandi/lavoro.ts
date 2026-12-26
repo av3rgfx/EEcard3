@@ -84,9 +84,14 @@ async function contoDiEE(db: Database): Promise<number> {
   const tutte = await chiDeveRiavereIlFoglio(db, esito.id);
   if (tutte.length === 0) console.log("Nessuno deve riavere «Dove si paga».");
   else {
-    console.log("«Dove si paga» va consegnato di nuovo, in agenzia o con raccomandata, mai per email o SMS. Resta scritto nella scheda della casa finché non è fatto:");
+    console.log(
+      tutte.some((c) => c.inquilini.length > 0)
+        ? "«Dove si paga» va consegnato di nuovo, in agenzia o con raccomandata, mai per email o SMS. Resta scritto nella scheda della casa finché non è fatto:"
+        : "Chi paga su questo conto va avvisato, mai per email o SMS:",
+    );
     for (const c of tutte) console.log(`  ${c.indirizzo}: ${[...c.inquilini, ...c.societa].join(", ")}`);
     if (tutte.some((c) => c.societa.length > 0)) console.log("Per una società non resta scritto da nessuna parte: segnatela adesso.");
+    console.log("Chi ha già pagato lo trova in Connetto dal primo mese da pagare: se ha un bonifico automatico, va avvisato.");
   }
   return 0;
 }

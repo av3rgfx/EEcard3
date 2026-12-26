@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { ibanInventato } from "../prova/iban-inventati";
 import { caricaLeSocieta, ID_LOCAZIONE_GLICINI, ID_STUDIO_VERDI } from "../prova/societa-di-prova";
-import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
+import { caricaViaDeiTigli, ID_TIGLI } from "../prova/via-dei-tigli";
 import { applicaMigrazioni } from "../src/db.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -69,6 +69,13 @@ test("la scheda della casa ricorda chi abita, non una società in affitto: di qu
   expect(uscita).toBe(0);
   expect(scritto).toContain("Studio Verdi S.a.s.");
   expect(scritto).toContain("Per una società non resta scritto da nessuna parte: segnatela adesso.");
+  expect(scritto).toContain("Chi ha già pagato lo trova in Connetto dal primo mese da pagare");
+  // Se a pagare è solo una società, nella scheda della casa non resta scritto niente: non si dice il contrario.
+  await prova.pool.query(`begin; set local session_replication_role = replica; update incarico set dove_paga = 'agenzia' where casa_id = '${ID_TIGLI}'; commit`);
+  const soloLei = (await lancia(COMPLETO, ibanInventato("SOLOSOCIETA"))).scritto;
+  expect(soloLei).toContain("Studio Verdi S.a.s.");
+  expect(soloLei).not.toContain("Luca");
+  expect(soloLei).not.toContain("Resta scritto nella scheda");
 }, 20_000);
 
 test("se il database rifiuta, dice che non ha salvato: né l'IBAN né la richiesta finiscono nel terminale", async () => {
