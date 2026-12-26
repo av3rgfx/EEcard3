@@ -381,6 +381,7 @@ describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
       expect(await scelte(ANNA)).toEqual([[APRILE], [APRILE, MAGGIO]]);
       // Un arrivo solo per marzo, e uno per il resto di marzo e per aprile.
       expect(await preme(MARTA, await daPremere(MARTA), { importo: "500" })).toMatchObject({ stato: 200 });
+      il("2027-04-03");
       const r = await daPremere(MARTA);
       expect(await preme(MARTA, r, { visti: r.scritti.map((s) => s.id) })).toMatchObject({ stato: 200 });
       const { dati, testo } = await apre(ANNA, `/ricevute?casa=${ID_TIGLI}`);
