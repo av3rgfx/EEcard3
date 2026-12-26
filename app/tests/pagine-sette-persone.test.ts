@@ -148,10 +148,10 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
     ] as [string, Esito[]][]
   ).map(([id, esiti]): [string, Esito[]] => [`/ricevute/${id}${file}`, esiti]);
 
-// La contabile del bonifico (sessione 6e): solo chi possiede la casa, e solo di una consegna con bonifico. Luca, che ha pagato quel
-// mese, no. Il codice della contabile o della consegna non apre niente.
+// La contabile del bonifico (sessione 6e): solo Marta, che ha ricevuto quei soldi (dal 26/12/2026; prima anche Paolo, che possiede la
+// casa con lei), e solo di una consegna con bonifico. Luca, che ha pagato quel mese, no. Il codice della contabile o della consegna non apre niente.
 const CONTABILI_DEI_CLIENTI = [
-  [RICEVUTA_DEL_BONIFICO, [E, P, P, NT, NT, NT, NT, E, E, NT, NT, NT, NT]] as [string, Esito[]],
+  [RICEVUTA_DEL_BONIFICO, [E, P, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]] as [string, Esito[]],
   ...[RICEVUTA_DELLA_CONSEGNA, RICEVUTA_CON_ANNA, RICEVUTA_DI_LUCA, ID_BONIFICO, ID_CONTABILE, ID_TIGLI, ID_CHE_NON_ESISTE, "1%20or%201=1", "%00"].map((id): [string, Esito[]] => [
     id,
     [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT],
@@ -913,22 +913,22 @@ describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione
     expect(Buffer.from(await risposta.arrayBuffer()).equals(PDF_PICCOLO)).toBe(true);
   });
 
-  test("chi ha comprato la casa dopo il bonifico legge la ricevuta, non la contabile con il conto di chi c'era prima; chi l'ha venduta, niente", async () => {
-    const possiede = (dal: string, al: string | null) => prova.pool.query("update proprieta set dal = $1, al = $2 where casa_id = $3 and persona_id = $4", [dal, al, ID_TIGLI, MARTA]);
+  test("chi ha comprato la casa dopo il bonifico legge la ricevuta, non la contabile con il conto di un altro; chi l'ha avuto e poi vende, niente", async () => {
+    const possiede = (chi: "proprietario" | "coproprietario", dal: string, al: string | null) =>
+      prova.pool.query("update proprieta set dal = $1, al = $2 where casa_id = $3 and persona_id = $4", [dal, al, ID_TIGLI, persona(chi).id]);
     const { rows } = await prova.pool.query<{ dal: string }>("select dal::text from proprieta where casa_id = $1 and persona_id = $2", [ID_TIGLI, MARTA]);
     try {
-      for (const [dal, al, ricevuta, contabile] of [
-        ["2025-10-10", null, P, P],
-        ["2025-10-11", null, P, NT],
-        ["2020-01-01", "2026-12-15", P, P],
-        ["2020-01-01", "2026-12-14", NT, NT],
+      // Il bonifico è del 10/10/2025, a Marta.
+      for (const [chi, dal, al, ricevuta, contabile] of [
+        ["coproprietario", "2025-10-11", null, P, NT],
+        ["proprietario", "2020-01-01", "2026-12-15", P, P],
+        ["proprietario", "2020-01-01", "2026-12-14", NT, NT],
       ] as const) {
-        await possiede(dal, al);
-        expect((await apre("proprietario", RICEVUTA_DEL_BONIFICO))["/ricevute/:ricevuta"], dal).toBe(ricevuta);
-        expect((await laContabile("proprietario")).esito, dal).toBe(contabile);
+        await possiede(chi, dal, al);
+        expect([(await apre(chi, RICEVUTA_DEL_BONIFICO))["/ricevute/:ricevuta"], (await laContabile(chi)).esito], `${chi} ${dal}`).toEqual([ricevuta, contabile]);
       }
     } finally {
-      await possiede(rows[0]?.dal ?? "2020-01-01", null);
+      for (const chi of ["proprietario", "coproprietario"] as const) await possiede(chi, rows[0]?.dal ?? "2020-01-01", null);
     }
   });
 });

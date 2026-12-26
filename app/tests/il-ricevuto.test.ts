@@ -153,7 +153,8 @@ describe("storia 3: Marta sceglie il bonifico, e preme «Ricevuto»", () => {
     expect(casa.pagamenti).toMatchObject([{ testo: "Luca Benassi ha pagato 1.275,00 € il 4 febbraio, in agenzia." }]);
   });
 
-  test("3. Paolo legge a chi tocca, apre la contabile e non ha il pulsante", async () => {
+  // La contabile dice il conto di Marta: dal 26/12/2026 Paolo legge cifra, giorno, stato e ricevuta, non quella (7d).
+  test("3. Paolo legge a chi tocca, quanto, il giorno e la ricevuta; non ha il pulsante, e nemmeno la contabile", async () => {
     const casa = await laCasa(PAOLO, ID_TIGLI);
     expect(casa.titolo).toBe("Febbraio: Luca Benassi ha pagato il 4 febbraio, in agenzia");
     expect(casa.soldi).toEqual([
@@ -162,18 +163,20 @@ describe("storia 3: Marta sceglie il bonifico, e preme «Ricevuto»", () => {
         conto: CONTO,
         stato: { nome: "Inviata" },
         chi: "Il «Ricevuto» lo preme Marta Ferri, quando vede i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.",
-        bonifico: { ...chePremeRicevuto(c), conferma: false },
         ricevuta: c.laRicevuta,
       },
     ]);
+    const { testo, stato } = await apre(PAOLO, `/ricevute/${c.ricevuta}`);
+    expect([stato, /1\.211,25/.test(testo), testo.includes("contabile.pdf")]).toEqual([200, true, false]);
+    expect((await apre(PAOLO, "/ricevute")).testo).not.toContain("contabile.pdf");
   });
 
   test("3. Luca, che ha pagato, non legge niente della consegna, e non apre la contabile nemmeno con l'indirizzo", async () => {
     const { testo } = await apre(LUCA, `/casa/${ID_TIGLI}`);
     expect(testo).not.toMatch(/bonifico|1\.211,25|contabile|compenso/);
     expect(testo).not.toContain(c.id);
-    for (const email of [LUCA, GIORGIO]) expect((await apre(email, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato, email).toBe(404);
-    for (const email of [MARTA, PAOLO]) expect((await apre(email, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato, email).toBe(200);
+    for (const email of [LUCA, GIORGIO, PAOLO]) expect((await apre(email, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato, email).toBe(404);
+    expect((await apre(MARTA, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato).toBe(200);
   });
 
   test("in «Le mie case» Marta legge che cosa fare; Paolo solo che è inviata", async () => {
@@ -396,7 +399,8 @@ describe("i casi vicini", () => {
     il("2027-02-08");
     const c = await consegna(casaN(5));
     await aMano(`update incarico set indicata_persona_id = '${idDi("coproprietario")}' where id = '${incaricoN(5)}'`);
-    expect((await iSoldi(PAOLO, casaN(5)))[0]).toMatchObject({ chi: "Il «Ricevuto» lo preme Marta Ferri, quando vede i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.", bonifico: { conferma: false } });
+    const [vistiDaPaolo] = await iSoldi(PAOLO, casaN(5));
+    expect([vistiDaPaolo?.chi, vistiDaPaolo?.bonifico]).toEqual(["Il «Ricevuto» lo preme Marta Ferri, quando vede i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.", undefined]);
     expect((await premeRicevuto(PAOLO, casaN(5), c.id)).stato).toBe(404);
     expect((await iSoldi(MARTA, casaN(5)))[0]?.bonifico).toEqual(chePremeRicevuto(c));
     // La preferenza invece è di chi riceverà le prossime.
@@ -443,7 +447,8 @@ describe("i casi vicini", () => {
       insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${casaN(7)}', '${idDi("coproprietario")}', '${ID_AGENZIA}', '2020-01-01')`);
     il("2027-02-10");
     expect((await premeRicevuto(MARTA, casaN(7), c.id)).stato).toBe(404);
-    expect((await iSoldi(PAOLO, casaN(7)))[0]).toMatchObject({ chi: "Il «Ricevuto» lo preme chi rappresenta Glicini Immobiliare S.r.l., quando vede i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.", bonifico: { conferma: false } });
+    const [vistiDaPaolo] = await iSoldi(PAOLO, casaN(7));
+    expect([vistiDaPaolo?.chi, vistiDaPaolo?.bonifico]).toEqual(["Il «Ricevuto» lo preme chi rappresenta Glicini Immobiliare S.r.l., quando vede i soldi sul conto. Un bonifico arriva di solito entro il giorno lavorativo dopo.", undefined]);
     const perLaSocieta = (await apre(PAOLO, `/casa/${casaN(7)}?come=proprietario-${GLICINI}`)).dati.casa;
     expect(perLaSocieta?.soldi[0]?.bonifico).toEqual(chePremeRicevuto(c));
     // La contabile dice il conto della società: Marta, che non la rappresenta più, non la apre (la riga dalla 6f).

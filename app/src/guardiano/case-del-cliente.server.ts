@@ -314,7 +314,7 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
       tu: personaId === chiGuarda,
       aspetta,
       tocca: aspetta && aChiId === chi,
-      contabile: consegna.mezzo === "bonifico" && leggeLaContabile(sue, consegna.giorno, oggi),
+      contabile: consegna.mezzo === "bonifico" && leggeLaContabile(sue, aChiId === chi, oggi),
       conferma: conferma && { da: conferma.da, giorno: conferma.giorno, tu: conferma.personaId === chiGuarda },
     };
   };

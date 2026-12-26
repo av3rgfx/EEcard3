@@ -28,6 +28,11 @@ const CON_PIU_RICEVUTE = `(select a.email from account a
         where r.al is null group by r.persona_id) t on t.persona_id = a.persona_id
   where a.tipo = 'cliente' order by t.quante desc, a.email limit 1)`;
 
+// Per la contabile (sessione 7d) chi ha ricevuto più bonifici per case che possiede ancora: la apre solo lui.
+const CON_PIU_BONIFICI = `(select a.email from account a join consegna c on c.persona_id = a.persona_id and c.mezzo = 'bonifico'
+    join proprieta x on x.casa_id = c.casa_id and x.persona_id = a.persona_id and x.al is null
+  where a.tipo = 'cliente' group by a.email order by count(*) desc, a.email limit 1)`;
+
 // Entra come un cliente dei dati grandi, dalla pagina d'accesso e con il codice del finto servizio dei messaggi.
 async function cookieDiUnCliente(cliente: string) {
   const scelto = await pool.query<{ email: string }>(`select ${cliente} as email`);
@@ -172,9 +177,8 @@ async function unaRicevuta(quale?: string) {
 async function unBonifico(cliente?: string) {
   const { rows } = await pool.query<{ id: string; consegna: string }>(
     cliente
-      ? `select v.id, c.id as consegna from account a join rappresentante r on r.persona_id = a.persona_id and r.al is null
-         join proprieta x on x.societa_id = r.societa_id and x.al is null join consegna c on c.casa_id = x.casa_id and c.mezzo = 'bonifico'
-           and c.giorno >= x.dal join ricevuta v on v.consegna_id = c.id
+      ? `select v.id, c.id as consegna from account a join consegna c on c.persona_id = a.persona_id and c.mezzo = 'bonifico'
+         join proprieta x on x.casa_id = c.casa_id and x.persona_id = a.persona_id and x.al is null join ricevuta v on v.consegna_id = c.id
          where a.email = ${cliente} order by c.giorno desc, v.id limit 1`
       : `select v.id, c.id as consegna from consegna c join ricevuta v on v.consegna_id = c.id where c.mezzo = 'bonifico'
          and c.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff') order by v.id limit 1`,
@@ -227,7 +231,7 @@ describe("velocità delle pagine sui dati grandi", () => {
     // I dati grandi si fermano al giorno delle storie: la pagina «salute» dice sì solo con un giro finito da poco (4a).
     if (percorso === "/salute") await pool.query("insert into giro_della_notte (giorno, finito_il) values (current_date, now())");
     let cookie = "";
-    const cliente = percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
+    const cliente = tetto.conBonifico ? CON_PIU_BONIFICI : percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
     if (tetto.cliente) cookie = await cookieDiUnCliente(cliente);
     if (tetto.lavoro) cookie = await cookieDiLavoro();
     if (percorso === "/lavoro/coda") {

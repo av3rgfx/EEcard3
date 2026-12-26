@@ -14,7 +14,8 @@ import { decidi, leggeIlMese, leggeLaContabile, leggeLaRicevuta, rappresentaOggi
 // La scheda «Ricevute» legge in due tempi: prima l'elenco di quelle del canone, con ciò che serve a decidere e a scegliere
 // casa e anno; poi quelle dell'anno aperto, con le consegne di quei pagamenti. Chi ne apre una legge quella sola.
 
-// Ciò che serve a decidere. «personaId» e «societaId»: chi ha pagato; una consegna non li ha, e non ha una locazione sola.
+// Ciò che serve a decidere. «personaId» e «societaId»: chi ha pagato o, di una consegna, a chi sono andati i soldi. Una consegna
+// non ha una locazione sola.
 type DaDecidere = { di: "canone" | "consegna"; casaId: string; locazioneId: string | null; personaId: string | null; societaId: string | null };
 type VoceLetta = Omit<DaDecidere, "di"> & { id: string; mesi: string[]; carta: boolean };
 export type ElencoLetto = { rapporti: RapportoLetto[]; case: (Indirizzo & { id: string })[]; voci: VoceLetta[] };
@@ -77,7 +78,7 @@ const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(
   from ricevuta r join incasso i on i.id = r.incasso_id join locazione l on l.id = i.locazione_id where ${canone}
   union all
   select 'consegna', u.giorno, u.registrata_il, r.numero, json_build_object('di', 'consegna', 'id', r.id, 'numero', r.numero, 'anno', r.anno,
-      'agenziaId', u.agenzia_id, 'casaId', u.casa_id, 'locazioneId', null, 'personaId', null, 'societaId', null, 'giorno', u.giorno, 'registrata', u.giorno, 'importo', u.importo,
+      'agenziaId', u.agenzia_id, 'casaId', u.casa_id, 'locazioneId', null, 'personaId', u.persona_id, 'societaId', u.societa_id, 'giorno', u.giorno, 'registrata', u.giorno, 'importo', u.importo,
       'chi', (select n.nome || ' ' || n.cognome from persona n where n.id = ${CHI_RICEVE}), 'societa', (select s.ragione_sociale from societa s where s.id = u.societa_id),
       'delegato', u.delegato, 'delegaDel', u.delega_del, 'mezzo', u.mezzo, 'conferma', ${LA_CONFERMA}, 'fattura', u.fattura, 'da', ${CHI_REGISTRA(sql`u.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`u.casa_id`)},
       'mesi', (select json_agg(json_build_object('mese', k.mese, 'trattenuto', n.compenso_trattenuto, 'incassato', p.incassato, 'calcolato', p.calcolato, 'compenso', p.compenso, 'motivo', p.motivo,
@@ -95,14 +96,15 @@ export const unaRicevutaInSql = (oggi: string, id: string | null): SQL<LeRicevut
 
 // --- Che cosa ne legge oggi. Le ricevute del canone con la riga «Canone», mese per mese; quelle della consegna con la riga
 // «Consegna e riepilogo»: chi possiede la casa oggi le legge tutte, chi la abita nessuna, neanche se quel mese l'ha pagato lui.
+// I soldi pagati, o ricevuti con una consegna, sono suoi, o di una società che rappresenta oggi.
+const sonoSuoi = (rapporti: readonly RapportoLetto[], r: DaDecidere, personaId: string, oggi: string) =>
+  r.personaId === personaId ||
+  (r.societaId !== null && rapporti.some((x) => x.societaId === r.societaId && x.rappresentanza !== null && rappresentaOggi(x.rappresentanza, oggi)));
 function fontiSeLaLegge(rapporti: readonly RapportoLetto[], r: DaDecidere, mesi: readonly string[], personaId: string, oggi: string): Fonti | null {
   const sulla = rapporti.filter((x) => (x.tipo === "proprieta" ? x.casaId === r.casaId : x.locazioneId !== null && x.locazioneId === r.locazioneId));
   const fonti = fontiDi(sulla);
   if (r.di === "consegna") return decidi("consegna", fonti, oggi) ? fonti : null;
-  const haPagato =
-    r.personaId === personaId ||
-    (r.societaId !== null && sulla.some((x) => x.societaId === r.societaId && x.rappresentanza !== null && rappresentaOggi(x.rappresentanza, oggi)));
-  return leggeLaRicevuta(fonti, { mesi, haPagato }, oggi) ? fonti : null;
+  return leggeLaRicevuta(fonti, { mesi, haPagato: sonoSuoi(rapporti, r, personaId, oggi) }, oggi) ? fonti : null;
 }
 
 export type VoceDelCliente = VoceLetta;
@@ -129,7 +131,7 @@ export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, pe
   return ricevute.flatMap((letta): RicevutaDelCliente[] => {
     const fonti = fontiSeLaLegge(rapporti, letta, letta.mesi.map((m) => m.mese), personaId, oggi);
     if (!fonti) return [];
-    if (letta.di === "consegna") return [{ ...letta, contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, letta.giorno, oggi) }];
+    if (letta.di === "consegna") return [{ ...letta, contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, sonoSuoi(rapporti, letta, personaId, oggi), oggi) }];
     return [
       {
         ...letta,

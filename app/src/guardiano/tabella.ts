@@ -311,10 +311,11 @@ export function leggeIlMese(fonti: Fonti, mese: string, oggi: string): boolean {
   );
 }
 
-// La contabile di un bonifico (sessione 6e) dice il conto corrente di chi l'ha ricevuto: oltre alla riga «Consegna e riepilogo»
-// serve aver posseduto la casa anche quel giorno. Chi l'ha comprata dopo legge la ricevuta, non il conto di chi c'era prima.
-export const leggeLaContabile = (fonti: Fonti, giorno: string, oggi: string) =>
-  decidi("consegna", fonti, oggi) !== null && (fonti.stessaAgenzia || conLeSocieta(fonti, oggi).proprieta.some((p) => vale(p, giorno)));
+// La contabile di un bonifico di ƎE dice il conto corrente di chi l'ha ricevuto (sessione 6e): oltre alla riga «Consegna e
+// riepilogo» serve aver ricevuto quei soldi, o rappresentare oggi la società che li ha ricevuti («haRicevuto»). Gli altri che
+// possiedono la casa leggono cifra, giorno, stato e ricevuta (sessione 7d; decisione dell'utente del 26/12/2026 sulle contabili).
+// Chi li ha ricevuti e poi ha venduto non la apre più, fino al pezzo 17-bis.
+export const leggeLaContabile = (fonti: Fonti, haRicevuto: boolean, oggi: string) => decidi("consegna", fonti, oggi) !== null && (fonti.stessaAgenzia || haRicevuto);
 
 // Una ricevuta è un foglio solo e può dire più mesi: si apre se sono tutti di chi guarda, o se l'ha pagata lui, o una
 // società che rappresenta oggi («haPagato»). Senza mesi non si apre: non si sa di chi è.

@@ -274,25 +274,26 @@ describe("i mesi e le ricevute che ciascuno legge", () => {
   });
 });
 
-// Sessione 6e: la contabile di un bonifico dice il conto corrente di chi l'ha ricevuto.
-describe("la contabile: chi possiede la casa oggi, e la possedeva quel giorno", () => {
-  const GIORNO = "2026-11-10";
+// La contabile di un bonifico dice il conto corrente di chi l'ha ricevuto: fra i clienti la apre solo lui (decisione dell'utente del
+// 26/12/2026 sulle contabili, che l'agente legge anche per quella di ƎE; prima bastava possedere la casa).
+describe("la contabile: chi ha ricevuto quei soldi, finché possiede la casa", () => {
   const con = (altre: Partial<Fonti>): Fonti => ({ ...NESSUNA_FONTE, casaAttiva: true, ...altre });
+  const DA_SEMPRE = { dal: "2016-03-01", al: null };
   const societa = (al: string | null, dal = "2020-01-01") => con({ perLeSocieta: [{ rappresentanza: { dal, al }, proprieta: [{ dal: "2020-01-01", al: null }], inquilino: [] }] });
-  test.each<[string, Fonti, boolean]>([
-    ["chi la possiede da prima", con({ proprieta: [{ dal: "2016-03-01", al: null }] }), true],
-    ["chi l'ha comprata quel giorno", con({ proprieta: [{ dal: GIORNO, al: null }] }), true],
-    ["chi l'ha comprata dopo", con({ proprieta: [{ dal: "2026-11-11", al: null }] }), false],
-    ["chi l'ha venduta", con({ proprieta: [{ dal: "2016-03-01", al: "2026-12-14" }] }), false],
-    ["chi la abitava e la abita", con({ inquilino: [{ dal: "2016-03-01", al: null }] }), false],
-    ["chi la abita, e la possiede da dopo", con({ inquilino: [{ dal: "2016-03-01", al: null }], proprieta: [{ dal: "2026-12-01", al: null }] }), false],
-    ["chi rappresenta oggi la società, anche da dopo", societa(null, "2026-12-01"), true],
-    ["chi la rappresentava quel giorno, e non più", societa("2026-12-14"), false],
-    ["una casa non più attiva", con({ proprieta: [{ dal: "2016-03-01", al: null }], casaAttiva: false }), false],
-    ["chi lavora nella sua agenzia", { ...NESSUNA_FONTE, stessaAgenzia: true }, true],
-    ["nessuno", con({}), false],
-  ])("%s", (_chi, fonti, attesa) => {
-    expect(leggeLaContabile(fonti, GIORNO, OGGI)).toBe(attesa);
+  test.each<[string, Fonti, boolean, boolean]>([
+    ["chi li ha ricevuti", con({ proprieta: [DA_SEMPRE] }), true, true],
+    ["chi possiede la casa con lui, da sempre", con({ proprieta: [DA_SEMPRE] }), false, false],
+    ["chi l'ha comprata dopo", con({ proprieta: [{ dal: "2026-11-11", al: null }] }), false, false],
+    ["chi li ha ricevuti e poi l'ha venduta", con({ proprieta: [{ dal: "2016-03-01", al: "2026-12-14" }] }), true, false],
+    ["chi la abita, anche se ha pagato lui", con({ inquilino: [DA_SEMPRE] }), false, false],
+    ["chi rappresenta oggi la società che li ha ricevuti", societa(null, "2026-12-01"), true, true],
+    ["chi rappresenta oggi un'altra società proprietaria", societa(null), false, false],
+    ["chi la rappresentava quel giorno, e non più", societa("2026-12-14"), true, false],
+    ["una casa non più attiva", con({ proprieta: [DA_SEMPRE], casaAttiva: false }), true, false],
+    ["chi lavora nella sua agenzia", { ...NESSUNA_FONTE, stessaAgenzia: true }, false, true],
+    ["nessuno", con({}), false, false],
+  ])("%s", (_chi, fonti, haRicevuto, attesa) => {
+    expect(leggeLaContabile(fonti, haRicevuto, OGGI)).toBe(attesa);
   });
 });
 
