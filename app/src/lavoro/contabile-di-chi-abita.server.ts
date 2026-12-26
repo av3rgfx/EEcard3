@@ -59,6 +59,7 @@ async function rilette(tx: Esecutore, personaId: string, oggi: string): Promise<
   return rows[0] ? leCaseDelCliente(rows[0].lette, personaId, oggi) : null;
 }
 
+const UN_MESE = /^20\d\d-(0[1-9]|1[0-2])-01$/;
 // «viste»: le case di chi manda, appena lette dal guardiano. Chi non c'entra, o arriva tardi, ha la sua risposta prima che il file si legga.
 export async function riceviLaContabileDiChiAbita(
   db: Database,
@@ -71,6 +72,8 @@ export async function riceviLaContabileDiChiAbita(
 ): Promise<EsitoDellInvio> {
   const { modulo, casaId, per, aId, sostituisce } = mandata;
   if (![modulo, casaId, ...(sostituisce === null ? [aId] : [sostituisce]), ...(per ? [per] : [])].every((id) => UUID.test(id))) return { esito: "non-trovata" };
+  // Chi ne sostituisce una non dice i mesi: sono i suoi.
+  if (sostituisce === null && !(mandata.mesi.length > 0 && mandata.mesi.every((mese) => UN_MESE.test(mese)))) return { esito: "non-trovata" };
   const oggi = oggiARoma(adesso);
   const prima = laCasa(viste, mandata);
   if (!prima) return { esito: "non-trovata" };

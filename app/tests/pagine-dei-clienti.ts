@@ -10,8 +10,8 @@ import { messaggiFinti } from "../src/messaggi.server";
 const ORIGINE = "http://localhost:5173";
 type Argomenti = { request: Request; params: Record<string, string>; context: unknown };
 type Pagina = { loader: (a: Argomenti) => Promise<unknown>; action?: (a: Argomenti) => Promise<unknown> };
-// «invia»: i campi di un modulo, da un sito; senza, la pagina si apre.
-type Come = { invia?: Record<string, string>; metodo?: "HEAD"; origine?: string };
+// «invia»: i campi di un modulo, da un sito; «file»: un file che parte da solo (sessione 7h); senza, la pagina si apre.
+type Come = { invia?: Record<string, string>; file?: ReadableStream<Uint8Array>; peso?: number | null; metodo?: "HEAD"; origine?: string };
 export type RispostaDellaPagina<Dati> = { stato: number; verso: string | null; dati: Dati; testo: string };
 
 export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.Pool }) {
@@ -23,7 +23,13 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
   const ricevuta = (await import("../src/routes/ricevuta")) as unknown as Pagina;
   const file = (await import("../src/routes/ricevuta-file")) as unknown as Pagina;
   const contabile = (await import("../src/routes/contabile-file")) as unknown as Pagina;
+  const mandaLaContabile = (await import("../src/routes/contabile")) as unknown as Pagina;
+  const contabileCheParte = (await import("../src/routes/contabile-che-parte")) as unknown as Pagina;
+  const contabileDiChiAbita = (await import("../src/routes/contabile-di-chi-abita-file")) as unknown as Pagina;
   const PAGINE: [RegExp, Pagina][] = [
+    [/^\/contabili\/(?<contabile>[^/]+)\/contabile\.pdf$/, contabileDiChiAbita],
+    [/^\/casa\/(?<casa>[^/]+)\/contabile$/, mandaLaContabile],
+    [/^\/casa\/(?<casa>[^/]+)\/contabile\/file$/, contabileCheParte],
     [/^\/ricevute\/(?<ricevuta>[^/]+)\/contabile\.pdf$/, contabile],
     [/^\/casa$/, casa],
     [/^\/casa\/(?<casa>[^/]+)$/, casaDaVicino],
@@ -42,7 +48,7 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
     if (esito.esito !== "entrato") throw new Error(`${email}: ${esito.esito}`);
     const cookie = esito.intestazioni.getSetCookie().map((c) => c.split(";")[0] ?? "").join("; ");
     // «/casa», «/casa/<id>», «/ricevute/<id>/ricevuta.pdf»…: che cosa risponde la pagina a questo dispositivo.
-    return async (indirizzo: string, { invia, metodo, origine = ORIGINE }: Come = {}): Promise<RispostaDellaPagina<Dati>> => {
+    return async (indirizzo: string, { invia, file, peso, metodo, origine = ORIGINE }: Come = {}): Promise<RispostaDellaPagina<Dati>> => {
       const percorso = new URL(indirizzo, ORIGINE).pathname;
       const [forma, pagina] = PAGINE.find(([f]) => f.test(percorso)) ?? [];
       if (!forma || !pagina) throw new Error(`manca la pagina ${indirizzo}`);
@@ -50,13 +56,21 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
         (valore as string | undefined) === undefined ? [] : [[nome, decodeURIComponent(valore)] as const],
       );
       try {
-        const fai = invia ? pagina.action : pagina.loader;
+        const fai = invia || file ? pagina.action : pagina.loader;
         if (!fai) throw new Error(`${indirizzo} non riceve moduli`);
-        const tornato = await fai({
-          request: new Request(`${ORIGINE}${indirizzo}`, invia ? { method: "POST", headers: { cookie, origin: origine }, body: new URLSearchParams(invia) } : { method: metodo ?? "GET", headers: { cookie } }),
-          params: Object.fromEntries(params),
-          context: {},
-        });
+        const modulo = { method: "POST", headers: { cookie, origin: origine } };
+        const domandaDellaPagina = file
+          ? { ...modulo, headers: { ...modulo.headers, "content-type": "application/pdf", ...(typeof peso === "number" && { "content-length": String(peso) }) }, body: file, duplex: "half" }
+          : invia
+            ? { ...modulo, body: new URLSearchParams(invia) }
+            : { method: metodo ?? "GET", headers: { cookie } };
+        const tornato = await fai({ request: new Request(`${ORIGINE}${indirizzo}`, domandaDellaPagina), params: Object.fromEntries(params), context: {} });
+        // Un file, o la risposta a un file: è già tutta la risposta.
+        if (tornato instanceof Response) {
+          const testo = Buffer.from(await tornato.arrayBuffer()).toString("latin1");
+          const json = tornato.headers.get("content-type")?.startsWith("application/json");
+          return { stato: tornato.status, verso: null, dati: (json ? JSON.parse(Buffer.from(testo, "latin1").toString("utf8")) : { intestazioni: Object.fromEntries(tornato.headers) }) as Dati, testo };
+        }
         const dati = (tornato as { type?: string }).type === "DataWithResponseInit" ? (tornato as { data: unknown }).data : tornato;
         return { stato: (tornato as { init?: ResponseInit | null }).init?.status ?? 200, verso: null, dati: dati as Dati, testo: JSON.stringify(dati) };
       } catch (lanciato) {

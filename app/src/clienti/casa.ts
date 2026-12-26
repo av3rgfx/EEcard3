@@ -170,6 +170,14 @@ function daUnaContabile(casa: CasaDelCliente, oggi: string): { titolo: string; b
   return { titolo: altre.length > 0 ? `${String(altre.length + 1)} contabili da confermare` : `${prima.di} ${casa.perLa ? "" : "ti "}ha mandato la contabile`, breve: `Contabile da confermare: ${euro(casa.affitto?.mese?.manca ?? 0)}` };
 }
 
+const diChiSono = ({ contabili, cifra }: RicevutoInPagina) => {
+  const [una, ...altre] = contabili;
+  if (!una) return null;
+  return altre.length > 0
+    ? { titolo: `${String(contabili.length)} contabili da confermare`, testo: conIlPunto(`${cifra}, da ${inElenco([...new Set(contabili.map((c) => c.di))])}`) }
+    : { titolo: "Contabile da confermare", testo: conIlPunto(`${cifra}, inviata ${una.inviata} da ${una.di}`) };
+};
+
 const vaAChiPossiede = (casa: CasaDelCliente) => casa.dove === "bonifico-proprietario";
 const NESSUNO = { confermano: [] };
 
@@ -734,7 +742,7 @@ export function leCaseInPagina(viste: LeCaseDelCliente, oggi: string): LeCaseInP
   const daFare = viste.case.flatMap((c): DaFare[] => {
     const comune = { href: indirizzoDellaPagina(viste.case, c), casa: indirizzoBreve(c.indirizzo), ruolo: c.perLa ? `per ${c.perLa.ragioneSociale}` : "la possiedi tu" };
     return [
-      ...iRicevuti(c, oggi).filter((x) => x.daFare).map((x) => ({ ...comune, mese: x.mese, titolo: x.contabili.length > 0 ? "Contabile da confermare" : x.titolo, testo: conIlPunto([x.cifra, x.da].filter(Boolean).join(" ")) })),
+      ...iRicevuti(c, oggi).filter((x) => x.daFare).map((x) => ({ ...comune, mese: x.mese, ...(diChiSono(x) ?? { titolo: x.titolo, testo: conIlPunto([x.cifra, x.da].filter(Boolean).join(" ")) }) })),
       ...quelliDaConfermare(c, oggi).flatMap(([b]) => (b ? [{ ...comune, mese: b.mese, titolo: "È arrivato il bonifico di ƎE?", testo: `${euro(b.importo)}, inviato ${ilGiornoDelMese(b.giorno)}.` }] : [])),
     ];
   }).sort((a, b) => a.mese.localeCompare(b.mese));
