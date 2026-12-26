@@ -4,7 +4,7 @@ import { leggiRecapito, mostraRecapito } from "../accesso/recapiti.ts";
 import { GIORNI_DELLA_SESSIONE } from "../accesso/auth.server.ts";
 import { cancellaCookie, ERA_DENTRO, leggiCookie, PASSO, PRIMO_ACCESSO, scriviCookie } from "../accesso/cookie.server.ts";
 import { primoAccesso, type PrimoAccesso } from "../accesso/primo-accesso.server.ts";
-import { clienteEntrato, percorsoSicuro, stessaOrigine } from "../accesso/sessione.server.ts";
+import { clienteEntrato, percorsoSicuro, stessaOrigine, tornaA } from "../accesso/sessione.server.ts";
 import { alle, ilGiornoEMese } from "../accesso/testi.server.ts";
 import { campoDiTesto, pulsantePrincipale, pulsanteTesto, Riquadro } from "../componenti.tsx";
 import { accesso } from "../servizi.server.ts";
@@ -74,7 +74,7 @@ const scriviPasso = (richiesta: Request, passo: Passo | null) =>
 export async function loader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const torna = percorsoSicuro(q.get("torna"));
-  if (await clienteEntrato(request)) throw redirect(torna);
+  if (await clienteEntrato(request)) throw tornaA(torna);
   // Dal collegamento «manca un passo»: il nome e il recapito coperto, se vale ancora. Se no la pagina è quella di sempre,
   // senza dire perché, e il cookie sparisce. Una richiesta al database, solo per chi ha quel cookie.
   const collegamento = leggiCookie(request, PRIMO_ACCESSO);
@@ -160,7 +160,7 @@ export async function action({ request }: Route.ActionArgs) {
       const intestazioni = esito.intestazioni;
       for (const nome of [PASSO, PRIMO_ACCESSO]) intestazioni.append("set-cookie", cancellaCookie(request, nome));
       intestazioni.append("set-cookie", scriviCookie(request, ERA_DENTRO, String(Date.now()), 365 * 24 * 60 * 60));
-      return redirect(torna, { headers: intestazioni });
+      return tornaA(torna, { headers: intestazioni });
     }
     default:
       throw new Response(null, { status: 400 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
+import { Link, useActionData, useFetcher, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, scelta, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
 import { euro, importoScritto, leggiImporto, unita } from "../lavoro/importi.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
@@ -104,7 +104,7 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   if (arrivo.registrato?.id === modulo) setModulo(r.modulo);
   const [meno, setMeno] = useState(parametri.get("meno") === chiave(r));
   const [scritta, setScritta] = useState(parametri.get("importo") ?? "");
-  // Di chi sono i soldi arrivati di meno, se le contabili sono più di una (scelta E).
+  // Di chi sono i soldi arrivati di meno, se possono essere di un altro (scelta E).
   const [diChi, setDiChi] = useState<string | null>(null);
   const [passo, setPasso] = useState<{ chiede: boolean; invio: Invio } | null>(null);
   const [chiude, setChiude] = useState<Chiusura | null>(null);
@@ -132,14 +132,16 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   const prima = r.primaChiede && parametri.get("altri") !== chiave(r) ? r.scritti.filter((s) => s.sempre && s.confermati && !altri.includes(s.id)) : [];
   const momento = attesa ? "attesa" : miei && arrivo.controllo === "controllo" ? "controllo" : daRispondere ? "domanda" : prima.length > 0 ? "gia" : meno ? "meno" : "pulsante";
   // Dopo «Sono arrivati altri soldi» «Ricevuto» compare dove c'erano le risposte: il secondo tocco di chi preme due volte non lo prende.
-  // Senza JavaScript la risposta apre di nuovo la pagina, e vale lo stesso. Negli altri casi il primo tocco conta subito.
-  const troppoPresto = useIlTempoDiVederla(altri, parametri.has("altri"));
+  // Senza JavaScript la risposta apre di nuovo la pagina, e vale lo stesso. Così anche da «Le mie case»: «Ricevuto» compare dove c'era la casa
+  // toccata. Aperta dall'indirizzo o da un messaggio, il primo tocco conta subito.
+  const daUnaPagina = useNavigationType() === "PUSH";
+  const troppoPresto = useIlTempoDiVederla(altri, daUnaPagina || parametri.has("altri"));
 
   const tocca = (importo: string | null) => {
     if (occupato || !inRete) return;
     arrivo.dimentica();
-    const [sola, ...altre] = r.contabili;
-    const invio = { mese: r.mese, incarico: r.incarico, modulo, importo, visti: altri, contabili: importo === null ? [] : altre.length > 0 ? r.contabili.filter((c) => c.id === diChi).map((c) => c.id) : sola ? [sola.id] : [] };
+    const suoi = importo === null ? [] : r.contabili.filter((c) => r.seDiAltri === null || c.id === diChi);
+    const invio = { mese: r.mese, incarico: r.incarico, modulo, importo, visti: altri, contabili: suoi.map((c) => c.id) };
     setPasso({ chiede: forse(importo === null ? r.manca : centesimiDi(importo)).some((s) => !altri.includes(s.id)), invio });
   };
   useFraPoco(attesa, () => {
@@ -497,7 +499,7 @@ const Resto = ({ r, arrivati }: { r: RicevutoInPagina; arrivati: number }) => (
 );
 
 // Nessuna contabile si chiude: restano da confermare con il resto dei soldi.
-const DI_TUTTI = "tutti";
+const DI_ALTRI = "altri";
 // «È arrivato di meno»: la cifra, e quanto manca ancora prima di confermare. Senza JavaScript si legge con «Continua», che resta acceso:
 // spento, non si riaccenderebbe scrivendo la cifra giusta.
 function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegliDiChi, conferma, chiudi }: { r: RicevutoInPagina; scritta: string; scrivi: (s: string) => void; occupato: boolean; inRete: boolean; principale: boolean; diChi: string | null; scegliDiChi: (id: string) => void; conferma: () => void; chiudi: () => void }) {
@@ -505,7 +507,7 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegl
   const indietro = useIndirizzo();
   const importo = centesimiDi(scritta);
   const giusto = importo !== null && importo > 0 && importo <= r.manca;
-  const senzaDiChi = conJavaScript && r.contabili.length > 1 && diChi === null;
+  const senzaDiChi = conJavaScript && r.seDiAltri !== null && diChi === null;
   const perche = !inRete ? SENZA_RETE : giusto ? (senzaDiChi ? "Scegli di chi sono i soldi arrivati." : null) : importo !== null && importo > r.manca ? troppo(r.nome, r.manca) : QUANTO;
   const sbagliato = scritta !== "" && !giusto;
   const id = `cifra-${r.affitto}`;
@@ -552,10 +554,10 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegl
           </span>
         </div>
       </div>
-      {conJavaScript && r.contabili.length > 1 && (
+      {conJavaScript && r.seDiAltri !== null && (
         <fieldset disabled={occupato} className="flex min-w-0 flex-col gap-1">
           <legend className="pb-1 text-base font-forte">Di chi sono i soldi arrivati?</legend>
-          {[...r.contabili.map((c) => [c.id, `${c.di}, contabile inviata ${c.inviata}`] as const), [DI_TUTTI, "Di più di una contabile, o non lo so"] as const].map(([valore, testo]) => (
+          {[...r.contabili.map((c) => [c.id, `${c.di}, contabile inviata ${c.inviata}`] as const), [DI_ALTRI, r.seDiAltri] as const].map(([valore, testo]) => (
             <label key={valore} className={scelta}>
               <input
                 type="radio"
@@ -601,7 +603,7 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegl
 // Prima che la pagina abbia JavaScript, al posto degli 8 secondi: una domanda sola, con ciò che potrebbe essere già scritto.
 function SenzaJavaScript({ r, arrivo, modulo, importo, scritti, testo, children }: { r: RicevutoInPagina; arrivo: Arrivo; modulo: string; importo: string | null; scritti: RicevutoInPagina["scritti"]; testo: string; children: ReactNode }) {
   const indietro = useIndirizzo();
-  const nascosti = { intento: "arrivato", affitto: r.affitto, per: r.per, mese: r.mese, incarico: r.incarico, modulo, visti: scritti.map((s) => s.id).join(","), contabili: importo !== null && r.contabili.length === 1 ? (r.contabili[0]?.id ?? "") : "", ...(importo !== null && { importo }) };
+  const nascosti = { intento: "arrivato", affitto: r.affitto, per: r.per, mese: r.mese, incarico: r.incarico, modulo, visti: scritti.map((s) => s.id).join(","), contabili: importo !== null && r.seDiAltri === null ? r.contabili.map((c) => c.id).join(",") : "", ...(importo !== null && { importo }) };
   return (
     <arrivo.Modulo
       method="post"

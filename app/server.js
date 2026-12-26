@@ -40,6 +40,20 @@ app.use((richiesta, risposta, avanti) => {
   // Il corpo non si legge: il collegamento si chiude.
   risposta.status(senzaPeso ? 411 : 413).set("Connection", "close").end();
 });
+// Un file lo apre il browser, con il suo indirizzo. Con «.data» in fondo, come l'app chiede i dati di una pagina, React Router lo terrebbe tutto in
+// memoria e lo darebbe senza «no-store»: per i file quella strada non c'è. Si guarda l'indirizzo decodificato, come fa lui.
+const I_DATI_DI_UN_FILE = /\.pdf(?:\/+_?)?\.data$/i;
+const inChiaro = (percorso) => {
+  try {
+    return decodeURIComponent(percorso);
+  } catch {
+    return percorso;
+  }
+};
+app.use((richiesta, risposta, avanti) => {
+  if (!I_DATI_DI_UN_FILE.test(inChiaro(richiesta.path))) return avanti();
+  risposta.status(404).set("Cache-Control", "no-store").end();
+});
 app.all("/{*tutto}", createRequestHandler({ build, mode: process.env.NODE_ENV }));
 
 const porta = Number(process.env.PORT ?? 3000);

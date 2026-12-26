@@ -133,7 +133,7 @@ function arrivatiInPagina(mese: string, arrivi: readonly DelMese[], contabili: r
   const risponde = (c: ContabileInRicevute) => arrivi.some((a) => a.id === c.arrivoId);
   return {
     mese: meseEAnno(mese),
-    titolo: `Soldi arrivati a ${arrivi.every((a) => a.tu) ? "te" : persone(arrivi)}`,
+    titolo: `Soldi arrivati a ${arrivi.every((a) => a.aTe) ? "te" : persone(arrivi)}`,
     righe: arrivi.map((a) => ({ id: a.id, testo: arrivoInParole({ ...a, mesi: [] }, { tu: a.tu, suoi: a.suoi, oggi }), contabili: collegate(contabili.filter((c) => c.arrivoId === a.id), false) })),
     ricevutaFirmata: daChiedere.length > 0 ? conIlPunto(`Se ti serve una ricevuta firmata, chiedila a ${persone(daChiedere)}`) : null,
     altre: collegate(contabili.filter((c) => !risponde(c)), true),

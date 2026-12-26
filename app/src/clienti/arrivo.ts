@@ -46,6 +46,9 @@ export type RicevutoInPagina = {
   // la domanda.
   contabili: { id: string; di: string; inviata: string; vedi: string }[];
   che: string | null;
+  // «È arrivato di meno»: di chi sono i soldi si chiede quando possono essere di un altro, cioè con più contabili o con più di un inquilino in
+  // quei mesi. Qui l'ultima risposta, che non ne chiude nessuna; vuota se non si chiede.
+  seDiAltri: string | null;
   // Prima di «Ricevuto»: ha già confermato soldi che nessuna contabile ha, e possono essere questi (scelta C).
   primaChiede: boolean;
 };
@@ -138,6 +141,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
     inquilini,
     contabili: contabili.map((c) => ({ id: c.siApre.id, di: c.di, inviata: nelGiorno(c.siApre.inviata, oggi), vedi: fileDellaContabile(c.siApre.id) })),
     che: contabili.length === 0 || primo ? null : `${inParte ? "È quanto manca" : "È il canone"} ${deiMesi(mesi, oggi)}.`,
+    seDiAltri: contabili.length > 1 ? "Di più di una contabile, o non lo so" : contabili.length === 1 && tocca.mesi.some((m) => m.inquilini.length > 1) ? "Di un altro, o non lo so" : null,
     primaChiede: contabili.length > 0 && vicini.some((s) => s.sempre && s.confermati && s.giaDi === null),
   };
 }

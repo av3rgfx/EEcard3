@@ -2,7 +2,7 @@ import { startRegistration } from "@simplewebauthn/browser";
 import { useEffect, useState } from "react";
 import { data, Link, redirect, type ShouldRevalidateFunctionArgs, useFetcher, useLoaderData } from "react-router";
 import { aggiungiPasskey, opzioniPerAggiungere, percorsoDiLavoro, rispostaDelComputer } from "../accesso/lavoro.server.ts";
-import { stessaOrigine } from "../accesso/sessione.server.ts";
+import { eUnFile, stessaOrigine, tornaA } from "../accesso/sessione.server.ts";
 import { alle } from "../accesso/testi.server.ts";
 import { pulsantePrincipale, pulsanteSecondario, Riquadro } from "../componenti.tsx";
 import { lavoro } from "../guardiano/guardiano.server.ts";
@@ -18,8 +18,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { chi } = await lavoro(request);
   const indirizzo = new URL(request.url);
   const torna = percorsoDiLavoro(indirizzo.searchParams.get("torna"));
-  if (chi.passkey >= 2) throw redirect(torna);
-  return { torna, prima: indirizzo.searchParams.get("prima") === "1" };
+  if (chi.passkey >= 2) throw tornaA(torna);
+  return { torna, unFile: eUnFile(torna), prima: indirizzo.searchParams.get("prima") === "1" };
 }
 
 // Il rinnovo delle opzioni non ricarica i dati della pagina: la ricarica conterebbe come uso, e la pagina lasciata
@@ -53,7 +53,7 @@ export async function action({ request }: Route.ActionArgs) {
       if (esito.esito === "non-permesso" || esito.esito === "scaduta") return fuori(esito.esito);
       if (esito.esito === "connessione") return data({ errore: { esito: "connessione", alle: alle(esito.alle) } satisfies Errore }, { status: 429 });
       if (esito.esito !== "creata") return data({ errore: { esito: "non-creata" } satisfies Errore }, { status: 400 });
-      return redirect(torna, { headers: esito.intestazioni });
+      return tornaA(torna, { headers: esito.intestazioni });
     }
     default:
       throw new Response(null, { status: 400 });
@@ -65,7 +65,7 @@ const erroreDi = (risposta: unknown) =>
   risposta && typeof risposta === "object" && "errore" in risposta ? (risposta.errore as Errore) : null;
 
 export default function SecondaPasskey() {
-  const { torna, prima } = useLoaderData<typeof loader>();
+  const { torna, unFile, prima } = useLoaderData<typeof loader>();
   const qui = `/lavoro/passkey?torna=${encodeURIComponent(torna)}`;
   const opzioni = useFetcher<typeof action>();
   const invio = useFetcher<typeof action>();
@@ -128,7 +128,7 @@ export default function SecondaPasskey() {
           Aggiungi la seconda passkey
         </button>
         {testo && <Riquadro id="errore-seconda" testo={testo} />}
-        <Link to={torna} className={pulsanteSecondario}>
+        <Link to={torna} reloadDocument={unFile} className={pulsanteSecondario}>
           Più tardi
         </Link>
       </div>

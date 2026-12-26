@@ -10,7 +10,7 @@ import {
   percorsoDiLavoro,
   rispostaDelComputer,
 } from "../accesso/lavoro.server.ts";
-import { stessaOrigine } from "../accesso/sessione.server.ts";
+import { stessaOrigine, tornaA } from "../accesso/sessione.server.ts";
 import { alle } from "../accesso/testi.server.ts";
 import { campoDiTesto, pulsantePrincipale, pulsanteTesto, Riquadro } from "../componenti.tsx";
 import { accesso } from "../servizi.server.ts";
@@ -26,7 +26,7 @@ export function meta() {
 export async function loader({ request }: Route.LoaderArgs) {
   const indirizzo = new URL(request.url);
   const torna = percorsoDiLavoro(indirizzo.searchParams.get("torna"));
-  if ((await lavoroEntrato(accesso(), request)).esito === "dentro") throw redirect(torna);
+  if ((await lavoroEntrato(accesso(), request)).esito === "dentro") throw tornaA(torna);
   return { torna, uscita: indirizzo.searchParams.get("uscita") === "1" };
 }
 
@@ -56,7 +56,7 @@ export async function action({ request }: Route.ActionArgs) {
       const esito = await entraConLaPasskey(accesso(), request, rispostaDelComputer(modulo.get("risposta")));
       if (esito.esito === "connessione") return errore({ esito: "connessione", alle: alle(esito.alle) }, 429);
       if (esito.esito !== "entrato") return errore({ esito: "non-riuscita" });
-      return redirect(torna, { headers: esito.intestazioni });
+      return tornaA(torna, { headers: esito.intestazioni });
     }
     case "invito": {
       const codice = modulo.get("codice");

@@ -151,7 +151,7 @@ type MeseDiUnPagamento = { mese: string; aggiunto: string | null; importo: numbe
 const conIlConto = ({ mese, aggiunto, importo, scadenza, dovuto, pagato, aEE, aChi }: MeseLetto): MeseDiUnPagamento => ({ mese, aggiunto, importo, conto: { scadenza, dovuto, manca: dovuto - pagato, aEE: aEE ?? 0, aChi } });
 // I soldi arrivati a chi possiede (sessione 7h): solo i mesi suoi. «tu» e «suoi» come nella casa (case-del-cliente.server.ts); «chiedeLaRicevuta»:
 // chi guarda abita o abitava lì, e una ricevuta firmata la chiede a chi ha avuto i soldi.
-export type ArrivoDelCliente = Verificato & { id: string; casaId: string; aChi: string; daEE: boolean; tu: boolean; suoi: boolean; chiedeLaRicevuta: boolean; mesi: MeseDiUnPagamento[] };
+export type ArrivoDelCliente = Verificato & { id: string; casaId: string; aChi: string; daEE: boolean; tu: boolean; aTe: boolean; suoi: boolean; chiedeLaRicevuta: boolean; mesi: MeseDiUnPagamento[] };
 // Le contabili di chi abita che chi guarda può aprire, con i soldi a cui rispondono.
 export type ContabileInRicevute = Pick<ContabileLetta, "id" | "casaId" | "di" | "inviata" | "sostituita" | "risposta" | "arrivoId" | "mesi"> & { sua: boolean };
 // «contabile»: del bonifico, se chi guarda la può aprire.
@@ -202,6 +202,7 @@ export function gliArriviDelCliente({ rapporti, arrivi, contabili }: GliArriviLe
         {
           ...{ id, casaId, aChi, daEE, base, fonte, accreditato, scritto },
           tu: daEE ? a.personaId === personaId : confermatoDa === personaId,
+          aTe: a.personaId === personaId,
           suoi: sonoSuoi(rapporti, a, personaId, oggi),
           chiedeLaRicevuta: decidi("canone", fonti, oggi)?.rapporto !== "proprietario",
           mesi: a.mesi.filter((m) => leggeIlMese(fonti, m.mese, oggi)).map(conIlConto),

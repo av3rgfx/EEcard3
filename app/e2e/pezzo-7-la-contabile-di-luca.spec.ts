@@ -4,8 +4,8 @@ import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
-import { arrivaIn } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, guarda, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { arrivaIn, creaCasa } from "../tests/incassi.ts";
+import { accendiAllOra, chiediIlCodice, clienteEntra, guarda, saraEntra, schermata, TELEFONO, ultimoCodice, ultimoMessaggio } from "./aiuto.ts";
 
 // «La contabile di Luca» (pezzo 7, sessione 7h; docs/storie-di-prova.md, «Pezzo 7», storia 2): Luca manda il PDF della banca, se vuole, e
 // Marta lo guarda accanto a «Ricevuto». Mercoledì 3 marzo 2027 dalle 10, in un database suo che alla fine sparisce; ogni prova riparte da
@@ -323,6 +323,29 @@ test.describe("la contabile di Luca", () => {
     await marta.context().close();
   });
 
+  test("una contabile sola, ma in casa sono in due: se è arrivato il bonifico di Anna, quella di Luca resta da confermare", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    const marta = await entra(browser, MARTA);
+    await marta.getByRole("link", { name: "È arrivato di meno" }).click();
+    await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).fill("637,50");
+    // Prima di dirlo non si conferma.
+    await expect(marta.getByText("Scegli di chi sono i soldi arrivati.")).toBeVisible();
+    await expect(marta.getByRole("radio")).toHaveCount(2);
+    await marta.getByRole("radio", { name: "Di un altro, o non lo so" }).check();
+    await guarda(marta, "p7-7h-una-sola-di-chi-sono");
+    await marta.getByRole("button", { name: "Conferma 637,50\u00a0€" }).click();
+    await expect.poll(arrivi, DOPO_GLI_8_SECONDI).toEqual([63_750]);
+    expect(await contabili()).toEqual([null]);
+    await expect(marta.getByRole("main")).not.toContainText("Erano della contabile");
+    await luca.goto(LA_CASA);
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Marzo: manca ancora una parte");
+    await expect(luca.getByRole("main")).not.toContainText("ha confermato una parte dei soldi");
+    await guarda(luca, "p7-7h-casa-di-luca-una-parte");
+    await marta.context().close();
+    await luca.context().close();
+  });
+
   test("senza JavaScript: Luca legge che può farne a meno, e Marta risponde lo stesso", async ({ browser }) => {
     await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 118_000]], il: "2027-03-02T08:42:00Z" });
     const luca = await entra(browser, LUCA);
@@ -366,8 +389,106 @@ test.describe("la contabile di Luca", () => {
       await marta.getByRole("button", { name: "Sì, sono altri soldi" }).click();
       await expect(marta.getByRole("main")).toContainText(quanto === "tutto" ? "Marzo è pagato" : "mancano 45,00\u00a0€");
       expect(await arrivi()).toEqual([118_000, quanto === "tutto" ? 9_500 : 5_000]);
-      expect(await contabili()).toEqual([quanto === "tutto" ? "arrivato" : "di-meno"]);
+      // In casa sono in due, e senza JavaScript non si chiede di chi sono: la contabile di Luca resta da confermare.
+      expect(await contabili()).toEqual([quanto === "tutto" ? "arrivato" : null]);
       await marta.context().close();
     });
   }
+
+  // Il secondo di due tocchi su una casa cade sulla pagina che si apre, dove può esserci «Ricevuto».
+  test("due tocchi veloci su una casa in «Le mie case» non premono «Ricevuto»; aperta dal messaggio, il primo tocco conta subito", async ({ browser }) => {
+    await creaCasa(prova.pool, 3, { dal: "2027-04-01", attivaDal: MARZO });
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    await luca.context().close();
+    const marta = await entra(browser, MARTA, "/casa");
+    await marta.getByRole("link", { name: /Contabile da confermare/ }).first().click();
+    await ricevuto(marta).click();
+    await expect(marta.getByText("Parte tra pochi secondi")).toHaveCount(0);
+    await marta.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await ricevuto(marta).click();
+    await expect(marta.getByText("Parte tra pochi secondi")).toBeVisible();
+    await marta.goto(LA_CASA);
+    await ricevuto(marta).click();
+    await expect(marta.getByText("Parte tra pochi secondi")).toBeVisible();
+    expect(await arrivi()).toEqual([]);
+    await marta.context().close();
+  });
+
+  // Dopo l'entrata si torna a un file, che non è una pagina dell'app: se non si ricarica, resta una pagina vuota.
+  const chiudiLeSessioni = () => prova.pool.query("delete from sessione");
+  const documenti = (pagina: Page) => {
+    const aperti: string[] = [];
+    pagina.on("response", (r) => {
+      // Il visore di Chromium apre anche una pagina sua, e il file un'altra volta.
+      if (r.request().resourceType() === "document" && r.headers()["content-type"] === "application/pdf") aperti.push(new URL(r.url()).pathname);
+    });
+    return aperti;
+  };
+  test("sessione scaduta, «Vedi la contabile»: dopo il codice Luca la apre; e dopo un'entrata normale «indietro» non riporta al codice", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    await luca.goto(LA_CASA);
+    const suo = (await luca.getByRole("link", { name: "Vedi la contabile" }).getAttribute("href")) ?? "";
+    await chiudiLeSessioni();
+    const [scheda] = await Promise.all([luca.waitForEvent("popup"), luca.getByRole("link", { name: "Vedi la contabile" }).click()]);
+    const aperti = documenti(scheda);
+    const conIlCodice = async (pagina: Page) => {
+      await chiediIlCodice(pagina, LUCA);
+      const posta = await browser.newPage({ baseURL: APP });
+      const codice = await ultimoCodice(posta, LUCA);
+      await posta.close();
+      await pagina.getByLabel("Codice di 6 cifre").fill(codice);
+      await pagina.getByRole("button", { name: "Entra" }).click();
+    };
+    await expect(scheda).toHaveURL(/\/entra\?torna=/);
+    await conIlCodice(scheda);
+    await expect.poll(() => aperti).toEqual([suo]);
+
+    await chiudiLeSessioni();
+    await luca.goto(LA_CASA);
+    await conIlCodice(luca);
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Marzo: contabile inviata a Marta Ferri");
+    await luca.goBack();
+    await expect(luca).toHaveURL(new RegExp(`${LA_CASA}$`));
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Marzo: contabile inviata a Marta Ferri");
+    await luca.context().close();
+  });
+
+  test("sessione scaduta anche per Sara: dopo la passkey, o con «Più tardi», la contabile si apre", async ({ browser, page, context }) => {
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    await luca.context().close();
+    const [c] = (await prova.pool.query<{ id: string }>("select id from contabile_di_chi_abita")).rows;
+    const file = `/lavoro/contabili/${c?.id ?? ""}/contabile.pdf`;
+    await saraEntra(page, context);
+    await chiudiLeSessioni();
+    await page.goto(file);
+    const aperti = documenti(page);
+    await expect(page).toHaveURL(/\/lavoro\/entra\?torna=/);
+    await page.getByRole("button", { name: "Entra con la passkey" }).click();
+    await expect.poll(() => aperti).toEqual([file]);
+    await page.goto(`/lavoro/passkey?torna=${encodeURIComponent(file)}`);
+    aperti.length = 0;
+    await page.getByRole("link", { name: "Più tardi" }).click();
+    await expect.poll(() => aperti).toEqual([file]);
+  });
+
+  // La stessa strada con «.data» in fondo la chiede la navigazione dell'app, che i file non li apre mai: darebbe il PDF intero in memoria, e senza
+  // «no-store».
+  test("un file si apre solo con il suo indirizzo: come dati di una pagina non c'è, per nessuna strada", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    await manda(luca);
+    const [c] = (await prova.pool.query<{ id: string }>("select id from contabile_di_chi_abita")).rows;
+    const suo = `/contabili/${c?.id ?? ""}/contabile.pdf`;
+    expect(await apre(luca, suo)).toBe(200);
+    for (const come of [`${suo}.data`, `${suo}/_.data`, `${suo.replace(".pdf", "%2Epdf")}.data`, `${suo.replace(".pdf", ".PDF")}.data`, "/ricevute/1/ricevuta.pdf.data", "/ricevute/1/contabile.pdf.data", "/lavoro/ricevute/1/foglio.pdf.data", "/lavoro/contabili/1/contabile.pdf.data"]) {
+      const r = await luca.request.get(come);
+      expect(r.status(), come).toBe(404);
+      expect((await r.body()).length, come).toBeLessThan(200);
+    }
+    // Le pagine dell'app li chiedono ancora.
+    expect(await apre(luca, `${LA_CASA}.data`)).toBe(200);
+    await luca.context().close();
+  });
 });

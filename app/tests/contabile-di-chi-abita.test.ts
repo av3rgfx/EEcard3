@@ -709,6 +709,99 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
   });
 });
 
+describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
+  const IL_RESTO = { titolo: "Marzo: manca ancora una parte", totale: "675,00 €" };
+  const SENZA_FARE_NULLA = /non devi fare nulla|sollecito/;
+
+  test.each([
+    ["Marta ha un account", null, "Il canone risulta pagato quando Marta Ferri vede i 675,00 € sul conto e lo conferma."],
+    ["Marta non entra in Connetto", "update account set fermato_il = now() where email = $1", "Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto."],
+  ])("ne arriva una parte dopo l'invio, scritta da ƎE: torna quanto manca, come lo leggono Anna e Paolo (%s)", async (_, prima, poi) => {
+    if (prima) await prova.pool.query(prima, [MARTA]);
+    il("2027-03-08");
+    const c = await manda(LUCA);
+    expect(await laCasa(LUCA)).toMatchObject({ totale: null, contabili: { daConfermare: [{ poi: expect.stringMatching(SENZA_FARE_NULLA) as string }] } });
+    il("2027-03-08", "15:00");
+    expect(await daSara(MARZO, 127_500, "600")).toMatchObject({ esito: "registrato" });
+    const luca = await laCasa(LUCA);
+    expect(luca).toMatchObject({ ...IL_RESTO, calma: "Erano da pagare entro il 5.", contabili: { daConfermare: [{ id: c.id }] } });
+    expect(luca.dove).not.toBeNull();
+    expect(luca.confermati).toHaveLength(1);
+    // La contabile aspetta ancora, ma non dice che non c'è più niente da fare.
+    expect(luca.contabili.daConfermare[0]?.poi).toBe(`${poi} Se dopo qualche giorno è ancora così, chiama ƎE.`);
+    expect(await laCasa(ANNA)).toMatchObject(IL_RESTO);
+    // Se poi Luca ne manda un'altra, è quella del resto: è la contabile il fatto del mese.
+    il("2027-03-09");
+    expect(await manda(LUCA, { sostituisce: c.id })).toMatchObject(MANDATA);
+    expect(await laCasa(LUCA)).toMatchObject({ totale: null, titolo: expect.stringMatching(/^Marzo: contabile inviata/) as string });
+  });
+
+  test("con due contabili e «di più di una, o non lo so», quanto manca torna a tutti e due", async () => {
+    il("2027-03-03");
+    await manda(LUCA);
+    await manda(ANNA);
+    il("2027-03-04");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "600" })).toMatchObject({ stato: 200 });
+    for (const chi of [LUCA, ANNA]) expect(await laCasa(chi), chi).toMatchObject(IL_RESTO);
+  });
+
+  test("ne arriva una parte a ƎE, dopo l'invio: lo stesso", async () => {
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario" });
+    await conAccount(personaN(43), "chiara.monti@esempio.it");
+    await notte(MARZO);
+    il("2027-03-03");
+    const casaId = casaN(43);
+    expect(await manda("chiara.monti@esempio.it", { casaId })).toMatchObject(MANDATA);
+    expect(await laCasa("chiara.monti@esempio.it", casaId)).toMatchObject({ totale: null });
+    await cambiaDovePaga(prova.pool, 43, "agenzia", "2027-03-04");
+    await incassaIn(prova.pool, 43, { giorno: "2027-03-04", parti: [[MARZO, 50_000]] });
+    il("2027-03-04");
+    expect(await laCasa("chiara.monti@esempio.it", casaId)).toMatchObject({ titolo: "Marzo: manca ancora una parte", totale: "410,00 €" });
+  });
+
+  test.each(["2027-03-05", "2027-03-06"])("la contabile del resto, dopo «di meno» del 5, mandata il %s: non torna «da pagare»", async (giorno) => {
+    il("2027-03-03");
+    const prima = await manda(LUCA);
+    il("2027-03-05");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "600", contabili: [prima.id] })).toMatchObject({ stato: 200 });
+    expect(await laCasa(LUCA)).toMatchObject(IL_RESTO);
+    il(giorno, "18:00");
+    expect(await manda(LUCA)).toMatchObject(MANDATA);
+    expect(await laCasa(LUCA)).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", totale: null, dove: null });
+  });
+});
+
+describe("di chi sono i soldi arrivati di meno", () => {
+  test("con più di un inquilino si chiede anche se la contabile è una sola; con uno solo no", async () => {
+    il("2027-03-03");
+    expect((await daPremere(MARTA)).seDiAltri).toBeNull();
+    const luca = await manda(LUCA);
+    expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: luca.id }], seDiAltri: "Di un altro, o non lo so" });
+    await manda(ANNA);
+    expect((await daPremere(MARTA)).seDiAltri).toBe("Di più di una contabile, o non lo so");
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario" });
+    await conAccount(personaN(43), "chiara.monti@esempio.it");
+    await notte(MARZO);
+    await manda("chiara.monti@esempio.it", { casaId: casaN(43) });
+    expect(await daPremere(MARTA, casaN(43))).toMatchObject({ contabili: [{}], seDiAltri: null });
+  });
+
+  test("era il bonifico di Anna: la contabile di Luca aspetta ancora, e nessuna pagina dice che quei soldi erano i suoi", async () => {
+    il("2027-03-03");
+    const luca = await manda(LUCA);
+    il("2027-03-04");
+    // «Di un altro, o non lo so»: la contabile non parte con la conferma.
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "637,50" })).toMatchObject({ stato: 200 });
+    expect(await risposte()).toEqual([]);
+    expect(await laCasa(LUCA)).toMatchObject({ titolo: "Marzo: manca ancora una parte", totale: "637,50 €", contabili: { daConfermare: [{ id: luca.id }], risposte: [] } });
+    il("2027-03-05");
+    const r = await daPremere(MARTA);
+    expect(r).toMatchObject({ contabili: [{ id: luca.id }], scritti: [{ giaDi: null }] });
+    expect(await preme(MARTA, r, { visti: r.scritti.map((s) => s.id) })).toMatchObject({ stato: 200 });
+    expect(await risposte()).toEqual([{ id: luca.id, risposta: "arrivato" }]);
+  });
+});
+
 describe("con un mese più vecchio ancora aperto", () => {
   test("la contabile di aprile Marta la legge e la apre già, ma la conferma dopo marzo", async () => {
     il("2027-03-03");
@@ -950,6 +1043,14 @@ describe("dove si ritrova dopo", () => {
       expect(testo).not.toContain("contabile.pdf");
     }
     for (const chi of [MARCO, GIORGIO]) expect((await ricevute(chi)).testo).not.toMatch(/Marta Ferri ha confermato|contabile\.pdf/);
+  });
+
+  test("i soldi di una società, confermati da Marta che la rappresenta: sono arrivati alla società, non a lei", async () => {
+    await creaCasa(prova.pool, 1, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", dellaSocieta: true });
+    await notte(MARZO);
+    il("2027-03-05");
+    expect(await preme(MARTA, await daPremere(MARTA, casaN(1)), { casaId: casaN(1) })).toMatchObject({ stato: 200 });
+    expect((await ricevute(MARTA, `casa=${casaN(1)}`)).arrivati).toMatchObject({ titolo: "Soldi arrivati a Glicini Immobiliare S.r.l.", righe: [{ testo: "Hai confermato 910,00 € il 5 marzo." }] });
   });
 
   test("scritto da ƎE: come l'ha verificato, senza il nome di chi lavora in agenzia; e una parte per volta", async () => {
