@@ -238,7 +238,7 @@ Tre, in [docs/storie-di-prova.md](../../docs/storie-di-prova.md), «Pezzo 7», *
 
 ## Divisione in sessioni (proposta dell'agente)
 
-**Dal 25/12/2026 si fanno in dieci,** da confermare: l'ordine e che cosa si sposta sono sotto la tabella.
+**Dal 25/12/2026 si fanno in dieci,** approvate dall'utente il 26/12/2026: l'ordine e che cosa si sposta sono sotto la tabella.
 
 Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro, file o permessi: ciascuna chiude con prove, revisione delle pagine (se ne tocca), OCR, `sentry-security-review` e **rilettura indipendente dell'ultima versione**, comprese le correzioni nate dalla revisione OCR.
 
@@ -247,7 +247,7 @@ Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro
 | **7a Un conto del mese solo** | I dati grandi con i bonifici, e la misura delle pagine di oggi. Tutte le pagine leggono «quanto manca» dallo stesso posto. Nel database l'arrivo a chi possiede, con le parti in comune e le tre difese; come si trovano in fretta i mesi pagati in parte, compresi gli acconti di prima. Nessuna pagina nuova | **sì:** un errore qui si paga in tutte le altre; servono più persone finte che provano a pagare due volte |
 | **7b Il bonifico sul conto di ƎE** | «Registra il bonifico», dalla scheda della casa e dalla pagina della persona: giorno di arrivo, di meno, «Sono altri soldi» per Sara, chi è uscito o non è ancora entrato, ricevuta e anno del numero, «Incassi di oggi», ciò che leggono Davide e Andrea, la consegna dopo. Più del dovuto si rifiuta fino alla 7c | **sì:** denaro, ricevuta e consegna insieme |
 | **7c Quando arriva di più** | Il mese che viene con la spunta, «in più», «Metti su aprile» con la sua ricevuta e la sua consegna, «Restituito», «Soldi in più» in «Oggi», la riga sulla ricevuta | **sì:** riapre la regola del database per cui i mesi fanno sempre la cifra dell'incasso |
-| **7d Dove si paga** | L'IBAN di Marta e di ƎE, «Copia», il foglio «Dove si paga», «Bonifici attesi». Da qui la storia 3 è intera | no: poche regole; basta la rilettura sui permessi |
+| **7d Dove si paga** | L'IBAN di Marta e di ƎE, «Copia», il foglio «Dove si paga», «Bonifici attesi». Da qui la storia 3 è intera | no: poche regole; basta la rilettura sui permessi (*dal 26/12/2026 consigliato:* cambia anche chi apre un file) |
 | **7e Marta ha ricevuto** | «Ricevuto» senza contabile, «È arrivato di meno», «Sono altri soldi» per Marta, ciò che leggono Luca, Anna e Paolo, i mesi aperti che non spariscono, i messaggi | **sì:** gli stessi soldi scritti due volte, insieme e a ore di distanza |
 | **7f Sara scrive per Marta** | «Soldi arrivati a Marta Ferri»: la voce, «Ho visto l'estratto conto», ciò che Marta ha in più, «Manca una parte» in «Oggi», con la misura | **sì:** Sara e Marta che scrivono nello stesso istante |
 | **7g Sul conto sbagliato** | Gli ultimi tre casi della proposta 3: la casa che paga a ƎE e il bonifico andato a Marta, il contrario con la consegna della cifra intera, l'altro proprietario | **sì:** riapre la regola che vieta le consegne per le case che pagano a chi possiede |
@@ -259,7 +259,7 @@ Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro
 | **7m Controlli** | La fine del pezzo (docs/PIANO.md, punto 4): storie, denaro sotto sforzo, memoria, velocità, dati limite, clienti simulati, sicurezza sul pezzo intero | **sì:** clienti simulati e lettori indipendenti |
 | **7n Resoconto** | Correzioni rimaste, resoconto, che cosa resta fuori. Poi **ci si ferma e si aspetta l'utente** | no |
 
-### Dieci sessioni invece di quattordici *(25/12/2026, scelta dell'agente, da confermare)*
+### Dieci sessioni invece di quattordici *(25/12/2026, scelta dell'agente; approvate dall'utente il 26/12/2026)*
 
 La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **quando** si fa. *Motivo:* dopo la revisione tre lettori indipendenti (ciò che è approvato, le dipendenze nel codice, la vita in agenzia) hanno riletto la divisione: molte righe sono casi rari che la revisione ha aggiunto di suo e che l'utente non ha ancora confermato. Il nucleo si finisce prima, e il resto va nel pezzo che riapre già quelle pagine. *Alternativa:* le quattordici sessioni, come sopra; se l'utente lo dice prima della fine della 7b si torna indietro senza rifare niente. I nomi delle sessioni non cambiano.
 
@@ -268,21 +268,21 @@ La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **q
 | Sessione | Che cosa cambia |
 |---|---|
 | **7b** | Prende dalla 7c la spunta del mese che viene. Se arriva più di quanto manca, la pagina e il database rifiutano, e la frase nuova dice di **non scrivere una cifra diversa da quella della banca**: quella di oggi, «il resto si dà indietro e non si registra», è falsa per un bonifico già arrivato |
-| **7d** | Senza «Bonifici attesi»: Sara cerca per nome. *Dalla 7b:* la casa di chi paga sul conto di ƎE dice ancora «i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia»: con l'IBAN in pagina la frase cambia |
-| **7e** | Non cambia. *Dalla 7a:* dopo «registrato» la pagina rilegge dal database quanto e per quali mesi, e non ripete ciò che ha inviato: se la rete è caduta e il modulo torna con un'altra cifra, vale la prima. La pagina passa dal guardiano e dalla sessione, come il «Ricevuto» del pezzo 6. Due testi da sistemare, in STATUS.md, sezione della 7a: il messaggio quando in agenzia c'è solo una parte, e «Arrivati a chi possiede» letto da un altro proprietario |
-| **7f** | Solo la conferma detta a voce o per email, anche per chi non ha l'account. *Dalla 7a:* se oggi nessuno rappresenta la società, il servizio risponde `senza-rappresentante`: serve la frase per Sara |
-| **7h** | Senza «arrivato a ƎE» e senza le contabili di chi non abita più lì. Lascia il posto a «Non è arrivato» e conserva il segno di riconoscimento del file com'è arrivato, prima di ogni riduzione: serve per riconoscere lo stesso file |
-| **7m** | Prova anche i rifiuti provvisori, dalla pagina e scrivendo nel database |
+| **7d** | *Dal 26/12/2026, per prima cosa:* la contabile di ƎE solo a chi ha ricevuto quei soldi e a ƎE. Poi l'IBAN con la base della verifica, e il foglio che torna da consegnare se il conto cambia (docs/PIANO.md, riga 7). Senza «Bonifici attesi»: Sara cerca per nome. *Dalla 7b:* la casa di chi paga sul conto di ƎE dice ancora «i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia»: con l'IBAN in pagina la frase cambia |
+| **7e** | *Dal 26/12/2026:* «Ricevuto» in «Da fare» dal giorno dopo la scadenza anche senza contabile; con la stessa cifra «Sono altri soldi» guarda anche i giorni in cui sono stati scritti. *Dalla 7a:* dopo «registrato» la pagina rilegge dal database quanto e per quali mesi, e non ripete ciò che ha inviato: se la rete è caduta e il modulo torna con un'altra cifra, vale la prima. La pagina passa dal guardiano e dalla sessione, come il «Ricevuto» del pezzo 6. Due testi da sistemare, in STATUS.md, sezione della 7a: il messaggio quando in agenzia c'è solo una parte, e «Arrivati a chi possiede» letto da un altro proprietario. Il nome di chi rappresenta una società non arriva a un altro cliente, nemmeno nella consegna del pezzo 6 («Prove da scrivere prima del codice», «Permessi»). *Dalla rilettura finale della 7b,* perché qui si riapre la lettura di «Sono altri soldi» (`bonifico.server.ts`): se l'affitto è rifatto nella stessa casa e l'ingresso di una persona nuova è ancora vuoto, la domanda non compare; in `daQuando` vale la decorrenza dell'affitto, `coalesce(x.dal, l.dal)`, prova rossa prima. Oggi nessuna pagina crea quel caso. Mancano due prove: il coinquilino senza giorno d'ingresso nello stesso affitto, e «oggi» in chi rappresenta una società quando si guarda se due affitti hanno qualcuno in comune |
+| **7f** | La conferma detta a voce o per email, anche per chi non ha l'account, e *dal 26/12/2026* anche «Ho visto l'estratto conto», che era rimandato al pezzo 8: vale anche per una società che oggi nessuno rappresenta. Quanto manca si vede nella scheda della casa anche dove si paga a chi possiede. Nel riquadro dell'attivazione una riga avvisa: «Nessun inquilino ancora: senza, non si registrano gli incassi». *Dalla 7a:* se oggi nessuno rappresenta la società, il servizio risponde `senza-rappresentante`: serve la frase per Sara |
+| **7h** | *Dal 26/12/2026* Luca può mostrare la contabile a un altro inquilino della stessa casa, e toglierla; se Marta non ha un account, Luca legge «Lo conferma Marta Ferri tramite ƎE». Senza «arrivato a ƎE» e senza le contabili di chi non abita più lì. Lascia il posto a «Non è arrivato» e conserva il segno di riconoscimento del file com'è arrivato, prima di ogni riduzione: serve per riconoscere lo stesso file |
+| **7m** | Prova anche i rifiuti provvisori, dalla pagina e scrivendo nel database. *Dal 26/12/2026:* la storia 4 e due frasi in «Registra il bonifico», quanto è in più («Sono 10,00 € più di quanto manca») e quanto va in anticipo («225,00 € vanno su aprile, in anticipo»). *Dalla rilettura finale della 7b:* a chi deve ancora entrare e non ha ancora un mese si legge «I mesi di … sono tutti pagati», ma non ha pagato niente: serve un'altra frase; e i dati grandi, che si fermano a dicembre 2026, arrivano fino al mese in corso, se no il controllo di velocità misura sempre meno righe |
 
-**Obbligatorio prima dei clienti veri,** nel pezzo che lo riceve:
+**Obbligatorio prima dei clienti veri,** nel pezzo che lo riceve. *Dal 26/12/2026 l'elenco completo e aggiornato è solo in* [docs/PIANO.md](../../docs/PIANO.md); questa tabella dice da dove si è partiti:
 
 | Pezzo | Che cosa riceve |
 |---|---|
-| **8** | I soldi in più, a ƎE e a chi possiede (7c, e la parte della 7f); il file sbagliato da nascondere; «Ho visto l'estratto conto», dopo il parere legale |
+| **8** | I soldi in più, a ƎE e a chi possiede (7c, e la parte della 7f); il file sbagliato da nascondere (*«Ho visto l'estratto conto» il 26/12/2026 è passato alla 7f*) |
 | **9** | «Non è arrivato», «Contabili da confermare», «Manca una parte», «Bonifici attesi» |
 | **17** | Le contabili di chi non abita più lì |
 | **17-bis** | I soldi sul conto diverso dall'incarico (7g); l'avviso a Sara che incassa con una contabile in attesa. *Dalla 7a,* in `puo_ricevere_il_canone`: un mese pagato in anticipo sul conto di prima resta di chi l'ha avuto se il giorno d'arrivo è prima della versione nuova (oggi, con la versione scritta entro il 1° del mese, non lo può scrivere nessuno); chi vende e ricompra; `attiva_dal` che non si sposta più |
-| **12, o si lascia** | L'avviso sullo stesso file caricato due volte |
+| **12** | L'avviso sullo stesso file caricato due volte |
 
 **Controllato nel codice nella 7a:** i rifiuti provvisori reggono. Più del dovuto non passa nemmeno scrivendo nel database (`parte_dell_incasso_entro_il_dovuto`, e le parti fanno sempre il totale); un bonifico in agenzia è rifiutato finché la 7b non apre la sua strada. Ogni arrivo dice già a chi sono andati i soldi, quindi ciò che si rimanda si aggiunge senza rifare niente. *Il prezzo:* fino al pezzo 8 un bonifico più alto del dovuto non si può scrivere da nessuna parte, e Sara deve segnarselo fuori da Connetto; per questo è obbligatorio prima dei clienti veri.
 
@@ -305,3 +305,5 @@ La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **q
 ## Risposta (Answer)
 
 Decise dall'agente il 25/12/2026, per l'autorizzazione dello stesso giorno: proposte 1–8 e scelte A–O come scritte sopra, **tutte da confermare** dall'utente. Registrate in PRODUCT.md §12, DESIGN.md, ARCHITECTURE.md, docs/PIANO.md e docs/storie-di-prova.md. Nessuna è irreversibile: nessun dato vero, e le regole che toccano decisioni dell'utente (le proposte 1, 3, 4, 6, 7 e 8, e le scelte C e I) si cambiano ciascuna in un punto solo.
+
+**Il 26/12/2026 l'utente ha deciso** (PRODUCT.md §12): approvata la proposta 1; la 2, la 3, la 4 e la 5 nel principio; la 8, senza la condizione che chi ha ricevuto non possa rispondere (se basta che lo dica è una domanda aperta, STATUS.md); la scelta C con i 20 giorni; le dieci sessioni. **Il resto è ancora da confermare,** comprese le tre storie; della 2 il modo di verificare (la persona davanti con il suo documento), della 4 i 5 anni di chi non abita più lì e il file sbagliato nascosto da Sara. Le singole proposte qui sopra restano come furono scritte.
