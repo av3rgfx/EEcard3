@@ -337,9 +337,11 @@ function useCheResta(): Record<string, string> {
   return Object.fromEntries(["come", "altri"].flatMap((nome) => (parametri.get(nome) ? [[nome, parametri.get(nome) ?? ""]] : [])));
 }
 const CheResta = () => Object.entries(useCheResta()).map(([nome, valore]) => <input key={nome} type="hidden" name={nome} value={valore} />);
-function useIndirizzo(altro: Record<string, string> = {}) {
+// Senza un passo dopo è «Annulla»: torna all'inizio, e anche quella risposta si può dare di nuovo.
+function useIndirizzo(passo?: Record<string, string>) {
   const { pathname } = useLocation();
-  return { pathname, search: new URLSearchParams({ ...useCheResta(), ...altro }).toString() };
+  const { altri, ...come } = useCheResta();
+  return { pathname, search: new URLSearchParams({ ...come, ...(passo && altri && { altri }), ...passo }).toString() };
 }
 
 function ApriDiMeno({ r, apri }: { r: RicevutoInPagina; apri: () => void }) {

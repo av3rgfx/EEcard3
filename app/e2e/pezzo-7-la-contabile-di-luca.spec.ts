@@ -354,6 +354,10 @@ test.describe("la contabile di Luca", () => {
         await ricevuto(marta).click();
       } else {
         await marta.getByRole("link", { name: "È arrivato di meno" }).click();
+        // «Annulla» torna all'inizio, con la domanda: chi ha toccato la risposta sbagliata la può cambiare.
+        await marta.getByRole("link", { name: "Annulla" }).click();
+        await domanda.getByRole("link", { name: "Sono arrivati altri soldi" }).click();
+        await marta.getByRole("link", { name: "È arrivato di meno" }).click();
         await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).fill("50");
         await marta.getByRole("button", { name: "Continua" }).click();
       }

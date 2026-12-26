@@ -37,7 +37,7 @@ function cosaSiManda(casa: CasaDelCliente, m: ContabileMandata): SiManda | Exclu
   }
   if (sue.some((c) => c.aspettano.some((mese) => m.mesi.includes(mese)))) return { esito: "gia-mandata", mesi: m.mesi };
   const a = casa.daMandare.find((d) => d.aId === m.aId);
-  if (!casa.affitto || !a || m.mesi.length === 0 || m.mesi.some((mese, n) => a.mesi[n]?.mese !== mese)) return { esito: "cambiato", mesi: m.mesi };
+  if (!casa.affitto || !a || m.mesi.some((mese, n) => a.mesi[n]?.mese !== mese)) return { esito: "cambiato", mesi: m.mesi };
   return { locazioneId: casa.affitto.locazioneId, aId: a.aId, mesi: m.mesi };
 }
 // Se intanto quei mesi sono stati pagati si dice chi l'ha confermato e quando: è la prima cosa che chi ha mandato il file vuole sapere.

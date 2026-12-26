@@ -467,7 +467,9 @@ function mesiAperti(casa: CasaLetta, sue: Fonti, { chi, proprietari }: ChiGuarda
       const letto: MeseLetto = { mese: prossimo.mese, aggiunto: null, manca: prossimo.manca, versioni: [], incassi: [], arrivi: [], possono: casa.possonoPoi };
       cheViene = { letto, vista: aperto(letto, { scadenza: prossimo.scadenza, dovuto: prossimo.manca, manca: prossimo.manca }) };
     }
-    if (!tocca && inCorsoPagato) tocca = cheViene;
+    // O se c'è già la sua contabile: chi riceve la trova subito, anche dove il mese in corso in Connetto non c'è, o lo segue ƎE (sessione 7h).
+    const nellaContabile = cheViene && l.contabili.some((c) => c.aId === chi && mesiCheAspettano(c).includes(cheViene.vista.mese));
+    if (!tocca && (inCorsoPagato || nellaContabile)) tocca = cheViene;
     if (diPrima.length === 0 && !tocca) return [];
     // Una contabile da confermare può essere di più mesi (sessione 7h): si confermano insieme, fino all'ultimo che copre. Tutti i suoi mesi
     // aperti in mezzo ci sono: la contabile è di mesi di fila, e chi riceve li conferma dal più vecchio.

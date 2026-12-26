@@ -64,7 +64,7 @@ export const CONTABILI_DA_DIRE = (dove: SQL, oggi: string) => {
 
 // «Da confermare» (scelta N): non sostituita, senza risposta, e con un mese che chi la riceve può ancora confermare. Non è scritto da nessuna
 // parte: quando i suoi mesi sono pagati, per qualunque strada, smette da sé. Se la persona che la riceveva non può più confermare niente non
-// aspetta nessuno, e chi abita ne può mandare una a chi riceve adesso.
+// aspetta nessuno. Chi abita dovrebbe poterne mandare un'altra a chi riceve adesso: per ora il database la rifiuta (docs/PIANO.md, 17-bis, 14).
 export const mesiCheAspettano = (c: Pick<ContabileLetta, "sostituita" | "risposta" | "aperti">) => (c.sostituita || c.risposta !== null ? [] : c.aperti.filter((m) => m.puo).map((m) => m.mese));
 
 export type ContabileDelCliente = {
