@@ -9,6 +9,8 @@ La **catena del percorso 3 confermata dall'utente**: specifica, design, architet
 
 Confermata dall'utente il 30/11/2026 (opzione A, una mappa sola per tutta la catena). *Scartata:* una mappa per ogni passo, come per il percorso 1, perché disperde le due scadenze su più mappe.
 
+*26/12/2026:* questa destinazione e la decisione del 30/11/2026 restano valide. Con l'inquilino facoltativo (PRODUCT.md §12, 26/12/2026) l'agente propone di rivedere l'ordine, in due parti: «Utenze della casa» e bollette dell'inquilino. La domanda è aperta, in [STATUS.md](../../STATUS.md) e [docs/PIANO.md](../../docs/PIANO.md): va fatta **prima di aprire l'architettura**.
+
 ## Note (Notes)
 
 - **Pianificare, non fare:** nessun codice applicativo per il percorso 3; solo prototipi usa e getta che rispondono a una domanda precisa, con dati inventati (AGENTS.md: il percorso 3 è in studio). Nessun account, servizio reale, messaggio o bolletta vera senza l'autorizzazione esplicita dell'utente.

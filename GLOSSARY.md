@@ -24,6 +24,14 @@ _Da evitare_: iscrizione (è della persona, non della casa), onboarding, registr
 L'accesso personale di chi lavora per l'agenzia allo spazio di lavoro, con i dati di tutte le case. È distinto dall'account da cliente della stessa persona: chiuderne uno non tocca l'altro.
 _Da evitare_: account dell'operatore (non dice se è quello di lavoro o da cliente), profilo admin
 
+**Amministratore dell'agenzia** *(26/12/2026)*:
+Chi lavora per l'agenzia e ne può cambiare le impostazioni e i dati. *Scelta dell'agente, da confermare:* per il resto è un operatore, e non vede più case né più persone degli altri.
+_Da evitare_: amministratore (da solo fa pensare a quello del condominio), admin
+
+**Impostazioni dell'agenzia** *(26/12/2026)*:
+Ciò che ogni agenzia sceglie sul proprio modo di lavorare, con valori consigliati all'inizio e lo storico dei cambi. Le garanzie di Connetto non ne fanno parte (PRODUCT.md §7).
+_Da evitare_: configurazione, preferenze
+
 **Account da cliente**:
 L'accesso personale di un cliente, uno per persona anche con più case o più ruoli, legato alla sua email o al suo cellulare. Ciò che mostra dipende dai rapporti della persona con le case e dura quanto loro.
 _Da evitare_: account da proprietario o da inquilino (il ruolo è del rapporto, non dell'account), utente
@@ -77,7 +85,7 @@ Un professionista abilitato a ricevere le richieste di un mestiere per una casa,
 _Da evitare_: fornitore, artigiano
 
 **Richiesta**:
-Una domanda d'aiuto per una casa, fatta nella piattaforma con mestiere, descrizione ed eventuali foto. Una telefonata, da sola, non è una richiesta.
+Una domanda d'aiuto per una casa, fatta nella piattaforma con mestiere, descrizione ed eventuali foto. Una telefonata, da sola, non è una richiesta. *Da rivedere nel percorso 2 (26/12/2026):* per chi telefona la può aprire anche ƎE o chi possiede.
 _Da evitare_: chiamata, ticket, segnalazione
 
 **Incarico**:
@@ -99,13 +107,13 @@ Una rappresentazione approssimativa della casa ricavata dalla planimetria del fa
 _Da evitare_: rilievo, modello 3D (fanno pensare a misure), casa in 3D (l'idea più ampia, con le ipotesi di modifica)
 
 **Condivisione**:
-Un accesso a una parte del fascicolo concesso dal proprietario a una persona senza rapporto con la casa, con destinatario, durata e revoca.
+Un accesso a una parte del fascicolo concesso dal proprietario a una persona senza rapporto con la casa, con destinatario, durata e revoca. Diversa è la contabile mostrata (26/12/2026): chi l'ha caricata la fa aprire a un altro inquilino della stessa locazione, e può toglierla.
 _Da evitare_: accesso a pagamento, pubblicazione
 
 ### Denaro
 
 **Canone del mese**:
-L'importo che l'inquilino deve per un mese di locazione, con le sue versioni. È pagato quando chi è incaricato di riceverlo lo ha ricevuto: l'agenzia, se il proprietario l'ha indicata, oppure il proprietario. *Proposta del 25/12/2026, da confermare:* anche quando un bonifico arriva all'altro dei due (PRODUCT.md §12).
+L'importo che l'inquilino deve per un mese di locazione, con le sue versioni. È pagato quando chi è incaricato di riceverlo lo ha ricevuto: l'agenzia, se il proprietario l'ha indicata, oppure il proprietario. *Dal 26/12/2026* anche quando un bonifico arriva all'altro dei due (PRODUCT.md §12).
 _Da evitare_: affitto (indica la locazione), rata, mensilità
 
 **Oneri accessori**:
@@ -113,7 +121,7 @@ Le spese della casa che il contratto mette a carico dell'inquilino oltre al cano
 _Da evitare_: oneri (da solo), spese condominiali (non sempre esatto)
 
 **Contabile**:
-Il documento della banca che dice che un bonifico è stato disposto. È una prova, non un incasso verificato: il canone è pagato quando chi lo riceve conferma. Vale lo stesso per la contabile di ƎE, quando consegna con bonifico: i soldi sono arrivati quando chi li riceve preme «Ricevuto» (25/12/2026).
+Il documento della banca che dice che un bonifico è stato disposto. È una prova, non un incasso verificato: il canone è pagato quando chi lo riceve conferma o, *dal 26/12/2026*, quando ƎE ha verificato che i soldi sono arrivati. La contabile dell'inquilino è facoltativa. Vale lo stesso per la contabile di ƎE, quando consegna con bonifico: i soldi sono arrivati quando chi li riceve preme «Ricevuto» (25/12/2026).
 _Da evitare_: ricevuta del bonifico, ricevuta
 
 **Ricevuta**:
@@ -121,11 +129,11 @@ Il documento che chi incassa il canone rilascia a chi paga, preparato dalla piat
 _Da evitare_: quietanza (termine legale), ricevuta per le conferme (per esempio la conferma della disdetta)
 
 **Incasso verificato**:
-La conferma, data da chi ha ricevuto il denaro, che un importo è arrivato. Dire «ho pagato», caricare una prova o disporre un bonifico non lo sono.
+La conferma, data da chi ha ricevuto il denaro o, *dal 26/12/2026*, da ƎE dopo aver verificato l'accredito, che un importo è arrivato. Dire «ho pagato», caricare una prova o disporre un bonifico non lo sono.
 _Da evitare_: pagato (senza dire chi lo conferma), saldato
 
 **Arrivo** *(25/12/2026, nome da confermare; solo nel codice e nei documenti)*:
-L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona o ha visto l'estratto del suo conto. Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €».
+L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona o ha visto l'estratto del suo conto. Porta sempre la base della verifica (26/12/2026). Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €»; se lo scrive ƎE si dice anche questo, e su quale base (sessione 7f).
 _Da evitare_: incasso (da solo, che è quello dell'agenzia), accredito
 
 **Consegna**:

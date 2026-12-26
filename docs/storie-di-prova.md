@@ -215,7 +215,7 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 *Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket, più: Marta che ritira di persona lo stesso giorno del pagamento, che non riceve il secondo messaggio; i contanti da 5.000 € in su; la casa di una società (Via dei Glicini 8), dove ritira chi la rappresenta quel giorno o chi ha la sua delega; gli acconti; un incarico senza compenso trattenuto; una casa già attiva a cui manca la regola del compenso.
 
 ## Pezzo 7: Il bonifico con la contabile
-**Da confermare** (25/12/2026): scritte dall'agente nel ticket [Revisione del bonifico con la contabile](../.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md) e usate così finché l'utente non le guarda (autorizzazione del 25/12/2026, [PIANO.md](PIANO.md), «Regole di ogni pezzo», punto 5). IBAN, banche e contabili sono inventati. Lo stato d'inizio lo crea la prova: cambiare l'incarico di una casa attiva arriva con il pezzo 17-bis. *Dal 25/12/2026, da confermare,* con le dieci sessioni «Manca una parte» in «Oggi» e i «Bonifici attesi» passano al pezzo 9: cambiano il passo 4 della storia 2 e il passo 3 della storia 3.
+**Da confermare** (25/12/2026): scritte dall'agente nel ticket [Revisione del bonifico con la contabile](../.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md) e usate così finché l'utente non le guarda (autorizzazione del 25/12/2026, [PIANO.md](PIANO.md), «Regole di ogni pezzo», punto 5). IBAN, banche e contabili sono inventati. Lo stato d'inizio lo crea la prova: cambiare l'incarico di una casa attiva arriva con il pezzo 17-bis. *Dal 25/12/2026* con le dieci sessioni «Manca una parte» in «Oggi» e i «Bonifici attesi» passano al pezzo 9: cambiano il passo 4 della storia 2 e il passo 3 della storia 3. **Il 26/12/2026 l'utente ha approvato le dieci sessioni** (PRODUCT.md §12); **le storie restano da confermare,** compresa la 4, nuova.
 
 ### Storia 1. Luca paga sul conto di Marta, e la foto sbagliata non parte
 *All'inizio* (lo crea la prova): Via dei Tigli 14, int. 3, Bologna, di Marta Ferri e Paolo Gentile; inquilini Luca Benassi e Anna Galli, 1.180 € più 95 € di oneri, «si paga entro il giorno 5». Nell'incarico, firmato da tutti e due, il canone si paga con bonifico sul conto di Marta, niente pagamenti parziali. Sara ha scritto l'IBAN di Marta con lei davanti. Marzo 2027 è da pagare; febbraio è pagato.
@@ -246,4 +246,15 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 5. Lunedì 8 Elena Riva rilegge il conto e vede gli stessi 790,00 €. Prova a registrarli: legge che Sara l'ha già fatto venerdì. Se fossero altri soldi dovrebbe dirlo lei, con «Sono altri soldi». Lascia stare.
 6. Davide legge «Marzo: manca ancora una parte», 10,00 €. Andrea legge che 750,50 € lo aspettano in agenzia (790,00 € meno 39,50 €), con le regole del pezzo 6. Giulia Neri, che rappresentava la società prima, non vede niente.
 
-*Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket.
+### Storia 4. Un inquilino che non usa mai Connetto
+*Scritta il 26/12/2026 per PRODUCT.md §7.13; si prova nella 7m.*
+*All'inizio* (lo crea la prova): tre case inventate, tutte affittate a Piero Sala: la prima si paga in agenzia, la seconda con bonifico sul conto di ƎE, la terza con bonifico sul conto di Marta Ferri, che la possiede. Di Piero Sara scrive solo nome, cognome e giorno d'ingresso: niente adesione, email o cellulare, e lui in agenzia non viene.
+1. Le tre case si attivano lo stesso, e il mese si apre da solo.
+2. Sara manda a Piero «Dove si paga» e l'informativa con una raccomandata, e segna «Comunicato in un altro modo», con il giorno. Resta scritto che l'ha fatto lei, e non «al banco».
+3. Per la prima casa un parente di Piero porta i contanti: ricevuta, consegna, e il proprietario legge tutto.
+4. Per la seconda Sara registra il bonifico arrivato sul conto di ƎE.
+5. Per la terza passa la scadenza: Marta trova «Ricevuto» in «Da fare», senza nessuna contabile, e conferma. Il mese dopo non preme niente: passa in agenzia e mostra a Sara l'estratto del suo conto, e Sara chiude il mese. Marta legge «confermato da ƎE, visto l'estratto conto», con il giorno dell'accredito.
+6. Il conto di Marta cambia. Nella scheda della casa resta scritto che Piero deve ancora ricevere il foglio nuovo; Sara glielo rimanda e lo segna.
+7. Connetto non ha mandato nessun messaggio a Piero, non è uscito nessun errore, e nessun passaggio ha aspettato lui.
+
+*Prove automatiche normali, non storie:* quelle di «Prove da scrivere prima del codice» nel ticket, più, dal 26/12/2026: Luca mostra la contabile ad Anna e poi la toglie; Paolo non apre la contabile di ƎE nemmeno con l'indirizzo scritto a mano; un IBAN senza la base della verifica rifiutato anche dal database; il conto che cambia fa tornare da consegnare «Dove si paga» in ogni casa che paga lì, e solo in quelle; la stessa cifra scritta due volte con giorni d'arrivo diversi fa la domanda.
