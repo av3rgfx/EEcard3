@@ -35,7 +35,8 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
     spegni = await accendiAllOra("2027-03-09T10:00:00+01:00", 3130);
   });
-  test.beforeEach(() => prova.pool.query("begin; set local session_replication_role = replica; truncate arrivo, parte_dell_incasso cascade; commit"));
+  // Ogni storia riparte senza soldi arrivati e senza i codici d'accesso chiesti da quelle prima.
+  test.beforeEach(() => prova.pool.query("begin; set local session_replication_role = replica; truncate arrivo, parte_dell_incasso cascade; delete from limite_di_accesso; delete from limite_richieste; commit"));
   test.afterAll(async () => {
     await spegni();
     process.env.DATABASE_URL = diSolito;
@@ -131,6 +132,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     const domanda = marta.getByRole("group", { name: "Questi sono altri soldi?" });
     await expect(domanda).toContainText("Hai già confermato 1.180,00 € per marzo, il 9 marzo.");
     await expect(domanda.getByText("Questi sono altri soldi?")).toBeFocused();
+    await expect(marta.getByText("L'ultimo che hai confermato")).toHaveCount(0);
     await guarda(marta, "p7-7e-altri-soldi");
     await domanda.getByRole("button", { name: "No, sono gli stessi" }).click();
     await expect(ricevuto(marta)).toBeFocused();

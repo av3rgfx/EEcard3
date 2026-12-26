@@ -138,6 +138,8 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   const id = `ricevuto-${r.affitto}`;
   const inCentesimi = centesimiDi(scritta);
   const senzaPulsante = parametri.get("ricevuto") === chiave(r);
+  // La domanda «Questi sono altri soldi?» lo dice già.
+  const ultimo = momento === "domanda" ? null : r.ultimo;
   const confermaDi = (importo: string | null) => `Confermi ${unita(euro(importo === null ? r.manca : (centesimiDi(importo) ?? 0)))} per ${r.nome}.`;
   return (
     <section ref={zona} aria-labelledby={id} className={`flex flex-col gap-3 ${r.daFare ? "rounded-interno border border-linea bg-tenue p-4" : "border-t border-linea pt-4"}`}>
@@ -235,9 +237,9 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
           />
         </>
       )}
-      {(r.ultimo ?? r.altri) && (
+      {(ultimo ?? r.altri) && (
         <div className="flex flex-col gap-1 text-secondario text-testo-secondario wrap-anywhere">
-          {r.ultimo && <p>{unita(r.ultimo)}</p>}
+          {ultimo && <p>{unita(ultimo)}</p>}
           {r.altri && <p>{unita(r.altri)}</p>}
         </div>
       )}

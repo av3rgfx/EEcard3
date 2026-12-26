@@ -121,6 +121,7 @@ const MARTA = persona("proprietario").id;
 const LUCA = persona("inquilino").id;
 const DAVIDE = "00000000-0000-4000-8000-000000000535";
 
+const IL_RICEVUTO_A_MANO = [`?ricevuto=${ID_LOCAZIONE_IN_CORSO}/2026-12-01`, `?meno=${ID_LOCAZIONE_IN_CORSO}/2026-12-01&importo=100`];
 // La pagina di una ricevuta e il suo file si aprono alle stesse persone, nello stesso ordine delle righe qui sotto.
 const RICEVUTE_DEI_CLIENTI = (file: string) =>
   (
@@ -205,6 +206,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/casa/${ID_GLICINI_10}`, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, NT, NT]],
     // Chiedere di vederla in un altro modo non apre niente a chi non la vede.
     [`/casa/${ID_TIGLI}?come=proprietario`, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]],
+    // «Ricevuto» e «È arrivato di meno» sul suo conto, senza JavaScript (sessione 7e): la stessa pagina, con la stessa risposta.
+    ...IL_RICEVUTO_A_MANO.map((q): [string, Esito[]] => [`/casa/${ID_TIGLI}${q}`, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]]),
   ],
   // «Cosa vedi» dei clienti non c'è più (sessione 4c, scelta F): porta alla casa, che decide che cosa mostrare.
   "/cosa-vedi/:casa?": [
@@ -1164,6 +1167,9 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const prima = await preferenze();
     const moduliInviati: Record<string, string>[] = [
       { intento: "ricevuto", consegna: ID_BONIFICO },
+      // Il «Ricevuto» sul conto (sessione 7e), anche con il nome di Marta o della società scritto a mano. Chi lo può premere, e
+      // quando, è in marta-ha-ricevuto.test.ts.
+      ...["", MARTA, ID_GLICINI].map((per) => ({ intento: "arrivato", affitto: ID_LOCAZIONE_IN_CORSO, mese: "2026-12-01/127500", modulo: crypto.randomUUID(), incarico: "1", visti: "", per })),
       { intento: "preferenza", casa: ID_TIGLI, preferenza: "bonifico" },
     ];
     for (const modulo of moduliInviati) {
@@ -1602,7 +1608,7 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
     vi.restoreAllMocks();
   });
 
-  const LA_CASA = [`/casa`, `/casa/${ID_TIGLI}`, `/casa/${ID_TIGLI}?come=proprietario`];
+  const LA_CASA = [`/casa`, `/casa/${ID_TIGLI}`, `/casa/${ID_TIGLI}?come=proprietario`, ...IL_RICEVUTO_A_MANO.map((q) => `/casa/${ID_TIGLI}${q}`)];
   // Sara lo legge dove le serve: nella pagina di chi riceve i soldi, e sul foglio da consegnare a chi paga lì.
   const LA_PAGINA_DI_MARTA = ["", "?foglio=preferenza&casa=" + ID_TIGLI, "?foglio=conto", "?foglio=conto&cambiato=1", "?fatto=conto-cambiato", "?foglio=account"].map((q) => `/lavoro/persone/${MARTA}${q}`);
   const LA_PAGINA_DELLA_GLICINI = ["", "?foglio=modifica", "?foglio=rappresentante", "?foglio=fine-rappresentanza", "?foglio=conto", "?fatto=conto-cambiato"].map((q) => `/lavoro/societa/${ID_GLICINI}${q}`);
