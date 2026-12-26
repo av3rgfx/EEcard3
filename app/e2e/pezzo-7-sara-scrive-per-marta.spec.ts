@@ -220,6 +220,9 @@ test.describe("Soldi arrivati a Marta Ferri", () => {
     await senza.goto(LA_SCHEDA);
     await senza.getByRole("link", { name: "Soldi arrivati a Marta Ferri" }).click();
     await expect(senza.getByRole("radio", { checked: true })).toHaveCount(0);
+    // Con due mesi da spuntare la somma qui non si aggiorna: non si scrive una cifra che può non essere quella che si registra.
+    await expect(senza.getByRole("checkbox")).not.toHaveCount(1);
+    await expect(senza.getByText("È arrivato tutto", { exact: true })).toBeVisible();
     await registra(senza).click();
     await expect(perche(senza)).toBeVisible();
     expect(await diOggi()).toEqual([]);

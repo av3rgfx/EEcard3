@@ -261,7 +261,8 @@ function Modulo({
         <legend className="pb-1 text-sezione">Quanto è arrivato</legend>
         {(
           [
-            ["tutto", totale > 0 ? `È arrivato tutto: ${euro(totale)}` : "È arrivato tutto"],
+            // Senza JavaScript, con più mesi da spuntare, la somma scritta qui resterebbe quella di prima.
+            ["tutto", totale > 0 && (conJavaScript || mesi.length === 1) ? `È arrivato tutto: ${euro(totale)}` : "È arrivato tutto"],
             ["meno", "È arrivato di meno"],
           ] as const
         ).map(([valore, testo]) => (
