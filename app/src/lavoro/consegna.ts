@@ -146,11 +146,13 @@ export function mezzoDaUsare(ora: Pick<DaConsegnare, "contantiOggi" | "preferenz
   return { mezzo: soloBonifico ? "bonifico" : (scelto ?? (ora.preferenza === "bonifico" ? "bonifico" : "contanti")), soloBonifico };
 }
 
+// Un bonifico inviato con in pagina un conto in banca che non è più quello di adesso: i soldi possono essere partiti lì (sessione 7d).
+export const altroConto = (ora: Pick<DaConsegnare, "conto">, inviati: Pick<CampiDellaConsegna, "mezzo" | "conto">) => inviati.mezzo === "bonifico" && inviati.conto !== (ora.conto?.id ?? "");
+export const CONTROLLA_LA_CONTABILE = "Controlla sulla contabile su quale IBAN hai mandato i soldi: se non è quello di adesso, chiama subito la banca.";
+
 // Dopo un invio che non si è registrato, che cosa nella pagina riletta non è più com'era quando Sara ha premuto: «il conto e il
 // mezzo». Vuoto se è tutto uguale, e allora basta riprovare (fine del pezzo 6).
 const insieme = new Intl.ListFormat("it-IT", { type: "conjunction" });
-export const altroConto = (ora: Pick<DaConsegnare, "conto">, inviati: Pick<CampiDellaConsegna, "mezzo" | "conto">) => inviati.mezzo === "bonifico" && inviati.conto !== (ora.conto?.id ?? "");
-export const CONTROLLA_LA_CONTABILE = "Controlla sulla contabile su quale IBAN hai mandato i soldi: se non è quello di adesso, chiama subito la banca.";
 export function cambiatoIntanto(ora: DaConsegnare, inviati: CampiDellaConsegna): string {
   const { netto, visto } = ilRiepilogo(ora, inviati);
   return insieme.format([
