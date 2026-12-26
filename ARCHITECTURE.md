@@ -1514,7 +1514,15 @@ Gli altri che leggono quel mese sanno che c'è, di chi è e chi la conferma, fin
 
 **Rimandato: Luca che mostra la contabile a un altro inquilino, e la toglie.** Era l'ultima parte, da fare solo se la sessione non era piena: lo era. Passa al pezzo 12, **obbligatoria prima dei clienti veri** (docs/PIANO.md, riga 12). Il posto c'è: è una condizione in più nella regola unica, e «di chi è» e «chi l'ha caricata» sono già salvati separati.
 
-@@RILETTURA
+**Difese tolte una per volta.** In una copia dell'app sono state tolte, una alla volta, 99 difese nuove: permessi, soldi, file, regole e blocchi della migrazione 0038. Al primo giro 38 non facevano arrossire nessuna prova: quasi tutte sono doppie, nell'app e nel database, o nel guardiano e nella pagina. Le prove che mancavano adesso ci sono, comprese quelle che interrogano da soli il guardiano e il database, anche con due scritture nello stesso istante. Un controllo scritto due volte è stato tolto. **Una resta senza una prova sua, per scelta:** `puo("canone")` davanti alle contabili di una casa, perché chi non lo passa è già fermato dalla regola unica.
+
+**Rilettura indipendente,** in due giri. Nessun difetto critico o alto. Quattro medi, corretti, ognuno con la sua prova vista rossa:
+- **chi riceve la contabile del mese che viene la trova subito,** anche dove il mese in corso in Connetto non c'è o lo segue ƎE: prima arrivava il messaggio, e nella casa non c'era niente fino al primo del mese;
+- **il primo del mese, prima del lavoro della notte,** non si propone il mese dopo al posto di quello in corso: la contabile di aprile sarebbe finita su maggio;
+- **senza JavaScript** la risposta «Sono arrivati altri soldi» resta fino alla conferma: prima si perdeva, e la domanda tornava in tondo;
+- **la pagina di una contabile cambiata** dice che vale quella nuova, e non di chiamare ƎE.
+
+Le prove nel browser hanno trovato anche che la difesa dai tocchi veloci faceva ignorare «Ricevuto» appena aperta la pagina: adesso conta subito, salvo subito dopo «Sono arrivati altri soldi». Ciò che dalle pagine di oggi non si incontra è in docs/PIANO.md (17 e 17-bis); i bassi nella 7m (38–44).
 
 **Velocità.** Nessun limite e nessun tetto di richieste alzato, nessuna lettura in più nella coda. Sei voci nuove in `tetti-velocita.json`. Nei dati grandi tre mesi su quattro hanno una contabile, e una su dieci è stata cambiata. In ms, nella sessione cloud, macchina senza altro in esecuzione; «prima» è il ramo principale a inizio sessione.
 

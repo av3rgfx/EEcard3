@@ -29,13 +29,13 @@ Fatta la **sessione 7h «La contabile di Luca»** del pezzo 7 «Il bonifico con 
 
 *Da conservare:* «Se vuoi» accanto al pulsante, che è secondario; la cifra e il giorno prima di «È quello che ho già confermato»; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader, il PDF aperto in Safari.
 
-@@PROVE
+**Prove viste rosse.** Prima del codice quelle dei permessi e dei soldi; le altre sono nate con il codice. Alla fine **99 difese tolte una per volta** in una copia dell'app: 38 non facevano arrossire nessuna prova; scritte quelle che mancavano, adesso ne arrossisce almeno una per 98. L'ultima è doppia per scelta (ARCHITECTURE.md). Rosse prima della correzione anche quelle dei quattro difetti medi trovati dal lettore.
 
 @@CONTROLLI
 
 @@VELOCITA
 
-**Revisioni.** OCR in delega: 42 file rivedibili, tutti letti; nessun difetto critico, alto o medio, due bassi: un commento fuori posto, corretto, e il massimo di 20 al giorno che si può superare di poco con invii nello stesso istante per case diverse, tenuto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. @@LETTORE
+**Revisioni.** OCR in delega: 42 file rivedibili, tutti letti; nessun difetto critico, alto o medio, due bassi: un commento fuori posto, corretto, e il massimo di 20 al giorno che si può superare di poco con invii nello stesso istante per case diverse, tenuto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Il lettore indipendente,** in due giri: nessun difetto critico o alto, **quattro medi, corretti:** (1) Marta riceveva il messaggio per la contabile di aprile e nella sua casa non la trovava, se marzo in Connetto non c'era; (2) il primo del mese, prima del lavoro della notte, a Luca si proponeva il mese sbagliato; (3) senza JavaScript la domanda sui soldi già confermati tornava in tondo; (4) la pagina di una contabile cambiata diceva di chiamare ƎE. Il resto è nel piano: 7m (voci 38–44), 17 e 17-bis.
 
 @@ORCHESTRATRICE
 
