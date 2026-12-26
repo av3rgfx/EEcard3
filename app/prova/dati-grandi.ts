@@ -807,17 +807,19 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // Sessione 7a: dove si paga sul conto di chi possiede, i soldi sono arrivati lì, senza ricevuta né consegna. Restano da pagare
     // gli stessi mesi recenti, e quelli in cui la persona o la società indicata non aveva ancora la casa o non l'aveva più, o
     // nessuno rappresentava la società. Uno su dieci è arrivato in due volte, uno su dieci solo a metà; due su tre li ha
-    // confermati chi li ha avuti, gli altri li ha scritti ƎE che l'ha sentito.
+    // confermati chi li ha avuti, gli altri li ha scritti ƎE: tre su quattro perché l'ha sentito, uno perché ha visto l'estratto conto, e
+    // allora per la società non l'ha detto nessuno (sessione 7f).
     await tx.execute(sql`
       with arrivati as (
         select gen_random_uuid() as id, k.id as canone_del_mese_id, k.locazione_id, l.agenzia_id, i.indicata_persona_id as persona_id, i.indicata_societa_id as societa_id,
-          r.id as rappresentante_id, q.importo, q.mancava, least(g.giorno + q.dopo, ${OGGI}::date) + interval '10 hours' + q.dopo * interval '1 minute' as il,
-          case when g.caso % 3 > 0 then 'piattaforma' else (array['banco', 'telefono', 'email'])[g.caso / 3 % 3 + 1] end as fonte,
+          case when v.base = 'estratto-conto' then null else r.id end as rappresentante_id, v.base, case when v.base = 'estratto-conto' then g.giorno end as accreditato_il, q.importo, q.mancava, least(g.giorno + q.dopo, ${OGGI}::date) + interval '10 hours' + q.dopo * interval '1 minute' as il,
+          case when g.caso % 3 > 0 then 'piattaforma' else (array['banco', 'telefono', 'email', 'estratto-conto'])[g.caso / 3 % 4 + 1] end as fonte,
           case when g.caso % 3 = 0 then (select d.id from account_di_lavoro d where d.agenzia_id = l.agenzia_id order by d.id limit 1) end as da_lavoro_id
         from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id
           join incarico i on i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario'
           cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
           cross join lateral (select abs(hashtext(k.id::text)) as caso, least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${OGGI}::date) as giorno) g
+          cross join lateral (select case when g.caso % 3 > 0 then null when g.caso / 3 % 4 = 3 then 'estratto-conto' else 'detto' end as base) v
           cross join lateral (values (case when g.caso % 10 < 2 then t.dovuto / 2 else t.dovuto end, t.dovuto, 0), (t.dovuto - t.dovuto / 2, t.dovuto - t.dovuto / 2, 3)) q(importo, mancava, dopo)
           left join rappresentante r on r.societa_id = i.indicata_societa_id and r.dal <= g.giorno and (r.al is null or r.al >= least(g.giorno + 3, ${OGGI}::date))
         where g.giorno >= c.attiva_dal and (q.dopo = 0 or g.caso % 10 = 0) and (i.indicata_societa_id is null or r.id is not null)
@@ -826,8 +828,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
           and exists (select from proprieta p where p.casa_id = c.id and (p.persona_id = i.indicata_persona_id or p.societa_id = i.indicata_societa_id)
             and p.dal < k.mese + interval '1 month' and p.dal <= g.giorno and (p.al is null or p.al >= least(g.giorno + 3, ${OGGI}::date)))
       ), arrivi as (
-        insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, registrato_il)
-        select id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, il from arrivati
+        insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, base, accreditato_il, registrato_il)
+        select id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, base, accreditato_il, il from arrivati
       ), parti as (
         insert into parte_dell_incasso (arrivo_id, canone_del_mese_id, importo, mancava) select id, canone_del_mese_id, importo, mancava from arrivati
       )

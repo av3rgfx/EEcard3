@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
-import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, PulsanteConPerche, secondarioNelFoglio } from "../componenti.tsx";
+import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, PulsanteConPerche, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
 import { euro, importoScritto, leggiImporto, unita } from "../lavoro/importi.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { QUANTO, troppo, type RicevutoInPagina } from "./arrivo.ts";
@@ -64,7 +64,8 @@ const NON_ARRIVATO = "Non è registrato: la rete si è interrotta prima che arri
 // Com'è andata: la conferma con ciò che il database ha scritto, o perché no. Il fuoco ci va da sé, se nessuno intanto è andato altrove.
 export function ComeEAndata({ arrivo, telefono }: { arrivo: Arrivo; telefono: string | null }) {
   const { registrato, perche } = arrivo;
-  if (registrato) return <Conferma testo={unita(registrato.testo)} seLibero />;
+  // Lo vede nella scheda della casa (sessione 7f).
+  if (registrato) return <Conferma testo={`${unita(registrato.testo)} Lo vede anche ƎE.`} seLibero />;
   return perche && <Perche key={perche} testo={perche} telefono={telefono} />;
 }
 function Perche({ testo, telefono }: { testo: string; telefono: string | null }) {
@@ -285,23 +286,16 @@ function ApriDiMeno({ r, apri }: { r: RicevutoInPagina; apri: () => void }) {
   );
 }
 
-// La domanda compare dove c'era «Ricevuto»: il secondo di due tocchi veloci cadrebbe qui, e risponderebbe prima che si legga. Per un momento
-// il pulsante non ascolta, e ogni tocco che non ascolta fa ripartire l'attesa: tre tocchi in fila non rispondono più di due (sessione 7f).
-// Non si spegne: spento vorrebbe un perché (DESIGN.md, «Pulsanti spenti «con il perché»»), e non si raggiungerebbe con Tab. Conta quando la
-// persona ha toccato, non quando il telefono se ne accorge. «No, sono gli stessi» risponde sempre: non registra niente.
-const IL_TEMPO_DI_VEDERLA = 700;
+// La domanda compare dove c'era «Ricevuto»: per un momento «Sì, sono altri» non ascolta. «No, sono gli stessi» risponde sempre: non
+// registra niente.
 function SiSonoAltri({ rispondi }: { rispondi: () => void }) {
-  const daQuando = useRef(0);
-  useEffect(() => {
-    daQuando.current = performance.now();
-  }, []);
+  const troppoPresto = useIlTempoDiVederla();
   return (
     <button
       type="button"
       className={secondarioNelFoglio}
       onClick={(evento) => {
-        if (evento.timeStamp - daQuando.current < IL_TEMPO_DI_VEDERLA) daQuando.current = evento.timeStamp;
-        else rispondi();
+        if (!troppoPresto(evento)) rispondi();
       }}
     >
       Sì, sono altri

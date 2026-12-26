@@ -39,6 +39,8 @@
   "/lavoro/ricevute/:ricevuta/:file?file=anteprima.png": { "richieste": 5, "riferimentoMs": 60, "lavoro": true },
   "/lavoro/ricevute/:ricevuta/:file?file=contabile.pdf": { "richieste": 6, "riferimentoMs": 8, "lavoro": true, "conBonifico": true },
   "/lavoro/case/:casa": { "richieste": 6, "riferimentoMs": 13, "lavoro": true },
+  "/lavoro/case/:casa?paga=a-chi-possiede": { "richieste": 6, "riferimentoMs": 13, "lavoro": true, "conArrivi": true },
+  "/lavoro/case/:casa/arrivo?locazione=:locazione&a=:aChi&modulo=:modulo": { "richieste": 5, "riferimentoMs": 13, "lavoro": true, "conArrivi": true },
   "/lavoro/case/:casa/incarico": { "richieste": 5, "riferimentoMs": 9, "lavoro": true },
   "/lavoro/case/:casa/consegna?modulo=:modulo": { "richieste": 5, "riferimentoMs": 11, "lavoro": true },
   "/lavoro/case/:casa/consegna/anteprima": { "richieste": 7, "riferimentoMs": 60, "lavoro": true, "delModulo": true },

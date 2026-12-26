@@ -9,6 +9,7 @@ import {
   ID_GLICINI,
   ID_GLICINI_10,
   ID_GLICINI_8,
+  ID_LOCAZIONE_GLICINI,
   ID_LOCAZIONE_GLICINI_FINITA,
   ID_STUDIO_VERDI,
   PERSONE_DELLE_SOCIETA,
@@ -120,6 +121,11 @@ const MARTA = persona("proprietario").id;
 // Luca, inquilino di Via dei Tigli 14 («Dove si paga» già consegnato) e della casa da attivare (incarico non firmato).
 const LUCA = persona("inquilino").id;
 const DAVIDE = "00000000-0000-4000-8000-000000000535";
+// In Via San Vitale 31 il canone va sul conto di Giorgio, che la possiede, e in Connetto non c'è chi ci abita (sessione 7f).
+const ID_LOCAZIONE_SAN_VITALE = "00000000-0000-4000-8000-0000000002d8";
+const A_GIORGIO = { casa: ID_SAN_VITALE, locazione: ID_LOCAZIONE_SAN_VITALE, a: persona("proprietario di un'altra casa").id };
+const L_ARRIVO = ({ casa = ID_TIGLI, locazione = ID_LOCAZIONE_IN_CORSO, a = MARTA, modulo = ID_MODULO }: { casa?: string; locazione?: string; a?: string; modulo?: string }) =>
+  `/lavoro/case/${casa}/arrivo?locazione=${locazione}&a=${a}${modulo && `&modulo=${modulo}`}`;
 
 const IL_RICEVUTO_A_MANO = [`?ricevuto=${ID_LOCAZIONE_IN_CORSO}/2026-12-01`, `?meno=${ID_LOCAZIONE_IN_CORSO}/2026-12-01&importo=100`];
 // La pagina di una ricevuta e il suo file si aprono alle stesse persone, nello stesso ordine delle righe qui sotto.
@@ -252,6 +258,21 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/case/${ID_TIGLI}/consegna?modulo=1%20or%201=1`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/case/${ID_CHE_NON_ESISTE}/consegna?modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
     [`/lavoro/case/1%20or%201=1/consegna?modulo=${ID_MODULO}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  // «Soldi arrivati a Marta Ferri» (sessione 7f): li scrive solo l'operatore della sua agenzia. Nemmeno Marta apre questa pagina: conferma
+  // dalla sua. Di chi non ha mai ricevuto il canone di quella casa, o di un altro affitto, non c'è.
+  "/lavoro/case/:casa/arrivo": [
+    [L_ARRIVO(A_GIORGIO), [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [L_ARRIVO({ ...A_GIORGIO, modulo: "" }), [EL, EL, EL, EL, EL, EL, EL, A, A, EL, EL, EL, EL]],
+    [L_ARRIVO({ ...A_GIORGIO, a: MARTA }), [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    // In queste due si paga in agenzia; più sotto, dove si paga a chi le possiede, si aprono e non ci si legge nessun IBAN.
+    [L_ARRIVO({}), [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [L_ARRIVO({ casa: ID_GLICINI_8, locazione: ID_LOCAZIONE_GLICINI, a: ID_GLICINI }), [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [L_ARRIVO({ casa: ID_GLICINI_8 }), [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    [L_ARRIVO({ locazione: ID_LOCAZIONE_GLICINI }), [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    ...[{ casa: ID_CHE_NON_ESISTE }, { locazione: ID_CHE_NON_ESISTE }, { a: ID_CHE_NON_ESISTE }, { casa: "1%20or%201=1" }, { locazione: "1%20or%201=1" }, { a: "1%20or%201=1" }, { modulo: "1%20or%201=1" }, { a: "" }].map(
+      (di): [string, Esito[]] => [L_ARRIVO({ ...A_GIORGIO, ...di }), [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+    ),
   ],
   // Il foglio della consegna prima di registrare (sessione 6c) si chiede con un invio, che è più sotto: aperto come una pagina
   // non c'è per nessuno.
@@ -538,6 +559,11 @@ beforeAll(async () => {
       (_, n: string) => ["", ID_SOCIETA, ID_AGENZIA, ID_SOCIETA_LONTANA, ID_ALTRA_AGENZIA, ID_DA_ATTIVARE].map((id) => `'${id}'`)[Number(n)] ?? "",
     ),
   );
+  await prova.pool.query(`insert into incarico (id, casa_id, agenzia_id, versione, parziali, numero_visibile, dove_paga, indicata_persona_id, salvato_il, salvato_da_lavoro_id)
+       values ('${ID_LOCAZIONE_SAN_VITALE}', '${ID_SAN_VITALE}', '${ID_AGENZIA}', 1, false, false, 'bonifico-proprietario', '${A_GIORGIO.a}', '2020-06-15T09:00:00Z', '${persona("operatore").id}');
+     insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+       values ('${ID_LOCAZIONE_SAN_VITALE}', '${ID_AGENZIA}', '${A_GIORGIO.a}', '${A_GIORGIO.a}', '2020-06-15', 'banco', '${persona("operatore").id}');
+     insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ('${ID_LOCAZIONE_SAN_VITALE}', '${ID_SAN_VITALE}', '${ID_AGENZIA}', '2026-11-01', 70000, 0, 5)`);
   // Le ricevute nascono a mano, senza le regole del database: qui conta chi le apre. Il PDF è vero, e piccolo. I mesi sono
   // quelli già aperti dal lavoro notturno; quelli delle locazioni finite, senza canone in Connetto, nascono qui.
   const luca = persona("inquilino").id;
@@ -646,6 +672,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
       "/lavoro/case/:casa",
       "/lavoro/case/:casa/incarico",
       "/lavoro/case/:casa/consegna",
+      "/lavoro/case/:casa/arrivo",
       "/lavoro/persone/:persona",
       "/lavoro/persone/:persona/adesione",
       "/lavoro/persone/:persona/dove-si-paga",
@@ -1362,6 +1389,41 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
         delete from ricevuta where anno >= 2026; delete from serie_delle_ricevute; delete from parte_dell_incasso where incasso_id in (select id from incasso where giorno >= '2026-12-01');
         delete from incasso where giorno >= '2026-12-01'; delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01');
         delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01'; commit`);
+    }
+  });
+
+  // Sessione 7f: i soldi arrivati a Marta li scrive solo l'operatore della sua agenzia; nemmeno Marta, da qui. Per ultima Sara, due volte.
+  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, scrive i soldi arrivati a Marta da questa pagina; Sara sì, una volta sola", async () => {
+    const action = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa/arrivo")?.file ?? "")?.action;
+    if (!action) throw new Error("manca l'invio della pagina dei soldi arrivati");
+    const aMano = (testo: string) => prova.pool.query(`begin; set local session_replication_role = replica; ${testo}; commit`);
+    const arrivi = async () => (await prova.pool.query<{ r: string }>("select (select count(*) from arrivo) || '/' || (select count(*) from parte_dell_incasso where arrivo_id is not null) || '/' || (select count(*) from fatto where tipo = 'arrivo-registrato') as r")).rows[0]?.r;
+    const incarico = (await prova.pool.query<{ prima: string; versione: string }>("select to_json(i)::text as prima, versione::text from incarico i where casa_id = $1 order by versione desc limit 1", [ID_TIGLI])).rows[0];
+    const quanto = (await prova.pool.query<{ dovuto: number }>("select canone + oneri as dovuto from locazione where id = $1", [ID_LOCAZIONE_IN_CORSO])).rows[0]?.dovuto ?? 0;
+    const campi = { mesi: `2026-12-01/${String(quanto)}`, quanto: "tutto", incarico: incarico?.versione ?? "", base: "estratto-conto", accreditato: "2026-12-14", "altri-soldi": ID_BONIFICO };
+    // Il bonifico di ƎE a Marta qui è scritto oggi: potrebbero essere quei soldi, e senza dire che sono altri non si registra.
+    const senzaDirlo = { ...campi, "altri-soldi": "" };
+    const manda = (r: Request) => esitoDi(() => action({ request: r, params: { casa: ID_TIGLI }, context: {} }));
+    await aMano(`update incarico set dove_paga = 'bonifico-proprietario', compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null, termine_giorni = null, numero_visibile = false where casa_id = '${ID_TIGLI}'`);
+    try {
+      const prima = await arrivi();
+      for (const chi of CHI.filter((c) => c !== "operatore")) expect((await manda(richiesta(L_ARRIVO({}), chi, campi))).esito, chi).toBe(chi === "operatrice di un'altra agenzia" ? NT : EL);
+      const daFuori = new Request(richiesta(L_ARRIVO({}), "operatore", campi), { headers: { cookie: cookie.get("operatore") ?? "", origin: "https://altrove.esempio" } });
+      await expect(manda(daFuori)).rejects.toThrow("risposta 403");
+      expect(await arrivi()).toBe(prima);
+      expect((await manda(richiesta(L_ARRIVO({}), "operatore", senzaDirlo))).dati).toMatchObject({ data: { esito: "altri-soldi" } });
+      expect(await arrivi()).toBe(prima);
+      for (const volta of ["la prima", "la seconda"]) {
+        const { esito, dati } = await manda(richiesta(L_ARRIVO({}), "operatore", campi));
+        expect([esito, dati instanceof Response ? dati.headers.get("location") : dati], volta).toEqual([P, L_ARRIVO({})]);
+        expect(await arrivi()).toBe("1/1/1");
+      }
+    } finally {
+      await aMano(`delete from fatto where tipo = 'arrivo-registrato'; delete from parte_dell_incasso where arrivo_id is not null; delete from arrivo;
+        delete from riga_del_canone where canone_del_mese_id in (select id from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01');
+        delete from canone_del_mese where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and mese >= '2026-12-01';
+        update incarico i set dove_paga = v.dove_paga, compenso_trattenuto = v.compenso_trattenuto, compenso_come = v.compenso_come, compenso_valore = v.compenso_valore, compenso_iva = v.compenso_iva, termine_giorni = v.termine_giorni, numero_visibile = v.numero_visibile
+          from json_populate_record(null::incarico, '${(incarico?.prima ?? "").replaceAll("'", "''")}') v where i.id = v.id`);
     }
   });
 

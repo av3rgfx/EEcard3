@@ -10,6 +10,7 @@ import { applicaMigrazioni, CARTELLA_MIGRAZIONI } from "../src/db.server";
 import { arrivoInParole, BASI_AMMESSE, campiDiChiLavora, forseGiaConfermati, leggiLaVerifica, soldiPerEE, verificatoInParole, type Base, type CampiDiChiLavora, type SoldiGiaScritti } from "../src/lavoro/arrivo";
 import { arrivoDaScrivere, registraLArrivo, type ChiLoDice, type EsitoArrivo } from "../src/lavoro/arrivo.server";
 import { registraIlBonifico } from "../src/lavoro/bonifico.server";
+import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { giaPagato } from "../src/lavoro/incasso";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
@@ -396,6 +397,64 @@ describe("gli stessi soldi, scritti due volte", () => {
     // 26 giorni dopo averlo scritto, con lo stesso giorno della banca.
     expect(await aprile("2027-03-02", "2027-04-14T09:00:00Z")).toMatchObject({ esito: "altri-soldi", scritti: [{ come: "a-chi-possiede", arrivato: "2027-03-02" }] });
     expect(await aprile("2027-04-02", "2027-04-14T09:00:00Z")).toEqual(REGISTRATO);
+  });
+});
+
+describe("quanto manca, nella scheda della casa", () => {
+  const scheda = async (casa = 1, oggi = OGGI, chi = sara) => (await schedaDellaCasa(prova.db, chi, casaN(casa), oggi))?.perLArrivo.map(({ locazioneId, aChiId, ...a }) => ({ ...a, casa: locazioneId === locazioneN(casa), aChiId }));
+  const aMano = (testo: string) => prova.pool.query(`begin; set local session_replication_role = replica; ${testo}; commit`);
+  const DI_MARZO = { mese: MARZO, scadenza: "2027-03-05", manca: DOVUTO, pagato: 0 };
+
+  test("il mese, quanto manca e a chi; dopo un acconto il resto, e l'ultimo scritto con chi e come", async () => {
+    expect(await scheda()).toEqual([{ casa: true, aChiId: MARTA, aChi: "Marta Ferri", adesso: true, dal: MARZO, al: null, inquilini: ["Chiara Monti"], mese: DI_MARZO, altri: 0, ultimo: null }]);
+    expect(await scrive({ importo: "1.180,00", da: detto("telefono") })).toMatchObject(REGISTRATO);
+    expect(await scheda()).toMatchObject([{ mese: { manca: 9_500, pagato: 118_000 }, ultimo: { importo: 118_000, base: "detto", fonte: "telefono", da: "Sara Bianchi", mesi: [MARZO] } }]);
+    // Il resto lo conferma Marta: niente da scrivere, e resta l'ultimo, che è il suo.
+    const visti = (await scritti()).map((x) => x.id);
+    expect(await scrive({ da: daMarta, mesi: [[MARZO, 9_500]], visti, adesso: il("2027-03-09T10:05:00Z") })).toMatchObject(REGISTRATO);
+    expect(await scheda()).toMatchObject([{ mese: null, altri: 0, ultimo: { importo: 9_500, base: null, daEE: false, da: null } }]);
+  });
+
+  test("solo di chi è indicato in questa casa: Paolo, che la possiede con lei e riceve il canone di un'altra, qui no", async () => {
+    await creaCasa(2, { dal: MARZO, proprietario: PAOLO });
+    await notte(MARZO);
+    await aMano(`insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${casaN(1)}', '${PAOLO}', '${ID_AGENZIA}', '2020-01-01');
+      insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+        select id, agenzia_id, '${PAOLO}', '${PAOLO}', '2020-01-02', 'banco', '${ID_SARA}' from incarico where casa_id = '${casaN(1)}'`);
+    expect((await scheda())?.map((a) => a.aChi)).toEqual(["Marta Ferri"]);
+    expect((await scheda(2))?.map((a) => a.aChi)).toEqual(["Paolo Gentile"]);
+  });
+
+  test("anche senza nessun inquilino in Connetto, e per una società che oggi nessuno rappresenta", async () => {
+    await aMano(`delete from inquilino where locazione_id = '${locazioneN(1)}'`);
+    expect(await scheda()).toMatchObject([{ inquilini: [], mese: DI_MARZO }]);
+    expect(await scrive()).toMatchObject(REGISTRATO);
+    await creaCasa(3, { dal: MARZO, dellaSocieta: true });
+    await notte(MARZO);
+    await aMano("update rappresentante set al = '2027-03-01'");
+    expect(await scheda(3)).toMatchObject([{ aChiId: GLICINI, aChi: "Glicini Immobiliare S.r.l.", mese: DI_MARZO }]);
+  });
+
+  test("con più mesi aperti il più vecchio, e quanti altri; adesso che si paga a ƎE, solo i mesi di prima", async () => {
+    await notte(APRILE);
+    expect(await scheda(1, "2027-04-02")).toMatchObject([{ mese: DI_MARZO, altri: 1 }]);
+    await cambiaDovePaga(prova.pool, 1, "bonifico-ee", "2027-04-01");
+    expect(await scheda(1, "2027-04-02")).toMatchObject([{ aChi: "Marta Ferri", adesso: false, mese: DI_MARZO, altri: 0 }]);
+    expect(await scrive({ da: estratto(), adesso: il("2027-04-02T08:00:00Z") })).toMatchObject(REGISTRATO);
+    expect(await scheda(1, "2027-04-02")).toEqual([]);
+  });
+
+  test("dove si paga in agenzia o a ƎE, in una casa da attivare, venduta, o di un'altra agenzia: niente", async () => {
+    await creaCasa(4, { dal: MARZO, dovePaga: "agenzia" });
+    await creaCasa(5, { dal: MARZO, dovePaga: "bonifico-ee" });
+    await notte(MARZO);
+    expect(await scheda(4)).toEqual([]);
+    expect(await scheda(5)).toEqual([]);
+    expect(await scheda(1, OGGI, paola)).toBeUndefined();
+    await aMano(`update casa set attiva_dal = null where id = '${casaN(1)}'`);
+    expect(await scheda()).toEqual([]);
+    await aMano(`update casa set attiva_dal = '2027-01-25' where id = '${casaN(1)}'; update proprieta set al = '2027-03-01' where casa_id = '${casaN(1)}'`);
+    expect(await scheda()).toEqual([]);
   });
 });
 

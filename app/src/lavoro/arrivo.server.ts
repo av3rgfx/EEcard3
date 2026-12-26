@@ -249,6 +249,45 @@ export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: D
   };
 }
 
+// Nella scheda della casa, dove il canone va sul conto di chi possiede (sessione 7f): quanto manca di ogni affitto e l'ultimo arrivo scritto,
+// da chiunque. Una riga per affitto e per chi l'incarico indica, o indicava quando il mese non era ancora pagato. Non serve che ci sia un
+// inquilino in Connetto. «adesso»: è chi l'incarico indica oggi.
+export type AffittoDaRicevere = {
+  locazioneId: string;
+  aChiId: string;
+  aChi: string;
+  adesso: boolean;
+  dal: string;
+  al: string | null;
+  inquilini: string[];
+  mese: { mese: string; scadenza: string; manca: number; pagato: number } | null;
+  altri: number;
+  ultimo: SoldiGiaScritti | null;
+};
+export const affittiDaRicevereInJson = (casa: SQL, oggi: string) => sql`(
+  select coalesce(json_agg(json_build_object('locazioneId', l.id, 'aChiId', r.id, 'aChi', ${NOME_DI("r.persona", "r.societa")}, 'adesso', r.adesso, 'dal', l.dal, 'al', l.al,
+      'inquilini', (select coalesce(json_agg(${NOME_DI("q.persona_id", "q.societa_id")} order by q.dal, q.creato_il, q.id), '[]') from inquilino q
+        where q.locazione_id = l.id and (q.al is null or q.al >= least(${oggi}::date, coalesce(l.al, ${oggi}::date)))),
+      'mese', m.mese, 'altri', coalesce(m.quanti - 1, 0), 'ultimo', u.ultimo) order by r.adesso desc, l.dal desc, l.id, r.id), '[]')
+  from (select coalesce(i.indicata_persona_id, i.indicata_societa_id) as id, i.indicata_persona_id as persona, i.indicata_societa_id as societa,
+        bool_or(i.versione = (select max(x.versione) from incarico x where x.casa_id = i.casa_id)) as adesso
+      from incarico i where i.casa_id = ${casa} and i.dove_paga = 'bonifico-proprietario'
+        and exists (select from casa attiva where attiva.id = i.casa_id and attiva.attiva_dal <= ${oggi}::date) group by i.indicata_persona_id, i.indicata_societa_id) r
+    join locazione l on l.casa_id = ${casa} and l.dal is not null
+    left join lateral (
+      select json_build_object('mese', k.mese, 'scadenza', t.scadenza, 'manca', t.dovuto - t.pagato, 'pagato', t.pagato) as mese, count(*) over ()::int as quanti
+      from canone_del_mese k cross join lateral conto_del_mese(k.id) t
+      where k.locazione_id = l.id and t.pagato < t.dovuto and puo_ricevere_il_canone(${casa}, k.mese, r.persona, r.societa, ${oggi}::date)
+      order by k.mese limit 1) m on true
+    left join lateral (
+      select json_build_object('id', a.id, 'come', 'confermati', 'giorno', (a.registrato_il at time zone 'Europe/Rome')::date, 'scritto', (a.registrato_il at time zone 'Europe/Rome')::date, 'importo', a.importo,
+          'mesi', (select json_agg(k.mese order by k.mese) from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.arrivo_id = a.id),
+          'locazioneId', a.locazione_id, 'aLui', true, 'daEE', a.da_lavoro_id is not null, 'base', a.base, 'fonte', a.fonte, 'accreditato', a.accreditato_il,
+          'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = a.da_lavoro_id)) as ultimo
+      from arrivo a where a.locazione_id = l.id and coalesce(a.persona_id, a.societa_id) = r.id order by a.registrato_il desc, a.id limit 1) u on true
+  where exists (select from proprieta p where p.casa_id = ${casa} and (p.persona_id = r.persona or p.societa_id = r.societa) and ${DI_OGGI("p", oggi)})
+    and (m.mese is not null or (r.adesso and (l.al is null or l.al >= ${oggi}::date) and incarico_firmato_da_tutti(${casa}, ${oggi}::date))))`;
+
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
 // abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo.
 async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {

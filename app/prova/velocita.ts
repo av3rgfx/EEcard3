@@ -21,7 +21,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «conBonifico»: la contabile di un bonifico (sessione 6e), con un file di 1 MB. Una richiesta in più
 // degli altri file: prima quanto pesa, poi il file un pezzo per volta, per non tenerlo intero in memoria.
 // «conArrivi»: chi riceve il canone sul suo conto (sessione 7e), con anni di soldi arrivati e dei mesi da confermare: il cliente
-// delle altre pagine non ne ha nessuno, e il controllo sarebbe verde senza guardare niente.
+// delle altre pagine non ne ha nessuno, e il controllo sarebbe verde senza guardare niente. Con «lavoro» la casa che ne ha di più
+// (sessione 7f): quella delle altre pagine è di un cliente qualunque, e può pagare in agenzia.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;

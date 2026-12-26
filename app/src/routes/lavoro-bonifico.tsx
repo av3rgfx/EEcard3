@@ -20,11 +20,12 @@ import {
 } from "../lavoro/bonifico.ts";
 import { bonificoDaRegistrare, registraIlBonifico, type PaginaDelBonifico } from "../lavoro/bonifico.server.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
-import { euro, leggiImporto } from "../lavoro/importi.ts";
+import { leggiImporto } from "../lavoro/importi.ts";
 import { IncassoRegistrato, titoloRegistrato } from "../lavoro/incasso-registrato.tsx";
 import { giaPagato, giaScritto, inAnticipo, numeroDellaRicevuta, paginaDellaRicevuta } from "../lavoro/incasso.ts";
 import { MeseDaPrima, MesiDaSpuntare, Niente, valoreDi } from "../lavoro/modulo-dell-incasso.tsx";
 import { daRiscrivere } from "../lavoro/ricevuta.ts";
+import { GiaScritti, SonoAltriSoldi } from "../lavoro/soldi-gia-scritti.tsx";
 import { Telaio } from "../lavoro/telaio.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
@@ -184,7 +185,7 @@ function DaRegistrare({ pagina, torna, oggi }: { pagina: PaginaDelBonifico; torn
               <>
                 <Niente torna={torna} titolo="Niente da pagare" testo={`I mesi di ${pagina.chi} per questo affitto sono tutti pagati. Se sul conto c'è un altro bonifico, non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`} />
                 {pagina.appenaEntrata && <MeseDaPrima />}
-                <GiaScritti scritti={pagina.scritti} oggi={oggi} />
+                <GiaScritti righe={righeDi(pagina.scritti, oggi)} perChi={PER_CHI} />
               </>
             ) : (
               <Modulo key={mesi.map(valoreDi).join()} pagina={pagina} torna={torna} oggi={oggi} campi={inviati} respinto={risposta?.esito ?? null} invio={invio} />
@@ -196,42 +197,8 @@ function DaRegistrare({ pagina, torna, oggi }: { pagina: PaginaDelBonifico; torn
   );
 }
 
-// Gli ultimi soldi già scritti: sempre in vista, perché lo stesso bonifico può averlo già registrato un'altra persona.
-const QUANTI_IN_VISTA = 3;
-function RigheDeiSoldi({ scritti, oggi }: { scritti: readonly SoldiScritti[]; oggi: string }) {
-  return (
-    <ul className="flex flex-col">
-      {scritti.map((s) => {
-        const { cosa, dettaglio } = soldiInParole(s, oggi);
-        return (
-          <li key={s.id} className="flex flex-col border-t border-linea-leggera py-3 first:border-t-0">
-            <span className="text-base wrap-anywhere">
-              <span className="font-forte whitespace-nowrap tabular-nums">{euro(s.importo)}</span> {cosa}
-            </span>
-            <span className="text-secondario text-testo-secondario wrap-anywhere">{dettaglio}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-function GiaScritti({ scritti, oggi }: { scritti: readonly SoldiScritti[]; oggi: string }) {
-  const altri = scritti.slice(QUANTI_IN_VISTA);
-  return (
-    <section aria-labelledby="gia-scritti" className="flex flex-col gap-1">
-      <h2 id="gia-scritti" className="text-sezione">
-        Soldi già scritti
-      </h2>
-      {scritti.length === 0 ? <p className="text-base text-testo-secondario">Nell&apos;ultimo anno, per questa casa, niente.</p> : <RigheDeiSoldi scritti={scritti.slice(0, QUANTI_IN_VISTA)} oggi={oggi} />}
-      {altri.length > 0 && (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center self-start text-base font-forte text-rame underline underline-offset-4">{altri.length === 1 ? "Un altro" : `Altri ${String(altri.length)}`} nell&apos;ultimo anno</summary>
-          <RigheDeiSoldi scritti={altri} oggi={oggi} />
-        </details>
-      )}
-    </section>
-  );
-}
+const righeDi = (scritti: readonly SoldiScritti[], oggi: string) => scritti.map((s) => ({ id: s.id, importo: s.importo, ...soldiInParole(s, oggi) }));
+const PER_CHI = "per questa casa";
 
 function Modulo({
   pagina: { chi, mesi, parziali, termine, appenaEntrata, scritti },
@@ -343,29 +310,7 @@ function Modulo({
         </p>
       </fieldset>
 
-      {forse.length > 0 ? (
-        <fieldset disabled={fermo} className="flex min-w-0 flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3">
-          <legend className="float-left w-full text-sezione text-ambra">Questi soldi li hai già scritti?</legend>
-          <div role="status">
-            <RigheDeiSoldi scritti={forse} oggi={oggi} />
-          </div>
-          <label className="flex min-h-11 items-center gap-3 border-t border-linea-leggera pt-3">
-            <input
-              type="checkbox"
-              name="altri-soldi"
-              value={forse.map((s) => s.id).join(",")}
-              checked={risposto}
-              onChange={(evento) => {
-                setVisti(evento.target.checked ? forse.map((s) => s.id) : []);
-              }}
-              className="size-6 shrink-0 accent-rame"
-            />
-            <span className="text-base font-forte">Sono altri soldi</span>
-          </label>
-        </fieldset>
-      ) : (
-        <GiaScritti scritti={scritti} oggi={oggi} />
-      )}
+      {forse.length > 0 ? <SonoAltriSoldi domanda="Questi soldi li hai già scritti?" righe={righeDi(forse, oggi)} risposto={risposto} rispondi={setVisti} fermo={fermo} /> : <GiaScritti righe={righeDi(scritti, oggi)} perChi={PER_CHI} />}
 
       {fermo ? (
         <Controllo cosa="il bonifico è registrato" />
