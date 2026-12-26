@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
-import { creaDatabase } from "../src/db.server";
+import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
+import { creaDatabase, type Database } from "../src/db.server";
 
 // L'anno delle storie del pezzo 3, con le firme fra il 14 e il 29 gennaio: quello del prossimo 14 gennaio, oggi compreso.
 // Il giorno in cui i dati dell'incarico sono scritti lo mette il database, con l'orologio vero, e non può venire dopo
@@ -32,4 +33,12 @@ export async function databaseVuoto() {
       await fine.end();
     },
   };
+}
+
+// Via dei Tigli 14 in un database fermo a una migrazione prima della 0035 (sessione 7d): i dati di prova si scrivono con la descrizione di
+// oggi, e lì queste tre colonne non ci sono ancora. Nascono per scriverli e se ne vanno subito: resta il database com'era.
+export async function viaDeiTigliDiPrima({ db, pool }: { db: Database; pool: pg.Pool }) {
+  await pool.query("alter table dove_si_paga add column conto_id uuid, add column come text; alter table informativa add column come text");
+  await caricaViaDeiTigli(db);
+  await pool.query("alter table dove_si_paga drop column conto_id, drop column come; alter table informativa drop column come");
 }

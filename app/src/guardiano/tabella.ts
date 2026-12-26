@@ -317,6 +317,14 @@ export function leggeIlMese(fonti: Fonti, mese: string, oggi: string): boolean {
 // Chi li ha ricevuti e poi ha venduto non la apre più, fino al pezzo 17-bis.
 export const leggeLaContabile = (fonti: Fonti, haRicevuto: boolean, oggi: string) => decidi("consegna", fonti, oggi) !== null && (fonti.stessaAgenzia || haRicevuto);
 
+// L'IBAN sta dentro «luogo del pagamento» (sessione 7d; decisione dell'utente del 26/12/2026: solo i soggetti autorizzati). Lo legge chi
+// abita oggi, per pagare; chi possiede solo se è il suo, o della società che rappresenta oggi («eSuo»): gli altri proprietari leggono
+// il nome. Chi abitava prima, chi rappresentava prima e chi possiede un'altra casa non lo trovano. L'operatore lo legge dalle sue pagine.
+export const leggeIlConto = (fonti: Fonti, eSuo: boolean, oggi: string) => {
+  const rapporto = decidi("verbale-e-luogo-del-pagamento", fonti, oggi)?.rapporto;
+  return rapporto === "inquilino" || rapporto === "operatore" || (rapporto === "proprietario" && eSuo);
+};
+
 // Una ricevuta è un foglio solo e può dire più mesi: si apre se sono tutti di chi guarda, o se l'ha pagata lui, o una
 // società che rappresenta oggi («haPagato»). Senza mesi non si apre: non si sa di chi è.
 export const leggeLaRicevuta = (fonti: Fonti, { mesi, haPagato }: { mesi: readonly string[]; haPagato: boolean }, oggi: string) =>

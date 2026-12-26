@@ -435,7 +435,7 @@ describe("l'informativa, una volta per persona (scelta G)", () => {
     expect(await conta("informativa", `persona_id = '${ID_CHIARA}' and giorno = '${OGGI}'`)).toBe(1);
     expect(await conta("fatto", `tipo = 'informativa-consegnata' and voce = 'adesione-e-documento' and persona_id = '${ID_CHIARA}'`)).toBe(1);
     expect(
-      await rifiutata(`insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ('${ID_CHIARA}', '${ID_AGENZIA}', '${OGGI}', '${ID_SARA}')`),
+      await rifiutata(`insert into informativa (persona_id, agenzia_id, come, giorno, da_lavoro_id) values ('${ID_CHIARA}', '${ID_AGENZIA}', 'in-agenzia', '${OGGI}', '${ID_SARA}')`),
     ).toBe("informativa_una_per_persona");
     const chiara = await schedaDiAccesso(prova.db, sara, ID_CHIARA, { oggi: OGGI });
     expect(chiara?.informativa).toBe(OGGI);
@@ -704,7 +704,7 @@ describe("mai fuori dall'agenzia", () => {
         values ('${ID_ESTERNA}', '${ID_AGENZIA}', 'proprietario', '${OGGI}', '${ID_ESTERNA}', '${ID_SARA}')`),
     ).toMatch(/della_stessa_agenzia/);
     expect(
-      await rifiutata(`insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ('${ID_ESTERNA}', '${ID_AGENZIA}', '${OGGI}', '${ID_SARA}')`),
+      await rifiutata(`insert into informativa (persona_id, agenzia_id, come, giorno, da_lavoro_id) values ('${ID_ESTERNA}', '${ID_AGENZIA}', 'in-agenzia', '${OGGI}', '${ID_SARA}')`),
     ).toMatch(/della_stessa_agenzia/);
     expect(await conta("informativa", `persona_id = '${ID_ESTERNA}'`)).toBe(0);
   });

@@ -5,7 +5,7 @@ import { regolaCompleta, type RegolaDelCompenso, type RegolaScritta } from "../l
 import type { DovePaga } from "../lavoro/incarico.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
-import { decidi, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
+import { decidi, leggeIlConto, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
 // Una richiesta sola legge tutto ciò che lo riguarda, dentro quella che legge chi è entrato (funzione «clienteConLeCase»
@@ -59,10 +59,12 @@ type ConsegnaLetta = ContoDellaConsegna & {
   ricevuta: { id: string; numero: number; anno: number } | null;
 };
 export type ContoDellaConsegna = { trattenuto: boolean; incassato: number; calcolato: number; compenso: number; motivo: string | null };
+// Il conto su cui si paga (sessione 7d): esce di qui solo per chi lo può leggere (leggeIlConto).
+type ContoLetto = { intestatario: string; iban: string; giorno: string; numero: number };
 type CasaLetta = Indirizzo & {
   id: string;
   proprietari: { id: string; nome: string }[];
-  incarico: { dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null } | null;
+  incarico: { dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null; contoDellaCasa: ContoLetto | null; contoDiChiRiceve: ContoLetto | null } | null;
   // Come chi possiede vuole i soldi (PRODUCT.md §10.3): sta nella casa, non nell'incarico, e può mancare.
   consegnaPreferita: ConsegnaPreferita;
   locazioni: {
@@ -70,6 +72,8 @@ type CasaLetta = Indirizzo & {
     dal: string | null;
     al: string | null;
     inquilini: { nome: string; dal: string | null }[];
+    // Il foglio «Dove si paga» che hanno in mano dice un altro conto, e quello di adesso non è scritto: si chiama ƎE.
+    foglioSuperato: boolean;
     // Il canone in vigore: il giorno in cui scade ogni mese e quanto si paga, per dire il prossimo.
     inVigore: { giorno: number | null; importo: number | null } | null;
     // Il mese di oggi e quelli dopo già aperti (pagati in anticipo, sessione 5b), con i loro incassi; e quelli di prima con
@@ -141,6 +145,13 @@ const DA_CONFERMARE = (oggi: string) => sql`array(select q.canone_del_mese_id fr
   where u.casa_id = c.id and u.agenzia_id = c.agenzia_id and u.mezzo = 'bonifico'
     and not exists (select from conferma_della_consegna z where z.consegna_id = u.id and z.confermata_il < ${oggi}::timestamp at time zone 'Europe/Rome'))`;
 
+const contoInJson = (id: SQL) => sql`(select json_build_object('intestatario', k.intestatario, 'iban', k.iban, 'giorno', k.giorno, 'numero', k.numero) from conto_bancario k where k.id = ${id})`;
+// Il foglio dato a chi abita la locazione «l» della casa «c» è di prima, se dice un conto che non c'è più, o di pagare altrove.
+const FOGLIO_SUPERATO = (oggi: string) => sql`exists (select from inquilino q join dove_si_paga dp on dp.inquilino_id = q.id join incarico j on j.id = dp.incarico_id
+    join lateral (select * from incarico v where v.casa_id = c.id order by v.versione desc limit 1) ora on true
+  where q.locazione_id = l.id and ora.dove_paga <> 'agenzia' and conto_della_casa(c.id, ${oggi}::date) is null
+    and (dp.conto_id is not null or (j.dove_paga, j.indicata_persona_id, j.indicata_societa_id) is distinct from (ora.dove_paga, ora.indicata_persona_id, ora.indicata_societa_id)))`;
+
 const meseDiOggi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
 export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
   const mese = meseDiOggi(oggi);
@@ -158,10 +169,11 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
           'incarico', (select json_build_object('dove', i.dove_paga, 'termine', i.termine_giorni, 'trattenuto', i.compenso_trattenuto,
               'regola', json_build_object('come', i.compenso_come, 'valore', i.compenso_valore, 'iva', i.compenso_iva),
               'indicataId', coalesce(i.indicata_persona_id, i.indicata_societa_id),
-              'indicata', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)})
+              'indicata', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)}, 'contoDellaCasa', ${contoInJson(sql`conto_della_casa(c.id, ${oggi}::date)`)},
+              'contoDiChiRiceve', case when num_nonnulls(i.indicata_persona_id, i.indicata_societa_id) = 1 then ${contoInJson(sql`conto_in_vigore(i.agenzia_id, i.indicata_persona_id, i.indicata_societa_id)`)} end)
             from incarico i where i.casa_id = c.id order by i.versione desc limit 1),
           'consegnaPreferita', c.consegna_preferita,
-          'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al,
+          'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'foglioSuperato', ${FOGLIO_SUPERATO(oggi)},
               'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri) from canone_in_vigore(l.id) v),
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
@@ -249,6 +261,10 @@ export type CasaDelCliente = {
   // società per cui guarda.
   dove: DovePaga | null;
   aChi: { nome: string; lui: boolean } | null;
+  // L'IBAN (sessione 7d): per chi abita, quello su cui paga; per chi riceve i soldi, il suo, qualunque sia la strada. Per ogni altro, e se
+  // manca, è vuoto. «cambiatoIl»: se è cambiato da quando c'è questo affitto. «foglioSuperato»: manca, e il foglio dato prima dice un altro conto.
+  conto: { intestatario: string; iban: string; scrittoIl: string; cambiatoIl: string | null } | null;
+  foglioSuperato: boolean;
   consegna: { termine: number; trattenuto: boolean; regola: RegolaDelCompenso | null; preferita: ConsegnaPreferita } | null;
   // Ha già visto lo stato del canone questo mese (scelta K); per gli inquilini non si guarda.
   visto: boolean;
@@ -370,6 +386,8 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
         const inVista = ({ consegna: c }: IncassoLetto) => c === null || daConfermare(c, casa.proprietari) || c.conferma?.giorno === oggi;
         const altriCheAspettano = locazioni.flatMap((l) => l.mesi.filter((m) => !daOggi.includes(m) && m.incassi.some(inVista)));
         const inAnticipo = mesi.filter((m) => m.mese > oggi);
+        const eSuo = incarico?.indicataId === chi;
+        const conto = leggeIlConto(sue, eSuo, oggi) ? (ruolo === "inquilino" ? incarico?.contoDellaCasa : incarico?.contoDiChiRiceve) : null;
         return {
           casaId: casa.id,
           indirizzo,
@@ -389,7 +407,16 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
               : null,
           daPrima: puo("consegna") ? letti(altriCheAspettano).sort((a, b) => a.mese.localeCompare(b.mese)) : [],
           dove: puo("verbale-e-luogo-del-pagamento") ? (incarico?.dove ?? null) : null,
-          aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: incarico.indicataId === chi } : null,
+          aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: eSuo } : null,
+          conto: conto
+            ? {
+                intestatario: conto.intestatario,
+                iban: conto.iban,
+                scrittoIl: conto.giorno,
+                cambiatoIl: conto.numero > 1 && affitto?.dal && conto.giorno >= affitto.dal ? conto.giorno : null,
+              }
+            : null,
+          foglioSuperato: ruolo === "inquilino" && affitto?.foglioSuperato === true,
           consegna:
             puo("consegna") && incarico && incarico.termine !== null && incarico.trattenuto !== null
               ? { termine: incarico.termine, trattenuto: incarico.trattenuto, regola: incarico.trattenuto ? regolaCompleta(incarico.regola) : null, preferita: casa.consegnaPreferita }

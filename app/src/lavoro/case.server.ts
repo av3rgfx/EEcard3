@@ -13,6 +13,7 @@ import { leggiData, leggiDurata, leggiImporto } from "./importi.ts";
 import type { Firmatario, Preferenza, StatoDellIncarico } from "./incarico.ts";
 import { firmatariInJson, incaricoInJson, statoDellIncarico, type RigaDellIncarico } from "./incarico.server.ts";
 import type { PersonaDellaCasa, SocietaDellaCasa } from "./parti.ts";
+import { doveSiPagaInJson, type FoglioDiChiAbita } from "./inquilino.server.ts";
 import { cheNonSiStampa } from "./ricevuta.ts";
 import { senzaInvisibili } from "./testo.ts";
 import { nomePulito, parteDellAgenzia, rappresentanzeInJson, rapportiInJson } from "./persone.server.ts";
@@ -344,6 +345,8 @@ export type SchedaDellaCasa = Indirizzo & {
   // Le correzioni del canone della locazione in corso, dalla prima (sessione 5a).
   correzioni: CorrezioneDelCanone[];
   attivaDal: string | null;
+  // Chi abita qui, e se ha in mano «Dove si paga» con il conto di adesso (sessione 7d).
+  doveSiPaga: FoglioDiChiAbita[];
   // I mesi aggiunti da prima di Connetto, dal primo aggiunto (sessione 5e).
   aggiunti: MeseAggiunto[];
   // Che cosa c'è da consegnare a chi possiede, e a chi (sessione 6b). Null se non c'è niente.
@@ -410,6 +413,7 @@ export async function schedaDellaCasa(
         firmatari: Firmatario[];
         correzioni: Omit<CorrezioneDelCanone, "prima">[];
         attivaDal: string | null;
+        doveSiPaga: FoglioDiChiAbita[];
         aggiunti: MeseAggiunto[];
         preferenze: CambioDellaPreferenza[];
         consegne: ConsegnaDellaCasa[];
@@ -435,7 +439,7 @@ export async function schedaDellaCasa(
         (select coalesce(json_agg(json_build_object('versione', x.versione, 'giorno', x.giorno, 'il', x.creata_il, 'chi', d.nome || ' ' || d.cognome,
             'motivo', x.motivo, 'dopo', json_build_object(${datiDelCanone})) order by x.versione), '[]')
           from versione_del_canone x join account_di_lavoro d on d.id = x.da_lavoro_id where x.locazione_id = (select id from l)) as correzioni,
-        c.attiva_dal::text as "attivaDal",
+        c.attiva_dal::text as "attivaDal", ${doveSiPagaInJson(sql`c.id`, sql`(select id from l)`, oggi)} as "doveSiPaga",
         (select coalesce(json_agg(json_build_object('mese', k.mese, 'importo', t.dovuto, 'giorno', k.aggiunto_il, 'il', f.il, 'chi', d.nome || ' ' || d.cognome) order by f.il), '[]')
           from canone_del_mese k cross join lateral conto_del_mese(k.id) t
             join fatto f on f.canone_del_mese_id = k.id join account_di_lavoro d on d.id = f.da_lavoro_id

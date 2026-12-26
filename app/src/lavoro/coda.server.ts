@@ -149,14 +149,20 @@ function cosaDice(r: RigaDelFatto): Pick<Registrato, "cosa" | "dove" | "a"> {
     case "adesione-firmata":
       return r.societa_id ? diSocieta("Adesione firmata") : diPersona("Adesione firmata");
     case "informativa-consegnata":
-      return diPersona("Informativa consegnata");
+      return diPersona(`Informativa ${r.fonte === "banco" ? "consegnata" : r.fonte === "a-mano" ? "data a mano" : `mandata ${r.fonte === "email" ? "per email" : "con raccomandata"}`}`);
+    // Il conto per i bonifici (sessione 7d): si dice di chi, mai l'IBAN.
+    case "conto-scritto":
+    case "conto-cambiato": {
+      const cosa = r.tipo === "conto-scritto" ? "Conto per i bonifici scritto" : "Conto per i bonifici cambiato";
+      return r.societa_id ? diSocieta(cosa) : diPersona(cosa);
+    }
     case "casa-attivata":
       return diCasa("Casa attivata");
     // L'account e l'inquilino al banco (sessione 3c).
     case "account-creato":
       return diPersona("Account creato");
     case "dove-si-paga-consegnato":
-      return diCasa("«Dove si paga» consegnato");
+      return diCasa(`«Dove si paga» ${r.fonte === "banco" ? "consegnato" : r.fonte === "a-mano" ? "dato a mano" : "mandato con raccomandata"}`);
     case "fermato":
       return diPersona("Accesso fermato");
     case "riaperto":

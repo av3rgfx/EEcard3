@@ -1,10 +1,12 @@
 import type { CasaDelCliente, ConsegnaDelMese, ContoDellaConsegna, LeCaseDelCliente, MeseDellaCasa, PagamentoDelMese, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
-import { affittoFinito, alGiorno, articolato, dalGiorno, delGiorno } from "../guardiano/parole.ts";
+import { affittoFinito, alGiorno, articolato, dalGiorno, delGiorno, ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { daA, diFila, fraseDellaCorrezione } from "../lavoro/correzione.ts";
 import { ilConto, regolaInParole } from "../lavoro/compenso.ts";
 import { euro } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, SOGLIA_DEI_CONTANTI } from "../lavoro/incasso.ts";
+import { causaleDi } from "../lavoro/conto.ts";
+import { aGruppi } from "../lavoro/iban.ts";
 import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
 import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
@@ -33,12 +35,14 @@ export type CasaInPagina = {
   nota: string | null;
   // «Hai già pagato?», dopo la scadenza.
   giaPagato: string | null;
-  // «ricevuta»: che cosa si riceve pagando in agenzia.
-  dove: { testo: string; orari: string | null; inAgenzia: boolean; ricevuta: string | null } | null;
+  // «ricevuta»: che cosa si riceve pagando in agenzia. «conto»: i dati del bonifico, solo per chi paga lì (sessione 7d); «copia» è
+  // ciò che finisce negli appunti, l'IBAN senza spazi.
+  dove: { titolo: string; testo: string | null; conto: ContoInPagina | null; orari: string | null; inAgenzia: boolean; ricevuta: string | null } | null;
   // Quanto riceve chi possiede e chi si muove, con il conto sotto: prima del pagamento «consegna», dopo «soldi».
   consegna: Soldi | null;
-  // Come riceve i soldi, solo per chi li riceve: la può cambiare (sessione 6e).
+  // Come riceve i soldi, solo per chi li riceve: la può cambiare (sessione 6e). «ibanManca»: ƎE non ha ancora il suo conto.
   preferenza: "agenzia" | "bonifico" | null;
+  ibanManca: boolean;
   // Dopo un pagamento (sessione 5d): ogni pagamento con la sua ricevuta (il testo manca se lo dice già il titolo), dove sono
   // i soldi per chi possiede, i mesi pagati in anticipo e, per chi paga, il prossimo.
   pagamenti: PagamentoInPagina[];
@@ -47,6 +51,7 @@ export type CasaInPagina = {
   prossimo: string | null;
   chiFaCosa: { nome: string; righe: string[] }[];
 };
+export type ContoInPagina = { voci: { nome: string; mostra: string; copia: string }[]; cambiato: string | null };
 type Collegamento = { href: string; nome: string };
 export type PagamentoInPagina = { testo: string | null; ricevuta: Collegamento | null };
 export type GruppoDiCase = { chiave: string; titolo: string; case: { id: string; href: string; indirizzo: string; stato: string }[] };
@@ -496,21 +501,39 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
   return `${entro} Connetto non manda solleciti ${persone[0] ?? ""}: se serve, è ƎE a sentire ${persone[1] ?? ""}.${loDiconoISoldi ? "" : " Non devi fare nulla."}`;
 }
 
-// «Dove pagare» per l'inquilino (scelta D): dall'incarico firmato. I dati del conto non sono in Connetto fino al pezzo 7.
+// «Dove pagare» per l'inquilino (scelta D): dall'incarico firmato. Dalla 7d, con l'IBAN scritto in Connetto, ci sono i dati del bonifico
+// da copiare; finché manca, mandano al foglio.
 // Dalla 7b chi paga sul conto di ƎE legge che cosa succede dopo: il bonifico lo segna ƎE, quando arriva.
 // Se ne è arrivata solo una parte si parla del resto: il bonifico di prima l'ha già fatto, e qualcosa da fare c'è.
 const loSegnaEE = (inParte: boolean) => `Se hai già ${inParte ? "mandato anche il resto" : "fatto il bonifico"} non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.`;
 const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.";
-function doveDi(casa: CasaDelCliente, stato: Stato, agenzia: LeCaseDelCliente["agenzia"]): CasaInPagina["dove"] {
+function contoDi(casa: CasaDelCliente, oggi: string): ContoInPagina | null {
+  if (!casa.conto) return null;
+  const { intestatario, iban, cambiatoIl } = casa.conto;
+  const causale = causaleDi(meseEAnno(casa.affitto?.mese?.mese ?? oggi), casa.indirizzo);
+  return {
+    voci: [
+      { nome: "Intestato a", mostra: intestatario, copia: intestatario },
+      { nome: "IBAN", mostra: aGruppi(iban), copia: iban },
+      { nome: "Causale", mostra: causale, copia: causale },
+    ],
+    cambiato: cambiatoIl && `Conto cambiato ${ilGiorno(cambiatoIl)}: se in banca hai salvato quello di prima, cambialo.`,
+  };
+}
+function doveDi(casa: CasaDelCliente, stato: Stato, agenzia: LeCaseDelCliente["agenzia"], oggi: string): CasaInPagina["dove"] {
   // Un mese pagato non ha più niente da pagare da nessuna parte.
   if (casa.ruolo !== "inquilino" || !casa.dove || stato === "pagato") return null;
   if (casa.dove === "agenzia") {
-    return { testo: `In agenzia, ${agenzia.indirizzo ? `${agenzia.indirizzo}, ` : ""}solo contanti`, orari: agenzia.orari, inAgenzia: true, ricevuta: RICEVUTA_IN_AGENZIA };
+    return { titolo: "Dove pagare", conto: null, testo: `In agenzia, ${agenzia.indirizzo ? `${agenzia.indirizzo}, ` : ""}solo contanti`, orari: agenzia.orari, inAgenzia: true, ricevuta: RICEVUTA_IN_AGENZIA };
   }
   const diChi = casa.dove === "bonifico-ee" ? "ƎE" : casa.aChi?.nome;
-  const conto = diChi ? `di ${diChi}` : "della proprietà";
+  const sulConto = `Con bonifico sul conto ${diChi ? `di ${diChi}` : "della proprietà"}`;
+  const conto = contoDi(casa, oggi);
   return {
-    testo: `Con bonifico sul conto ${conto}: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.`,
+    titolo: conto && diChi ? `Dove pagare: con bonifico a ${diChi}` : "Dove pagare",
+    // Il foglio che ha in mano può essere di un conto che non vale più: allora non ci si manda nessuno.
+    testo: conto ? null : casa.foglioSuperato ? `${sulConto}. Il foglio «Dove si paga» che hai è di prima: per i dati di adesso chiama ƎE.` : `${sulConto}: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.`,
+    conto,
     orari: null,
     inAgenzia: false,
     ricevuta: casa.dove === "bonifico-ee" ? loSegnaEE(stato === "in-parte") : null,
@@ -544,7 +567,7 @@ function consegnaDi(casa: CasaDelCliente): Soldi | null {
 // «Chi fa cosa in questa casa» (scelta G): solo nomi, senza il genere di nessuno. Il termine e il compenso solo a chi
 // possiede: all'inquilino il guardiano non li dà.
 function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
-  const { proprietari, affitto, aChi, consegna } = casa;
+  const { proprietari, affitto, aChi, consegna, conto } = casa;
   const diretto = casa.dove !== null && !passaDaEE({ dovePaga: casa.dove });
   // Chi ritira in agenzia passa quando vuole: il termine, accanto, faceva pensare che dopo i soldi non ci fossero più.
   const giorni = consegna && arrivaConBonifico(casa).conBonifico ? `, entro ${inGiorni(consegna.termine)} dall'incasso` : "";
@@ -563,6 +586,10 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
           { nome: "Chi conferma a ƎE di averlo ricevuto", righe: [aChi.nome] },
         ]
       : []),
+    // Solo a chi li riceve: così vede se nome e IBAN sono giusti prima che ci arrivino i soldi (sessione 7d).
+    ...(conto && casa.ruolo === "proprietario"
+      ? [{ nome: "Il conto per i bonifici", righe: [conto.intestatario, aGruppi(conto.iban), `Scritto ${ilGiorno(conto.scrittoIl)}. Per cambiarlo vieni in agenzia con un documento.`] }]
+      : []),
     ...(consegna ? [{ nome: "Compenso di ƎE", righe: [compenso] }] : []),
   ].filter((f) => f.righe.length > 0);
 }
@@ -578,7 +605,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
   const mese = casa.affitto?.mese ?? null;
   const totale = mese ? euro(mese.canone + mese.oneri) : "";
   const inquilino = casa.ruolo === "inquilino";
-  const dove = doveDi(casa, stato, agenzia);
+  const dove = doveDi(casa, stato, agenzia, oggi);
   const pagato = stato === "pagato";
   const arrivato = mese !== null && arrivati(mese) > 0;
   return {
@@ -605,6 +632,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     pagamenti: pagamentiDi(casa),
     soldi: soldiDi(casa, oggi),
     preferenza: casa.consegna && casa.aChi?.lui ? (casa.consegna.preferita ?? "agenzia") : null,
+    ibanManca: casa.aChi?.lui === true && casa.conto === null,
     inAnticipo: inAnticipoDi(casa, oggi),
     prossimo: inquilino && pagato ? prossimoDi(casa) : null,
     chiFaCosa: chiFaCosa(casa),

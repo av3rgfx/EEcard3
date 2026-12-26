@@ -176,8 +176,8 @@ describe("Chiara al banco, prima dell'incarico firmato da tutti (storia 1)", () 
     // Nemmeno scritta a mano nel database.
     expect(
       await rifiutata(
-        `insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, giorno, da_lavoro_id)
-         select x.id, i.id, x.agenzia_id, '${OGGI}', '${ID_SARA}' from inquilino x, incarico i
+        `insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, come, giorno, da_lavoro_id)
+         select x.id, i.id, x.agenzia_id, 'in-agenzia', '${OGGI}', '${ID_SARA}' from inquilino x, incarico i
          where x.persona_id = '${ID_CHIARA}' and i.casa_id = '${ID_PRATELLO}'`,
       ),
     ).toBe("dove_si_paga_valido");
@@ -211,19 +211,21 @@ describe("Chiara al banco dopo l'attivazione (storia 1, passi 8–9)", () => {
       inquilino: "Chiara Monti",
       dovePaga: "agenzia",
       aChi: null,
+      conto: null,
+      causale: `Affitto gennaio ${ANNO}, Via del Pratello 12 int. 2`,
       versione: 1,
       consegnatoIl: null,
     });
   });
 
-  test("«Consegnato» una volta sola, con il fatto nel quaderno; la carta resta fino a sera", async () => {
+  test("«Consegnato» una volta sola, con il fatto nel quaderno; la carta resta finché manca l'informativa", async () => {
     expect(await consegnaDoveSiPaga(prova.db, sara, ID_CHIARA, ID_PRATELLO, OGGI)).toEqual({ esito: "consegnato" });
     expect(await consegnaDoveSiPaga(prova.db, sara, ID_CHIARA, ID_PRATELLO, OGGI)).toEqual({ esito: "gia-consegnato" });
     expect(await quanti("dove_si_paga dp join inquilino x on x.id = dp.inquilino_id where x.persona_id = $1", [ID_CHIARA])).toBe(1);
     expect(await quanti("fatto where tipo = 'dove-si-paga-consegnato' and voce = 'contratto' and locazione_id = $1 and persona_id = $2", [ID_LOC_PRATELLO, ID_CHIARA])).toBe(1);
     expect(await rifiutata("delete from dove_si_paga")).toBe("dove_si_paga_conservata");
     expect((await schedaDiAccesso(prova.db, sara, ID_CHIARA, { oggi: OGGI }))?.perLInquilino[0]?.consegnatoIl).toBe(OGGI);
-    expect((await schedaDiAccesso(prova.db, sara, ID_CHIARA, { oggi: DOMANI }))?.perLInquilino).toEqual([]);
+    expect((await schedaDiAccesso(prova.db, sara, ID_CHIARA, { oggi: DOMANI }))?.perLInquilino[0]).toMatchObject({ consegnatoIl: OGGI });
   });
 
   test("il foglio dell'adesione da inquilina: intestato a lei, con la casa in affitto", async () => {

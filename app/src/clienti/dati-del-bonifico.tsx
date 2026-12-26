@@ -1,0 +1,69 @@
+import { useEffect, useState } from "react";
+import { useRevalidator } from "react-router";
+import { Icona } from "../icone.tsx";
+import { useConJavaScript } from "../lavoro/una-volta-sola.tsx";
+import type { ContoInPagina } from "./casa.ts";
+import { collegamento } from "./chiama.tsx";
+
+// Intestatario, IBAN e causale da copiare nell'app della banca (sessione 7d; DESIGN.md, «Testi e forme dell'agente nella sessione 7d»).
+// Un IBAN può cambiare mentre la pagina è aperta: si rilegge quando la persona ci torna e ogni volta che copia, e se ciò che ha
+// copiato non è più quello scritto qui glielo dice.
+export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
+  const conJavaScript = useConJavaScript();
+  const { revalidate } = useRevalidator();
+  const [copiato, setCopiato] = useState<{ nome: string; copia: string; riuscito: boolean } | null>(null);
+  useEffect(() => {
+    const torna = () => {
+      if (document.visibilityState === "visible") void revalidate();
+    };
+    document.addEventListener("visibilitychange", torna);
+    return () => {
+      document.removeEventListener("visibilitychange", torna);
+    };
+  }, [revalidate]);
+  const copia = async (nome: string, testo: string) => {
+    let riuscito = true;
+    try {
+      await navigator.clipboard.writeText(testo);
+    } catch {
+      riuscito = false;
+    }
+    setCopiato({ nome, copia: testo, riuscito });
+    void revalidate();
+  };
+  const adesso = conto.voci.find((v) => v.nome === copiato?.nome);
+  const esito = !copiato
+    ? null
+    : adesso?.copia !== copiato.copia
+      ? { bene: false, testo: `${copiato.nome} è appena cambiato: copialo di nuovo.` }
+      : copiato.riuscito
+        ? { bene: true, testo: `Copiato: ${copiato.nome}` }
+        : { bene: false, testo: "Non si è copiato: tieni premuto sul testo e copialo a mano." };
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="flex flex-col rounded-interno border border-linea bg-carta px-4">
+        {conto.voci.map(({ nome, mostra, copia: testo }) => (
+          <div key={nome} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+            <div className="min-w-0 flex-[1_1_12rem]">
+              <dt className="text-secondario text-testo-secondario">{nome}</dt>
+              <dd className="text-base font-forte tabular-nums wrap-anywhere">{mostra}</dd>
+            </div>
+            {conJavaScript && (
+              <dd>
+                <button type="button" className={collegamento} aria-label={`Copia: ${nome}`} onClick={() => void copia(nome, testo)}>
+                  Copia
+                </button>
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+      <p role="status" className={esito ? `flex gap-3 text-base ${esito.bene ? "" : "rounded-interno bg-ambra-fondo px-4 py-3"}` : "sr-only"}>
+        {esito?.bene && <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />}
+        {esito && <span className="min-w-0 wrap-anywhere">{esito.testo}</span>}
+      </p>
+      {conto.cambiato && <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base wrap-anywhere">{conto.cambiato}</p>}
+      <p className="text-base">ƎE non ti chiede mai per email o SMS di pagare su un altro conto.</p>
+    </div>
+  );
+}

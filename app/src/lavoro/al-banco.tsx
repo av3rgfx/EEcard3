@@ -7,6 +7,7 @@ import { paginaDelBonifico } from "./bonifico.ts";
 import { CampiDellaRegola, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { valoreScritto, type ImportiDelMese, type RegolaDalModulo } from "./compenso.ts";
+import { COME_ARRIVA_IL_FOGLIO, COME_ARRIVA_L_INFORMATIVA, type ComeArrivaIlFoglio, type ComeArrivaLInformativa, type ErroriDiComeArriva, type ModuloDiComeArriva } from "./conto.ts";
 import { paginaDellaConsegna, type DaConsegnareInElenco } from "./consegna.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { DisegnoDellaCasa } from "./disegno-della-casa.tsx";
@@ -63,6 +64,7 @@ export type PersonaAlBanco = {
   conAccount: boolean;
   forma: "femminile" | "maschile" | null;
   informativa: string | null;
+  informativaCome: ComeArrivaLInformativa | null;
   // Senza adesione nessun account (sessione 3c): la sua, o della società che rappresenta oggi.
   puoAvereAccount: boolean;
   accountCreatoIl: string | null;
@@ -75,7 +77,17 @@ export type CasaDellInquilinoAlBanco = {
   casa: string;
   dovePaga: string | null;
   manca: string | null;
+  // Come è arrivato il foglio, o perché manca (sessione 7d): «conto» è l'identificativo del conto scritto sul foglio, «finale» le sue
+  // ultime cifre; «cambiatoIl» se il foglio che ha in mano è di prima.
   consegnatoIl: string | null;
+  come: ComeArrivaIlFoglio | null;
+  conto: string | null;
+  finale: string | null;
+  cambiatoIl: string | null;
+  // Con il bonifico, l'IBAN non è ancora in Connetto: sul foglio c'è una riga da scrivere a mano.
+  ibanManca: boolean;
+  // Il conto è cambiato mentre lo si consegnava: il foglio stampato è vecchio.
+  daRistampare: boolean;
 };
 
 export type CampiDellaFirma = { fonte: string; giorno: string; portato: string; deleghe: { personaId: string; del: string; controllata: boolean }[] };
@@ -91,6 +103,7 @@ export type RispostaDellIncarico =
     }
   | { casaId: string; tipo: "adesione"; esito: "non-proprietario" | "non-rappresenta" | "casa-attiva" }
   | { casaId: string; tipo: "dove-si-paga"; esito: "incarico-non-firmato" | "non-inquilino" }
+  | { casaId: string; tipo: "dove-si-paga" | "informativa"; esito: "errori"; errori: ErroriDiComeArriva; campi: ModuloDiComeArriva }
   | { casaId: string; tipo: "adesione-inquilino"; esito: "non-inquilino" };
 
 // Quelli della regola del compenso (come, valore, iva) li dice CampiDellaRegola.
@@ -246,7 +259,7 @@ export function DaChiudere({
         <ol className="flex flex-col gap-4">{primeDue}</ol>
       )}
       <ol className="flex flex-col gap-4" start={3}>
-        <ElementoDellInformativa n={3} informativa={persona.informativa} oggi={oggi} principale={adesso === 2} occupato={occupato} />
+        <ElementoDellInformativa n={3} persona={persona} casaId={casa.casaId} prefisso={id} oggi={oggi} principale={adesso === 2} risposta={risposta} occupato={occupato} />
         <ElementoDellAccesso n={4} persona={persona} oggi={oggi} principale={adesso === 3} />
       </ol>
     </section>
@@ -288,6 +301,104 @@ function ElementoDellAccesso({ n, persona, oggi, principale }: { n: number; pers
   );
 }
 
+// Come è arrivato un foglio a chi non passa in agenzia (sessione 7d): «al banco» solo se è vero. Il giorno è quello in cui è partito, o
+// in cui è stato dato a mano.
+const COM_E_ARRIVATO: Record<ComeArrivaLInformativa, (il: string, femminile: boolean) => string> = {
+  "in-agenzia": (il, f) => `Consegnat${f ? "a" : "o"} ${il}, al banco`,
+  raccomandata: (il, f) => `Mandat${f ? "a" : "o"} con raccomandata ${il}`,
+  "a-mano": (il, f) => `Dat${f ? "a" : "o"} a mano ${il}, fuori dall'agenzia`,
+  email: (il, f) => `Mandat${f ? "a" : "o"} per email ${il}`,
+};
+export const comEArrivato = (come: ComeArrivaLInformativa | null, quando: string, femminile = false) => COM_E_ARRIVATO[come ?? "in-agenzia"](`il ${giorno(quando)}`, femminile);
+
+const IN_CHE_ALTRO_MODO: Record<Exclude<ComeArrivaLInformativa, "in-agenzia">, string> = { raccomandata: "Con raccomandata", "a-mano": "A mano, fuori dall'agenzia", email: "Per email" };
+const ERRORI_DI_QUANDO: Record<NonNullable<ErroriDiComeArriva["giorno"]>, string> = {
+  manca: "Scrivi che giorno.",
+  "non-valida": "Scrivi il giorno, per esempio 21/01/2027.",
+  "dopo-oggi": "Il giorno non può essere dopo oggi.",
+  "prima-del-conto": "Quel giorno il conto era un altro: il foglio di allora non vale più. Ristampalo e segnalo quando parte.",
+};
+
+// «Comunicato in un altro modo» (sessione 7d; decisione dell'utente del 26/12/2026: chi abita può non venire mai): chiuso finché non
+// serve, sotto «Consegnato in agenzia». Come, e che giorno; chi lo segna resta scritto da sé.
+function InUnAltroModo({
+  prefisso,
+  intento,
+  casaId,
+  conto = "",
+  modi,
+  aiuto,
+  nome,
+  oggi,
+  risposta,
+  occupato,
+}: {
+  prefisso: string;
+  intento: "dove-si-paga-consegna" | "informativa-consegna";
+  casaId: string;
+  conto?: string;
+  modi: readonly Exclude<ComeArrivaLInformativa, "in-agenzia">[];
+  aiuto: string;
+  nome: string;
+  oggi: string;
+  risposta: Extract<RispostaDellIncarico, { errori: ErroriDiComeArriva; tipo: "dove-si-paga" | "informativa" }> | null;
+  occupato: boolean;
+}) {
+  const modulo = useFuocoSullErrore(risposta);
+  const errori = risposta?.errori ?? {};
+  const quando = errori.giorno ? ERRORI_DI_QUANDO[errori.giorno] : null;
+  return (
+    <details open={risposta !== null} className="group">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-forte text-rame underline-offset-4 hover:underline">
+        <Icona nome="avanti" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        <span>
+          Comunicat{intento === "informativa-consegna" ? "a" : "o"} in un altro modo<span className="sr-only">: {nome}</span>
+        </span>
+      </summary>
+      <Form ref={modulo} method="post" preventScrollReset className="flex flex-col gap-4 pt-2 pb-1" aria-label={`${nome}, comunicato in un altro modo`}>
+        <input type="hidden" name="intento" value={intento} />
+        <input type="hidden" name="casa" value={casaId} />
+        <input type="hidden" name="conto" value={conto} />
+        <Scelte
+          nome="arrivo"
+          legenda="Come"
+          scelte={modi.map((m) => [m, IN_CHE_ALTRO_MODO[m]] as const)}
+          scelto={risposta?.campi.come ?? ""}
+          errore={errori.come ? "Scegli come." : null}
+          aiuto={aiuto}
+          prefisso={prefisso}
+        />
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${prefisso}-giorno`} className="text-base font-forte">
+            Che giorno
+          </label>
+          <input
+            id={`${prefisso}-giorno`}
+            name="giorno"
+            type="date"
+            max={oggi}
+            defaultValue={risposta?.campi.giorno ?? ""}
+            autoComplete="off"
+            aria-invalid={quando ? true : undefined}
+            aria-describedby={quando ? `${prefisso}-giorno-errore` : undefined}
+            className={`${campoDiTesto} max-w-60`}
+          />
+          {quando && (
+            <p id={`${prefisso}-giorno-errore`} className="text-secondario font-forte text-ambra">
+              {quando}
+            </p>
+          )}
+        </div>
+        <button type="submit" disabled={occupato} className={`${aCapo(secondarioNelFoglio)} laterale:w-auto laterale:self-start`}>
+          Segna che è {intento === "informativa-consegna" ? "arrivata" : "arrivato"} così
+        </button>
+      </Form>
+    </details>
+  );
+}
+const FUORI_DALL_AGENZIA = COME_ARRIVA_IL_FOGLIO.filter((m) => m !== "in-agenzia");
+const FUORI_DALL_AGENZIA_O_PER_EMAIL = COME_ARRIVA_L_INFORMATIVA.filter((m) => m !== "in-agenzia");
+
 // Per la forma scelta dalla persona; senza, un testo senza genere (scelta Q).
 const ADESIONE_DA_INQUILINO = { femminile: "Adesione da inquilina", maschile: "Adesione da inquilino", nessuna: "Adesione gratuita" };
 
@@ -322,14 +433,15 @@ export function DaChiudereDaInquilino({
   const fatte = cose.filter((c) => c.fatta).length;
   const adesso = cose.findIndex((c) => !c.fatta);
   const laMia = risposta?.casaId === casa.casaId ? risposta : null;
-  const erroreDelDove =
-    laMia?.tipo === "dove-si-paga"
+  const erroreDelDove = casa.daRistampare
+    ? "Il conto è cambiato mentre consegnavi: il foglio che hai stampato non vale più. Stampa quello nuovo e consegna quello."
+    : laMia?.tipo === "dove-si-paga" && laMia.esito !== "errori"
       ? laMia.esito === "incarico-non-firmato"
         ? "L'incarico è cambiato o non è più firmato da tutti: «Dove si paga» non si consegna. Ricarica la pagina."
         : `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.`
       : null;
   const erroreDellAdesione = laMia?.tipo === "adesione-inquilino" ? `${nomeIntero} non ha più un affitto in questa casa: ricarica la pagina.` : null;
-  const moduloDelDove = useFuocoSullErrore(erroreDelDove ? laMia : null);
+  const moduloDelDove = useFuocoSullErrore(erroreDelDove);
   const moduloDellAdesione = useFuocoSullErrore(erroreDellAdesione ? laMia : null);
   const adesione = persona.adesioneDaInquilino;
   return (
@@ -359,17 +471,22 @@ export function DaChiudereDaInquilino({
               </span>
               <span className="text-secondario text-testo-secondario wrap-anywhere">
                 {casa.consegnatoIl !== null
-                  ? `Consegnato il ${giorno(casa.consegnatoIl)}, al banco: ${casa.dovePaga ?? ""}.`
+                  ? `${comEArrivato(casa.come, casa.consegnatoIl)}: ${casa.dovePaga ?? ""}.`
                   : casa.manca === null
-                    ? `Dall'incarico firmato: ${casa.dovePaga ?? ""}. Si stampa e si consegna.`
+                    ? `${casa.cambiatoIl ? `Da ridare: il foglio che ha è di prima, il conto di adesso è del ${giorno(casa.cambiatoIl)}. ` : ""}Dall'incarico firmato: ${casa.dovePaga ?? ""}${casa.finale ? `, sul conto che finisce con ${casa.finale}` : ""}. ${
+                        casa.ibanManca ? "L'IBAN non è ancora in Connetto: sul foglio si scrive a mano." : "Si stampa e si consegna."
+                      }`
                     : `Si stampa quando l'incarico è firmato da tutti: ${casa.manca}.`}
               </span>
             </span>
           </div>
           {casa.consegnatoIl === null && casa.manca === null && (
+            <>
             <Form ref={moduloDelDove} method="post" preventScrollReset className="flex flex-col gap-3" aria-label={`«Dove si paga» per ${casa.casa}`}>
               <input type="hidden" name="intento" value="dove-si-paga-consegna" />
               <input type="hidden" name="casa" value={casa.casaId} />
+              <input type="hidden" name="conto" value={casa.conto ?? ""} />
+              <input type="hidden" name="arrivo" value="in-agenzia" />
               {erroreDelDove && <Riquadro id={`${id}-dove-esito`} testo={erroreDelDove} />}
               <div className={filaDelFoglio}>
                 <a
@@ -381,13 +498,26 @@ export function DaChiudereDaInquilino({
                   Stampa «Dove si paga»
                 </a>
                 <button type="submit" disabled={occupato} className={aCapo(principale && adesso === 0 ? principaleNelFoglio : secondarioNelFoglio)}>
-                  Consegnato
+                  Consegnato in agenzia
                 </button>
               </div>
             </Form>
+              <InUnAltroModo
+                prefisso={`${id}-dove`}
+                intento="dove-si-paga-consegna"
+                casaId={casa.casaId}
+                conto={casa.conto ?? ""}
+                modi={FUORI_DALL_AGENZIA}
+                aiuto={casa.conto || casa.ibanManca ? "Mai per email o SMS: chi vuole farsi mandare i bonifici altrui scrive proprio così." : "Per la raccomandata conta il giorno in cui parte."}
+                nome={`«Dove si paga» per ${casa.casa}`}
+                oggi={oggi}
+                risposta={laMia?.tipo === "dove-si-paga" && laMia.esito === "errori" ? laMia : null}
+                occupato={occupato}
+              />
+            </>
           )}
         </li>
-        <ElementoDellInformativa n={2} informativa={persona.informativa} oggi={oggi} principale={principale && adesso === 1} occupato={occupato} />
+        <ElementoDellInformativa n={2} persona={persona} casaId={casa.casaId} prefisso={id} oggi={oggi} principale={principale && adesso === 1} risposta={risposta} occupato={occupato} />
         <li className="flex flex-col gap-4 border-t border-linea-leggera pt-4">
           <div className="flex items-start gap-3">
             <Numero n={3} fatta={adesione !== null} />
@@ -622,15 +752,21 @@ function ElementoDellAdesione({
 // 3. Informativa (scelta G): una volta per persona, per tutte le sue case; testo in attesa del parere privacy.
 function ElementoDellInformativa({
   n,
-  informativa,
+  persona: { nome, cognome, informativa, informativaCome },
+  casaId,
+  prefisso,
   oggi,
   principale,
+  risposta,
   occupato,
 }: {
   n: number;
-  informativa: string | null;
+  persona: PersonaAlBanco;
+  casaId: string;
+  prefisso: string;
   oggi: string;
   principale: boolean;
+  risposta: RispostaDellIncarico | null;
   occupato: boolean;
 }) {
   return (
@@ -645,18 +781,33 @@ function ElementoDellInformativa({
             {informativa === null
               ? "Si consegna l'informativa di ƎE: vale per tutte le sue case."
               : informativa === oggi
-                ? `Consegnata il ${giorno(informativa)}, al banco`
-                : `Consegnata il ${giorno(informativa)}: vale anche per questa casa.`}
+                ? comEArrivato(informativaCome, informativa, true)
+                : `${informativaCome === "in-agenzia" ? `Consegnata il ${giorno(informativa)}` : comEArrivato(informativaCome, informativa, true)}: vale anche per questa casa.`}
           </span>
         </span>
       </div>
       {informativa === null && (
-        <Form method="post" preventScrollReset>
-          <input type="hidden" name="intento" value="informativa-consegna" />
-          <button type="submit" disabled={occupato} className={`${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} w-full laterale:w-auto`}>
-            Informativa consegnata
-          </button>
-        </Form>
+        <>
+          <Form method="post" preventScrollReset>
+            <input type="hidden" name="intento" value="informativa-consegna" />
+            <input type="hidden" name="casa" value={casaId} />
+            <input type="hidden" name="arrivo" value="in-agenzia" />
+            <button type="submit" disabled={occupato} className={`${aCapo(principale ? principaleNelFoglio : secondarioNelFoglio)} w-full laterale:w-auto`}>
+              Informativa consegnata
+            </button>
+          </Form>
+          <InUnAltroModo
+            prefisso={`${prefisso}-informativa`}
+            intento="informativa-consegna"
+            casaId={casaId}
+            modi={FUORI_DALL_AGENZIA_O_PER_EMAIL}
+            aiuto="L'informativa può andare anche per email: non ha dati da copiare."
+            nome={`informativa di ${nome} ${cognome}`}
+            oggi={oggi}
+            risposta={risposta?.casaId === casaId && risposta.tipo === "informativa" ? risposta : null}
+            occupato={occupato}
+          />
+        </>
       )}
     </li>
   );

@@ -14,7 +14,7 @@ import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.
 import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { intestazione, nomeDi, preparaIFile, ricevutaDelCanone } from "../src/lavoro/ricevuta.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
-import { databaseVuoto } from "./aiuto";
+import { databaseVuoto, viaDeiTigliDiPrima } from "./aiuto";
 import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, incassaIn, locazioneN, personaN, societaN, type Casa } from "./incassi";
 
 // Il bonifico sul conto di ƎE (pezzo 7, sessione 7b; docs/storie-di-prova.md, «Pezzo 7», storia 3; ticket
@@ -984,7 +984,7 @@ describe("gli incassi e le ricevute di prima della sessione 7b", () => {
       const scritto = JSON.parse(readFileSync(giornale, "utf8")) as { entries: { idx: number }[] };
       writeFileSync(giornale, JSON.stringify({ ...scritto, entries: scritto.entries.filter((e) => e.idx <= 33) }));
       await migrate(vecchio.db, { migrationsFolder: cartella });
-      await caricaViaDeiTigli(vecchio.db);
+      await viaDeiTigliDiPrima(vecchio);
       const leggi = async <T extends object>(testo: string) => (await vecchio.pool.query<T>(testo)).rows;
       for (const n of [1, 2]) await creaCasaIn(vecchio.pool, n, { parziali: true });
       await notte(MARZO, vecchio.db);

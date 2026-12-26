@@ -6,6 +6,7 @@ import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { unita } from "../lavoro/importi.ts";
 import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
 import { collegamento, ConIlNumero } from "./chiama.tsx";
+import { DatiDelBonifico } from "./dati-del-bonifico.tsx";
 import { ComePreferisci, Ricevuto } from "./ricevuto.tsx";
 
 // La casa dei clienti a inizio mese (sessione 4c; DESIGN.md, «Rifinitura delle schermate interne»): un solo riquadro in
@@ -84,7 +85,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
           {/* In fondo: aperto, il suo «Salva» non sta accanto a un altro pulsante. */}
-          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} perLa={casa.perLa} telefono={telefono} />}
+          {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} ibanManca={casa.ibanManca} perLa={casa.perLa} telefono={telefono} />}
           {casa.prossimo && (
             <dl className="flex flex-col gap-1 border-t border-linea pt-4">
               <dt className="text-secondario text-testo-secondario">Prossimo pagamento</dt>
@@ -93,10 +94,15 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           )}
           {casa.dove && (
             <section aria-labelledby="dove" className="flex flex-col gap-3 rounded-interno border border-linea bg-tenue p-4">
-              <h2 id="dove" className="text-sezione">
-                Dove pagare
+              <h2 id="dove" className="text-sezione wrap-anywhere">
+                {casa.dove.titolo}
               </h2>
-              <p className="text-base wrap-anywhere">{casa.dove.testo}</p>
+              {casa.dove.testo && (
+                <p className="text-base wrap-anywhere">
+                  <ConIlNumero testo={casa.dove.testo} telefono={telefono} />
+                </p>
+              )}
+              {casa.dove.conto && <DatiDelBonifico conto={casa.dove.conto} />}
               {casa.dove.orari && <p className="text-secondario text-testo-secondario wrap-anywhere">Orari: {casa.dove.orari}</p>}
               {casa.dove.inAgenzia && conLaTessera && (
                 <>
