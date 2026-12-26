@@ -13,7 +13,7 @@ Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «
 - **una società** che oggi nessuno rappresenta: resta solo l'estratto conto, e la pagina dice perché;
 - **gli stessi soldi una volta sola,** con le difese della 7e; chi arriva secondo legge chi, quando e quanto. «Questi soldi sono già scritti?» guarda anche i giorni della banca, quando si sanno, e le altre case con lo stesso inquilino e lo stesso proprietario;
 - **quanto manca si legge nella scheda della casa** anche dove si paga a chi possiede, con l'ultimo arrivo scritto; perciò dopo il «Ricevuto» di Marta è tornato «Lo vede anche ƎE.»;
-- **chi paga prima che l'affitto cominci:** Sara lo può scrivere, Marta dal primo giorno d'affitto. Se l'affitto comincia dopo il giorno in cui si paga, il mese offerto è quello dopo;
+- **chi paga prima che l'affitto cominci:** Sara lo può scrivere, Marta quando l'affitto è cominciato. Se l'affitto comincia dopo il giorno in cui si paga (dal 15, canone entro il 5), il primo mese è quello dopo: Sara lo può scrivere subito, a Marta il pulsante compare dal 1° di quel mese;
 - **nel riquadro dell'attivazione:** «Nessun inquilino ancora: senza, non si registrano gli incassi»;
 - **un arrivo solo per due mesi:** chi abita la casa li legge tutti e due, anche quello già finito;
 - **tre tocchi veloci** su «Ricevuto» rispondevano da soli «Sì, sono altri» (basso della rilettura finale della 7e): corretto lì e in tutte le pagine con la stessa domanda.
@@ -104,7 +104,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». 
 
 *Le altre:* chi ha avuto i soldi si dice sempre per nome; se il canone adesso va altrove il mese in corso si può confermare ma non è in «Da fare»; chi ha comprato la casa legge i mesi di prima e non li conferma; il messaggio arriva anche a chi ha appena premuto.
 
-**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma dal primo giorno d'affitto (7f); **un inquilino con due case della stessa persona e un bonifico solo:** Marta può confermarlo in tutte e due, e niente l'avvisa (7m).
+**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma quando l'affitto è cominciato (7f); **un inquilino con due case della stessa persona e un bonifico solo:** Marta può confermarlo in tutte e due, e niente l'avvisa (7m).
 
 *Non provato:* Scalingo; persone; una banca vera.
 
