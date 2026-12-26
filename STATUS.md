@@ -1,5 +1,58 @@
 # Stato del progetto
 
+## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7e)
+Fatta **per intero** la **sessione 7e «Marta ha ricevuto»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7e». **A che pezzo siamo:** pezzo 7, quattro sessioni di dieci; la prossima è la **7f «Sara scrive per Marta»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7d ([#171](https://github.com/av3rgfx/EEcard3/pull/171)) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **Marta dice «Ricevuto»** quando vede i soldi sul suo conto, senza aspettare che Luca carichi niente. Conferma solo la cifra e il mese che legge: se intanto sono cambiati non si registra niente, e la pagina dice che cosa è cambiato, con chi, quando e quanto. Ha 8 secondi per annullare. Paolo il pulsante non ce l'ha; per una società lo preme chi la rappresenta quel giorno;
+- **«È arrivato di meno»:** scrive quanto è arrivato e legge quanto manca prima di confermare. Il resto resta aperto;
+- **dal giorno dopo la scadenza** è la prima cosa nella sua casa e, se ha più case, in «Da fare»; prima c'è già, in fondo. I mesi di prima ancora aperti restano in vista, anche dopo un cambio di inquilino;
+- **Luca, Anna e Paolo leggono** chi ha confermato, quando e quanto. Prima della conferma Luca legge «non ancora confermato» e che, se ha già fatto il bonifico, non deve fare altro. ƎE non fa nessuna ricevuta e nessuna consegna: il numero della serie non si muove e nella coda di Sara non arriva niente;
+- **«Questi sono altri soldi?»** protegge Marta e Sara dagli stessi soldi scritti due volte: con la stessa cifra guarda anche i giorni in cui sono stati scritti;
+- **il nome di chi rappresenta una società** non arriva più agli altri clienti, nemmeno nella consegna del pezzo 6;
+- **i messaggi** «canone pagato» e «acconto pagato» (solo il finto servizio), e i due testi lasciati dalla 7a: in agenzia si ritira «la parte pagata a ƎE» quando il resto è già sul conto, e in «Ricevute» si legge «Arrivati a Marta Ferri».
+
+**Pagine.** Nessun indirizzo nuovo; cambiano la casa di chi possiede e di chi abita, «Le mie case», «Ricevute» e la ricevuta di una consegna a una società. Prima e dopo, telefono e computer, in [docs/schermate/7e/](docs/schermate/7e/).
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Marta, dal telefono, ha visto i soldi sul conto, o non li vede; Luca vuole sapere se è a posto. **Primi 5 secondi:** per Marta la domanda, la cifra e «Ricevuto»; per Luca quanto, e se è confermato.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Media | «Questi sono altri soldi?» | la stessa conferma si leggeva tre volte, e la domanda si perdeva | durante la domanda «L'ultimo che hai confermato» non c'è | P19 (P) |
+| 2 | Bassa | casa di Marta con un resto | la cifra si legge due volte, nella domanda e sotto | tenuto: la seconda dice anche da chi | P19 (P) |
+| 3 | Bassa | «È arrivato di meno», telefono | «Conferma» può finire sotto la barra finché non si scorre | tenuto: scrivendo la cifra la pagina scorre da sé | P26 (P) |
+
+*Da conservare:* un solo pulsante arancione per pagina; che cosa parte scritto accanto ad «Annulla»; le stesse parole per chi conferma e per chi legge. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
+
+**Prove viste rosse.** Prima del codice quelle su «Sono altri soldi», sui giorni d'ingresso, sul nome di chi rappresenta una società (sei su nove) e sulla compilazione delle richieste. Le altre sono nate con il codice: perciò alla fine **una difesa tolta per volta** in una copia dell'app, 24 volte. Venti hanno fatto diventare rossa almeno una prova. Due prove mancavano davvero e ci sono adesso, viste rosse: un messaggio solo a persona, e chi entra a metà mese che non legge il mese di chi c'era. Le ultime due difese non cambiano niente di ciò che si legge.
+
+**Controlli.** Tipi e scrittura senza errori; **@@PROVE@@**; 43 PDF come attesi (veraPDF); costruzione riuscita; nel browser **@@E2E@@**. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato. Tutto insieme sulle stesse case, 270 giri da circa 28 operazioni: nessun blocco incrociato.
+
+**Velocità** (ms, macchina senza altro in esecuzione; la tabella è in ARCHITECTURE.md): la casa di chi entra 20,3–22,1 su 36, quella di chi riceve sul suo conto 19,9–23,4 su 36, la coda 15,6–17,5 su 30, la pagina di una persona 15,4–18,3 su 33 (all'inizio della sessione 23,3–25,8). Controlli 51 su 51, due in più. *Trovato dalla misura:* con le letture nuove la casa di un cliente passava da 16 a 255 ms, perché il database cominciava a compilare la richiesta prima di eseguirla; adesso non compila più nessuna richiesta dell'app.
+
+**Revisioni.** OCR in delega: 32 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. @@LETTORE@@
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». **Le più importanti:**
+1. **«Ricevuto» in «Da fare» dal giorno dopo la scadenza, e per 60 giorni;** poi il mese resta nella casa, ma non chiede più niente. *Alternativa:* finché il mese è aperto;
+2. **la domanda «sono altri soldi?» con la stessa cifra** esce anche oltre i 20 giorni, se i due sono scritti nello stesso mese per la stessa casa. *Alternativa:* solo i 20 giorni;
+3. **il PDF della consegna a una società** non lo aprono gli altri proprietari, perché porta il nome di chi la rappresenta: leggono la pagina, con la società. *Alternativa:* un PDF senza quel nome, per le consegne nuove;
+4. **il messaggio «canone pagato» parte anche a chi non abita più lì,** se c'era in quel mese, con il solo fatto. *Alternativa:* solo a chi abita ancora lì.
+
+*Le altre:* chi ha avuto i soldi si dice sempre per nome; se il canone adesso va altrove il mese in corso si può confermare ma non è in «Da fare»; chi ha comprato la casa legge i mesi di prima e non li conferma; il messaggio arriva anche a chi ha appena premuto.
+
+**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma dal primo giorno d'affitto (7f).
+
+*Non provato:* Scalingo; persone; una banca vera.
+
+*Proposta:* @@PR@@, da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+
+*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto, invariate; la prima serve prima della 7f.
+
+*Prossimo passo:* la **sessione 7f «Sara scrive per Marta»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7d)
 Fatta **per intero** la **sessione 7d «Dove si paga»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7d». **A che pezzo siamo:** pezzo 7, tre sessioni di dieci; la prossima è la **7e «Marta ha ricevuto»** (messaggio in START_HERE.md).
 
@@ -78,7 +131,7 @@ Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall
 |---|---|
 | Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa (*fatto*) |
 | «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d (*fatto*) |
-| Lo stesso bonifico può rientrare senza domanda se Sara scrive il giorno di oggi invece di quello della banca; e, quando si potrà rifare un affitto nella stessa casa, se manca il giorno d'ingresso di una persona nuova | 7e |
+| Lo stesso bonifico può rientrare senza domanda se Sara scrive il giorno di oggi invece di quello della banca; e, quando si potrà rifare un affitto nella stessa casa, se manca il giorno d'ingresso di una persona nuova | 7e (*fatto*) |
 | I soldi arrivati a chi possiede non dicono la base della verifica né il giorno dell'accredito | 7f |
 | Una casa si può attivare senza nessun inquilino, e poi non se ne può più aggiungere: ƎE non registra incassi | 7f per la riga che avvisa, 17-bis per aggiungerlo |
 | Quando arriva di più, la pagina dice quanto manca e non quanto è in più | 7m per le frasi, pezzo 8 per la conferma vera |
