@@ -268,7 +268,7 @@ describe("chi può, e chi no", () => {
   test("un modulo scritto a mano con un mese o un affitto che non sono suoi: come se la casa non ci fosse", async () => {
     il("2027-03-08");
     const r = await daPremere(MARTA);
-    for (const altro of [{ mese: "ieri" }, { mese: "2027-13-01/127500" }, { mese: `${MARZO}/127500; drop` }, { mese: "2027-06-01/127500" }, { affitto: "ieri" }, { affitto: randomUUID() }, { modulo: "ieri" }, { per: "ieri" }]) {
+    for (const altro of [{ mese: "ieri" } as Record<string, string>, { mese: "2027-13-01/127500" }, { mese: `${MARZO}/127500; drop` }, { mese: "2027-06-01/127500" }, { affitto: "ieri" }, { affitto: randomUUID() }, { modulo: "ieri" }, { per: "ieri" }]) {
       expect((await preme(MARTA, r, { altro })).stato, JSON.stringify(altro)).toBe(404);
     }
     expect(await (await dispositivo(MARTA))(`/casa/${ID_TIGLI}`, { invia: campiDi(r), origine: "https://altrove.example" })).toMatchObject({ stato: 403 });

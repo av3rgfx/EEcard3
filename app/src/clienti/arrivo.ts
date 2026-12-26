@@ -39,7 +39,6 @@ export type RicevutoInPagina = {
 export const QUANTO = "Scrivi quanto è arrivato, per esempio 1.180,00.";
 export const troppo = (nome: string, manca: number) => `Per ${nome} mancano ${euro(manca)}: qui non si scrive di più. Se è arrivato di più, conferma il mese e chiama ƎE.`;
 const nelMese = (mese: string, oggi: string) => meseConLAnno(mese, oggi).toLowerCase();
-const di = (nome: string) => (/^[aeiou]/i.test(nome) ? `d'${nome}` : `di ${nome}`);
 
 // Più di tanti mesi non si elencano: si dice quanti sono, e fino a quale. L'elenco intero con il totale è del pezzo 9.
 const IN_FILA = 3;
@@ -59,7 +58,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   // Il mese in corso di una casa che adesso paga a ƎE: può essere arrivato qui, ma non è la prima cosa da pensare.
   const qui = casa.dove === "bonifico-proprietario" || mese < `${oggi.slice(0, 7)}-01`;
   const daFare = qui && passati > 0 && passati <= GIORNI_IN_DA_FARE;
-  const domanda = manca < dovuto ? `Vedi altri ${euro(manca)} ${di(nome)} ${sulConto}?` : `${passati > 0 ? "Hai visto" : "Vedi già"} i soldi ${di(nome)} ${sulConto}?`;
+  const domanda = manca < dovuto ? `Vedi altri ${euro(manca)} di ${nome} ${sulConto}?` : `${passati > 0 ? "Hai visto" : "Vedi già"} i soldi di ${nome} ${sulConto}?`;
   const sempre = new Set(forseGiaConfermati(scritti, { locazioneId: a.id, mesi: [mese], importo: null, oggi }).map((s) => s.id));
   const ultimo = casa.ricevuti[0];
   const altri = a.diPrima.filter((m) => m.mese > mese && m.confermano.some((c) => c.lui));
@@ -75,7 +74,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
     titolo: domanda,
     cifra: euro(manca),
     da: inquilini ? `da ${inquilini}` : "",
-    delMese: manca < dovuto ? conIlPunto(`${maiuscola(di(nome))} mancano ancora ${euro(manca)}`) : conIlPunto(`${maiuscola(nome)} è di ${euro(dovuto)}`),
+    delMese: manca < dovuto ? conIlPunto(`Di ${nome} mancano ancora ${euro(manca)}`) : conIlPunto(`${maiuscola(nome)} è di ${euro(dovuto)}`),
     daFare,
     ultimo: ultimo ? lUltimoInParole(ultimo, oggi, societa) : null,
     altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${altri.length > IN_FILA ? quantiMesi(altri, oggi) : inElenco(altri.map((m) => `${nelMese(m.mese, oggi)} (${euro(m.manca)})`))}.` : null,

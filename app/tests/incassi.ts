@@ -163,6 +163,8 @@ export async function cambiaDovePaga(pool: pg.Pool, n: number, dove: "agenzia" |
 // davanti; senza dirlo è quella giusta, letta un momento prima.
 export type ArrivoScritto = {
   id?: string;
+  // Se non è quello della casa numero n.
+  locazione?: string;
   aChi?: string;
   societa?: { id: string; rappresentante: string };
   parti?: [mese: string, importo: number, mancava?: number][];
@@ -173,6 +175,7 @@ export type ArrivoScritto = {
 };
 export async function arrivaIn(pool: pg.Pool, n: number, a: ArrivoScritto = {}) {
   const id = a.id ?? randomUUID();
+  const locazione = a.locazione ?? locazioneN(n);
   const parti = a.parti ?? [[FEBBRAIO, 91000]];
   const c = await pool.connect();
   try {
@@ -181,7 +184,7 @@ export async function arrivaIn(pool: pg.Pool, n: number, a: ArrivoScritto = {}) 
       `insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, registrato_il)
        select $1, l.id, l.agenzia_id, $3, $4, $5, $6, $7, $8, $9 from locazione l where l.id = $2`,
       [
-        ...[id, locazioneN(n), a.societa ? null : (a.aChi ?? ID_MARTA), a.societa?.id ?? null, a.societa?.rappresentante ?? null],
+        ...[id, locazione, a.societa ? null : (a.aChi ?? ID_MARTA), a.societa?.id ?? null, a.societa?.rappresentante ?? null],
         ...[a.importo ?? parti.reduce((somma, [, importo]) => somma + importo, 0), a.fonte ?? (a.daLavoro ? "telefono" : "piattaforma"), a.daLavoro ?? null, a.il ?? "2027-02-03T08:42:00Z"],
       ],
     );
@@ -189,7 +192,7 @@ export async function arrivaIn(pool: pg.Pool, n: number, a: ArrivoScritto = {}) 
       await c.query(
         `insert into parte_dell_incasso (arrivo_id, canone_del_mese_id, importo, mancava)
          select $1, k.id, $3, coalesce($5, t.dovuto - t.pagato) from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.mese = $2 and k.locazione_id = $4`,
-        [id, mese, importo, locazioneN(n), mancava ?? null],
+        [id, mese, importo, locazione, mancava ?? null],
       );
     }
     await c.query("commit");

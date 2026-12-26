@@ -314,7 +314,8 @@ const Resto = ({ r, arrivati }: { r: RicevutoInPagina; arrivati: number }) => (
   </dl>
 );
 
-// «È arrivato di meno»: la cifra, e quanto manca ancora prima di confermare. Senza JavaScript si legge con «Continua».
+// «È arrivato di meno»: la cifra, e quanto manca ancora prima di confermare. Senza JavaScript si legge con «Continua», che resta acceso:
+// spento, non si riaccenderebbe scrivendo la cifra giusta.
 function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, conferma, chiudi }: { r: RicevutoInPagina; scritta: string; scrivi: (s: string) => void; occupato: boolean; inRete: boolean; principale: boolean; conferma: () => void; chiudi: () => void }) {
   const conJavaScript = useConJavaScript();
   const indietro = useIndirizzo();
@@ -367,9 +368,14 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, conferma, ch
         </div>
       </div>
       <div role="status">{giusto && <Resto r={r} arrivati={importo} />}</div>
+      {!conJavaScript && sbagliato && (
+        <p id={`${id}-perche`} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo wrap-anywhere">
+          {unita(perche ?? "")}
+        </p>
+      )}
       {giusto && importo < r.manca && <p className="text-base wrap-anywhere">Il resto si conferma quando arriva. {NIENTE_SOLLECITI(r.inquilini)}</p>}
       <div className={filaDelFoglio}>
-        <PulsanteConPerche id={`${id}-perche`} testo={giusto && conJavaScript ? `Conferma ${unita(euro(importo))}` : conJavaScript ? "Conferma" : "Continua"} perche={conJavaScript || sbagliato ? perche : null} occupato={occupato} secondario={!principale} />
+        <PulsanteConPerche id={`${id}-perche`} testo={giusto && conJavaScript ? `Conferma ${unita(euro(importo))}` : conJavaScript ? "Conferma" : "Continua"} perche={conJavaScript ? perche : null} occupato={occupato} secondario={!principale} />
         <div className="flex flex-col laterale:flex-1">
           <Link
             to={indietro}
