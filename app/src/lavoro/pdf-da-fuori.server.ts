@@ -1,0 +1,116 @@
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdtemp, open, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as FlussoDiNode } from "node:stream/web";
+import { sql } from "drizzle-orm";
+import type { Database } from "../db.server.ts";
+import { fila } from "../fila.ts";
+import { haLaPagina } from "../typst.server.ts";
+import type { Esecutore } from "./case.server.ts";
+import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type Rifiuto } from "./contabile.ts";
+
+// Un PDF che arriva da fuori: come si riceve, si controlla, si salva e si apre (pezzo 6, sessione 6e; ARCHITECTURE.md, «Esiti della sessione
+// 6e»). Una lavorazione sola per tutte e due le contabili, quella di ƎE (contabile.server.ts) e quella di chi abita (sessione 7h,
+// contabile-di-chi-abita.server.ts). Chi può caricarlo e chi può aprirlo lo decide chi chiama, prima.
+
+// Una contabile da controllare o da salvare per volta: l'app sta in 256 MB. Chi aspetta ha già la sua sul disco.
+const unaPerVolta = fila(1);
+// Il file non sta mai intero in memoria, né arrivando né uscendo: la strada verso il database ne fa più copie, e con cinque da
+// 20 MB caricate e dieci aperte insieme l'app si fermava (fine del pezzo 6).
+const PEZZO_CHE_ARRIVA = 256 * 1024;
+
+// Il file già controllato. «aPezzi» lo porta nella transazione, da chiamare prima di bloccare qualcosa: sono fino a 20 MB. I pezzi si
+// uniscono nel database, che ha la sua memoria (IL_CONTENUTO).
+export type PdfDaSalvare = { aPezzi: (tx: Esecutore) => Promise<void> };
+export const IL_CONTENUTO = sql`(select string_agg(contenuto, ''::bytea order by n) from pezzo_della_contabile)`;
+
+// «dichiarati»: il peso scritto nella richiesta, che può mancare o essere falso. Il corpo si scrive sul disco man mano, contando.
+export async function conIlPdf<Esito>(corpo: ReadableStream<Uint8Array> | null, dichiarati: number | null, salva: (pdf: PdfDaSalvare) => Promise<Esito>): Promise<Esito | { esito: "rifiutata"; perche: Rifiuto }> {
+  if (dichiarati !== null && dichiarati > PESO_DELLA_CONTABILE) return { esito: "rifiutata", perche: "troppo-grande" };
+  if (!corpo) return { esito: "rifiutata", perche: "non-pdf" };
+  const cartella = await mkdtemp(path.join(tmpdir(), "connetto-contabile-"));
+  try {
+    const file = path.join(cartella, "contabile.pdf");
+    const peso = await scrivi(corpo, file);
+    const perche = rifiutoSubito(peso, await inizioDi(file)) ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
+    if (perche) return { esito: "rifiutata", perche };
+    const aPezzi = async (tx: Esecutore) => {
+      await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
+      let n = 0;
+      for await (const pezzo of createReadStream(file, { highWaterMark: PEZZO_CHE_ARRIVA })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
+    };
+    return await unaPerVolta(() => salva({ aPezzi }));
+  } finally {
+    await rm(cartella, { recursive: true, force: true });
+  }
+}
+
+// Quanti byte sono arrivati davvero. Oltre il massimo si smette di leggere.
+async function scrivi(corpo: ReadableStream<Uint8Array>, file: string): Promise<number> {
+  let peso = 0;
+  await pipeline(
+    Readable.fromWeb(corpo as FlussoDiNode<Uint8Array>),
+    async function* finoAlMassimo(pezzi: AsyncIterable<Uint8Array>) {
+      for await (const pezzo of pezzi) {
+        peso += pezzo.length;
+        if (peso > PESO_DELLA_CONTABILE) return;
+        yield pezzo;
+      }
+    },
+    createWriteStream(file, { mode: 0o600 }),
+  );
+  return peso;
+}
+
+async function inizioDi(file: string): Promise<Uint8Array> {
+  const aperto = await open(file);
+  try {
+    const { buffer, bytesRead } = await aperto.read(new Uint8Array(PRIMI_BYTE), 0, PRIMI_BYTE, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await aperto.close();
+  }
+}
+
+async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
+  if (!(await haLaPagina(file, 1))) return "non-si-apre";
+  return (await haLaPagina(file, PAGINE_DELLA_CONTABILE + 1)) ? "troppe-pagine" : null;
+}
+
+// --- Un PDF salvato, per chi lo può aprire. Si legge a pezzi, uno per volta, e due alla volta fra tutti quelli che aprono: dieci aperture
+// insieme non tengono in memoria né dieci file da 20 MB né le copie di dieci pezzi.
+const PEZZO = 1024 * 1024;
+const dueAllaVolta = fila(2);
+// «nome»: lo sceglie Connetto, mai chi ha caricato il file.
+export function rispostaConIlPdf(db: Database, { tabella, id, peso, nome }: { tabella: "contabile_della_consegna" | "contabile_di_chi_abita"; id: string; peso: number; nome: string }): Response {
+  let da = 1;
+  const corpo = new ReadableStream<Uint8Array>(
+    {
+      async pull(strada) {
+        const { rows } = await dueAllaVolta(() => db.execute<{ pezzo: Buffer }>(sql`select substring(contenuto from ${da}::integer for ${PEZZO}::integer) as pezzo from ${sql.identifier(tabella)} where id = ${id}`));
+        if (rows[0]) strada.enqueue(new Uint8Array(rows[0].pezzo));
+        da += PEZZO;
+        if (da > peso) strada.close();
+      },
+    },
+    // Niente in anticipo: chi chiede solo le intestazioni (HEAD) non legge il file.
+    { highWaterMark: 0 },
+  );
+  return new Response(corpo, {
+    headers: {
+      "Cache-Control": "no-store",
+      // Lo diciamo noi, e il browser non prova a indovinare: un file che viene da fuori non diventa mai una pagina. Le altre due
+      // valgono anche se un programma lo aprisse come tale: nessuno script, e nessun altro sito lo mette dentro una sua pagina.
+      // Senza «sandbox»: i Safari di prima del 2025 con quello non aprono i PDF (bugs.webkit.org 284594).
+      "Content-Type": "application/pdf",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "script-src 'none'; frame-ancestors 'none'",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "Content-Disposition": `inline; filename="${nome}.pdf"`,
+      "Content-Length": String(peso),
+    },
+  });
+}

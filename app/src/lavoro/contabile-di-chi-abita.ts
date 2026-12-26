@@ -1,0 +1,27 @@
+// La contabile di chi abita (pezzo 7, sessione 7h): ciò che serve sia al server sia alla pagina.
+import type { Rifiuto } from "./contabile.ts";
+
+// «Non è arrivato» arriva con il pezzo 9, «arrivato a ƎE» con il 17-bis.
+export const RISPOSTE_ALLA_CONTABILE = ["arrivato", "di-meno", "gia-confermato"] as const;
+export type RispostaAllaContabile = (typeof RISPOSTE_ALLA_CONTABILE)[number];
+
+// Le stesse regole della contabile di ƎE (contabile.ts), dette a chi ha fatto il bonifico: che cosa non va e che cosa fare. Le foto arrivano
+// con le sessioni 7j–7l.
+export function rifiutoPerChiAbita(perche: Rifiuto): string {
+  switch (perche) {
+    case "non-pdf":
+      return "Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dall'app o dal sito della banca: una foto o una schermata per ora non vanno bene.";
+    case "non-si-apre":
+      return "Questo file non si apre: è rovinato, o protetto da una password. Scaricalo di nuovo dalla banca.";
+    case "troppo-grande":
+      return "Questo file è troppo grande: al massimo 20 MB. Serve solo la contabile di questo bonifico.";
+    case "troppe-pagine":
+      return "Questo file è troppo lungo: al massimo 20 pagine. Serve solo la contabile di questo bonifico.";
+  }
+}
+
+// Dove si apre il file. Chi può lo decide la strada, ogni volta.
+export const fileDellaContabile = (id: string) => `/contabili/${id}/contabile.pdf`;
+export const fileDellaContabilePerEE = (id: string) => `/lavoro/contabili/${id}/contabile.pdf`;
+// Il nome del file lo sceglie Connetto: quello di chi l'ha caricato non si salva.
+export const nomeDelFile = (mesi: readonly string[]) => `Contabile-${mesi.length > 1 ? `${mesi[0]?.slice(0, 7) ?? ""}-${mesi.at(-1)?.slice(0, 7) ?? ""}` : (mesi[0]?.slice(0, 7) ?? "")}`;
