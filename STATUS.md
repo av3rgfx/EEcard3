@@ -30,9 +30,9 @@ Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «
 
 *Da conservare:* nessuna base già segnata; la cifra nel pulsante; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
 
-**Prove viste rosse.** Prima del codice solo quelle dei tocchi veloci e della cifra che senza JavaScript poteva non essere quella registrata; le altre sono nate con il codice. Perciò alla fine **una difesa tolta per volta** in una copia dell'app, circa 60 volte: tutte hanno fatto diventare rossa almeno una prova. Quindici non ne avevano (tredici trovate così, due dal lettore indipendente): scritte, e viste rosse. Rosse prima della correzione anche quelle dei due difetti medi trovati dal lettore.
+**Prove viste rosse.** Prima del codice solo quelle dei tocchi veloci e della cifra che senza JavaScript poteva non essere quella registrata; le altre sono nate con il codice. Perciò alla fine **una difesa tolta per volta** in una copia dell'app, circa 70 volte: alla fine ognuna fa diventare rossa almeno una prova. Quindici non ne avevano (tredici trovate così, due dal lettore indipendente): scritte, e viste rosse. Rosse prima della correzione anche quelle dei due difetti medi trovati dal lettore.
 
-**Controlli.** @@CONTROLLI@@
+**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, **2.192 prove su 2.192** in 78 file, i 43 PDF come attesi, costruzione, velocità 53 su 53, **183 prove nel browser su 183**, con axe in chiaro e in scuro. Tutti verdi anche i controlli di GitHub.
 
 **Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda. Tre giri interi a macchina ferma, 53 controlli su 53 ogni volta: scheda della casa 24,4–29,7 ms su 39 (dove si paga a chi possiede 28,6–29,5), pagina nuova 26,5–30,1 su 39, la casa di chi riceve 23,7–29,3 su 36, coda 24,5–25,9 su 30. Tabella con il «prima» in ARCHITECTURE.md.
 
@@ -50,7 +50,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7f». 
 
 *Non provato:* Scalingo; persone; un estratto conto vero.
 
-*Proposta:* @@PR@@, da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+*Proposta:* [#173](https://github.com/av3rgfx/EEcard3/pull/173), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
 
