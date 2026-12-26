@@ -28,6 +28,15 @@ describe("collegamento al database", () => {
     }
   });
 
+  test("le richieste non si compilano: per quelle brevi costa molto più della lettura (sessione 7e)", async () => {
+    const { pool, chiudi: chiudiQuesto } = creaDatabase(process.env.DATABASE_URL);
+    try {
+      expect((await pool.query("show jit")).rows).toEqual([{ jit: "off" }]);
+    } finally {
+      await chiudiQuesto();
+    }
+  });
+
   test("senza DATABASE_URL si ferma con un messaggio chiaro", () => {
     expect(() => creaDatabase(undefined)).toThrow("DATABASE_URL non è impostata");
     expect(() => creaDatabase("")).toThrow("DATABASE_URL non è impostata");
