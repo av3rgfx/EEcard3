@@ -13,7 +13,7 @@ import { meseDopo } from "./correzione.ts";
 import { dividi, manca, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
 import type { DovePaga } from "./incarico.ts";
 import { chiLiHaPagati, importoScritto, mesiScelti, scriviLeParti } from "./incasso.server.ts";
-import { aLui, SOLDI_DI_CHI_RICEVE, SOLDI_DI_QUEI_MESI, type SoldiLetti } from "./soldi-gia-scritti.server.ts";
+import { aLui, SOLDI_DI_CHI_RICEVE, SOLDI_DI_QUEI_MESI, type SoldiLetti, ULTIMI_GIORNI } from "./soldi-gia-scritti.server.ts";
 import { mentreSiRegistra, registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // I soldi arrivati a chi possiede (pezzo 7, sessione 7a; ticket .scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md,
@@ -251,7 +251,8 @@ export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: D
 
 // Nella scheda della casa, dove il canone va sul conto di chi possiede (sessione 7f): quanto manca di ogni affitto e l'ultimo arrivo scritto,
 // da chiunque. Una riga per affitto e per chi l'incarico indica, o indicava quando il mese non era ancora pagato. Non serve che ci sia un
-// inquilino in Connetto. «adesso»: è chi l'incarico indica oggi.
+// inquilino in Connetto. «adesso»: è chi l'incarico indica oggi. Pagato tutto, un arrivo resta in vista per un mese anche dove adesso si paga
+// in un altro modo: a chi l'ha appena confermato la sua pagina dice «Lo vede anche ƎE».
 export type AffittoDaRicevere = {
   locazioneId: string;
   aChiId: string;
@@ -286,7 +287,8 @@ export const affittiDaRicevereInJson = (casa: SQL, oggi: string) => sql`(
           'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = a.da_lavoro_id)) as ultimo
       from arrivo a where a.locazione_id = l.id and coalesce(a.persona_id, a.societa_id) = r.id order by a.registrato_il desc, a.id limit 1) u on true
   where exists (select from proprieta p where p.casa_id = ${casa} and (p.persona_id = r.persona or p.societa_id = r.societa) and ${DI_OGGI("p", oggi)})
-    and (m.mese is not null or (r.adesso and (l.al is null or l.al >= ${oggi}::date) and incarico_firmato_da_tutti(${casa}, ${oggi}::date))))`;
+    and (m.mese is not null or (r.adesso and (l.al is null or l.al >= ${oggi}::date) and incarico_firmato_da_tutti(${casa}, ${oggi}::date))
+      or (u.ultimo ->> 'scritto')::date > ${oggi}::date - ${ULTIMI_GIORNI}::integer))`;
 
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
 // abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo.

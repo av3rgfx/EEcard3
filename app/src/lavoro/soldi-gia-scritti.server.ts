@@ -15,7 +15,7 @@ const aRoma = (quando: string) => sql.raw(`(${quando} at time zone 'Europe/Rome'
 // ultimi, di qualunque giorno, e tutti quelli scritti nell'ultimo mese: prima la domanda non li guarda (20 giorni, o lo stesso mese del
 // calendario). «chi»: solo i suoi, e allora il nome non serve. «perEE»: chi lavora in agenzia può scrivere un accredito di un anno fa, e la
 // domanda guarda i giorni della banca: si leggono quelli di tutto quell'anno, con chi di ƎE li ha scritti. Fuori da lì il nome non si legge.
-const ULTIMI_GIORNI = 31;
+export const ULTIMI_GIORNI = 31;
 const NELL_ANNO = GIORNI_INDIETRO + GIORNI_DEGLI_STESSI_SOLDI;
 const chiHaScritto = (perEE: boolean, quale: string) => (perEE ? sql`, 'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = ${sql.raw(quale)})` : sql``);
 export const SOLDI_DI_CHI_RICEVE = (casaId: SQL, oggi: string, chi: SQL | null = null, { perEE = false } = {}) => {

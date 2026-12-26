@@ -440,8 +440,11 @@ describe("quanto manca, nella scheda della casa", () => {
     expect(await scheda(1, "2027-04-02")).toMatchObject([{ mese: DI_MARZO, altri: 1 }]);
     await cambiaDovePaga(prova.pool, 1, "bonifico-ee", "2027-04-01");
     expect(await scheda(1, "2027-04-02")).toMatchObject([{ aChi: "Marta Ferri", adesso: false, mese: DI_MARZO, altri: 0 }]);
-    expect(await scrive({ da: estratto(), adesso: il("2027-04-02T08:00:00Z") })).toMatchObject(REGISTRATO);
-    expect(await scheda(1, "2027-04-02")).toEqual([]);
+    // Appena confermato resta in vista, anche se è l'ultimo che poteva arrivare a lei: la sua pagina dice «Lo vede anche ƎE».
+    expect(await scrive({ da: daMarta, adesso: il("2027-04-02T08:00:00Z") })).toMatchObject(REGISTRATO);
+    expect(await scheda(1, "2027-04-02")).toMatchObject([{ adesso: false, mese: null, ultimo: { importo: DOVUTO, daEE: false } }]);
+    expect(await scheda(1, "2027-05-02")).toMatchObject([{ mese: null }]);
+    expect(await scheda(1, "2027-05-03")).toEqual([]);
   });
 
   test("dove si paga in agenzia o a ƎE, in una casa da attivare, venduta, o di un'altra agenzia: niente", async () => {

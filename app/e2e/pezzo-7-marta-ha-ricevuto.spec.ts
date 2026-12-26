@@ -14,7 +14,7 @@ import { accendiAllOra, clienteEntra, COMPUTER, guarda, schermata, TELEFONO } fr
 const APP = "http://localhost:3130";
 const [MARZO, MARTA, LUCA, PAOLO] = ["2027-03-01", "marta.ferri@esempio.it", "luca.benassi@esempio.it", "paolo.gentile@esempio.it"] as const;
 const LA_CASA = `/casa/${ID_TIGLI}`;
-const FATTO = "Hai confermato 1.275,00 € per marzo, il 9 marzo.";
+const FATTO = "Hai confermato 1.275,00 € per marzo, il 9 marzo. Lo vede anche ƎE.";
 const DOPO_GLI_8_SECONDI = { timeout: 12_000 };
 
 test.use({ baseURL: APP });

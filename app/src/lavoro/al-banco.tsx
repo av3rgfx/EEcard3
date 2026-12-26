@@ -675,9 +675,11 @@ export function SoldiArrivati({ casaId, affitto: a, oggi, principale }: { casaId
         </>
       }
     >
-      <Link to={paginaDellArrivo({ casaId, locazioneId: a.locazioneId, aChiId: a.aChiId })} className={azione(principale)}>
-        Soldi arrivati a {a.aChi}
-      </Link>
+      {(a.mese !== null || (a.adesso && (a.al === null || a.al >= oggi))) && (
+        <Link to={paginaDellArrivo({ casaId, locazioneId: a.locazioneId, aChiId: a.aChiId })} className={azione(principale)}>
+          Soldi arrivati a {a.aChi}
+        </Link>
+      )}
     </CartaDelCanone>
   );
 }
