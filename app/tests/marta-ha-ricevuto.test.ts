@@ -495,6 +495,61 @@ describe("nessun mese aperto sparisce", () => {
     await righe("delete from account where email = 'elisa.conti@esempio.it'");
   });
 
+  test("meno di 20 giorni, in due mesi diversi: marzo confermato il 31 marzo, e il 2 aprile per aprile esce la domanda; il 20 aprile no", async () => {
+    il("2027-03-31");
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject(REGISTRATO);
+    await notte(APRILE);
+    for (const giorno of ["2027-04-02", "2027-04-19"]) {
+      il(giorno);
+      const aprile = await daPremere(MARTA);
+      expect(aprile.scritti, giorno).toMatchObject([{ testo: "Hai già confermato 1.275,00 € per marzo, il 31 marzo.", sempre: true }]);
+      // Anche con un'altra cifra, e anche se la pagina non l'ha chiesto.
+      expect(await preme(MARTA, aprile), giorno).toMatchObject({ esito: "altri-soldi" });
+      expect(await preme(MARTA, aprile, { importo: "900" }), giorno).toMatchObject({ esito: "altri-soldi" });
+    }
+    il("2027-04-20");
+    const aprile = await daPremere(MARTA);
+    expect(aprile.scritti).toEqual([]);
+    expect(await preme(MARTA, aprile)).toMatchObject(REGISTRATO);
+  });
+
+  test("entra in un affitto già cominciato, o ne esce mentre continua: dei mesi aperti legge solo i suoi", async () => {
+    await notte(APRILE);
+    // Un mese di prima e uno dopo per ciascuno: Luca c'è sempre.
+    const ELISA = "elisa.conti@esempio.it";
+    await aMano(`insert into persona (id, agenzia_id, nome, cognome) values ('${personaN(55)}', '${ID_AGENZIA}', 'Elisa', 'Conti') on conflict do nothing;
+      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${ID_LOCAZIONE_IN_CORSO}', '${personaN(55)}', '${ID_AGENZIA}', '2027-04-01')`);
+    await conAccount(personaN(55), ELISA);
+    il("2027-04-03");
+    expect((await laCasa(LUCA)).mesiDiPrima).toEqual([expect.stringContaining("Marzo: ")]);
+    expect((await laCasa(ELISA)).mesiDiPrima).toEqual([]);
+    // Esce il 30 aprile; maggio resta aperto e non è suo.
+    await aMano(`update inquilino set al = '2027-04-30' where persona_id = '${personaN(55)}'`);
+    il("2027-05-10");
+    await notte("2027-05-01");
+    expect((await apre(ELISA)).dati.abitate).toMatchObject([{ aperti: "Aprile (1.275,00 €): non risulta ancora confermato. Per questo mese chiama ƎE." }]);
+    await aMano(`delete from inquilino where persona_id = '${personaN(55)}'`);
+    await righe("delete from account where email = $1", [ELISA]);
+  });
+
+  test("l'affitto rifatto con un'altra persona nello stesso mese: chi entra non legge chi ha confermato il marzo di prima", async () => {
+    await creaCasa(prova.pool, 5, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
+    await notte(MARZO);
+    il("2027-03-10");
+    expect(await preme(MARTA, await daPremere(MARTA, casaN(5)), { casaId: casaN(5) })).toMatchObject(REGISTRATO);
+    await aMano(`update inquilino set al = '2027-03-15' where locazione_id = '${locazioneN(5)}'; update locazione set al = '2027-03-15' where id = '${locazioneN(5)}';
+      insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ('${locazioneN(56)}', '${casaN(5)}', '${ID_AGENZIA}', '2027-03-16', 90000, 0, 5);
+      insert into persona (id, agenzia_id, nome, cognome) values ('${personaN(56)}', '${ID_AGENZIA}', 'Bruno', 'Sala') on conflict do nothing;
+      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(56)}', '${personaN(56)}', '${ID_AGENZIA}', '2027-03-16')`);
+    await conAccount(personaN(56), "bruno.nuovo@esempio.it");
+    il("2027-04-03");
+    await notte(APRILE);
+    const bruno = await apre("bruno.nuovo@esempio.it", `/casa/${casaN(5)}`);
+    expect(bruno.dati.casa?.confermatiDiPrima).toEqual([]);
+    expect(bruno.testo).not.toContain("910");
+    await righe("delete from account where email = 'bruno.nuovo@esempio.it'");
+  });
+
   test("chi ha comprato la casa non conferma mai un mese di prima: legge di chiamare ƎE, e chi ha venduto non vede più niente", async () => {
     await creaCasa(prova.pool, 4, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
     await notte(MARZO);

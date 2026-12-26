@@ -165,17 +165,13 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
         <Controllo cosa="il «Ricevuto» è arrivato" seLibero />
       ) : daRispondere ? (
         <SonoAltriSoldi testi={forse(daRispondere.importo === null ? r.manca : centesimiDi(daRispondere.importo), chiesti ?? []).map((s) => s.testo)}>
-          <button
-            type="button"
-            className={secondarioNelFoglio}
-            onClick={() => {
+          <SiSonoAltri
+            rispondi={() => {
               const quelli = forse(daRispondere.importo === null ? r.manca : centesimiDi(daRispondere.importo), chiesti ?? []);
               arrivo.dimentica();
               setPasso({ chiede: false, invio: { ...daRispondere, visti: [...new Set([...quelli.map((s) => s.id), ...(chiesti ?? [])])] } });
             }}
-          >
-            Sì, sono altri
-          </button>
+          />
           <button
             type="button"
             className={secondarioNelFoglio}
@@ -286,6 +282,26 @@ function ApriDiMeno({ r, apri }: { r: RicevutoInPagina; apri: () => void }) {
     >
       È arrivato di meno
     </Link>
+  );
+}
+
+// La domanda compare dove c'era «Ricevuto»: il secondo di due tocchi veloci cadrebbe qui, e risponderebbe prima che si legga. Per un momento
+// non risponde; «No, sono gli stessi» sì, perché non registra niente.
+const IL_TEMPO_DI_VEDERLA = 700;
+function SiSonoAltri({ rispondi }: { rispondi: () => void }) {
+  const [siVede, setSiVede] = useState(false);
+  useEffect(() => {
+    const sveglia = setTimeout(() => {
+      setSiVede(true);
+    }, IL_TEMPO_DI_VEDERLA);
+    return () => {
+      clearTimeout(sveglia);
+    };
+  }, []);
+  return (
+    <button type="button" disabled={!siVede} className={secondarioNelFoglio} onClick={rispondi}>
+      Sì, sono altri
+    </button>
   );
 }
 

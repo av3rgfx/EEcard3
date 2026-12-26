@@ -148,6 +148,29 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await marta.context().close();
   });
 
+  // Il pulsante sparisce sotto il dito e al suo posto compaiono le risposte: il secondo tocco non deve rispondere da solo.
+  test("due tocchi veloci in fondo a «Ricevuto» non rispondono alla domanda «Questi sono altri soldi?»", async ({ browser }) => {
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 127_500]], il: "2027-03-08T08:42:00Z" });
+    const marta = await entra(browser, MARTA);
+    await expect(marta.getByRole("heading", { name: "Marzo è pagato" })).toBeVisible();
+    await ricevuto(marta).scrollIntoViewIfNeeded();
+    const dove = await ricevuto(marta).boundingBox();
+    if (!dove) throw new Error("«Ricevuto» non si vede");
+    const tocco = () => marta.mouse.click(dove.x + dove.width / 2, dove.y + dove.height - 5);
+    await tocco();
+    await marta.waitForTimeout(150);
+    await tocco();
+    const domanda = marta.getByRole("group", { name: "Questi sono altri soldi?" });
+    await expect(domanda).toContainText("Hai già confermato 1.275,00 € per marzo");
+    await marta.waitForTimeout(8_500);
+    await expect(domanda).toBeVisible();
+    expect(await arrivi()).toEqual([127_500]);
+    // Chi la legge e risponde va avanti come prima.
+    await domanda.getByRole("button", { name: "Sì, sono altri" }).click();
+    await expect(annulla(marta)).toBeFocused();
+    await marta.context().close();
+  });
+
   test("la rete cade dopo che il server ha registrato, con due telefoni: ne resta uno, e si legge ciò che è scritto", async ({ browser }) => {
     const marta = await entra(browser, MARTA);
     const computer = await browser.newContext({ baseURL: APP, viewport: COMPUTER, storageState: await marta.context().storageState() });
