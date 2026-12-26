@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
 import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, pulsanteSulFondo, scelta, secondarioNelFoglio } from "../componenti.tsx";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
-import { conIlPunto } from "./casa.ts";
+import { conIlPunto } from "./giorni.ts";
 import { ConIlNumero } from "./chiama.tsx";
 
 // Ciò che fa chi riceve i soldi (pezzo 6, sessione 6e; DESIGN.md, «Consegna inviata», «Interazioni e stati (percorso 1)» e
@@ -18,11 +18,43 @@ const quandoCambiaLaRete = (avvisa: () => void) => {
     window.removeEventListener("offline", avvisa);
   };
 };
-const useInRete = () => useSyncExternalStore(quandoCambiaLaRete, () => navigator.onLine, () => true);
+export const useInRete = () => useSyncExternalStore(quandoCambiaLaRete, () => navigator.onLine, () => true);
 
 // Quanto dura «Annulla»: la linea che si accorcia dura lo stesso (--durata-annulla, tema.css).
 const ANNULLA_PER = 8_000;
-const SENZA_RETE = "Serve la rete per mandare il «Ricevuto». Torna attivo da solo quando la rete c'è.";
+// Dopo gli 8 secondi, se nessuno ha premuto «Annulla» e la pagina è ancora qui.
+export function useFraPoco(attesa: boolean, fai: () => void) {
+  const manda = useRef(fai);
+  useEffect(() => {
+    manda.current = fai;
+  });
+  useEffect(() => {
+    if (!attesa) return;
+    const sveglia = setTimeout(() => {
+      manda.current();
+    }, ANNULLA_PER);
+    return () => {
+      clearTimeout(sveglia);
+    };
+  }, [attesa]);
+}
+// Al posto del pulsante, mentre si può ancora annullare. «cosa»: che cosa parte, se la pagina non lo dice già qui sopra.
+export function PartePoi({ id, cosa, annulla }: { id: string; cosa?: string; annulla: () => void }) {
+  return (
+    <div className="flex flex-col gap-3 overflow-hidden rounded-interno border border-linea bg-carta">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
+        <p role="status" id={id} className="min-w-0 flex-1 basis-40 text-base">
+          <span className="font-forte">Parte tra pochi secondi.</span> {cosa && `${cosa} `}Resta su questa pagina.
+        </p>
+        <button type="button" className={pulsanteSulFondo} aria-describedby={id} onClick={annulla}>
+          Annulla
+        </button>
+      </div>
+      <span aria-hidden="true" className="si-accorcia h-1 bg-rame motion-reduce:invisible" />
+    </div>
+  );
+}
+export const SENZA_RETE = "Serve la rete per mandare il «Ricevuto». Torna attivo da solo quando la rete c'è.";
 const RIPROVA = "Riprova tra poco; se non va ancora, chiama ƎE.";
 const NON_PARTITO: Partial<Record<string, string>> = {
   "non-registrato": `Il «Ricevuto» non è partito. Il collegamento si è interrotto: la consegna resta da confermare. ${RIPROVA}`,
@@ -43,24 +75,13 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
   const occupato = invio.state !== "idle";
   const momento = attesa ? "attesa" : controllo === "controllo" ? "controllo" : "pulsante";
 
-  const manda = useRef(() => undefined as unknown);
-  useEffect(() => {
-    manda.current = () => {
-      premuto();
-      return invio.submit({ intento: "ricevuto", consegna }, { method: "post" });
-    };
+  useFraPoco(attesa, () => {
+    setAttesa(false);
+    // Se intanto la rete è caduta non è partito niente: il pulsante torna, spento, con il perché.
+    if (!navigator.onLine) return;
+    premuto();
+    void invio.submit({ intento: "ricevuto", consegna }, { method: "post" });
   });
-  useEffect(() => {
-    if (!attesa) return;
-    const sveglia = setTimeout(() => {
-      setAttesa(false);
-      // Se intanto la rete è caduta non è partito niente: il pulsante torna, spento, con il perché.
-      if (navigator.onLine) void manda.current();
-    }, ANNULLA_PER);
-    return () => {
-      clearTimeout(sveglia);
-    };
-  }, [attesa]);
 
   // Il fuoco: su «Annulla», poi di nuovo sul pulsante, anche quando diventa «Riprova». Mai se intanto la persona è altrove
   // nella pagina: gli 8 secondi passano da soli.
@@ -85,24 +106,12 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
   return (
     <div ref={zona} className="flex flex-col gap-3 pt-3">
       {momento === "attesa" ? (
-        <div className="flex flex-col gap-3 overflow-hidden rounded-interno border border-linea bg-carta">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
-            <p role="status" id={`parte-${consegna}`} className="min-w-0 flex-1 basis-40 text-base">
-              <span className="font-forte">Parte tra pochi secondi.</span> Resta su questa pagina.
-            </p>
-            <button
-              type="button"
-              className={pulsanteSulFondo}
-              aria-describedby={`parte-${consegna}`}
-              onClick={() => {
-                setAttesa(false);
-              }}
-            >
-              Annulla
-            </button>
-          </div>
-          <span aria-hidden="true" className="si-accorcia h-1 bg-rame motion-reduce:invisible" />
-        </div>
+        <PartePoi
+          id={`parte-${consegna}`}
+          annulla={() => {
+            setAttesa(false);
+          }}
+        />
       ) : momento === "controllo" ? (
         <Controllo cosa="il «Ricevuto» è arrivato" seLibero />
       ) : parametri.get("ricevuto") === consegna ? (

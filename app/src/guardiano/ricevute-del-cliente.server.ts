@@ -24,7 +24,7 @@ export type ElencoLetto = { rapporti: RapportoLetto[]; case: (Indirizzo & { id: 
 type Comune = { agenziaId: string; giorno: string; registrata: string; importo: number; da: string; casa: Indirizzo };
 type DelCanoneLetta = NumeroDellaRicevuta &
   DaDecidere &
-  Comune & { di: "canone"; id: string; chi: string; mezzo: MezzoDellIncasso; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number; aEE: number }[] };
+  Comune & { di: "canone"; id: string; chi: string; mezzo: MezzoDellIncasso; mesi: { mese: string; aggiunto: string | null; importo: number; scadenza: string; dovuto: number; pagato: number; aEE: number; aChi: string[] }[] };
 // «id» e il numero sono vuoti se la consegna non ha una ricevuta. «chi»: la persona che ha ritirato, o che ha dato la delega.
 type DellaConsegnaLetta = DaDecidere &
   Comune & {
@@ -73,7 +73,8 @@ const perIntero = (canone: SQL, consegna: SQL) => sql`(select coalesce(json_agg(
       'registrata', (i.registrato_il at time zone 'Europe/Rome')::date, 'importo', i.importo, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
       'da', ${CHI_REGISTRA(sql`i.da_lavoro_id`)}, 'casa', ${LA_CASA(sql`l.casa_id`)},
       'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'importo', p.importo, 'scadenza', t.scadenza, 'dovuto', t.dovuto, 'pagato', t.pagato,
-          'aEE', (select sum(w.importo) from parte_dell_incasso w where w.canone_del_mese_id = k.id and w.incasso_id is not null)) order by k.mese), '[]')
+          'aEE', (select sum(w.importo) from parte_dell_incasso w where w.canone_del_mese_id = k.id and w.incasso_id is not null),
+          'aChi', array(select distinct ${nomeDi(sql`a.persona_id`, sql`a.societa_id`)} from parte_dell_incasso w join arrivo a on a.id = w.arrivo_id where w.canone_del_mese_id = k.id order by 1)) order by k.mese), '[]')
         from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t where p.incasso_id = i.id)) as ricevuta
   from ricevuta r join incasso i on i.id = r.incasso_id join locazione l on l.id = i.locazione_id where ${canone}
   union all
@@ -121,25 +122,45 @@ export function lElencoDelCliente({ rapporti, case: lette, voci }: ElencoLetto, 
 export type RicevutaDelCanone = Omit<DelCanoneLetta, "mesi"> & {
   // Quanto è andato a ogni mese, e com'è il mese adesso: quanto manca, e quanto ne è arrivato a ƎE; il resto è arrivato a chi
   // possiede (sessione 7a). «conto» è vuoto per un mese che non è suo, in una ricevuta pagata da lui.
-  mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number; aEE: number } | null }[];
+  mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number; aEE: number; aChi: string[] } | null }[];
 };
 // «contabile»: del bonifico, se chi guarda la può aprire.
-export type ConsegnaDelCliente = DellaConsegnaLetta & { contabile: boolean };
+// «chi» e «conferma.da» sono vuoti, e «pdf» è falso, se i soldi sono di una società che non è sua: il nome di chi la rappresenta lo
+// legge solo il suo rappresentante, e il PDF, che non si rifà mai, lo porta scritto (sessione 7e).
+export type ConsegnaDelCliente = Omit<DellaConsegnaLetta, "chi" | "conferma"> & {
+  chi: string | null;
+  conferma: (Omit<ConfermaLetta, "da"> & { da: string | null }) | null;
+  contabile: boolean;
+  pdf: boolean;
+};
 export type RicevutaDelCliente = RicevutaDelCanone | ConsegnaDelCliente;
 
 export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, personaId: string, oggi: string): RicevutaDelCliente[] {
   return ricevute.flatMap((letta): RicevutaDelCliente[] => {
     const fonti = fontiSeLaLegge(rapporti, letta, letta.mesi.map((m) => m.mese), personaId, oggi);
     if (!fonti) return [];
-    if (letta.di === "consegna") return [{ ...letta, contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, sonoSuoi(rapporti, letta, personaId, oggi), oggi) }];
+    if (letta.di === "consegna") {
+      const suoi = sonoSuoi(rapporti, letta, personaId, oggi);
+      const siDice = letta.societa === null || suoi;
+      const { conferma } = letta;
+      return [
+        {
+          ...letta,
+          chi: siDice ? letta.chi : null,
+          conferma: conferma && { ...conferma, da: siDice ? conferma.da : null },
+          contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, suoi, oggi),
+          pdf: siDice,
+        },
+      ];
+    }
     return [
       {
         ...letta,
-        mesi: letta.mesi.map(({ mese, aggiunto, importo, scadenza, dovuto, pagato, aEE }) => ({
+        mesi: letta.mesi.map(({ mese, aggiunto, importo, scadenza, dovuto, pagato, aEE, aChi }) => ({
           mese,
           aggiunto,
           importo,
-          conto: leggeIlMese(fonti, mese, oggi) ? { scadenza, dovuto, manca: dovuto - pagato, aEE } : null,
+          conto: leggeIlMese(fonti, mese, oggi) ? { scadenza, dovuto, manca: dovuto - pagato, aEE, aChi } : null,
         })),
       },
     ];

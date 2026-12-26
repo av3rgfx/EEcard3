@@ -12,7 +12,9 @@ export function creaDatabase(indirizzo: string | undefined) {
   if (!indirizzo) {
     throw new Error("DATABASE_URL non è impostata: serve l'indirizzo di PostgreSQL 17");
   }
-  const pool = new pg.Pool({ connectionString: indirizzo });
+  // Senza compilare le richieste («jit»): PostgreSQL lo fa quando stima che una richiesta costi molto, e per la casa di un cliente
+  // spendeva 200 ms a ogni apertura per una lettura che ne dura 2 (sessione 7e, misurato sui dati grandi). Qui sono tutte brevi.
+  const pool = new pg.Pool({ connectionString: indirizzo, options: "-c jit=off" });
   // Un collegamento inattivo chiuso dal database (riavvio, manutenzione) non deve fermare l'app: il pool lo scarta
   // e la richiesta dopo ne apre uno nuovo. Nel registro solo il codice, mai l'errore intero, che porta l'indirizzo
   // con la password (ARCHITECTURE.md, «Registri»).

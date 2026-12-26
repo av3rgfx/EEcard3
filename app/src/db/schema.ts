@@ -926,6 +926,8 @@ export const arrivo = pgTable(
     importo: integer("importo").notNull(),
     fonte: text("fonte", { enum: FONTI_DELL_ARRIVO }).notNull(),
     daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
+    // Chi l'ha scritto ha risposto «Sono altri soldi» (sessione 7e), come per il bonifico su ƎE.
+    altriSoldi: boolean("altri_soldi").notNull().default(false),
     registratoIl: creatoIl("registrato_il"),
   },
   (t) => [

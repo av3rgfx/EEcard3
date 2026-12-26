@@ -63,8 +63,9 @@ const gente = (affitto: SQL, oggi: string) => sql`(
   union all select r.persona_id from inquilino g join rappresentante r on r.societa_id = g.societa_id and ${rappresentaOggi(oggi)} where g.locazione_id = ${affitto})`;
 const inComune = (uno: SQL, altro: SQL, oggi: string) => sql`(${uno} = ${altro} or exists (${gente(uno, oggi)} intersect ${gente(altro, oggi)}))`;
 // Fra quali giorni i bonifici di un affitto possono essere dell'inquilino «x»: da poco prima che entri a poco dopo che esce. Quelli del
-// suo affitto anche molto prima, perché il primo mese si paga spesso alla firma. Senza il giorno d'ingresso, solo quelli del suo affitto.
-const daQuando = (affitto: SQL) => sql`case when x.locazione_id = ${affitto} then '-infinity' else x.dal - ${GIORNI_DEGLI_STESSI_SOLDI}::integer end`;
+// suo affitto anche molto prima, perché il primo mese si paga spesso alla firma. Se il giorno d'ingresso è ancora vuoto vale quello in cui
+// comincia il suo affitto «l» (sessione 7e); se manca anche quello, solo i soldi del suo affitto.
+const daQuando = (affitto: SQL) => sql`case when x.locazione_id = ${affitto} then '-infinity' else coalesce(x.dal, l.dal) - ${GIORNI_DEGLI_STESSI_SOLDI}::integer end`;
 const finoAQuando = sql`coalesce(x.al + ${GIORNI_DEGLI_STESSI_SOLDI}::integer, 'infinity')`;
 
 type Situazione = Indirizzo & {
@@ -220,7 +221,7 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DelBonifico, c
 
       const importo = importoScritto(campi.importo);
       const arrivato = leggiLArrivo(campi.arrivato, oggi);
-      const forse = forseGiaContati(ora.scritti, { mesi: mesi.map((m) => m.mese), arrivato: arrivato.arrivato, oggi });
+      const forse = forseGiaContati(ora.scritti, { mesi: mesi.map((m) => m.mese), importo, arrivato: arrivato.arrivato, oggi });
       const impedimento = cosaImpedisceIlBonifico({ mesi, importo, arrivato, daGuardare: forse.some((s) => !campi.visti.includes(s.id)) });
       if (impedimento?.perche === "altri-soldi") return { esito: "altri-soldi", scritti: forse };
       if (impedimento || importo === null || arrivato.arrivato === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };

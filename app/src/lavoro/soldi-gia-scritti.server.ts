@@ -1,0 +1,44 @@
+import { sql, type SQL } from "drizzle-orm";
+import type { SoldiGiaScritti } from "./arrivo.ts";
+
+// Che cosa è già scritto di ciò che una casa ha dato a chi riceve il canone (pezzo 7, sessione 7e; scelta C). Lo leggono la pagina di
+// chi conferma, dentro la richiesta del guardiano, e la conferma, con la casa bloccata: una lettura sola per tutte e due, così la
+// domanda della pagina e quella del server sono la stessa (forseGiaConfermati, in arrivo.ts).
+export type SoldiLetti = Omit<SoldiGiaScritti, "aLui"> & { aChiId: string | null };
+// Con il nome di chi li ha avuti, per chi legge un mese di prima già confermato: la persona, o la società.
+export type SoldiDiChiRiceve = SoldiLetti & { aChi: string };
+export const aLui = (letti: readonly SoldiLetti[], chi: string): SoldiGiaScritti[] => letti.map(({ aChiId, ...s }) => ({ ...s, aLui: aChiId === chi }));
+
+const aRoma = (quando: string) => sql.raw(`(${quando} at time zone 'Europe/Rome')::date`);
+// I soldi andati a chi riceve il canone di questa casa, di ogni affitto: confermati, o mandati da ƎE con un bonifico. Per ognuno gli
+// ultimi, di qualunque giorno, e tutti quelli scritti nell'ultimo mese: prima la domanda non li guarda (20 giorni, o lo stesso mese del
+// calendario). «chi»: solo i suoi, e allora il nome non serve.
+const ULTIMI_GIORNI = 31;
+export const SOLDI_DI_CHI_RICEVE = (casaId: SQL, oggi: string, chi: SQL | null = null) => {
+  const suoi = (di: "a" | "u") => (chi ? sql`and ${chi} in (${sql.raw(di)}.persona_id, ${sql.raw(di)}.societa_id)` : sql``);
+  const nome = chi ? sql`` : sql`'aChi', coalesce((select n.nome || ' ' || n.cognome from persona n where n.id = z.chi), (select s.ragione_sociale from societa s where s.id = z.chi)), `;
+  return sql`(select coalesce(json_agg(json_build_object('id', z.id, 'come', z.come, 'giorno', z.giorno, 'scritto', z.scritto, 'importo', z.importo, 'locazioneId', z.locazione_id,
+        'mesi', case when z.come = 'mandati'
+          then (select coalesce(json_agg(distinct k.mese order by k.mese), '[]') from parte_della_consegna q join canone_del_mese k on k.id = q.canone_del_mese_id where q.consegna_id = z.id)
+          else (select coalesce(json_agg(k.mese order by k.mese), '[]') from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.arrivo_id = z.id) end,
+        'aChiId', z.chi, ${nome}'daEE', z.da_ee) order by z.il desc), '[]')
+    from (select y.*, row_number() over (partition by y.chi order by y.il desc) as posto from (
+      select a.id, 'confermati' as come, ${aRoma("a.registrato_il")} as giorno, ${aRoma("a.registrato_il")} as scritto, a.registrato_il as il, a.importo, a.locazione_id, coalesce(a.persona_id, a.societa_id) as chi, a.da_lavoro_id is not null as da_ee
+      from arrivo a where a.locazione_id = any(array(select h.id from locazione h where h.casa_id = ${casaId})) ${suoi("a")}
+      union all
+      select u.id, 'mandati', u.giorno, ${aRoma("u.registrata_il")}, u.registrata_il, u.importo, null, coalesce(u.persona_id, u.societa_id), true
+      from consegna u where u.casa_id = ${casaId} and u.mezzo = 'bonifico' ${suoi("u")}) y) z
+    where z.posto = 1 or z.scritto > ${oggi}::date - ${ULTIMI_GIORNI}::integer)`;
+};
+
+// Tutto ciò che è già scritto di alcuni mesi di un affitto, a chiunque sia arrivato e di qualunque giorno.
+export const SOLDI_DI_QUEI_MESI = (locazioneId: string, mesi: string[]) => sql`(select coalesce(json_agg(json_build_object('id', z.id, 'come', z.come, 'giorno', z.giorno, 'scritto', z.scritto, 'importo', z.importo,
+      'locazioneId', ${locazioneId}::uuid, 'mesi', z.mesi, 'aChiId', z.chi, 'daEE', z.da_ee) order by z.il desc), '[]')
+    from (
+      select coalesce(a.id, i.id) as id, case when a.id is null then 'a-ee' else 'confermati' end as come, coalesce(i.giorno, ${aRoma("a.registrato_il")}) as giorno,
+        ${aRoma("coalesce(a.registrato_il, i.registrato_il)")} as scritto, coalesce(a.registrato_il, i.registrato_il) as il, coalesce(a.importo, i.importo) as importo,
+        coalesce(a.persona_id, a.societa_id) as chi, coalesce(a.da_lavoro_id, i.da_lavoro_id) is not null as da_ee,
+        (select json_agg(m.mese order by m.mese) from parte_dell_incasso q join canone_del_mese m on m.id = q.canone_del_mese_id where q.arrivo_id = a.id or q.incasso_id = i.id) as mesi
+      from (select distinct p.arrivo_id, p.incasso_id from canone_del_mese k join parte_dell_incasso p on p.canone_del_mese_id = k.id
+          where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(mesi)}::text[])) d
+        left join arrivo a on a.id = d.arrivo_id left join incasso i on i.id = d.incasso_id) z)`;

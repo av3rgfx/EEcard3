@@ -62,9 +62,17 @@ const creaCasa = (n: number, c: Casa = {}) => creaCasaIn(prova.pool, n, { ...DIR
 const nelDatabase = (n: number, a: ArrivoScritto = {}) => arrivaIn(prova.pool, n, { parti: [[FEBBRAIO, DOVUTO]], ...a }).then(() => "accettata", vincolo);
 
 // La conferma come la manda la pagina: i mesi con quanto mancava quando si è aperta; l'importo solo se è arrivato di meno.
-type Conferma = { casa?: number; da?: ChiLoDice; aChi?: string; modulo?: string; mesi?: [string, number][]; importo?: string; adesso?: Date; db?: Database };
-const conferma = ({ casa = 1, da = { personaId: MARTA }, aChi = MARTA, modulo = randomUUID(), mesi = [[FEBBRAIO, DOVUTO]], importo, adesso = ADESSO, db = prova.db }: Conferma = {}) =>
-  registraLArrivo(db, da, { locazioneId: locazioneN(casa), aChiId: aChi, modulo }, { mesi: mesi.map(([mese, visto]) => `${mese}/${String(visto)}`), ...(importo !== undefined && { importo }) }, adesso);
+// Se la prova non lo dice, la pagina si è aperta adesso: l'incarico è quello in vigore, e ai soldi già scritti si è risposto «Sono altri».
+type Conferma = { casa?: number; da?: ChiLoDice; aChi?: string; modulo?: string; mesi?: [string, number][]; importo?: string; visti?: string[]; incarico?: string; adesso?: Date; db?: Database };
+async function conferma({ casa = 1, da = { personaId: MARTA }, aChi = MARTA, modulo = randomUUID(), mesi = [[FEBBRAIO, DOVUTO]], importo, visti, incarico, adesso = ADESSO, db = prova.db }: Conferma = {}) {
+  const [aperta] = await righe<{ incarico: string; scritti: string[] }>(
+    `select (select max(versione)::text from incarico where casa_id = $1) as incarico,
+      array(select id::text from arrivo union all select id::text from incasso union all select id::text from consegna) as scritti`,
+    [casaN(casa)],
+  );
+  const campi = { mesi: mesi.map(([mese, visto]) => `${mese}/${String(visto)}`), visti: visti ?? aperta?.scritti ?? [], incarico: incarico ?? aperta?.incarico ?? "", ...(importo !== undefined && { importo }) };
+  return registraLArrivo(db, da, { locazioneId: locazioneN(casa), aChiId: aChi, modulo }, campi, adesso);
+}
 const daSara = (fonte: "banco" | "telefono" | "email" = "telefono", chi = sara): ChiLoDice => ({ operatore: chi, fonte });
 const alBanco = (importo = "1275,00", visto = DOVUTO) =>
   registraLIncasso(prova.db, sara, { personaId: personaN(1), casaId: casaN(1), modulo: randomUUID() }, { mesi: [`${FEBBRAIO}/${String(visto)}`], importo }, ADESSO);
@@ -409,6 +417,154 @@ describe("si conferma solo la cifra che si è vista", () => {
   });
 });
 
+// «Questi soldi li ho già contati?» per chi conferma dal suo conto (sessione 7e; scelta C del ticket): l'affitto è uguale ogni mese.
+describe("gli stessi soldi, a ore o a giorni di distanza", () => {
+  const il = (giorno: string, ora = "08:42") => new Date(`${giorno}T${ora}:00Z`);
+  const scritti = async () => (await righe<{ id: string }>("select id from arrivo order by registrato_il")).map((a) => a.id);
+  const altri = async () => (await righe<{ altri: boolean }>("select altri_soldi as altri from arrivo order by registrato_il")).map((a) => a.altri);
+
+  test("febbraio confermato il 1° marzo, e il 6 marzo «Ricevuto» su marzo: prima dice che sono altri soldi, e la risposta resta scritta", async () => {
+    await notte(MARZO);
+    expect(await conferma({ adesso: il("2027-03-01") })).toEqual({ esito: "registrato" });
+    const [febbraio = ""] = await scritti();
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-03-06") })).toEqual({
+      esito: "altri-soldi",
+      scritti: [{ id: febbraio, come: "confermati", giorno: "2027-03-01", scritto: "2027-03-01", importo: DOVUTO, mesi: [FEBBRAIO], locazioneId: locazioneN(1), aLui: true, daEE: false }],
+    });
+    expect(await conti()).toEqual({ "2027-02": "127500/127500", "2027-03": "0/127500" });
+    // La risposta vale per i soldi che ha visto, non per altri qualunque.
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [randomUUID()], adesso: il("2027-03-06") })).toMatchObject({ esito: "altri-soldi" });
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [febbraio], adesso: il("2027-03-06") })).toEqual({ esito: "registrato" });
+    expect(await altri()).toEqual([false, true]);
+  });
+
+  test("da 20 giorni in su, e in un altro mese, non si chiede niente: febbraio il 5 e marzo il 5", async () => {
+    await notte(MARZO);
+    expect(await conferma({ adesso: il("2027-02-05") })).toEqual({ esito: "registrato" });
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-02-24") })).toMatchObject({ esito: "altri-soldi" });
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-03-05") })).toEqual({ esito: "registrato" });
+    expect(await altri()).toEqual([false, false]);
+  });
+
+  test("nello stesso mese del calendario, con la stessa cifra, si chiede anche dopo 20 giorni; con una cifra diversa no", async () => {
+    await notte(MARZO);
+    expect(await conferma({ adesso: il("2027-03-01") })).toEqual({ esito: "registrato" });
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-03-29") })).toMatchObject({ esito: "altri-soldi" });
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]], importo: "900", visti: [], adesso: il("2027-03-29") })).toEqual({ esito: "registrato" });
+  });
+
+  test("«di meno, 500,00 €», e poi gli altri 775,00 €: si chiede sempre, anche due mesi dopo, da un altro telefono o da Sara", async () => {
+    expect(await conferma({ importo: "500" })).toEqual({ esito: "registrato" });
+    const [primi = ""] = await scritti();
+    for (const adesso of [ADESSO, il("2027-02-04"), il("2027-04-20")]) {
+      expect(await conferma({ mesi: [[FEBBRAIO, 77500]], visti: [], adesso })).toMatchObject({ esito: "altri-soldi", scritti: [{ id: primi, importo: 50000 }] });
+      expect(await conferma({ mesi: [[FEBBRAIO, 77500]], visti: [], adesso, da: daSara() })).toMatchObject({ esito: "altri-soldi", scritti: [{ id: primi }] });
+    }
+    // Prima si guarda se sono gli stessi soldi, poi se sono troppi: chi li riscrive ne trova spesso troppi.
+    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "1275", visti: [] })).toMatchObject({ esito: "altri-soldi" });
+    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], visti: [primi] })).toEqual({ esito: "registrato" });
+    expect(await conti()).toEqual({ "2027-02": "127500/127500" });
+  });
+
+  test("due telefoni con la stessa pagina, uno scrive «di meno»: l'altro non aggiunge gli stessi soldi", async () => {
+    const [uno, due] = await Promise.all([conferma({ importo: "500", visti: [] }), conferma({ importo: "500", visti: [] })]);
+    expect(esiti([uno, due])).toEqual(["cambiato", "registrato"]);
+    // La pagina riletta dice 775,00 €: chi ci riscrive i suoi 500,00 € legge che ci sono già.
+    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "500", visti: [] })).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: 50000, aLui: true }] });
+    expect(await conti()).toEqual({ "2027-02": "50000/127500" });
+  });
+
+  test("i soldi che ƎE le ha mandato con bonifico, cambiando l'incarico in mezzo, non diventano il canone dopo", async () => {
+    await creaCasa(2, { dovePaga: "agenzia", nonTrattenuto: true });
+    await notte(MARZO);
+    const incasso = await incassaIn(prova.pool, 2, { parti: [[FEBBRAIO, DOVUTO]], giorno: "2027-03-01" });
+    const mandati = randomUUID();
+    const letta = await paginaDellaConsegna(prova.db, sara, { casaId: casaN(2), modulo: mandati }, "2027-03-02");
+    if (!letta || letta.registrata) throw new Error("La consegna non si apre");
+    const [contabile] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, '%PDF-finto') returning id", [casaN(2), ID_AGENZIA, ID_SARA]);
+    const campi = { ...DA_CONSEGNARE(incasso), mezzo: "bonifico" as const, contabile: contabile?.id ?? "" };
+    expect(await registraLaConsegna(prova.db, sara, { casaId: casaN(2), modulo: mandati }, { ...campi, visto: ilRiepilogo(letta.daConsegnare, campi).visto }, il("2027-03-02"))).toEqual({ esito: "registrato" });
+    await cambiaDovePaga(prova.pool, 2, "bonifico-proprietario", "2027-03-01");
+    expect(await conferma({ casa: 2, mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-03-06") })).toMatchObject({
+      esito: "altri-soldi",
+      scritti: [{ id: mandati, come: "mandati", giorno: "2027-03-02", importo: DOVUTO, mesi: [FEBBRAIO], aLui: true }],
+    });
+    expect(await conferma({ casa: 2, mesi: [[MARZO, DOVUTO]], visti: [mandati], adesso: il("2027-03-06") })).toEqual({ esito: "registrato" });
+  });
+
+  test("una parte già pagata in agenzia: il resto chiede se sono altri soldi, e non dice chi di ƎE l'ha scritta", async () => {
+    await cambiaDovePaga(prova.pool, 1, "agenzia", "2027-02-02");
+    const incasso = await incassaIn(prova.pool, 1, { parti: [[FEBBRAIO, 50000]] });
+    const esito = await conferma({ mesi: [[FEBBRAIO, 77500]], visti: [] });
+    expect(esito).toEqual({ esito: "altri-soldi", scritti: [{ id: incasso, come: "a-ee", giorno: OGGI, scritto: OGGI, importo: 50000, mesi: [FEBBRAIO], locazioneId: locazioneN(1), aLui: false, daEE: true }] });
+    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], visti: [incasso] })).toEqual({ esito: "registrato" });
+  });
+
+  test("un mese di un affitto rifatto nella stessa casa: i soldi appena confermati per chi c'era prima si vedono", async () => {
+    await righe("update inquilino set al = '2027-02-28' where locazione_id = $1", [locazioneN(1)]);
+    await righe("update locazione set al = '2027-02-28' where id = $1", [locazioneN(1)]);
+    const nuovo = randomUUID();
+    await righe("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, '2027-03-01', 120000, 7500, 5)", [nuovo, casaN(1), ID_AGENZIA]);
+    await righe("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-03-01')", [nuovo, GIORGIO, ID_AGENZIA]);
+    await notte(MARZO);
+    expect(await conferma({ adesso: il("2027-03-01") })).toEqual({ esito: "registrato" });
+    const [incarico = { v: "" }] = await righe<{ v: string }>("select max(versione)::text as v from incarico where casa_id = $1", [casaN(1)]);
+    const marzo = (visti: string[]) => registraLArrivo(prova.db, { personaId: MARTA }, { locazioneId: nuovo, aChiId: MARTA, modulo: randomUUID() }, { mesi: [`${MARZO}/${String(DOVUTO)}`], visti, incarico: incarico.v }, il("2027-03-06"));
+    expect(await marzo([])).toMatchObject({ esito: "altri-soldi", scritti: [{ mesi: [FEBBRAIO], locazioneId: locazioneN(1) }] });
+    expect(await marzo(await scritti())).toEqual({ esito: "registrato" });
+  });
+
+  test("i soldi di un'altra casa, o avuti da un altro proprietario per un altro mese, non fermano nessuno", async () => {
+    await creaCasa(2);
+    await notte(MARZO);
+    expect(await conferma({ casa: 2 })).toEqual({ esito: "registrato" });
+    await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2020-01-01')", [casaN(1), PAOLO, ID_AGENZIA]);
+    expect(await conferma({ visti: [] })).toEqual({ esito: "registrato" });
+    await cambiaDovePaga(prova.pool, 1, "bonifico-proprietario", "2027-02-20", PAOLO);
+    expect(await conferma({ da: { personaId: PAOLO }, aChi: PAOLO, mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-02-21") })).toEqual({ esito: "registrato" });
+  });
+});
+
+// Ciò che chi conferma ha letto (scelta B): non solo la cifra. Dove va il bonifico è scritto nella stessa pagina.
+describe("l'incarico cambiato mentre la pagina era aperta", () => {
+  test("niente si scrive e si dice dove va adesso il bonifico, anche se per quel mese chi conferma va ancora bene", async () => {
+    await righe("insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2020-01-01')", [casaN(1), PAOLO, ID_AGENZIA]);
+    await cambiaDovePaga(prova.pool, 1, "bonifico-proprietario", "2027-02-02", PAOLO);
+    expect(await conferma({ incarico: "1" })).toEqual({ esito: "incarico-cambiato", dove: "bonifico-proprietario", aChi: "Paolo Gentile" });
+    expect(await quanti()).toEqual(NESSUNO);
+    // Riaperta la pagina, per febbraio lo può dire ancora: quel mese il canone andava a lei.
+    expect(await conferma()).toEqual({ esito: "registrato" });
+  });
+
+  test("anche per un mese che adesso va a un altro, e anche se cambia solo dove si paga; a chi non c'entra non si dice", async () => {
+    await notte(MARZO);
+    await cambiaDovePaga(prova.pool, 1, "agenzia", "2027-02-20");
+    expect(await conferma({ incarico: "1", mesi: [[MARZO, DOVUTO]] })).toEqual({ esito: "incarico-cambiato", dove: "agenzia", aChi: "Marta Ferri" });
+    expect(await conferma({ mesi: [[MARZO, DOVUTO]] })).toEqual({ esito: "non-trovata" });
+    expect(await conferma({ incarico: "1", da: { personaId: GIORGIO }, aChi: GIORGIO })).toEqual({ esito: "non-trovata" });
+    for (const incarico of ["", "0", "3", "uno"]) expect(await conferma({ incarico }), incarico).toMatchObject({ esito: "incarico-cambiato" });
+  });
+
+  test("il cambio dell'incarico e la conferma insieme: chi arriva dopo se ne accorge", async () => {
+    let dopo: Promise<EsitoArrivo> = Promise.resolve({ esito: "non-trovata" });
+    await conUnAltro(async (altro, chiudi) => {
+      await altro.query("select 1 from casa where id = $1 for no key update", [casaN(1)]);
+      dopo = conferma({ incarico: "1" });
+      expect(await Promise.race([dopo, attesa(300)])).toBe("ferma");
+      await altro.query(
+        `with nuova as (insert into incarico (casa_id, agenzia_id, versione, parziali, dove_paga, indicata_persona_id, compenso_trattenuto, numero_visibile, salvato_da_lavoro_id, creato_il)
+           select casa_id, agenzia_id, 2, true, dove_paga, indicata_persona_id, compenso_trattenuto, numero_visibile, salvato_da_lavoro_id, '2027-02-03T08:00:00Z' from incarico where casa_id = $1 returning *)
+         insert into firma_dell_incarico (incarico_id, agenzia_id, per_persona_id, firmata_da_persona_id, giorno, fonte, da_lavoro_id)
+         select id, agenzia_id, $2, $2, '2027-02-03', 'banco', salvato_da_lavoro_id from nuova`,
+        [casaN(1), MARTA],
+      );
+      await chiudi();
+    });
+    expect(await dopo).toMatchObject({ esito: "incarico-cambiato", aChi: "Marta Ferri" });
+    expect(await quanti()).toEqual(NESSUNO);
+  });
+});
+
 describe("chi può confermarlo", () => {
   const NO = { esito: "non-trovata" };
 
@@ -424,9 +580,9 @@ describe("chi può confermarlo", () => {
     expect(await conferma({ da: daSara(), aChi: PAOLO })).toEqual(NO);
     for (const strano of ["", "non-un-codice", "' or 1=1 --"]) {
       expect(await conferma({ da: { personaId: strano }, aChi: strano })).toEqual(NO);
-      expect(await registraLArrivo(prova.db, { personaId: MARTA }, { locazioneId: strano, aChiId: MARTA, modulo: randomUUID() }, { mesi: [`${FEBBRAIO}/127500`] }, ADESSO)).toEqual(NO);
+      expect(await registraLArrivo(prova.db, { personaId: MARTA }, { locazioneId: strano, aChiId: MARTA, modulo: randomUUID() }, { mesi: [`${FEBBRAIO}/127500`], visti: [], incarico: "1" }, ADESSO)).toEqual(NO);
       expect(await conferma({ modulo: strano })).toEqual(NO);
-      expect(await registraLArrivo(prova.db, { personaId: MARTA }, { locazioneId: locazioneN(1), aChiId: MARTA, modulo: randomUUID() }, { mesi: [strano] }, ADESSO)).toEqual(NO);
+      expect(await registraLArrivo(prova.db, { personaId: MARTA }, { locazioneId: locazioneN(1), aChiId: MARTA, modulo: randomUUID() }, { mesi: [strano], visti: [], incarico: "1" }, ADESSO)).toEqual(NO);
     }
     expect(await quanti()).toEqual(NESSUNO);
   });

@@ -262,7 +262,7 @@ function Modulo({
   const arrivato = leggiLArrivo(giorno, oggi);
   // La domanda «sono altri soldi?» vale per le righe che si vedono: se cambiano, la spunta si rimette.
   const [visti, setVisti] = useState<readonly string[]>(campi?.visti ?? []);
-  const forse = forseGiaContati(scritti, { mesi: scelti.map((m) => m.mese), arrivato: arrivato.arrivato, oggi });
+  const forse = forseGiaContati(scritti, { mesi: scelti.map((m) => m.mese), importo, arrivato: arrivato.arrivato, oggi });
   const risposto = forse.every((s) => visti.includes(s.id));
   const impedimento = cosaImpedisceIlBonifico({ mesi: scelti, importo, arrivato, daGuardare: !risposto });
   const resta = importo && importo > 0 && scelti.length > 0 ? mancheranno(importo, scelti, parziali) : null;

@@ -32,13 +32,22 @@ const inSms = (testo: string, poi: string | null) => `Connetto: ${testo}.${poi ?
 // «comeLoRiceve» è null, solo il fatto: a chi ha pagato, e a chi riceve quando non può ancora ritirarlo (incasso.server.ts).
 // «entra»: il giorno in cui comincia l'affitto di chi ha pagato prima con un bonifico (sessione 7b): fino ad allora in Connetto
 // la casa e la ricevuta non le vede.
-export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve | null; entra?: string | null }): Avviso {
+// «soloUnaParte»: il resto di quei mesi è già arrivato sul conto di chi riceve (sessione 7e): in agenzia non c'è tutto il canone.
+export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve | null; soloUnaParte?: boolean; entra?: string | null }): Avviso {
   const { tanti, acconto, testo } = ilFatto(a, "pagat");
   const arriva = tanti ? "arriveranno" : "arriverà";
   const come = { "in-agenzia": `puoi ritirar${tanti ? "li" : "lo"} in agenzia`, "con-bonifico": `ti ${arriva} con bonifico`, "bonifico-alla-societa": `${arriva} con bonifico` };
-  const poi = a.comeLoRiceve && come[a.comeLoRiceve];
+  const laParte = { "in-agenzia": "in agenzia puoi ritirare la parte pagata a ƎE", "con-bonifico": "la parte pagata a ƎE ti arriverà con bonifico", "bonifico-alla-societa": "la parte pagata a ƎE arriverà con bonifico" };
+  const poi = a.comeLoRiceve && (a.soloUnaParte ? laParte : come)[a.comeLoRiceve];
   const dove = a.entra ? `La cifra e la ricevuta le trovi in Connetto ${dalGiorno(a.entra)}, quando comincia l'affitto: se ti servono prima, chiedile in agenzia.` : DOVE_SI_LEGGE;
   return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${conLePuntiDue(testo, poi)}\n${dove}`, sms: inSms(testo, poi) };
+}
+
+// Dopo il «Ricevuto» di chi riceve il canone sul suo conto (sessione 7e; scelta L del ticket del pezzo 7): lo stesso fatto. ƎE non ha
+// dato ricevute, e chi non abita più lì, o non ancora, in Connetto non lo legge.
+export function avvisoDellArrivo(a: DiCheCosa & { loLegge: boolean }): Avviso {
+  const { acconto, testo } = ilFatto(a, "pagat");
+  return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${maiuscola(testo)}.${a.loLegge ? "\nLa cifra e chi l'ha confermata sono in Connetto." : ""}`, sms: inSms(testo, null) };
 }
 
 // Con un bonifico (sessione 6e) i soldi sono partiti, non ancora arrivati: «inviato», e che cosa fare quando si vedono.

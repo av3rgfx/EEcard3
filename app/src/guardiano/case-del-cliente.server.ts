@@ -3,8 +3,10 @@ import { indirizzoBreve, type Indirizzo } from "../lavoro/chi-e-dove.ts";
 import { meseDopo, scadenzaDelMese } from "../lavoro/correzione.ts";
 import { regolaCompleta, type RegolaDelCompenso, type RegolaScritta } from "../lavoro/compenso.ts";
 import type { DovePaga } from "../lavoro/incarico.ts";
+import type { SoldiGiaScritti } from "../lavoro/arrivo.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
+import { aLui, SOLDI_DI_CHI_RICEVE, type SoldiDiChiRiceve, type SoldiLetti } from "../lavoro/soldi-gia-scritti.server.ts";
 import { decidi, leggeIlConto, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
@@ -26,8 +28,13 @@ export type RapportoLetto = {
 };
 // «manca» arriva dalla funzione conto_del_mese, come in ogni altra pagina: sommare qui gli incassi dimenticava i soldi arrivati a
 // chi possiede (sessione 7a).
-type MeseLetto = { mese: string; aggiunto: string | null; manca: number; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[] };
+// «possono»: le persone e le società che oggi possono dire che il canone di quel mese è arrivato sul loro conto (puo_ricevere_il_canone).
+type MeseLetto = { mese: string; aggiunto: string | null; manca: number; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[]; arrivi: ArrivoLetto[]; possono: string[] };
+// I soldi di quel mese arrivati a chi possiede (sessione 7e). «personaId»: chi l'ha confermato; per una società, chi la rappresentava.
+// Il suo nome la richiesta non lo legge: a un altro cliente si dice la società.
+type ArrivoLetto = { id: string; aChiId: string; aChi: string; personaId: string | null; giorno: string; importo: number; daEE: boolean };
 type IncassoLetto = NumeroDellaRicevuta & {
+  id: string;
   ricevutaId: string;
   personaId: string | null;
   societaId: string | null;
@@ -64,26 +71,33 @@ type ContoLetto = { intestatario: string; iban: string; giorno: string; numero: 
 type CasaLetta = Indirizzo & {
   id: string;
   proprietari: { id: string; nome: string }[];
-  incarico: { dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null; contoDellaCasa: ContoLetto | null; contoDiChiRiceve: ContoLetto | null } | null;
+  incarico: { versione: string; dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null; contoDellaCasa: ContoLetto | null; contoDiChiRiceve: ContoLetto | null } | null;
   // Come chi possiede vuole i soldi (PRODUCT.md §10.3): sta nella casa, non nell'incarico, e può mancare.
   consegnaPreferita: ConsegnaPreferita;
   locazioni: {
     id: string;
     dal: string | null;
     al: string | null;
-    inquilini: { nome: string; dal: string | null }[];
+    // Anche chi c'era prima: un mese ancora aperto resta il suo (sessione 7e).
+    inquilini: { nome: string; dal: string | null; al: string | null }[];
     // Il foglio «Dove si paga» che hanno in mano dice un altro conto, e quello di adesso non è scritto: si chiama ƎE.
     foglioSuperato: boolean;
     foglioConUnAltroConto: boolean;
     // Il canone in vigore: il giorno in cui scade ogni mese e quanto si paga, per dire il prossimo.
     inVigore: { giorno: number | null; importo: number | null } | null;
     // Il mese di oggi e quelli dopo già aperti (pagati in anticipo, sessione 5b), con i loro incassi; e quelli di prima con
-    // soldi non ancora consegnati (sessione 6d), o con un bonifico da confermare o confermato oggi (6e). Ognuno com'è stato aperto e dopo ogni correzione, in ordine: vale l'ultima
+    // soldi non ancora consegnati (sessione 6d), o con un bonifico da confermare o confermato oggi (6e); e, dove il canone è mai andato a
+    // chi possiede, tutti quelli ancora aperti (7e). Ognuno com'è stato aperto e dopo ogni correzione, in ordine: vale l'ultima
     // (sessione 5a).
     mesi: MeseLetto[];
   }[];
   // Chi possiede e ha già visto lo stato del canone questo mese (scelta K).
   visti: string[];
+  // Dove il canone è andato almeno una volta a chi possiede (sessione 7e): chi può confermare il mese che viene, e i soldi già
+  // andati a chi lo riceve.
+  diretto: boolean;
+  possonoPoi: string[];
+  scritti: SoldiDiChiRiceve[];
 };
 type SocietaLetta = {
   id: string;
@@ -157,6 +171,20 @@ const FOGLIO_SUPERATO = (oggi: string) => sql`exists (select from inquilino q jo
 const FOGLIO_CON_UN_ALTRO_CONTO = (oggi: string) => sql`exists (select from inquilino q join dove_si_paga dp on dp.inquilino_id = q.id
   where q.locazione_id = l.id and dp.conto_id is distinct from conto_della_casa(c.id, ${oggi}::date))`;
 
+// Dove il canone va, o è andato, a chi possiede (sessione 7e): i mesi di prima ancora aperti della casa «c», con tutti quelli di un
+// affitto finito, e chi può confermarne uno. Quelli da prima di Connetto («aggiunto») si leggono ma non si confermano: li segue ƎE fino
+// al pezzo 9, e li scarta mesiAperti.
+const DIRETTO = sql`exists(select from incarico i where i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario')`;
+const DI_PRIMA_APERTI = (mese: string, oggi: string) => sql`case when d.diretto then array(select k.id from locazione l join canone_del_mese k on k.locazione_id = l.id cross join lateral conto_del_mese(k.id) t
+  where l.casa_id = c.id and (k.mese < ${mese}::date or l.al < ${oggi}::date) and t.dovuto > t.pagato) else '{}'::uuid[] end`;
+const CHI_PUO_CONFERMARE = (mese: SQL, oggi: string) => sql`case when d.diretto then (select coalesce(json_agg(coalesce(x.persona, x.societa)), '[]')
+  from (select distinct i.indicata_persona_id as persona, i.indicata_societa_id as societa from incarico i where i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario') x
+  where puo_ricevere_il_canone(c.id, ${mese}, x.persona, x.societa, ${oggi}::date)) else '[]'::json end`;
+const GLI_ARRIVI = sql`case when d.diretto then (select coalesce(json_agg(json_build_object('id', a.id, 'aChiId', coalesce(a.persona_id, a.societa_id), 'aChi', ${nomeDi(sql`a.persona_id`, sql`a.societa_id`)},
+    'personaId', coalesce(a.persona_id, (select rp.persona_id from rappresentante rp where rp.id = a.rappresentante_id)),
+    'giorno', (a.registrato_il at time zone 'Europe/Rome')::date, 'importo', p.importo, 'daEE', a.da_lavoro_id is not null) order by a.registrato_il), '[]')
+  from parte_dell_incasso p join arrivo a on a.id = p.arrivo_id where p.canone_del_mese_id = k.id) else '[]'::json end`;
+
 const meseDiOggi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
 export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
   const mese = meseDiOggi(oggi);
@@ -171,7 +199,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
           'proprietari', (select coalesce(json_agg(json_build_object('id', coalesce(r.persona_id, r.societa_id),
               'nome', ${nomeDi(sql`r.persona_id`, sql`r.societa_id`)}) order by r.dal, r.creato_il, r.id), '[]')
             from proprieta r where r.casa_id = c.id and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)),
-          'incarico', (select json_build_object('dove', i.dove_paga, 'termine', i.termine_giorni, 'trattenuto', i.compenso_trattenuto,
+          'incarico', (select json_build_object('versione', i.versione::text, 'dove', i.dove_paga, 'termine', i.termine_giorni, 'trattenuto', i.compenso_trattenuto,
               'regola', json_build_object('come', i.compenso_come, 'valore', i.compenso_valore, 'iva', i.compenso_iva),
               'indicataId', coalesce(i.indicata_persona_id, i.indicata_societa_id),
               'indicata', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)}, 'contoDellaCasa', ${contoInJson(sql`conto_della_casa(c.id, ${oggi}::date)`)},
@@ -180,13 +208,13 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
           'consegnaPreferita', c.consegna_preferita,
           'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'foglioSuperato', ${FOGLIO_SUPERATO(oggi)}, 'foglioConUnAltroConto', ${FOGLIO_CON_UN_ALTRO_CONTO(oggi)},
               'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri) from canone_in_vigore(l.id) v),
-              'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
+              'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'al', q.al, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
-                from inquilino q where q.locazione_id = l.id and (q.al is null or q.al >= ${oggi}::date)),
-              'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'manca', (select t.dovuto - t.pagato from conto_del_mese(k.id) t),
+                from inquilino q where q.locazione_id = l.id),
+              'mesi', (select coalesce(json_agg(json_build_object('mese', k.mese, 'aggiunto', k.aggiunto_il, 'manca', (select t.dovuto - t.pagato from conto_del_mese(k.id) t), 'arrivi', ${GLI_ARRIVI}, 'possono', ${CHI_PUO_CONFERMARE(sql`k.mese`, oggi)},
                   'versioni', (select json_agg(json_build_object('il', v.corretto_il,
                     'scadenza', v.scadenza, 'canone', v.canone, 'oneri', v.oneri) order by v.posto) from versioni_del_mese(k.id) v),
-                  'incassi', (select coalesce(json_agg(json_build_object('ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
+                  'incassi', (select coalesce(json_agg(json_build_object('id', i.id, 'ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
                       'personaId', i.persona_id, 'societaId', i.societa_id, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
                       'giorno', i.giorno, 'mezzo', i.mezzo, 'importo', p.importo,
                       'mesi', (select json_agg(km.mese order by km.mese) from parte_dell_incasso pm join canone_del_mese km on km.id = pm.canone_del_mese_id
@@ -201,12 +229,15 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
                     from parte_dell_incasso p join incasso i on i.id = p.incasso_id join ricevuta r on r.incasso_id = i.id
                     where p.canone_del_mese_id = k.id)) order by k.mese), '[]')
                 from canone_del_mese k where k.locazione_id = l.id and (k.mese >= ${mese}::date
-                  or k.id = any(d.mesi) or k.id = any(array(select w.canone_del_mese_id from parte_dell_incasso w where w.incasso_id = any(array(select y.id from ${DA_CONSEGNARE}))))))) order by l.dal), '[]')
+                  or k.id = any(d.mesi) or k.id = any(v.mesi) or k.id = any(array(select w.canone_del_mese_id from parte_dell_incasso w where w.incasso_id = any(array(select y.id from ${DA_CONSEGNARE}))))))) order by l.dal), '[]')
             from locazione l where l.casa_id = c.id and (l.al is null or l.al >= ${oggi}::date or exists(select from ${DA_CONSEGNARE})
-              or exists(select from canone_del_mese k where k.id = any(d.mesi) and k.locazione_id = l.id))),
+              or exists(select from canone_del_mese k where k.id = any(d.mesi || v.mesi) and k.locazione_id = l.id))),
+          'diretto', d.diretto, 'possonoPoi', ${CHI_PUO_CONFERMARE(sql`${meseDopo(oggi)}::date`, oggi)},
+          'scritti', case when d.diretto then ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi)} else '[]'::json end,
           'visti', (select coalesce(json_agg(coalesce(v.persona_id, v.societa_id)), '[]') from stato_visto v
             where v.casa_id = c.id and v.mese = ${mese}::date)) order by c.via, c.civico, c.interno, c.id), '[]')
-        from casa c cross join lateral (select ${DA_CONFERMARE(oggi)} as mesi) d where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date),
+        from casa c cross join lateral (select ${DA_CONFERMARE(oggi)} as mesi, ${DIRETTO} as diretto) d cross join lateral (select ${DI_PRIMA_APERTI(mese, oggi)} as mesi) v
+        where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date),
       'societa', (select coalesce(json_agg(y.societa order by y.societa->>'ragioneSociale', y.societa->>'id'), '[]') from (
         select (select json_build_object('id', s.id, 'ragioneSociale', s.ragione_sociale, 'partitaIva', s.partita_iva,
             'via', s.via, 'civico', s.civico, 'comune', s.comune,
@@ -223,21 +254,33 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
 // Chi ha corretto e il motivo restano dell'operatore: la richiesta non li legge nemmeno.
 type CifreDelMese = { scadenza: string; canone: number; oneri: number };
 // Un pagamento di un mese (sessione 5d), e quanto manca ancora: chi, quando, quanto è andato a quel mese. In contanti, in agenzia, o con un
-// bonifico sul conto di ƎE: allora «giorno» è quello in cui è arrivato (sessione 7b). I soldi arrivati a chi possiede stanno in «manca» e non qui: chi li ha confermati si dice con le sue pagine. «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
+// bonifico sul conto di ƎE: allora «giorno» è quello in cui è arrivato (sessione 7b). I soldi arrivati a chi possiede stanno in «arrivi». «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
 // può mancare: dice anche mesi che chi guarda non può leggere (leggeLaRicevuta, nella tabella).
 // «consegna»: quando chi possiede ha avuto quei soldi, e da chi; vuota se aspettano ancora, e sempre per chi abita la casa.
-export type PagamentoDelMese = NumeroDellaRicevuta & { chi: string; lui: boolean; giorno: string; mezzo: MezzoDellIncasso; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
+export type PagamentoDelMese = NumeroDellaRicevuta & { id: string; chi: string; lui: boolean; giorno: string; mezzo: MezzoDellIncasso; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
 // «tu»: chi l'ha ritirata, o ha dato la delega, è la persona che guarda. Di un bonifico (sessione 6e): «aspetta», può ancora
 // essere confermato, perché chi l'ha avuto possiede ancora la casa; «tocca», lo può fare chi guarda; «contabile», la può aprire.
-export type ConsegnaDelMese = Omit<ConsegnaLetta, "personaId" | "aChiId" | "conferma"> & {
+// «chi» e «conferma.da» sono vuoti quando i soldi sono di una società che non è di chi guarda: il nome di chi la rappresenta lo legge
+// solo il suo rappresentante (PRODUCT.md §10.7, «Dati della società»; sessione 7e), gli altri leggono «societa».
+export type ConsegnaDelMese = Omit<ConsegnaLetta, "personaId" | "aChiId" | "conferma" | "chi"> & {
+  chi: string | null;
   tu: boolean;
   aspetta: boolean;
   tocca: boolean;
   contabile: boolean;
-  conferma: (Omit<ConfermaLetta, "personaId"> & { tu: boolean }) | null;
+  conferma: (Omit<ConfermaLetta, "personaId" | "da"> & { da: string | null; tu: boolean }) | null;
 };
 // «aggiunto»: il giorno in cui ƎE ha aggiunto un mese da prima di Connetto (sessione 5e); chi l'ha aggiunto resta dell'operatore.
-export type MeseDellaCasa = CifreDelMese & { mese: string; aggiunto: string | null; corretto: { il: string; prima: CifreDelMese } | null; pagamenti: PagamentoDelMese[]; manca: number };
+// «confermano»: chi può dire che è arrivato sul suo conto, fra chi possiede la casa (sessione 7e): la persona, o la società.
+export type MeseDellaCasa = CifreDelMese & { mese: string; aggiunto: string | null; corretto: { il: string; prima: CifreDelMese } | null; pagamenti: PagamentoDelMese[]; arrivi: ArrivoDelMese[]; manca: number; confermano: ChiConferma[] };
+// «tu»: l'ha confermato chi guarda. «aChi» è la persona o la società che ha avuto i soldi: il nome di chi la rappresenta non esce di qui.
+export type ArrivoDelMese = Omit<ArrivoLetto, "aChiId" | "personaId"> & { tu: boolean };
+// Un affitto con mesi da confermare a chi possiede (sessione 7e), anche finito. «diPrima»: i mesi di prima ancora aperti, dal più
+// vecchio, ognuno con chi abitava lì allora. «tocca»: il solo che chi guarda può confermare adesso, il più vecchio aperto o quello che
+// viene; con che cosa è già scritto di quel mese e di quei soldi, e gli altri che potrà confermare dopo.
+export type MeseAperto = { mese: string; scadenza: string; dovuto: number; manca: number; inquilini: string[]; confermano: ChiConferma[] };
+type ChiConferma = { nome: string; lui: boolean };
+export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseAperto & { scritti: SoldiGiaScritti[]; dopo: MeseAperto[]; seguitiDaEE: { mese: string; manca: number }[] }) | null };
 export type ConsegnaPreferita = "agenzia" | "bonifico" | null;
 export type CasaDelCliente = {
   casaId: string;
@@ -261,6 +304,13 @@ export type CasaDelCliente = {
   // Gli altri mesi con soldi non ancora consegnati, o con un bonifico da confermare o confermato oggi, dal più vecchio (sessioni 6d e 6e): quelli prima di oggi, e tutti quelli di un
   // affitto finito. Solo a chi legge la consegna: per chi abita la casa è sempre vuoto.
   daPrima: MeseDellaCasa[];
+  // Dove il canone va, o è andato, a chi possiede (sessione 7e). «versione»: dell'incarico che lo dice, e «ricevuti» gli ultimi soldi
+  // andati a chi guarda per questa casa: vuoti per chi non può confermare. «confermatiDiPrima»: i mesi già finiti che un altro ha
+  // confermato da poco, per chi li legge: quelli del mese in corso sono nel mese.
+  aperti: AffittoAperto[];
+  versione: string | null;
+  ricevuti: SoldiGiaScritti[];
+  confermatiDiPrima: (SoldiGiaScritti & { aChi: string })[];
   // Dove si paga e a chi va il canone; la consegna (termine, compenso e come la vuole) solo per chi possiede; la regola manca se
   // l'incarico è stato firmato prima che la chiedesse (sessione 6a, scelta K). «lui»: è chi guarda, o la
   // società per cui guarda.
@@ -274,7 +324,8 @@ export type CasaDelCliente = {
   // Ha già visto lo stato del canone questo mese (scelta K); per gli inquilini non si guarda.
   visto: boolean;
 };
-export type CasaDiPrima = { indirizzo: Indirizzo; al: string; finoAl: string; perLa: string | null };
+// «aperti»: i suoi mesi non ancora tutti pagati, dove il canone andava a chi possiede: li sistema ƎE (sessione 7e, scelta N).
+export type CasaDiPrima = { indirizzo: Indirizzo; al: string; finoAl: string; perLa: string | null; aperti: { mese: string; manca: number }[] };
 export type SocietaDelCliente = Omit<SocietaLetta, "via" | "civico" | "comune" | "rappresenta" | "rappresentanti"> & {
   sede: string;
   rappresentanti: { nome: string; dal: string; al: string | null; documento: string; documentoDel: string }[];
@@ -314,7 +365,8 @@ export function fontiDi(rr: readonly RapportoLetto[]): Fonti {
 
 // «chi»: la persona, o la società per cui guarda. La consegna e il compenso solo a chi li legge oggi (§10.7, «Consegna e
 // riepilogo»): mai a chi abita la casa.
-type ChiGuarda = { chi: string; personaId: string; proprietari: readonly { id: string }[] };
+type ChiGuarda = { chi: string; personaId: string; proprietari: readonly { id: string; nome: string }[] };
+const chiConferma = (m: Pick<MeseLetto, "possono">, { chi, proprietari }: Pick<ChiGuarda, "chi" | "proprietari">) => proprietari.filter((p) => m.possono.includes(p.id)).map((p) => ({ nome: p.nome, lui: p.id === chi }));
 const daConfermare = (c: ConsegnaLetta, proprietari: ChiGuarda["proprietari"]) => c.mezzo === "bonifico" && c.conferma === null && proprietari.some((p) => p.id === c.aChiId);
 function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaId: chiGuarda, proprietari }: ChiGuarda, oggi: string): MeseDellaCasa | null {
   const ora = letto?.versioni.at(-1);
@@ -328,7 +380,8 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
   const cifre = ({ scadenza, canone, oneri }: CifreDelMese): CifreDelMese => ({ scadenza, canone, oneri });
   const leggeLaConsegna = decidi("consegna", sue, oggi) !== null;
   const laConsegna = (letta: ConsegnaLetta): ConsegnaDelMese => {
-    const { personaId, aChiId, conferma, ...consegna } = letta;
+    const { personaId, aChiId, conferma, chi: persona, ...consegna } = letta;
+    const siDice = letta.societa === null || aChiId === chi;
     const aspetta = daConfermare(letta, proprietari);
     return {
       ...consegna,
@@ -336,7 +389,8 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
       aspetta,
       tocca: aspetta && aChiId === chi,
       contabile: consegna.mezzo === "bonifico" && leggeLaContabile(sue, aChiId === chi, oggi),
-      conferma: conferma && { da: conferma.da, giorno: conferma.giorno, tu: conferma.personaId === chiGuarda },
+      chi: siDice ? persona : null,
+      conferma: conferma && { da: siDice ? conferma.da : null, giorno: conferma.giorno, tu: conferma.personaId === chiGuarda },
     };
   };
   return {
@@ -345,6 +399,8 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
     ...cifre(ora),
     corretto: il && prima ? { il, prima: cifre(prima) } : null,
     manca: letto.manca,
+    confermano: letto.manca > 0 && letto.aggiunto === null ? chiConferma(letto, { chi, proprietari }) : [],
+    arrivi: letto.arrivi.map(({ id, aChi, giorno, importo, daEE, personaId }) => ({ id, aChi, giorno, importo, daEE, tu: !daEE && personaId === chiGuarda })),
     pagamenti: letto.incassi.map(({ ricevutaId, personaId, societaId, mesi, consegna, ...pagamento }) => {
       const lui = (personaId ?? societaId) === chi;
       return { ...pagamento, lui, consegna: consegna && leggeLaConsegna ? laConsegna(consegna) : null, ricevutaId: leggeLaRicevuta(sue, { mesi, haPagato: lui }, oggi) ? ricevutaId : null };
@@ -363,6 +419,55 @@ function prossimoMese(affitto: CasaLetta["locazioni"][number], inAnticipo: reado
   const manca = aperto?.manca ?? importo;
   if (!scadenza || manca === null || (affitto.al !== null && scadenza > affitto.al) || !leggeIlMese(sue, mese, oggi)) return null;
   return { mese, scadenza, manca, inParte: aperto !== undefined && aperto.manca < aperto.canone + aperto.oneri };
+}
+
+// I mesi aperti dove il canone va a chi possiede, affitto per affitto (sessione 7e; scelta N): il mese che aspetta resta di chi c'era,
+// anche se è cominciato quello dopo o se è cambiato l'inquilino. «corrente»: l'affitto della pagina, con il mese che viene.
+const ultimoDelMese = (mese: string) => new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0)).toISOString().slice(0, 10);
+function mesiAperti(casa: CasaLetta, sue: Fonti, { chi, proprietari }: ChiGuarda, { corrente, prossimo, possiede, oggi }: { corrente: string | undefined; prossimo: NonNullable<CasaDelCliente["affitto"]>["prossimo"]; possiede: boolean; oggi: string }): AffittoAperto[] {
+  if (!casa.diretto) return [];
+  const inPagina = casa.locazioni.filter((l) => possiede || l.id === corrente);
+  return inPagina.flatMap((l): AffittoAperto[] => {
+    const aperto = (m: Pick<MeseLetto, "mese" | "possono">, cifre: { scadenza: string; dovuto: number; manca: number }): MeseAperto => ({
+      mese: m.mese,
+      ...cifre,
+      inquilini: l.inquilini.filter((q) => q.dal !== null && q.dal <= ultimoDelMese(m.mese) && (q.al === null || q.al >= m.mese)).map((q) => q.nome),
+      confermano: chiConferma(m, { chi, proprietari }),
+    });
+    const letti = l.mesi.flatMap((m) => {
+      const ora = m.versioni.at(-1);
+      return ora && m.manca > 0 && m.aggiunto === null && leggeIlMese(sue, m.mese, oggi) ? [{ letto: m, vista: aperto(m, { scadenza: ora.scadenza, dovuto: ora.canone + ora.oneri, manca: m.manca }) }] : [];
+    });
+    const diPrima = letti.filter(({ vista }) => vista.mese < meseDiOggi(oggi) || l.id !== corrente);
+    const suoi = possiede ? letti.filter(({ letto }) => letto.possono.includes(chi)) : [];
+    let [tocca] = suoi;
+    // Quello che viene, se non è ancora nato: chi paga prima si può confermare prima. Solo con il mese in corso già pagato: se è aperto, o se
+    // la notte non l'ha ancora scritto, quei soldi possono essere i suoi.
+    const inCorsoPagato = l.mesi.some((m) => m.mese === meseDiOggi(oggi) && m.manca === 0);
+    if (!tocca && possiede && l.id === corrente && inCorsoPagato && prossimo && prossimo.mese === meseDopo(oggi) && casa.possonoPoi.includes(chi) && !l.mesi.some((m) => m.mese === prossimo.mese)) {
+      const letto: MeseLetto = { mese: prossimo.mese, aggiunto: null, manca: prossimo.manca, versioni: [], incassi: [], arrivi: [], possono: casa.possonoPoi };
+      tocca = { letto, vista: aperto(letto, { scadenza: prossimo.scadenza, dovuto: prossimo.manca, manca: prossimo.manca }) };
+    }
+    if (diPrima.length === 0 && !tocca) return [];
+    // I mesi che segue ƎE, da prima di Connetto, ancora aperti: chi conferma quello dopo deve sapere che i soldi possono essere i loro.
+    const seguitiDaEE = l.mesi.filter((m) => m.manca > 0 && m.aggiunto !== null && leggeIlMese(sue, m.mese, oggi)).map(({ mese, manca }) => ({ mese, manca }));
+    return [{ id: l.id, diPrima: diPrima.map(({ vista }) => vista), tocca: tocca ? { ...tocca.vista, scritti: giaScrittiDi(l.id, tocca.letto, casa.scritti, chi), dopo: suoi.slice(1).map(({ vista }) => vista), seguitiDaEE } : null }];
+  });
+}
+// Chi ha confermato un mese già finito, per gli altri che lo leggono: chi abita lì, solo del suo affitto. Gli arrivi scritti nell'ultimo
+// mese e comunque l'ultimo di ognuno, che è ciò che la domanda «Sono altri soldi?» legge già.
+const confermatiPrima = (casa: CasaLetta, sue: Fonti, chi: string, { corrente, possiede, oggi }: { corrente: string | undefined; possiede: boolean; oggi: string }): CasaDelCliente["confermatiDiPrima"] =>
+  casa.scritti.flatMap(({ aChiId, ...s }) =>
+    s.come === "confermati" && !(possiede && aChiId === chi) && (possiede || s.locazioneId === corrente) && s.mesi.every((m) => (m < meseDiOggi(oggi) || s.locazioneId !== corrente) && leggeIlMese(sue, m, oggi)) ? [{ ...s, aLui: false }] : [],
+  );
+// Ciò che la domanda «Sono altri soldi?» guarda (forseGiaConfermati, in arrivo.ts): i soldi andati a chi conferma, e quelli di quel mese.
+function giaScrittiDi(locazioneId: string, m: MeseLetto, scritti: readonly SoldiLetti[], chi: string): SoldiGiaScritti[] {
+  const suoi = scritti.filter((s) => s.aChiId === chi);
+  const diQuelMese: SoldiLetti[] = [
+    ...m.arrivi.map((a) => ({ id: a.id, come: "confermati" as const, giorno: a.giorno, scritto: a.giorno, importo: a.importo, mesi: [m.mese], locazioneId, aChiId: a.aChiId, daEE: a.daEE })),
+    ...m.incassi.map((i) => ({ id: i.id, come: "a-ee" as const, giorno: i.giorno, scritto: i.giorno, importo: i.importo, mesi: [m.mese], locazioneId, aChiId: null, daEE: true })),
+  ];
+  return aLui([...suoi, ...diQuelMese.filter((s) => !suoi.some((x) => x.id === s.id))], chi);
 }
 
 export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: string): LeCaseDelCliente {
@@ -392,6 +497,10 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
         const altriCheAspettano = locazioni.flatMap((l) => l.mesi.filter((m) => !daOggi.includes(m) && m.incassi.some(inVista)));
         const inAnticipo = mesi.filter((m) => m.mese > oggi);
         const eSuo = incarico?.indicataId === chi;
+        const prossimo = affitto?.dal && cominciato && puo("canone") ? prossimoMese(affitto, inAnticipo, sue, oggi) : null;
+        const possiede = ruolo === "proprietario";
+        const aperti = puo("canone") ? mesiAperti(casa, sue, { chi, personaId, proprietari: casa.proprietari }, { corrente: affitto?.id, prossimo, possiede, oggi }) : [];
+        const conferma = aperti.some((a) => a.tocca);
         const conto = leggeIlConto(sue, eSuo, oggi) ? (ruolo === "inquilino" ? incarico?.contoDellaCasa : incarico?.contoDiChiRiceve) : null;
         return {
           casaId: casa.id,
@@ -404,13 +513,17 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
               ? {
                   dal: affitto.dal,
                   cominciato,
-                  inquilini: affitto.inquilini.filter((q) => !cominciato || (q.dal !== null && q.dal <= oggi)).map((q) => q.nome),
+                  inquilini: affitto.inquilini.filter((q) => (q.al === null || q.al >= oggi) && (!cominciato || (q.dal !== null && q.dal <= oggi))).map((q) => q.nome),
                   mese: mesi.find((m) => m.mese <= oggi) ?? null,
                   inAnticipo,
-                  prossimo: cominciato ? prossimoMese(affitto, inAnticipo, sue, oggi) : null,
+                  prossimo,
                 }
               : null,
           daPrima: puo("consegna") ? letti(altriCheAspettano).sort((a, b) => a.mese.localeCompare(b.mese)) : [],
+          aperti,
+          versione: conferma ? (incarico?.versione ?? null) : null,
+          ricevuti: possiede ? aLui(casa.scritti.filter((s) => s.aChiId === chi), chi) : [],
+          confermatiDiPrima: puo("canone") ? confermatiPrima(casa, sue, chi, { corrente: affitto?.id, possiede, oggi }) : [],
           dove: puo("verbale-e-luogo-del-pagamento") ? (incarico?.dove ?? null) : null,
           aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: eSuo } : null,
           conto: conto
@@ -447,7 +560,11 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
         }
         const finita = oggiE.find((r) => r.rapporto === "ex-inquilino");
         const al = rr.flatMap((r) => (r.al !== null && r.al < oggi ? [r.al] : [])).sort().at(-1);
-        if (finita?.finoAl && al) vista.diPrima.push({ indirizzo, al, finoAl: finita.finoAl, perLa: perLa?.ragioneSociale ?? null });
+        if (finita?.finoAl && al) {
+          const mesi = casa.diretto ? (casa.locazioni.find((l) => l.id === locazioneId)?.mesi ?? []) : [];
+          const suoiAperti = mesi.filter((m) => m.manca > 0 && m.aggiunto === null && leggeIlMese(sue, m.mese, oggi)).map(({ mese, manca }) => ({ mese, manca }));
+          vista.diPrima.push({ indirizzo, al, finoAl: finita.finoAl, perLa: perLa?.ragioneSociale ?? null, aperti: suoiAperti });
+        }
       }
       // L'affitto che deve cominciare: la casa e il primo giorno. Di una società, solo se la rappresenta oggi; e non a chi
       // abita già lì con un'altra locazione.

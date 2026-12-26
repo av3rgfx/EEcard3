@@ -252,7 +252,11 @@ export async function schedaDiAccesso(
     .from(persona)
     .leftJoin(account, and(eq(account.personaId, persona.id), eq(account.tipo, "cliente")))
     .leftJoin(limiteDiAccesso, eq(limiteDiAccesso.accountId, account.id))
-    .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")));
+    .where(and(eq(persona.id, personaId), filtroDellePersone(comeChi(operatore), "accesso")))
+    // Preparata una volta per collegamento (sessione 7e): PostgreSQL passava 9 ms su 10 a farne il piano, a ogni apertura. Il testo
+    // deve restare sempre lo stesso: ciò che cambia con la persona, l'operatore o il giorno va nei valori, se no pg la rifiuta.
+    .prepare("scheda_di_accesso")
+    .execute();
   if (!chi) return null;
   const { accountId } = chi;
   const modifiche: Fatto[] = chi.modifiche.map((f) => ({ ...f, il: new Date(f.il) }));

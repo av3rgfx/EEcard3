@@ -59,6 +59,14 @@ describe("il misuratore della velocità", () => {
     expect(giudica(esito, { richieste: 1, riferimentoMs: 50 }).join(" ")).toContain("persona");
   });
 
+  // Una richiesta preparata (sessione 7e) dalla sesta apertura può usare un piano solo per tutti i valori: con quello di questa
+  // persona si leggerebbe una riga, con quello per tutti la tabella intera.
+  test("di una richiesta preparata guarda anche il piano che vale per tutti i valori", async () => {
+    const text = "select * from persona where $1::uuid is null or id = $1::uuid";
+    expect((await misura(prova.pool, () => prova.pool.query({ text }, [unaPersona]))).lettureIntere).toEqual([]);
+    expect((await misura(prova.pool, () => prova.pool.query({ name: "di_prova", text }, [unaPersona]))).lettureIntere).toEqual(["persona"]);
+  });
+
   test("ogni tabella conta come grande, salvo quelle piccole dichiarate", async () => {
     await prova.pool.query("create table tabella_nuova (id int primary key, nota text)");
     await prova.pool.query("insert into tabella_nuova select n, 'nota ' || n from generate_series(1, 5000) n");

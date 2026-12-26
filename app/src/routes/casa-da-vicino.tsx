@@ -46,7 +46,8 @@ export default function CasaDaVicino() {
   return (
     <TelaioDeiClienti chi={telaio} sezione="casa">
       {piuDiUna && <TornaAlleCase />}
-      <LaCasa casa={casa} telefono={telefono} conLaTessera={conLaTessera} />
+      {/* «key»: un'altra casa, o la stessa vista per la società, non eredita ciò che si stava confermando. */}
+      <LaCasa key={`${casa.id}-${casa.ruolo}-${casa.perLa ?? ""}`} casa={casa} telefono={telefono} conLaTessera={conLaTessera} />
     </TelaioDeiClienti>
   );
 }

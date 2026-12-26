@@ -20,6 +20,8 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «delModulo»: l'anteprima della consegna (sessione 6c), un file che si chiede con i campi della pagina, letti prima.
 // «conBonifico»: la contabile di un bonifico (sessione 6e), con un file di 1 MB. Una richiesta in più
 // degli altri file: prima quanto pesa, poi il file un pezzo per volta, per non tenerlo intero in memoria.
+// «conArrivi»: chi riceve il canone sul suo conto (sessione 7e), con anni di soldi arrivati e dei mesi da confermare: il cliente
+// delle altre pagine non ne ha nessuno, e il controllo sarebbe verde senza guardare niente.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -32,6 +34,7 @@ export type Tetto = {
   statoDaVedere?: boolean;
   delModulo?: boolean;
   conBonifico?: boolean;
+  conArrivi?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 
@@ -41,7 +44,7 @@ export const TABELLE_PICCOLE = ["agenzia", "account_di_lavoro"];
 
 export const tettoDelTempo = (riferimentoMs: number) => Math.min(3 * riferimentoMs, 1000);
 
-type Richiesta = { testo: string; valori: unknown[] };
+type Richiesta = { testo: string; valori: unknown[]; preparata: boolean };
 export type Misura = { richiestePerGiro: number[]; medianaMs: number; lettureIntere: string[] };
 
 // Conta le richieste di tutti i collegamenti di pg in questo processo, quelle della pagina e solo quelle.
@@ -52,9 +55,9 @@ async function conRichiesteContate(pagina: () => Promise<unknown>) {
   prototipo.query = function (this: unknown, ...argomenti: unknown[]) {
     const [primo, secondo] = argomenti;
     // pg accetta i valori nella configurazione o come secondo argomento (Drizzle li passa così).
-    const config = typeof primo === "string" ? { text: primo } : (primo as { text?: string; values?: unknown });
+    const config: { name?: string; text?: string; values?: unknown } = typeof primo === "string" ? { text: primo } : (primo as { name?: string; text?: string; values?: unknown });
     const valori = config.values ?? secondo;
-    viste.push({ testo: config.text ?? "", valori: Array.isArray(valori) ? valori : [] });
+    viste.push({ testo: config.text ?? "", valori: Array.isArray(valori) ? valori : [], preparata: Boolean(config.name) });
     return originale.apply(this, argomenti);
   };
   const inizio = performance.now();
@@ -73,14 +76,15 @@ const tabelleLetteIntere = (piano: Piano): string[] => [
 ];
 
 // Il piano di PostgreSQL di ogni richiesta che legge: una «Seq Scan» su una tabella grande dei nostri dati (non
-// quelle interne di PostgreSQL) è una lettura intera.
+// quelle interne di PostgreSQL) è una lettura intera. Di una richiesta preparata si guarda anche il piano che vale per tutti i
+// valori: PostgreSQL può passare a quello dalla sesta apertura sullo stesso collegamento (sessione 7e).
 async function lettureIntere(pool: pg.Pool, richieste: Richiesta[]) {
   const trovate = new Set<string>();
-  for (const { testo, valori } of richieste) {
+  for (const { testo, valori, preparata } of richieste) {
     if (!/^\s*(select|with|update|delete)\b/i.test(testo)) continue;
-    const risposta = await pool.query<{ "QUERY PLAN": { Plan: Piano }[] }>(`explain (format json, verbose) ${testo}`, valori);
-    const piano = risposta.rows[0]?.["QUERY PLAN"][0]?.Plan;
-    for (const tabella of piano ? tabelleLetteIntere(piano) : []) {
+    const piani = [await pool.query<{ "QUERY PLAN": { Plan: Piano }[] }>(`explain (format json, verbose) ${testo}`, valori)];
+    if (preparata) piani.push(await pool.query(`explain (format json, verbose, generic_plan) ${testo}`));
+    for (const tabella of piani.flatMap((p) => tabelleLetteIntere(p.rows[0]?.["QUERY PLAN"][0]?.Plan ?? {}))) {
       if (!TABELLE_PICCOLE.includes(tabella)) trovate.add(tabella);
     }
   }

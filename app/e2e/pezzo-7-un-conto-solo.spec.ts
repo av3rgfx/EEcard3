@@ -51,7 +51,7 @@ test.describe("Un conto del mese solo", () => {
     await page.goto("/ricevute");
     const fatti = page.locator("dl");
     await expect(fatti).toContainText("Arrivati a ƎE500,00 €");
-    await expect(fatti).toContainText("Arrivati a chi possiede775,00 €");
+    await expect(fatti).toContainText("Arrivati a Marta Ferri775,00 €");
     await guarda(page, "p7-un-conto-solo-ricevute");
   });
 

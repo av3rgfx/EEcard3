@@ -1,0 +1,101 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { caricaViaDeiTigli, idDi } from "../prova/via-dei-tigli";
+import type { Operatore } from "../src/accesso/banco.server";
+import { applicaMigrazioni } from "../src/db.server";
+import { registraLArrivo, type ChiLoDice } from "../src/lavoro/arrivo.server";
+import { registraIlBonifico } from "../src/lavoro/bonifico.server";
+import { correggiIlCanone } from "../src/lavoro/correzione.server";
+import { registraLIncasso } from "../src/lavoro/incasso.server";
+import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
+import { canoniDelMese } from "../src/notte/canoni.server";
+import { databaseVuoto } from "./aiuto";
+import { cambiaDovePaga, casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
+
+// Tutto insieme sulle stesse case (pezzo 7, sessione 7e; ARCHITECTURE.md, «Lo stesso denaro una volta sola»): «Ricevuto» di Marta da due
+// telefoni e di Sara, il bonifico a ƎE, i contanti, la correzione del canone, il cambio di chi rappresenta la società e il lavoro
+// notturno. L'ordine dei blocchi è casa, società, persone, mesi, serie: nessuno aspetta chi lo aspetta (errore 40P01), e ogni mese è
+// pagato al massimo una volta. CONNETTO_GIRI per cercare più a lungo. Solo dati inventati.
+const GIRI = Number(process.env.CONNETTO_GIRI ?? 6);
+const [MARZO, APRILE] = ["2027-03-01", "2027-04-01"] as const;
+const ADESSO = new Date("2027-03-30T08:42:00Z");
+const [OGGI, DOVUTO] = ["2027-03-30", 91000];
+const MARTA = idDi("proprietario");
+// La 5 e la 6 pagavano a Marta fino a marzo e adesso a ƎE: marzo può arrivare da tutte e due le parti. La 3 è della società.
+const CASE = [1, 2, 3, 5, 6];
+
+let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+let sara: Operatore;
+const righe = async <T extends object>(testo: string, valori: unknown[] = []) => (await prova.pool.query<T>(testo, valori)).rows;
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(ADESSO);
+  prova = await databaseVuoto();
+  await applicaMigrazioni(prova.db);
+  await caricaViaDeiTigli(prova.db);
+  [sara] = (await righe<Operatore>(
+    `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
+    [idDi("operatore")],
+  )) as [Operatore];
+});
+afterAll(async () => {
+  vi.useRealTimers();
+  await prova.chiudi();
+});
+
+const arrivo = (casa: number, da: ChiLoDice, modulo = randomUUID(), mesi: string[] = [MARZO]) => async () => {
+  const [ora] = await righe<{ incarico: string }>("select max(versione)::text as incarico from incarico where casa_id = $1", [casaN(casa)]);
+  return registraLArrivo(prova.db, da, { locazioneId: locazioneN(casa), aChiId: casa === 3 ? GLICINI : MARTA, modulo }, { mesi: mesi.map((m) => `${m}/${String(DOVUTO)}`), visti: [], incarico: ora?.incarico ?? "" }, ADESSO);
+};
+const bonifico = (casa: number, modulo = randomUUID()) => () =>
+  registraIlBonifico(prova.db, sara, { personaId: personaN(1), casaId: casaN(casa), locazioneId: null, societaId: null, modulo }, { mesi: [`${MARZO}/${String(DOVUTO)}`], importo: "910,00", arrivato: "2027-03-29", visti: [] }, ADESSO);
+const contanti = (casa: number, modulo = randomUUID()) => () =>
+  registraLIncasso(prova.db, sara, { personaId: personaN(1), casaId: casaN(casa), modulo }, { mesi: [`${MARZO}/${String(DOVUTO)}`], importo: "910,00" }, ADESSO);
+const correzione = (casa: number, canone: string) => () =>
+  correggiIlCanone(prova.db, sara, casaN(casa), { canone, oneri: "60,00", giornoDiScadenza: "5", motivo: "copiato male dal contratto", versione: "1" }, OGGI);
+const notte = (oggi: string) => async () => ({ esito: "notte", ...(await prova.db.transaction((tx) => canoniDelMese.fai(tx, oggi))) });
+const rappresentante = () =>
+  cambiaRappresentante(prova.db, sara, GLICINI, { chi: { personaId: idDi("coproprietario") }, dal: "30/03/2027", documento: "visura-camerale", nota: "", documentoDel: "30/03/2027" }, OGGI);
+// Un po' dopo gli altri, un giro sì e uno no: se no la correzione e il cambio arrivano sempre per primi.
+const dopo = <T>(ms: number, fai: () => Promise<T>) => async () => {
+  await new Promise((poi) => setTimeout(poi, ms));
+  return fai();
+};
+// Un ordine diverso a ogni giro, sempre lo stesso per lo stesso giro.
+const mescola = <T>(tutte: T[], giro: number) => tutte.map((x, n) => ({ x, n: (n * 7919 + giro * 104_729) % 9973 })).sort((a, b) => a.n - b.n).map(({ x }) => x);
+
+test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno insieme: nessun blocco incrociato, e ogni mese pagato una volta", { timeout: 30_000 + GIRI * 3_000 }, async () => {
+  const visti = new Map<string, number>();
+  for (let giro = 0; giro < GIRI; giro++) {
+    await prova.pool.query(`truncate casa, proprieta, incarico, locazione, inquilino, canone_del_mese, incasso, arrivo, serie_delle_ricevute, societa cascade; delete from persona where id = '${personaN(1)}'`);
+    for (const n of CASE) await creaCasa(prova.pool, n, { inquilino: 1, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", dellaSocieta: n === 3 });
+    await cambiaDovePaga(prova.pool, 5, "bonifico-ee", "2027-03-20");
+    await cambiaDovePaga(prova.pool, 6, "agenzia", "2027-03-20");
+    await notte(MARZO)();
+    const daMarta: ChiLoDice = { personaId: MARTA };
+    const daSara: ChiLoDice = { operatore: sara, fonte: "telefono" };
+    const doppio = randomUUID();
+    const tutte = [
+      ...CASE.flatMap((n) => [arrivo(n, daMarta), arrivo(n, daMarta), arrivo(n, daSara)]),
+      ...[arrivo(1, daMarta, doppio, [MARZO, APRILE]), arrivo(1, daMarta, doppio, [MARZO, APRILE])],
+      ...[5, 6].flatMap((n) => [bonifico(n), contanti(n)]),
+      ...[1, 2, 5].map((n) => dopo((giro % 3) * n * 10, correzione(n, giro % 2 ? "800,00" : "900,00"))),
+      ...[notte(APRILE), dopo((giro % 8) * 5, notte(APRILE)), dopo((giro % 4) * 25, rappresentante)],
+    ];
+    const esiti = await Promise.allSettled(mescola(tutte, giro).map((fai) => fai()));
+    expect(esiti.flatMap((e) => (e.status === "rejected" ? [String((e.reason as { cause?: unknown }).cause ?? e.reason)] : [])), `giro ${String(giro)}`).toEqual([]);
+    for (const e of esiti) if (e.status === "fulfilled") visti.set(e.value.esito, (visti.get(e.value.esito) ?? 0) + 1);
+    // Nessun mese oltre il dovuto, e marzo di ogni casa scritto al massimo una volta.
+    expect(await righe("select k.mese::text, c.dovuto, c.pagato from canone_del_mese k cross join lateral conto_del_mese(k.id) c where c.pagato > c.dovuto")).toEqual([]);
+    expect(await righe("select k.locazione_id, k.mese from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id group by 1, 2 having count(*) > 1")).toEqual([]);
+    // Chi ha risposto «registrato» ha scritto davvero: nessun denaro perso.
+    const [conto] = await righe<{ scritti: number }>("select ((select count(*) from arrivo) + (select count(*) from incasso))::int as scritti");
+    const registrati = esiti.filter((e) => e.status === "fulfilled" && e.value.esito === "registrato").length;
+    const doppi = (await righe("select 1 from arrivo where id = $1", [doppio])).length;
+    expect(conto?.scritti, `giro ${String(giro)}`).toBe(registrati - doppi);
+  }
+  // Se un giorno tutto fosse rifiutato, la prova sarebbe verde senza provare niente.
+  for (const esito of ["registrato", "gia-pagato", "corretta", "notte", "salvato"]) expect(visti.get(esito) ?? 0, esito).toBeGreaterThanOrEqual(GIRI / 2);
+  if (process.env.CONNETTO_GIRI) console.info(Object.fromEntries(visti));
+});

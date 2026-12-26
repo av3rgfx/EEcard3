@@ -7,6 +7,8 @@
   "/casa": { "richieste": 3, "riferimentoMs": 12, "cliente": true },
   "/casa?prima=del-mese": { "richieste": 4, "riferimentoMs": 12, "cliente": true, "statoDaVedere": true },
   "/casa/:casa": { "richieste": 3, "riferimentoMs": 12, "cliente": true },
+  "/casa?di=chi-riceve": { "richieste": 3, "riferimentoMs": 12, "cliente": true, "conArrivi": true },
+  "/casa/:casa?di=chi-riceve": { "richieste": 3, "riferimentoMs": 12, "cliente": true, "conArrivi": true },
   "/ricevute": { "richieste": 4, "riferimentoMs": 14, "cliente": true },
   "/ricevute/:ricevuta": { "richieste": 3, "riferimentoMs": 12, "cliente": true },
   "/ricevute/:ricevuta/ricevuta.pdf": { "richieste": 4, "riferimentoMs": 12, "cliente": true },

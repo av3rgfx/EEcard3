@@ -7,13 +7,14 @@ import { applicaMigrazioni } from "../src/db.server";
 import { oggiARoma } from "../src/guardiano/guardiano.server";
 import { ilRiepilogo, type CampiDellaConsegna } from "../src/lavoro/consegna";
 import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.server";
-import { avvisoDelPagamento, avvisoDellaConsegna, type MeseNelMessaggio } from "../src/lavoro/avvisi-del-canone";
+import { avvisoDelPagamento, avvisoDellArrivo, avvisoDellaConsegna, type MeseNelMessaggio } from "../src/lavoro/avvisi-del-canone";
+import { registraLArrivo } from "../src/lavoro/arrivo.server";
 import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import * as typst from "../src/typst.server";
 import { databaseVuoto } from "./aiuto";
-import { casaN, creaCasa as creaCasaIn, GLICINI, incaricoN, personaN, type Casa } from "./incassi";
+import { cambiaDovePaga, casaN, creaCasa as creaCasaIn, GLICINI, incaricoN, locazioneN, personaN, type Casa } from "./incassi";
 
 // I messaggi «canone pagato» e «canone consegnato» (pezzo 6, sessione 6d; PRODUCT.md §10.5; proposte 8 e 9 del ticket
 // .scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md; docs/storie-di-prova.md, «Pezzo 6», storie 1 e 2): chi li
@@ -140,6 +141,27 @@ describe("le parole", () => {
       oggetto: "Canone pagato",
       email: "Il canone di gennaio di Via dei Tigli 14 è pagato.\nLa cifra e la ricevuta sono in Connetto.",
       sms: "Connetto: il canone di gennaio di Via dei Tigli 14 è pagato.",
+    });
+  });
+
+  test("se una parte del canone è già sul conto di chi riceve, in agenzia c'è solo il resto (sessione 7e)", () => {
+    const frase = (comeLoRiceve: "in-agenzia" | "con-bonifico" | "bonifico-alla-societa") => riceve([intero("2027-01-01")], { comeLoRiceve, soloUnaParte: true });
+    expect(frase("in-agenzia").email.split("\n")[0]).toBe("Il canone di gennaio di Via dei Tigli 14 è pagato: in agenzia puoi ritirare la parte pagata a ƎE.");
+    expect(frase("con-bonifico").sms).toBe("Connetto: il canone di gennaio di Via dei Tigli 14 è pagato. La parte pagata a ƎE ti arriverà con bonifico.");
+    expect(frase("bonifico-alla-societa").sms).toBe("Connetto: il canone di gennaio di Via dei Tigli 14 è pagato. La parte pagata a ƎE arriverà con bonifico.");
+  });
+
+  test("sul conto di chi possiede: lo stesso fatto, senza ricevuta; a chi non abita più lì, solo il fatto (sessione 7e)", () => {
+    const dice = (mesi: MeseNelMessaggio[], loLegge = true) => avvisoDellArrivo({ ...casa, mesi, oggi: "2027-01-12", loLegge });
+    expect(dice([intero("2027-01-01")])).toEqual({
+      oggetto: "Canone pagato",
+      email: "Il canone di gennaio di Via dei Tigli 14 è pagato.\nLa cifra e chi l'ha confermata sono in Connetto.",
+      sms: "Connetto: il canone di gennaio di Via dei Tigli 14 è pagato.",
+    });
+    expect(dice([parte("2027-01-01")], false)).toEqual({
+      oggetto: "Acconto pagato",
+      email: "Un acconto per il canone di gennaio di Via dei Tigli 14 è pagato.",
+      sms: "Connetto: un acconto per il canone di gennaio di Via dei Tigli 14 è pagato.",
     });
   });
 
@@ -515,6 +537,102 @@ describe("«canone consegnato»", () => {
     try {
       expect(await consegna()).toEqual(REGISTRATO);
       expect(registro.mock.calls).toEqual([["Avviso canone-consegnato non partito: Error"]]);
+    } finally {
+      registro.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+// Dove il canone va sul conto di Marta (pezzo 7, sessione 7e; scelta L del ticket del pezzo 7): chi l'ha mandato non si sa, perciò a
+// tutti quelli che abitavano lì in quel mese, e a chi lo riceve. Via del Pratello 5, di Marta e Paolo, con Chiara.
+describe("canone pagato, sul conto di chi possiede", () => {
+  const riceve = ({ casa = 5, da = idDi("proprietario"), aChi = da, modulo = randomUUID(), mesi = [[FEBBRAIO, 91000]] as [string, number][], importo, visti = [] }: { casa?: number; da?: string; aChi?: string; modulo?: string; mesi?: [string, number][]; importo?: string; visti?: string[] } = {}) =>
+    registraLArrivo(prova.db, { personaId: da }, { locazioneId: locazioneN(casa), aChiId: aChi, modulo }, { mesi: mesi.map(([m, visto]) => `${m}/${String(visto)}`), visti, incarico: "1", ...(importo && { importo }) }, new Date());
+  beforeEach(async () => {
+    await creaCasa(5, { dovePaga: "bonifico-proprietario" });
+    await conAccount(personaN(5), { email: "chiara.cinque@esempio.it" });
+    svuotaMessaggiFinti();
+  });
+
+  test("a chi abita lì e a Marta, senza cifre e senza nomi: anche da due telefoni e con il modulo inviato dieci volte, uno a testa", async () => {
+    const modulo = randomUUID();
+    await Promise.all([...Array.from({ length: 10 }, () => riceve({ modulo })), riceve()]);
+    await riceve({ modulo });
+    const email = "Il canone di febbraio di Via del Pratello 5, int. 2, è pagato.\nLa cifra e chi l'ha confermata sono in Connetto.";
+    expect(arrivati()).toEqual([MARTA, "chiara.cinque@esempio.it"].map((a) => ({ a, canale: "email", tipo: "canone-pagato", oggetto: "Canone pagato", testo: email })));
+  });
+
+  test("ciò che non si registra non manda niente", async () => {
+    expect((await riceve({ mesi: [[FEBBRAIO, 90000]] })).esito).toBe("cambiato");
+    expect((await riceve({ importo: "2000" })).esito).toBe("impedito");
+    expect((await riceve({ da: idDi("coproprietario") })).esito).toBe("non-trovata");
+    expect(arrivati()).toEqual([]);
+  });
+
+  test("«di meno» è un acconto; quando arriva il resto, il canone", async () => {
+    const primo = randomUUID();
+    await riceve({ importo: "500", modulo: primo });
+    await riceve({ mesi: [[FEBBRAIO, 41000]], visti: [primo] });
+    expect(arrivati().map((m) => [m.a, m.oggetto])).toEqual([[MARTA, "Acconto pagato"], ["chiara.cinque@esempio.it", "Acconto pagato"], [MARTA, "Canone pagato"], ["chiara.cinque@esempio.it", "Canone pagato"]]);
+  });
+
+  test("a chi abitava lì in quel mese, anche se è andato via, e non a chi è arrivato dopo; chi non ha l'account non ferma niente", async () => {
+    await aMano(`update inquilino set al = '2027-02-20' where locazione_id = '${locazioneN(5)}';
+      insert into persona (id, agenzia_id, nome, cognome) values ('${personaN(51)}', '${ID_AGENZIA}', 'Bruno', 'Sala'), ('${personaN(52)}', '${ID_AGENZIA}', 'Elisa', 'Conti'), ('${personaN(53)}', '${ID_AGENZIA}', 'Senza', 'Account');
+      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(5)}', '${personaN(51)}', '${ID_AGENZIA}', '2027-02-21'), ('${locazioneN(5)}', '${personaN(52)}', '${ID_AGENZIA}', '2027-03-01'), ('${locazioneN(5)}', '${personaN(53)}', '${ID_AGENZIA}', '2027-02-01')`);
+    await conAccount(personaN(51), { cellulare: "+393331234567" });
+    await conAccount(personaN(52), { email: "elisa.conti@esempio.it" });
+    il("2027-03-02");
+    await riceve();
+    expect(arrivati().map((m) => [m.a, m.canale, m.testo])).toEqual([
+      [MARTA, "email", expect.stringMatching(/sono in Connetto\.$/)],
+      ["chiara.cinque@esempio.it", "email", "Il canone di febbraio di Via del Pratello 5, int. 2, è pagato."],
+      ["+393331234567", "sms", "Connetto: il canone di febbraio di Via del Pratello 5, int. 2, è pagato."],
+    ]);
+  });
+
+  test("Marta, che riceve, rappresenta anche una società che abita lì: uno solo", async () => {
+    await creaCasa(6, { dellaSocieta: true });
+    await aMano(`insert into inquilino (locazione_id, societa_id, agenzia_id, dal) values ('${locazioneN(5)}', '${GLICINI}', '${ID_AGENZIA}', '2027-02-01')`);
+    await riceve();
+    expect(aChi()).toEqual([[MARTA, "canone-pagato"], ["chiara.cinque@esempio.it", "canone-pagato"]]);
+  });
+
+  test("chi entra più avanti nel mese riceve il solo fatto: la casa non la vede ancora", async () => {
+    await creaCasa(6);
+    await aMano(`insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(5)}', '${personaN(6)}', '${ID_AGENZIA}', '2027-02-20')`);
+    await conAccount(personaN(6), { email: "chiara.sei@esempio.it" });
+    await riceve();
+    expect(arrivati().find((m) => m.a === "chiara.sei@esempio.it")?.testo).toBe("Il canone di febbraio di Via del Pratello 5, int. 2, è pagato.");
+  });
+
+  test("per una società a chi la rappresenta oggi, senza dire chi è", async () => {
+    await creaCasa(6, { dovePaga: "bonifico-proprietario", dellaSocieta: true });
+    await conAccount(personaN(6), { email: "chiara.sei@esempio.it" });
+    await riceve({ casa: 6, aChi: GLICINI });
+    const posta = arrivati();
+    expect(posta.map((m) => m.a)).toEqual([MARTA, "chiara.sei@esempio.it"]);
+    expect(posta.map((m) => m.testo).join()).not.toMatch(/Marta|Ferri|Glicini/);
+  });
+
+  test("se una parte era già sul suo conto e il resto è pagato in agenzia, le si dice che lì c'è solo quello", async () => {
+    await riceve({ importo: "500" });
+    await cambiaDovePaga(prova.pool, 5, "agenzia", "2027-02-02");
+    svuotaMessaggiFinti();
+    await paga({ casa: 5, mesi: [[FEBBRAIO, 41000]], importo: "410,00" });
+    expect(arrivati().map((m) => [m.a, m.testo.split("\n")[0]])).toEqual([
+      ["chiara.cinque@esempio.it", "Il canone di febbraio di Via del Pratello 5, int. 2, è pagato."],
+      [MARTA, "Il canone di febbraio di Via del Pratello 5, int. 2, è pagato: in agenzia puoi ritirare la parte pagata a ƎE."],
+    ]);
+  });
+
+  test("se il servizio dei messaggi non risponde il «Ricevuto» è registrato lo stesso, e nel registro non c'è chi", async () => {
+    vi.stubEnv("CONNETTO_MESSAGGI", "");
+    const registro = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await riceve()).toEqual(REGISTRATO);
+      expect(registro.mock.calls).toEqual([["Avviso canone-pagato non partito: Error"], ["Avviso canone-pagato non partito: Error"]]);
     } finally {
       registro.mockRestore();
       vi.unstubAllEnvs();

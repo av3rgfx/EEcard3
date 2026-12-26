@@ -33,6 +33,12 @@ const CON_PIU_BONIFICI = `(select a.email from account a join consegna c on c.pe
     join proprieta x on x.casa_id = c.casa_id and x.persona_id = a.persona_id and x.al is null
   where a.tipo = 'cliente' group by a.email order by count(*) desc, a.email limit 1)`;
 
+// Per il «Ricevuto» sul conto (sessione 7e) chi possiede ancora la casa, ha avuto più soldi sul suo conto e ha dei mesi da confermare.
+const CON_PIU_ARRIVI = `(select a.email from account a join arrivo x on x.persona_id = a.persona_id join locazione l on l.id = x.locazione_id
+    join proprieta p on p.casa_id = l.casa_id and p.persona_id = a.persona_id and p.al is null
+  where a.tipo = 'cliente' and l.al is null and exists (select from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = l.id and t.pagato < t.dovuto)
+  group by a.email order by count(*) desc, a.email limit 1)`;
+
 // Entra come un cliente dei dati grandi, dalla pagina d'accesso e con il codice del finto servizio dei messaggi.
 async function cookieDiUnCliente(cliente: string) {
   const scelto = await pool.query<{ email: string }>(`select ${cliente} as email`);
@@ -231,7 +237,7 @@ describe("velocità delle pagine sui dati grandi", () => {
     // I dati grandi si fermano al giorno delle storie: la pagina «salute» dice sì solo con un giro finito da poco (4a).
     if (percorso === "/salute") await pool.query("insert into giro_della_notte (giorno, finito_il) values (current_date, now())");
     let cookie = "";
-    const cliente = tetto.conBonifico ? CON_PIU_BONIFICI : percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
+    const cliente = tetto.conBonifico ? CON_PIU_BONIFICI : tetto.conArrivi ? CON_PIU_ARRIVI : percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
     if (tetto.cliente) cookie = await cookieDiUnCliente(cliente);
     if (tetto.lavoro) cookie = await cookieDiLavoro();
     if (percorso === "/lavoro/coda") {
@@ -293,11 +299,11 @@ describe("velocità delle pagine sui dati grandi", () => {
       ? (
           await pool.query<{ id: string }>(
             `select c.id from casa c join account a on a.tipo = 'cliente'
-               and a.email = ${CLIENTE}
+               and a.email = ${cliente}
              where exists (select 1 from proprieta r where r.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
                 or exists (select 1 from inquilino r join locazione l on l.id = r.locazione_id
                            where l.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
-             order by c.id limit 1`,
+             order by ${tetto.conArrivi ? "(select count(*) from arrivo x join locazione l on l.id = x.locazione_id where l.casa_id = c.id) desc, " : ""}c.id limit 1`,
           )
         ).rows[0]?.id
       : undefined;
@@ -342,7 +348,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       .replace(":ricevuta", ricevuta ?? ":ricevuta")
       .replace(":file", file ?? ":file")
       .replace(":persona", persona ?? ":persona")
-      .replace(/:casa\??/, casa ?? ":casa")
+      .replace(/:casa(\?$)?/, casa ?? ":casa")
       .replace(":societa", societa ?? ":societa")
       .replace(":codice", codice ?? ":codice")
       .replace(":modulo", crypto.randomUUID())
@@ -364,6 +370,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);
       const testo = await risposta.text();
       if (percorso === "/lavoro") expect(testo).toContain("Bonifici senza «Ricevuto»");
+      if (tetto.conArrivi) expect(testo).toMatch(percorso.includes(":casa") ? />Ricevuto</ : /conferma/i);
     }, 5, tetto.daVedere ? daVedere : tetto.statoDaVedere ? statoDaVedere : undefined);
     console.info(
       `${percorso}: ${String(Math.max(...esito.richiestePerGiro))} richieste, ${esito.medianaMs.toFixed(1)} ms ` +

@@ -253,6 +253,13 @@
       "when": 1798253641358,
       "tag": "0035_dove_si_paga_conto",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798272553143,
+      "tag": "0036_altri_soldi_dell_arrivo",
+      "breakpoints": true
     }
   ]
 }

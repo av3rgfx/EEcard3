@@ -289,8 +289,38 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     await creaCasa(2, { dal: FEBBRAIO });
     await notte(OGGI);
     await registra({ casa: 2, mesi: [[FEBBRAIO, DOVUTO]], arrivato: IERI });
-    expect((await registra({ casa: 2, arrivato: "2027-02-13" })).esito).toBe("altri-soldi");
-    expect((await registra({ casa: 2, arrivato: "2027-02-12" })).esito).toBe("registrato");
+    // Scritti lo stesso giorno con la stessa cifra si chiede sempre (sessione 7e): qui la cifra è un'altra.
+    expect((await registra({ casa: 2, arrivato: "2027-02-12" })).esito).toBe("altri-soldi");
+    expect((await registra({ casa: 2, importo: "900,00", arrivato: "2027-02-13" })).esito).toBe("altri-soldi");
+    expect((await registra({ casa: 2, importo: "900,00", arrivato: "2027-02-12" })).esito).toBe("registrato");
+  });
+
+  // Sessione 7e: chi scrive il giorno di oggi al posto di quello della banca sposta l'arrivo, non il giorno in cui scrive.
+  test("con la stessa cifra contano anche i giorni in cui sono stati scritti: il giorno di oggi al posto di quello della banca, nei due versi", async () => {
+    const aprile = [[APRILE, DOVUTO]] as [string, number][];
+    // Sara scrive il 5 marzo il bonifico del 4; il 29 Elena riscrive gli stessi soldi su aprile, con il giorno di oggi.
+    await registra();
+    const elenaIl29 = { da: elena, mesi: aprile, arrivato: "2027-03-29", adesso: new Date("2027-03-29T08:00:00Z") };
+    const chiesto = await registra(elenaIl29);
+    expect(chiesto).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: DOVUTO, mesi: [MARZO], arrivato: IERI, scritto: OGGI }] });
+    expect(await quanti()).toBe(1);
+    // Luca paga davvero aprile in anticipo: si risponde, e si registra.
+    expect(await registra({ ...elenaIl29, visti: daGuardare(chiesto) })).toEqual({ esito: "registrato" });
+    // Il contrario: Sara li scrive il 26 marzo con il giorno di oggi, ed Elena il 2 aprile con quello della banca.
+    await senzaIncassi();
+    await registra({ arrivato: "2027-03-26", adesso: new Date("2027-03-26T08:00:00Z") });
+    expect((await registra({ da: elena, mesi: aprile, adesso: new Date("2027-04-02T08:00:00Z") })).esito).toBe("altri-soldi");
+    expect(await quanti()).toBe(1);
+  });
+
+  test("con una cifra diversa contano solo gli arrivi; e l'affitto di ogni mese, scritto quando arriva, non chiede niente", async () => {
+    await registra({ importo: "910,00" });
+    const poi = { da: elena, mesi: [[APRILE, DOVUTO]] as [string, number][] };
+    expect((await registra({ ...poi, importo: "500,00", arrivato: "2027-03-29", adesso: new Date("2027-03-29T08:00:00Z") })).esito).toBe("registrato");
+    await senzaIncassi();
+    await registra();
+    // Il 2 aprile sono 28 giorni dopo, e un altro mese: è l'affitto di aprile.
+    expect((await registra({ ...poi, arrivato: "2027-04-02", adesso: new Date("2027-04-02T08:00:00Z") })).esito).toBe("registrato");
   });
 
   test("quel mese ha già dei soldi: si chiede qualunque sia il giorno e chiunque li abbia avuti", async () => {
@@ -648,6 +678,56 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
       await senzaIncassi();
       expect((await registra(una)).esito).toBe("registrato");
       expect((await registra({ ...altra, da: elena })).esito).toBe("registrato");
+    }
+  });
+
+  // L'affitto è rifatto e comincia il 1° aprile, ma di Karim il giorno d'ingresso è ancora vuoto: vale la decorrenza dell'affitto (7e).
+  test("Karim entra con Elisa nell'affitto rifatto, che è già cominciato, e il suo giorno d'ingresso è ancora vuoto: si chiede, nei due versi", async () => {
+    await creaCasa(4, { dal: MARZO });
+    await creaCasa(9, { dal: MARZO });
+    await notte(OGGI);
+    await affittoNuovo(APRILE, { persona: personaN(ELISA) }, { persona: personaN(KARIM) });
+    await prova.pool.query("update inquilino set dal = null where locazione_id = $1 and persona_id = $2", [locazioneN(94), personaN(KARIM)]);
+    await notte("2027-04-26");
+    for (const [una, altra] of [[marzoDiElisa, aprileDiKarim], [aprileDiKarim, marzoDiElisa]] as const) {
+      await senzaIncassi();
+      expect((await registra(una)).esito).toBe("registrato");
+      expect((await registra({ ...altra, da: elena })).esito).toBe("altri-soldi");
+    }
+    // Un bonifico di molto prima dell'affitto nuovo non c'entra con lui.
+    for (const [una, altra] of [[marzoDiElisa, { casa: 9 }], [{ casa: 9 }, marzoDiElisa]] as const) {
+      await senzaIncassi();
+      expect((await registra({ ...una, mesi: [[MARZO, DOVUTO]], arrivato: "2027-03-12", adesso: IL_25_APRILE.adesso })).esito).toBe("registrato");
+      expect((await daPagare({ ...altra, oggi: "2027-04-26" }))?.scritti).toHaveLength(0);
+    }
+  });
+
+  test("Davide divide l'affitto con Chiara, e il suo giorno d'ingresso è ancora vuoto: i soldi dello stesso affitto si chiedono, nei due versi", async () => {
+    await conDavide();
+    await prova.pool.query("update inquilino set dal = null where locazione_id = $1 and persona_id = $2", [locazioneN(1), personaN(DAVIDE)]);
+    for (const [una, altra] of [[{}, { casa: 2 }], [{ casa: 2 }, {}]] as const) {
+      await senzaIncassi();
+      expect((await registra(una)).esito).toBe("registrato");
+      expect((await registra({ ...altra, da: elena })).esito).toBe("altri-soldi");
+    }
+  });
+
+  // Davide rappresentava lo Studio, che era in affitto con Elisa nella casa 4: dal 6 marzo non più. Nell'affitto nuovo c'è lui, con Karim.
+  test("due affitti con in comune solo chi rappresentava una società e oggi non più: non hanno nessuno in comune, e non si chiede", async () => {
+    await creaCasa(3, { inquilino: DAVIDE, societa: true, dal: MARZO });
+    await creaCasa(4, { dal: MARZO });
+    await creaCasa(9, { dal: MARZO });
+    await entra(4, { societa: societaN(DAVIDE) });
+    await notte(OGGI);
+    await affittoNuovo(APRILE, { persona: personaN(DAVIDE) }, { persona: personaN(KARIM) });
+    await notte("2027-04-26");
+    for (const [al, esito] of [[null, "altri-soldi"], [OGGI, "registrato"]] as const) {
+      if (al) await prova.pool.query("update rappresentante set al = $2 where societa_id = $1", [societaN(DAVIDE), al]);
+      for (const [una, altra] of [[marzoDiElisa, aprileDiKarim], [aprileDiKarim, marzoDiElisa]] as const) {
+        await senzaIncassi();
+        expect((await registra(una)).esito).toBe("registrato");
+        expect((await registra({ ...altra, da: elena })).esito).toBe(esito);
+      }
     }
   });
 
