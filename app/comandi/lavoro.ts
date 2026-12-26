@@ -91,7 +91,7 @@ async function contoDiEE(db: Database): Promise<number> {
     );
     for (const c of tutte) console.log(`  ${c.indirizzo}: ${[...c.inquilini, ...c.societa].join(", ")}`);
     if (tutte.some((c) => c.societa.length > 0)) console.log("Per una società non resta scritto da nessuna parte: segnatela adesso.");
-    console.log("Chi ha già pagato lo trova in Connetto dal primo mese da pagare: se ha un bonifico automatico, va avvisato.");
+    console.log("Chi ha già pagato, se ha l'account, lo trova in Connetto dal primo mese da pagare: se ha un bonifico automatico, va avvisato.");
   }
   return 0;
 }

@@ -69,7 +69,7 @@ test("la scheda della casa ricorda chi abita, non una società in affitto: di qu
   expect(uscita).toBe(0);
   expect(scritto).toContain("Studio Verdi S.a.s.");
   expect(scritto).toContain("Per una società non resta scritto da nessuna parte: segnatela adesso.");
-  expect(scritto).toContain("Chi ha già pagato lo trova in Connetto dal primo mese da pagare");
+  expect(scritto).toContain("Chi ha già pagato, se ha l'account, lo trova in Connetto dal primo mese da pagare");
   // Se a pagare è solo una società, nella scheda della casa non resta scritto niente: non si dice il contrario.
   await prova.pool.query(`begin; set local session_replication_role = replica; update incarico set dove_paga = 'agenzia' where casa_id = '${ID_TIGLI}'; commit`);
   const soloLei = (await lancia(COMPLETO, ibanInventato("SOLOSOCIETA"))).scritto;

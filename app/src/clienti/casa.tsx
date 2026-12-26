@@ -22,7 +22,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
   const conLaConsegna = casa.soldi.some((s) => s.ricevuta) || casa.inAnticipo.some((p) => p.consegna);
   return (
     <>
-      <div className="flex flex-col rounded-riquadro bg-carta p-3 shadow-carta due-colonne:flex-row">
+      <div id="la-casa" className="flex flex-col rounded-riquadro bg-carta p-3 shadow-carta due-colonne:flex-row">
         {/* L'immagine come la foto di un annuncio, con l'indirizzo in un'etichetta. Sul telefono è una fascia bassa: il fatto
             del mese viene prima. L'etichetta sta nel flusso: col testo ingrandito cresce invece di coprire il disegno. */}
         <div className="flex shrink-0 flex-row-reverse items-end justify-between gap-2 rounded-interno bg-accento-fondo p-3 due-colonne:w-60 due-colonne:flex-col due-colonne:items-center">

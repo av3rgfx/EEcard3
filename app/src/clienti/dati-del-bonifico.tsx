@@ -6,11 +6,19 @@ import type { ContoInPagina } from "./casa.ts";
 import { collegamento } from "./chiama.tsx";
 
 // Intestatario, IBAN e causale da copiare nell'app della banca (sessione 7d; DESIGN.md, «Testi e forme dell'agente nella sessione 7d»).
-// Un IBAN può cambiare mentre la pagina è aperta: si controlla quando la persona ci torna, quando torna la rete e ogni volta che
-// copia, e se ciò che ha copiato non è più quello scritto qui glielo dice.
+// Un IBAN, o la cifra da pagare, può cambiare mentre la pagina è aperta: si controlla quando la persona ci torna, quando torna la
+// rete e ogni volta che copia, e se ciò che ha copiato non è più quello scritto qui glielo dice.
 // La pagina si rilegge solo se è cambiata: se la rete cade mentre rilegge, React Router mette «Connetto non risponde» al posto di
 // tutto, e l'IBAN sparisce mentre la persona fa il bonifico nell'app della banca. Perciò prima si guarda la pagina di adesso, a parte.
-function useRileggiSeCambia({ voci }: ContoInPagina) {
+const laCasaIn = (pagina: Document) => {
+  const casa = pagina.getElementById("la-casa")?.cloneNode(true) as HTMLElement | undefined;
+  // «Copia» e il suo esito ci sono solo qui: la pagina appena chiesta non ha ancora JavaScript.
+  casa?.querySelectorAll("button, [role=status]").forEach((e) => {
+    e.remove();
+  });
+  return casa?.textContent;
+};
+function useRileggiSeCambia() {
   const { revalidate } = useRevalidator();
   const inCorso = useRef<AbortController>(null);
   useEffect(() => () => inCorso.current?.abort(), []);
@@ -21,17 +29,16 @@ function useRileggiSeCambia({ voci }: ContoInPagina) {
       const risposta = await fetch(window.location.href, { cache: "no-store", signal });
       if (risposta.status >= 500) return;
       const adesso = new DOMParser().parseFromString(await risposta.text(), "text/html");
-      const scritti = Array.from(adesso.querySelectorAll("dd"), (d) => d.textContent);
-      if (!voci.every((v) => scritti.includes(v.mostra))) await revalidate();
+      if (laCasaIn(adesso) !== laCasaIn(document)) await revalidate();
     } catch {
       // Senza rete, o usciti dalla pagina: resta tutto com'è.
     }
-  }, [revalidate, voci]);
+  }, [revalidate]);
 }
 
 export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
   const conJavaScript = useConJavaScript();
-  const rileggi = useRileggiSeCambia(conto);
+  const rileggi = useRileggiSeCambia();
   const [copiato, setCopiato] = useState<{ nome: string; copia: string; riuscito: boolean } | null>(null);
   useEffect(() => {
     const torna = () => {

@@ -150,6 +150,37 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
     }
     expect(riletture).toEqual([]);
 
+    // Cambia solo il nome, che nella pagina è scritto anche in «Chi fa cosa»; poi la cifra: quella da pagare è sempre quella di adesso.
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: MARTA }, { iban: PRIMO, intestatario: "Marta Ferri e Rosa Ferri", giorno: "2027-03-03", da: SARA });
+    await luca.getByRole("button", { name: "Copia: Intestato a" }).click();
+    await expect(luca.getByRole("status").filter({ hasText: "Intestato a è appena cambiato: copialo di nuovo." })).toBeVisible();
+    const cento = (segno: "+" | "-") =>
+      prova.pool.query(`begin; set local session_replication_role = replica; update riga_del_canone set importo = importo ${segno} 10000 where voce = 'canone'; commit`);
+    await expect(main(luca)).toContainText("1.275,00");
+    await cento("+");
+    await luca.getByRole("button", { name: "Copia: Causale" }).click();
+    await expect(main(luca)).toContainText("1.375,00");
+    await expect(main(luca)).not.toContainText("1.275,00");
+    await cento("-");
+
+    // Esce mentre si controlla: la pagina dove va si legge una volta sola.
+    let lascia: () => void = () => undefined;
+    const intanto = new Promise<void>((fatto) => (lascia = fatto));
+    await luca.route(`${APP}/casa`, async (r) => {
+      await intanto;
+      await r.continue().catch(() => undefined);
+    });
+    riletture.length = 0;
+    await luca.getByRole("button", { name: "Copia: Causale" }).click();
+    await luca.getByRole("link", { name: "Ricevute" }).first().click();
+    await expect(luca).toHaveURL(/\/ricevute$/);
+    lascia();
+    // Il tempo di una rilettura di troppo.
+    await luca.waitForTimeout(500);
+    await luca.unroute(`${APP}/casa`);
+    await luca.goto("/casa");
+    expect(riletture.map((u) => new URL(u).pathname)).toEqual(["/ricevute.data"]);
+
     // Il conto cambia mentre la pagina di Luca è aperta: quello che copia è quello di prima, e la pagina glielo dice.
     await cambiaDaUnAltroComputer(SECONDO);
     await luca.getByRole("button", { name: "Copia: IBAN" }).click();
