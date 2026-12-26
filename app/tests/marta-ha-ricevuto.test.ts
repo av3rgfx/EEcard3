@@ -319,6 +319,21 @@ describe("chi può, e chi no", () => {
     expect(await laCasa("bruno.due@esempio.it", casaN(2))).toMatchObject({ titolo: "Aprile: paghi entro lunedì 5", confermatiDiPrima: [] });
     await righe("delete from account where email in ('chiara.due@esempio.it', 'bruno.due@esempio.it')");
   });
+
+  test("quello di una società scritto da ƎE: chi la rappresenta legge che è arrivato alla società, non «a te», e che cosa fare se non risulta", async () => {
+    await creaCasa(prova.pool, 2, { dovePaga: "bonifico-proprietario", dellaSocieta: true, dal: MARZO, attivaDal: MARZO });
+    await notte(MARZO);
+    il("2027-03-09");
+    const glicini = { mesi: [`${MARZO}/91000`], visti: [], incarico: "1", rappresentante: GLICINI };
+    expect(await registraLArrivo(prova.db, { operatore: sara, verifica: { base: "detto", come: "telefono", accreditato: "" } }, { locazioneId: locazioneN(2), aChiId: GLICINI, modulo: randomUUID() }, glicini, new Date())).toEqual({ esito: "registrato" });
+    const come = `arrivati a ${GLICINI_SRL}: confermato da ${GLICINI_SRL}, al telefono, scritto da ƎE il 9 marzo. Se non ti risulta, chiama ƎE.`;
+    expect((await laCasa(MARTA, casaN(2))).confermati.map((c) => c.testo)).toEqual([`910,00 € ${come}`]);
+    il("2027-04-03");
+    await notte(APRILE);
+    expect((await laCasa(MARTA, casaN(2))).confermatiDiPrima.map((c) => c.testo)).toEqual([`910,00 € per marzo ${come}`]);
+    // Il mese finito si legge lì: sotto «Ricevuto» di aprile non si ripete.
+    expect(await daPremere(MARTA, casaN(2))).toMatchObject({ mese: `${APRILE}/91000`, ultimo: null });
+  });
 });
 
 describe("nessun mese aperto sparisce", () => {

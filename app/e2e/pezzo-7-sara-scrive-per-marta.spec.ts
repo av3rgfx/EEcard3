@@ -226,8 +226,14 @@ test.describe("Soldi arrivati a Marta Ferri", () => {
     await registra(senza).click();
     await expect(perche(senza)).toBeVisible();
     expect(await diOggi()).toEqual([]);
-    await tutto(senza).check();
+    // Senza dire quanto non vale «tutto», anche se il resto c'è.
     await estratto(senza).check();
+    await senza.getByLabel("Giorno dell'accredito").fill("2027-04-12");
+    await registra(senza).click();
+    await expect(perche(senza)).toHaveText("Scegli se è arrivato tutto o di meno.");
+    expect(await diOggi()).toEqual([]);
+    await tutto(senza).check();
+    await senza.getByLabel("Giorno dell'accredito").fill("");
     // I campi della scelta si vedono anche così; quelli dell'altra no.
     await expect(senza.getByLabel("Giorno in cui sono arrivati (facoltativo)")).toBeHidden();
     await registra(senza).click();

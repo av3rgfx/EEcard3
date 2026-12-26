@@ -242,10 +242,15 @@ describe("Sara scrive ciò che le ha detto Marta, o ciò che ha visto", () => {
   test("tutto o in parte, per uno o due mesi, e mai più di quanto manca", async () => {
     expect(await scrive({ importo: "500" })).toEqual(REGISTRATO);
     const visti = (await scritti()).map((a) => a.id);
+    // Chi ne trova «troppi» spesso li sta riscrivendo: prima come lo sa, poi se sono gli stessi soldi, e solo dopo che sono troppi.
+    expect(await scrive({ mesi: [[MARZO, 77_500]], importo: "775,01" })).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: 50_000 }] });
     expect(await scrive({ mesi: [[MARZO, 77_500]], importo: "775,01", visti })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77_500 } });
     expect(await scrive({ mesi: [[MARZO, 77_500], [APRILE, DOVUTO]], visti, da: estratto() })).toEqual(REGISTRATO);
     expect([await pagato(MARZO), await pagato(APRILE)]).toEqual([DOVUTO, DOVUTO]);
     expect(await quanti()).toBe(2);
+    // I mesi pagati la pagina non li offre più: si leggono fra i soldi già scritti.
+    const dopo = await pagina();
+    expect(dopo?.registrato === null ? dopo.daScrivere.mesi : null).toEqual([]);
   });
 
   test("solo ciò che ha letto: se cambiano il canone, l'incarico o chi rappresenta la società non si registra, e si dice che cosa", async () => {
@@ -271,6 +276,14 @@ describe("Sara scrive ciò che le ha detto Marta, o ciò che ha visto", () => {
     expect(await scritti()).toMatchObject([{ base: "estratto-conto", rappresentante: null }]);
   });
 
+  test("con l'estratto conto non resta scritto che l'ha detto chi rappresenta la società, anche se qualcuno la rappresenta", async () => {
+    await creaCasa(2, { dal: MARZO, dellaSocieta: true });
+    await notte(MARZO);
+    // Chi la rappresenta può anche essere cambiato: non l'ha detto nessuno, e non c'entra.
+    expect(await scrive({ casa: 2, aChi: GLICINI, da: estratto(), rappresentante: randomUUID() })).toEqual(REGISTRATO);
+    expect(await scritti()).toMatchObject([{ base: "estratto-conto", rappresentante: null }]);
+  });
+
   test("la casa di un'altra agenzia, un'altra persona o un altro affitto: come se non ci fossero", async () => {
     expect(await scrive({ da: detto("telefono", "", paola) })).toEqual(NO);
     expect(await scrive({ aChi: PAOLO })).toEqual(NO);
@@ -288,6 +301,10 @@ describe("Sara scrive ciò che le ha detto Marta, o ciò che ha visto", () => {
     expect(await scrive({ casa: 2, modulo: suo })).toEqual(REGISTRATO);
     expect((await pagina(1, MARTA, suo))?.registrato).toBeNull();
     expect((await pagina(2, MARTA, suo))?.registrato).toMatchObject({ importo: DOVUTO, da: "Sara Bianchi" });
+    // E con il suo numero non lo legge un'altra agenzia, né si legge sotto un'altra casa o come arrivato a un altro.
+    const conIlNumero = (casa: number, aChiId: string, chi = sara) => arrivoDaScrivere(prova.db, chi, { casaId: casaN(casa), locazioneId: locazioneN(2), aChiId, modulo: suo }, OGGI);
+    expect((await conIlNumero(2, MARTA))?.registrato).not.toBeNull();
+    for (const altrove of [await conIlNumero(2, MARTA, paola), await conIlNumero(1, MARTA), await conIlNumero(2, PAOLO)]) expect(altrove).toBeNull();
   });
 });
 
@@ -447,10 +464,25 @@ describe("quanto manca, nella scheda della casa", () => {
     expect(await scheda(1, "2027-05-03")).toEqual([]);
   });
 
+  test("un affitto finito e pagato tutto esce dopo un mese; se manca ancora qualcosa resta", async () => {
+    await creaCasa(2, { dal: MARZO });
+    await aMano(`update locazione set al = '2027-03-31' where id = '${locazioneN(2)}'; update inquilino set al = '2027-03-31' where locazione_id = '${locazioneN(2)}'`);
+    await notte(MARZO);
+    expect(await scheda(2, "2027-05-03")).toMatchObject([{ al: "2027-03-31", mese: DI_MARZO }]);
+    expect(await scrive({ casa: 2 })).toEqual(REGISTRATO);
+    expect(await scheda(2, "2027-04-05")).toMatchObject([{ mese: null, ultimo: { importo: DOVUTO } }]);
+    expect(await scheda(2, "2027-05-03")).toEqual([]);
+  });
+
   test("dove si paga in agenzia o a ƎE, in una casa da attivare, venduta, o di un'altra agenzia: niente", async () => {
     await creaCasa(4, { dal: MARZO, dovePaga: "agenzia" });
     await creaCasa(5, { dal: MARZO, dovePaga: "bonifico-ee" });
+    // Con l'incarico ancora da firmare nessuno può dire che il canone è arrivato.
+    await creaCasa(6, { dal: MARZO, firmata: false });
     await notte(MARZO);
+    expect(await scheda(6)).toEqual([]);
+    // Un arrivo appena scritto non tiene in vista una casa che non è più sua.
+    expect(await scrive()).toEqual(REGISTRATO);
     expect(await scheda(4)).toEqual([]);
     expect(await scheda(5)).toEqual([]);
     expect(await scheda(1, OGGI, paola)).toBeUndefined();
