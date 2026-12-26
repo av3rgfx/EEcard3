@@ -1,13 +1,13 @@
 import type { AffittoAperto, ArrivoDelMese, CasaDelCliente, MeseAperto } from "../guardiano/case-del-cliente.server.ts";
 import type { EsitoArrivo } from "../lavoro/arrivo.server.ts";
-import { arrivoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, nomiDeiMesi, soldiGiaInParole } from "../lavoro/arrivo.ts";
+import { arrivoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, nelGiorno, nomiDeiMesi, soldiGiaInParole } from "../lavoro/arrivo.ts";
 import { stessoMese } from "../lavoro/bonifico.ts";
 import { fileDellaContabile } from "../lavoro/contabile-di-chi-abita.ts";
 import { perIMesi } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
 import { inElenco } from "../lavoro/incarico.ts";
 import { daConfermareLui, deiMesi, mancaDi, perI } from "./contabile.ts";
-import { conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno } from "./giorni.ts";
+import { conIlPunto, maiuscola, meseConLAnno } from "./giorni.ts";
 
 // Dove il canone va sul conto di chi possiede (pezzo 7, sessione 7e; DESIGN.md, «Testi e forme dell'agente nella sessione 7e»):
 // «Ricevuto» e «È arrivato di meno» per chi lo riceve, e che cosa ne leggono tutti. Le parole nascono qui, sul server, da ciò che il
@@ -35,7 +35,7 @@ export type RicevutoInPagina = {
   ultimo: string | null;
   altri: string | null;
   // Le contabili di un mese dopo, che si aprono già e si confermano quando tocca a loro (sessione 7h).
-  dopo: { testo: string; vedi: string }[];
+  dopo: { quale: string; vedi: string }[];
   // Prima del pulsante: i mesi da prima di Connetto ancora aperti, che segue ƎE. Questi soldi possono essere i loro.
   daPrima: string | null;
   // Che cosa potrebbe essere gli stessi soldi: sempre, o solo con la stessa cifra.
@@ -102,7 +102,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   const ultimo = casa.ricevuti[0] && !giaSopra.has(casa.ricevuti[0].id) ? casa.ricevuti[0] : null;
   const altri = a.diPrima.filter((m) => m.mese > mese && !mesi.includes(m.mese) && m.confermano.some((c) => c.lui));
   // Una contabile di un mese dopo aspetta che si confermi questo.
-  const dopo = sue.filter((c) => !contabili.includes(c)).map((c) => ({ testo: `La contabile di ${c.di} ${perI(c.aspettano, oggi)} la confermi dopo.`, vedi: fileDellaContabile(c.siApre.id) }));
+  const dopo = sue.filter((c) => !contabili.includes(c)).map((c) => ({ quale: `La contabile di ${c.di} ${perI(c.aspettano, oggi)}`, vedi: fileDellaContabile(c.siApre.id) }));
   const inquilini = inElenco(tocca.inquilini);
   const giaDi = (id: string) => casa.contabili.find((c) => c.siApre?.arrivoId === id)?.di ?? null;
   const vicini = scritti
@@ -136,7 +136,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
           : null,
     scritti: vicini,
     inquilini,
-    contabili: contabili.map((c) => ({ id: c.siApre.id, di: c.di, inviata: ilGiornoDelMese(c.siApre.inviata), vedi: fileDellaContabile(c.siApre.id) })),
+    contabili: contabili.map((c) => ({ id: c.siApre.id, di: c.di, inviata: nelGiorno(c.siApre.inviata, oggi), vedi: fileDellaContabile(c.siApre.id) })),
     che: contabili.length === 0 || primo ? null : `${inParte ? "È quanto manca" : "È il canone"} ${deiMesi(mesi, oggi)}.`,
     primaChiede: contabili.length > 0 && vicini.some((s) => s.sempre && s.confermati && s.giaDi === null),
   };
@@ -154,7 +154,7 @@ const contabiliChiuse = (casa: CasaDelCliente, oggi: string) =>
   casa.contabili.flatMap(({ siApre, aLui, aperti }) => {
     if (!siApre || !aLui || siApre.risposta !== "gia-confermato") return [];
     const s = casa.ricevuti.find((r) => r.id === siApre.arrivoId);
-    const quali = s ? `sono i ${euro(s.importo)} già confermati ${ilGiornoDelMese(s.scritto)}` : "sono soldi già confermati";
+    const quali = s ? `sono i ${euro(s.importo)} già confermati ${nelGiorno(s.scritto, oggi)}` : "sono soldi già confermati";
     const manca = aperti.reduce((somma, m) => somma + (mancaDi(casa, m) ?? 0), 0);
     return [{ id: siApre.id, testo: `Contabile chiusa: ${quali}, e non se ne sono aggiunti altri.${manca > 0 ? ` ${maiuscola(perI(aperti, oggi))} mancano ancora ${euro(manca)}.` : ""}` }];
   });

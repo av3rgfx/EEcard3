@@ -236,7 +236,7 @@ export async function leAperte(
   );
   const { rows } = await db.execute<{ mese: string | null; primaDiCarta: boolean | null; daEE: boolean; daChiPossiede: boolean; ricevute: RicevutaLetta[]; arrivi: ArrivoLetto[]; contabili: ContabileLetta[] }>(
     sql`select q.*, ${intere} as ricevute, ${arrivati.length > 0 ? gliArrivi(sql`a.id = ${una(arrivati)}`) : sql`'[]'::json`} as arrivi,
-      ${arrivati.length > 0 ? LE_CONTABILI(sql`b.locazione_id = ${queste(arrivati.map((v) => v.locazioneId))} and exists (select from mese_della_contabile m where m.contabile_id = b.id and m.mese = any(${sql.param(mesiArrivati)}::date[]))`, oggi) : sql`'[]'::json`} as contabili
+      ${arrivati.length > 0 ? LE_CONTABILI(sql`b.locazione_id = ${queste(arrivati.map((v) => v.locazioneId))} and (select bool_or(m.mese = any(${sql.param(mesiArrivati)}::date[])) from mese_della_contabile m where m.contabile_id = b.id)`, oggi) : sql`'[]'::json`} as contabili
     from (${inizioDelleRicevuteInSql(personaId, oggi)}) q`,
   );
   const [riga] = rows;

@@ -1,10 +1,10 @@
 import type { CasaDelCliente, ContabileDaMandare } from "../guardiano/case-del-cliente.server.ts";
 import type { ContabileDelCliente } from "../guardiano/contabili-di-chi-abita.server.ts";
-import { giaScrittoInParole, nomiDeiMesi } from "../lavoro/arrivo.ts";
+import { giaScrittoInParole, nelGiorno, nomiDeiMesi } from "../lavoro/arrivo.ts";
 import { fileDellaContabile, type PercheNonSiSalva } from "../lavoro/contabile-di-chi-abita.ts";
 import { perIMesi } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
-import { conIlPunto, ilGiornoDelMese, meseDi } from "./giorni.ts";
+import { conIlPunto, meseDi } from "./giorni.ts";
 
 // La contabile di chi abita, in parole (pezzo 7, sessione 7h; DESIGN.md, «Testi e forme dell'agente nella sessione 7h»): chi l'ha mandata,
 // chi la conferma e gli altri che leggono quel mese. È facoltativa: da nessuna parte si dice che manca. Niente database qui.
@@ -65,7 +65,7 @@ function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabil
   const soloDiOggi = c.aspettano.length === 1 && c.aspettano[0] === delMeseDi(oggi);
   return {
     id,
-    quando: `${soloDiOggi ? "" : `${perI(c.aspettano, oggi)}, `}inviata ${ilGiornoDelMese(inviata)}`,
+    quando: `${soloDiOggi ? "" : `${perI(c.aspettano, oggi)}, `}inviata ${nelGiorno(inviata, oggi)}`,
     // Dopo la scadenza c'è anche qualcuno a cui chiedere: prima farebbe pensare che qualcosa non va.
     poi: scaduto ? `${poi} Se dopo qualche giorno è ancora così, chiama ƎE.` : poi,
     vedi: fileDellaContabile(id),
@@ -74,7 +74,7 @@ function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabil
   };
 }
 function comEAndata(c: Aperta, oggi: string): string | null {
-  const la = `La contabile ${deiMesi(c.mesi, oggi)}, inviata ${ilGiornoDelMese(c.siApre.inviata)}`;
+  const la = `La contabile ${deiMesi(c.mesi, oggi)}, inviata ${nelGiorno(c.siApre.inviata, oggi)}`;
   switch (c.siApre.risposta) {
     case "di-meno":
       return `${la}: ${c.a} ha confermato una parte dei soldi.`;
@@ -133,7 +133,7 @@ export function daSostituire(casa: CasaDelCliente, id: string, oggi: string): { 
   const c = sueInAttesa(casa).find((x) => x.siApre.id === id && !x.sostituita);
   if (!c) return null;
   const quanto = inTutto(casa, c.aspettano);
-  return { scelta: { valore: "", aId: c.siApre.aId, a: c.a, daSolo: c.daSolo, mesi: c.aspettano, nome: nomiDeiMesi(c.aspettano, oggi), di: deiMesi(c.aspettano, oggi), cifra: quanto === null ? null : euro(quanto) }, inviata: ilGiornoDelMese(c.siApre.inviata) };
+  return { scelta: { valore: "", aId: c.siApre.aId, a: c.a, daSolo: c.daSolo, mesi: c.aspettano, nome: nomiDeiMesi(c.aspettano, oggi), di: deiMesi(c.aspettano, oggi), cifra: quanto === null ? null : euro(quanto) }, inviata: nelGiorno(c.siApre.inviata, oggi) };
 }
 // Dopo l'invio, dal database: quella con il numero di questa pagina.
 export function mandata(casa: CasaDelCliente, modulo: string, oggi: string): { titolo: string; testo: string; poi: string; vedi: string } | null {

@@ -486,13 +486,23 @@ describe("con un mese più vecchio ancora aperto", () => {
     il("2027-04-02");
     const aprile = await manda(LUCA, { mesi: [APRILE] });
     expect(aprile).toMatchObject(MANDATA);
-    expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: marzo.id }], altri: null, dopo: [{ testo: "La contabile di Luca Benassi per aprile la confermi dopo.", vedi: `/contabili/${aprile.id}/contabile.pdf` }] });
+    expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: marzo.id }], altri: null, dopo: [{ quale: "La contabile di Luca Benassi per aprile", vedi: `/contabili/${aprile.id}/contabile.pdf` }] });
     expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ stato: 200 });
     expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: aprile.id }], altri: null, dopo: [] });
   });
 });
 
 describe("si chiude da sola", () => {
+  test("vista l'anno dopo, una contabile dice anche l'anno in cui è partita", async () => {
+    il("2027-03-03");
+    await manda(LUCA);
+    il("2028-01-05");
+    // Dopo tanto tempo si entra di nuovo.
+    telefoni.clear();
+    expect((await laCasa(LUCA)).contabili.daConfermare[0]?.quando).toBe("per marzo 2027, inviata il 3 marzo 2027");
+    expect((await daPremere(MARTA)).contabili).toMatchObject([{ inviata: "il 3 marzo 2027" }]);
+  });
+
   test("Sara scrive che il mese è pagato: la contabile smette di aspettare, senza che nessuno le risponda; un acconto no", async () => {
     il("2027-03-03");
     const c = await manda(LUCA);
@@ -673,6 +683,23 @@ describe("senza account, e senza nessuna contabile", () => {
     expect(luca.titolo).toBe("Marzo: contabile inviata");
     expect(luca.contabili.daConfermare[0]?.poi).toMatch(/^Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto\./);
     expect((await laCasa(ANNA)).contabili.degliAltri).toEqual(["Luca Benassi ha mandato la contabile di marzo. Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto."]);
+  });
+
+  test("una società che oggi nessuno in Connetto rappresenta: tramite ƎE, anche se chi ne rappresenta un'altra entra", async () => {
+    // Paolo entra, e rappresenta un'altra società.
+    const ALTRA = "00000000-0000-4000-8000-0000eeee0002";
+    await aMano(`insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ('${ALTRA}', '${ID_AGENZIA}', 'Studio Tigli S.r.l.', '01234567897', 'Via Riva di Reno', '42', 'Bologna');
+      insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ('${ALTRA}', '${idDi("coproprietario")}', '${ID_AGENZIA}', '2019-01-01', 'visura-camerale', '2019-01-01')`);
+    await creaCasa(prova.pool, 1, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", dellaSocieta: true });
+    await conAccount(personaN(1), "chiara.monti@esempio.it");
+    await notte(MARZO);
+    await aMano(`update account set fermato_il = now() where persona_id = '${ID_MARTA}'`);
+    il("2027-03-03");
+    const daMandare = (await laCasa("chiara.monti@esempio.it", casaN(1))).contabili.carica?.perche;
+    expect(daMandare).toBe("Se vuoi, manda la contabile a ƎE: aiuta Glicini Immobiliare S.r.l. a riconoscere il bonifico.");
+    expect(await manda("chiara.monti@esempio.it", { casaId: casaN(1), a: GLICINI })).toMatchObject(MANDATA);
+    expect((await laCasa("chiara.monti@esempio.it", casaN(1))).contabili.daConfermare[0]?.poi).toMatch(/^Lo conferma Glicini Immobiliare S\.r\.l\. tramite ƎE/);
+    await aMano(`delete from rappresentante where societa_id = '${ALTRA}'; delete from societa where id = '${ALTRA}'`);
   });
 
   test("dove si paga a ƎE non c'è niente da mandare, e la pagina lo dice con calma", async () => {

@@ -7,7 +7,7 @@ import type { SoldiGiaScritti } from "../lavoro/arrivo.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
 import { aLui, SOLDI_DI_CHI_RICEVE, type SoldiDiChiRiceve, type SoldiLetti } from "../lavoro/soldi-gia-scritti.server.ts";
-import { CONTABILI_DELLA_CASA, contabiliDelCliente, ENTRA_DA_SOLO, type ContabileDelCliente, type ContabileLetta, mesiCheAspettano } from "./contabili-di-chi-abita.server.ts";
+import { CONTABILI_DA_DIRE, contabiliDelCliente, ENTRA_DA_SOLO, type ContabileDelCliente, type ContabileLetta, mesiCheAspettano } from "./contabili-di-chi-abita.server.ts";
 import { decidi, leggeIlConto, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
@@ -213,7 +213,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
           'consegnaPreferita', c.consegna_preferita,
           'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'foglioSuperato', ${FOGLIO_SUPERATO(oggi)}, 'foglioConUnAltroConto', ${FOGLIO_CON_UN_ALTRO_CONTO(oggi)},
               'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri) from canone_in_vigore(l.id) v),
-              'contabili', case when d.diretto then ${CONTABILI_DELLA_CASA(oggi)} else '[]'::json end,
+              'contabili', case when d.diretto then ${CONTABILI_DA_DIRE(sql`b.locazione_id = l.id`, oggi)} else '[]'::json end,
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'al', q.al, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
                 from inquilino q where q.locazione_id = l.id),

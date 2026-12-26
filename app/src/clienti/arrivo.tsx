@@ -286,14 +286,29 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
         <div className="flex flex-col gap-1 text-secondario text-testo-secondario wrap-anywhere">
           {ultimo && <p>{unita(ultimo)}</p>}
           {r.altri && <p>{unita(r.altri)}</p>}
-          {r.dopo.map((c) => (
-            <p key={c.vedi} className="wrap-anywhere">
-              {c.testo}{" "}
-              <a href={c.vedi} target="_blank" rel="noopener" className={collegamento}>
+          {r.dopo.length === 1 && r.dopo[0] ? (
+            <p>
+              {r.dopo[0].quale} la confermi dopo.{" "}
+              <a href={r.dopo[0].vedi} target="_blank" rel="noopener" className={collegamento}>
                 Vedi la contabile
               </a>
             </p>
-          ))}
+          ) : (
+            r.dopo.length > 0 && (
+              <>
+                <p>Queste contabili le confermi dopo:</p>
+                <ul className="flex flex-col items-start">
+                  {r.dopo.map((c) => (
+                    <li key={c.vedi}>
+                      <a href={c.vedi} target="_blank" rel="noopener" className={collegamento}>
+                        {c.quale}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
+          )}
         </div>
       )}
       <details className="group">

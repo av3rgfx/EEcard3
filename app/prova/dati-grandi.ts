@@ -768,7 +768,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una. Un incasso su
     // quaranta ha una ricevuta di carta, con il numero del blocchetto (sessione 5e). Dalla sessione 7a anche dove si paga con
     // bonifico sul conto di ƎE, che ha la stessa ricevuta e la stessa consegna (sessione 7b).
-    const DEGLI_INCASSI = ["incasso", "arrivo", "parte_dell_incasso", "ricevuta", "file_della_ricevuta"];
+    const DEGLI_INCASSI = ["incasso", "arrivo", "parte_dell_incasso", "ricevuta", "file_della_ricevuta", "contabile_di_chi_abita", "mese_della_contabile", "risposta_alla_contabile"];
     for (const tabella of DEGLI_INCASSI) await tx.execute(sql.raw(`alter table ${tabella} disable trigger user`));
     await tx.execute(sql`
       with da_pagare as (
@@ -835,6 +835,30 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       )
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, arrivo_id, il)
       select 'canone', 'arrivo-registrato', fonte, da_lavoro_id, locazione_id, id, il from arrivati`);
+    // Sessione 7h: chi abita ha mandato la sua contabile, finta, tre mesi su quattro, un giorno prima della conferma, che le risponde; una su
+    // dieci era stata cambiata. Dove il mese è ancora aperto aspetta: è quello che pesa sulle pagine di chi riceve e di chi abita.
+    await tx.execute(sql`
+      with mandate as (
+        select gen_random_uuid() as id, gen_random_uuid() as prima_id, k.mese, k.locazione_id, l.agenzia_id, i.indicata_persona_id as a_persona_id, i.indicata_societa_id as a_societa_id,
+          q.persona_id, q.societa_id, coalesce(q.persona_id, r.persona_id) as caricata_da, r.id as rappresentante_id, x.id as arrivo_id, x.registrato_il,
+          coalesce(x.registrato_il - interval '1 day', least(k.mese + 9, ${OGGI}::date) + interval '9 hours') as il, abs(hashtext(k.id::text)) as caso
+        from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id and c.attiva_dal is not null
+          join incarico i on i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario' and num_nonnulls(i.indicata_persona_id, i.indicata_societa_id) = 1
+          cross join lateral conto_del_mese(k.id) t
+          left join lateral (select a.id, a.registrato_il from parte_dell_incasso p join arrivo a on a.id = p.arrivo_id where p.canone_del_mese_id = k.id order by a.registrato_il desc limit 1) x on t.pagato >= t.dovuto
+          join lateral (select n.persona_id, n.societa_id from inquilino n where n.locazione_id = l.id and n.dal <= k.mese and (n.al is null or n.al > k.mese + 31) order by n.dal, n.id limit 1) q on true
+          left join lateral (select r.id, r.persona_id from rappresentante r where r.societa_id = q.societa_id and r.dal <= k.mese and (r.al is null or r.al > k.mese + 31) limit 1) r on true
+        where abs(hashtext(k.id::text)) % 4 > 0 and k.mese >= c.attiva_dal and (t.pagato < t.dovuto or x.id is not null) and (q.societa_id is null or r.id is not null)
+      ), cambiate as (
+        insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, inviata_il, contenuto)
+        select prima_id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, il - interval '1 hour', '%PDF-finto' from mandate where caso % 10 = 1
+      ), buone as (
+        insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, inviata_il, contenuto, sostituisce_id)
+        select id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, il, '%PDF-finto', case when caso % 10 = 1 then prima_id end from mandate
+      ), mesi as (
+        insert into mese_della_contabile (contabile_id, mese) select id, mese from mandate union all select prima_id, mese from mandate where caso % 10 = 1
+      )
+      insert into risposta_alla_contabile (contabile_id, risposta, arrivo_id, il) select id, 'arrivato', arrivo_id, registrato_il from mandate where arrivo_id is not null`);
     // Sessione 6b: ogni incasso è stato consegnato il giorno dopo alla persona o alla società indicata nell'incarico, con un
     // compenso del 5% dove si trattiene; uno su quaranta è corretto a mano, uno su trenta l'ha ritirato un'altra persona con
     // la delega. Ogni consegna ha la sua ricevuta, in una serie sua (sessione 6c). Restano da consegnare quelli degli ultimi

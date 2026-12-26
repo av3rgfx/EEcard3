@@ -14,9 +14,10 @@ export const recapitoInJson = (persona: SQL) => sql`(
   select json_build_object('personaId', t.persona_id, 'email', case when t.email_verificata then t.email end, 'cellulare', case when t.cellulare_verificato then t.cellulare end)
   from account t where t.persona_id = ${persona} and t.tipo = 'cliente' and t.fermato_il is null)`;
 
-// Chi rappresenta oggi una società.
+// Chi rappresenta oggi una società. Un nome suo per la tabella: con «r», che nelle altre richieste è anche la proprietà, «r.societa_id» di chi
+// chiama diventava quella di qui, e la risposta era chi rappresenta una società qualunque (sessione 7h).
 export const chiRappresenta = (societa: SQL, oggi: string) => sql`(
-  select r.persona_id from rappresentante r where r.societa_id = ${societa} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date) limit 1)`;
+  select di_oggi.persona_id from rappresentante di_oggi where di_oggi.societa_id = ${societa} and di_oggi.dal <= ${oggi}::date and (di_oggi.al is null or di_oggi.al >= ${oggi}::date) limit 1)`;
 
 // Gli SMS non passano dal tetto dei 20 al giorno, che è dell'accesso (ARCHITECTURE.md, «Accesso»): i messaggi essenziali non si
 // fermano. Nel registro va solo il tipo dell'errore, mai a chi.

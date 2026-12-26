@@ -5,7 +5,7 @@ import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
 import { affittiDaRicevereInJson, type AffittoDaRicevere } from "./arrivo.server.ts";
-import { CONTABILI_PER_EE, mesiCheAspettano, type ContabileLetta } from "../guardiano/contabili-di-chi-abita.server.ts";
+import { CONTABILI_DA_DIRE, mesiCheAspettano, type ContabileLetta } from "../guardiano/contabili-di-chi-abita.server.ts";
 import type { ContabileInScheda } from "./contabile-di-chi-abita.ts";
 import { affittiDaPagareInJson, type AffittoDaPagare } from "./incasso.server.ts";
 import { consegneDellaCasaInJson, daConsegnareDellaCasaInJson, type ConsegnaDellaCasa } from "./consegna.server.ts";
@@ -460,7 +460,7 @@ export async function schedaDellaCasa(
         ${consegneDellaCasaInJson(sql`c.id`)} as consegne,
         ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
         ${affittiDaPagareInJson({ casa: sql`c.id` }, operatore.agenziaId, oggi)} as "perIlBonifico",
-        ${affittiDaRicevereInJson(sql`c.id`, oggi)} as "perLArrivo", ${CONTABILI_PER_EE(sql`c.id`, oggi)} as contabili,
+        ${affittiDaRicevereInJson(sql`c.id`, oggi)} as "perLArrivo", ${CONTABILI_DA_DIRE(sql`b.locazione_id = any(array(select z.id from locazione z where z.casa_id = c.id))`, oggi)} as contabili,
         ${
           conIMesi
             ? sql`json_build_object('mesi', (

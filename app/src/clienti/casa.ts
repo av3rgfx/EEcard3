@@ -1,5 +1,6 @@
 import type { CasaDelCliente, ConsegnaDelMese, ContoDellaConsegna, LeCaseDelCliente, MeseDellaCasa, PagamentoDelMese, SocietaDelCliente } from "../guardiano/case-del-cliente.server.ts";
 import { affittoFinito, alGiorno, articolato, dalGiorno, delGiorno, ilGiorno } from "../guardiano/parole.ts";
+import { nelGiorno } from "../lavoro/arrivo.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { daA, diFila, fraseDellaCorrezione } from "../lavoro/correzione.ts";
 import { ilConto, regolaInParole } from "../lavoro/compenso.ts";
@@ -164,7 +165,7 @@ function fattoDi(casa: CasaDelCliente, oggi: string): { titolo: string; breve: s
 // per chi la conferma. Gli altri leggono il fatto di sempre, e più sotto che c'è.
 function daUnaContabile(casa: CasaDelCliente, oggi: string): { titolo: string; breve: string } | null {
   const sua = laSuaDelMese(casa, oggi);
-  if (sua) return { titolo: `contabile inviata${sua.daSolo ? ` a ${sua.a}` : ""}`, breve: `Contabile da confermare, inviata ${ilGiornoDelMese(sua.siApre.inviata)}` };
+  if (sua) return { titolo: `contabile inviata${sua.daSolo ? ` a ${sua.a}` : ""}`, breve: `Contabile da confermare, inviata ${nelGiorno(sua.siApre.inviata, oggi)}` };
   const [prima, ...altre] = daConfermareLui(casa).filter((c) => c.aspettano.includes(`${oggi.slice(0, 7)}-01`));
   if (!prima) return null;
   return { titolo: altre.length > 0 ? `${String(altre.length + 1)} contabili da confermare` : `${prima.di} ${casa.perLa ? "" : "ti "}ha mandato la contabile`, breve: `Contabile da confermare: ${euro(casa.affitto?.mese?.manca ?? 0)}` };

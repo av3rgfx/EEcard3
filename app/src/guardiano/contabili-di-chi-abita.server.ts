@@ -35,30 +35,32 @@ export type ContabileLetta = {
 };
 const A_ROMA = (quando: SQL) => sql`(${quando} at time zone 'Europe/Rome')::date`;
 // Entra in Connetto da solo, con un recapito controllato: la persona, o chi rappresenta oggi la società.
-export const ENTRA_DA_SOLO = (persona: SQL, societa: SQL, oggi: string) => sql`exists (select from account t where t.persona_id = coalesce(${persona}, ${chiRappresenta(societa, oggi)}) and t.tipo = 'cliente' and t.fermato_il is null and (t.email_verificata or t.cellulare_verificato))`;
+export const ENTRA_DA_SOLO = (persona: SQL, societa: SQL, oggi: string) => sql`exists (select from account suo where suo.persona_id = coalesce(${persona}, ${chiRappresenta(societa, oggi)}) and suo.tipo = 'cliente' and suo.fermato_il is null and (suo.email_verificata or suo.cellulare_verificato))`;
 // «quali»: la condizione su «b», la contabile, su «r», la sua risposta, e su «affitto». Chi la usa dentro un'altra richiesta ha già un «l»: con lo
 // stesso nome qui dentro, «b.locazione_id = l.id» sarebbe vero sempre, e ogni casa leggerebbe le contabili di tutte.
+// La casa, la risposta e i mesi si cercano contabile per contabile: con un'unione, o con un «exists», PostgreSQL leggeva intere quelle tabelle, che
+// crescono ogni mese.
 export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(json_agg(json_build_object('id', b.id, 'agenziaId', b.agenzia_id, 'casaId', affitto.casa_id, 'locazioneId', b.locazione_id,
     'diId', coalesce(b.persona_id, b.societa_id), 'di', ${nomeDi(sql`b.persona_id`, sql`b.societa_id`)}, 'aId', coalesce(b.a_persona_id, b.a_societa_id), 'a', ${nomeDi(sql`b.a_persona_id`, sql`b.a_societa_id`)},
     'inviata', ${A_ROMA(sql`b.inviata_il`)}, 'sostituisce', b.sostituisce_id, 'sostituita', exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id),
     'abitaAncora', exists (select from inquilino q where q.locazione_id = b.locazione_id and (q.persona_id = b.persona_id or q.societa_id = b.societa_id) and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)),
-    'risposta', r.risposta, 'risposto', ${A_ROMA(sql`r.il`)}, 'arrivoId', r.arrivo_id,
-    'mesi', (select json_agg(m.mese order by m.mese) from mese_della_contabile m where m.contabile_id = b.id),
-    'aperti', (select coalesce(json_agg(json_build_object('mese', m.mese, 'puo', puo_ricevere_il_canone(affitto.casa_id, m.mese, b.a_persona_id, b.a_societa_id, ${oggi}::date)) order by m.mese), '[]')
-      from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese
-      where m.contabile_id = b.id and (k.id is null or exists (select from conto_del_mese(k.id) t where t.pagato < t.dovuto))),
+    'risposta', r.risposta, 'risposto', ${A_ROMA(sql`r.il`)}, 'arrivoId', r.arrivo_id, 'mesi', n.mesi, 'aperti', n.aperti,
     'daSolo', ${ENTRA_DA_SOLO(sql`b.a_persona_id`, sql`b.a_societa_id`, oggi)}
   ) order by b.inviata_il, b.id), '[]')
-  from contabile_di_chi_abita b join locazione affitto on affitto.id = b.locazione_id left join risposta_alla_contabile r on r.contabile_id = b.id where ${quali})`;
-// Quelle che la casa può dover dire: del mese in corso o di quello che viene, di un mese di prima ancora aperto, e quelle mandate o confermate
-// da poco, che la domanda «sono gli stessi soldi?» guarda. Le altre stanno in «Ricevute». «v.mesi»: i mesi di prima ancora aperti, già letti.
-export const CONTABILI_DELLA_CASA = (oggi: string) =>
-  LE_CONTABILI(
-    sql`b.locazione_id = l.id and (b.inviata_il > ${oggi}::date - ${ULTIMI_GIORNI}::integer or r.il > ${oggi}::date - ${ULTIMI_GIORNI}::integer
-      or exists (select from mese_della_contabile m left join canone_del_mese k on k.locazione_id = l.id and k.mese = m.mese
-        where m.contabile_id = b.id and (m.mese >= ${`${oggi.slice(0, 7)}-01`}::date or k.id = any(v.mesi))))`,
-    oggi,
-  );
+  from contabile_di_chi_abita b cross join lateral (select y.casa_id from locazione y where y.id = b.locazione_id limit 1) affitto
+    left join lateral (select x.risposta, x.il, x.arrivo_id from risposta_alla_contabile x where x.contabile_id = b.id limit 1) r on true
+    cross join lateral (select json_agg(m.mese order by m.mese) as mesi,
+        coalesce(json_agg(json_build_object('mese', m.mese, 'puo', puo_ricevere_il_canone(affitto.casa_id, m.mese, b.a_persona_id, b.a_societa_id, ${oggi}::date)) order by m.mese)
+          filter (where k.id is null or (select t.pagato < t.dovuto from conto_del_mese(k.id) t)), '[]') as aperti
+      from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese where m.contabile_id = b.id) n
+  where ${quali})`;
+// Quelle che una pagina può dover dire, per la casa di un cliente e per la scheda di ƎE: mandate dal mese scorso in poi (una arriva al più per il
+// mese che viene), confermate da poco (la domanda «sono gli stessi soldi?» le guarda), o con un mese ancora aperto. Le altre stanno in
+// «Ricevute». Di una a cui hanno risposto «è arrivato» i mesi sono tutti pagati: non serve guardarli.
+export const CONTABILI_DA_DIRE = (dove: SQL, oggi: string) => {
+  const daPoco = sql`b.inviata_il >= date_trunc('month', ${oggi}::date) - interval '1 month' or r.il > ${oggi}::date - ${ULTIMI_GIORNI}::integer`;
+  return LE_CONTABILI(sql`${dove} and (${daPoco} or r.risposta is distinct from 'arrivato') and (${daPoco} or json_array_length(n.aperti) > 0)`, oggi);
+};
 
 // «Da confermare» (scelta N): non sostituita, senza risposta, e con un mese che chi la riceve può ancora confermare. Non è scritto da nessuna
 // parte: quando i suoi mesi sono pagati, per qualunque strada, smette da sé. Se la persona che la riceveva non può più confermare niente non
@@ -122,14 +124,6 @@ export function laContabileDelCliente({ rapporti, contabili, peso }: UnaLetta, p
   const [c] = contabili;
   return c && peso !== null && apreUnaContabile(rapporti, c, personaId, oggi) ? { id: c.id, mesi: c.mesi, peso } : null;
 }
-// Nella scheda della casa di ƎE: quelle degli ultimi giorni, anche sostituite, e quelle ancora senza risposta con un mese aperto.
-export const CONTABILI_PER_EE = (casa: SQL, oggi: string) =>
-  LE_CONTABILI(
-    sql`b.locazione_id = any(array(select z.id from locazione z where z.casa_id = ${casa})) and (b.inviata_il > ${oggi}::date - ${ULTIMI_GIORNI}::integer
-      or (r.contabile_id is null and exists (select from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese
-        where m.contabile_id = b.id and (k.id is null or exists (select from conto_del_mese(k.id) t where t.pagato < t.dovuto)))))`,
-    oggi,
-  );
 // Per chi lavora in agenzia: solo quelle della sua.
 export const unaContabilePerEE = (oggi: string, id: string) => sql`select ${LE_CONTABILI(sql`b.id = ${id}::uuid`, oggi)} as contabili, ${PESO(id)} as peso`;
 export function laContabilePerEE({ contabili: [c], peso }: UnaContabile, agenziaId: string, oggi: string): ContabileDaAprire | null {

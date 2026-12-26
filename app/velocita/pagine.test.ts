@@ -39,6 +39,15 @@ const CON_PIU_ARRIVI = `(select a.email from account a join arrivo x on x.person
   where a.tipo = 'cliente' and l.al is null and exists (select from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = l.id and t.pagato < t.dovuto)
   group by a.email order by count(*) desc, a.email limit 1)`;
 
+// Per la contabile di chi abita (sessione 7h) chi ne ha mandate di più per la casa dove abita ancora, con una da confermare. La riceve chi
+// possiede ancora la casa: se no non ne può mandare un'altra.
+const CON_PIU_CONTABILI = `(select a.email from account a join contabile_di_chi_abita b on b.persona_id = a.persona_id join locazione l on l.id = b.locazione_id
+    join inquilino q on q.locazione_id = l.id and q.persona_id = a.persona_id and q.al is null
+    join proprieta p on p.casa_id = l.casa_id and coalesce(p.persona_id, p.societa_id) = coalesce(b.a_persona_id, b.a_societa_id) and p.al is null
+  where a.tipo = 'cliente' and l.al is null
+  group by a.email having bool_or(not exists (select from risposta_alla_contabile r where r.contabile_id = b.id) and not exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id))
+  order by count(*) desc, a.email limit 1)`;
+
 // Entra come un cliente dei dati grandi, dalla pagina d'accesso e con il codice del finto servizio dei messaggi.
 async function cookieDiUnCliente(cliente: string) {
   const scelto = await pool.query<{ email: string }>(`select ${cliente} as email`);
@@ -201,6 +210,25 @@ async function unBonifico(cliente?: string) {
   return rows[0]?.id;
 }
 
+// Una contabile di chi abita: l'ultima di quel cliente, o una dell'agenzia dell'operatore (sessione 7h). Pesa 1 MB, come sopra.
+async function unaContabile(cliente?: string) {
+  const collegamento = await pool.connect();
+  try {
+    await collegamento.query("begin");
+    await collegamento.query("set local session_replication_role = replica");
+    const { rows } = await collegamento.query<{ id: string }>(
+      `update contabile_di_chi_abita set contenuto = $1 where id = (select b.id from contabile_di_chi_abita b where ${
+        cliente ? `b.caricata_da = (select a.persona_id from account a where a.email = ${cliente})` : "b.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')"
+      } order by b.inviata_il desc, b.id limit 1) returning id`,
+      [Buffer.alloc(1024 * 1024, "%PDF-")],
+    );
+    await collegamento.query("commit");
+    return rows[0]?.id;
+  } finally {
+    collegamento.release();
+  }
+}
+
 // I campi dell'anteprima della consegna (sessione 6c): quelli che la pagina scrive nel suo modulo, più la fattura.
 async function campiDellaConsegna(casa: string, cookie: string) {
   const campi = new URLSearchParams({ fattura: "12/2026" });
@@ -237,7 +265,7 @@ describe("velocità delle pagine sui dati grandi", () => {
     // I dati grandi si fermano al giorno delle storie: la pagina «salute» dice sì solo con un giro finito da poco (4a).
     if (percorso === "/salute") await pool.query("insert into giro_della_notte (giorno, finito_il) values (current_date, now())");
     let cookie = "";
-    const cliente = tetto.conBonifico ? CON_PIU_BONIFICI : tetto.conArrivi ? CON_PIU_ARRIVI : percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
+    const cliente = tetto.conBonifico ? CON_PIU_BONIFICI : tetto.conArrivi ? CON_PIU_ARRIVI : tetto.conContabili ? CON_PIU_CONTABILI : percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
     if (tetto.cliente) cookie = await cookieDiUnCliente(cliente);
     if (tetto.lavoro) cookie = await cookieDiLavoro();
     if (percorso === "/lavoro/coda") {
@@ -317,7 +345,7 @@ describe("velocità delle pagine sui dati grandi", () => {
              where exists (select 1 from proprieta r where r.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
                 or exists (select 1 from inquilino r join locazione l on l.id = r.locazione_id
                            where l.casa_id = c.id and r.persona_id = a.persona_id and r.al is null)
-             order by ${tetto.conArrivi ? "(select count(*) from arrivo x join locazione l on l.id = x.locazione_id where l.casa_id = c.id) desc, " : ""}c.id limit 1`,
+             order by ${tetto.conContabili ? "(select count(*) from contabile_di_chi_abita b join locazione l on l.id = b.locazione_id where l.casa_id = c.id and b.persona_id = a.persona_id) desc, " : tetto.conArrivi ? "(select count(*) from arrivo x join locazione l on l.id = x.locazione_id where l.casa_id = c.id) desc, " : ""}c.id limit 1`,
           )
         ).rows[0]?.id
       : undefined;
@@ -354,12 +382,14 @@ describe("velocità delle pagine sui dati grandi", () => {
         ).rows
       : [];
     const ricevuta = tetto.conBonifico ? await unBonifico(tetto.cliente ? cliente : undefined) : percorso.includes(":ricevuta") ? await unaRicevuta(tetto.cliente ? await laSuaRicevuta(cliente, percorso.endsWith("della=consegna")) : undefined) : undefined;
+    const contabile = percorso.includes(":contabile") ? await unaContabile(tetto.cliente ? cliente : undefined) : undefined;
     // Di «:file» si dice quale dopo «?»: «?file=anteprima.png».
     const file = new URLSearchParams(percorso.split("?")[1]).get("file");
     const indirizzo = percorso
       .replace(":mese", mese ? encodeURIComponent(`${mese.mese}/${String(mese.manca)}`) : ":mese")
       .replace(":manca", mese ? (mese.manca / 100).toFixed(2).replace(".", ",") : ":manca")
       .replace(":ricevuta", ricevuta ?? ":ricevuta")
+      .replace(":contabile", contabile ?? ":contabile")
       .replace(":file", file ?? ":file")
       .replace(":persona", persona ?? ":persona")
       .replace(/:casa(\?$)?/, casa ?? ":casa")
@@ -386,7 +416,8 @@ describe("velocità delle pagine sui dati grandi", () => {
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);
       const testo = await risposta.text();
       if (percorso === "/lavoro") expect(testo).toContain("Bonifici senza «Ricevuto»");
-      if (tetto.conArrivi) expect(testo).toMatch(tetto.lavoro ? /Soldi arrivati a/ : percorso.includes(":casa") ? />Ricevuto</ : /conferma/i);
+      if (tetto.conArrivi) expect(testo).toMatch(tetto.lavoro ? /Soldi arrivati a/ : percorso.includes(":casa") ? />Ricevuto<|Sono arrivati altri soldi/ : percorso.startsWith("/ricevute") ? /Soldi arrivati a te/ : /conferma/i);
+      if (tetto.conContabili) expect(testo).toMatch(percorso.endsWith(".pdf") ? /^%PDF-/ : percorso.includes("/contabile") ? /Scegli il file/ : /Contabile da confermare/);
     }, 5, tetto.daVedere ? daVedere : tetto.statoDaVedere ? statoDaVedere : undefined);
     console.info(
       `${percorso}: ${String(Math.max(...esito.richiestePerGiro))} richieste, ${esito.medianaMs.toFixed(1)} ms ` +
