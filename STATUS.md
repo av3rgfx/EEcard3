@@ -1,5 +1,64 @@
 # Stato del progetto
 
+## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7d)
+Fatta **per intero** la **sessione 7d «Dove si paga»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7d». **A che pezzo siamo:** pezzo 7, tre sessioni di dieci; la prossima è la **7e «Marta ha ricevuto»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7b ([#169](https://github.com/av3rgfx/EEcard3/pull/169)) e i documenti del 26/12 ([#170](https://github.com/av3rgfx/EEcard3/pull/170)) sono nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **la contabile del bonifico di ƎE** la apre, fra i clienti, solo chi ha ricevuto quei soldi, o chi rappresenta oggi la società che li ha ricevuti. Paolo legge ancora cifra, giorno, stato e la ricevuta della consegna;
+- **l'IBAN è in Connetto.** Sara lo scrive in agenzia, con Marta davanti e il suo documento, e dice dove l'ha letto; una cifra copiata male si rifiuta. Ogni cambio resta con data, autore e verifica; le quattro regole le tiene anche il database. Se è di una società viene chi la rappresenta oggi. Quello di ƎE lo scrive solo chi mantiene Connetto, con un comando;
+- **Luca copia** intestatario, IBAN e causale da «Dove pagare», legge «Conto cambiato il …» e che ƎE non chiede mai per email o SMS di pagare su un altro conto. Marta legge il suo conto; Paolo solo il nome;
+- **il foglio «Dove si paga»** ha l'IBAN stampato. Se il conto cambia torna da consegnare in ogni casa che paga lì, e solo in quelle: Sara lo legge nella conferma e, finché non è fatto, nella scheda della casa;
+- **chi in agenzia non viene mai:** foglio e informativa si chiudono anche con «Comunicato in un altro modo», come e quando. «Al banco» si scrive solo se è vero;
+- **in «Registra la consegna»** Sara legge il conto su cui mandare il bonifico, e a Marta «Se non le hai mai dato l'IBAN…» si dice solo quando manca.
+
+**Pagine.** Nessun indirizzo nuovo; cambiano la casa di chi abita e di chi possiede, la pagina della persona e della società, «Al banco» di chi abita, la scheda della casa, «Registra la consegna» e il foglio da stampare. Prima e dopo, telefono e computer, in [docs/schermate/7d/](docs/schermate/7d/), con il foglio in PDF.
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere e sul foglio stampato. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Luca, dal telefono, fa il bonifico e non vuole sbagliare conto; Sara, al computer, copia un IBAN con Marta davanti. **Primi 5 secondi:** per Luca quanto, entro quando e a chi; per Sara che cosa le manca da fare.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Bassa | «Registra la consegna», conto di una società | «Glicini Immobiliare S.r.l..», due punti | un punto solo | P37 (P) |
+| 2 | Bassa | casa di Luca, telefono | l'IBAN va a capo | tenuto: va a capo fra un gruppo di quattro e l'altro, e «Copia» lo prende intero | P20 (M) |
+| 3 | Bassa | casa di Luca | «Conto cambiato il …» in ambra resta per tutto l'affitto, e un avviso che c'è sempre si smette di leggere | tenuto, da confermare: chi ha un bonifico automatico può non aprire la pagina per mesi | P33 (P) |
+| 4 | Bassa | scheda della casa | ««Dove si paga» da consegnare» sta sopra i dati della casa | tenuto: è l'unica cosa da fare lì; quando è fatta scende | P16 (P) |
+
+*Da conservare:* ogni dato con il suo «Copia» accanto; l'IBAN a gruppi di quattro ovunque; prima il documento, poi i numeri. *Non verificabile da qui:* persone, telefoni veri, una banca vera, uno screen reader, una stampante.
+
+**Prove viste rosse.** *La contabile:* 7, poi verdi. *L'IBAN e il foglio:* scritte prima quelle della cifra di controllo e del database; la prova che cerca l'IBAN in ogni pagina, quella del comando e quelle nel browser sono nate **dopo** il codice. Perciò, alla fine, **una difesa tolta per volta** in una copia dell'app, 34 volte: dove le prove restavano verdi ne è stata aggiunta una; adesso ognuna ne fa diventare rossa almeno una. *Le correzioni della rilettura:* quattro, rosse prima; quella senza rete, nell'app vera. Una difesa in più non si raggiunge da nessuna pagina: «Registra la consegna» che non mostra mai il conto di ƎE.
+
+**Controlli.** Tipi e scrittura senza errori; **2.028 prove su 2.028**; 43 PDF come attesi (veraPDF); costruzione riuscita. Nel browser **164 prove su 164** prima delle correzioni della rilettura; dopo, qui, rilanciate le quattro di «Dove si paga», e tutte su GitHub. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato. Delle prove di prima cambiano quelle sulla contabile, per la decisione del 26/12/2026, e poche altre, per i testi nuovi o perché partono da un database senza il conto.
+
+**Velocità** (ms, nella sessione cloud, oggi più lenta di ieri; la tabella è in ARCHITECTURE.md): la casa di chi entra 20,0–21,6 su 36 (prima 16,7–19,8), la scheda della casa 27,1–27,8 su 39 (prima 25,3–26,5), la pagina di una persona 30,6–31,1 su 33 (prima 27,7–28,5), la coda 27,3–29,2 su 30 (prima 26,9–27,3). Controlli 49 su 49, da soli. *Da sapere:* coda e pagina della persona hanno poco spazio per la 7e e la 7f.
+
+**Revisioni.** OCR in delega: 35 file rivedibili, poi i 4 cambiati dopo, tutti letti; nessun difetto critico o alto. Corretti, con la loro prova: la pagina di una persona leggeva tutta la tabella dei conti (trovato dalla misura); il comando, se il database rifiutava, stampava l'IBAN nel terminale; il fuoco non tornava sull'errore al secondo invio uguale. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Un lettore indipendente,** su tutto il codice, che ha guardato prima di tutto chi legge che cosa: nessuna fuga dell'IBAN né della contabile, nessun difetto critico o alto, **tre medi,** corretti:
+- senza rete, o con Connetto fermo per un momento, toccare «Copia» o tornare dall'app della banca faceva sparire la pagina, e con lei l'IBAN;
+- Sara leggeva «Chi paga con bonifico vede subito il conto nuovo», ma chi ha già pagato il mese lo vede dal prossimo;
+- Sara leggeva «resta scritto nella scheda della casa» anche per una società in affitto, e non è vero.
+
+I bassi sono scritti in ARCHITECTURE.md («Dalla rilettura indipendente») e in docs/PIANO.md, nella 7m, nel 7-bis e nel 17-bis.
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7d». **Le più importanti:**
+1. **la decisione sulle contabili vale anche per quella di ƎE** (lettura dell'agente). *Alternativa:* Paolo la apre come prima, fino al parere sulla privacy;
+2. **un foglio già dato con l'IBAN scritto a mano torna da consegnare** quando l'IBAN entra in Connetto. *Motivo:* nessuno sa che cosa c'era scritto. *Alternativa:* lasciarlo valido: meno fogli da ridare, ma un errore di copiatura resta nascosto;
+3. **la verifica:** la persona davanti, il documento, e nome e IBAN letti su un foglio o nell'app della banca. Mai per telefono o email;
+4. **«Conto cambiato il …» resta finché dura l'affitto,** anche se è cambiato solo l'intestatario. *Alternativa:* toglierlo dopo qualche mese;
+5. **a mese pagato l'IBAN sparisce** con tutto «Dove pagare», e con lui «Conto cambiato»: chi ha già pagato lo sa dal foglio, e Sara legge di avvisare chi ha un bonifico automatico. *Alternativa,* più sicura: mostrare anche allora il conto nuovo e l'avviso; cambia la pagina del mese pagato.
+
+*Le altre:* «chi l'ha comunicato» è l'operatore che lo segna; degli IBAN di prima si leggono solo le ultime quattro cifre; per chi lavora l'IBAN intero sta solo nella pagina di chi lo riceve, nel foglio e in «Registra la consegna».
+
+**Rimandato dal piano:** il cambio di dove si paga a una casa attiva, l'inquilino in più e il foglio per una società in affitto (17-bis); chi può cambiare un IBAN e la pagina dell'agenzia (7-bis). Quando il conto cambia, una società in affitto Sara la deve avvisare da sola: glielo dice la conferma, non la scheda della casa.
+
+*Non provato:* Scalingo; persone; una banca vera; una stampante vera.
+
+*Proposta:* [#171](https://github.com/av3rgfx/EEcard3/pull/171), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+
+*Domande aperte:* sono le sei della sezione qui sotto, invariate; la prima serve prima della 7f.
+
+*Prossimo passo:* la **sessione 7e «Marta ha ricevuto»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (26 dicembre 2026, decisioni dell'utente nei documenti)
 Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall'orchestratrice, **senza codice**. L'utente ha riletto le scelte fatte dall'agente nel pezzo 7 e ha deciso. **A che pezzo siamo:** pezzo 7, due sessioni di dieci; la prossima è la **7d «Dove si paga»** (messaggio in START_HERE.md).
 
