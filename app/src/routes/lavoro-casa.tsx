@@ -439,8 +439,6 @@ function vociDelloStorico(scheda: SchedaDellaCasa, oggi: string): VoceDelloStori
   return [...preferenze, ...consegne, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno) || Date.parse(b.il) - Date.parse(a.il));
 }
 
-// «Dove si paga» di chi abita qui (sessione 7d): se il conto è cambiato torna da consegnare, e resta scritto qui finché non è fatto,
-// anche se nessuno passa in agenzia. Da fare sta in cima, fatto sta con i dati da leggere.
 // Le contabili di chi abita (sessione 7h): Sara le apre per aiutare chi chiama. Per scrivere «Soldi arrivati a…» servono comunque le parole di
 // chi riceve, o l'estratto conto (PRODUCT.md §12, 26/12/2026).
 function ContabiliDellaCasa({ contabili, oggi, className }: { contabili: SchedaDellaCasa["contabili"]; oggi: string; className: string }) {
@@ -471,6 +469,8 @@ function ContabiliDellaCasa({ contabili, oggi, className }: { contabili: SchedaD
   );
 }
 
+// «Dove si paga» di chi abita qui (sessione 7d): se il conto è cambiato torna da consegnare, e resta scritto qui finché non è fatto,
+// anche se nessuno passa in agenzia. Da fare sta in cima, fatto sta con i dati da leggere.
 function DoveSiPagaDellaCasa({ scheda, className }: { scheda: SchedaDellaCasa; className: string }) {
   const { dati, firmatari } = scheda.incarico;
   const manca = scheda.doveSiPaga.some((x) => x.consegnatoIl === null);
