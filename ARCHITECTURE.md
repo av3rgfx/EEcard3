@@ -1526,7 +1526,21 @@ Le prove nel browser hanno trovato anche che la difesa dai tocchi veloci faceva 
 
 **Velocità.** Nessun limite e nessun tetto di richieste alzato, nessuna lettura in più nella coda. Sei voci nuove in `tetti-velocita.json`. Nei dati grandi tre mesi su quattro hanno una contabile, e una su dieci è stata cambiata. In ms, nella sessione cloud, macchina senza altro in esecuzione; «prima» è il ramo principale a inizio sessione.
 
-@@VELOCITA
+| Pagina | Limite | Prima (un giro) | Adesso (tre giri) |
+|---|---|---|---|
+| la casa di chi abita (`/casa/:casa`), con contabili | 36 | non misurata | 25,5–27,7 |
+| la casa di chi riceve sul suo conto | 36 | 22,7 | 28,4–32,2 |
+| la stessa, da «Le mie case» | 36 | 20,1 | 28,1–28,3 |
+| una casa qualunque / «Le mie case» | 36 | 15,1 / 17,7 | 19,9–20,5 / 20,9–22,7 |
+| «Contabile di marzo» | 36 | — | 22,2–27,2 |
+| il file: mandarlo (solo il controllo prima) | 15 | — | 3,1–3,7 |
+| il file: aprirlo, chi abita o riceve / ƎE | 36 / 24 | — | 14,9–17,9 / 13,2–15,8 |
+| «Ricevute» / la stessa, di chi riceve | 42 | 24,2 / non misurata | 30,6–33,4 / 18,2–22,3 |
+| scheda della casa / dove si paga a chi possiede | 39 | 19,3 / 20,2 | 21,1–23,9 / 23,4–26,8 |
+| «Soldi arrivati a…» | 39 | 17,8 | 18,9–25,8 |
+| coda | 30 | 18,2 | 17,2–25,9 |
+
+La casa di chi riceve e «Ricevute» costano circa un quarto o un terzo in più, perché leggono anche le contabili. Restano sotto il limite, ma su una macchina più lenta il margine è poco: è il primo posto da guardare se la 7j aggiunge altro.
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).

@@ -29,15 +29,15 @@ Fatta la **sessione 7h «La contabile di Luca»** del pezzo 7 «Il bonifico con 
 
 *Da conservare:* «Se vuoi» accanto al pulsante, che è secondario; la cifra e il giorno prima di «È quello che ho già confermato»; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader, il PDF aperto in Safari.
 
-**Prove viste rosse.** Prima del codice quelle dei permessi e dei soldi; le altre sono nate con il codice. Alla fine **99 difese tolte una per volta** in una copia dell'app: 38 non facevano arrossire nessuna prova; scritte quelle che mancavano, adesso ne arrossisce almeno una per 98. L'ultima è doppia per scelta (ARCHITECTURE.md). Rosse prima della correzione anche quelle dei quattro difetti medi trovati dal lettore.
+**Prove viste rosse.** *Non come chiede la regola:* prima del codice sono state scritte solo le prove di chi apre il file; le altre dei permessi e dei soldi sono nate subito dopo, e nessuna è stata vista fallire prima. Il rosso si è visto alla fine: **99 difese tolte una per volta** in una copia dell'app: 38 non facevano arrossire nessuna prova; scritte quelle che mancavano, adesso ne arrossisce almeno una per 98. L'ultima è doppia per scelta (ARCHITECTURE.md). Rosse prima della correzione, invece, quelle dei quattro difetti medi trovati dal lettore.
 
-@@CONTROLLI
+**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, **2.335 prove su 2.335** in 80 file, i 43 PDF come attesi, costruzione, velocità 59 su 59, **192 prove nel browser su 192**, con axe in chiaro e in scuro. I controlli di GitHub si leggono nella proposta.
 
-@@VELOCITA
+**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda. Tre giri interi a macchina ferma, 59 controlli su 59 ogni volta. In ms: la casa di chi abita 25,5–27,7 su 36, **la casa di chi riceve 28,4–32,2 su 36** (prima 22,7: è quella con meno margine), «Ricevute» 30,6–33,4 su 42 (prima 24,2), la scheda della casa 21,1–23,9 su 39, coda 17,2–25,9 su 30. Tabella in ARCHITECTURE.md.
 
-**Revisioni.** OCR in delega: 42 file rivedibili, tutti letti; nessun difetto critico, alto o medio, due bassi: un commento fuori posto, corretto, e il massimo di 20 al giorno che si può superare di poco con invii nello stesso istante per case diverse, tenuto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Il lettore indipendente,** in due giri: nessun difetto critico o alto, **quattro medi, corretti:** (1) Marta riceveva il messaggio per la contabile di aprile e nella sua casa non la trovava, se marzo in Connetto non c'era; (2) il primo del mese, prima del lavoro della notte, a Luca si proponeva il mese sbagliato; (3) senza JavaScript la domanda sui soldi già confermati tornava in tondo; (4) la pagina di una contabile cambiata diceva di chiamare ƎE. Il resto è nel piano: 7m (voci 38–44), 17 e 17-bis.
+**Revisioni.** OCR in delega: tutti i file rivedibili letti (42, e di nuovo quelli cambiati dopo la rilettura); nessun difetto critico, alto o medio, due bassi: un commento fuori posto, corretto, e il massimo di 20 al giorno che si può superare di poco con invii nello stesso istante per case diverse, tenuto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Il lettore indipendente,** in due giri: nessun difetto critico o alto, **quattro medi, corretti:** (1) Marta riceveva il messaggio per la contabile di aprile e nella sua casa non la trovava, se marzo in Connetto non c'era; (2) il primo del mese, prima del lavoro della notte, a Luca si proponeva il mese sbagliato; (3) senza JavaScript la domanda sui soldi già confermati tornava in tondo; (4) la pagina di una contabile cambiata diceva di chiamare ƎE. Il resto è nel piano: 7m (voci 38–44), 17 e 17-bis.
 
-@@ORCHESTRATRICE
+**Rilettura della sessione orchestratrice:** si fa a codice fermo, prima di unire; l'esito è scritto nella proposta.
 
 ### Da confermare (decide l'utente; fino ad allora valgono così)
 Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7h»; i testi in DESIGN.md. **Le più importanti:**
@@ -53,7 +53,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7h»; 
 
 *Non provato:* Scalingo; persone; una contabile vera di una banca; un telefono vero.
 
-@@PROPOSTA
+*Proposta:* [#174](https://github.com/av3rgfx/EEcard3/pull/174), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
 
