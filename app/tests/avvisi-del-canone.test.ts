@@ -592,7 +592,15 @@ describe("canone pagato, sul conto di chi possiede", () => {
     ]);
   });
 
-  test("per una società a chi la rappresenta oggi, senza dire chi è; mai due alla stessa persona", async () => {
+  test("chi è uscito e rientrato nello stesso mese ne riceve uno solo, da chi abita lì", async () => {
+    await aMano(`update inquilino set al = '2027-02-10' where locazione_id = '${locazioneN(5)}';
+      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(5)}', '${personaN(5)}', '${ID_AGENZIA}', '2027-02-20')`);
+    il("2027-02-25");
+    await riceve();
+    expect(arrivati().map((m) => [m.a, m.testo.split("\n")[1]])).toEqual([MARTA, "chiara.cinque@esempio.it"].map((a) => [a, "La cifra e chi l'ha confermata sono in Connetto."]));
+  });
+
+  test("per una società a chi la rappresenta oggi, senza dire chi è", async () => {
     await creaCasa(6, { dovePaga: "bonifico-proprietario", dellaSocieta: true });
     await conAccount(personaN(6), { email: "chiara.sei@esempio.it" });
     await riceve({ casa: 6, aChi: GLICINI });

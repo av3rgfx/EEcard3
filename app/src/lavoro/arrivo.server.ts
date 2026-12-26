@@ -168,14 +168,14 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
 }
 
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
-// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo.
+// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo: prima viene chi abita lì ancora.
 async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [a] = (
       await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; abitavano: { a: Recapito | null; ancora: boolean }[] }>(sql`
         select c.via, c.civico, c.interno, m.mesi, ${recapitoInJson(sql`coalesce(a.persona_id, ${chiRappresenta(sql`a.societa_id`, oggi)})`)} as riceve,
           (select coalesce(json_agg(json_build_object('a', ${recapitoInJson(sql`coalesce(q.persona_id, ${chiRappresenta(sql`q.societa_id`, oggi)})`)},
-              'ancora', q.al is null or q.al >= ${oggi}::date) order by q.dal, q.creato_il, q.id), '[]')
+              'ancora', q.al is null or q.al >= ${oggi}::date) order by (q.al is null or q.al >= ${oggi}::date) desc, q.dal, q.creato_il, q.id), '[]')
             from inquilino q where q.locazione_id = a.locazione_id and q.dal < m.ultimo + interval '1 month' and (q.al is null or q.al >= m.primo)) as abitavano
         from arrivo a join locazione l on l.id = a.locazione_id join casa c on c.id = l.casa_id
           cross join lateral (select min(k.mese) as primo, max(k.mese) as ultimo, json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto) order by k.mese) as mesi

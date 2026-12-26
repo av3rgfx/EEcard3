@@ -363,6 +363,22 @@ describe("nessun mese aperto sparisce", () => {
     await righe("delete from account where email in ('chiara.tre@esempio.it', 'bruno.sala@esempio.it')");
   });
 
+  test("chi entra a metà marzo legge il suo marzo, non quello ancora aperto di chi c'era prima", async () => {
+    await creaCasa(prova.pool, 4, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
+    await notte(MARZO);
+    await aMano(`update inquilino set al = '2027-03-15' where locazione_id = '${locazioneN(4)}'; update locazione set al = '2027-03-15' where id = '${locazioneN(4)}';
+      insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ('${locazioneN(44)}', '${casaN(4)}', '${ID_AGENZIA}', '2027-03-16', 90000, 0, 5);
+      insert into persona (id, agenzia_id, nome, cognome) values ('${personaN(44)}', '${ID_AGENZIA}', 'Elisa', 'Conti') on conflict do nothing;
+      insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(44)}', '${personaN(44)}', '${ID_AGENZIA}', '2027-03-16')`);
+    await conAccount(personaN(44), "elisa.conti@esempio.it");
+    il("2027-04-03");
+    await notte(APRILE);
+    expect((await laCasa(MARTA, casaN(4))).ricevuti.map((r) => r.da)).toContain("da Chiara Monti");
+    const elisa = await apre("elisa.conti@esempio.it", `/casa/${casaN(4)}`);
+    expect(elisa.testo).not.toMatch(/Chiara|910/);
+    await righe("delete from account where email = 'elisa.conti@esempio.it'");
+  });
+
   test("chi ha comprato la casa non conferma mai un mese di prima: legge di chiamare ƎE, e chi ha venduto non vede più niente", async () => {
     await creaCasa(prova.pool, 4, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
     await notte(MARZO);
