@@ -41,7 +41,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? `In agenzia${foglio.indirizzoDellAgenzia ? `, ${foglio.indirizzoDellAgenzia}` : ""}, solo contanti`
       : foglio.dovePaga === "bonifico-ee"
         ? `Con bonifico sul conto di ${foglio.agenzia}`
-        : `Con bonifico sul conto della proprietà${foglio.aChi ? `, intestato a ${foglio.aChi}` : ""}`;
+        : // Di chi è il conto, non a chi è intestato: quello si legge una volta sola, sotto, com'è in banca.
+          `Con bonifico sul conto ${foglio.aChi ? `di ${foglio.aChi}` : "della proprietà"}`;
   return data(
     {
       esito: "foglio" as const,

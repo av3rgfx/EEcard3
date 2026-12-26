@@ -226,6 +226,9 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
     const [stampato] = await Promise.all([page.waitForEvent("popup"), carta.getByRole("link", { name: "Stampa «Dove si paga»" }).click()]);
     await expect(main(stampato)).toContainText(aGruppi(SECONDO));
     await expect(main(stampato)).not.toContainText("scritto a mano");
+    // Un intestatario solo, com'è in banca: la riga sopra dice di chi è il conto, e i due nomi possono essere diversi.
+    await expect(main(stampato)).toContainText("Con bonifico sul conto di Marta Ferri");
+    await expect(main(stampato).getByText(/intestato a/i)).toHaveCount(1);
     await guarda(stampato, "p7d-foglio");
     await stampato.close();
 

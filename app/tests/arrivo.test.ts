@@ -97,7 +97,7 @@ const conti = async (casa = 1) =>
     ).map((k) => [k.mese.slice(0, 7), `${String(k.pagato)}/${String(k.dovuto)}`]),
   );
 // Il modulo della consegna, tutto compilato, per quei soldi.
-const DA_CONSEGNARE = (id: string) => ({ incassi: [id], visto: String(DOVUTO), fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: "agenzia" as const });
+const DA_CONSEGNARE = (id: string) => ({ incassi: [id], visto: String(DOVUTO), fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", conto: "", preferenza: "agenzia" as const });
 const esiti = (tutti: { esito: string }[]) => tutti.map((e) => e.esito).sort();
 // Confermato da Marta. Se l'ha scritto ƎE, «chi» dice chi; a un cliente, solo «ƎE».
 const DA_MARTA = { mese: FEBBRAIO, il: ADESSO.toISOString(), importo: DOVUTO, aChi: "Marta Ferri", chi: null };

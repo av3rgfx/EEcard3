@@ -63,7 +63,7 @@ async function consegna(casaId = ID_GLICINI_8) {
   const letta = await paginaDellaConsegna(prova.db, sara, di, oggi);
   if (!letta || letta.registrata) throw new Error("niente da consegnare");
   const ora = letta.daConsegnare;
-  const campi = { incassi: ora.incassi.map((i) => i.id), fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora.preferenza ?? ("agenzia" as const) };
+  const campi = { incassi: ora.incassi.map((i) => i.id), fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", conto: "", preferenza: ora.preferenza ?? ("agenzia" as const) };
   return registraLaConsegna(prova.db, sara, di, { ...campi, visto: ilRiepilogo(ora, campi).visto }, new Date());
 }
 

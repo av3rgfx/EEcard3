@@ -21,6 +21,7 @@ import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import {
+  altroConto,
   anteprimaDellaRicevuta,
   appenaRegistrata,
   cambiatoIntanto,
@@ -29,6 +30,7 @@ import {
   chiHaRitirato,
   consegnatoAMano,
   contabileInSospeso,
+  CONTROLLA_LA_CONTABILE,
   cosaImpedisce,
   giaConsegnato,
   ilCompenso,
@@ -168,6 +170,10 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
       <div className={conIlFoglio}>
         {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
         <div ref={avviso} className={cartaDelModulo}>
+          {/* Anche quando il rifiuto è per un altro motivo: i soldi possono essere già partiti (sessione 7d). */}
+          {risposta && (risposta.esito === "conto-cambiato" || altroConto(ora, risposta.campi)) && (
+            <Riquadro id="conto-cambiato" testo={`Intanto è cambiato il conto in banca di ${ora.chi}, e la consegna non è registrata. ${CONTROLLA_LA_CONTABILE}`} />
+          )}
           {gia && (
             <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
               {gia.map((c) => (
@@ -374,7 +380,7 @@ function Modulo({
   const { mezzo, soloBonifico } = mezzoDaUsare(ora, netto, scelto);
   const conBonifico = mezzo === "bonifico";
   const contabile = conBonifico && caricamento.stato === "caricata" ? caricamento.id : "";
-  const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia" };
+  const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia", conto: ora.conto?.id ?? "" };
   // La delega già servita la conosce solo il server: vale finché nome e data restano quelli.
   const stessaDelega = campi?.altraPersona && scritti.altraPersona && campi.nome === scritti.nome && campi.delegaDel === scritti.delegaDel;
   const loSaIlServer = delServer?.perche === "delega-usata" && stessaDelega;
@@ -429,6 +435,7 @@ function Modulo({
     <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
       <input type="hidden" name="visto" value={visto} />
       <input type="hidden" name="preferenza" value={adesso.preferenza} />
+      <input type="hidden" name="conto" value={adesso.conto} />
       <input type="hidden" name="contabile" value={contabile} />
       <fieldset disabled={fermo} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa consegni</legend>
@@ -636,7 +643,7 @@ function Modulo({
           {nonRegistrata && !daUnAltro && (
             <Riquadro
               id="non-registrato"
-              testo={intanto ? `Non è registrata, e intanto è cambiato ${intanto}: ricontrolla prima di registrare.` : "Non è registrata: riprova. La rete si è interrotta prima che arrivasse."}
+              testo={intanto ? `Non è registrata, e intanto è cambiato ${intanto}: ricontrolla prima di registrare.${altroConto(ora, nonRegistrata) ? ` ${CONTROLLA_LA_CONTABILE}` : ""}` : "Non è registrata: riprova. La rete si è interrotta prima che arrivasse."}
             />
           )}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}

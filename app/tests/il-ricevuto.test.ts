@@ -71,7 +71,7 @@ async function consegna(casaId: string, quali = (tutti: DaConsegnare["incassi"])
     mezzo === "bonifico"
       ? await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, $4) returning id", [casaId, ID_AGENZIA, sara.accountDiLavoroId, unPdf()])
       : [];
-  const campi: CampiDellaConsegna = { ...scelti, visto, fattura: "12/2027", altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo, contabile: contabile?.id ?? "", preferenza: ora.preferenza ?? "agenzia" };
+  const campi: CampiDellaConsegna = { ...scelti, visto, fattura: "12/2027", altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo, contabile: contabile?.id ?? "", conto: ora.conto?.id ?? "", preferenza: ora.preferenza ?? "agenzia" };
   expect(await registraLaConsegna(prova.db, sara, { casaId, modulo }, campi, new Date())).toEqual({ esito: "registrato" });
   const [ricevuta] = await righe<{ id: string; numero: number }>("select id, numero from ricevuta where consegna_id = $1", [modulo]);
   return { id: modulo, ricevuta: ricevuta?.id ?? "", laRicevuta: { href: `/ricevute/${ricevuta?.id ?? ""}`, nome: `n.\u00a0${String(ricevuta?.numero)}/2027` } };

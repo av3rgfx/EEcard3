@@ -750,7 +750,7 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     const letta = await paginaDellaConsegna(prova.db, sara, consegna, "2027-02-26");
     if (!letta || letta.registrata) throw new Error("La consegna non si apre");
     const [contabile] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, '%PDF-finto') returning id", [casaN(2), ID_AGENZIA, ID_SARA]);
-    const campi = { incassi: [primo], fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "bonifico" as const, contabile: contabile?.id ?? "", preferenza: "agenzia" as const };
+    const campi = { incassi: [primo], fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "bonifico" as const, contabile: contabile?.id ?? "", conto: "", preferenza: "agenzia" as const };
     expect(await registraLaConsegna(prova.db, sara, consegna, { ...campi, visto: ilRiepilogo(letta.daConsegnare, campi).visto }, new Date("2027-02-26T09:00:00Z"))).toEqual({ esito: "registrato" });
     expect((await daPagare({ casa: 2 }))?.scritti).toMatchObject([
       { come: "mandato", arrivato: "2027-02-26", chi: "Marta Ferri", mesi: [FEBBRAIO], ricevuta: null },

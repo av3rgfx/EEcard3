@@ -74,6 +74,7 @@ type CasaLetta = Indirizzo & {
     inquilini: { nome: string; dal: string | null }[];
     // Il foglio «Dove si paga» che hanno in mano dice un altro conto, e quello di adesso non è scritto: si chiama ƎE.
     foglioSuperato: boolean;
+    foglioConUnAltroConto: boolean;
     // Il canone in vigore: il giorno in cui scade ogni mese e quanto si paga, per dire il prossimo.
     inVigore: { giorno: number | null; importo: number | null } | null;
     // Il mese di oggi e quelli dopo già aperti (pagati in anticipo, sessione 5b), con i loro incassi; e quelli di prima con
@@ -152,6 +153,10 @@ const FOGLIO_SUPERATO = (oggi: string) => sql`exists (select from inquilino q jo
   where q.locazione_id = l.id and ora.dove_paga <> 'agenzia' and conto_della_casa(c.id, ${oggi}::date) is null
     and (dp.conto_id is not null or (j.dove_paga, j.indicata_persona_id, j.indicata_societa_id) is distinct from (ora.dove_paga, ora.indicata_persona_id, ora.indicata_societa_id)))`;
 
+// Chi abita la locazione «l» ha avuto un foglio con un altro conto, o con l'IBAN scritto a mano: anche prima dell'inizio dell'affitto.
+const FOGLIO_CON_UN_ALTRO_CONTO = (oggi: string) => sql`exists (select from inquilino q join dove_si_paga dp on dp.inquilino_id = q.id
+  where q.locazione_id = l.id and dp.conto_id is distinct from conto_della_casa(c.id, ${oggi}::date))`;
+
 const meseDiOggi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
 export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
   const mese = meseDiOggi(oggi);
@@ -173,7 +178,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
               'contoDiChiRiceve', case when num_nonnulls(i.indicata_persona_id, i.indicata_societa_id) = 1 then ${contoInJson(sql`conto_in_vigore(i.agenzia_id, i.indicata_persona_id, i.indicata_societa_id)`)} end)
             from incarico i where i.casa_id = c.id order by i.versione desc limit 1),
           'consegnaPreferita', c.consegna_preferita,
-          'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'foglioSuperato', ${FOGLIO_SUPERATO(oggi)},
+          'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'foglioSuperato', ${FOGLIO_SUPERATO(oggi)}, 'foglioConUnAltroConto', ${FOGLIO_CON_UN_ALTRO_CONTO(oggi)},
               'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri) from canone_in_vigore(l.id) v),
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
@@ -262,7 +267,7 @@ export type CasaDelCliente = {
   dove: DovePaga | null;
   aChi: { nome: string; lui: boolean } | null;
   // L'IBAN (sessione 7d): per chi abita, quello su cui paga; per chi riceve i soldi, il suo, qualunque sia la strada. Per ogni altro, e se
-  // manca, è vuoto. «cambiatoIl»: se è cambiato da quando c'è questo affitto. «foglioSuperato»: manca, e il foglio dato prima dice un altro conto.
+  // manca, è vuoto. «cambiatoIl»: se è cambiato da quando c'è questo affitto, o dopo un foglio dato prima. «foglioSuperato»: manca, e il foglio dato prima dice un altro conto.
   conto: { intestatario: string; iban: string; scrittoIl: string; cambiatoIl: string | null } | null;
   foglioSuperato: boolean;
   consegna: { termine: number; trattenuto: boolean; regola: RegolaDelCompenso | null; preferita: ConsegnaPreferita } | null;
@@ -413,7 +418,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
                 intestatario: conto.intestatario,
                 iban: conto.iban,
                 scrittoIl: conto.giorno,
-                cambiatoIl: conto.numero > 1 && affitto?.dal && conto.giorno >= affitto.dal ? conto.giorno : null,
+                cambiatoIl: conto.numero > 1 && affitto?.dal && (conto.giorno >= affitto.dal || affitto.foglioConUnAltroConto) ? conto.giorno : null,
               }
             : null,
           foglioSuperato: ruolo === "inquilino" && affitto?.foglioSuperato === true,

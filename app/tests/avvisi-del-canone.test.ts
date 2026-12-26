@@ -62,7 +62,7 @@ const compila = async ({ casa = 1, quali = 9, modulo = randomUUID(), ...altro }:
   const letta = await paginaDellaConsegna(prova.db, sara, { casaId: casaN(casa), modulo }, oggiARoma());
   if (!letta || letta.registrata) throw new Error("niente da consegnare");
   const ora = letta.daConsegnare;
-  const campi = { incassi: ora.incassi.slice(0, quali).map((i) => i.id), visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora.preferenza ?? "agenzia", ...altro };
+  const campi = { incassi: ora.incassi.slice(0, quali).map((i) => i.id), visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", conto: "", preferenza: ora.preferenza ?? "agenzia", ...altro };
   return { di: { casaId: casaN(casa), modulo }, campi: { ...campi, visto: ilRiepilogo(ora, campi).visto } };
 };
 const consegna = async (c: Consegna = {}) => {

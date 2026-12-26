@@ -59,7 +59,7 @@ beforeAll(async () => {
 }, 60_000);
 beforeEach(async () => {
   il(OGGI);
-  await prova.pool.query("truncate conto_bancario cascade");
+  await prova.pool.query("truncate conto_bancario, dove_si_paga cascade");
   await senzaRegole(`delete from incarico where versione > 1; update proprieta set al = null where casa_id = '${ID_TIGLI}'; delete from proprieta where casa_id = '${ID_TIGLI}' and persona_id = '${idDella("senza rapporti")}'`);
   await siPaga("bonifico-proprietario");
 });
@@ -192,6 +192,33 @@ describe("«Dove pagare»", () => {
     expect((await apre(LUCA)).casa?.dove?.conto?.cambiato).toBeNull();
   });
 
+  // Il foglio si dà anche prima dell'inizio dell'affitto: chi ha in mano il conto di prima deve saperlo, anche se è cambiato prima.
+  describe("l'affitto comincia dopo il cambio", () => {
+    const daIlFoglio = (conto: string | null, giorno: string) =>
+      senzaRegole(`insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, conto_id, come, giorno, da_lavoro_id)
+        select q.id, i.id, '${ID_AGENZIA}', ${conto === null ? "null" : `'${conto}'`}, 'in-agenzia', '${giorno}', '${idDi("operatore")}' from inquilino q, incarico i
+        where q.locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and q.persona_id = '${idDi("inquilino")}' and i.casa_id = '${ID_TIGLI}'`);
+    const cambiato = async () => (await apre(LUCA)).casa?.dove?.conto?.cambiato;
+    test("chi ha avuto il foglio con il conto di prima legge che è cambiato", async () => {
+      const primo = await diMarta(DI_MARTA, "2020-01-10");
+      await daIlFoglio(primo, "2020-01-12");
+      expect(await cambiato()).toBeNull();
+      await diMarta(DI_MARTA_NUOVO, "2020-01-20");
+      expect(await cambiato()).toBe("Conto cambiato il 20 gennaio 2020: se in banca hai salvato quello di prima, cambialo.");
+    });
+    test("anche se sul foglio l'IBAN era scritto a mano, prima che fosse in Connetto", async () => {
+      await daIlFoglio(null, "2020-01-08");
+      await diMarta(DI_MARTA, "2020-01-10");
+      await diMarta(DI_MARTA_NUOVO, "2020-01-20");
+      expect(await cambiato()).toContain("Conto cambiato il 20 gennaio 2020");
+    });
+    test("chi ha avuto solo il foglio con il conto nuovo no", async () => {
+      await diMarta(DI_MARTA, "2020-01-10");
+      await daIlFoglio(await diMarta(DI_MARTA_NUOVO, "2020-01-20"), "2020-01-21");
+      expect(await cambiato()).toBeNull();
+    });
+  });
+
   test("finché l'IBAN manca resta la frase di prima", async () => {
     expect((await apre(LUCA)).casa?.dove).toMatchObject({ titolo: "Dove pagare", conto: null, testo: "Con bonifico sul conto di Marta Ferri: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia." });
     await siPaga("bonifico-ee");
@@ -234,10 +261,10 @@ test("«Registra la consegna» ha il conto di chi riceve, l'ultimo; finché manc
   expect(await conto(ID_TIGLI)).toBe("niente");
   await senzaRegole(`update incarico set indicata_persona_id = '${idDi("proprietario")}' where casa_id = '${ID_TIGLI}'`);
   await diMarta();
-  await diMarta(DI_MARTA_NUOVO);
+  const nuovo = await diMarta(DI_MARTA_NUOVO);
   await scrivi({ persona: idDi("coproprietario") }, DI_PAOLO, "Paolo Gentile");
   await scrivi({ societa: ID_GLICINI, davanti: idDella("rappresentante di oggi") }, DELLA_GLICINI, "Glicini Immobiliare S.r.l.", "2026-12-15");
-  expect(await conto(ID_TIGLI)).toEqual({ intestatario: "Marta Ferri e Rosa Ferri", iban: DI_MARTA_NUOVO, giorno: OGGI });
+  expect(await conto(ID_TIGLI)).toEqual({ id: nuovo, intestatario: "Marta Ferri e Rosa Ferri", iban: DI_MARTA_NUOVO, giorno: OGGI });
   expect(await conto(ID_GLICINI_8)).toMatchObject({ iban: DELLA_GLICINI });
   expect(await conto(ID_TIGLI, { ...sara, agenziaId: "00000000-0000-4000-8000-0000000000bb" })).toBe("niente");
 });

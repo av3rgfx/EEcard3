@@ -59,8 +59,11 @@ export type EsitoDelConto =
 function leggiIlModulo(modulo: ModuloDelConto) {
   const errori: ErroriDelConto = {};
   const intestatario = pulito(modulo.intestatario);
-  if (intestatario.length < 2) errori.intestatario = "manca";
-  else if (intestatario.length > LUNGHEZZA_DELL_INTESTATARIO) errori.intestatario = "lungo";
+  // I caratteri come li conta il database: una faccina è uno, e per «length» due. Se no la rifiuta lui, e PostgreSQL scrive nel suo
+  // registro la riga intera, con l'IBAN.
+  const quanti = Array.from(intestatario).length;
+  if (quanti < 2) errori.intestatario = "manca";
+  else if (quanti > LUNGHEZZA_DELL_INTESTATARIO) errori.intestatario = "lungo";
   const letto = leggiIban(senzaInvisibili(modulo.iban));
   if ("errore" in letto) errori.iban = letto;
   return { errori, intestatario, iban: "iban" in letto ? letto.iban : "" };

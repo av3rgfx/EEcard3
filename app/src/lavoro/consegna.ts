@@ -36,8 +36,8 @@ export type DaConsegnare = Indirizzo & {
   // La casa è attiva, il suo incarico in vigore è firmato da tutti e chi riceve la possiede ancora.
   siConsegna: boolean;
   preferenza: Preferenza | null;
-  // Il conto su cui mandarle i soldi con un bonifico (sessione 7d); null se non è ancora scritto.
-  conto: { intestatario: string; iban: string; giorno: string } | null;
+  // Il conto su cui mandarle i soldi con un bonifico (sessione 7d); null se non è ancora scritto. Ogni cambio ha un «id» suo.
+  conto: { id: string; intestatario: string; iban: string; giorno: string } | null;
   trattenuto: boolean;
   regola: RegolaScritta;
   // I contanti che chi riceve ha già ritirato oggi, su tutte le sue case.
@@ -68,6 +68,9 @@ export type CampiDellaConsegna = {
   contabile: string;
   // Quella che la pagina mostrava: se nel frattempo è cambiata, non si registra senza che chi è al banco lo legga.
   preferenza: Preferenza;
+  // L'«id» del conto in banca che la pagina mostrava, vuoto se non c'era: con un bonifico, se nel frattempo è cambiato, i soldi
+  // possono essere partiti su quello di prima (sessione 7d).
+  conto: string;
 };
 export const LUNGHEZZA_DELLA_FATTURA = 40;
 export const LUNGHEZZA_DI_CHI_RITIRA = 120;
@@ -90,6 +93,7 @@ export function campiDalModulo(modulo: Pick<FormData, "get" | "getAll">): CampiD
     mezzo: campo("mezzo") === "bonifico" ? "bonifico" : "contanti",
     contabile: campo("contabile"),
     preferenza: campo("preferenza") === "bonifico" ? "bonifico" : "agenzia",
+    conto: campo("conto"),
   };
 }
 export const pulito = (scritto: string) => scritto.normalize("NFC").trim().replace(/\s+/g, " ");
@@ -145,12 +149,15 @@ export function mezzoDaUsare(ora: Pick<DaConsegnare, "contantiOggi" | "preferenz
 // Dopo un invio che non si è registrato, che cosa nella pagina riletta non è più com'era quando Sara ha premuto: «il conto e il
 // mezzo». Vuoto se è tutto uguale, e allora basta riprovare (fine del pezzo 6).
 const insieme = new Intl.ListFormat("it-IT", { type: "conjunction" });
+export const altroConto = (ora: Pick<DaConsegnare, "conto">, inviati: Pick<CampiDellaConsegna, "mezzo" | "conto">) => inviati.mezzo === "bonifico" && inviati.conto !== (ora.conto?.id ?? "");
+export const CONTROLLA_LA_CONTABILE = "Controlla sulla contabile su quale IBAN hai mandato i soldi: se non è quello di adesso, chiama subito la banca.";
 export function cambiatoIntanto(ora: DaConsegnare, inviati: CampiDellaConsegna): string {
   const { netto, visto } = ilRiepilogo(ora, inviati);
   return insieme.format([
     ...(visto === inviati.visto ? [] : ["il conto"]),
     ...((ora.preferenza ?? "agenzia") === inviati.preferenza ? [] : [`come ${ora.chi} riceve i soldi`]),
     ...(mezzoDaUsare(ora, netto, inviati.mezzo).mezzo === inviati.mezzo ? [] : ["il mezzo"]),
+    ...(altroConto(ora, inviati) ? [`il conto in banca di ${ora.chi}`] : []),
   ]);
 }
 

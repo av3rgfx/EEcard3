@@ -97,6 +97,19 @@ describe("il conto cambia, e il foglio torna da consegnare", () => {
     expect(await daConsegnare(DOMANI)).toEqual([2, 3]);
   });
 
+  test("a chi è uscito non si ridà: nella scheda della casa resta solo chi abita ancora qui", async () => {
+    await scrivi(DI_MARTA);
+    const chi = async (oggi: string) => (await schedaDellaCasa(prova.db, sara, casaN(1), oggi))?.doveSiPaga ?? [];
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) select locazione_id, $2, agenzia_id, dal from inquilino where persona_id = $1", [personaN(1), personaN(2)]);
+    await prova.pool.query("update inquilino set al = $2 where persona_id = $1 and locazione_id in (select id from locazione where casa_id = $3)", [personaN(1), OGGI, casaN(1)]);
+    // Il giorno dell'uscita c'è ancora.
+    expect(await chi(OGGI)).toMatchObject([{ personaId: personaN(1) }, { personaId: personaN(2) }]);
+    const resta = await chi(DOMANI);
+    expect(resta).toMatchObject([{ personaId: personaN(2), consegnatoIl: null }]);
+    // Lo stesso nella conferma del cambio.
+    expect((await chiDeveRiavereIlFoglio(prova.db, await contoDi(MARTA), DOMANI)).find((c) => c.casaId === casaN(1))?.inquilini).toEqual(resta.map((d) => d.nome));
+  });
+
   test("un foglio dato quando l'IBAN non c'era torna da consegnare la prima volta che si scrive", async () => {
     expect(await consegna(1, "")).toEqual({ esito: "consegnato" });
     expect(await daConsegnare()).toEqual([2, 3, 4]);

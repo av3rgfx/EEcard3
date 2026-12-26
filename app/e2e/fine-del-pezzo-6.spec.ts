@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { request as chiedi } from "node:http";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_AGENZIA, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { registraLaConsegna } from "../src/lavoro/consegna.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
@@ -194,7 +195,18 @@ test.describe("Fine del pezzo 6", () => {
     await expect(caricata).toBeVisible();
     await guarda(page, "f6-rete-e-conto");
     await page.setViewportSize(COMPUTER);
-    // Allo stesso modo, se intanto Marta ha cambiato come li riceve.
+    // Allo stesso modo il conto in banca: il bonifico può essere partito su quello di prima, e «Riprova» lo registrava senza dirlo (sessione 7d).
+    await cadeLaRete(() => contoInventato(prova.pool, ID_AGENZIA, { persona: idDi("proprietario") }, { iban: ibanInventato("MARTA 1"), intestatario: "Marta Ferri", giorno: PRIMO, da: ID_ELENA }));
+    await expect(cambiato).toHaveText(
+      "Non è registrata, e intanto è cambiato il conto in banca di Marta Ferri: ricontrolla prima di registrare. Controlla sulla contabile su quale IBAN hai mandato i soldi: se non è quello di adesso, chiama subito la banca.",
+    );
+    await expect(page.getByRole("button", { name: "Registra la consegna" })).toBeVisible();
+    await aMano("delete from conto_bancario");
+    await page.reload();
+    await page.getByLabel("Fattura del compenso").fill(`33/${ANNO}`);
+    await contabile(4);
+    await expect(caricata).toBeVisible();
+    // E se intanto Marta ha cambiato come li riceve.
     await cadeLaRete(() => aMano(`update casa set consegna_preferita = 'agenzia' where id = '${casaN(4)}'`));
     await expect(cambiato).toHaveText("Non è registrata, e intanto è cambiato come Marta Ferri riceve i soldi: ricontrolla prima di registrare.");
 
@@ -214,7 +226,7 @@ test.describe("Fine del pezzo 6", () => {
     await cadeLaRete(async () => {
       const incassi = (await prova.pool.query<{ id: string }>("select id from incasso where locazione_id = $1", [locazioneN(4)])).rows.map((r) => r.id);
       const elena = { accountId: ID_ELENA, accountDiLavoroId: ID_ELENA, agenziaId: ID_AGENZIA, nome: "Elena", cognome: "Riva" };
-      const suoi = { incassi, visto: "94000/88360", fattura: `34/${ANNO}`, correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti", contabile: "", preferenza: "agenzia" } as const;
+      const suoi = { incassi, visto: "94000/88360", fattura: `34/${ANNO}`, correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti", contabile: "", conto: "", preferenza: "agenzia" } as const;
       expect(await registraLaConsegna(prova.db, elena, { casaId: casaN(4), modulo: randomUUID() }, { ...suoi, incassi }, new Date(alleOre(delMese(4), "09:40")))).toEqual({ esito: "registrato" });
     });
     await expect(cambiato).toContainText("La tua consegna non è registrata: intanto questi soldi risultano già consegnati. Controlla che non siano stati dati due volte.");

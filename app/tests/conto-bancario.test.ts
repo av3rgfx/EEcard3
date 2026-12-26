@@ -166,6 +166,15 @@ describe("Sara scrive l'IBAN di Marta, con lei davanti", () => {
     expect(await quaderno()).toEqual([]);
   });
 
+  // PostgreSQL conta una faccina come un carattere, il browser come due: passava dalla pagina, e il database nel suo registro degli
+  // errori scriveva la riga intera, con l'IBAN.
+  test("un intestatario di un carattere solo lo ferma la pagina, anche se è una faccina; i caratteri si contano come nel database", async () => {
+    for (const intestatario of ["M", "🏠", " 🏠 "]) expect(await scrivi({ intestatario })).toEqual({ esito: "errori", errori: { intestatario: "manca" } });
+    expect(await scrivi({ intestatario: "🏠".repeat(101) })).toEqual({ esito: "errori", errori: { intestatario: "lungo" } });
+    expect(await conti()).toEqual([]);
+    expect(await scrivi({ intestatario: "🏠".repeat(100) })).toEqual({ esito: "scritto" });
+  });
+
   test("senza dire con che cosa l'ha controllato, o senza il documento, non si salva", async () => {
     expect(await scrivi({ verificatoCon: "" })).toEqual({ esito: "errori", errori: { verificatoCon: "manca" } });
     expect(await scrivi({ verificatoCon: "a voce" })).toEqual({ esito: "errori", errori: { verificatoCon: "manca" } });
@@ -238,6 +247,13 @@ describe("Sara scrive l'IBAN di Marta, con lei davanti", () => {
     expect(await scrivi({}, OGGI, paola)).toEqual({ esito: "non-trovata" });
     expect(await scriviIlConto(prova.db, sara, { personaId: "boh" }, modulo(), OGGI)).toEqual({ esito: "non-trovata" });
     expect(await conti()).toEqual([]);
+  });
+
+  test("chi ha venduto non riceve più niente, anche se il suo nome è ancora nell'incarico; fino al giorno della vendita sì", async () => {
+    await prova.pool.query("update proprieta set al = $1 where persona_id = $2", [OGGI, MARTA]);
+    expect(await scrivi()).toEqual({ esito: "scritto" });
+    expect(await scrivi({ iban: DI_MARTA_NUOVO, prima: await ultimoDi() }, "2027-02-04")).toEqual({ esito: "non-indicata" });
+    expect((await conti()).map((c) => c.iban)).toEqual([DI_MARTA]);
   });
 
   test("qualunque sia la strada dei soldi: anche se si paga in agenzia o a ƎE", async () => {

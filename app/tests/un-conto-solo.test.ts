@@ -180,7 +180,7 @@ describe("la casa dei clienti con soldi arrivati a chi possiede", () => {
     await aMarta(40000, "2027-02-01T08:00:00Z");
     await daOraInPoi("agenzia");
     const incasso = await inAgenzia(87500);
-    expect(await registraLaConsegna(prova.db, sara, { casaId: casaN(1), modulo: randomUUID() }, { incassi: [incasso], visto: "87500/87500", fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti", contabile: "", preferenza: "agenzia" }, ADESSO)).toMatchObject({ esito: "registrato" });
+    expect(await registraLaConsegna(prova.db, sara, { casaId: casaN(1), modulo: randomUUID() }, { incassi: [incasso], visto: "87500/87500", fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti", contabile: "", conto: "", preferenza: "agenzia" }, ADESSO)).toMatchObject({ esito: "registrato" });
     await prova.pool.query("insert into casa (id, agenzia_id, via, civico, comune, attiva_dal) values ($1, (select agenzia_id from casa limit 1), 'Via Irnerio', '9', 'Bologna', '2027-01-25')", [casaN(2)]);
     await prova.pool.query("insert into proprieta (casa_id, persona_id, agenzia_id, dal) select $1, persona_id, agenzia_id, dal from proprieta where casa_id = $2", [casaN(2), casaN(1)]);
     const { dati } = await (await dispositivo(MARTA))("/casa");
