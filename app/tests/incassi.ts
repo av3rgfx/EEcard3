@@ -171,21 +171,26 @@ export type ArrivoScritto = {
   importo?: number;
   il?: string;
   daLavoro?: string;
-  fonte?: "piattaforma" | "banco" | "telefono" | "email";
+  fonte?: "piattaforma" | "banco" | "telefono" | "email" | "estratto-conto";
+  // Se l'ha scritto ƎE, la base della verifica: «detto» se la prova non ne dice un'altra; null per scriverlo senza.
+  base?: "detto" | "estratto-conto" | null;
+  accreditato?: string;
 };
 export async function arrivaIn(pool: pg.Pool, n: number, a: ArrivoScritto = {}) {
   const id = a.id ?? randomUUID();
   const locazione = a.locazione ?? locazioneN(n);
   const parti = a.parti ?? [[FEBBRAIO, 91000]];
+  const base = a.base === undefined ? (a.daLavoro ? "detto" : null) : a.base;
   const c = await pool.connect();
   try {
     await c.query("begin");
     await c.query(
-      `insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, registrato_il)
-       select $1, l.id, l.agenzia_id, $3, $4, $5, $6, $7, $8, $9 from locazione l where l.id = $2`,
+      `insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, registrato_il, base, accreditato_il)
+       select $1, l.id, l.agenzia_id, $3, $4, $5, $6, $7, $8, $9, $10, $11 from locazione l where l.id = $2`,
       [
-        ...[id, locazione, a.societa ? null : (a.aChi ?? ID_MARTA), a.societa?.id ?? null, a.societa?.rappresentante ?? null],
-        ...[a.importo ?? parti.reduce((somma, [, importo]) => somma + importo, 0), a.fonte ?? (a.daLavoro ? "telefono" : "piattaforma"), a.daLavoro ?? null, a.il ?? "2027-02-03T08:42:00Z"],
+        ...[id, locazione, a.societa ? null : (a.aChi ?? ID_MARTA), a.societa?.id ?? null, a.societa?.rappresentante || null],
+        ...[a.importo ?? parti.reduce((somma, [, importo]) => somma + importo, 0), a.fonte ?? (base === "estratto-conto" ? base : a.daLavoro ? "telefono" : "piattaforma"), a.daLavoro ?? null, a.il ?? "2027-02-03T08:42:00Z"],
+        ...[base, a.accreditato ?? null],
       ],
     );
     for (const [mese, importo, mancava] of parti) {

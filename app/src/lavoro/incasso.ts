@@ -1,4 +1,5 @@
 import { articolato, ilGiorno } from "../guardiano/parole.ts";
+import type { Base } from "./arrivo.ts";
 import { entroIl, maiuscola, meseDi } from "./correzione.ts";
 import { euro } from "./importi.ts";
 
@@ -190,11 +191,13 @@ export const quandoRegistrato = (il: string, oggi: string) => {
 // A chi arriva secondo: chi l'ha registrato, quando e con quale ricevuta (DESIGN.md, «Dal pezzo 5»). «personaId» è di chi ha
 // pagato, che può essere un altro inquilino della stessa casa: la pagina di quell'incasso è la sua. Null per una società.
 export type IncassoGiaScritto = { mese: string; il: string; importo: number; aChi?: undefined; chi: string; modulo: string; personaId: string | null } & NumeroDellaRicevuta;
-// Se i soldi sono arrivati a chi possiede (sessione 7a) non c'è ricevuta: si dice chi li ha avuti e, se l'ha scritto ƎE, chi.
-export type ArrivoGiaScritto = { mese: string; il: string; importo: number; aChi: string; chi: string | null };
+// Se i soldi sono arrivati a chi possiede (sessione 7a) non c'è ricevuta: si dice chi li ha avuti e, se l'ha scritto ƎE, chi. Con
+// l'estratto conto non l'ha confermato chi li ha avuti: l'ha visto chi l'ha scritto (sessione 7f).
+export type ArrivoGiaScritto = { mese: string; il: string; importo: number; aChi: string; chi: string | null; base?: Base | null };
 export type GiaPagato = IncassoGiaScritto | ArrivoGiaScritto;
 const conLAnno = (mese: string, oggi: string) => `${maiuscola(meseDi(mese))}${mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${mese.slice(0, 4)}`}`;
-const haConfermato = (g: ArrivoGiaScritto, oggi: string) => `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quandoRegistrato(g.il, oggi)}`;
+const haConfermato = (g: ArrivoGiaScritto, oggi: string) =>
+  g.base === "estratto-conto" ? `${euro(g.importo)} arrivati a ${g.aChi}, l'ha scritto ${g.chi ?? "ƎE"}, visto l'estratto conto, ${quandoRegistrato(g.il, oggi)}` : `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quandoRegistrato(g.il, oggi)}`;
 export const giaPagato = (g: Omit<IncassoGiaScritto, "modulo" | "personaId" | "importo"> | ArrivoGiaScritto, oggi: string) =>
   `${conLAnno(g.mese, oggi)} è già pagato: ${g.aChi === undefined ? `l'ha registrato ${g.chi} ${quandoRegistrato(g.il, oggi)}, ricevuta ${numeroDellaRicevuta(g)}` : haConfermato(g, oggi)}.`;
 // Lo stesso quando il mese non è ancora tutto pagato (sessione 7b): chi, quando e quanto, accanto a «quanto manca è cambiato».

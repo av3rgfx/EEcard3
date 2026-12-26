@@ -16,7 +16,8 @@ import { cosaImpedisce, esiste, inParole, numeroDellaRicevuta, quantoManca, rest
 export type SoldiScritti = {
   id: string;
   come: "contanti" | "bonifico" | "a-chi-possiede" | "mandato";
-  // Il giorno in cui sono arrivati, o partiti; null se Connetto non lo sa (i soldi andati a chi possiede).
+  // Il giorno in cui sono arrivati, o partiti; null se Connetto non lo sa (i soldi andati a chi possiede, se nessuno ha detto quello
+  // dell'accredito).
   arrivato: string | null;
   // Il giorno in cui sono stati scritti, a Roma.
   scritto: string;
@@ -127,7 +128,7 @@ export function soldiInParole(s: SoldiScritti, oggi: string): { cosa: string; de
   const cosa = {
     contanti: `in contanti ${quando}${perI(s.mesi)}`,
     bonifico: `con un bonifico arrivato ${quando}${perI(s.mesi)}`,
-    "a-chi-possiede": `arrivati a ${s.chi}${perI(s.mesi)}`,
+    "a-chi-possiede": `arrivati a ${s.chi}${s.arrivato ? ` ${quando}` : ""}${perI(s.mesi)}`,
     mandato: `mandati da ƎE a ${s.chi} con bonifico ${quando}${perI(s.mesi)}`,
   }[s.come];
   const pagato = s.come === "contanti" || s.come === "bonifico" ? `Da ${s.chi}${s.altraCasa ? `, per ${indirizzoBreve(s.altraCasa)}` : ""}` : null;

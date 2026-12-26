@@ -129,7 +129,7 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
         where y.mezzo = 'bonifico' and y.giorno > ${oggi}::date - ${INDIETRO}::integer and y.giorno > n.da and y.giorno < n.fino
           and (y.giorno > ${daQuando(sql`y.locazione_id`)} and y.giorno < ${finoAQuando} or y.persona_id = n.persona_id or y.societa_id = n.societa_id))
       union all
-      select a.id, 'a-chi-possiede', null, ${aRoma("a.registrato_il")}, a.registrato_il, a.importo, a.locazione_id, a.persona_id, a.societa_id, a.da_lavoro_id, null, a.id
+      select a.id, 'a-chi-possiede', a.accreditato_il, ${aRoma("a.registrato_il")}, a.registrato_il, a.importo, a.locazione_id, a.persona_id, a.societa_id, a.da_lavoro_id, null, a.id
       from arrivo a
       where a.locazione_id in ${affittiDi(di.casaId)}
         and (a.registrato_il > ${oggi}::date - ${INDIETRO}::integer or a.id in (select p.arrivo_id from aperti x join parte_dell_incasso p on p.canone_del_mese_id = x.id))

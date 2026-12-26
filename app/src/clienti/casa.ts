@@ -467,7 +467,7 @@ function inAnticipoDi(casa: CasaDelCliente, oggi: string): CasaInPagina["inAntic
     });
     if (aChiPossiede === 0) return pagati;
     const nome = maiuscola(nomeDelMese.format(aMezzogiorno(m.mese)));
-    const testo = [m.manca === 0 ? `${nome} è già pagato, in anticipo.` : `${nome}, in anticipo:`, ...arriviInParole(m.arrivi).map((a) => a.testo)].join(" ");
+    const testo = [m.manca === 0 ? `${nome} è già pagato, in anticipo.` : `${nome}, in anticipo:`, ...arriviInParole(m.arrivi, oggi).map((a) => a.testo)].join(" ");
     return [...pagati, { testo, ricevuta: null }];
   });
 }
@@ -666,7 +666,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     chiFaCosa: chiFaCosa(casa),
     ricevuti: iRicevuti(casa, oggi),
     registrati: registratiDi(casa, oggi),
-    confermati: mese ? arriviInParole(mese.arrivi) : [],
+    confermati: mese ? arriviInParole(mese.arrivi, oggi) : [],
     ricevutaFirmata: laRicevutaLaDa(casa),
     confermatiDiPrima: confermatiDiPrima(casa, oggi),
     mesiDiPrima: mesiDiPrima(casa, oggi),

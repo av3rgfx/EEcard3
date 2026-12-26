@@ -1,16 +1,16 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { nomeDi } from "../guardiano/case-del-cliente.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { mesiCheMancano } from "../notte/canoni.server.ts";
-import { forseGiaConfermati, type SoldiGiaScritti } from "./arrivo.ts";
+import { cosaImpedisceLArrivo, forseGiaConfermati, leggiLaVerifica, type Base, type FonteDellArrivo, type ImpedimentoDellArrivo, type SoldiGiaScritti, type VerificaScritta } from "./arrivo.ts";
 import { avvisoDellArrivo, type Avviso, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
 import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { meseDopo } from "./correzione.ts";
-import { cosaImpedisce, dividi, manca, type Impedimento, type MeseDaIncassare } from "./incasso.ts";
+import { dividi, manca, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
 import type { DovePaga } from "./incarico.ts";
 import { chiLiHaPagati, importoScritto, mesiScelti, scriviLeParti } from "./incasso.server.ts";
 import { aLui, SOLDI_DI_CHI_RICEVE, SOLDI_DI_QUEI_MESI, type SoldiLetti } from "./soldi-gia-scritti.server.ts";
@@ -22,20 +22,22 @@ import { mentreSiRegistra, registratoAdesso, unaVoltaSola } from "./una-volta-so
 // consegna né cassa, perché da ƎE quei soldi non passano.
 // Le tre difese sono quelle dell'incasso, con lo stesso ordine dei blocchi per chi lavora e per chi possiede: la casa, la società
 // che riceve, i mesi dal più vecchio (parte_dell_incasso_valida, migrazione 0033). Dalla sessione 7e la chiama la pagina di chi possiede
-// (src/clienti/azioni-della-casa.server.ts), e prima di scrivere si guarda anche se quei soldi sono già stati contati (scelta C).
+// (src/clienti/azioni-della-casa.server.ts), e prima di scrivere si guarda anche se quei soldi sono già stati contati (scelta C). Dalla 7f
+// la chiama anche «Soldi arrivati a Marta Ferri» (src/routes/lavoro-arrivo.tsx): chi lavora in agenzia dice su che cosa si è basato.
 
-// Chi lo dice: chi ha avuto i soldi, dal suo account, o chi lavora in agenzia, che scrive come l'ha saputo.
-export type ChiLoDice = { personaId: string } | { operatore: Operatore; fonte: "banco" | "telefono" | "email" };
+// Chi lo dice: chi ha avuto i soldi, dal suo account, o chi lavora in agenzia, con la base della verifica com'è scritta nel modulo.
+export type ChiLoDice = { personaId: string } | { operatore: Operatore; verifica: VerificaScritta };
 // «aChiId»: la persona o la società che ha avuto i soldi. «modulo»: il numero nato quando la pagina si è aperta.
 export type DiArrivo = { locazioneId: string; aChiId: string; modulo: string };
 // Ogni mese con quanto mancava quando la pagina si è aperta («2027-02-01/127500»). Senza importo è arrivato tutto; con
 // l'importo, quello che c'è scritto. «visti»: i soldi già scritti per cui ha risposto «Sono altri soldi». «incarico»: la versione che
-// diceva dove va il bonifico.
-export type CampiDellArrivo = { mesi: string[]; importo?: string; visti: string[]; incarico: string };
+// diceva dove va il bonifico. «rappresentante»: chi, per la pagina di ƎE, rappresentava la società e gliel'ha detto.
+export type CampiDellArrivo = { mesi: string[]; importo?: string; visti: string[]; incarico: string; rappresentante?: string };
 
 // Che cosa è già scritto di un mese, l'ultima volta. «aChi»: chi ha avuto i soldi, null se sono arrivati a ƎE. «chi»: chi l'ha scritto,
-// null se è chi li ha avuti. A un cliente non si dice il nome di chi lavora in agenzia: «ƎE».
-export type GiaScritto = { mese: string; il: string; importo: number; aChi: string | null; chi: string | null };
+// null se è chi li ha avuti. A un cliente non si dice il nome di chi lavora in agenzia: «ƎE». Solo per chi ci lavora: la base di chi l'ha
+// scritto, e la ricevuta se sono arrivati a ƎE.
+export type GiaScritto = { mese: string; il: string; importo: number; aChi: string | null; chi: string | null; base?: Base; ricevuta?: NumeroDellaRicevuta };
 export type EsitoArrivo =
   // Anche lo stesso modulo inviato di nuovo, magari con un'altra cifra: vale quella scritta la prima volta. Quanto e per quali
   // mesi, la pagina lo rilegge dal database, mai da ciò che ha inviato (sessione 7e).
@@ -48,9 +50,11 @@ export type EsitoArrivo =
   | { esito: "incarico-cambiato"; dove: DovePaga | null; aChi: string | null }
   // Potrebbero essere soldi già scritti: serve la risposta per ognuno di questi.
   | { esito: "altri-soldi"; scritti: SoldiGiaScritti[] }
-  | { esito: "impedito"; impedimento: Impedimento }
-  // Solo per chi lavora in agenzia: oggi nessuno rappresenta la società che ha avuto i soldi, e senza non si scrive.
+  | { esito: "impedito"; impedimento: ImpedimentoDellArrivo }
+  // Solo per chi lavora in agenzia: oggi nessuno rappresenta la società che ha avuto i soldi, e nessuno può averlo detto per lei; con
+  // l'estratto conto si scrive lo stesso. O la rappresenta un altro da quando la pagina si è aperta: «chi».
   | { esito: "senza-rappresentante" }
+  | { esito: "rappresentante-cambiato"; chi: string }
   // Anche per chi non c'entra: non deve sapere che la casa esiste.
   | { esito: "non-trovata" };
 
@@ -76,7 +80,7 @@ type Situazione = {
   agenziaId: string;
   dellaSocieta: boolean;
   // Chi rappresenta la società il giorno in cui si scrive.
-  rappresentanteId: string | null;
+  rappresentante: { id: string; nome: string } | null;
   incarico: { versione: string; dove: DovePaga | null; aChi: string | null };
   // I soldi già andati a chi conferma, per questa casa, e quelli dei mesi che ha scelto.
   suoi: SoldiLetti[];
@@ -84,19 +88,27 @@ type Situazione = {
   // I mesi il cui canone può essere arrivato a questa persona, anche quelli già pagati, e quello che viene.
   mesi: MeseDaIncassare[];
 };
-const situazione = (da: ChiLoDice, di: DiArrivo, scelti: string[], oggi: string) => sql`
-  with ${mesiCheMancano(oggi, { fino: meseDopo(oggi), soloDi: sql`${di.locazioneId}::uuid` })}
+// Chi lavora in agenzia può scrivere anche il primo mese di un affitto che deve ancora cominciare, pagato alla firma (sessione 7f), come
+// per il bonifico a ƎE. Chi possiede arriva fino al mese che viene.
+const finoA = (da: ChiLoDice, { locazioneId }: DiArrivo, oggi: string) => ("operatore" in da ? sql`select greatest(${meseDopo(oggi)}::date, dal) from locazione where id = ${locazioneId}` : meseDopo(oggi));
+const situazione = (da: ChiLoDice, di: DiArrivo, scelti: string[] | SQL, oggi: string) => {
+  const perEE = "operatore" in da;
+  return sql`
+  with ${mesiCheMancano(oggi, { fino: finoA(da, di, oggi), soloDi: sql`${di.locazioneId}::uuid` })}
   select c.id as "casaId", c.agenzia_id as "agenziaId", s.id is not null as "dellaSocieta",
-    (select r.id from rappresentante r where r.societa_id = s.id and ${DI_OGGI("r", oggi)} order by r.dal limit 1) as "rappresentanteId",
+    (select json_build_object('id', r.id, 'nome', n.nome || ' ' || n.cognome) from rappresentante r join persona n on n.id = r.persona_id where r.societa_id = s.id and ${DI_OGGI("r", oggi)} order by r.dal limit 1) as rappresentante,
     (select json_build_object('versione', i.versione::text, 'dove', i.dove_paga, 'aChi', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)}) from incarico i where i.casa_id = c.id order by i.versione desc limit 1) as incarico,
-    ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, sql`${di.aChiId}::uuid`)} as suoi, ${SOLDI_DI_QUEI_MESI(di.locazioneId, scelti)} as "diQueiMesi",
+    ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, sql`${di.aChiId}::uuid`, { perEE })} as suoi, ${SOLDI_DI_QUEI_MESI(di.locazioneId, scelti, { perEE })} as "diQueiMesi",
     (select coalesce(json_agg(m order by m.mese), '[]') from (
-      select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto from canone_del_mese k cross join lateral conto_del_mese(k.id) t
-      where k.locazione_id = q.id ${"operatore" in da ? sql`` : sql`and k.aggiunto_il is null`}
+      select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto, k.aggiunto_il as "daPrima" from canone_del_mese k cross join lateral conto_del_mese(k.id) t
+      where k.locazione_id = q.id ${perEE ? sql`` : sql`and k.aggiunto_il is null`}
       union all
-      select mese, scadenza, canone + oneri, 0, false from mesi) m
+      select mese, scadenza, canone + oneri, 0, false, null from mesi) m
       where puo_ricevere_il_canone(c.id, m.mese, case when s.id is null then ${di.aChiId}::uuid end, s.id, ${oggi}::date)) as mesi
   from (select l.id, l.casa_id ${puoDirlo(da, di, oggi)}) q join casa c on c.id = q.casa_id left join societa s on s.id = ${di.aChiId}`;
+};
+// Ciò che la domanda «Sono altri soldi?» guarda, ognuno una volta: la stessa lettura per la pagina di chi lavora e per il server.
+const giaScritte = ({ suoi, diQueiMesi }: Pick<Situazione, "suoi" | "diQueiMesi">, aChiId: string) => [...new Map(aLui([...suoi, ...diQueiMesi], aChiId).map((s) => [s.id, s])).values()];
 
 // «2027-02-01/127500»: un indirizzo o un modulo scritto a mano non deve arrivare al database.
 const MESE_VISTO = /^\d{4}-(0[1-9]|1[0-2])-01\/\d{1,12}$/;
@@ -107,7 +119,13 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
   if (![di.locazioneId, di.aChiId, di.modulo, ...("personaId" in da ? [da.personaId] : [])].every((id) => UUID.test(id))) return { esito: "non-trovata" };
   const oggi = oggiARoma(adesso);
   const giaScritti = async (tx: Esecutore, mesi: string[]): Promise<GiaScritto[]> =>
-    (await chiLiHaPagati(tx, di.locazioneId, mesi)).map(({ mese, il, importo, aChi = null, chi }) => ({ mese, il, importo, aChi, chi: chi && !daEE ? "ƎE" : chi }));
+    (await chiLiHaPagati(tx, di.locazioneId, mesi)).map((g) => {
+      const { mese, il, importo, chi } = g;
+      const comune = { mese, il, importo, aChi: g.aChi ?? null, chi: chi && !daEE ? "ƎE" : chi };
+      if (!daEE) return comune;
+      if (g.aChi !== undefined) return { ...comune, ...(g.base && { base: g.base }) };
+      return { ...comune, ricevuta: { numero: g.numero, anno: g.anno, carta: g.carta ?? null, blocchetto: g.blocchetto ?? null } };
+    });
 
   const registra = () =>
     unaVoltaSola<EsitoArrivo>(db, {
@@ -137,23 +155,29 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
           return pagati.length > 0 ? { esito: "gia-pagato", mesi: pagati } : { esito: "cambiato", mesi: [] };
         }
         if (cambiati.length > 0) return { esito: "cambiato", mesi: await giaScritti(tx, cambiati) };
-        if (ora.dellaSocieta && !ora.rappresentanteId) return { esito: "senza-rappresentante" };
+        // Con l'estratto conto non l'ha detto nessuno: vale anche se oggi nessuno rappresenta la società.
+        const detto = daEE?.verifica.base !== "estratto-conto";
+        if (ora.dellaSocieta && detto && (!daEE || daEE.verifica.base === "detto")) {
+          if (!ora.rappresentante) return { esito: "senza-rappresentante" };
+          if (daEE && campi.rappresentante !== ora.rappresentante.id) return { esito: "rappresentante-cambiato", chi: ora.rappresentante.nome };
+        }
         // Che sia arrivato di meno non lo decide l'incarico: è un fatto, e si scrive. Contanti non ce ne sono.
         const importo = campi.importo === undefined ? mesi.reduce((somma, m) => somma + manca(m), 0) : importoScritto(campi.importo);
-        const impedimento = cosaImpedisce({ mesi, importo, parziali: true, contantiOggi: null });
-        // Prima di «è troppo»: chi trova più di quanto manca spesso sta riscrivendo soldi già scritti (come in bonifico.ts).
-        const giaScritte = [...new Map(aLui([...ora.suoi, ...ora.diQueiMesi], di.aChiId).map((s) => [s.id, s])).values()];
-        const forse = forseGiaConfermati(giaScritte, { locazioneId: di.locazioneId, mesi: mesi.map((m) => m.mese), importo, oggi });
-        if ((!impedimento || impedimento.perche === "troppo") && forse.some((s) => !campi.visti.includes(s.id))) return { esito: "altri-soldi", scritti: forse };
+        // La base della verifica: solo quella scelta, mai una di partenza (sessione 7f).
+        const letta = daEE && leggiLaVerifica(daEE.verifica, oggi);
+        const verifica = letta?.verifica ?? null;
+        const forse = forseGiaConfermati(giaScritte(ora, di.aChiId), { locazioneId: di.locazioneId, mesi: mesi.map((m) => m.mese), importo, accreditato: verifica?.accreditato ?? null, oggi });
+        const impedimento = cosaImpedisceLArrivo({ mesi, importo, verifica: letta, daGuardare: forse.some((s) => !campi.visti.includes(s.id)) });
+        if (impedimento?.perche === "altri-soldi") return { esito: "altri-soldi", scritti: forse };
         if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
         const il = sql`${adesso.toISOString()}::timestamptz`;
-        const fonte = daEE?.fonte ?? "piattaforma";
+        const fonte = verifica?.fonte ?? "piattaforma";
         const daLavoro = daEE?.operatore.accountDiLavoroId ?? null;
         await tx.execute(sql`
-          insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, altri_soldi, registrato_il)
-          values (${di.modulo}, ${di.locazioneId}, ${ora.agenziaId}, ${ora.dellaSocieta ? null : di.aChiId}, ${ora.dellaSocieta ? di.aChiId : null}, ${ora.rappresentanteId},
-            ${importo}, ${fonte}, ${daLavoro}, ${forse.length > 0}, ${il})`);
+          insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, base, accreditato_il, altri_soldi, registrato_il)
+          values (${di.modulo}, ${di.locazioneId}, ${ora.agenziaId}, ${ora.dellaSocieta ? null : di.aChiId}, ${ora.dellaSocieta ? di.aChiId : null}, ${detto ? (ora.rappresentante?.id ?? null) : null},
+            ${importo}, ${fonte}, ${daLavoro}, ${verifica?.base ?? null}, ${verifica?.accreditato ?? null}::date, ${forse.length > 0}, ${il})`);
         await scriviLeParti(tx, { arrivoId: di.modulo }, { casaId: ora.casaId, locazioneId: di.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
         await tx.execute(sql`
           insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, arrivo_id, il)
@@ -165,6 +189,64 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
   const esito = await mentreSiRegistra(di.modulo, () => mentreSiRegistra(di.locazioneId, registra));
   if (registratoAdesso(esito)) await avvisaDellArrivo(db, di.modulo, oggi);
   return esito;
+}
+
+// --- La pagina di chi lavora in agenzia, «Soldi arrivati a Marta Ferri» (sessione 7f). Una richiesta sola: ciò che c'è da scrivere, o ciò
+// che è già scritto con questo modulo, sempre dal database. Null se la casa non è dell'agenzia, o se il suo canone non va a quella persona.
+export type ArrivoScrittoDaEE = Indirizzo & {
+  aChi: string;
+  importo: number;
+  // Per ogni mese quanto è arrivato, e quanto manca ancora adesso.
+  parti: { mese: string; importo: number; manca: number }[];
+  base: Base | null;
+  fonte: FonteDellArrivo;
+  accreditato: string | null;
+  // Chi l'ha detto per la società.
+  rappresentante: string | null;
+  scritto: string;
+  il: string;
+  da: string;
+};
+export type PaginaDellArrivo = Indirizzo & {
+  aChi: string;
+  societa: boolean;
+  rappresentante: { id: string; nome: string } | null;
+  incarico: { versione: string; dove: DovePaga | null; aChi: string | null };
+  dal: string | null;
+  al: string | null;
+  inquilini: string[];
+  mesi: (MeseDaIncassare & { daPrima: string | null })[];
+  scritti: SoldiGiaScritti[];
+};
+const NOME_DI = (persona: string, societa: string) => nomeDi(sql.raw(persona), sql.raw(societa));
+export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: DiArrivo & { casaId: string }, oggi = oggiARoma()): Promise<{ registrato: ArrivoScrittoDaEE } | { registrato: null; daScrivere: PaginaDellArrivo } | null> {
+  if (![di.casaId, di.locazioneId, di.aChiId, di.modulo].every((id) => UUID.test(id))) return null;
+  // Chi guarda la pagina non ha ancora scelto niente.
+  const da: ChiLoDice = { operatore, verifica: { base: "", come: "", accreditato: "" } };
+  const aperti = sql`array(select k.mese::text from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = ${di.locazioneId} and t.pagato < t.dovuto)`;
+  type Letta = Omit<PaginaDellArrivo, "societa" | "scritti"> & Pick<Situazione, "dellaSocieta" | "suoi" | "diQueiMesi">;
+  const [riga] = (
+    await db.execute<{ registrato: ArrivoScrittoDaEE | null; daScrivere: Letta | null }>(sql`
+      select (select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune, 'aChi', ${NOME_DI("a.persona_id", "a.societa_id")}, 'importo', a.importo,
+            'parti', (select json_agg(json_build_object('mese', k.mese, 'importo', p.importo, 'manca', t.dovuto - t.pagato) order by k.mese)
+              from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t where p.arrivo_id = a.id),
+            'base', a.base, 'fonte', a.fonte, 'accreditato', a.accreditato_il, 'scritto', (a.registrato_il at time zone 'Europe/Rome')::date, 'il', a.registrato_il, 'da', d.nome || ' ' || d.cognome,
+            'rappresentante', (select n.nome || ' ' || n.cognome from rappresentante r join persona n on n.id = r.persona_id where r.id = a.rappresentante_id))
+          from arrivo a join locazione l on l.id = a.locazione_id join casa c on c.id = l.casa_id join account_di_lavoro d on d.id = a.da_lavoro_id
+          where a.id = ${di.modulo} and a.locazione_id = ${di.locazioneId} and c.id = ${di.casaId} and c.agenzia_id = ${operatore.agenziaId} and coalesce(a.persona_id, a.societa_id) = ${di.aChiId}) as registrato,
+        (select to_json(x) from (select s.*, c.via, c.civico, c.interno, c.comune, ${NOME_DI("p.id", "z.id")} as "aChi", l.dal, l.al,
+            (select coalesce(json_agg(${NOME_DI("q.persona_id", "q.societa_id")} order by q.dal, q.creato_il, q.id), '[]') from inquilino q where q.locazione_id = l.id and (q.al is null or q.al >= least(${oggi}::date, coalesce(l.al, ${oggi}::date)))) as inquilini
+          from (${situazione(da, di, aperti, oggi)}) s join casa c on c.id = s."casaId" join locazione l on l.id = ${di.locazioneId}
+            left join persona p on p.id = ${di.aChiId} left join societa z on z.id = ${di.aChiId}
+          where c.id = ${di.casaId}) x) as "daScrivere"`)
+  ).rows;
+  if (riga?.registrato) return { registrato: { ...riga.registrato, il: new Date(riga.registrato.il).toISOString() } };
+  if (!riga?.daScrivere) return null;
+  const { via, civico, interno, comune, aChi, dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi, suoi, diQueiMesi } = riga.daScrivere;
+  return {
+    registrato: null,
+    daScrivere: { via, civico, interno, comune, aChi, societa: dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi: mesi.filter((m) => manca(m) > 0), scritti: giaScritte({ suoi, diQueiMesi }, di.aChiId).sort((a, b) => b.giorno.localeCompare(a.giorno)) },
+  };
 }
 
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che

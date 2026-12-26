@@ -1,10 +1,10 @@
 import type { AffittoAperto, ArrivoDelMese, CasaDelCliente, MeseAperto } from "../guardiano/case-del-cliente.server.ts";
 import type { EsitoArrivo } from "../lavoro/arrivo.server.ts";
-import { confermatoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, soldiGiaInParole } from "../lavoro/arrivo.ts";
+import { arrivoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, soldiGiaInParole } from "../lavoro/arrivo.ts";
 import { stessoMese } from "../lavoro/bonifico.ts";
 import { euro } from "../lavoro/importi.ts";
 import { inElenco } from "../lavoro/incarico.ts";
-import { conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno } from "./giorni.ts";
+import { conIlPunto, maiuscola, meseConLAnno } from "./giorni.ts";
 
 // Dove il canone va sul conto di chi possiede (pezzo 7, sessione 7e; DESIGN.md, «Testi e forme dell'agente nella sessione 7e»):
 // «Ricevuto» e «È arrivato di meno» per chi lo riceve, e che cosa ne leggono tutti. Le parole nascono qui, sul server, da ciò che il
@@ -111,16 +111,14 @@ type Mese = Pick<MeseAperto, "confermano">;
 export const chiLoConferma = (m: Mese) => m.confermano.map((c) => c.nome).join(" o ") || null;
 export const confermaLui = (m: Mese) => m.confermano.some((c) => c.lui);
 
-// Di un mese, chi ha confermato, quando e quanto: per tutti quelli che lo leggono. Per una società si dice la società.
-export const arriviInParole = (arrivi: readonly ArrivoDelMese[]) =>
-  arrivi.map((a) => {
-    const quando = ilGiornoDelMese(a.giorno);
-    const testo = a.daEE ? `${euro(a.importo)} arrivati a ${a.aChi}, l'ha scritto ƎE ${quando}.` : `${a.tu ? "Hai" : `${a.aChi} ha`} confermato ${euro(a.importo)} ${quando}.`;
-    return { id: a.id, testo };
-  });
+// Di un mese, chi ha confermato, quando e quanto, e se l'ha scritto ƎE come l'ha verificato: per tutti quelli che lo leggono. Per una
+// società si dice la società.
+export const arriviInParole = (arrivi: readonly ArrivoDelMese[], oggi: string) =>
+  arrivi.map((a) => ({ id: a.id, testo: arrivoInParole({ ...a, scritto: a.giorno, mesi: [] }, { tu: a.tu, suoi: a.suoi, oggi }) }));
 
-// I mesi già finiti che un altro ha confermato da poco, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e).
-export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) => casa.confermatiDiPrima.map((s) => ({ id: s.id, testo: confermatoInParole(s, oggi) }));
+// I mesi già finiti confermati da poco da un altro, o da ƎE, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e).
+export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) =>
+  casa.confermatiDiPrima.map((s) => ({ id: s.id, testo: arrivoInParole(s, { tu: s.aLui && casa.perLa === null, suoi: s.aLui, oggi }) }));
 
 // I mesi di prima ancora aperti, dal più vecchio, tranne quello che chi guarda può confermare adesso e quelli che confermerà dopo: ha
 // già il suo posto. Nessun ritardo e nessun rimprovero: per chi paga, quanto manca e chi lo conferma.
@@ -174,7 +172,9 @@ export function percheNo(esito: Exclude<EsitoArrivo, { esito: "registrato" | "no
       return "Non si è ancora registrato niente: guarda se sono gli stessi soldi.";
     case "impedito":
       return esito.impedimento.perche === "troppo" ? troppo(nome, esito.impedimento.totale) : QUANTO;
+    // Il secondo è solo di chi lavora in agenzia.
     case "senza-rappresentante":
+    case "rappresentante-cambiato":
       return "Non si è registrato niente: oggi la società non ha chi la rappresenta. Chiama ƎE.";
   }
 }

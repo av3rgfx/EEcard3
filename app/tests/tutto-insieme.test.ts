@@ -74,7 +74,7 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     await cambiaDovePaga(prova.pool, 6, "agenzia", "2027-03-20");
     await notte(MARZO)();
     const daMarta: ChiLoDice = { personaId: MARTA };
-    const daSara: ChiLoDice = { operatore: sara, fonte: "telefono" };
+    const daSara: ChiLoDice = { operatore: sara, verifica: { base: "detto", come: "telefono", accreditato: "" } };
     const doppio = randomUUID();
     const tutte = [
       ...CASE.flatMap((n) => [arrivo(n, daMarta), arrivo(n, daMarta), arrivo(n, daSara)]),
