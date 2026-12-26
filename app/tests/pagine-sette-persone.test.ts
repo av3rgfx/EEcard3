@@ -56,6 +56,14 @@ const RICEVUTA_DELLA_CONSEGNA = "00000000-0000-4000-8000-00000000ec02";
 const ID_BONIFICO = "00000000-0000-4000-8000-00000000ec03";
 const RICEVUTA_DEL_BONIFICO = "00000000-0000-4000-8000-00000000ec04";
 const ID_CONTABILE = "00000000-0000-4000-8000-00000000ec05";
+// Le contabili di chi abita (sessione 7h): di Luca a Marta per dicembre 2026, e quella che ha sostituito; di Marco, che ci abitava, per dicembre
+// 2023, già pagato; di Davide alla Glicini; di Studio Verdi alla Glicini per dicembre 2025, già pagato.
+const CONTABILE_DI_LUCA = "00000000-0000-4000-8000-00000000cb01";
+const CONTABILE_DI_PRIMA = "00000000-0000-4000-8000-00000000cb02";
+const CONTABILE_DI_MARCO = "00000000-0000-4000-8000-00000000cb03";
+const CONTABILE_DI_DAVIDE = "00000000-0000-4000-8000-00000000cb04";
+const CONTABILE_DI_STUDIO_VERDI = "00000000-0000-4000-8000-00000000cb05";
+const SEGNO_DELLA_CONTABILE = "SEGNODENTROLACONTABILE";
 // Una persona creata in ufficio, senza account (sessione 2b): la sua pagina si apre per l'operatore.
 const ID_SENZA_ACCOUNT = "00000000-0000-4000-8000-0000000003a1";
 // Una casa non ancora attiva (PRODUCT.md §10.7, 19/12/2026), con rapporti già in corso: Marta e Giorgio proprietari,
@@ -167,6 +175,22 @@ const CONTABILI_DEI_CLIENTI = [
   ]),
 ].map(([id, esiti]): [string, Esito[]] => [`/ricevute/${id}/contabile.pdf`, esiti]);
 
+// Il file di una contabile di chi abita (sessione 7h; decisione dell'utente del 26/12/2026): chi l'ha caricata, chi riceveva quei soldi e ƎE.
+// Paolo, che possiede la casa con Marta, e Anna, che la abita con Luca, no; e nemmeno chi non rappresenta più la società.
+const NESSUN_CLIENTE: Esito[] = [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT];
+const DI_CHI_ABITA: [string, Esito[]][] = [
+  [CONTABILE_DI_LUCA, [E, P, NT, P, NT, NT, NT, E, E, NT, NT, NT, NT]],
+  // Quella di prima resta solo a chi l'ha caricata.
+  [CONTABILE_DI_PRIMA, [E, NT, NT, P, NT, NT, NT, E, E, NT, NT, NT, NT]],
+  // Chi abitava lì ritrova la sua; a Marta, con il mese pagato e Marco uscito, non serve più.
+  [CONTABILE_DI_MARCO, [E, NT, NT, NT, NT, P, NT, E, E, NT, NT, NT, NT]],
+  [CONTABILE_DI_DAVIDE, [E, NT, NT, NT, NT, NT, NT, E, E, P, NT, NT, NT]],
+  [CONTABILE_DI_STUDIO_VERDI, [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, P, NT]],
+  // Un altro codice non apre niente: nemmeno quello della contabile di ƎE.
+  ...[ID_CONTABILE, RICEVUTA_DI_LUCA, ID_TIGLI, ID_CHE_NON_ESISTE, "1%20or%201=1", "%00"].map((id): [string, Esito[]] => [id, NESSUN_CLIENTE]),
+];
+const PER_CHI_ABITA: Esito[] = [E, NT, NT, P, P, NT, NT, E, E, NT, NT, NT, NT];
+
 // Pagina dell'elenco → indirizzi da aprire → esiti per nessuno, Marta, Paolo, Luca, Anna, Marco, Giorgio, Sara, Paola,
 // Andrea (rappresentante di oggi della Glicini), Giulia (che la rappresentava fino al 10/12/2026), Elena (rappresentante
 // di Studio Verdi, ex inquilina di Via dei Glicini 8) e Teresa (dell'agenzia, senza rapporti).
@@ -215,6 +239,22 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     // «Ricevuto» e «È arrivato di meno» sul suo conto, senza JavaScript (sessione 7e): la stessa pagina, con la stessa risposta.
     ...IL_RICEVUTO_A_MANO.map((q): [string, Esito[]] => [`/casa/${ID_TIGLI}${q}`, [E, P, P, P, P, NT, NT, E, E, NT, NT, NT, NT]]),
   ],
+  // Mandare la contabile (sessione 7h): solo chi abita la casa oggi, e il file si manda con un invio, che è più sotto. Chi la possiede, chi ci
+  // abitava prima e chi lavora in agenzia trovano la risposta di una casa che non c'è.
+  "/casa/:casa/contabile": [
+    [`/casa/${ID_TIGLI}/contabile?modulo=${ID_MODULO}`, PER_CHI_ABITA],
+    [`/casa/${ID_TIGLI}/contabile`, PER_CHI_ABITA.map((esito) => (esito === P ? A : esito))],
+    [`/casa/${ID_TIGLI}/contabile?modulo=${ID_MODULO}&sostituisce=${CONTABILE_DI_LUCA}`, PER_CHI_ABITA],
+    [`/casa/${ID_TIGLI}/contabile?modulo=${CONTABILE_DI_LUCA}`, PER_CHI_ABITA],
+    [`/casa/${ID_TIGLI}/contabile?modulo=1%20or%201=1&sostituisce=%00`, PER_CHI_ABITA],
+    ...[ID_SAN_VITALE, ID_GLICINI_8, ID_DA_ATTIVARE, ID_LOCAZIONE_IN_CORSO, ID_CHE_NON_ESISTE, "1%20or%201=1"].map((casa): [string, Esito[]] => [`/casa/${casa}/contabile?modulo=${ID_MODULO}`, NESSUN_CLIENTE]),
+  ],
+  "/casa/:casa/contabile/file": [[`/casa/${ID_TIGLI}/contabile/file?modulo=${ID_MODULO}&a=${MARTA}&mesi=2026-12-01`, NESSUN_CLIENTE]],
+  "/contabili/:contabile/contabile.pdf": DI_CHI_ABITA.map(([id, esiti]) => [`/contabili/${id}/contabile.pdf`, esiti]),
+  "/lavoro/contabili/:contabile/contabile.pdf": DI_CHI_ABITA.map(([id, esiti]) => [
+    `/lavoro/contabili/${id}/contabile.pdf`,
+    [EL, EL, EL, EL, EL, EL, EL, esiti.includes(P) ? P : NT, NT, EL, EL, EL, EL],
+  ]),
   // «Cosa vedi» dei clienti non c'è più (sessione 4c, scelta F): porta alla casa, che decide che cosa mostrare.
   "/cosa-vedi/:casa?": [
     ["/cosa-vedi", [E, A, A, A, A, A, A, E, E, A, A, A, A]],
@@ -613,6 +653,19 @@ beforeAll(async () => {
     insert into ricevuta (id, consegna_id, agenzia_id, anno, numero, dati) values ('${RICEVUTA_DEL_BONIFICO}', '${ID_BONIFICO}', '${ID_AGENZIA}', 2020, 2, '{}');
     insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
       select '${RICEVUTA_DEL_BONIFICO}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo); commit`);
+  const laContabile = (id: string, locazione: string, mese: string, di: string, a: string, sostituisce = "null") =>
+    `insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, sostituisce_id, contenuto, inviata_il)
+       values ('${id}', '${locazione}', '${ID_AGENZIA}', ${di}, ${a}, ${sostituisce}, convert_to('%PDF-1.4 ${SEGNO_DELLA_CONTABILE}', 'UTF8'), '${mese}'::date + interval '9 hours');
+     insert into mese_della_contabile (contabile_id, mese) values ('${id}', '${mese}');`;
+  const diUno = (id: string) => `'${id}', null, '${id}', null`;
+  const perStudioVerdi = (campo: string) => `(select ${campo} from rappresentante where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${PERSONE_DELLE_SOCIETA.find((p) => p.tipo === "rappresentante della società ex inquilina")?.id ?? ""}' limit 1)`;
+  await prova.pool.query(`begin; set local session_replication_role = replica;
+    ${laContabile(CONTABILE_DI_PRIMA, ID_LOCAZIONE_IN_CORSO, "2026-12-01", diUno(LUCA), `'${MARTA}', null`)}
+    ${laContabile(CONTABILE_DI_LUCA, ID_LOCAZIONE_IN_CORSO, "2026-12-01", diUno(LUCA), `'${MARTA}', null`, `'${CONTABILE_DI_PRIMA}'`)}
+    ${laContabile(CONTABILE_DI_MARCO, ID_LOCAZIONE_FINITA, "2023-12-01", diUno(persona("ex inquilino").id), `'${MARTA}', null`)}
+    ${laContabile(CONTABILE_DI_DAVIDE, ID_LOCAZIONE_GLICINI, "2026-12-01", diUno(DAVIDE), `null, '${ID_GLICINI}'`)}
+    ${laContabile(CONTABILE_DI_STUDIO_VERDI, ID_LOCAZIONE_GLICINI_FINITA, "2025-12-01", `null, '${ID_STUDIO_VERDI}', ${perStudioVerdi("persona_id")}, ${perStudioVerdi("id")}`, `null, '${ID_GLICINI}'`)}
+    commit`);
   process.env.DATABASE_URL = prova.url;
   process.env.CONNETTO_PROVA = "1";
   accesso = creaAccesso(prova.db);
@@ -738,7 +791,7 @@ describe("ogni pagina aperta come ognuna delle 7 persone", () => {
   // Revisione di sicurezza della 2-bis d (bassa): la casa mostra al rappresentante partita IVA, sede e
   // chi ha rappresentato la società prima; su un telefono condiviso, dopo «Esci», «Indietro» non deve ridarle dalla cache.
   test("le pagine dei clienti con le case e i dati della società non restano nella cache del browser", () => {
-    for (const percorso of ["/casa", "/casa/:casa", "/benvenuto", "/tessera", "/ricevute", "/ricevute/:ricevuta", "/documenti", "/profilo", "/entra"]) {
+    for (const percorso of ["/casa", "/casa/:casa", "/casa/:casa/contabile", "/benvenuto", "/tessera", "/ricevute", "/ricevute/:ricevuta", "/documenti", "/profilo", "/entra"]) {
       const { headers } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
       const date = typeof headers === "function" ? new Headers((headers as () => HeadersInit)()) : new Headers();
       expect(date.get("cache-control"), percorso).toBe("no-store");
@@ -1646,7 +1699,7 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
     for (const iban of [...Object.values(TUTTI), NUOVO_DI_MARTA]) expect(senzaSpazi(titolo), `il titolo di ${indirizzo}`).not.toContain(iban);
     return JSON.stringify(dati ?? null);
   }
-  async function ciSiLegge() {
+  async function ciSiLegge(quali: Record<string, string> = TUTTI) {
     const visti: Record<string, string[]> = {};
     for (const [percorso, indirizzi] of Object.entries(ATTESI)) {
       const modulo = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "");
@@ -1654,7 +1707,7 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
       for (const [indirizzo] of indirizzi)
         for (const chi of CHI) {
           const tutto = senzaSpazi(await mandato(modulo, percorso, indirizzo, chi));
-          for (const [di, iban] of Object.entries(TUTTI)) if (tutto.includes(iban)) (visti[`${di}: ${chi}`] ??= []).push(indirizzo);
+          for (const [di, iban] of Object.entries(quali)) if (tutto.includes(iban)) (visti[`${di}: ${chi}`] ??= []).push(indirizzo);
         }
     }
     return visti;
@@ -1724,6 +1777,58 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
     },
     60_000,
   );
+
+  // La contabile dice i conti di chi paga e di chi riceve (sessione 7h): il file esce solo dalla sua strada, e il suo numero lo legge solo chi la
+  // può aprire. Né Anna, né Paolo, né un'altra pagina di ƎE.
+  test("la contabile di Luca: il file solo dalla sua strada, il numero solo a chi la può aprire", async () => {
+    await doveSiPaga(ID_TIGLI, "bonifico-proprietario");
+    const letti = await ciSiLegge({ file: SEGNO_DELLA_CONTABILE, nuova: CONTABILE_DI_LUCA.toUpperCase(), prima: CONTABILE_DI_PRIMA.toUpperCase() });
+    // Chi scrive un numero nell'indirizzo lo ritrova dove la pagina lo rimanda: conta solo dove Connetto lo dice da sé.
+    for (const [chi, dove] of Object.entries(letti)) if (!chi.startsWith("file")) letti[chi] = dove.filter((x) => !x.includes(CONTABILE_DI_LUCA) && !x.includes(CONTABILE_DI_PRIMA));
+    const chiLegge = (quale: string) => Object.entries(letti).flatMap(([chi, dove]) => (chi.startsWith(quale) && dove.length > 0 ? [chi.slice(quale.length + 2)] : [])).sort();
+    const file = (...quali: string[]) => quali.map((id) => `/contabili/${id}/contabile.pdf`);
+    expect(letti["file: proprietario"]).toEqual(file(CONTABILE_DI_LUCA));
+    expect(letti["file: inquilino"]).toEqual(file(CONTABILE_DI_LUCA, CONTABILE_DI_PRIMA));
+    expect(letti["file: operatore"]).toEqual(file(CONTABILE_DI_LUCA, CONTABILE_DI_PRIMA, CONTABILE_DI_MARCO, CONTABILE_DI_DAVIDE, CONTABILE_DI_STUDIO_VERDI).map((x) => `/lavoro${x}`));
+    expect(chiLegge("file")).toEqual(["ex inquilino", "inquilino", "operatore", "proprietario", "rappresentante della società ex inquilina", "rappresentante di oggi"]);
+    expect(chiLegge("nuova")).toEqual(["inquilino", "operatore", "proprietario"]);
+    expect(chiLegge("prima")).toEqual(["inquilino", "operatore"]);
+    // A Sara i collegamenti li dà la scheda della casa, e basta: non la coda, non «Oggi», non «Soldi arrivati a…».
+    expect(new Set(letti["nuova: operatore"]?.map((x) => x.split("?")[0]))).toEqual(new Set([`/lavoro/case/${ID_TIGLI}`]));
+  }, 60_000);
+
+  test("chi manda la contabile: solo chi abita la casa oggi, e solo dal suo sito; il file di un altro non si legge nemmeno", async () => {
+    await doveSiPaga(ID_TIGLI, "bonifico-proprietario");
+    const { action } = moduli.get(pagine.find((p) => p.percorso === "/casa/:casa/contabile/file")?.file ?? "") ?? {};
+    if (!action) throw new Error("manca l'invio della contabile");
+    const quante = async () => (await prova.pool.query<{ n: number }>("select count(*)::int as n from contabile_di_chi_abita")).rows[0]?.n;
+    const prima = (await quante()) ?? 0;
+    // Il mese più vecchio ancora aperto, come lo propone la pagina.
+    const dentro = moduli.get(pagine.find((p) => p.percorso === "/casa/:casa/contabile")?.file ?? "")?.loader;
+    const { dati } = await esitoDi(() => dentro?.({ request: richiesta(`/casa/${ID_TIGLI}/contabile?modulo=${ID_MODULO}`, "coinquilino"), params: { casa: ID_TIGLI }, context: {} }));
+    const mesi = (dati as { data: { scelte: { aId: string; mesi: string[] }[] } }).data.scelte.find((x) => x.aId === MARTA)?.mesi[0] ?? "";
+    expect(mesi).toMatch(/^\d{4}-\d\d-01$/);
+    const manda = (chi: Chi, modulo: string, { origine = ORIGINE, casa = ID_TIGLI, sostituisce = "" } = {}) =>
+      esitoDi(() =>
+        action({
+          request: new Request(`${ORIGINE}/casa/${casa}/contabile/file?modulo=${modulo}&a=${MARTA}&mesi=${mesi}${sostituisce && `&sostituisce=${sostituisce}`}`, { method: "POST", headers: { cookie: cookie.get(chi) ?? "", origin: origine }, body: new Uint8Array(PDF_PICCOLO) }),
+          params: { casa },
+          context: {},
+        }),
+      );
+    const visti: Record<string, Esito> = {};
+    for (const chi of CHI.filter((c) => c !== "inquilino" && c !== "coinquilino")) visti[chi] = (await manda(chi, ID_MODULO)).esito;
+    expect(visti).toEqual(Object.fromEntries(CHI.flatMap((chi) => (chi === "inquilino" || chi === "coinquilino" ? [] : [[chi, chi === "nessuno" || DI_LAVORO.includes(chi) ? E : NT]]))));
+    await expect(manda("inquilino", ID_MODULO, { origine: "https://altrove.esempio" })).rejects.toThrow("risposta 403");
+    for (const casa of [ID_GLICINI_8, ID_DA_ATTIVARE, ID_CHE_NON_ESISTE]) expect((await manda("inquilino", ID_MODULO, { casa })).esito).toBe(NT);
+    // Anna non cambia quella di Luca, e non sa se c'è.
+    expect((await manda("coinquilino", ID_MODULO, { sostituisce: CONTABILE_DI_LUCA })).esito).toBe(NT);
+    expect((await manda("coinquilino", ID_MODULO, { sostituisce: ID_CHE_NON_ESISTE })).esito).toBe(NT);
+    expect(await quante()).toBe(prima);
+    const si = (await manda("coinquilino", ID_MODULO)).dati as Response;
+    expect([si.status, si.headers.get("cache-control"), await si.json()]).toEqual([200, "no-store", { esito: "registrato" }]);
+    expect(await quante()).toBe(prima + 1);
+  });
 
   test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, scrive o cambia un conto; Sara sì, e l'IBAN resta solo dove si legge", async () => {
     const conti = async () => (await prova.pool.query<{ n: string }>("select count(*) as n from conto_bancario")).rows[0]?.n;

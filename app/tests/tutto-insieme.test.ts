@@ -1,20 +1,27 @@
 import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { unPdf } from "../prova/pdf-finti";
 import { caricaViaDeiTigli, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
+import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
 import { registraLArrivo, type ChiLoDice } from "../src/lavoro/arrivo.server";
 import { registraIlBonifico } from "../src/lavoro/bonifico.server";
+import { riceviLaContabileDiChiAbita } from "../src/lavoro/contabile-di-chi-abita.server";
 import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { cambiaRappresentante } from "../src/lavoro/rappresentante.server";
+import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
 import { cambiaDovePaga, casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
 
 // Tutto insieme sulle stesse case (pezzo 7, sessione 7e; ARCHITECTURE.md, «Lo stesso denaro una volta sola»): «Ricevuto» di Marta da due
-// telefoni, di Sara e di Elena con le due basi (sessione 7f), il bonifico a ƎE, i contanti, la correzione del canone, il cambio di chi rappresenta la società e il lavoro
-// notturno. L'ordine dei blocchi è casa, società, persone, mesi, serie: nessuno aspetta chi lo aspetta (errore 40P01), e ogni mese è
+// telefoni, di Sara e di Elena con le due basi (sessione 7f), il bonifico a ƎE, i contanti, la correzione del canone, il cambio di chi rappresenta la società, il lavoro
+// notturno e, dalla sessione 7h, le contabili di chi abita: mandate, cambiate e chiuse mentre tutti gli altri scrivono. L'ordine dei blocchi è casa, società, persone, mesi, serie: nessuno aspetta chi lo aspetta (errore 40P01), e ogni mese è
 // pagato al massimo una volta. CONNETTO_GIRI per cercare più a lungo. Solo dati inventati.
 const GIRI = Number(process.env.CONNETTO_GIRI ?? 6);
 const [MARZO, APRILE] = ["2027-03-01", "2027-04-01"] as const;
@@ -55,6 +62,14 @@ const bonifico = (casa: number, modulo = randomUUID()) => () =>
   registraIlBonifico(prova.db, sara, { personaId: personaN(1), casaId: casaN(casa), locazioneId: null, societaId: null, modulo }, { mesi: [`${MARZO}/${String(DOVUTO)}`], importo: "910,00", arrivato: "2027-03-29", visti: [] }, ADESSO);
 const contanti = (casa: number, modulo = randomUUID()) => () =>
   registraLIncasso(prova.db, sara, { personaId: personaN(1), casaId: casaN(casa), modulo }, { mesi: [`${MARZO}/${String(DOVUTO)}`], importo: "910,00" }, ADESSO);
+// La contabile di chi abita, dalle case che ha letto un momento prima: da qui al salvataggio tutto può essere cambiato.
+const contabile = (casa: number, { modulo = randomUUID(), sostituisce = null, file = unPdf({ testo: `Bonifico ${modulo}` }) }: { modulo?: string; sostituisce?: string | null; file?: Buffer } = {}) => async () => {
+  const [letta] = (await prova.db.execute<{ lette: Parameters<typeof leCaseDelCliente>[0] }>(sql`select ${leCaseInSql(OGGI)} as lette from persona where id = ${personaN(1)}`)).rows;
+  if (!letta) throw new Error("manca chi abita");
+  const mandata = { casaId: casaN(casa), per: "", modulo, aId: casa === 3 ? GLICINI : MARTA, mesi: [MARZO], sostituisce };
+  const { esito } = await riceviLaContabileDiChiAbita(prova.db, personaN(1), leCaseDelCliente(letta.lette, personaN(1), OGGI), mandata, new Blob([new Uint8Array(file)]).stream(), file.length, ADESSO);
+  return { esito: `contabile: ${esito}` };
+};
 const correzione = (casa: number, canone: string) => () =>
   correggiIlCanone(prova.db, sara, casaN(casa), { canone, oneri: "60,00", giornoDiScadenza: "5", motivo: "copiato male dal contratto", versione: "1" }, OGGI);
 const notte = (oggi: string) => async () => ({ esito: "notte", ...(await prova.db.transaction((tx) => canoniDelMese.fai(tx, oggi))) });
@@ -79,6 +94,11 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     const daMarta: ChiLoDice = { personaId: MARTA };
     const daSara: ChiLoDice = { operatore: sara, verifica: { base: "detto", come: "telefono", accreditato: "" } };
     const daElena: ChiLoDice = { operatore: elena, verifica: { base: "estratto-conto", come: "", accreditato: "2027-03-29" } };
+    // Nella 1, nella 2 e nella 3 ce n'è già una che aspetta; nella 5 e nella 6 arrivano adesso.
+    svuotaMessaggiFinti();
+    const gia = new Map([1, 2, 3].map((n) => [n, randomUUID()]));
+    for (const [n, modulo] of gia) expect(await contabile(n, { modulo })()).toEqual({ esito: "contabile: registrato" });
+    const dueVolte = { modulo: randomUUID(), file: unPdf({ testo: "Lo stesso file" }) };
     // Lo stesso modulo di Marta e, a parte, uno di Elena, tutti e due inviati due volte insieme.
     const [doppio, doppioDiElena] = [randomUUID(), randomUUID()];
     const tutte = [
@@ -87,6 +107,8 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
       ...[arrivo(2, daElena, doppioDiElena), arrivo(2, daElena, doppioDiElena)],
       ...[5, 6].flatMap((n) => [bonifico(n), contanti(n)]),
       ...[1, 2, 5].map((n) => dopo((giro % 3) * n * 10, correzione(n, giro % 2 ? "800,00" : "900,00"))),
+      ...[...gia].flatMap(([n, sostituisce]) => [contabile(n), dopo((giro % 3) * 15, contabile(n, { sostituisce })), contabile(n, { sostituisce })]),
+      ...[contabile(5, dueVolte), contabile(5, dueVolte), contabile(6), contabile(6)],
       ...[notte(APRILE), dopo((giro % 8) * 5, notte(APRILE)), dopo((giro % 4) * 25, rappresentante)],
     ];
     const esiti = await Promise.allSettled(mescola(tutte, giro).map((fai) => fai()));
@@ -105,8 +127,27 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     const registrati = esiti.filter((e) => e.status === "fulfilled" && e.value.esito === "registrato").length;
     const doppi = (await righe("select 1 from arrivo where id = any($1)", [[doppio, doppioDiElena]])).length;
     expect(conto?.scritti, `giro ${String(giro)}`).toBe(registrati - doppi);
+
+    // Le contabili: nessuna senza mesi, mai due in attesa della stessa persona per lo stesso mese, nessun file lasciato a metà.
+    const contabili = await righe<{ id: string; casa: string; sostituita: boolean; risposta: string | null; mesi: number; pagato: boolean; da_arrivi: boolean }>(`
+      select b.id, l.casa_id as casa, exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id) as sostituita, r.risposta,
+        (select count(*)::int from mese_della_contabile m where m.contabile_id = b.id) as mesi, t.pagato >= t.dovuto as pagato, exists (select from arrivo a where a.locazione_id = l.id) as da_arrivi
+      from contabile_di_chi_abita b join locazione l on l.id = b.locazione_id left join risposta_alla_contabile r on r.contabile_id = b.id
+        join canone_del_mese k on k.locazione_id = l.id and k.mese = '${MARZO}' cross join lateral conto_del_mese(k.id) t`);
+    expect(contabili.filter((c) => c.mesi !== 1), `giro ${String(giro)}`).toEqual([]);
+    const aperte = contabili.filter((c) => !c.sostituita && c.risposta === null);
+    expect(new Set(aperte.map((c) => c.casa)).size, `giro ${String(giro)}`).toBe(aperte.length);
+    // Chi ha confermato tutto marzo ha chiuso la sua contabile, anche se è arrivata, o cambiata, nello stesso istante.
+    expect(aperte.filter((c) => c.pagato && c.da_arrivi), `giro ${String(giro)}`).toEqual([]);
+    expect(contabili.filter((c) => c.sostituita && c.risposta !== null), `giro ${String(giro)}`).toEqual([]);
+    const mandate = esiti.filter((e) => e.status === "fulfilled" && e.value.esito === "contabile: registrato").length;
+    expect(contabili.length - gia.size, `giro ${String(giro)}`).toBe(mandate - (contabili.some((c) => c.id === dueVolte.modulo) ? 1 : 0));
+    // Un messaggio per ogni prima contabile, mai per una cambiata o mandata due volte. Per la società, a chi la rappresenta.
+    const prime = await righe<{ n: number }>("select count(*)::int as n from contabile_di_chi_abita where sostituisce_id is null");
+    expect(messaggiFinti().filter((m) => m.tipo === "contabile-da-confermare").length, `giro ${String(giro)}`).toBe(prime[0]?.n);
+    expect(readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"))).toEqual([]);
   }
   // Se un giorno tutto fosse rifiutato, la prova sarebbe verde senza provare niente.
-  for (const esito of ["registrato", "gia-pagato", "corretta", "notte", "salvato"]) expect(visti.get(esito) ?? 0, esito).toBeGreaterThanOrEqual(GIRI / 2);
+  for (const esito of ["registrato", "gia-pagato", "corretta", "notte", "salvato", "contabile: registrato", "contabile: gia-mandata"]) expect(visti.get(esito) ?? 0, esito).toBeGreaterThanOrEqual(GIRI / 2);
   if (process.env.CONNETTO_GIRI) console.info(Object.fromEntries(visti));
 });

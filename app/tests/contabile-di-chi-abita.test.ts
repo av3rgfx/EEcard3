@@ -270,6 +270,28 @@ describe("chi può mandarla", () => {
     expect((await risposte()).map((x) => x.risposta)).toEqual(["di-meno", "arrivato"]);
   });
 
+  test("ogni casa ha solo le sue: chi abita un'altra casa, o la possiede, non sa niente di quella di Luca, e Marta non le confonde", async () => {
+    // La 41 è di Marta come Via dei Tigli, e la abita Chiara; nella 42 abita Luca, che paga anche lì a Marta.
+    await creaCasa(prova.pool, 41, { inquilino: 41, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario" });
+    await creaCasa(prova.pool, 42, { inquilino: 42, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario" });
+    await aMano(`insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(42)}', '${ID_LUCA}', '${ID_AGENZIA}', '${MARZO}')`);
+    await conAccount(personaN(41), "chiara.monti@esempio.it");
+    await notte(MARZO);
+    il("2027-03-03");
+    const c = await manda(LUCA);
+    expect(c).toMatchObject(MANDATA);
+    const VUOTE = { daConfermare: [], risposte: [], degliAltri: [] };
+    const chiara = await apre("chiara.monti@esempio.it", `/casa/${casaN(41)}`);
+    expect(chiara.dati.casa?.contabili).toMatchObject({ ...VUOTE, carica: { testo: "Carica la contabile" } });
+    expect(chiara.testo).not.toMatch(/Luca|Benassi/);
+    expect(chiara.testo).not.toContain(c.id);
+    expect((await laCasa(LUCA, casaN(42))).contabili).toMatchObject({ ...VUOTE, carica: { testo: "Carica la contabile" } });
+    for (const n of [41, 42]) expect(await laCasa(MARTA, casaN(n))).toMatchObject({ contabili: VUOTE, ricevuti: [{ contabili: [], dopo: [] }] });
+    expect((await laCasa(MARTA)).ricevuti).toMatchObject([{ contabili: [{ id: c.id }] }]);
+    // Per l'altra casa Luca ne manda una sua: sono due bonifici.
+    expect(await manda(LUCA, { casaId: casaN(42) })).toMatchObject(MANDATA);
+  });
+
   test("chi esce non ne manda più, ma ritrova le sue; chi riceve legge ancora quella che aspetta", async () => {
     il("2027-03-03");
     const c = await manda(LUCA);
@@ -452,6 +474,21 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
     expect(await eGiaConfermato(MARTA, anna.id, r.scritti.map((s) => s.id))).toMatchObject({ stato: 200 });
     const dopo = await daPremere(MARTA);
     expect(dopo).toMatchObject({ primaChiede: false, contabili: [{ id: luca.id }], scritti: [{ giaDi: "Anna Galli" }] });
+  });
+});
+
+describe("con un mese più vecchio ancora aperto", () => {
+  test("la contabile di aprile Marta la legge e la apre già, ma la conferma dopo marzo", async () => {
+    il("2027-03-03");
+    const marzo = await manda(LUCA);
+    il("2027-04-01");
+    await notte(APRILE);
+    il("2027-04-02");
+    const aprile = await manda(LUCA, { mesi: [APRILE] });
+    expect(aprile).toMatchObject(MANDATA);
+    expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: marzo.id }], altri: null, dopo: [{ testo: "La contabile di Luca Benassi per aprile la confermi dopo.", vedi: `/contabili/${aprile.id}/contabile.pdf` }] });
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ stato: 200 });
+    expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: aprile.id }], altri: null, dopo: [] });
   });
 });
 

@@ -36,19 +36,20 @@ export type ContabileLetta = {
 const A_ROMA = (quando: SQL) => sql`(${quando} at time zone 'Europe/Rome')::date`;
 // Entra in Connetto da solo, con un recapito controllato: la persona, o chi rappresenta oggi la società.
 export const ENTRA_DA_SOLO = (persona: SQL, societa: SQL, oggi: string) => sql`exists (select from account t where t.persona_id = coalesce(${persona}, ${chiRappresenta(societa, oggi)}) and t.tipo = 'cliente' and t.fermato_il is null and (t.email_verificata or t.cellulare_verificato))`;
-// «quali»: la condizione su «b», la contabile, e su «r», la sua risposta.
-export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(json_agg(json_build_object('id', b.id, 'agenziaId', b.agenzia_id, 'casaId', l.casa_id, 'locazioneId', b.locazione_id,
+// «quali»: la condizione su «b», la contabile, su «r», la sua risposta, e su «affitto». Chi la usa dentro un'altra richiesta ha già un «l»: con lo
+// stesso nome qui dentro, «b.locazione_id = l.id» sarebbe vero sempre, e ogni casa leggerebbe le contabili di tutte.
+export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(json_agg(json_build_object('id', b.id, 'agenziaId', b.agenzia_id, 'casaId', affitto.casa_id, 'locazioneId', b.locazione_id,
     'diId', coalesce(b.persona_id, b.societa_id), 'di', ${nomeDi(sql`b.persona_id`, sql`b.societa_id`)}, 'aId', coalesce(b.a_persona_id, b.a_societa_id), 'a', ${nomeDi(sql`b.a_persona_id`, sql`b.a_societa_id`)},
     'inviata', ${A_ROMA(sql`b.inviata_il`)}, 'sostituisce', b.sostituisce_id, 'sostituita', exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id),
     'abitaAncora', exists (select from inquilino q where q.locazione_id = b.locazione_id and (q.persona_id = b.persona_id or q.societa_id = b.societa_id) and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)),
     'risposta', r.risposta, 'risposto', ${A_ROMA(sql`r.il`)}, 'arrivoId', r.arrivo_id,
     'mesi', (select json_agg(m.mese order by m.mese) from mese_della_contabile m where m.contabile_id = b.id),
-    'aperti', (select coalesce(json_agg(json_build_object('mese', m.mese, 'puo', puo_ricevere_il_canone(l.casa_id, m.mese, b.a_persona_id, b.a_societa_id, ${oggi}::date)) order by m.mese), '[]')
+    'aperti', (select coalesce(json_agg(json_build_object('mese', m.mese, 'puo', puo_ricevere_il_canone(affitto.casa_id, m.mese, b.a_persona_id, b.a_societa_id, ${oggi}::date)) order by m.mese), '[]')
       from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese
       where m.contabile_id = b.id and (k.id is null or exists (select from conto_del_mese(k.id) t where t.pagato < t.dovuto))),
     'daSolo', ${ENTRA_DA_SOLO(sql`b.a_persona_id`, sql`b.a_societa_id`, oggi)}
   ) order by b.inviata_il, b.id), '[]')
-  from contabile_di_chi_abita b join locazione l on l.id = b.locazione_id left join risposta_alla_contabile r on r.contabile_id = b.id where ${quali})`;
+  from contabile_di_chi_abita b join locazione affitto on affitto.id = b.locazione_id left join risposta_alla_contabile r on r.contabile_id = b.id where ${quali})`;
 // Quelle che la casa può dover dire: del mese in corso o di quello che viene, di un mese di prima ancora aperto, e quelle mandate o confermate
 // da poco, che la domanda «sono gli stessi soldi?» guarda. Le altre stanno in «Ricevute». «v.mesi»: i mesi di prima ancora aperti, già letti.
 export const CONTABILI_DELLA_CASA = (oggi: string) =>
@@ -111,7 +112,7 @@ export type UnaContabile = { contabili: ContabileLetta[]; peso: number | null };
 type UnaLetta = UnaContabile & { rapporti: RapportoLetto[] };
 const PESO = (id: string | null) => sql`(select octet_length(b.contenuto) from contabile_di_chi_abita b where b.id = ${id}::uuid)`;
 export const unaContabileInSql = (oggi: string, id: string | null): SQL<UnaLetta> => sql<UnaLetta>`(with ${I_SUOI_RAPPORTI} select json_build_object('rapporti', ${RAPPORTI_IN_JSON}, 'peso', ${PESO(id)}, 'contabili',
-  ${LE_CONTABILI(sql`b.id = ${id}::uuid and l.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))`, oggi)}))`;
+  ${LE_CONTABILI(sql`b.id = ${id}::uuid and affitto.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))`, oggi)}))`;
 // Per sé, e per ogni società che rappresenta: ciascuna con i suoi rapporti, mai mischiati.
 export function apreUnaContabile(rapporti: readonly RapportoLetto[], c: ContabileLetta, personaId: string, oggi: string): boolean {
   const sulla = rapporti.filter((r) => (r.tipo === "proprieta" ? r.casaId === c.casaId : r.locazioneId === c.locazioneId));

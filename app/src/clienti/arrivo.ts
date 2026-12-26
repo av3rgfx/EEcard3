@@ -34,6 +34,8 @@ export type RicevutoInPagina = {
   // Le righe sotto il pulsante: l'ultimo già scritto, e gli altri mesi che aspettano dopo questo.
   ultimo: string | null;
   altri: string | null;
+  // Le contabili di un mese dopo, che si aprono già e si confermano quando tocca a loro (sessione 7h).
+  dopo: { testo: string; vedi: string }[];
   // Prima del pulsante: i mesi da prima di Connetto ancora aperti, che segue ƎE. Questi soldi possono essere i loro.
   daPrima: string | null;
   // Che cosa potrebbe essere gli stessi soldi: sempre, o solo con la stessa cifra.
@@ -100,7 +102,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   const ultimo = casa.ricevuti[0] && !giaSopra.has(casa.ricevuti[0].id) ? casa.ricevuti[0] : null;
   const altri = a.diPrima.filter((m) => m.mese > mese && !mesi.includes(m.mese) && m.confermano.some((c) => c.lui));
   // Una contabile di un mese dopo aspetta che si confermi questo.
-  const dopo = sue.filter((c) => !contabili.includes(c)).map((c) => `La contabile di ${c.di} ${perI(c.aspettano, oggi)} la confermi dopo.`);
+  const dopo = sue.filter((c) => !contabili.includes(c)).map((c) => ({ testo: `La contabile di ${c.di} ${perI(c.aspettano, oggi)} la confermi dopo.`, vedi: fileDellaContabile(c.siApre.id) }));
   const inquilini = inElenco(tocca.inquilini);
   const giaDi = (id: string) => casa.contabili.find((c) => c.siApre?.arrivoId === id)?.di ?? null;
   const vicini = scritti
@@ -124,7 +126,8 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
         : conIlPunto(inParte ? `Di ${nome} mancano ancora ${euro(manca)}` : `${maiuscola(nome)} è di ${euro(manca)}`),
     daFare,
     ultimo: ultimo ? lUltimoInParole(ultimo, oggi, societa) : null,
-    altri: [altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${conQuantoManca(altri, oggi)}.` : "", ...dopo].filter(Boolean).join(" ") || null,
+    altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${conQuantoManca(altri, oggi)}.` : null,
+    dopo,
     daPrima:
       seguitiDaEE.length > 1
         ? `Restano aperti anche ${conQuantoManca(seguitiDaEE, oggi)}: se i soldi sono di uno di questi mesi, chiama ƎE.`
