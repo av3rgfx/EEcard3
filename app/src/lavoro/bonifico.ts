@@ -41,12 +41,13 @@ const giorniFra = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(
 // uno manca il giorno d'arrivo si confrontano, per tutti e due, i giorni in cui sono stati scritti. Con la stessa cifra si guardano
 // sempre anche quelli (sessione 7e): meno di 20 giorni, o lo stesso mese del calendario per la stessa casa, dove di affitti uguali ce
 // n'è uno. Chi scrive il giorno di oggi al posto di quello della banca sposta l'arrivo, non il giorno in cui scrive.
-const pochiGiorni = (a: string, b: string) => giorniFra(a, b) < GIORNI_DEGLI_STESSI_SOLDI;
+export const pochiGiorni = (a: string, b: string) => giorniFra(a, b) < GIORNI_DEGLI_STESSI_SOLDI;
+export const stessoMese = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7);
 export function forseGiaContati(scritti: readonly SoldiScritti[], { mesi, importo, arrivato, oggi }: { mesi: readonly string[]; importo: number | null; arrivato: string | null; oggi: string }): SoldiScritti[] {
   return scritti.filter((s) => {
     if (s.come === "mandato") return false;
     if (s.stessoAffitto && s.mesi.some((m) => mesi.includes(m))) return true;
-    if (s.importo === importo && (pochiGiorni(s.scritto, oggi) || (s.altraCasa === null && s.scritto.slice(0, 7) === oggi.slice(0, 7)))) return true;
+    if (s.importo === importo && (pochiGiorni(s.scritto, oggi) || (s.altraCasa === null && stessoMese(s.scritto, oggi)))) return true;
     if (s.arrivato === null) return pochiGiorni(s.scritto, oggi);
     return arrivato !== null && pochiGiorni(s.arrivato, arrivato);
   });

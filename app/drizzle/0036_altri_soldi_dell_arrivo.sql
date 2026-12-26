@@ -1,0 +1,1 @@
+ALTER TABLE "arrivo" ADD COLUMN "altri_soldi" boolean DEFAULT false NOT NULL;
