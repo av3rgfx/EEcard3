@@ -156,8 +156,8 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
         }
         if (cambiati.length > 0) return { esito: "cambiato", mesi: await giaScritti(tx, cambiati) };
         // Con l'estratto conto non l'ha detto nessuno: vale anche se oggi nessuno rappresenta la società.
-        const detto = daEE?.verifica.base !== "estratto-conto";
-        if (ora.dellaSocieta && detto && (!daEE || daEE.verifica.base === "detto")) {
+        const detto = !daEE || daEE.verifica.base === "detto";
+        if (ora.dellaSocieta && detto) {
           if (!ora.rappresentante) return { esito: "senza-rappresentante" };
           if (daEE && campi.rappresentante !== ora.rappresentante.id) return { esito: "rappresentante-cambiato", chi: ora.rappresentante.nome };
         }
