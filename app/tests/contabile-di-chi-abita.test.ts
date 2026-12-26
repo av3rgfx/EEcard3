@@ -10,6 +10,7 @@ import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
 import { contabilePerEE, oggiARoma } from "../src/guardiano/guardiano.server";
+import { leAperte, lElencoDelCliente, lElencoInSql } from "../src/guardiano/ricevute-del-cliente.server";
 import { registraLArrivo } from "../src/lavoro/arrivo.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
@@ -75,6 +76,13 @@ const dalGuardiano = async (personaId: string, casaId: string = ID_TIGLI) => {
   if (!casa) throw new Error("manca la casa");
   return casa;
 };
+const arriviDalGuardiano = async (personaId: string) => {
+  const oggi = oggiARoma(new Date());
+  const { rows } = await prova.db.execute<{ lette: Parameters<typeof lElencoDelCliente>[0] }>(sql`select ${lElencoInSql(oggi)} as lette from persona where id = ${personaId}`);
+  const [riga] = rows;
+  if (!riga) throw new Error("manca la persona");
+  return (await leAperte(prova.db, lElencoDelCliente(riga.lette, personaId, oggi).voci, riga.lette.rapporti, personaId, oggi)).arrivi;
+};
 const apreIlFile = async (email: string, id: string) => (await apre(email, `/contabili/${id}/contabile.pdf`)).stato;
 const chiLaApre = async (id: string, chi: readonly string[] = [MARTA, PAOLO, LUCA, ANNA, MARCO, GIORGIO]) => {
   const esiti: string[] = [];
@@ -128,7 +136,7 @@ beforeEach(async () => {
     delete from incarico where versione > 1; delete from firma_dell_incarico where incarico_id::text like '%dddd%'; delete from incarico where casa_id::text like '%aaaa%';
     delete from account where persona_id::text like '%cccc%'; delete from casa where via = 'Via del Pratello'; delete from proprieta where casa_id::text like '%aaaa%'; delete from inquilino where locazione_id::text like '%bbbb%';
     delete from locazione where id::text like '%bbbb%'; delete from rappresentante where societa_id = '${GLICINI}'; delete from societa where id = '${GLICINI}';
-    update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update account set fermato_il = null`);
+    update casa set attiva_dal = '${MARZO}' where id = '${ID_TIGLI}'; update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update account set fermato_il = null`);
   il(MARZO);
   await notte(MARZO);
   svuotaMessaggiFinti();
@@ -379,6 +387,9 @@ describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
       expect((dati as unknown as RicevuteInPagina).mesi.map((m) => m.nome)).toEqual(["Aprile"]);
       expect((dati as unknown as RicevuteInPagina).arrivati?.righe).toHaveLength(1);
       expect(testo).not.toMatch(/marzo 2027|per marzo|775,00|500,00/i);
+      const mesi = async (chi: string) => (await arriviDalGuardiano(chi)).map((x) => x.mesi.map((m) => m.mese));
+      expect(await mesi(ID_ANNA)).toEqual([[APRILE]]);
+      expect(await mesi(ID_LUCA)).toEqual([[MARZO], [MARZO, APRILE]]);
     } finally {
       await aMano(`update inquilino q set dal = l.dal from locazione l where l.id = q.locazione_id and q.locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and q.persona_id = '${ID_ANNA}'`);
     }
