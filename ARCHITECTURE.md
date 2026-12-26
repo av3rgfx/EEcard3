@@ -1540,7 +1540,7 @@ Le prove nel browser hanno trovato anche che la difesa dai tocchi veloci faceva 
 | «Soldi arrivati a…» | 39 | 17,8 | 18,9–25,8 |
 | coda | 30 | 18,2 | 17,2–25,9 |
 
-La casa di chi riceve e «Ricevute» costano circa un quarto o un terzo in più, perché leggono anche le contabili. Restano sotto il limite, ma su una macchina più lenta il margine è poco: è il primo posto da guardare se la 7j aggiunge altro.
+La casa di chi riceve e «Ricevute» costano fra il 25 e il 40 per cento in più, perché leggono anche le contabili. Restano sotto il limite, ma su una macchina più lenta il margine è poco: è il primo posto da guardare se la 7j aggiunge altro.
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
