@@ -19,7 +19,7 @@ import * as laPagina from "../src/routes/lavoro-arrivo";
 import { databaseVuoto } from "./aiuto";
 import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, GLICINI, locazioneN, personaN, type ArrivoScritto, type Casa } from "./incassi";
 
-// Sara scrive al posto di Marta (pezzo 7, sessione 7f; docs/storie-di-prova.md, «Pezzo 7», storie 2 e 4; PRODUCT.md §7, regola 14): i
+// Sara scrive al posto di Marta (pezzo 7, sessione 7f; docs/storie-di-prova.md, «Pezzo 7», storie 2 e 4; PRODUCT.md §7, regola 13): i
 // soldi arrivati a chi possiede, detti da chi li ha ricevuti o visti sull'estratto conto. Resta scritto chi ha verificato e come; la base
 // non si inventa; e gli stessi soldi non si scrivono due volte, anche se li scrivono Sara, Elena e Marta. Solo dati inventati: Via del
 // Pratello 1, di Marta, con Chiara Monti dal 1° febbraio 2027, 1.275,00 € entro il 5, sul conto di Marta.

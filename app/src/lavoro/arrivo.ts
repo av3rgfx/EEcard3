@@ -10,7 +10,7 @@ import { cosaImpedisce, inParole, quandoRegistrato, type MeseDaIncassare } from 
 // li ho già contati?» e le parole. Niente database: le stesse funzioni per la pagina e per il server, che decide (arrivo.server.ts).
 
 // --- Chi lavora in agenzia scrive al posto di chi ha ricevuto i soldi, e dice su che cosa si è basato (sessione 7f; PRODUCT.md §7,
-// regola 14). «detto»: gliel'ha detto chi li ha ricevuti, o chi rappresenta la società; «estratto-conto»: ha visto l'estratto del conto che
+// regola 13). «detto»: gliel'ha detto chi li ha ricevuti, o chi rappresenta la società; «estratto-conto»: ha visto l'estratto del conto che
 // riceve. La contabile di chi paga non è una base: dice che i soldi sono partiti, non che sono arrivati.
 export type Base = (typeof BASI_DELLA_VERIFICA)[number];
 export type FonteDellArrivo = (typeof FONTI_DELL_ARRIVO)[number];

@@ -133,7 +133,7 @@ La conferma, data da chi ha ricevuto il denaro o, *dal 26/12/2026*, da ƎE dopo 
 _Da evitare_: pagato (senza dire chi lo conferma), saldato
 
 **Arrivo** *(25/12/2026, nome da confermare; solo nel codice e nei documenti)*:
-L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona o ha visto l'estratto del suo conto. Porta sempre la base della verifica (26/12/2026). Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €»; se lo scrive ƎE si dice anche questo, e su quale base (sessione 7f).
+L'incasso verificato dei soldi arrivati direttamente a chi possiede la casa, senza passare dall'agenzia. Lo conferma chi li ha ricevuti, con «Ricevuto» o «È arrivato di meno», o l'operatore che l'ha sentito da quella persona o ha visto l'estratto del suo conto. Se lo scrive l'operatore porta sempre la **base della verifica** (26/12/2026): «me l'ha detto», con come, o «ho visto l'estratto conto», con il **giorno dell'accredito**, quello che scrive la banca. La contabile di chi paga non è una base. Non ha ricevuta né consegna dell'agenzia. Ai clienti si dice «Marta Ferri ha confermato 1.275,00 €»; se lo scrive ƎE si dice anche questo, e su quale base: «confermato da Marta Ferri, al telefono, scritto da ƎE il 12 aprile» o «confermato da ƎE, visto l'estratto conto, accredito del 9 aprile».
 _Da evitare_: incasso (da solo, che è quello dell'agenzia), accredito
 
 **Consegna**:

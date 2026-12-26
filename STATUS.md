@@ -1,5 +1,61 @@
 # Stato del progetto
 
+## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7f)
+Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7f»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7f». **A che pezzo siamo:** pezzo 7, cinque sessioni di dieci; la prossima è la **7h «La contabile di Luca»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7e ([#172](https://github.com/av3rgfx/EEcard3/pull/172)) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **«Soldi arrivati a Marta Ferri»,** dalla scheda della casa: Sara scrive che i soldi sono arrivati, tutti o in parte, anche se Marta non ha un account e Luca non ha mai fatto niente. ƎE non fa nessuna ricevuta e nessuna consegna;
+- **«Come lo sai»:** «Me l'ha detto Marta Ferri» (al telefono, di persona, per email; il giorno è facoltativo) oppure «Ho visto l'estratto conto» (il giorno dell'accredito è obbligatorio; l'estratto si guarda e non si conserva). Niente è già segnato, e senza una delle due non si registra: lo rifiuta anche il database. La contabile dell'inquilino non è una scelta;
+- **resta scritto chi, come e quando,** con due frasi diverse: «confermato da Marta Ferri, al telefono, scritto da ƎE il 12 aprile» e «confermato da ƎE, visto l'estratto conto, accredito del 9 aprile, scritto il 12 aprile». Le leggono Marta, chi abita la casa e Paolo, senza il nome di chi lavora in agenzia;
+- **se a Marta non risulta,** anche se entra in Connetto molto dopo, legge chi l'ha scritto, come e quando, e «Se non ti risulta, chiama ƎE.»;
+- **una società** che oggi nessuno rappresenta: resta solo l'estratto conto, e la pagina dice perché;
+- **gli stessi soldi una volta sola,** con le difese della 7e; chi arriva secondo legge chi, quando e quanto. «Questi soldi sono già scritti?» guarda anche i giorni della banca, quando si sanno;
+- **quanto manca si legge nella scheda della casa** anche dove si paga a chi possiede, con l'ultimo arrivo scritto; perciò dopo il «Ricevuto» di Marta è tornato «Lo vede anche ƎE.»;
+- **chi paga prima che l'affitto cominci:** Sara lo può scrivere, Marta dal primo giorno d'affitto;
+- **nel riquadro dell'attivazione:** «Nessun inquilino ancora: senza, non si registrano gli incassi»;
+- **un arrivo solo per due mesi:** chi abita la casa li legge tutti e due, anche quello già finito;
+- **tre tocchi veloci** su «Ricevuto» rispondevano da soli «Sì, sono altri» (basso della rilettura finale della 7e): corretto lì e in tutte le pagine con la stessa domanda.
+
+**Pagine.** Una nuova, con la sua conferma; cambiano la scheda della casa, il riquadro dell'attivazione, «Registra il bonifico» (solo i tocchi veloci) e la casa di chi abita e di chi possiede. Prima e dopo, telefono e computer, in [docs/schermate/7f/](docs/schermate/7f/).
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Sara, al computer, con Marta al telefono o l'estratto conto davanti; Marta, che apre Connetto dopo e trova un mese già confermato. **Primi 5 secondi:** per Sara a chi sono arrivati i soldi e per quale mese; per Marta il mese pagato, e chi l'ha scritto. Niente esce di lato a 320, 360, 768 e 1280 px, anche con il testo al 200%.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Media | casa di Marta, acconto scritto da ƎE | gli stessi soldi si leggevano due volte, nel mese e in «L'ultimo scritto da ƎE» | la seconda riga non c'è, se è già scritto sopra | P19 (P) |
+| 2 | Bassa | conferma di Sara | «lo leggono in Connetto» anche se nessuno ha un account | «lo legge chi possiede e chi abita la casa, se ha l'account» | P34 (P) |
+| 3 | Bassa | casa di Luca, un arrivo per due mesi | la parte del mese in corso e, sotto, la cifra intera per tutti e due | tenuto: è nella 7m | P19 (P) |
+
+*Da conservare:* nessuna base già segnata; la cifra nel pulsante; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
+
+**Prove viste rosse.** Prima del codice solo quelle dei tocchi veloci e della cifra che senza JavaScript poteva non essere quella registrata; le altre sono nate con il codice. Perciò alla fine **una difesa tolta per volta** in una copia dell'app, circa 60 volte: tutte hanno fatto diventare rossa almeno una prova. Tredici non ne avevano: scritte, e viste rosse. @@ROSSE@@
+
+**Controlli.** @@CONTROLLI@@
+
+**Velocità.** @@VELOCITASTATUS@@
+
+**Revisioni.** OCR in delega: 28 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente:** @@LETTORE@@
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7f». **Le più importanti:**
+1. **valgono tutte e due le basi,** «me l'ha detto» e l'estratto conto: è la prima delle «Domande aperte», qui sotto. *Alternativa:* solo l'estratto conto; si toglie una scelta in un posto solo, e ciò che è già scritto resta;
+2. **chi ha portato l'estratto conto non si chiede:** restano scritti l'operatore, la data e la base, come hai deciso. *Alternativa:* un campo facoltativo «Chi l'ha portato»;
+3. **Sara può scrivere il primo mese di un affitto che deve ancora cominciare, Marta no.** *Alternativa:* aprirlo anche a Marta.
+
+*Le altre:* la riga «Nessun inquilino ancora» non compare dove si paga a chi possiede; un arrivo resta 31 giorni nella scheda della casa se adesso si paga altrove; l'attesa contro i tocchi veloci vale anche in «Registra il bonifico».
+
+**Rimandato dal piano:** niente. *Limiti noti:* un arrivo scritto per sbaglio non si toglie, e se è arrivato di più non si scrive, fino al pezzo 8; gli stessi soldi riscritti dopo più di 20 giorni, per un altro mese e senza che nessuno abbia detto il giorno, non fanno uscire la domanda, ma restano in vista nella pagina (7m). @@LIMITI@@
+
+*Non provato:* Scalingo; persone; un estratto conto vero.
+
+*Proposta:* @@PR@@, da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+
+*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
+
+*Prossimo passo:* la **sessione 7h «La contabile di Luca»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7e)
 Fatta **per intero** la **sessione 7e «Marta ha ricevuto»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7e». **A che pezzo siamo:** pezzo 7, quattro sessioni di dieci; la prossima è la **7f «Sara scrive per Marta»** (messaggio in START_HERE.md).
 
@@ -48,7 +104,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». 
 
 *Non provato:* Scalingo; persone; una banca vera.
 
-*Proposta:* [#172](https://github.com/av3rgfx/EEcard3/pull/172), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+*Proposta:* [#172](https://github.com/av3rgfx/EEcard3/pull/172), unita il 26/12/2026 con tutti i controlli verdi, dopo la rilettura della sessione orchestratrice.
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto, invariate; la prima serve prima della 7f.
 
@@ -133,14 +189,14 @@ Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall
 | Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa (*fatto*) |
 | «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d (*fatto*) |
 | Lo stesso bonifico può rientrare senza domanda se Sara scrive il giorno di oggi invece di quello della banca; e, quando si potrà rifare un affitto nella stessa casa, se manca il giorno d'ingresso di una persona nuova | 7e (*fatto*) |
-| I soldi arrivati a chi possiede non dicono la base della verifica né il giorno dell'accredito | 7f |
-| Una casa si può attivare senza nessun inquilino, e poi non se ne può più aggiungere: ƎE non registra incassi | 7f per la riga che avvisa, 17-bis per aggiungerlo |
+| I soldi arrivati a chi possiede non dicono la base della verifica né il giorno dell'accredito | 7f (*fatto*) |
+| Una casa si può attivare senza nessun inquilino, e poi non se ne può più aggiungere: ƎE non registra incassi | 7f per la riga che avvisa (*fatto*), 17-bis per aggiungerlo |
 | Quando arriva di più, la pagina dice quanto manca e non quanto è in più | 7m per le frasi, pezzo 8 per la conferma vera |
 | Due contanti uguali lo stesso giorno danno solo un avviso | pezzo 8 |
 | A chi deve ancora entrare si può leggere «I mesi di … sono tutti pagati», ma non ha ancora un mese | 7m |
 
 ### Domande aperte, in ordine di quando servono (una alla volta, in chat)
-1. **Prima della 7f. Per confermare al posto di Marta, basta che lo dica lei o Sara deve vedere l'estratto conto?** Esempio: Luca manda 1.275,00 € a Marta; Marta telefona «li vedo sul conto», e Sara non ha visto niente. **A** (*consigliata*): valgono tutte e due, e resta scritto quale. **B:** solo l'estratto conto; più sicuro, ma Marta deve mostrarlo ogni mese. *Il 26 dicembre hai chiesto la verifica dell'accredito: se vale solo l'estratto conto, scegli B.* Senza risposta si costruisce A, **da confermare**; passare a B toglie una scelta dalla pagina.
+1. **Costruita la A il 26/12/2026 (7f), da confermare. Per confermare al posto di Marta, basta che lo dica lei o Sara deve vedere l'estratto conto?** Esempio: Luca manda 1.275,00 € a Marta; Marta telefona «li vedo sul conto», e Sara non ha visto niente. **A** (*consigliata*): valgono tutte e due, e resta scritto quale. **B:** solo l'estratto conto; più sicuro, ma Marta deve mostrarlo ogni mese. *Il 26 dicembre hai chiesto la verifica dell'accredito: se vale solo l'estratto conto, scegli B.* Senza la tua risposta è costruita la A, **da confermare**; passare a B toglie una scelta dalla pagina, e ciò che è già scritto resta.
 2. **Prima del 7-bis. Chi è l'amministratore in ƎE, e che cosa può fare in più?** Esempio: Sara registra i pagamenti ogni giorno, il titolare decide le regole e il conto dove arrivano gli affitti. **A** (*consigliata, con due persone*): una o due persone, nominate da chi mantiene Connetto su richiesta di ƎE; cambiano solo impostazioni, dati e conto dell'agenzia e danno le approvazioni. Decide anche chi, fra gli operatori, può cambiare il conto di un proprietario. **B:** come A, ma un amministratore ne nomina un altro da solo; più comodo, ma chi gli ruba l'accesso può darsi il controllo.
 3. **Prima del pezzo 8. Quando è ƎE a mandare l'affitto a Marta, ƎE può segnare che è arrivato?** Esempio: Sara manda 1.211,25 €; Marta non usa l'app, ma al telefono dice «sono arrivati». Oggi la consegna resta «Inviata» per sempre. **A** (*consigliata*): sì, con chi, quando e su quale base, e si legge «confermata da ƎE»; la contabile di ƎE da sola non basta. **B:** no, solo Marta. **C:** solo se Marta non ha un accesso o ha venduto.
 4. **Prima del pezzo 9. Che cosa vuol dire «approvare» un pagamento parziale, e chi lo fa?** Esempio: Davide deve 800,00 € e ne arrivano 790,00. I 790,00 € si registrano comunque: l'hai già deciso. **A** (*consigliata, spenta all'inizio*): l'amministratore decide solo che cosa fare dei 10,00 € che mancano. **B:** sul resto decide il proprietario; se non risponde resta aperto.

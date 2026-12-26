@@ -19,7 +19,7 @@ import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, inviaUnaVolta, rileggiDopoUnRifiuto, useConJavaScript, useControllo, useUnInvioSolo } from "../lavoro/una-volta-sola.tsx";
 import type { Route } from "./+types/lavoro-arrivo";
 
-// «Soldi arrivati a Marta Ferri» (pezzo 7, sessione 7f; PRODUCT.md §7, regola 14, e §10.3; schermata 12 di docs/schermate/7-revisione/;
+// «Soldi arrivati a Marta Ferri» (pezzo 7, sessione 7f; PRODUCT.md §7, regola 13, e §10.3; schermata 12 di docs/schermate/7-revisione/;
 // DESIGN.md, «Testi e forme dell'agente nella sessione 7f»): ƎE scrive al posto di chi ha ricevuto i soldi, che può non entrare mai in
 // Connetto, e dice su che cosa si è basata. Come «Registra il bonifico»: il numero del modulo sta nell'indirizzo, e lo stesso indirizzo
 // mostra la conferma. Né la base né «è arrivato tutto» sono già segnati: li dice chi scrive. Le regole sono in arrivo.ts e arrivo.server.ts.

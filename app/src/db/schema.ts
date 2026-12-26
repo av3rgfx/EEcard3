@@ -912,7 +912,7 @@ export const incasso = pgTable(
 // chi» sono arrivati si scrive sempre: la persona indicata nell'incarico o la società, con chi la rappresentava quel giorno.
 // «fonte»: dalla piattaforma l'ha confermato chi li ha ricevuti; se no l'ha detto a ƎE, a voce o per email, e l'ha scritto
 // «da_lavoro_id». Non cambia e non si cancella; le sue parti fanno il totale (trigger arrivo_completo, migrazione 0033).
-// «base»: su che cosa si è basato chi lavora in agenzia (sessione 7f; PRODUCT.md §7, regola 14): «detto», gliel'ha detto chi ha
+// «base»: su che cosa si è basato chi lavora in agenzia (sessione 7f; PRODUCT.md §7, regola 13): «detto», gliel'ha detto chi ha
 // ricevuto i soldi, o chi rappresenta la società, e «fonte» dice come; «estratto-conto», ha visto l'estratto del conto che riceve, e il
 // giorno dell'accredito è obbligatorio. Vuota se ha confermato chi li ha ricevuti, e negli arrivi scritti prima della 7f: che ogni
 // arrivo nuovo scritto da ƎE ce l'abbia lo vuole il trigger arrivo_valido (0037). La contabile di chi paga non è una base.
