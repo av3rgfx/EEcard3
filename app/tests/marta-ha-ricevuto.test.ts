@@ -405,7 +405,22 @@ describe("nessun mese aperto sparisce", () => {
     expect((await daPremere(MARTA)).daPrima).toBeNull();
     expect(await aggiungiIlMese(prova.db, sara, casaN(2), { mese: "2027-02-01", canone: "850,00", oneri: "60,00" })).toMatchObject({ esito: "aggiunto" });
     expect((await daPremere(MARTA, casaN(2))).daPrima).toBe("Restano aperti anche febbraio (910,00 €) e marzo (910,00 €): se i soldi sono di uno di questi mesi, chiama ƎE.");
+    // Chi non abita più lì, e l'affitto finito: quei mesi li segue ƎE, e nessuno legge che aspettano una conferma.
+    expect((await apre("chiara.due@esempio.it", `/casa/${casaN(2)}`)).testo).not.toContain("Resta aperto");
+    await aMano(`delete from canone_del_mese where mese = '${APRILE}' and locazione_id = '${locazioneN(2)}'; update inquilino set al = '2027-03-31' where locazione_id = '${locazioneN(2)}'; update locazione set al = '2027-03-31' where id = '${locazioneN(2)}'`);
+    expect((await apre("chiara.due@esempio.it")).dati.abitate).toMatchObject([{ aperti: null }]);
+    expect((await laCasa(MARTA, casaN(2))).ricevuti).toEqual([]);
     await righe("delete from account where email = 'chiara.due@esempio.it'");
+  });
+
+  test("un mese da prima di Connetto che ƎE ha già chiuso non si legge più", async () => {
+    await creaCasa(prova.pool, 2, { dovePaga: "bonifico-proprietario", dal: "2027-01-01", attivaDal: "2027-03-10" });
+    il("2027-03-11");
+    expect(await aggiungiIlMese(prova.db, sara, casaN(2), { mese: MARZO, canone: "850,00", oneri: "60,00" })).toMatchObject({ esito: "aggiunto" });
+    const daEE = registraLArrivo(prova.db, { operatore: sara, fonte: "telefono" }, { locazioneId: locazioneN(2), aChiId: ID_MARTA, modulo: randomUUID() }, { mesi: [`${MARZO}/91000`], visti: [], incarico: "1" });
+    expect(await daEE).toEqual({ esito: "registrato" });
+    il("2027-03-29");
+    expect(await daPremere(MARTA, casaN(2))).toMatchObject({ mese: `${APRILE}/91000`, daPrima: null });
   });
 
   test("un bonifico di ƎE a Marta non è un canone che ha confermato lei: Paolo e chi abita lì non lo leggono", async () => {

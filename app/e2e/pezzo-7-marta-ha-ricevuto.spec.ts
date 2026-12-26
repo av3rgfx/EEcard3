@@ -1,9 +1,11 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
+import type { Operatore } from "../src/accesso/banco.server.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
+import { aggiungiIlMese } from "../src/lavoro/mese-da-prima.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
-import { arrivaIn, creaCasa } from "../tests/incassi.ts";
+import { arrivaIn, casaN, creaCasa } from "../tests/incassi.ts";
 import { accendiAllOra, clienteEntra, COMPUTER, guarda, schermata, TELEFONO } from "./aiuto.ts";
 
 // «Marta ha ricevuto» (pezzo 7, sessione 7e; docs/storie-di-prova.md, «Pezzo 7», storie 1, 2 e 4): il canone va sul conto di Marta, e chi
@@ -235,5 +237,20 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await expect(senza.getByRole("heading", { name: "Marzo è pagato" })).toBeVisible();
     expect(await arrivi()).toEqual([118_000, 9_500]);
     for (const pagina of [con, senza]) await pagina.context().close();
+  });
+
+  // Per ultima: aggiunge una casa a Marta.
+  test("un mese da prima di Connetto ancora aperto si legge prima di confermare quello dopo", async ({ browser }) => {
+    const { pool, db } = prova;
+    await creaCasa(pool, 2, { dovePaga: "bonifico-proprietario", dal: "2027-01-01", attivaDal: "2027-02-10" });
+    const operatore = await pool.query<Operatore>(
+      `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
+      [idDi("operatore")],
+    );
+    expect(await aggiungiIlMese(db, operatore.rows[0] as Operatore, casaN(2), { mese: "2027-02-01", canone: "850,00", oneri: "60,00" }, new Date("2027-02-11T10:00:00+01:00"))).toMatchObject({ esito: "aggiunto" });
+    await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
+    const marta = await entra(browser, MARTA, `/casa/${casaN(2)}`);
+    await expect(ricevuto(marta)).toBeVisible();
+    await expect(marta.getByText("Resta aperto anche febbraio (910,00 €): se i soldi sono di febbraio, chiama ƎE.")).toBeVisible();
   });
 });
