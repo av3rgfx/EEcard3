@@ -526,7 +526,7 @@ describe("il rappresentante vede ciò che vedrebbe la società, finché la rappr
     const elena = await caseDi(await chiDi("rappresentante della società ex inquilina"), OGGI);
     expect(elena.case).toEqual([]);
     expect(elena.diPrima).toEqual([
-      { indirizzo: { via: "Via dei Glicini", civico: "8", interno: null, comune: "Bologna" }, al: "2025-12-31", finoAl: "2030-12-31", perLa: "Studio Verdi S.a.s." },
+      { indirizzo: { via: "Via dei Glicini", civico: "8", interno: null, comune: "Bologna" }, al: "2025-12-31", finoAl: "2030-12-31", perLa: "Studio Verdi S.a.s.", aperti: [] },
     ]);
     expect(elena.societa.map((x) => x.ragioneSociale)).toEqual(["Studio Verdi S.a.s."]);
     // Franco la rappresentava quando abitava lì: della casa niente, nemmeno le ricevute.

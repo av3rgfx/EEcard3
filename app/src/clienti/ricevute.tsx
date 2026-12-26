@@ -119,7 +119,7 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
       <p className="text-base wrap-anywhere">{ricevuta.casa}</p>
       {ricevuta.fattura && <p className="text-base wrap-anywhere">{ricevuta.fattura}</p>}
       {/* «key»: passando a un'altra ricevuta il file di prima non resta, e «Invia» non può mandare quella sbagliata. */}
-      <InviaOScarica key={ricevuta.pdf} pdf={ricevuta.pdf} nome={ricevuta.nomeDelFile} titolo={ricevuta.titolo} />
+      {ricevuta.pdf ? <InviaOScarica key={ricevuta.pdf} pdf={ricevuta.pdf} nome={ricevuta.nomeDelFile} titolo={ricevuta.titolo} /> : <p className="text-base wrap-anywhere">{ricevuta.senzaPdf}</p>}
       {ricevuta.contabile && (
         <a href={ricevuta.contabile} target="_blank" rel="noopener" className={collegamento}>
           Vedi la contabile

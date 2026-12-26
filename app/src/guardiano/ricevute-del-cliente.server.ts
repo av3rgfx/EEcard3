@@ -124,14 +124,34 @@ export type RicevutaDelCanone = Omit<DelCanoneLetta, "mesi"> & {
   mesi: { mese: string; aggiunto: string | null; importo: number; conto: { scadenza: string; dovuto: number; manca: number; aEE: number } | null }[];
 };
 // «contabile»: del bonifico, se chi guarda la può aprire.
-export type ConsegnaDelCliente = DellaConsegnaLetta & { contabile: boolean };
+// «chi» e «conferma.da» sono vuoti, e «pdf» è falso, se i soldi sono di una società che non è sua: il nome di chi la rappresenta lo
+// legge solo il suo rappresentante, e il PDF, che non si rifà mai, lo porta scritto (sessione 7e).
+export type ConsegnaDelCliente = Omit<DellaConsegnaLetta, "chi" | "conferma"> & {
+  chi: string | null;
+  conferma: (Omit<ConfermaLetta, "da"> & { da: string | null }) | null;
+  contabile: boolean;
+  pdf: boolean;
+};
 export type RicevutaDelCliente = RicevutaDelCanone | ConsegnaDelCliente;
 
 export function leRicevuteDelCliente({ rapporti, ricevute }: LeRicevuteLette, personaId: string, oggi: string): RicevutaDelCliente[] {
   return ricevute.flatMap((letta): RicevutaDelCliente[] => {
     const fonti = fontiSeLaLegge(rapporti, letta, letta.mesi.map((m) => m.mese), personaId, oggi);
     if (!fonti) return [];
-    if (letta.di === "consegna") return [{ ...letta, contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, sonoSuoi(rapporti, letta, personaId, oggi), oggi) }];
+    if (letta.di === "consegna") {
+      const suoi = sonoSuoi(rapporti, letta, personaId, oggi);
+      const siDice = letta.societa === null || suoi;
+      const { conferma } = letta;
+      return [
+        {
+          ...letta,
+          chi: siDice ? letta.chi : null,
+          conferma: conferma && { ...conferma, da: siDice ? conferma.da : null },
+          contabile: letta.mezzo === "bonifico" && leggeLaContabile(fonti, suoi, oggi),
+          pdf: siDice,
+        },
+      ];
+    }
     return [
       {
         ...letta,

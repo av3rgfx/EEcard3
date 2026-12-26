@@ -167,11 +167,14 @@ describe("la casa dei clienti con soldi arrivati a chi possiede", () => {
     expect(await conto(MARZO)).toEqual({ dovuto: DOVUTO, pagato: 50000 });
     const inParte = await laCasa(CHIARA);
     expect(inParte.prossimo).toBe("Marzo: mancano 775,00 €, entro il 5");
-    expect(inParte.inAnticipo).toEqual([{ testo: "Di marzo sono già arrivati 500,00 €, in anticipo.", ricevuta: null }]);
+    expect(inParte.inAnticipo).toEqual([{ testo: "Marzo, in anticipo: Marta Ferri ha confermato 500,00 € il 3 febbraio.", ricevuta: null }]);
     await aMarta(77500, "2027-02-03T08:02:00Z", MARZO);
     const intero = await laCasa(CHIARA);
     expect(intero.prossimo).toBe("Aprile: 1.275,00 €, entro il 5");
-    for (const casa of [intero, await laCasa(MARTA)]) expect(casa.inAnticipo).toEqual([{ testo: "Marzo è già pagato, in anticipo.", ricevuta: null }]);
+    // Tutti e due leggono chi ha confermato, quando e quanto (sessione 7e).
+    const conChi = (chi: string) => [{ testo: `Marzo è già pagato, in anticipo. ${chi} confermato 500,00 € il 3 febbraio. ${chi} confermato 775,00 € il 3 febbraio.`, ricevuta: null }];
+    expect(intero.inAnticipo).toEqual(conChi("Marta Ferri ha"));
+    expect((await laCasa(MARTA)).inAnticipo).toEqual(conChi("Hai"));
   });
 
   // Le due frasi che dicono dove sono i soldi quando un mese è pagato in due posti (rilettura della sessione 7a).
@@ -198,7 +201,7 @@ describe("la casa dei clienti con soldi arrivati a chi possiede", () => {
       const { inAnticipo } = await laCasa(chi);
       expect(inAnticipo).toHaveLength(2);
       expect(inAnticipo[0]?.testo).toMatch(chi === CHIARA ? /^775,00 € di marzo pagati in anticipo, in contanti, in agenzia/ : /^Marzo: Chiara Monti ha già pagato 775,00 € il 3 febbraio, in anticipo\./);
-      expect(inAnticipo[1]).toEqual({ testo: "Di marzo sono già arrivati 500,00 € a chi possiede la casa, in anticipo.", ricevuta: null });
+      expect(inAnticipo[1]).toEqual({ testo: `Marzo è già pagato, in anticipo. ${chi === CHIARA ? "Marta Ferri ha" : "Hai"} confermato 500,00 € il 2 febbraio.`, ricevuta: null });
     }
   });
 });

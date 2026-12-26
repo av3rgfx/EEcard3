@@ -184,7 +184,7 @@ describe("«Dove pagare»", () => {
   test("intestatario, IBAN e causale da copiare: l'IBAN si copia senza spazi, e la causale dice il mese e la casa", async () => {
     await diMarta();
     const { casa } = await apre(LUCA);
-    expect(casa?.dove).toMatchObject({ titolo: "Dove pagare: con bonifico a Marta Ferri", testo: null, inAgenzia: false, ricevuta: null });
+    expect(casa?.dove).toMatchObject({ titolo: "Dove pagare: con bonifico a Marta Ferri", testo: null, inAgenzia: false, ricevuta: "Se hai già fatto il bonifico non devi fare altro: Marta Ferri lo conferma quando vede i soldi sul conto, e lo leggi qui." });
     expect(voci(casa)).toEqual([
       ["Intestato a", "Marta Ferri e Rosa Ferri", "Marta Ferri e Rosa Ferri"],
       ["IBAN", DI_MARTA.replace(/(.{4})(?=.)/g, "$1 "), DI_MARTA],

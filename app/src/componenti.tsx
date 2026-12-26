@@ -169,11 +169,14 @@ export function PulsanteConPerche({
   perche,
   id,
   occupato = false,
+  secondario = false,
 }: {
   testo: string;
   perche: string | null;
   id: string;
   occupato?: boolean;
+  // Grigio, quando non è la cosa da fare adesso.
+  secondario?: boolean;
 }) {
   const [annuncio, setAnnuncio] = useState(0);
   return (
@@ -188,7 +191,7 @@ export function PulsanteConPerche({
           evento.preventDefault();
           setAnnuncio((n) => n + 1);
         }}
-        className={perche ? spentoNelFoglio : principaleNelFoglio}
+        className={perche ? spentoNelFoglio : secondario ? `${secondarioNelFoglio} disabled:opacity-60` : principaleNelFoglio}
       >
         <span className="relative">
           {testo}

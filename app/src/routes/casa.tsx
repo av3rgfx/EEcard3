@@ -5,7 +5,7 @@ import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { azioneDellaCasa, richiediFraPoco } from "../clienti/azioni-della-casa.server.ts";
 import { segnaLoStatoVisto } from "../clienti/casa.server.ts";
 import { casaInPagina, leCaseInPagina } from "../clienti/casa.ts";
-import { CaseDovAbitavi, DatiDellaSocieta, LaCasa, LeMieCase, RigheInCima } from "../clienti/casa.tsx";
+import { CaseDovAbitavi, DatiDellaSocieta, LaCasa, LeCoseDaFare, LeMieCase, RigheInCima } from "../clienti/casa.tsx";
 import { ConIlNumero } from "../clienti/chiama.tsx";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
 import { cliente, clienteConLeCase } from "../guardiano/guardiano.server.ts";
@@ -53,7 +53,7 @@ export const clientAction = ({ serverAction }: Route.ClientActionArgs) => inviaU
 export const shouldRevalidate = rileggiDopoUnRifiuto;
 
 export default function Casa() {
-  const { nome, telaio, dalBenvenuto, conLaTessera, casa, righe, gruppi, calma, abitate, societa, telefono } = useLoaderData<typeof loader>();
+  const { nome, telaio, dalBenvenuto, conLaTessera, casa, righe, daFare, gruppi, calma, abitate, societa, telefono } = useLoaderData<typeof loader>();
   const titolo = gruppi.length > 0 ? "Le mie case" : `Ciao ${nome}`;
   return (
     <TelaioDeiClienti chi={telaio} sezione="casa" dalBenvenuto={dalBenvenuto}>
@@ -62,6 +62,7 @@ export default function Casa() {
       {!casa && <h1 className="text-titolo wrap-anywhere">{titolo}</h1>}
       <RigheInCima righe={righe} telefono={telefono} />
       {casa && <LaCasa casa={casa} telefono={telefono} conLaTessera={conLaTessera} />}
+      <LeCoseDaFare daFare={daFare} />
       {calma && <p className="text-base">{calma}</p>}
       <LeMieCase gruppi={gruppi} />
       {!casa && gruppi.length === 0 && righe.length === 0 && abitate.length === 0 && (
@@ -69,7 +70,7 @@ export default function Casa() {
           <ConIlNumero testo="Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE." telefono={telefono} />
         </p>
       )}
-      <CaseDovAbitavi abitate={abitate} />
+      <CaseDovAbitavi abitate={abitate} telefono={telefono} />
       {societa.map((s) => (
         <DatiDellaSocieta key={s.id} societa={s} />
       ))}

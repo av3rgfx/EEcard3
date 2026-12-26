@@ -95,8 +95,12 @@ const situazione = (da: ChiLoDice, di: DiArrivo, scelti: string[], oggi: string)
       where puo_ricevere_il_canone(c.id, m.mese, case when s.id is null then ${di.aChiId}::uuid end, s.id, ${oggi}::date)) as mesi
   from (select l.id, l.casa_id ${puoDirlo(da, di, oggi)}) q join casa c on c.id = q.casa_id left join societa s on s.id = ${di.aChiId}`;
 
+// «2027-02-01/127500»: un indirizzo o un modulo scritto a mano non deve arrivare al database.
+const MESE_VISTO = /^\d{4}-(0[1-9]|1[0-2])-01\/\d{1,12}$/;
+
 export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo, campi: CampiDellArrivo, adesso = new Date()): Promise<EsitoArrivo> {
   const daEE = "operatore" in da ? da : null;
+  if (!campi.mesi.every((m) => MESE_VISTO.test(m))) return { esito: "non-trovata" };
   if (![di.locazioneId, di.aChiId, di.modulo, ...("personaId" in da ? [da.personaId] : [])].every((id) => UUID.test(id))) return { esito: "non-trovata" };
   const oggi = oggiARoma(adesso);
   const giaScritti = async (tx: Esecutore, mesi: string[]): Promise<GiaScritto[]> =>
@@ -154,5 +158,6 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
         return { esito: "registrato" };
       },
     });
-  return mentreSiRegistra(di.modulo, registra);
+  // La pagina di chi possiede non ha il numero nel suo indirizzo: chiede com'è andata per l'affitto (richiediFraPoco).
+  return mentreSiRegistra(di.modulo, () => mentreSiRegistra(di.locazioneId, registra));
 }

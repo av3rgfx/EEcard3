@@ -2,6 +2,7 @@ import { ilGiorno } from "../guardiano/parole.ts";
 import { pochiGiorni, stessoMese } from "./bonifico.ts";
 import { nomeDeiMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
+import { quandoRegistrato } from "./incasso.ts";
 
 // «Ricevuto» e «È arrivato di meno» di chi riceve il canone sul suo conto (pezzo 7, sessione 7e; PRODUCT.md §10.3; scelte A–C del
 // ticket .scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md; ARCHITECTURE.md, «Esiti della sessione 7e»): «questi soldi
@@ -44,4 +45,16 @@ export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: stri
   if (!s.aLui) return `Sono già arrivati a un altro proprietario ${quanto}.`;
   if (s.daEE) return `ƎE ha già scritto che ${societa ? `sono arrivati a ${societa}` : "ti sono arrivati"} ${quanto}.`;
   return `${societa ? "Sono già confermati" : "Hai già confermato"} ${quanto}.`;
+}
+// L'ultimo, sempre in vista: «L'ultimo che hai confermato: 1.275,00 € per marzo, il 1° aprile.» Anche quando sono soldi mandati da ƎE.
+export function lUltimoInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
+  const quanto = `${euro(s.importo)}${perI(s.mesi)}, ${nelGiorno(s.giorno, oggi)}`;
+  if (s.come === "mandati") return `L'ultimo bonifico di ƎE: ${quanto}.`;
+  return `L'ultimo ${s.daEE ? "scritto da ƎE" : societa ? "già confermato" : "che hai confermato"}: ${quanto}.`;
+}
+
+// A chi arriva secondo, o trova un'altra cifra: chi ha scritto, quando e quanto. «io»: il nome di chi legge.
+export function giaScrittoInParole(g: { il: string; importo: number; aChi: string | null; chi: string | null }, oggi: string, io: string | null = null): string {
+  const chi = !g.aChi || g.chi ? "ƎE ha già scritto" : g.aChi === io ? "hai già confermato" : `${g.aChi} ha già confermato`;
+  return `${chi} ${euro(g.importo)} ${quandoRegistrato(g.il, oggi)}`;
 }

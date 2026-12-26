@@ -1,19 +1,23 @@
 import { data } from "react-router";
 import { type ClienteDentro, nonTrovata } from "../guardiano/guardiano.server.ts";
 import type { LeCaseDelCliente } from "../guardiano/case-del-cliente.server.ts";
+import { oggiARoma } from "../guardiano/guardiano.server.ts";
+import { registraLArrivo } from "../lavoro/arrivo.server.ts";
 import { cambiaLaPreferenza } from "../lavoro/preferenza.server.ts";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
+import { percheNo } from "./arrivo.ts";
 import { daConfermare } from "./casa.ts";
 import { confermaIlRicevuto } from "./ricevuto.server.ts";
 
-// Ciò che chi riceve i soldi fa dalla sua casa (pezzo 6, sessione 6e): «Ricevuto» e «Cambia». Vale per le due pagine che
+// Ciò che chi riceve i soldi fa dalla sua casa (pezzo 6, sessione 6e): «Ricevuto» e «Cambia»; dalla 7e anche il «Ricevuto» senza una
+// consegna, dove il canone va sul suo conto. Vale per le due pagine che
 // mostrano la casa, routes/casa.tsx e routes/casa-da-vicino.tsx. Chi può lo decidono le due funzioni, dal database: a tutti gli
 // altri si risponde come se la consegna, o la casa, non ci fosse.
 export async function azioneDellaCasa(request: Request, { chi, accesso }: Pick<ClienteDentro, "chi" | "accesso">) {
-  const modulo = await request.formData();
+  const campi = await request.formData();
   const campo = (nome: string) => {
-    const valore = modulo.get(nome);
+    const valore = campi.get(nome);
     return typeof valore === "string" ? valore : "";
   };
   switch (campo("intento")) {
@@ -29,6 +33,25 @@ export async function azioneDellaCasa(request: Request, { chi, accesso }: Pick<C
       if (esito.nonSiStampa) return data({ esito: "nome-da-riscrivere" as const, consegna }, { status: 422 });
       return data({ esito: esito.esito, consegna }, { status: 503 });
     }
+    // «Ricevuto» e «È arrivato di meno» dove il canone va sul suo conto (pezzo 7, sessione 7e). «per»: la società, se è sua. Se si può, e
+    // se è ancora ciò che ha letto, lo decide registraLArrivo; qui il perché diventa parole, e le cifre la pagina le rilegge.
+    case "arrivato": {
+      const [affitto, mese, modulo] = [campo("affitto"), campo("mese"), campo("modulo")];
+      const importo = campi.has("importo") ? campo("importo") : undefined;
+      const adesso = new Date();
+      const esito = await registraLArrivo(
+        accesso.db,
+        { personaId: chi.personaId },
+        { locazioneId: affitto, aChiId: campo("per") || chi.personaId, modulo },
+        { mesi: [mese], ...(importo !== undefined && { importo }), visti: campo("visti").split(",").filter(Boolean), incarico: campo("incarico") },
+        adesso,
+      );
+      if (esito.esito === "non-trovata") return nonTrovata();
+      if (esito.esito === "registrato") return data({ esito: esito.esito, affitto, modulo });
+      const oggi = oggiARoma(adesso);
+      const perche = percheNo(esito, { mese: mese.slice(0, 10), oggi, io: `${chi.nome} ${chi.cognome}` });
+      return data({ esito: esito.esito, affitto, modulo, perche, chiesti: esito.esito === "altri-soldi" ? esito.scritti.map((s) => s.id) : [] }, { status: 409 });
+    }
     case "preferenza": {
       const dopo = campo("preferenza");
       if (dopo !== "agenzia" && dopo !== "bonifico") throw new Response(null, { status: 400 });
@@ -42,5 +65,5 @@ export async function azioneDellaCasa(request: Request, { chi, accesso }: Pick<C
 
 // La pagina chiede com'è andata mentre un suo «Ricevuto» è ancora in corso: «richiedi fra poco» (useControllo).
 export function richiediFraPoco(request: Request, case_: LeCaseDelCliente["case"], oggi: string) {
-  if (request.method === "HEAD" && case_.some((c) => daConfermare(c, oggi).some(siStaRegistrando))) throw new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  if (request.method === "HEAD" && case_.some((c) => [...daConfermare(c, oggi), ...c.aperti.map((a) => a.id)].some(siStaRegistrando))) throw new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
 }

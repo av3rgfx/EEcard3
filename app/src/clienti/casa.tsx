@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import { Conferma, Importo, pulsantePrincipale } from "../componenti.tsx";
+import { Conferma, Importo, pulsantePrincipale, pulsanteSecondario } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { unita } from "../lavoro/importi.ts";
-import type { CasaInPagina, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
+import { ComeEAndata, RicevutoSulConto, useArrivo } from "./arrivo.tsx";
+import type { CasaInPagina, DaFare, GruppoDiCase, LeCaseInPagina, SocietaInPagina, Soldi } from "./casa.ts";
 import { collegamento, ConIlNumero } from "./chiama.tsx";
 import { DatiDelBonifico } from "./dati-del-bonifico.tsx";
 import { ComePreferisci, Ricevuto } from "./ricevuto.tsx";
@@ -20,6 +21,11 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
   // Con due ricevute nella pagina, spesso con lo stesso numero, ognuna dice di che cosa è (revisione della 6d).
   const daConfermare = casa.soldi.some((s) => s.bonifico?.conferma);
   const conLaConsegna = casa.soldi.some((s) => s.ricevuta) || casa.inAnticipo.some((p) => p.consegna);
+  // «Ricevuto» dove il canone va sul suo conto (sessione 7e): dal giorno dopo la scadenza in alto, prima in fondo e più quieto.
+  const arrivo = useArrivo(casa);
+  const inAlto = casa.ricevuti.filter((r) => r.daFare);
+  const ricevuti = (quali: CasaInPagina["ricevuti"]) => quali.map((r) => <RicevutoSulConto key={r.affitto} r={r} arrivo={arrivo} principale={r === inAlto[0] && !daConfermare} telefono={telefono} />);
+  const comeEAndata = <ComeEAndata arrivo={arrivo} telefono={telefono} />;
   return (
     <>
       <div id="la-casa" className="flex flex-col rounded-riquadro bg-carta p-3 shadow-carta due-colonne:flex-row">
@@ -67,6 +73,23 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {/* Subito sotto le cifre che ha cambiato (sessione 5a). */}
           {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
+          {/* Dove il canone va a chi possiede (sessione 7e): chi ha confermato, quando e quanto. Ciò che si è appena confermato lo dice già
+              la conferma. */}
+          {(casa.confermati.length > 0 || casa.ricevutaFirmata) && (
+            <div className="flex flex-col gap-2">
+              {casa.confermati
+                .filter((c) => c.id !== arrivo.registrato?.id)
+                .map((c) => (
+                  <p key={c.id} className="flex gap-3 text-base">
+                    <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
+                    <span className="min-w-0 wrap-anywhere">{unita(c.testo)}</span>
+                  </p>
+                ))}
+              {casa.ricevutaFirmata && <p className="text-base wrap-anywhere">{casa.ricevutaFirmata}</p>}
+            </div>
+          )}
+          {arrivo.inAlto && comeEAndata}
+          {ricevuti(inAlto)}
           {/* Il canone è pagato; dove sono i soldi è un'altra cosa, e si legge a parte (PRODUCT.md §10.3). Ciò che si può già
               ritirare viene prima di ciò che deve ancora arrivare: spesso è la stessa cifra. */}
           {casa.soldi.length > 0 && (
@@ -82,8 +105,22 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           )}
           {casa.consegna && <ConIlConto {...casa.consegna} telefono={telefono} />}
           {/* L'arancione è uno solo: se c'è un «Ricevuto» da premere, è il suo. */}
-          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare} conLaConsegna={conLaConsegna} />
+          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare && inAlto.length === 0} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
+          {casa.mesiDiPrima.length > 0 && (
+            <section aria-labelledby="di-prima" className="flex flex-col gap-1">
+              <h2 id="di-prima" className="text-base font-forte">
+                {casa.mesiDiPrima.length > 1 ? "Mesi di prima ancora aperti" : "Un mese di prima ancora aperto"}
+              </h2>
+              {casa.mesiDiPrima.map((m) => (
+                <p key={m} className="text-base wrap-anywhere">
+                  <ConIlNumero testo={unita(m)} telefono={telefono} />
+                </p>
+              ))}
+            </section>
+          )}
+          {!arrivo.inAlto && comeEAndata}
+          {ricevuti(casa.ricevuti.filter((r) => !r.daFare))}
           {/* In fondo: aperto, il suo «Salva» non sta accanto a un altro pulsante. */}
           {casa.preferenza && <ComePreferisci casa={casa.id} preferenza={casa.preferenza} ibanManca={casa.ibanManca} perLa={casa.perLa} telefono={telefono} />}
           {casa.prossimo && (
@@ -252,6 +289,35 @@ export function Sezione({ id, titolo, children }: { id: string; titolo: string; 
   );
 }
 
+// «Da fare» in cima a «Le mie case» (DESIGN.md, «Schermate del proprietario»; sessione 7e): una voce per cosa, con la casa, per chi, e un
+// solo pulsante che porta dove si fa. L'arancione è della prima.
+export function LeCoseDaFare({ daFare }: { daFare: DaFare[] }) {
+  if (daFare.length === 0) return null;
+  return (
+    <section aria-labelledby="da-fare" className="flex flex-col gap-3">
+      <h2 id="da-fare" className="text-sezione">
+        Da fare
+      </h2>
+      <ul className="flex flex-col gap-3">
+        {daFare.map((d, n) => (
+          <li key={`${d.href}-${d.titolo}`} className="flex flex-col gap-3 rounded-carta bg-carta p-4 shadow-carta laterale:flex-row laterale:items-center laterale:gap-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+              <p className="text-secondario text-testo-secondario">
+                {d.casa} · {d.ruolo}
+              </p>
+              <h3 className="text-base font-forte">{unita(d.titolo)}</h3>
+              <p className="text-base tabular-nums">{unita(d.testo)}</p>
+            </div>
+            <Link to={d.href} aria-label={`Apri la casa: ${d.casa}`} className={`${n === 0 ? pulsantePrincipale : pulsanteSecondario} text-center laterale:w-auto laterale:shrink-0 laterale:px-8`}>
+              Apri la casa
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // «Le mie case» (scelta P): i gruppi, e in ognuno le case a schede, con il disegno grande, l'indirizzo e lo stato del mese.
 export function LeMieCase({ gruppi }: { gruppi: GruppoDiCase[] }) {
   return gruppi.map((g) => (
@@ -290,7 +356,7 @@ export function RigheInCima({ righe, telefono }: { righe: string[]; telefono: st
   ));
 }
 
-export function CaseDovAbitavi({ abitate }: { abitate: LeCaseInPagina["abitate"] }) {
+export function CaseDovAbitavi({ abitate, telefono }: { abitate: LeCaseInPagina["abitate"]; telefono: string | null }) {
   if (abitate.length === 0) return null;
   return (
     <Sezione id="abitate" titolo="Case dove abitavi">
@@ -299,6 +365,11 @@ export function CaseDovAbitavi({ abitate }: { abitate: LeCaseInPagina["abitate"]
           <li key={`${String(n)}-${c.indirizzo}`} className="flex flex-col gap-1 border-b border-linea py-3 last:border-b-0">
             <span className="text-base font-forte wrap-anywhere">{c.indirizzo}</span>
             <span className="text-secondario text-testo-secondario wrap-anywhere">{c.testo}.</span>
+            {c.aperti && (
+              <span className="text-base wrap-anywhere">
+                <ConIlNumero testo={unita(c.aperti)} telefono={telefono} />
+              </span>
+            )}
           </li>
         ))}
       </ul>

@@ -679,6 +679,7 @@ describe("chi ha due ruoli, e chi abitava una casa", () => {
       {
         indirizzo: "Via dei Tigli 14, int. 3, Bologna",
         testo: "In affitto fino al 31 dicembre 2023: il tuo contratto e le tue ricevute restano da leggere fino al 31 dicembre 2028",
+        aperti: null,
       },
     ]);
     expect([dati.casa, dati.gruppi]).toEqual([null, []]);
