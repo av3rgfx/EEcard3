@@ -306,7 +306,7 @@ describe("chi può mandarla", () => {
 });
 
 describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
-  test("se Marta vende, chi ha comprato e Paolo non la aprono; Marta nemmeno, e Luca ne può mandare un'altra", async () => {
+  test("se Marta vende, chi ha comprato e Paolo non la aprono; Marta nemmeno, e Luca legge che non aspetta più", async () => {
     il("2027-03-03");
     const c = await manda(LUCA);
     await aMano(`update proprieta set al = '2027-03-10' where casa_id = '${ID_TIGLI}' and persona_id = '${ID_MARTA}';
@@ -540,6 +540,41 @@ describe("con un mese più vecchio ancora aperto", () => {
     expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: marzo.id }], altri: null, dopo: [{ quale: "La contabile di Luca Benassi per aprile", vedi: `/contabili/${aprile.id}/contabile.pdf` }] });
     expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ stato: 200 });
     expect(await daPremere(MARTA)).toMatchObject({ contabili: [{ id: aprile.id }], altri: null, dopo: [] });
+  });
+});
+
+describe("i mesi che si propongono, e la pagina di una contabile di prima", () => {
+  test("il primo del mese, prima che la notte scriva aprile, non si propone maggio: ci finirebbe la contabile di aprile", async () => {
+    il("2027-04-01", "00:20");
+    // Marzo è aperto e aprile non c'è ancora: solo marzo, e mai «marzo e maggio».
+    const scelte = async (casaId: string = ID_TIGLI, email: string = LUCA) => (await apre(email, `/casa/${casaId}/contabile?modulo=${randomUUID()}`)).dati.scelte.map((s) => s.mesi);
+    expect(await scelte()).toEqual([[MARZO]]);
+    await daSara(MARZO, 127_500);
+    expect((await laCasa(LUCA)).contabili.carica).toBeNull();
+    expect(await scelte()).toEqual([]);
+    expect((await manda(LUCA, { mesi: [MAGGIO] })).stato).toBe(409);
+    expect(await salvate()).toBe(0);
+    await notte(APRILE);
+    expect(await scelte()).toEqual([[APRILE], [APRILE, MAGGIO]]);
+    expect(await manda(LUCA, { mesi: [APRILE] })).toMatchObject(MANDATA);
+    // Un affitto dal 15, entro il 5, comincia dal mese dopo: a marzo non manca niente, e aprile si può mandare.
+    il("2027-03-16");
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: "2027-03-15", attivaDal: "2027-03-15", dovePaga: "bonifico-proprietario" });
+    await conAccount(personaN(43), "dario.neri@esempio.it");
+    await notte("2027-03-16");
+    expect(await scelte(casaN(43), "dario.neri@esempio.it")).toEqual([[APRILE]]);
+  });
+
+  test("tornando alla pagina di quella sostituita si legge che c'è la nuova, non di chiamare ƎE", async () => {
+    il("2027-03-03");
+    const prima = await manda(LUCA);
+    const nuova = await manda(LUCA, { sostituisce: prima.id });
+    const inviata = async (id: string) => (await apre(LUCA, `/casa/${ID_TIGLI}/contabile?modulo=${id}`)).dati.inviata;
+    expect(await inviata(prima.id)).toEqual({ titolo: "Contabile di marzo", testo: "Hai sostituito questa contabile con un'altra.", poi: "Vale quella nuova. Questa la apri solo tu, e ƎE.", vedi: `/contabili/${prima.id}/contabile.pdf` });
+    expect((await inviata(nuova.id))?.testo).toBe("Contabile sostituita. Quella di prima la apri solo tu, e ƎE.");
+    // Pagato marzo, di tutte e due si legge quello.
+    await daSara(MARZO, 127_500);
+    expect((await inviata(prima.id))?.poi).toBe("Il canone di marzo è già pagato.");
   });
 });
 

@@ -131,8 +131,9 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   // Prima ancora di «Ricevuto»: la contabile può essere dei soldi che ha già confermato (scelta C).
   const prima = r.primaChiede && parametri.get("altri") !== chiave(r) ? r.scritti.filter((s) => s.sempre && s.confermati && !altri.includes(s.id)) : [];
   const momento = attesa ? "attesa" : miei && arrivo.controllo === "controllo" ? "controllo" : daRispondere ? "domanda" : prima.length > 0 ? "gia" : meno ? "meno" : "pulsante";
-  // «Ricevuto» compare dove c'erano le risposte: il secondo tocco di chi preme due volte non lo prende.
-  const troppoPresto = useIlTempoDiVederla(momento);
+  // Dopo «Sono arrivati altri soldi» «Ricevuto» compare dove c'erano le risposte: il secondo tocco di chi preme due volte non lo prende.
+  // Senza JavaScript la risposta apre di nuovo la pagina, e vale lo stesso. Negli altri casi il primo tocco conta subito.
+  const troppoPresto = useIlTempoDiVederla(altri, parametri.has("altri"));
 
   const tocca = (importo: string | null) => {
     if (occupato || !inRete) return;
@@ -271,7 +272,7 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
             }}
           >
             <input type="hidden" name="ricevuto" value={chiave(r)} />
-            <Come />
+            <CheResta />
             <PulsanteConPerche id={`premi-${r.affitto}`} testo="Ricevuto" perche={inRete ? null : SENZA_RETE} occupato={occupato} secondario={!principale} />
             <LeContabili quali={r.contabili} />
           </form>
@@ -329,17 +330,16 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
 }
 const NIENTE_SOLLECITI = (inquilini: string) => `Connetto non manda solleciti: se serve, è ƎE a sentire ${inquilini || "chi abita la casa"}.`;
 
-// Chi vede la casa in due modi (?come=) resta in quello.
-function Come() {
+// Ciò che resta nell'indirizzo a ogni passo senza JavaScript: chi vede la casa in due modi (?come=) resta in quello, e chi ha risposto «Sono
+// arrivati altri soldi» (?altri=) non si sente fare di nuovo la stessa domanda.
+function useCheResta(): Record<string, string> {
   const [parametri] = useSearchParams();
-  const come = parametri.get("come");
-  return come && <input type="hidden" name="come" value={come} />;
+  return Object.fromEntries(["come", "altri"].flatMap((nome) => (parametri.get(nome) ? [[nome, parametri.get(nome) ?? ""]] : [])));
 }
+const CheResta = () => Object.entries(useCheResta()).map(([nome, valore]) => <input key={nome} type="hidden" name={nome} value={valore} />);
 function useIndirizzo(altro: Record<string, string> = {}) {
   const { pathname } = useLocation();
-  const [parametri] = useSearchParams();
-  const come = parametri.get("come");
-  return { pathname, search: new URLSearchParams({ ...(come && { come }), ...altro }).toString() };
+  return { pathname, search: new URLSearchParams({ ...useCheResta(), ...altro }).toString() };
 }
 
 function ApriDiMeno({ r, apri }: { r: RicevutoInPagina; apri: () => void }) {
@@ -518,7 +518,7 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegl
       }}
     >
       <input type="hidden" name="meno" value={chiave(r)} />
-      <Come />
+      <CheResta />
       <div className="flex flex-col gap-2">
         <label id={`${id}-domanda`} htmlFor={id} className="text-base font-forte">
           Quanto è arrivato sul conto?

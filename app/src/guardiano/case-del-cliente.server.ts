@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { indirizzoBreve, type Indirizzo } from "../lavoro/chi-e-dove.ts";
-import { meseDopo, scadenzaDelMese } from "../lavoro/correzione.ts";
+import { meseDopo, mesiDaAprire, scadenzaDelMese } from "../lavoro/correzione.ts";
 import { regolaCompleta, type RegolaDelCompenso, type RegolaScritta } from "../lavoro/compenso.ts";
 import type { DovePaga } from "../lavoro/incarico.ts";
 import type { SoldiGiaScritti } from "../lavoro/arrivo.ts";
@@ -72,6 +72,7 @@ export type ContoDellaConsegna = { trattenuto: boolean; incassato: number; calco
 type ContoLetto = { intestatario: string; iban: string; giorno: string; numero: number };
 type CasaLetta = Indirizzo & {
   id: string;
+  attivaDal: string;
   // «daSolo»: entra in Connetto da sé; si guarda solo dove il canone va a chi possiede (sessione 7h).
   proprietari: { id: string; nome: string; daSolo: boolean }[];
   incarico: { versione: string; dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null; contoDellaCasa: ContoLetto | null; contoDiChiRiceve: ContoLetto | null } | null;
@@ -238,7 +239,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
                   or k.id = any(d.mesi) or k.id = any(v.mesi) or k.id = any(array(select w.canone_del_mese_id from parte_dell_incasso w where w.incasso_id = any(array(select y.id from ${DA_CONSEGNARE}))))))) order by l.dal), '[]')
             from locazione l where l.casa_id = c.id and (l.al is null or l.al >= ${oggi}::date or exists(select from ${DA_CONSEGNARE})
               or exists(select from canone_del_mese k where k.id = any(d.mesi || v.mesi) and k.locazione_id = l.id))),
-          'diretto', d.diretto, 'possonoPoi', ${CHI_PUO_CONFERMARE(sql`${meseDopo(oggi)}::date`, oggi)},
+          'attivaDal', c.attiva_dal, 'diretto', d.diretto, 'possonoPoi', ${CHI_PUO_CONFERMARE(sql`${meseDopo(oggi)}::date`, oggi)},
           'scritti', case when d.diretto then ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi)} else '[]'::json end,
           'visti', (select coalesce(json_agg(coalesce(v.persona_id, v.societa_id)), '[]') from stato_visto v
             where v.casa_id = c.id and v.mese = ${mese}::date)) order by c.via, c.civico, c.interno, c.id), '[]')
@@ -492,7 +493,11 @@ const confermatiPrima = (casa: CasaLetta, sue: Fonti, chi: string, { corrente, p
 function daMandareDi(casa: CasaLetta, l: CasaLetta["locazioni"][number] | undefined, sue: Fonti, chi: string, prossimo: NonNullable<CasaDelCliente["affitto"]>["prossimo"], oggi: string): ContabileDaMandare[] {
   if (!casa.diretto || !l) return [];
   const aperti = l.mesi.filter((m) => m.manca > 0 && m.aggiunto === null && leggeIlMese(sue, m.mese, oggi)).map(({ mese, manca, possono }) => ({ mese, manca, possono }));
-  if (prossimo && prossimo.mese === meseDopo(oggi) && !l.mesi.some((m) => m.mese === prossimo.mese)) aperti.push({ mese: prossimo.mese, manca: prossimo.manca, possono: casa.possonoPoi });
+  // Il primo del mese la notte può non aver ancora scritto quello in corso: finché manca, quello dopo non si propone, o la contabile di aprile
+  // finirebbe su maggio.
+  const giorno = l.inVigore?.giorno;
+  const mancaQuelloDiOggi = l.dal !== null && !!giorno && mesiDaAprire({ dal: l.dal, al: l.al, attivaDal: casa.attivaDal }, giorno, l.mesi.map((m) => m.mese), oggi).some((m) => m.mese === meseDiOggi(oggi));
+  if (prossimo && prossimo.mese === meseDopo(oggi) && !mancaQuelloDiOggi && !l.mesi.some((m) => m.mese === prossimo.mese)) aperti.push({ mese: prossimo.mese, manca: prossimo.manca, possono: casa.possonoPoi });
   const conUna = new Set(l.contabili.filter((c) => c.diId === chi).flatMap(mesiCheAspettano));
   return casa.proprietari.flatMap(({ id, nome, daSolo }) => {
     const puo = aperti.map((m) => m.possono.includes(id) && !conUna.has(m.mese));

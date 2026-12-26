@@ -140,12 +140,15 @@ export function mandata(casa: CasaDelCliente, modulo: string, oggi: string): { t
   const c = casa.contabili.filter(siApre).find((x) => x.sua && x.siApre.id === modulo);
   if (!c) return null;
   const { sostituisce, risposta } = c.siApre;
+  const titolo = `Contabile ${deiMesi(c.mesi, oggi)}`;
+  const vedi = fileDellaContabile(c.siApre.id);
+  if (c.sostituita && c.aperti.length > 0) return { titolo, testo: "Hai sostituito questa contabile con un'altra.", poi: "Vale quella nuova. Questa la apri solo tu, e ƎE.", vedi };
   const poi = c.aspettano.length > 0 ? daConfermare(casa, c, oggi).poi : risposta === "arrivato" || c.aperti.length === 0 ? conIlPunto(`Il canone ${deiMesi(c.mesi, oggi)} è già pagato`) : (comEAndata(c, oggi) ?? "");
   return {
-    titolo: `Contabile ${deiMesi(c.mesi, oggi)}`,
+    titolo,
     testo: sostituisce ? "Contabile sostituita. Quella di prima la apri solo tu, e ƎE." : c.daSolo ? conIlPunto(`Contabile inviata a ${c.a}`) : "Contabile inviata.",
     poi,
-    vedi: fileDellaContabile(c.siApre.id),
+    vedi,
   };
 }
 

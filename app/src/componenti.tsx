@@ -41,12 +41,15 @@ export function useFuocoSullErrore<Elemento extends HTMLElement = HTMLFormElemen
 // Ciò che compare dove c'era altro: il secondo di due tocchi veloci cadrebbe lì, e risponderebbe prima che si legga. Per un momento non
 // ascolta, e ogni tocco che non ascolta fa ripartire l'attesa: tre tocchi in fila non rispondono più di due (sessione 7f). Non si spegne:
 // spento vorrebbe un perché (DESIGN.md, «Pulsanti spenti «con il perché»»), e non si raggiungerebbe con Tab. Conta quando la persona ha
-// toccato, non quando il telefono se ne accorge. «cambiato»: quando cambia, la cosa è nuova e l'attesa riparte.
+// toccato, non quando il telefono se ne accorge. «cambiato»: quando cambia, la cosa è nuova e l'attesa riparte. «giaNuova»: falso per ciò
+// che c'è da quando la pagina si apre, e non ha preso il posto di niente: lì il primo tocco conta subito.
 const IL_TEMPO_DI_VEDERLA = 700;
-export function useIlTempoDiVederla(cambiato?: unknown) {
-  const daQuando = useRef(0);
+export function useIlTempoDiVederla(cambiato?: unknown, giaNuova = true) {
+  const daQuando = useRef(-Infinity);
+  const nuova = useRef(giaNuova);
   useEffect(() => {
-    daQuando.current = performance.now();
+    if (nuova.current) daQuando.current = performance.now();
+    nuova.current = true;
   }, [cambiato]);
   return useCallback(({ timeStamp }: { timeStamp: number }) => {
     if (timeStamp - daQuando.current >= IL_TEMPO_DI_VEDERLA) return false;

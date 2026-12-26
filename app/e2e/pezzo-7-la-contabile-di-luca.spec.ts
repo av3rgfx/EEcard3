@@ -339,4 +339,31 @@ test.describe("la contabile di Luca", () => {
     expect(await arrivi()).toEqual([118_000]);
     await marta.context().close();
   });
+
+  // La risposta «Sono arrivati altri soldi» sta nell'indirizzo: se si perde, la stessa domanda torna sempre e non si conferma più niente.
+  for (const quanto of ["tutto", "di meno"] as const) {
+    test(`senza JavaScript, sono altri soldi: Marta lo dice una volta e conferma ${quanto}`, async ({ browser }) => {
+      await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 118_000]], il: "2027-03-02T08:42:00Z" });
+      const luca = await entra(browser, LUCA);
+      await manda(luca);
+      await luca.context().close();
+      const marta = await entra(browser, MARTA, LA_CASA, false);
+      const domanda = marta.getByRole("group", { name: "Sono gli stessi soldi?" });
+      await domanda.getByRole("link", { name: "Sono arrivati altri soldi" }).click();
+      if (quanto === "tutto") {
+        await ricevuto(marta).click();
+      } else {
+        await marta.getByRole("link", { name: "È arrivato di meno" }).click();
+        await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).fill("50");
+        await marta.getByRole("button", { name: "Continua" }).click();
+      }
+      await expect(domanda).toHaveCount(0);
+      await expect(marta.getByRole("main")).toContainText("Hai già confermato 1.180,00\u00a0€ per marzo, il 2 marzo.");
+      await marta.getByRole("button", { name: "Sì, sono altri soldi" }).click();
+      await expect(marta.getByRole("main")).toContainText(quanto === "tutto" ? "Marzo è pagato" : "mancano 45,00\u00a0€");
+      expect(await arrivi()).toEqual([118_000, quanto === "tutto" ? 9_500 : 5_000]);
+      expect(await contabili()).toEqual([quanto === "tutto" ? "arrivato" : "di-meno"]);
+      await marta.context().close();
+    });
+  }
 });
