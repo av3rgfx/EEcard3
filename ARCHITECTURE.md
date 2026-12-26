@@ -262,7 +262,7 @@ Le decisioni sono in [PRODUCT.md](PRODUCT.md) §12, con la data; in quale sessio
 - **L'IBAN di ƎE,** fino al 7-bis, lo cambia solo un comando di chi mantiene Connetto, con la verifica scritta.
 - **«Dove si paga» comunicato:** la consegna porta anche come è stato dato, non più solo «al banco», e vale per il conto di quel momento: un conto nuovo la fa tornare da fare (7d). «Dove si paga» si può dare con una raccomandata o a mano, **mai per email o SMS:** la pagina promette che ƎE non chiede così di pagare su un altro conto, e chi abita deve poter riconoscere una truffa. La stessa scelta serve all'informativa (che può andare anche per email), se no per chi non viene in agenzia non si può chiudere senza scrivere una cosa falsa.
 - **Una conferma scritta da ƎE** (7f, *fatta il 26/12/2026*) porta la base in un campo suo, obbligatorio; le due basi hanno due frasi diverse (docs/PIANO.md, riga 7). L'estratto conto si guarda e non si conserva; con l'estratto il giorno dell'accredito è obbligatorio, se lo dice chi ha ricevuto è facoltativo. Se basta che lo dica è una domanda aperta (STATUS.md): costruite tutte e due, *da confermare* («Esiti della sessione 7f»).
-- **La contabile mostrata a un altro inquilino** (7h) è una condizione in più nello stesso punto del guardiano che decide chi apre il file, con il giorno in cui si dà e quello in cui si toglie. Vale per una contabile alla volta e per chi è inquilino oggi della stessa locazione, e finisce quando uno dei due esce; una copia già scaricata resta a chi l'ha. «Di chi è» e «chi l'ha caricata» si salvano separati.
+- **La contabile mostrata a un altro inquilino** (7h; *dal 26/12/2026 passa al pezzo 12,* «Esiti della sessione 7h») è una condizione in più nello stesso punto del guardiano che decide chi apre il file, con il giorno in cui si dà e quello in cui si toglie. Vale per una contabile alla volta e per chi è inquilino oggi della stessa locazione, e finisce quando uno dei due esce; una copia già scaricata resta a chi l'ha. «Di chi è» e «chi l'ha caricata» si salvano separati.
 - **Soldi con la stessa cifra** (7e): la lettura di «Sono altri soldi» guarda anche i giorni in cui sono stati scritti, non solo quelli di arrivo. Chiude il caso trovato nella 7b: il giorno di oggi scritto al posto di quello della banca. I 20 giorni non cambiano.
 
 ### Strumenti di lavoro (27/11/2026, decisione dell'utente)
@@ -1467,6 +1467,58 @@ Chi apre la contabile di ƎE, l'IBAN in Connetto e «Dove si paga» che torna da
 Dopo le correzioni della rilettura, altri tre giri interi, tutti verdi: scheda 25,1–26,3 (dove si paga a chi possiede 25,6–27,1), «Soldi arrivati a…» 24,0–24,8 (adesso guarda anche le altre case dello stesso inquilino), la casa di chi riceve 25,1–28,7, coda 22,6–24,4, «Registra il bonifico» 25,0–26,2.
 
 La macchina va a momenti: la coda, che questa sessione non tocca, oscilla di 5 ms fra un'ora e l'altra; più presto, con altro in esecuzione, la scheda è arrivata a 35. Con la stessa macchina, senza la lettura nuova la scheda era più veloce di circa 1,5 ms. È la pagina che cresce di più da qui in poi: alleggerirla è nella 7m.
+
+## Esiti della sessione 7h (26/12/2026, scelte dell'agente)
+La contabile di chi abita: chi paga con bonifico sul conto di chi possiede può mandare il PDF della banca, e chi riceve i soldi risponde ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), proposte 2, 4 e 6, scelte B, C, E, G, J, L, M e N; decisioni dell'utente in PRODUCT.md §7, regole 13 e 14, §10.7 e §12, 26/12/2026). Testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7h»; verifiche in STATUS.md. Una migrazione (0038: tre tabelle nuove, nessuna riga che c'era cambia), nessuna libreria nuova. Indirizzi nuovi: `/casa/:casa/contabile` (la pagina), `/casa/:casa/contabile/file` (dove parte il file), `/contabili/:contabile/contabile.pdf` e, per chi lavora in agenzia, `/lavoro/contabili/:contabile/contabile.pdf`.
+
+**È una prova, non un incasso.** Tre tabelle a parte: la contabile, i suoi mesi, la risposta. Nessuna è letta da `conto_del_mese`: quanto manca non cambia, e un mese che deve ancora nascere resta da nascere. Fra le basi di una conferma scritta da ƎE la contabile non c'è, e la scheda della casa lo dice. Nessun passaggio la aspetta: «Ricevuto», «Soldi arrivati a…» e la notte funzionano come nella 7f, e nessuna pagina dice che manca.
+
+**Chi la apre** lo decide una regola sola, `apreLaContabileDiChiAbita` in `src/guardiano/tabella.ts`. La usano la casa, «Ricevute», la scheda della casa di ƎE e le due strade del file, che la chiedono **ogni volta che si apre**:
+- chi l'ha caricata, o chi rappresenta oggi la società che abita: anche quelle sostituite, e per 5 anni dopo l'uscita, come il canone;
+- chi riceveva **quei** soldi quando è partita, o chi rappresenta oggi quella società, finché possiede la casa: solo l'ultima, non quelle sostituite. Se chi l'ha mandata non abita più lì, solo finché un suo mese è aperto. Chi compra la casa non la apre, e chi ha venduto nemmeno;
+- chi lavora nell'agenzia di quella casa.
+
+Gli altri che leggono quel mese sanno che c'è, di chi è e chi la conferma, finché aspetta. Il suo numero e il giorno a loro non arrivano, nemmeno nei dati nascosti della pagina. «Non c'è» e «non puoi» sono la stessa risposta.
+
+**Il file.** Lavorazione unica con la contabile di ƎE (`src/lavoro/pdf-da-fuori.server.ts`, tolta da `contabile.server.ts`): si scrive sul disco contando, si controlla che cominci e finisca come un PDF, che si apra e che abbia al massimo 20 pagine, un file per volta, e poi va nel database a pezzi. Il nome di partenza non si salva; quello del file lo sceglie Connetto («Contabile-2027-03.pdf»). Esce con `no-store`, sempre come PDF e mai come pagina. *Decise e scritte:* con una **password** si rifiuta («non si apre»); **scaricato a metà** si rifiuta, perché manca la fine (`%%EOF` negli ultimi 1024 byte; prima chi lo apriva lo riparava, e passava); con un **programma o un allegato** dentro si salva com'è, e le intestazioni gli tolgono ciò che potrebbe fare da pagina. La regola della fine vale adesso **anche per la contabile di ƎE**. `server.js` rifiuta ogni invio sopra 100 KB: questa strada è la seconda eccezione.
+
+**Il segno di riconoscimento** (`impronta`) lo calcola il database sul file com'è arrivato. Per ora serve solo a dire se un invio ripetuto è lo stesso file; l'avviso sullo stesso file usato due volte è nel pezzo 12.
+
+**Per quali mesi.** Dal più vecchio che non ne ha già una in attesa, di fila, fino a quello che viene. A chi e per quali mesi lo dice il guardiano (`daMandare`), prima di leggere il file e di nuovo con la casa bloccata; il database controlla una terza volta. «Al massimo una in attesa per persona e per mese» è nel trigger, non solo nell'app.
+
+**«Da confermare» non è scritto da nessuna parte:** è una contabile non sostituita, senza risposta, con almeno un mese aperto che chi la riceve può ancora confermare (`mesiCheAspettano`). Così si chiude da sola quando i suoi mesi sono pagati, per qualunque strada, e se ne copre due e uno solo è pagato resta per l'altro.
+
+**Le risposte** (`risposta_alla_contabile`, una sola per contabile, mai cambiata):
+- **«Ricevuto»** chiude tutte le contabili che non hanno più niente da aspettare, anche una arrivata dopo che la pagina si era aperta. Con una contabile di più mesi si confermano insieme, con un arrivo solo e la cifra intera in vista;
+- **«È arrivato di meno»** chiude solo quella di cui sono i soldi. Con due contabili la pagina chiede di chi sono; «Di più di una contabile, o non lo so» non ne chiude nessuna. Se una parte la scrive ƎE, la contabile resta da confermare;
+- **«È quello che ho già confermato»** chiude la contabile senza aggiungere soldi. Compare **prima** di «Ricevuto» se chi riceve ha già confermato soldi che possono essere quelli e che nessuna contabile ha ancora, con cifra e giorno in vista. Se avevano già risposto a un'altra contabile compare **dopo**, in «Questi sono altri soldi?», e la pagina dice di chi erano.
+
+**Gli stessi soldi una volta sola.** `registraLArrivo` è la stessa della 7e, con una riga in più che scrive le risposte nella stessa operazione. Ordine dei blocchi invariato: casa, società, persone, mesi, serie; la contabile si blocca dopo i mesi. `tutto-insieme.test.ts` manda, cambia e chiude contabili insieme a tutto il resto: nessun blocco incrociato, mai più del dovuto, mai due in attesa per la stessa persona e lo stesso mese, mai un file senza riga.
+
+**Un messaggio solo,** a chi deve confermare, senza cifre e solo se entra in Connetto: per la prima contabile, e di nuovo per quella mandata dopo «di meno». Cambiarla non ne manda.
+
+**«Ricevute»** legge anche i soldi arrivati a chi possiede (scelta M): chi l'ha confermato e quando, con la sua contabile se chi guarda la può aprire. Non è una ricevuta, e la pagina lo dice: quella firmata si chiede a chi ha avuto i soldi. Dove si è sempre pagato a chi possiede non si parla più di ricevute di carta date da ƎE.
+
+**Un errore trovato per strada:** la parte di richiesta che cerca chi rappresenta oggi una società (`chiRappresenta`) usava un nome corto che altre richieste usano già; lì dentro rispondeva con chi rappresenta una società qualunque. Adesso ha un nome suo, e una prova.
+
+**Da confermare,** con motivo e alternativa:
+- **chi riceveva quel mese, non chi riceve oggi:** se dal 10 marzo si paga in agenzia, la contabile di marzo la apre e la conferma ancora Marta. *Alternativa:* passarla a chi riceve adesso;
+- **chi ha venduto non la apre più.** *Motivo:* è la regola della contabile di ƎE, fino al pezzo 17-bis. *Alternativa:* lasciargli quelle del suo periodo;
+- **chi l'ha caricata la apre per 5 anni dopo l'uscita.** *Alternativa:* solo finché abita lì;
+- **cambiarla cambia solo il file,** non i mesi, e tiene quelli ancora aperti. *Alternativa:* scegliere di nuovo i mesi: un modo in più di sbagliare;
+- **al massimo 20 al giorno per persona.** *Motivo:* ogni file resta per sempre, e cambiarla senza fine riempirebbe il database. *Alternativa:* un altro numero, o nessun massimo;
+- **«È quello che ho già confermato» non manda messaggi e non si toglie,** a parte gli 8 secondi di «Annulla». *Motivo:* la risposta si legge nella casa, e Luca può mandarne un'altra. *Alternativa:* poterla togliere: è nel pezzo 8, con gli altri «Ricevuto» sbagliati;
+- **un PDF con un programma o un allegato si accetta.** *Motivo:* può averlo anche un PDF vero della banca (ipotesi), e aperto da Connetto non può fare niente. *Alternativa:* rifiutarlo;
+- **per mandarla serve JavaScript;** per confermarla no. *Motivo:* il file parte a pezzi, con quanto manca in vista. *Alternativa:* un modulo semplice, che oggi `server.js` rifiuterebbe;
+- **Sara le apre dalla scheda della casa e non da «Soldi arrivati a…»,** perché lì sembrerebbero una base. *Alternativa:* un collegamento anche lì.
+
+**Rimandato: Luca che mostra la contabile a un altro inquilino, e la toglie.** Era l'ultima parte, da fare solo se la sessione non era piena: lo era. Passa al pezzo 12, **obbligatoria prima dei clienti veri** (docs/PIANO.md, riga 12). Il posto c'è: è una condizione in più nella regola unica, e «di chi è» e «chi l'ha caricata» sono già salvati separati.
+
+@@RILETTURA
+
+**Velocità.** Nessun limite e nessun tetto di richieste alzato, nessuna lettura in più nella coda. Sei voci nuove in `tetti-velocita.json`. Nei dati grandi tre mesi su quattro hanno una contabile, e una su dieci è stata cambiata. In ms, nella sessione cloud, macchina senza altro in esecuzione; «prima» è il ramo principale a inizio sessione.
+
+@@VELOCITA
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
