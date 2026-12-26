@@ -12,6 +12,10 @@ export default [
   route("benvenuto", "routes/benvenuto.tsx"),
   route("casa", "routes/casa.tsx"),
   route("casa/:casa", "routes/casa-da-vicino.tsx"),
+  // La contabile di chi abita (pezzo 7, sessione 7h): la pagina per mandarla e, senza una pagina intorno, il file che parte e quello che si apre.
+  route("casa/:casa/contabile", "routes/contabile.tsx"),
+  route("casa/:casa/contabile/file", "routes/contabile-che-parte.ts"),
+  route("contabili/:contabile/contabile.pdf", "routes/contabile-di-chi-abita-file.ts"),
   route("ricevute", "routes/ricevute.tsx"),
   route("ricevute/:ricevuta", "routes/ricevuta.tsx"),
   // Solo il file, senza una pagina intorno (sessione 5d).
@@ -45,6 +49,7 @@ export default [
   route("lavoro/case/:casa/consegna/anteprima", "routes/lavoro-consegna-anteprima.ts"),
   route("lavoro/case/:casa/consegna/contabile", "routes/lavoro-consegna-contabile.ts"),
   route("lavoro/ricevute/:ricevuta/:file", "routes/lavoro-ricevuta-file.ts"),
+  route("lavoro/contabili/:contabile/contabile.pdf", "routes/lavoro-contabile-file.ts"),
   route("lavoro/societa/:societa", "routes/lavoro-societa.tsx"),
   // Ogni altro indirizzo /lavoro/…: «Pagina non trovata», dei clienti o dello spazio di lavoro secondo chi chiede.
   route("lavoro/*", "routes/lavoro-non-trovata.tsx"),

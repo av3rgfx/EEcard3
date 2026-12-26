@@ -20,7 +20,7 @@ export const chiRappresenta = (societa: SQL, oggi: string) => sql`(
 
 // Gli SMS non passano dal tetto dei 20 al giorno, che è dell'accesso (ARCHITECTURE.md, «Accesso»): i messaggi essenziali non si
 // fermano. Nel registro va solo il tipo dell'errore, mai a chi.
-export async function avvisaChiPuo(tipo: Extract<Messaggio["tipo"], "canone-pagato" | "canone-consegnato">, chi: () => Promise<{ a: Recapito | null; avviso: Avviso }[]>) {
+export async function avvisaChiPuo(tipo: Extract<Messaggio["tipo"], "canone-pagato" | "canone-consegnato" | "contabile-da-confermare">, chi: () => Promise<{ a: Recapito | null; avviso: Avviso }[]>) {
   const senzaFermare = async (fai: () => Promise<unknown>) => {
     try {
       await fai();

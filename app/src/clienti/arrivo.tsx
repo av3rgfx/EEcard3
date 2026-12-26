@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
-import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, PulsanteConPerche, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
+import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, scelta, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
 import { euro, importoScritto, leggiImporto, unita } from "../lavoro/importi.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { QUANTO, troppo, type RicevutoInPagina } from "./arrivo.ts";
 import type { CasaInPagina } from "./casa.ts";
 import { collegamento, ConIlNumero } from "./chiama.tsx";
+import { conIlPunto } from "./giorni.ts";
 import { PartePoi, SENZA_RETE, useFraPoco, useInRete } from "./ricevuto.tsx";
 
 // «Ricevuto» e «È arrivato di meno» di chi riceve il canone sul suo conto (pezzo 7, sessione 7e; DESIGN.md, «Testi e forme dell'agente
@@ -14,7 +15,9 @@ import { PartePoi, SENZA_RETE, useFraPoco, useInRete } from "./ricevuto.tsx";
 // database («registrati», con il numero del modulo), mai da ciò che è partito.
 
 type Esito = { esito: string; affitto?: string; modulo?: string; perche?: string; chiesti?: string[] };
-type Invio = { mese: string; incarico: string; modulo: string; importo: string | null; visti: string[] };
+type Invio = { mese: string; incarico: string; modulo: string; importo: string | null; visti: string[]; contabili: string[] };
+// «È quello che ho già confermato» (sessione 7h): la contabile che si chiude, e i soldi già confermati che si leggevano.
+type Chiusura = { contabile: string; di: string; visti: string[] };
 
 // Uno per la pagina: la parte del mese sparisce quando il mese è confermato, ma che cosa è successo si deve leggere lo stesso.
 export function useArrivo(casa: CasaInPagina) {
@@ -44,11 +47,17 @@ export function useArrivo(casa: CasaInPagina) {
       daCapo();
       setLetta(risposta);
     },
-    manda(r: RicevutoInPagina, { importo, visti, ...parte }: Invio) {
+    chiudi(r: RicevutoInPagina, { contabile, visti }: Chiusura) {
+      daCapo();
+      setLetta(risposta);
+      setUltimo({ modulo: contabile, affitto: r.affitto, inAlto: r.daFare });
+      void invio.submit({ intento: "gia-confermato", affitto: r.affitto, per: r.per, contabile, visti: visti.join(",") }, { method: "post" });
+    },
+    manda(r: RicevutoInPagina, { importo, visti, contabili, ...parte }: Invio) {
       daCapo();
       setLetta(risposta);
       setUltimo({ modulo: parte.modulo, affitto: r.affitto, inAlto: r.daFare });
-      void invio.submit({ intento: "arrivato", affitto: r.affitto, per: r.per, ...parte, visti: visti.join(","), ...(importo !== null && { importo }) }, { method: "post" });
+      void invio.submit({ intento: "arrivato", affitto: r.affitto, per: r.per, ...parte, visti: visti.join(","), contabili: contabili.join(","), ...(importo !== null && { importo }) }, { method: "post" });
     },
     // Senza gli 8 secondi: la domanda aperta prima che la pagina avesse JavaScript.
     parte(r: RicevutoInPagina, modulo: string) {
@@ -95,14 +104,21 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   if (arrivo.registrato?.id === modulo) setModulo(r.modulo);
   const [meno, setMeno] = useState(parametri.get("meno") === chiave(r));
   const [scritta, setScritta] = useState(parametri.get("importo") ?? "");
+  // Di chi sono i soldi arrivati di meno, se le contabili sono più di una (scelta E).
+  const [diChi, setDiChi] = useState<string | null>(null);
   const [passo, setPasso] = useState<{ chiede: boolean; invio: Invio } | null>(null);
+  const [chiude, setChiude] = useState<Chiusura | null>(null);
   const [partito, setPartito] = useState<Invio | null>(null);
+  // I soldi già confermati per cui ha risposto «Sono arrivati altri soldi», prima di «Ricevuto».
+  const [altri, setAltri] = useState<string[]>([]);
   // Un altro mese, o un'altra cifra: ciò che era scritto non vale più. Ciò che sta già partendo sì, e decide il server.
   const [visto, setVisto] = useState(r.mese);
   if (visto !== r.mese) {
     setVisto(r.mese);
     setMeno(false);
     setScritta("");
+    setDiChi(null);
+    setAltri([]);
   }
 
   const miei = arrivo.affitto === r.affitto;
@@ -111,29 +127,47 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   // Il server può aver trovato soldi scritti mentre la pagina era aperta: la domanda torna, con quelli.
   const chiesti = miei && partito ? arrivo.chiesti : null;
   const daRispondere = passo?.chiede ? passo.invio : chiesti ? partito : null;
-  const attesa = passo !== null && !passo.chiede;
-  const momento = attesa ? "attesa" : miei && arrivo.controllo === "controllo" ? "controllo" : daRispondere ? "domanda" : meno ? "meno" : "pulsante";
+  const attesa = chiude !== null || (passo !== null && !passo.chiede);
+  // Prima ancora di «Ricevuto»: la contabile può essere dei soldi che ha già confermato (scelta C).
+  const prima = r.primaChiede && parametri.get("altri") !== chiave(r) ? r.scritti.filter((s) => s.sempre && s.confermati && !altri.includes(s.id)) : [];
+  const momento = attesa ? "attesa" : miei && arrivo.controllo === "controllo" ? "controllo" : daRispondere ? "domanda" : prima.length > 0 ? "gia" : meno ? "meno" : "pulsante";
+  // «Ricevuto» compare dove c'erano le risposte: il secondo tocco di chi preme due volte non lo prende.
+  const troppoPresto = useIlTempoDiVederla(momento);
 
   const tocca = (importo: string | null) => {
     if (occupato || !inRete) return;
     arrivo.dimentica();
-    const invio = { mese: r.mese, incarico: r.incarico, modulo, importo, visti: [] };
-    setPasso({ chiede: forse(importo === null ? r.manca : centesimiDi(importo)).length > 0, invio });
+    const [sola, ...altre] = r.contabili;
+    const invio = { mese: r.mese, incarico: r.incarico, modulo, importo, visti: altri, contabili: importo === null ? [] : altre.length > 0 ? r.contabili.filter((c) => c.id === diChi).map((c) => c.id) : sola ? [sola.id] : [] };
+    setPasso({ chiede: forse(importo === null ? r.manca : centesimiDi(importo)).some((s) => !altri.includes(s.id)), invio });
   };
   useFraPoco(attesa, () => {
     setPasso(null);
+    setChiude(null);
     // Se intanto la rete è caduta non è partito niente: il pulsante torna, spento, con il perché.
-    if (!passo || !navigator.onLine) return;
+    if (!navigator.onLine) return;
+    if (chiude) {
+      arrivo.chiudi(r, chiude);
+      return;
+    }
+    if (!passo) return;
     setPartito(passo.invio);
     arrivo.manda(r, passo.invio);
   });
+  const chiudiLa = (visti: RicevutoInPagina["scritti"]) => (contabile: RicevutoInPagina["contabili"][number]) => {
+    if (occupato || !inRete) return;
+    arrivo.dimentica();
+    setPasso(null);
+    setPartito(null);
+    setChiude({ contabile: contabile.id, di: contabile.di, visti: visti.map((s) => s.id) });
+  };
 
   // Il fuoco segue il passo: la domanda, il campo, «Annulla», e poi di nuovo il pulsante. Mai se intanto la persona è altrove.
   const zona = useRef<HTMLElement>(null);
-  const prima = useRef(momento);
+  const momentoPrima = useRef(momento);
   useEffect(() => {
-    if (prima.current !== momento && momento !== "controllo" && fuocoLibero(zona.current)) (zona.current?.querySelector<HTMLElement>("[data-fuoco]") ?? zona.current?.querySelector("button"))?.focus();
-    prima.current = momento;
+    if (momentoPrima.current !== momento && momento !== "controllo" && fuocoLibero(zona.current)) (zona.current?.querySelector<HTMLElement>("[data-fuoco]") ?? zona.current?.querySelector("button"))?.focus();
+    momentoPrima.current = momento;
   }, [momento]);
 
   const id = `ricevuto-${r.affitto}`;
@@ -146,44 +180,54 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
     <section ref={zona} aria-labelledby={id} className={`flex flex-col gap-3 ${r.daFare ? "rounded-interno border border-linea bg-tenue p-4" : "border-t border-linea pt-4"}`}>
       <div className="flex flex-col gap-1">
         <h2 id={id} className={`wrap-anywhere ${r.daFare ? "text-sezione" : "text-base font-forte"}`}>
-          {unita(r.titolo)}
+          {unita(momento === "gia" ? mandate(r.contabili) : r.titolo)}
         </h2>
-        <p className="text-base wrap-anywhere">
-          <strong className="font-forte whitespace-nowrap tabular-nums">{unita(r.cifra)}</strong>
-          {r.da && `, ${r.da}`}
-        </p>
+        {r.contabili.length > 0 ? (
+          r.che && momento !== "gia" && <p className="text-base wrap-anywhere">{unita(r.che)}</p>
+        ) : (
+          <p className="text-base wrap-anywhere">
+            <strong className="font-forte whitespace-nowrap tabular-nums">{unita(r.cifra)}</strong>
+            {r.da && `, ${r.da}`}
+          </p>
+        )}
         {r.daPrima && <p className="text-base wrap-anywhere">{unita(r.daPrima)}</p>}
       </div>
       {momento === "attesa" ? (
         <PartePoi
           id={`parte-${r.affitto}`}
-          cosa={passo ? confermaDi(passo.invio.importo) : ""}
+          cosa={chiude ? `Si chiude la contabile di ${conIlPunto(chiude.di)} Non si aggiungono soldi.` : passo ? confermaDi(passo.invio.importo) : ""}
           annulla={() => {
             setPasso(null);
+            setChiude(null);
           }}
         />
       ) : momento === "controllo" ? (
         <Controllo cosa="il «Ricevuto» è arrivato" seLibero />
       ) : daRispondere ? (
-        <SonoAltriSoldi testi={forse(daRispondere.importo === null ? r.manca : centesimiDi(daRispondere.importo), chiesti ?? []).map((s) => s.testo)}>
-          <SiSonoAltri
-            rispondi={() => {
-              const quelli = forse(daRispondere.importo === null ? r.manca : centesimiDi(daRispondere.importo), chiesti ?? []);
-              arrivo.dimentica();
-              setPasso({ chiede: false, invio: { ...daRispondere, visti: [...new Set([...quelli.map((s) => s.id), ...(chiesti ?? [])])] } });
-            }}
-          />
-          <button
-            type="button"
-            className={secondarioNelFoglio}
-            onClick={() => {
-              arrivo.dimentica();
-              setPasso(null);
-            }}
-          >
-            No, sono gli stessi
-          </button>
-        </SonoAltriSoldi>
+        <SonoAltriSoldi
+          scritti={forse(daRispondere.importo === null ? r.manca : centesimiDi(daRispondere.importo), chiesti ?? []).filter((s) => !altri.includes(s.id))}
+          contabili={r.contabili}
+          sonoAltri={(quelli) => {
+            arrivo.dimentica();
+            setPasso({ chiede: false, invio: { ...daRispondere, visti: [...new Set([...daRispondere.visti, ...quelli.map((s) => s.id), ...(chiesti ?? [])])] } });
+          }}
+          chiudi={chiudiLa}
+          annulla={() => {
+            arrivo.dimentica();
+            setPasso(null);
+          }}
+        />
+      ) : momento === "gia" ? (
+        <SonoQuesti
+          r={r}
+          arrivo={arrivo}
+          scritti={prima}
+          chiudi={chiudiLa(prima)}
+          sonoAltri={() => {
+            arrivo.dimentica();
+            setAltri(prima.map((s) => s.id));
+          }}
+        />
       ) : senzaPulsante ? (
         <SenzaJavaScript r={r} arrivo={arrivo} modulo={modulo} importo={null} scritti={forse(r.manca)} testo="Sì, ricevuto">
           <p className="text-base font-forte">Hai visto {unita(r.cifra)} sul conto?</p>
@@ -201,6 +245,8 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
             occupato={occupato}
             inRete={inRete}
             principale={principale}
+            diChi={diChi}
+            scegliDiChi={setDiChi}
             conferma={() => {
               tocca(scritta);
             }}
@@ -213,18 +259,19 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
         )
       ) : (
         <>
-          <p className="text-base">Premi «Ricevuto» solo quando vedi i soldi sul conto.</p>
+          <p className="text-base wrap-anywhere">{r.contabili.length > 0 && `${dicono(r.contabili)} `}Premi «Ricevuto» solo quando vedi i soldi sul conto.</p>
           <form
             method="get"
             className={filaDelFoglio}
             onSubmit={(evento) => {
               evento.preventDefault();
-              tocca(null);
+              if (!troppoPresto(evento)) tocca(null);
             }}
           >
             <input type="hidden" name="ricevuto" value={chiave(r)} />
             <Come />
             <PulsanteConPerche id={`premi-${r.affitto}`} testo="Ricevuto" perche={inRete ? null : SENZA_RETE} occupato={occupato} secondario={!principale} />
+            <LeContabili quali={r.contabili} />
           </form>
           <ApriDiMeno
             r={r}
@@ -286,9 +333,22 @@ function ApriDiMeno({ r, apri }: { r: RicevutoInPagina; apri: () => void }) {
   );
 }
 
-// La domanda compare dove c'era «Ricevuto»: per un momento «Sì, sono altri» non ascolta. «No, sono gli stessi» risponde sempre: non
-// registra niente.
-function SiSonoAltri({ rispondi }: { rispondi: () => void }) {
+// Che cosa dice una contabile, e che cosa no (disegno 08 di docs/schermate/7-revisione/).
+const dicono = (contabili: RicevutoInPagina["contabili"]) => {
+  const [c, ...altre] = contabili;
+  if (!c) return "";
+  return altre.length > 0 ? "Le contabili dicono che i bonifici sono partiti, non che sono arrivati." : `La contabile di ${c.di}, inviata ${c.inviata}, dice che il bonifico è partito, non che è arrivato.`;
+};
+const mandate = (contabili: RicevutoInPagina["contabili"]) => (contabili.length === 1 && contabili[0] ? `${contabili[0].di} ha mandato una contabile ${contabili[0].inviata}` : `Ci sono ${String(contabili.length)} contabili da confermare`);
+const LeContabili = ({ quali }: { quali: RicevutoInPagina["contabili"] }) =>
+  quali.map((c) => (
+    <a key={c.id} href={c.vedi} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento} text-center wrap-anywhere`}>
+      {quali.length > 1 ? `Vedi la contabile di ${c.di}, ${c.inviata}` : "Vedi la contabile"}
+    </a>
+  ));
+
+// La risposta compare dove c'era altro: per un momento non ascolta. «No, sono gli stessi» e «Annulla» rispondono sempre: non registrano niente.
+function Risposta({ testo, rispondi }: { testo: string; rispondi: () => void }) {
   const troppoPresto = useIlTempoDiVederla();
   return (
     <button
@@ -298,13 +358,46 @@ function SiSonoAltri({ rispondi }: { rispondi: () => void }) {
         if (!troppoPresto(evento)) rispondi();
       }}
     >
-      Sì, sono altri
+      {testo}
     </button>
   );
 }
 
-// «Questi sono altri soldi?» con ciò che è già scritto. I due pulsanti sono uguali: nessuna delle due risposte è quella giusta per tutti.
-function SonoAltriSoldi({ testi, children }: { testi: string[]; children: ReactNode }) {
+// «È quello che ho già confermato»: con più contabili si dice quale. Chiude quella, e non aggiunge soldi.
+const quelloGiaConfermato = (contabili: RicevutoInPagina["contabili"], c: RicevutoInPagina["contabili"][number]) => (contabili.length > 1 ? `Sì, la contabile di ${c.di}` : "È quello che ho già confermato");
+type Scritti = RicevutoInPagina["scritti"];
+const conDiChiErano = (s: Scritti[number]) => (s.giaDi ? `${s.testo} Erano della contabile di ${conIlPunto(s.giaDi)}` : s.testo);
+
+// «Questi sono altri soldi?» con ciò che è già scritto. I pulsanti sono uguali: nessuna risposta è quella giusta per tutti. Con una contabile,
+// se sono soldi che chi guarda ha già confermato, può dire che è di quelli; se erano di un'altra contabile, lo legge e quella risposta viene dopo.
+function SonoAltriSoldi({ scritti, contabili, sonoAltri, chiudi, annulla }: { scritti: Scritti; contabili: RicevutoInPagina["contabili"]; sonoAltri: (scritti: Scritti) => void; chiudi: (scritti: Scritti) => (contabile: RicevutoInPagina["contabili"][number]) => void; annulla: () => void }) {
+  const suoi = scritti.filter((s) => s.confermati);
+  const conLaContabile = contabili.length > 0 && suoi.length > 0;
+  return (
+    <Domanda testi={scritti.map(conDiChiErano)} domanda="Questi sono altri soldi?">
+      <Risposta
+        testo={conLaContabile ? "Sono arrivati altri soldi" : "Sì, sono altri"}
+        rispondi={() => {
+          sonoAltri(scritti);
+        }}
+      />
+      {conLaContabile &&
+        contabili.map((c) => (
+          <Risposta
+            key={c.id}
+            testo={quelloGiaConfermato(contabili, c)}
+            rispondi={() => {
+              chiudi(suoi)(c);
+            }}
+          />
+        ))}
+      <button type="button" className={secondarioNelFoglio} onClick={annulla}>
+        {conLaContabile ? "Annulla" : "No, sono gli stessi"}
+      </button>
+    </Domanda>
+  );
+}
+function Domanda({ testi, domanda, children }: { testi: string[]; domanda: string; children: ReactNode }) {
   return (
     <div role="group" aria-labelledby="altri-soldi" className="flex flex-col gap-3 rounded-interno bg-ambra-fondo px-4 py-3">
       <div role="alert" className="flex flex-col gap-1 text-base wrap-anywhere">
@@ -312,11 +405,55 @@ function SonoAltriSoldi({ testi, children }: { testi: string[]; children: ReactN
           <p key={`${String(n)}-${t}`}>{unita(t)}</p>
         ))}
         <p id="altri-soldi" tabIndex={-1} data-fuoco="" className="font-forte outline-offset-2">
-          Questi sono altri soldi?
+          {domanda}
         </p>
       </div>
       <div className={filaDelFoglio}>{children}</div>
     </div>
+  );
+}
+
+// Appena arriva la contabile, se ha già confermato dei soldi che possono essere i suoi: prima questo, poi «Ricevuto». La cifra e il giorno si
+// leggono prima di premere. Prima che la pagina abbia JavaScript le stesse risposte sono un modulo e un collegamento.
+function SonoQuesti({ r, arrivo, scritti, chiudi, sonoAltri }: { r: RicevutoInPagina; arrivo: Arrivo; scritti: Scritti; chiudi: (contabile: RicevutoInPagina["contabili"][number]) => void; sonoAltri: () => void }) {
+  const altri = useIndirizzo({ altri: chiave(r) });
+  const troppoPresto = useIlTempoDiVederla();
+  return (
+    <>
+      <Domanda testi={scritti.map((s) => s.testo)} domanda="Sono gli stessi soldi?">
+        {r.contabili.map((c) => (
+          <arrivo.Modulo
+            key={c.id}
+            method="post"
+            className="contents"
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              if (!troppoPresto(evento)) chiudi(c);
+            }}
+          >
+            {Object.entries({ intento: "gia-confermato", affitto: r.affitto, per: r.per, contabile: c.id, visti: scritti.map((s) => s.id).join(",") }).map(([nome, valore]) => (
+              <input key={nome} type="hidden" name={nome} value={valore} />
+            ))}
+            <button type="submit" className={secondarioNelFoglio} disabled={arrivo.occupato}>
+              {quelloGiaConfermato(r.contabili, c)}
+            </button>
+          </arrivo.Modulo>
+        ))}
+        <Link
+          to={altri}
+          className={`${secondarioNelFoglio} ${comeCollegamento}`}
+          onClick={(evento) => {
+            evento.preventDefault();
+            if (!troppoPresto(evento)) sonoAltri();
+          }}
+        >
+          Sono arrivati altri soldi
+        </Link>
+      </Domanda>
+      <div className={filaDelFoglio}>
+        <LeContabili quali={r.contabili} />
+      </div>
+    </>
   );
 }
 
@@ -331,14 +468,17 @@ const Resto = ({ r, arrivati }: { r: RicevutoInPagina; arrivati: number }) => (
   </dl>
 );
 
+// Nessuna contabile si chiude: restano da confermare con il resto dei soldi.
+const DI_TUTTI = "tutti";
 // «È arrivato di meno»: la cifra, e quanto manca ancora prima di confermare. Senza JavaScript si legge con «Continua», che resta acceso:
 // spento, non si riaccenderebbe scrivendo la cifra giusta.
-function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, conferma, chiudi }: { r: RicevutoInPagina; scritta: string; scrivi: (s: string) => void; occupato: boolean; inRete: boolean; principale: boolean; conferma: () => void; chiudi: () => void }) {
+function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegliDiChi, conferma, chiudi }: { r: RicevutoInPagina; scritta: string; scrivi: (s: string) => void; occupato: boolean; inRete: boolean; principale: boolean; diChi: string | null; scegliDiChi: (id: string) => void; conferma: () => void; chiudi: () => void }) {
   const conJavaScript = useConJavaScript();
   const indietro = useIndirizzo();
   const importo = centesimiDi(scritta);
   const giusto = importo !== null && importo > 0 && importo <= r.manca;
-  const perche = !inRete ? SENZA_RETE : giusto ? null : importo !== null && importo > r.manca ? troppo(r.nome, r.manca) : QUANTO;
+  const senzaDiChi = conJavaScript && r.contabili.length > 1 && diChi === null;
+  const perche = !inRete ? SENZA_RETE : giusto ? (senzaDiChi ? "Scegli di chi sono i soldi arrivati." : null) : importo !== null && importo > r.manca ? troppo(r.nome, r.manca) : QUANTO;
   const sbagliato = scritta !== "" && !giusto;
   const id = `cifra-${r.affitto}`;
   return (
@@ -348,7 +488,7 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, conferma, ch
       className="flex flex-col gap-3"
       onSubmit={(evento) => {
         evento.preventDefault();
-        if (giusto) conferma();
+        if (giusto && !senzaDiChi) conferma();
       }}
     >
       <input type="hidden" name="meno" value={chiave(r)} />
@@ -384,6 +524,26 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, conferma, ch
           </span>
         </div>
       </div>
+      {conJavaScript && r.contabili.length > 1 && (
+        <fieldset disabled={occupato} className="flex min-w-0 flex-col gap-1">
+          <legend className="pb-1 text-base font-forte">Di chi sono i soldi arrivati?</legend>
+          {[...r.contabili.map((c) => [c.id, `${c.di}, contabile inviata ${c.inviata}`] as const), [DI_TUTTI, "Di più di una contabile, o non lo so"] as const].map(([valore, testo]) => (
+            <label key={valore} className={scelta}>
+              <input
+                type="radio"
+                name={`${id}-di-chi`}
+                value={valore}
+                checked={diChi === valore}
+                onChange={() => {
+                  scegliDiChi(valore);
+                }}
+                className={pallino}
+              />
+              <span className="min-w-0 wrap-anywhere">{testo}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div role="status">{giusto && <Resto r={r} arrivati={importo} />}</div>
       {!conJavaScript && sbagliato && (
         <p id={`${id}-perche`} role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo wrap-anywhere">
@@ -413,7 +573,7 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, conferma, ch
 // Prima che la pagina abbia JavaScript, al posto degli 8 secondi: una domanda sola, con ciò che potrebbe essere già scritto.
 function SenzaJavaScript({ r, arrivo, modulo, importo, scritti, testo, children }: { r: RicevutoInPagina; arrivo: Arrivo; modulo: string; importo: string | null; scritti: RicevutoInPagina["scritti"]; testo: string; children: ReactNode }) {
   const indietro = useIndirizzo();
-  const nascosti = { intento: "arrivato", affitto: r.affitto, per: r.per, mese: r.mese, incarico: r.incarico, modulo, visti: scritti.map((s) => s.id).join(","), ...(importo !== null && { importo }) };
+  const nascosti = { intento: "arrivato", affitto: r.affitto, per: r.per, mese: r.mese, incarico: r.incarico, modulo, visti: scritti.map((s) => s.id).join(","), contabili: importo !== null && r.contabili.length === 1 ? (r.contabili[0]?.id ?? "") : "", ...(importo !== null && { importo }) };
   return (
     <arrivo.Modulo
       method="post"
@@ -429,7 +589,7 @@ function SenzaJavaScript({ r, arrivo, modulo, importo, scritti, testo, children 
       {scritti.length > 0 && (
         <div className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 text-base wrap-anywhere">
           {scritti.map((s) => (
-            <p key={s.id}>{unita(s.testo)}</p>
+            <p key={s.id}>{unita(conDiChiErano(s))}</p>
           ))}
           <p className="font-forte">Conferma solo se questi sono altri soldi.</p>
         </div>

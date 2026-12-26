@@ -7,7 +7,7 @@ import type { SoldiGiaScritti } from "../lavoro/arrivo.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
 import { aLui, SOLDI_DI_CHI_RICEVE, type SoldiDiChiRiceve, type SoldiLetti } from "../lavoro/soldi-gia-scritti.server.ts";
-import { CONTABILI_DELLA_CASA, contabiliDelCliente, type ContabileDelCliente, type ContabileLetta, mesiCheAspettano } from "./contabili-di-chi-abita.server.ts";
+import { CONTABILI_DELLA_CASA, contabiliDelCliente, ENTRA_DA_SOLO, type ContabileDelCliente, type ContabileLetta, mesiCheAspettano } from "./contabili-di-chi-abita.server.ts";
 import { decidi, leggeIlConto, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
@@ -72,7 +72,8 @@ export type ContoDellaConsegna = { trattenuto: boolean; incassato: number; calco
 type ContoLetto = { intestatario: string; iban: string; giorno: string; numero: number };
 type CasaLetta = Indirizzo & {
   id: string;
-  proprietari: { id: string; nome: string }[];
+  // «daSolo»: entra in Connetto da sé; si guarda solo dove il canone va a chi possiede (sessione 7h).
+  proprietari: { id: string; nome: string; daSolo: boolean }[];
   incarico: { versione: string; dove: DovePaga | null; termine: number | null; trattenuto: boolean | null; regola: RegolaScritta; indicataId: string | null; indicata: string | null; contoDellaCasa: ContoLetto | null; contoDiChiRiceve: ContoLetto | null } | null;
   // Come chi possiede vuole i soldi (PRODUCT.md §10.3): sta nella casa, non nell'incarico, e può mancare.
   consegnaPreferita: ConsegnaPreferita;
@@ -201,7 +202,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
       'case', (select coalesce(json_agg(json_build_object(
           'id', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
           'proprietari', (select coalesce(json_agg(json_build_object('id', coalesce(r.persona_id, r.societa_id),
-              'nome', ${nomeDi(sql`r.persona_id`, sql`r.societa_id`)}) order by r.dal, r.creato_il, r.id), '[]')
+              'nome', ${nomeDi(sql`r.persona_id`, sql`r.societa_id`)}, 'daSolo', d.diretto and ${ENTRA_DA_SOLO(sql`r.persona_id`, sql`r.societa_id`, oggi)}) order by r.dal, r.creato_il, r.id), '[]')
             from proprieta r where r.casa_id = c.id and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)),
           'incarico', (select json_build_object('versione', i.versione::text, 'dove', i.dove_paga, 'termine', i.termine_giorni, 'trattenuto', i.compenso_trattenuto,
               'regola', json_build_object('come', i.compenso_come, 'valore', i.compenso_valore, 'iva', i.compenso_iva),
@@ -290,7 +291,7 @@ type ChiConferma = { nome: string; lui: boolean };
 export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseAperto & { mesi: MeseAperto[]; scritti: SoldiGiaScritti[]; dopo: MeseAperto[]; seguitiDaEE: { mese: string; manca: number }[] }) | null };
 // A chi si può mandare una contabile, e per quali mesi: dal più vecchio che non ne ha già una da confermare, di fila, fino a quello che
 // viene (sessione 7h, scelta E).
-export type ContabileDaMandare = { aId: string; a: string; mesi: { mese: string; manca: number }[] };
+export type ContabileDaMandare = { aId: string; a: string; daSolo: boolean; mesi: { mese: string; manca: number }[] };
 export type ConsegnaPreferita = "agenzia" | "bonifico" | null;
 export type CasaDelCliente = {
   casaId: string;
@@ -304,6 +305,7 @@ export type CasaDelCliente = {
   // non ancora pagato, se l'affitto e il rapporto di chi guarda arrivano fin lì, con quanto manca: tutto il canone in vigore,
   // o il resto se ne è già arrivata una parte.
   affitto: {
+    locazioneId: string;
     dal: string;
     cominciato: boolean;
     inquilini: string[];
@@ -492,12 +494,12 @@ function daMandareDi(casa: CasaLetta, l: CasaLetta["locazioni"][number] | undefi
   const aperti = l.mesi.filter((m) => m.manca > 0 && m.aggiunto === null && leggeIlMese(sue, m.mese, oggi)).map(({ mese, manca, possono }) => ({ mese, manca, possono }));
   if (prossimo && prossimo.mese === meseDopo(oggi) && !l.mesi.some((m) => m.mese === prossimo.mese)) aperti.push({ mese: prossimo.mese, manca: prossimo.manca, possono: casa.possonoPoi });
   const conUna = new Set(l.contabili.filter((c) => c.diId === chi).flatMap(mesiCheAspettano));
-  return casa.proprietari.flatMap(({ id, nome }) => {
+  return casa.proprietari.flatMap(({ id, nome, daSolo }) => {
     const puo = aperti.map((m) => m.possono.includes(id) && !conUna.has(m.mese));
     const primo = puo.indexOf(true);
     if (primo < 0) return [];
     const finoA = puo.indexOf(false, primo);
-    return [{ aId: id, a: nome, mesi: aperti.slice(primo, finoA < 0 ? undefined : finoA).map(({ mese, manca }) => ({ mese, manca })) }];
+    return [{ aId: id, a: nome, daSolo, mesi: aperti.slice(primo, finoA < 0 ? undefined : finoA).map(({ mese, manca }) => ({ mese, manca })) }];
   });
 }
 // Ciò che la domanda «Sono altri soldi?» guarda (forseGiaConfermati, in arrivo.ts): i soldi andati a chi conferma, e quelli di quei mesi.
@@ -551,6 +553,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
           affitto:
             affitto?.dal && puo("canone")
               ? {
+                  locazioneId: affitto.id,
                   dal: affitto.dal,
                   cominciato,
                   inquilini: affitto.inquilini.filter((q) => (q.al === null || q.al >= oggi) && (!cominciato || (q.dal !== null && q.dal <= oggi))).map((q) => q.nome),

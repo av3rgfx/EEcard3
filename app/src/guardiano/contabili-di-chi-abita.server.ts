@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { RispostaAllaContabile } from "../lavoro/contabile-di-chi-abita.ts";
 import { chiRappresenta } from "../lavoro/avvisi-del-canone.server.ts";
+import { ULTIMI_GIORNI } from "../lavoro/soldi-gia-scritti.server.ts";
 import { fontiDi, I_SUOI_RAPPORTI, nomeDi, RAPPORTI_IN_JSON, type RapportoLetto } from "./case-del-cliente.server.ts";
 import { apreLaContabileDiChiAbita, leggeIlMese, NESSUNA_FONTE, type Fonti } from "./tabella.ts";
 
@@ -33,6 +34,8 @@ export type ContabileLetta = {
   daSolo: boolean;
 };
 const A_ROMA = (quando: SQL) => sql`(${quando} at time zone 'Europe/Rome')::date`;
+// Entra in Connetto da solo, con un recapito controllato: la persona, o chi rappresenta oggi la società.
+export const ENTRA_DA_SOLO = (persona: SQL, societa: SQL, oggi: string) => sql`exists (select from account t where t.persona_id = coalesce(${persona}, ${chiRappresenta(societa, oggi)}) and t.tipo = 'cliente' and t.fermato_il is null and (t.email_verificata or t.cellulare_verificato))`;
 // «quali»: la condizione su «b», la contabile, e su «r», la sua risposta.
 export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(json_agg(json_build_object('id', b.id, 'agenziaId', b.agenzia_id, 'casaId', l.casa_id, 'locazioneId', b.locazione_id,
     'diId', coalesce(b.persona_id, b.societa_id), 'di', ${nomeDi(sql`b.persona_id`, sql`b.societa_id`)}, 'aId', coalesce(b.a_persona_id, b.a_societa_id), 'a', ${nomeDi(sql`b.a_persona_id`, sql`b.a_societa_id`)},
@@ -43,15 +46,16 @@ export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(j
     'aperti', (select coalesce(json_agg(json_build_object('mese', m.mese, 'puo', puo_ricevere_il_canone(l.casa_id, m.mese, b.a_persona_id, b.a_societa_id, ${oggi}::date)) order by m.mese), '[]')
       from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese
       where m.contabile_id = b.id and (k.id is null or exists (select from conto_del_mese(k.id) t where t.pagato < t.dovuto))),
-    'daSolo', exists (select from account t where t.persona_id = coalesce(b.a_persona_id, ${chiRappresenta(sql`b.a_societa_id`, oggi)}) and t.tipo = 'cliente' and t.fermato_il is null and (t.email_verificata or t.cellulare_verificato))
+    'daSolo', ${ENTRA_DA_SOLO(sql`b.a_persona_id`, sql`b.a_societa_id`, oggi)}
   ) order by b.inviata_il, b.id), '[]')
   from contabile_di_chi_abita b join locazione l on l.id = b.locazione_id left join risposta_alla_contabile r on r.contabile_id = b.id where ${quali})`;
-// Quelle che la casa può dover dire: senza risposta, o con una che ha lasciato qualcosa da pagare; del mese in corso o di quello che
-// viene; e appena mandate. Quelle dei mesi già chiusi stanno in «Ricevute».
+// Quelle che la casa può dover dire: del mese in corso o di quello che viene, di un mese di prima ancora aperto, e quelle mandate o confermate
+// da poco, che la domanda «sono gli stessi soldi?» guarda. Le altre stanno in «Ricevute». «v.mesi»: i mesi di prima ancora aperti, già letti.
 export const CONTABILI_DELLA_CASA = (oggi: string) =>
   LE_CONTABILI(
-    sql`b.locazione_id = l.id and (r.risposta is distinct from 'arrivato' or b.inviata_il > ${oggi}::date - 2
-      or exists (select from mese_della_contabile m where m.contabile_id = b.id and m.mese >= ${`${oggi.slice(0, 7)}-01`}::date))`,
+    sql`b.locazione_id = l.id and (b.inviata_il > ${oggi}::date - ${ULTIMI_GIORNI}::integer or r.il > ${oggi}::date - ${ULTIMI_GIORNI}::integer
+      or exists (select from mese_della_contabile m left join canone_del_mese k on k.locazione_id = l.id and k.mese = m.mese
+        where m.contabile_id = b.id and (m.mese >= ${`${oggi.slice(0, 7)}-01`}::date or k.id = any(v.mesi))))`,
     oggi,
   );
 
@@ -62,7 +66,7 @@ export const mesiCheAspettano = (c: Pick<ContabileLetta, "sostituita" | "rispost
 
 export type ContabileDelCliente = {
   // Solo se la può aprire: il numero, il giorno, e la risposta con i soldi.
-  siApre: { id: string; inviata: string; sostituisce: string | null; risposta: RispostaAllaContabile | null; risposto: string | null; arrivoId: string | null } | null;
+  siApre: { id: string; aId: string; inviata: string; sostituisce: string | null; risposta: RispostaAllaContabile | null; risposto: string | null; arrivoId: string | null } | null;
   locazioneId: string;
   di: string;
   sua: boolean;
@@ -82,10 +86,10 @@ export function contabiliDelCliente(lette: readonly ContabileLetta[], fonti: Fon
     const suoi = (mesi: readonly string[]) => mesi.filter((m) => leggeIlMese(fonti, m, oggi));
     const aspettano = suoi(mesiCheAspettano(c));
     if (!apre && aspettano.length === 0) return [];
-    const { id, inviata, sostituisce, risposta, risposto, arrivoId } = c;
+    const { id, aId, inviata, sostituisce, risposta, risposto, arrivoId } = c;
     return [
       {
-        siApre: apre ? { id, inviata, sostituisce, risposta, risposto, arrivoId } : null,
+        siApre: apre ? { id, aId, inviata, sostituisce, risposta, risposto, arrivoId } : null,
         locazioneId: c.locazioneId,
         di: c.di,
         sua: c.diId === chi,
@@ -103,7 +107,8 @@ export function contabiliDelCliente(lette: readonly ContabileLetta[], fonti: Fon
 
 // --- Il file: una contabile sola, cercata per numero, ogni volta che si apre. Chi non la può aprire trova la risposta di una che non c'è.
 export type ContabileDaAprire = { id: string; mesi: string[]; peso: number };
-type UnaLetta = { rapporti: RapportoLetto[]; contabili: ContabileLetta[]; peso: number | null };
+export type UnaContabile = { contabili: ContabileLetta[]; peso: number | null };
+type UnaLetta = UnaContabile & { rapporti: RapportoLetto[] };
 const PESO = (id: string | null) => sql`(select octet_length(b.contenuto) from contabile_di_chi_abita b where b.id = ${id}::uuid)`;
 export const unaContabileInSql = (oggi: string, id: string | null): SQL<UnaLetta> => sql<UnaLetta>`(with ${I_SUOI_RAPPORTI} select json_build_object('rapporti', ${RAPPORTI_IN_JSON}, 'peso', ${PESO(id)}, 'contabili',
   ${LE_CONTABILI(sql`b.id = ${id}::uuid and l.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))`, oggi)}))`;
@@ -116,8 +121,8 @@ export function laContabileDelCliente({ rapporti, contabili, peso }: UnaLetta, p
   return apre ? { id: c.id, mesi: c.mesi, peso } : null;
 }
 // Per chi lavora in agenzia: solo quelle della sua.
-export const unaContabilePerEE = (oggi: string, id: string) => sql<{ contabili: ContabileLetta[]; peso: number | null }>`select ${LE_CONTABILI(sql`b.id = ${id}::uuid`, oggi)} as contabili, ${PESO(id)} as peso`;
-export function laContabilePerEE({ contabili: [c], peso }: Pick<UnaLetta, "contabili" | "peso">, agenziaId: string, oggi: string): ContabileDaAprire | null {
+export const unaContabilePerEE = (oggi: string, id: string) => sql`select ${LE_CONTABILI(sql`b.id = ${id}::uuid`, oggi)} as contabili, ${PESO(id)} as peso`;
+export function laContabilePerEE({ contabili: [c], peso }: UnaContabile, agenziaId: string, oggi: string): ContabileDaAprire | null {
   if (!c || peso === null || !siApreLaContabile(c, { ...NESSUNA_FONTE, stessaAgenzia: c.agenziaId === agenziaId }, "", oggi)) return null;
   return { id: c.id, mesi: c.mesi, peso };
 }

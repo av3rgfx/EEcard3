@@ -1,10 +1,13 @@
 import type { AffittoAperto, ArrivoDelMese, CasaDelCliente, MeseAperto } from "../guardiano/case-del-cliente.server.ts";
 import type { EsitoArrivo } from "../lavoro/arrivo.server.ts";
-import { arrivoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, soldiGiaInParole } from "../lavoro/arrivo.ts";
+import { arrivoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, nomiDeiMesi, soldiGiaInParole } from "../lavoro/arrivo.ts";
 import { stessoMese } from "../lavoro/bonifico.ts";
+import { fileDellaContabile } from "../lavoro/contabile-di-chi-abita.ts";
+import { perIMesi } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
 import { inElenco } from "../lavoro/incarico.ts";
-import { conIlPunto, maiuscola, meseConLAnno } from "./giorni.ts";
+import { daConfermareLui, deiMesi, mancaDi, perI } from "./contabile.ts";
+import { conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno } from "./giorni.ts";
 
 // Dove il canone va sul conto di chi possiede (pezzo 7, sessione 7e; DESIGN.md, «Testi e forme dell'agente nella sessione 7e»):
 // «Ricevuto» e «È arrivato di meno» per chi lo riceve, e che cosa ne leggono tutti. Le parole nascono qui, sul server, da ciò che il
@@ -34,8 +37,15 @@ export type RicevutoInPagina = {
   // Prima del pulsante: i mesi da prima di Connetto ancora aperti, che segue ƎE. Questi soldi possono essere i loro.
   daPrima: string | null;
   // Che cosa potrebbe essere gli stessi soldi: sempre, o solo con la stessa cifra.
-  scritti: { id: string; testo: string; importo: number; sempre: boolean }[];
+  // «confermati»: li ha già confermati chi guarda, e possono essere quelli della contabile. «giaDi»: di chi era la contabile a cui hanno già risposto.
+  scritti: { id: string; testo: string; importo: number; sempre: boolean; confermati: boolean; giaDi: string | null }[];
   inquilini: string;
+  // Le contabili da confermare che comprendono questo mese (sessione 7h), dalla prima mandata. «che»: di che cosa sono i soldi, detto sotto
+  // la domanda.
+  contabili: { id: string; di: string; inviata: string; vedi: string }[];
+  che: string | null;
+  // Prima di «Ricevuto»: ha già confermato soldi che nessuna contabile ha, e possono essere questi (scelta C).
+  primaChiede: boolean;
 };
 
 export const QUANTO = "Scrivi quanto è arrivato, per esempio 1.180,00.";
@@ -59,28 +69,48 @@ export const GIORNI_IN_DA_FARE = 60;
 const daQuantiGiorni = (scadenza: string, oggi: string) => (Date.parse(oggi) - Date.parse(scadenza)) / 86_400_000;
 
 function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<AffittoAperto["tocca"]>, oggi: string): RicevutoInPagina {
-  const { mese, manca, dovuto, scadenza, scritti, seguitiDaEE } = tocca;
-  const nome = nelMese(mese, oggi);
+  const { mese, scadenza, scritti, seguitiDaEE } = tocca;
+  // Con una contabile di più mesi si confermano insieme, dal più vecchio.
+  const mesi = tocca.mesi.map((m) => m.mese);
+  const manca = tocca.mesi.reduce((somma, m) => somma + m.manca, 0);
+  const inParte = tocca.mesi.some((m) => m.manca < m.dovuto);
+  const nome = perIMesi(nomiDeiMesi(mesi, oggi));
   const societa = casa.perLa?.ragioneSociale ?? null;
   const sulConto = societa ? `sul conto di ${societa}` : "sul tuo conto";
   const passati = daQuantiGiorni(scadenza, oggi);
-  const daFare = [tocca, ...tocca.dopo].some((m) => {
-    // Il mese in corso di una casa che adesso paga a ƎE: può essere arrivato qui, ma non è la prima cosa da pensare.
-    const qui = casa.dove === "bonifico-proprietario" || m.mese < `${oggi.slice(0, 7)}-01`;
-    const da = daQuantiGiorni(m.scadenza, oggi);
-    return qui && da > 0 && da <= GIORNI_IN_DA_FARE;
-  });
-  const domanda = manca < dovuto ? `Vedi altri ${euro(manca)} di ${nome} ${sulConto}?` : `${passati > 0 ? "Hai visto" : "Vedi già"} i soldi di ${nome} ${sulConto}?`;
-  const sempre = new Set(forseGiaConfermati(scritti, { locazioneId: a.id, mesi: [mese], importo: null, oggi }).map((s) => s.id));
+  const sue = daConfermareLui(casa).filter((c) => c.locazioneId === a.id);
+  const contabili = sue.filter((c) => c.aspettano.some((m) => mesi.includes(m)));
+  const daFare =
+    contabili.length > 0 ||
+    [tocca, ...tocca.dopo].some((m) => {
+      // Il mese in corso di una casa che adesso paga a ƎE: può essere arrivato qui, ma non è la prima cosa da pensare.
+      const qui = casa.dove === "bonifico-proprietario" || m.mese < `${oggi.slice(0, 7)}-01`;
+      const da = daQuantiGiorni(m.scadenza, oggi);
+      return qui && da > 0 && da <= GIORNI_IN_DA_FARE;
+    });
+  const domanda =
+    contabili.length > 0
+      ? `Vedi ${inParte ? "altri " : ""}${euro(manca)} ${sulConto}?`
+      : inParte
+        ? `Vedi altri ${euro(manca)} di ${nome} ${sulConto}?`
+        : `${passati > 0 ? "Hai visto" : "Vedi già"} i soldi di ${nome} ${sulConto}?`;
+  const sempre = new Set(forseGiaConfermati(scritti, { locazioneId: a.id, mesi, importo: null, oggi }).map((s) => s.id));
   // L'acconto dello stesso mese, o quello scritto da ƎE per un mese finito, si legge già sopra, con chi l'ha verificato e come.
   const giaSopra = new Set([...casa.confermatiDiPrima, ...(casa.affitto?.mese?.mese === mese ? casa.affitto.mese.arrivi : [])].map((s) => s.id));
   const ultimo = casa.ricevuti[0] && !giaSopra.has(casa.ricevuti[0].id) ? casa.ricevuti[0] : null;
-  const altri = a.diPrima.filter((m) => m.mese > mese && m.confermano.some((c) => c.lui));
+  const altri = a.diPrima.filter((m) => m.mese > mese && !mesi.includes(m.mese) && m.confermano.some((c) => c.lui));
+  // Una contabile di un mese dopo aspetta che si confermi questo.
+  const dopo = sue.filter((c) => !contabili.includes(c)).map((c) => `La contabile di ${c.di} ${perI(c.aspettano, oggi)} la confermi dopo.`);
   const inquilini = inElenco(tocca.inquilini);
+  const giaDi = (id: string) => casa.contabili.find((c) => c.siApre?.arrivoId === id)?.di ?? null;
+  const vicini = scritti
+    .filter((s) => sempre.has(s.id) || (s.aLui && stessoMese(s.scritto, oggi)))
+    .map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id), confermati: s.aLui && s.come === "confermati", giaDi: giaDi(s.id) }));
+  const primo = casa.affitto?.mese?.mese === mese && !inParte && mesi.length === 1;
   return {
     affitto: a.id,
     modulo: crypto.randomUUID(),
-    mese: `${mese}/${String(manca)}`,
+    mese: tocca.mesi.map((m) => `${m.mese}/${String(m.manca)}`).join(","),
     incarico: casa.versione ?? "",
     per: casa.perLa?.id ?? "",
     manca,
@@ -88,25 +118,43 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
     titolo: domanda,
     cifra: euro(manca),
     da: inquilini ? `da ${inquilini}` : "",
-    delMese: manca < dovuto ? conIlPunto(`Di ${nome} mancano ancora ${euro(manca)}`) : conIlPunto(`${maiuscola(nome)} è di ${euro(dovuto)}`),
+    delMese:
+      mesi.length > 1
+        ? `${maiuscola(nomiDeiMesi(mesi, oggi))}: ${inParte ? "mancano" : "in tutto"} ${euro(manca)}. Ciò che è arrivato va prima a ${nelMese(mese, oggi)}, poi ${mesi.length > 2 ? "ai mesi dopo" : aMese(nelMese(mesi[1] ?? mese, oggi))}.`
+        : conIlPunto(inParte ? `Di ${nome} mancano ancora ${euro(manca)}` : `${maiuscola(nome)} è di ${euro(manca)}`),
     daFare,
     ultimo: ultimo ? lUltimoInParole(ultimo, oggi, societa) : null,
-    altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${conQuantoManca(altri, oggi)}.` : null,
+    altri: [altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${conQuantoManca(altri, oggi)}.` : "", ...dopo].filter(Boolean).join(" ") || null,
     daPrima:
       seguitiDaEE.length > 1
         ? `Restano aperti anche ${conQuantoManca(seguitiDaEE, oggi)}: se i soldi sono di uno di questi mesi, chiama ƎE.`
         : seguitiDaEE[0]
           ? `Resta aperto anche ${conQuantoManca(seguitiDaEE, oggi)}: se i soldi sono di ${nelMese(seguitiDaEE[0].mese, oggi)}, chiama ƎE.`
           : null,
-    scritti: scritti.filter((s) => sempre.has(s.id) || (s.aLui && stessoMese(s.scritto, oggi))).map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id) })),
+    scritti: vicini,
     inquilini,
+    contabili: contabili.map((c) => ({ id: c.siApre.id, di: c.di, inviata: ilGiornoDelMese(c.siApre.inviata), vedi: fileDellaContabile(c.siApre.id) })),
+    che: contabili.length === 0 || primo ? null : `${inParte ? "È quanto manca" : "È il canone"} ${deiMesi(mesi, oggi)}.`,
+    primaChiede: contabili.length > 0 && vicini.some((s) => s.sempre && s.confermati && s.giaDi === null),
   };
 }
+const aMese = (nome: string) => `${nome.startsWith("a") ? "ad" : "a"} ${nome}`;
 export const iRicevuti = (casa: CasaDelCliente, oggi: string): RicevutoInPagina[] => casa.aperti.flatMap((a) => (a.tocca ? [ilRicevuto(casa, a, a.tocca, oggi)] : []));
 
 // Dopo «registrato» la pagina dice ciò che è scritto nel database, trovato con il numero del modulo, e mai ciò che ha inviato.
-export const registratiDi = (casa: CasaDelCliente, oggi: string) =>
+export const registratiDi = (casa: CasaDelCliente, oggi: string) => [...soldiRegistrati(casa, oggi), ...contabiliChiuse(casa, oggi)];
+const soldiRegistrati = (casa: CasaDelCliente, oggi: string) =>
   casa.ricevuti.filter((s) => s.come === "confermati" && !s.daEE).map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, casa.perLa?.ragioneSociale ?? null).replace(/^Hai già /, "Hai ").replace(/^Sono già /, "Sono ") }));
+
+// «È quello che ho già confermato» (sessione 7h): quali soldi erano, e che non se ne sono aggiunti. Si trova con il numero della contabile.
+const contabiliChiuse = (casa: CasaDelCliente, oggi: string) =>
+  casa.contabili.flatMap(({ siApre, aLui, aperti }) => {
+    if (!siApre || !aLui || siApre.risposta !== "gia-confermato") return [];
+    const s = casa.ricevuti.find((r) => r.id === siApre.arrivoId);
+    const quali = s ? `sono i ${euro(s.importo)} già confermati ${ilGiornoDelMese(s.scritto)}` : "sono soldi già confermati";
+    const manca = aperti.reduce((somma, m) => somma + (mancaDi(casa, m) ?? 0), 0);
+    return [{ id: siApre.id, testo: `Contabile chiusa: ${quali}, e non se ne sono aggiunti altri.${manca > 0 ? ` ${maiuscola(perI(aperti, oggi))} mancano ancora ${euro(manca)}.` : ""}` }];
+  });
 
 // Chi deve dire che i soldi di un mese sono arrivati, se è uno solo dei proprietari di adesso.
 type Mese = Pick<MeseAperto, "confermano">;
@@ -154,8 +202,8 @@ export function mesiDiPrimaInBreve(casa: CasaDelCliente, oggi: string): string {
 
 // Perché non si è registrato niente (scelta B): che cosa è cambiato mentre la pagina era aperta, con chi ha scritto, quando e quanto.
 // La pagina intanto si rilegge: le cifre nuove sono già sotto. «io»: il nome di chi conferma.
-export function percheNo(esito: Exclude<EsitoArrivo, { esito: "registrato" | "non-trovata" }>, { mese, oggi, io }: { mese: string; oggi: string; io: string }): string {
-  const nome = nelMese(mese, oggi);
+export function percheNo(esito: Exclude<EsitoArrivo, { esito: "registrato" | "non-trovata" }>, { mesi, oggi, io }: { mesi: readonly string[]; oggi: string; io: string }): string {
+  const nome = perIMesi(nomiDeiMesi(mesi, oggi));
   const [scritto] = "mesi" in esito ? esito.mesi : [];
   switch (esito.esito) {
     case "gia-pagato":

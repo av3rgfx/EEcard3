@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icona } from "../icone.tsx";
-import { doveSiCarica, PRIMI_BYTE, rifiutoInParole, rifiutoSubito } from "./contabile.ts";
+import { doveSiCarica, PRIMI_BYTE, rifiutoInParole, rifiutoSubito, type Rifiuto } from "./contabile.ts";
 
 // Il caricamento della contabile in «Registra la consegna» (pezzo 6, sessione 6e; DESIGN.md, «Testi e forme dell'agente nella
 // sessione 6e»): il PDF parte appena scelto, con la sua barra, e il modulo manda solo il suo numero. Così un rifiuto si legge
@@ -37,48 +37,69 @@ export function useContabile(casaId: string, prima: string) {
         if (richiesta.current === invio) setCaricamento(nuovo);
       };
       setCaricamento({ stato: "in-corso", percento: 0 });
-      let inizio: ArrayBuffer;
-      try {
-        inizio = await file.slice(0, PRIMI_BYTE).arrayBuffer();
-      } catch {
-        // Spostato, cancellato o su una chiavetta tolta dopo averlo scelto.
-        seEAncoraLui({ stato: "rifiutata", testo: "Questo file non si legge più. Sceglilo di nuovo." });
-        return;
-      }
-      // Ciò che si sa già qui non si manda: 20 MB su una rete lenta sono minuti.
-      const no = rifiutoSubito(file.size, new Uint8Array(inizio));
+      const no = await cheNonVa(file);
       if (no) {
-        seEAncoraLui({ stato: "rifiutata", testo: rifiutoInParole(no) });
+        seEAncoraLui({ stato: "rifiutata", testo: no === "non-si-legge" ? NON_SI_LEGGE : rifiutoInParole(no) });
         return;
       }
       if (richiesta.current !== invio) return;
-      invio.upload.onprogress = ({ loaded, total }) => {
-        seEAncoraLui({ stato: "in-corso", percento: total > 0 ? Math.floor((loaded / total) * 100) : 0 });
-      };
-      invio.onload = () => {
-        const { id, avviso, rifiuto } = risposta(invio.responseText);
-        seEAncoraLui(id ? { stato: "caricata", id, ...(avviso && { avviso }) } : { stato: "rifiutata", testo: rifiuto ?? NON_RIUSCITA });
-      };
-      invio.onerror = invio.ontimeout = () => {
-        seEAncoraLui({ stato: "rifiutata", testo: NON_ARRIVATA });
-      };
-      invio.open("POST", doveSiCarica(casaId));
-      invio.timeout = ATTESA_MASSIMA_MS;
-      invio.setRequestHeader("Content-Type", "application/pdf");
-      invio.send(file);
+      spedisci(invio, file, doveSiCarica(casaId), {
+        partito(percento) {
+          seEAncoraLui({ stato: "in-corso", percento });
+        },
+        risposta(testo) {
+          const { id, avviso, rifiuto } = rispostaDi<Risposta>(testo);
+          seEAncoraLui(id ? { stato: "caricata", id, ...(avviso && { avviso }) } : { stato: "rifiutata", testo: rifiuto ?? NON_RIUSCITA });
+        },
+        caduta() {
+          seEAncoraLui({ stato: "rifiutata", testo: NON_ARRIVATA });
+        },
+      });
     },
     [casaId],
   );
   return { caricamento, carica };
 }
 type Risposta = { id?: string; avviso?: string | null; rifiuto?: string };
-function risposta(testo: string): Risposta {
+export function rispostaDi<R extends object>(testo: string): Partial<R> {
   try {
-    return JSON.parse(testo) as Risposta;
+    return JSON.parse(testo) as Partial<R>;
   } catch {
     return {};
   }
 }
+
+// Ciò che si sa già qui non si manda: 20 MB su una rete lenta sono minuti. «non-si-legge»: spostato, cancellato o su una chiavetta tolta dopo
+// averlo scelto. Anche per la contabile di chi abita (sessione 7h).
+export const NON_SI_LEGGE = "Questo file non si legge più. Sceglilo di nuovo.";
+export async function cheNonVa(file: File): Promise<Rifiuto | "non-si-legge" | null> {
+  try {
+    return rifiutoSubito(file.size, new Uint8Array(await file.slice(0, PRIMI_BYTE).arrayBuffer()));
+  } catch {
+    return "non-si-legge";
+  }
+}
+// Il file com'è, senza il suo nome.
+export function spedisci(invio: XMLHttpRequest, file: File, dove: string, quando: { partito: (percento: number) => void; risposta: (testo: string, stato: number) => void; caduta: () => void }) {
+  invio.upload.onprogress = ({ loaded, total }) => {
+    quando.partito(total > 0 ? Math.floor((loaded / total) * 100) : 0);
+  };
+  invio.onload = () => {
+    quando.risposta(invio.responseText, invio.status);
+  };
+  invio.onerror = invio.ontimeout = quando.caduta;
+  invio.open("POST", dove);
+  invio.timeout = ATTESA_MASSIMA_MS;
+  invio.setRequestHeader("Content-Type", "application/pdf");
+  invio.send(file);
+}
+
+export const QuantoEPartito = ({ percento }: { percento: number }) => (
+  <div className="flex items-center gap-3">
+    <progress max={100} value={percento} aria-label="Quanto della contabile è già partito" className="h-2 min-w-0 flex-1 accent-rame" />
+    <span className="text-secondario whitespace-nowrap text-testo-secondario tabular-nums">{percento < 100 ? `${String(percento)}%` : "La controllo…"}</span>
+  </div>
+);
 
 // Il campo del browser, com'è: dice da sé il nome del file scelto, e accetta anche un file trascinato sopra.
 export function CampoDellaContabile({
@@ -114,12 +135,7 @@ export function CampoDellaContabile({
       />
       {/* La barra si legge con calma; il rifiuto subito (DESIGN.md, «Annunci e fuoco»). */}
       <div id="contabile-esito">
-        {stato === "in-corso" && (
-          <div className="flex items-center gap-3">
-            <progress max={100} value={caricamento.percento} aria-label="Quanto della contabile è già partito" className="h-2 min-w-0 flex-1 accent-rame" />
-            <span className="text-secondario whitespace-nowrap text-testo-secondario tabular-nums">{caricamento.percento < 100 ? `${String(caricamento.percento)}%` : "La controllo…"}</span>
-          </div>
-        )}
+        {stato === "in-corso" && <QuantoEPartito percento={caricamento.percento} />}
         {stato === "rifiutata" && (
           <p role="alert" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere">
             {caricamento.testo}

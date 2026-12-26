@@ -9,6 +9,7 @@ import type { Database } from "../db.server.ts";
 import { account, persona, societa } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
 import { leCaseDelCliente, leCaseInSql, type LeCaseDelCliente, type LeCaseLette } from "./case-del-cliente.server.ts";
+import { laContabileDelCliente, laContabilePerEE, unaContabileInSql, unaContabilePerEE, type ContabileDaAprire, type UnaContabile } from "./contabili-di-chi-abita.server.ts";
 import {
   leAperte,
   lElencoDelCliente,
@@ -99,6 +100,20 @@ export async function clienteConLaRicevuta(richiesta: Request, id: string): Prom
   const oggi = oggiARoma();
   const letto = await richiediCliente(richiesta, unaRicevutaInSql(oggi, UUID.test(id) ? id : null));
   return { ...dentro(letto, oggi), ricevuta: leRicevuteDelCliente(letto.inPiu, letto.personaId, oggi).find(siApre) ?? null };
+}
+
+// Con una contabile di chi abita (sessione 7h), per il suo file: null se non c'è, o se oggi non la può aprire. Si guarda ogni volta.
+export async function clienteConLaContabile(richiesta: Request, id: string): Promise<ClienteDentro & { contabile: ContabileDaAprire | null }> {
+  const oggi = oggiARoma();
+  const letto = await richiediCliente(richiesta, unaContabileInSql(oggi, UUID.test(id) ? id : null));
+  return { ...dentro(letto, oggi), contabile: laContabileDelCliente(letto.inPiu, letto.personaId, oggi) };
+}
+// Lo stesso per chi lavora in agenzia.
+export async function contabilePerEE(db: Database, chi: Pick<ChiLavoro, "agenziaId">, id: string): Promise<ContabileDaAprire | null> {
+  if (!UUID.test(id)) return null;
+  const oggi = oggiARoma();
+  const [letta] = (await db.execute<UnaContabile>(unaContabilePerEE(oggi, id))).rows;
+  return letta ? laContabilePerEE(letta, chi.agenziaId, oggi) : null;
 }
 
 // Con il suo profilo (sessione 4d): come entra, l'informativa e per quante case vale ogni adesione che vede oggi. Anche

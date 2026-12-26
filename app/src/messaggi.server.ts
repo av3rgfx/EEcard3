@@ -19,7 +19,8 @@ export type Messaggio = {
     | "recapito-cambiato"
     | "adesione-attiva"
     | "canone-pagato"
-    | "canone-consegnato";
+    | "canone-consegnato"
+    | "contabile-da-confermare";
   oggetto?: string;
   testo: string;
 };

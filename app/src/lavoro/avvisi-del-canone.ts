@@ -13,11 +13,11 @@ export type ComeLoRiceve = "in-agenzia" | "con-bonifico" | "bonifico-alla-societ
 export type Avviso = { oggetto: string; email: string; sms: string };
 
 const elenco = new Intl.ListFormat("it-IT", { type: "conjunction" });
+const iMesi = (mesi: readonly MeseNelMessaggio[], oggi: string) => elenco.format(mesi.map(({ mese }) => (mese.slice(0, 4) === oggi.slice(0, 4) ? meseDi(mese) : `${meseDi(mese)} ${mese.slice(0, 4)}`)));
 
 // «il canone di dicembre 2026 e un acconto per gennaio di Via dei Tigli 14 sono pagati». «tanti»: due cose, al plurale.
 function ilFatto({ via, civico, interno, mesi, oggi }: DiCheCosa, participio: "pagat" | "consegnat" | "inviat") {
-  const quali = (interi: boolean) =>
-    elenco.format(mesi.filter((m) => m.intero === interi).map(({ mese }) => (mese.slice(0, 4) === oggi.slice(0, 4) ? meseDi(mese) : `${meseDi(mese)} ${mese.slice(0, 4)}`)));
+  const quali = (interi: boolean) => iMesi(mesi.filter((m) => m.intero === interi), oggi);
   const [interi, acconti] = [quali(true), quali(false)];
   const tanti = interi !== "" && acconti !== "";
   let cosa = interi ? `il canone di ${interi}` : `un acconto per il canone di ${acconti}`;
@@ -48,6 +48,18 @@ export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve |
 export function avvisoDellArrivo(a: DiCheCosa & { loLegge: boolean }): Avviso {
   const { acconto, testo } = ilFatto(a, "pagat");
   return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${maiuscola(testo)}.${a.loLegge ? "\nLa cifra e chi l'ha confermata sono in Connetto." : ""}`, sms: inSms(testo, null) };
+}
+
+// La contabile di chi abita (sessione 7h; scelta L): solo a chi deve confermare. Dice che cosa fare quando i soldi si vedono, non che ci sono.
+export function avvisoDellaContabile(a: DiCheCosa): Avviso {
+  const { via, civico, interno, mesi, oggi } = a;
+  const cosa = `una contabile per il canone di ${iMesi(mesi, oggi)} di ${via} ${civico}${interno ? `, int. ${interno}` : ""}`;
+  return {
+    oggetto: "Contabile da confermare",
+    email: `In Connetto c'è ${cosa}.\nDice che il bonifico è partito, non che è arrivato. Quando vedi i soldi sul conto, premi «Ricevuto» in Connetto.`,
+    // Senza virgolette basse, come per il bonifico di ƎE.
+    sms: `Connetto: c'è ${cosa}. Quando vedi i soldi sul conto, confermalo in Connetto.`,
+  };
 }
 
 // Con un bonifico (sessione 6e) i soldi sono partiti, non ancora arrivati: «inviato», e che cosa fare quando si vedono.

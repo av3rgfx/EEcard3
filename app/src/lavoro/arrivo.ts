@@ -88,12 +88,12 @@ export const forseGiaConfermati = (
 const senzaAnno = (detto: string, giorno: string, oggi: string) => detto.replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
 const nelGiorno = (giorno: string, oggi: string) => senzaAnno(ilGiorno(giorno), giorno, oggi);
 // L'anno si dice solo se non è quello di oggi, come per i giorni.
-const perI = (mesi: readonly string[], oggi: string) => {
-  if (mesi.length === 0) return "";
+export const nomiDeiMesi = (mesi: readonly string[], oggi: string) => {
   const anno = oggi.slice(0, 4);
-  const nomi = nomeDeiMesi([...mesi]).toLowerCase();
-  return ` per ${perIMesi(mesi.every((m) => m.startsWith(anno)) ? nomi.replaceAll(` ${anno}`, "") : nomi)}`;
+  const nomi = nomeDeiMesi(mesi).toLowerCase();
+  return mesi.every((m) => m.startsWith(anno)) ? nomi.replaceAll(` ${anno}`, "") : nomi;
 };
+const perI = (mesi: readonly string[], oggi: string) => (mesi.length === 0 ? "" : ` per ${perIMesi(nomiDeiMesi(mesi, oggi))}`);
 
 // Chi ha verificato, e come (sessione 7f). Le due basi hanno due frasi, e nessuna dice più di ciò che è successo: con «detto» l'ha
 // confermato chi ha avuto i soldi, a voce, e l'ha scritto ƎE; con l'estratto conto l'ha confermato ƎE. Chi legge da cliente legge «ƎE»,

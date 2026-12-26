@@ -1,0 +1,165 @@
+import type { CasaDelCliente, ContabileDaMandare } from "../guardiano/case-del-cliente.server.ts";
+import type { ContabileDelCliente } from "../guardiano/contabili-di-chi-abita.server.ts";
+import { giaScrittoInParole, nomiDeiMesi } from "../lavoro/arrivo.ts";
+import { fileDellaContabile, type PercheNonSiSalva } from "../lavoro/contabile-di-chi-abita.ts";
+import { perIMesi } from "../lavoro/correzione.ts";
+import { euro } from "../lavoro/importi.ts";
+import { conIlPunto, ilGiornoDelMese, meseDi } from "./giorni.ts";
+
+// La contabile di chi abita, in parole (pezzo 7, sessione 7h; DESIGN.md, «Testi e forme dell'agente nella sessione 7h»): chi l'ha mandata,
+// chi la conferma e gli altri che leggono quel mese. È facoltativa: da nessuna parte si dice che manca. Niente database qui.
+
+// «di marzo», «dei mesi da marzo a maggio»; «per marzo», «per i mesi da marzo a maggio».
+export const deiMesi = (mesi: readonly string[], oggi: string) => {
+  const nomi = nomiDeiMesi(mesi, oggi);
+  return nomi.startsWith("da ") ? `dei mesi ${nomi}` : `di ${nomi}`;
+};
+export const perI = (mesi: readonly string[], oggi: string) => `per ${perIMesi(nomiDeiMesi(mesi, oggi))}`;
+const delMeseDi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
+
+// Come in «Le mie case»: la stessa casa vista in due modi ha due indirizzi.
+export const comeDi = (casa: Pick<CasaDelCliente, "ruolo" | "perLa">) => (casa.perLa ? `${casa.ruolo}-${casa.perLa.id}` : casa.ruolo);
+export const paginaDellaContabile = (casa: Pick<CasaDelCliente, "casaId" | "ruolo" | "perLa">, altro: { sostituisce?: string; modulo?: string } = {}) =>
+  `/casa/${casa.casaId}/contabile?${new URLSearchParams({ come: comeDi(casa), ...altro }).toString()}`;
+
+// Quanto manca di un mese che la pagina mostra, o null se non lo sa.
+export function mancaDi(casa: CasaDelCliente, mese: string): number | null {
+  const { affitto, aperti } = casa;
+  const nel = [affitto?.mese, ...(affitto?.inAnticipo ?? []), affitto?.prossimo, ...aperti.flatMap((a) => [...a.diPrima, a.tocca])].find((m) => m?.mese === mese);
+  return nel?.manca ?? null;
+}
+const inTutto = (casa: CasaDelCliente, mesi: readonly string[]) => {
+  const manca = mesi.map((m) => mancaDi(casa, m));
+  return manca.every((m) => m !== null) ? manca.reduce((somma, m) => somma + m, 0) : null;
+};
+
+type SiApre = NonNullable<ContabileDelCliente["siApre"]>;
+type Aperta = ContabileDelCliente & { siApre: SiApre };
+const siApre = (c: ContabileDelCliente): c is Aperta => c.siApre !== null;
+// Le sue che aspettano ancora, e quella del mese di oggi: è il fatto del mese.
+const sueInAttesa = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.sua && c.aspettano.length > 0);
+export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(casa).find((c) => c.aspettano.includes(delMeseDi(oggi))) ?? null;
+// Quelle che deve confermare chi guarda.
+export const daConfermareLui = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.aLui && c.aspettano.length > 0);
+
+export type LeContabiliInPagina = {
+  // Le sue da confermare: quando, che cosa succede adesso, e i collegamenti. «prima»: quella che ha sostituito.
+  daConfermare: { id: string; quando: string; poi: string; vedi: string; sostituisci: string; prima: string | null }[];
+  // Le sue già chiuse, finché quel mese è aperto.
+  risposte: { id: string; testo: string; vedi: string }[];
+  // Di un altro: che c'è e di chi è, e nient'altro.
+  degliAltri: string[];
+  // «insieme»: dentro «Dove pagare», per un mese già da pagare; se no è un collegamento e basta.
+  carica: { href: string; testo: string; perche: string | null; insieme: boolean } | null;
+};
+
+const chiLaConferma = (c: Pick<ContabileDelCliente, "a" | "daSolo">) => (c.daSolo ? `Lo conferma ${c.a}, quando vede i soldi sul conto.` : `Lo conferma ${c.a} tramite ƎE, quando vede i soldi sul conto.`);
+
+function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabiliInPagina["daConfermare"][number] {
+  const { id, inviata, sostituisce } = c.siApre;
+  const quanto = inTutto(casa, c.aspettano);
+  const scaduto = casa.aperti.some((a) => a.diPrima.some((m) => c.aspettano.includes(m.mese))) || (c.aspettano.includes(delMeseDi(oggi)) && oggi > (casa.affitto?.mese?.scadenza ?? oggi));
+  const poi = c.daSolo
+    ? `Il canone risulta pagato quando ${c.a} vede ${quanto === null ? "i soldi" : `i ${euro(quanto)}`} sul conto e lo conferma. Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`
+    : `${chiLaConferma(c)} Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`;
+  const soloDiOggi = c.aspettano.length === 1 && c.aspettano[0] === delMeseDi(oggi);
+  return {
+    id,
+    quando: `${soloDiOggi ? "" : `${perI(c.aspettano, oggi)}, `}inviata ${ilGiornoDelMese(inviata)}`,
+    // Dopo la scadenza c'è anche qualcuno a cui chiedere: prima farebbe pensare che qualcosa non va.
+    poi: scaduto ? `${poi} Se dopo qualche giorno è ancora così, chiama ƎE.` : poi,
+    vedi: fileDellaContabile(id),
+    sostituisci: paginaDellaContabile(casa, { sostituisce: id }),
+    prima: sostituisce && fileDellaContabile(sostituisce),
+  };
+}
+function comEAndata(c: Aperta, oggi: string): string | null {
+  const la = `La contabile ${deiMesi(c.mesi, oggi)}, inviata ${ilGiornoDelMese(c.siApre.inviata)}`;
+  switch (c.siApre.risposta) {
+    case "di-meno":
+      return `${la}: ${c.a} ha confermato una parte dei soldi.`;
+    case "gia-confermato":
+      return `${la}: ${c.a} ha risposto che sono soldi già confermati.`;
+    // Chi la riceveva non può più confermare niente: la casa è di un altro, o il mese lo segue ƎE.
+    case null:
+      return `${la}, non aspetta più la conferma di ${c.a}: ${perI(c.aperti, oggi)} chiama ƎE.`;
+    case "arrivato":
+      return null;
+  }
+}
+
+const laConfermera = (a: readonly ContabileDaMandare[]) => {
+  const [uno, ...altri] = a;
+  if (!uno || altri.length > 0) return "Se vuoi, manda la contabile a chi ha ricevuto il bonifico: aiuta a riconoscerlo.";
+  return uno.daSolo ? `Se vuoi, manda la contabile a ${uno.a}: aiuta a riconoscere il bonifico.` : `Se vuoi, manda la contabile a ƎE: aiuta ${uno.a} a riconoscere il bonifico.`;
+};
+export function contabiliInPagina(casa: CasaDelCliente, oggi: string): LeContabiliInPagina {
+  const inAttesa = sueInAttesa(casa);
+  const conUna = new Set(inAttesa.flatMap((c) => c.aspettano));
+  const chiuse = casa.contabili.filter(siApre).filter((c) => c.sua && c.aspettano.length === 0 && !c.sostituita && c.aperti.some((m) => !conUna.has(m)));
+  const primo = casa.daMandare[0]?.mesi[0]?.mese;
+  const adesso = primo !== undefined && primo <= delMeseDi(oggi);
+  return {
+    daConfermare: inAttesa.map((c) => daConfermare(casa, c, oggi)),
+    risposte: chiuse.flatMap((c) => {
+      const testo = comEAndata(c, oggi);
+      return testo === null ? [] : [{ id: c.siApre.id, testo, vedi: fileDellaContabile(c.siApre.id) }];
+    }),
+    degliAltri: casa.contabili.flatMap((c) => (c.sua || c.aLui || c.aspettano.length === 0 ? [] : [`${c.di} ha mandato la contabile ${deiMesi(c.aspettano, oggi)}. ${chiLaConferma(c)}`])),
+    carica:
+      primo === undefined
+        ? null
+        : {
+            href: paginaDellaContabile(casa),
+            testo: adesso ? "Carica la contabile" : `Carica la contabile di ${meseDi(primo).toLowerCase()}`,
+            perche: adesso ? laConfermera(casa.daMandare) : null,
+            insieme: adesso && casa.dove === "bonifico-proprietario",
+          },
+  };
+}
+
+// --- La pagina per mandarla.
+export type SceltaDeiMesi = { valore: string; aId: string; a: string; daSolo: boolean; mesi: string[]; nome: string; di: string; cifra: string | null };
+// Uno, o più di fila, dal più vecchio: «Marzo», «Marzo e aprile».
+export const lePossibili = (casa: CasaDelCliente, oggi: string): SceltaDeiMesi[] =>
+  casa.daMandare.flatMap(({ aId, a, daSolo, mesi }) =>
+    mesi.map((_, n) => {
+      const scelti = mesi.slice(0, n + 1);
+      return { valore: `${aId}/${String(n + 1)}`, aId, a, daSolo, mesi: scelti.map((m) => m.mese), nome: nomiDeiMesi(scelti.map((m) => m.mese), oggi), di: deiMesi(scelti.map((m) => m.mese), oggi), cifra: euro(scelti.reduce((somma, m) => somma + m.manca, 0)) };
+    }),
+  );
+// Quella che prende il posto di una di prima: gli stessi mesi, quelli che aspettano ancora.
+export function daSostituire(casa: CasaDelCliente, id: string, oggi: string): { scelta: SceltaDeiMesi; inviata: string } | null {
+  const c = sueInAttesa(casa).find((x) => x.siApre.id === id && !x.sostituita);
+  if (!c) return null;
+  const quanto = inTutto(casa, c.aspettano);
+  return { scelta: { valore: "", aId: c.siApre.aId, a: c.a, daSolo: c.daSolo, mesi: c.aspettano, nome: nomiDeiMesi(c.aspettano, oggi), di: deiMesi(c.aspettano, oggi), cifra: quanto === null ? null : euro(quanto) }, inviata: ilGiornoDelMese(c.siApre.inviata) };
+}
+// Dopo l'invio, dal database: quella con il numero di questa pagina.
+export function mandata(casa: CasaDelCliente, modulo: string, oggi: string): { titolo: string; testo: string; poi: string; vedi: string } | null {
+  const c = casa.contabili.filter(siApre).find((x) => x.sua && x.siApre.id === modulo);
+  if (!c) return null;
+  const { sostituisce, risposta } = c.siApre;
+  const poi = c.aspettano.length > 0 ? daConfermare(casa, c, oggi).poi : risposta === "arrivato" || c.aperti.length === 0 ? conIlPunto(`Il canone ${deiMesi(c.mesi, oggi)} è già pagato`) : (comEAndata(c, oggi) ?? "");
+  return {
+    titolo: `Contabile ${deiMesi(c.mesi, oggi)}`,
+    testo: sostituisce ? "Contabile sostituita. Quella di prima la apri solo tu, e ƎE." : c.daSolo ? conIlPunto(`Contabile inviata a ${c.a}`) : "Contabile inviata.",
+    poi,
+    vedi: fileDellaContabile(c.siApre.id),
+  };
+}
+
+// Il file è buono, ma intanto è cambiato qualcosa: che cosa, e che non è partito niente.
+export function percheNonSiSalva(no: PercheNonSiSalva, { oggi, io }: { oggi: string; io: string }): string {
+  const mesi = deiMesi(no.mesi, oggi);
+  switch (no.esito) {
+    case "gia-pagato":
+      return `La contabile non è partita, e non serve più: ${perI(no.mesi, oggi)} ${giaScrittoInParole(no.scritto, oggi, io)}.`;
+    case "gia-mandata":
+      return `Questa contabile non è partita: la contabile ${mesi} c'è già, mandata da un'altra pagina. Se vuoi cambiarla, torna alla casa e premi «Sostituisci la contabile».`;
+    case "gia-risposta":
+      return `Questa contabile non è partita: ${no.chi} ha già risposto a quella di prima. Torna alla casa per vedere com'è andata.`;
+    case "cambiato":
+      return `La contabile non è partita: mentre la pagina era aperta è cambiato qualcosa ${perI(no.mesi, oggi)}. Torna alla casa per vedere com'è adesso.`;
+  }
+}

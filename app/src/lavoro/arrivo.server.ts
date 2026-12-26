@@ -11,6 +11,7 @@ import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { meseDopo } from "./correzione.ts";
 import { dividi, manca, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
+import { rispondiConIlDenaro } from "./contabile-di-chi-abita.server.ts";
 import type { DovePaga } from "./incarico.ts";
 import { chiLiHaPagati, importoScritto, mesiScelti, scriviLeParti } from "./incasso.server.ts";
 import { aLui, SOLDI_DI_CHI_RICEVE, SOLDI_DI_QUEI_MESI, type SoldiLetti, ULTIMI_GIORNI } from "./soldi-gia-scritti.server.ts";
@@ -31,8 +32,9 @@ export type ChiLoDice = { personaId: string } | { operatore: Operatore; verifica
 export type DiArrivo = { locazioneId: string; aChiId: string; modulo: string };
 // Ogni mese con quanto mancava quando la pagina si è aperta («2027-02-01/127500»). Senza importo è arrivato tutto; con
 // l'importo, quello che c'è scritto. «visti»: i soldi già scritti per cui ha risposto «Sono altri soldi». «incarico»: la versione che
-// diceva dove va il bonifico. «rappresentante»: chi, per la pagina di ƎE, rappresentava la società e gliel'ha detto.
-export type CampiDellArrivo = { mesi: string[]; importo?: string; visti: string[]; incarico: string; rappresentante?: string };
+// diceva dove va il bonifico. «rappresentante»: chi, per la pagina di ƎE, rappresentava la società e gliel'ha detto. «contabili»: di un
+// arrivo di meno, le contabili di chi abita di cui sono i soldi (sessione 7h); chi lavora in agenzia non ne risponde nessuna.
+export type CampiDellArrivo = { mesi: string[]; importo?: string; visti: string[]; incarico: string; rappresentante?: string; contabili?: string[] };
 
 // Che cosa è già scritto di un mese, l'ultima volta. «aChi»: chi ha avuto i soldi, null se sono arrivati a ƎE. «chi»: chi l'ha scritto,
 // null se è chi li ha avuti. A un cliente non si dice il nome di chi lavora in agenzia: «ƎE». Solo per chi ci lavora: la base di chi l'ha
@@ -116,7 +118,8 @@ const MESE_VISTO = /^\d{4}-(0[1-9]|1[0-2])-01\/\d{1,12}$/;
 export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo, campi: CampiDellArrivo, adesso = new Date()): Promise<EsitoArrivo> {
   const daEE = "operatore" in da ? da : null;
   if (!campi.mesi.every((m) => MESE_VISTO.test(m))) return { esito: "non-trovata" };
-  if (![di.locazioneId, di.aChiId, di.modulo, ...("personaId" in da ? [da.personaId] : [])].every((id) => UUID.test(id))) return { esito: "non-trovata" };
+  const contabili = daEE ? [] : (campi.contabili ?? []);
+  if (![di.locazioneId, di.aChiId, di.modulo, ...("personaId" in da ? [da.personaId] : []), ...contabili].every((id) => UUID.test(id))) return { esito: "non-trovata" };
   const oggi = oggiARoma(adesso);
   const giaScritti = async (tx: Esecutore, mesi: string[]): Promise<GiaScritto[]> =>
     (await chiLiHaPagati(tx, di.locazioneId, mesi)).map((g) => {
@@ -182,6 +185,7 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
           values (${di.modulo}, ${di.locazioneId}, ${ora.agenziaId}, ${ora.dellaSocieta ? null : di.aChiId}, ${ora.dellaSocieta ? di.aChiId : null}, ${detto ? (ora.rappresentante?.id ?? null) : null},
             ${importo}, ${fonte}, ${daLavoro}, ${verifica?.base ?? null}, ${verifica?.accreditato ?? null}::date, ${forse.length > 0}, ${il})`);
         await scriviLeParti(tx, { arrivoId: di.modulo }, { casaId: ora.casaId, locazioneId: di.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
+        await rispondiConIlDenaro(tx, { arrivoId: di.modulo, viste: contabili, adesso });
         await tx.execute(sql`
           insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, arrivo_id, il)
           values ('canone', 'arrivo-registrato', ${fonte}, ${daLavoro}, ${di.locazioneId}, ${di.modulo}, ${il})`);
