@@ -12,7 +12,7 @@ import { accendiAllOra, clienteEntra, COMPUTER, guarda, schermata, TELEFONO } fr
 const APP = "http://localhost:3130";
 const [MARZO, MARTA, LUCA, PAOLO] = ["2027-03-01", "marta.ferri@esempio.it", "luca.benassi@esempio.it", "paolo.gentile@esempio.it"] as const;
 const LA_CASA = `/casa/${ID_TIGLI}`;
-const FATTO = "Hai confermato 1.275,00 € per marzo, il 9 marzo. Lo vede anche ƎE.";
+const FATTO = "Hai confermato 1.275,00 € per marzo, il 9 marzo.";
 const DOPO_GLI_8_SECONDI = { timeout: 12_000 };
 
 test.use({ baseURL: APP });
@@ -120,7 +120,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await guarda(marta, "p7-7e-di-meno");
     await cifra(marta).press("Enter");
     await expect(annulla(marta)).toHaveAccessibleDescription(/Confermi 1\.180,00\s€ per marzo\./);
-    await expect(marta.getByRole("main").getByText("Hai confermato 1.180,00 € per marzo, il 9 marzo. Lo vede anche ƎE.")).toBeVisible(DOPO_GLI_8_SECONDI);
+    await expect(marta.getByRole("main").getByText("Hai confermato 1.180,00 € per marzo, il 9 marzo.")).toBeVisible(DOPO_GLI_8_SECONDI);
     await expect(marta.getByRole("heading", { name: "Vedi altri 95,00 € di marzo sul tuo conto?" })).toBeVisible();
     await guarda(marta, "p7-7e-resto");
     const luca = await entra(browser, LUCA);
@@ -227,7 +227,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await expect(senza.getByRole("main")).toContainText(/Per marzo mancano ancora\s*95,00\s€/);
     await schermata(senza, "p7-7e-senza-js-di-meno");
     await senza.getByRole("button", { name: "Conferma 1.180,00 €" }).click();
-    await expect(senza.getByRole("main")).toContainText("Hai confermato 1.180,00 € per marzo, il 9 marzo. Lo vede anche ƎE.");
+    await expect(senza.getByRole("main")).toContainText("Hai confermato 1.180,00 € per marzo, il 9 marzo.");
     await ricevuto(senza).click();
     await expect(senza.getByRole("main")).toContainText("Conferma solo se questi sono altri soldi.");
     await schermata(senza, "p7-7e-senza-js-altri");

@@ -44,7 +44,7 @@ export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve |
 }
 
 // Dopo il «Ricevuto» di chi riceve il canone sul suo conto (sessione 7e; scelta L del ticket del pezzo 7): lo stesso fatto. ƎE non ha
-// dato ricevute, e chi non abita più lì in Connetto non lo legge.
+// dato ricevute, e chi non abita più lì, o non ancora, in Connetto non lo legge.
 export function avvisoDellArrivo(a: DiCheCosa & { loLegge: boolean }): Avviso {
   const { acconto, testo } = ilFatto(a, "pagat");
   return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${maiuscola(testo)}.${a.loLegge ? "\nLa cifra e chi l'ha confermata sono in Connetto." : ""}`, sms: inSms(testo, null) };

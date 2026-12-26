@@ -599,6 +599,14 @@ describe("canone pagato, sul conto di chi possiede", () => {
     expect(aChi()).toEqual([[MARTA, "canone-pagato"], ["chiara.cinque@esempio.it", "canone-pagato"]]);
   });
 
+  test("chi entra più avanti nel mese riceve il solo fatto: la casa non la vede ancora", async () => {
+    await creaCasa(6);
+    await aMano(`insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ('${locazioneN(5)}', '${personaN(6)}', '${ID_AGENZIA}', '2027-02-20')`);
+    await conAccount(personaN(6), { email: "chiara.sei@esempio.it" });
+    await riceve();
+    expect(arrivati().find((m) => m.a === "chiara.sei@esempio.it")?.testo).toBe("Il canone di febbraio di Via del Pratello 5, int. 2, è pagato.");
+  });
+
   test("per una società a chi la rappresenta oggi, senza dire chi è", async () => {
     await creaCasa(6, { dovePaga: "bonifico-proprietario", dellaSocieta: true });
     await conAccount(personaN(6), { email: "chiara.sei@esempio.it" });

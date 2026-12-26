@@ -9,6 +9,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { registraLArrivo } from "../src/lavoro/arrivo.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { correggiIlCanone } from "../src/lavoro/correzione.server";
+import { aggiungiIlMese } from "../src/lavoro/mese-da-prima.server";
 import { mentreSiRegistra } from "../src/lavoro/una-volta-sola.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
@@ -304,7 +305,19 @@ describe("chi può, e chi no", () => {
       expect(testo, chi).not.toMatch(/Giorgio|Valli|Marta|Ferri/);
     }
     expect((await laCasa(GIORGIO, casaN(2))).registrati).toMatchObject([{ testo: "Sono confermati 910,00 € per marzo, il 9 marzo." }]);
-    await righe("delete from account where email = 'chiara.due@esempio.it'");
+    // Ad aprile marzo è finito: si legge ancora chi l'ha confermato, la società. Chi entra adesso nello stesso affitto non lo legge.
+    await righe("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Bruno', 'Sala')", [personaN(22), ID_AGENZIA]);
+    await righe("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-04-01')", [locazioneN(2), personaN(22), ID_AGENZIA]);
+    await conAccount(personaN(22), "bruno.due@esempio.it");
+    il("2027-04-03");
+    await notte(APRILE);
+    for (const chi of [PAOLO, "chiara.due@esempio.it"]) {
+      const { testo, dati } = await apre(chi, `/casa/${casaN(2)}`);
+      expect(dati.casa?.confermatiDiPrima).toMatchObject([{ testo: `${GLICINI_SRL} ha confermato 910,00 € per marzo, il 9 marzo.` }]);
+      expect(testo, chi).not.toMatch(/Giorgio|Valli|Marta|Ferri/);
+    }
+    expect(await laCasa("bruno.due@esempio.it", casaN(2))).toMatchObject({ titolo: "Aprile: paghi entro lunedì 5", confermatiDiPrima: [] });
+    await righe("delete from account where email in ('chiara.due@esempio.it', 'bruno.due@esempio.it')");
   });
 });
 
@@ -335,6 +348,67 @@ describe("nessun mese aperto sparisce", () => {
     expect(await daPremere(MARTA)).toMatchObject({ mese: `${MARZO}/127500`, daFare: false });
   });
 
+  test("i 60 giorni contano per ogni mese: marzo mai confermato non toglie da «Da fare» quelli dopo", async () => {
+    await creaCasa(prova.pool, 1, { dal: "2027-08-01", attivaDal: MARZO });
+    for (const mese of [APRILE, "2027-05-01", "2027-06-01"]) await notte(mese);
+    // Il 5 maggio marzo ha più di 60 giorni; aprile no, e il 6 comincia maggio.
+    for (const giorno of ["2027-05-04", "2027-05-05", "2027-05-06", "2027-06-07"]) {
+      il(giorno);
+      const { daFare, calma } = (await apre(MARTA)).dati;
+      expect(daFare.map((d) => d.titolo), giorno).toEqual(["Hai visto i soldi di marzo sul tuo conto?"]);
+      expect(calma, giorno).toBeNull();
+    }
+    // Restano marzo e maggio, che è il mese in corso: aprile l'ha già scritto ƎE.
+    il("2027-05-06");
+    expect(await daSara(APRILE, 127_500)).toEqual({ esito: "registrato" });
+    expect((await apre(MARTA)).dati.daFare).toHaveLength(1);
+  });
+
+  test("un mese confermato quando è già finito lo leggono anche Luca, Anna e Paolo, tutto o in parte", async () => {
+    il("2027-04-03");
+    await notte(APRILE);
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "500,00" })).toMatchObject(REGISTRATO);
+    for (const chi of [LUCA, ANNA, PAOLO]) expect(await laCasa(chi), chi).toMatchObject({ confermati: [], confermatiDiPrima: [{ testo: "Marta Ferri ha confermato 500,00 € per marzo, il 3 aprile." }] });
+    expect((await laCasa(LUCA)).mesiDiPrima).toEqual(["Marzo: Marta Ferri non ha ancora confermato altri 775,00 €. Se li hai già mandati non devi fare altro."]);
+    il("2027-04-04");
+    const resto = await daPremere(MARTA);
+    expect(await preme(MARTA, resto, { visti: resto.scritti.map((s) => s.id) })).toMatchObject(REGISTRATO);
+    const tutte = ["Marta Ferri ha confermato 775,00 € per marzo, il 4 aprile.", "Marta Ferri ha confermato 500,00 € per marzo, il 3 aprile."];
+    for (const chi of [LUCA, PAOLO]) expect(await laCasa(chi)).toMatchObject({ mesiDiPrima: [], confermatiDiPrima: tutte.map((testo) => ({ testo })) });
+    // A lei lo dice già «L'ultimo che hai confermato».
+    expect((await laCasa(MARTA)).confermatiDiPrima).toEqual([]);
+    // Aprile, confermato in aprile, sta con il mese in corso; a maggio, con quelli di prima.
+    il("2027-04-04", "11:30");
+    const aprile = await daPremere(MARTA);
+    expect(await preme(MARTA, aprile, { visti: aprile.scritti.map((s) => s.id) })).toMatchObject(REGISTRATO);
+    expect((await laCasa(LUCA)).confermatiDiPrima).toHaveLength(2);
+    il("2027-05-10");
+    await notte("2027-05-01");
+    expect((await laCasa(LUCA)).confermatiDiPrima.map((c) => c.testo)).toEqual(["Marta Ferri ha confermato 1.275,00 € per aprile, il 4 aprile."]);
+  });
+
+  test("un mese aggiunto da prima di Connetto lo segue ƎE: Marta non legge di confermarlo, e non le si offre quello dopo", async () => {
+    await creaCasa(prova.pool, 2, { dovePaga: "bonifico-proprietario", dal: "2027-01-01", attivaDal: "2027-03-10" });
+    await conAccount(personaN(2), "chiara.due@esempio.it");
+    il("2027-03-11");
+    await notte("2027-03-11");
+    expect(await aggiungiIlMese(prova.db, sara, casaN(2), { mese: MARZO, canone: "850,00", oneri: "60,00" })).toMatchObject({ esito: "aggiunto" });
+    expect(await laCasa(MARTA, casaN(2))).toMatchObject({ titolo: "Marzo: non ancora confermato", calma: "Se vedi i soldi sul conto, chiama ƎE.", ricevuti: [] });
+    const chiara = await apre("chiara.due@esempio.it", `/casa/${casaN(2)}`);
+    expect(chiara.dati.casa?.titolo).toBe("Marzo: non ancora confermato");
+    expect(chiara.testo).not.toContain("lo conferma quando vede");
+    await righe("delete from account where email = 'chiara.due@esempio.it'");
+  });
+
+  test("il 1° del mese, prima del lavoro della notte, non si offre il mese dopo ancora", async () => {
+    il("2027-03-08");
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject(REGISTRATO);
+    il(APRILE, "00:20");
+    expect((await laCasa(MARTA)).ricevuti).toEqual([]);
+    await notte(APRILE);
+    expect(await daPremere(MARTA)).toMatchObject({ mese: `${APRILE}/127500` });
+  });
+
   test("con un inquilino nuovo il mese resta di chi c'era: Marta lo conferma, chi c'era legge di chiamare ƎE, chi c'è adesso non legge niente", async () => {
     await creaCasa(prova.pool, 3, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
     await conAccount(personaN(3), "chiara.tre@esempio.it");
@@ -360,6 +434,8 @@ describe("nessun mese aperto sparisce", () => {
     if (!primo) throw new Error("manca marzo");
     expect(await preme(MARTA, primo, { casaId: casaN(3) })).toMatchObject(REGISTRATO);
     expect((await apre("chiara.tre@esempio.it")).dati.abitate).toMatchObject([{ aperti: null }]);
+    // La conferma di quel mese la legge chi possiede, non chi abita lì adesso.
+    expect((await laCasa("bruno.sala@esempio.it", casaN(3))).confermatiDiPrima).toEqual([]);
     await righe("delete from account where email in ('chiara.tre@esempio.it', 'bruno.sala@esempio.it')");
   });
 

@@ -77,14 +77,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
               la conferma. */}
           {(casa.confermati.length > 0 || casa.ricevutaFirmata) && (
             <div className="flex flex-col gap-2">
-              {casa.confermati
-                .filter((c) => c.id !== arrivo.registrato?.id)
-                .map((c) => (
-                  <p key={c.id} className="flex gap-3 text-base">
-                    <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
-                    <span className="min-w-0 wrap-anywhere">{unita(c.testo)}</span>
-                  </p>
-                ))}
+              <Confermati quali={casa.confermati.filter((c) => c.id !== arrivo.registrato?.id)} />
               {casa.ricevutaFirmata && <p className="text-base wrap-anywhere">{casa.ricevutaFirmata}</p>}
             </div>
           )}
@@ -107,6 +100,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {/* L'arancione è uno solo: se c'è un «Ricevuto» da premere, è il suo. */}
           <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare && inAlto.length === 0} conLaConsegna={conLaConsegna} />
           <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
+          <Confermati quali={casa.confermatiDiPrima} />
           {casa.mesiDiPrima.length > 0 && (
             <section aria-labelledby="di-prima" className="flex flex-col gap-1">
               <h2 id="di-prima" className="text-base font-forte">
@@ -243,6 +237,15 @@ const RicevutaDellaConsegna = ({ href, nome, className = "" }: NonNullable<Soldi
     Vedi la ricevuta della consegna {nome}
   </Link>
 );
+
+// Chi ha confermato di aver ricevuto il canone sul suo conto, quando e quanto (sessione 7e).
+const Confermati = ({ quali }: { quali: CasaInPagina["confermati"] }) =>
+  quali.map((c) => (
+    <p key={c.id} className="flex gap-3 text-base">
+      <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
+      <span className="min-w-0 wrap-anywhere">{unita(c.testo)}</span>
+    </p>
+  ));
 
 // I pagamenti arrivati (sessione 5d), ognuno con la sua ricevuta. Un pagamento solo, quando non c'è altro da fare, ha il
 // pulsante; se no restano collegamenti, e l'arancione è di «Apri la tessera».

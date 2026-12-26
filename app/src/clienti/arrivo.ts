@@ -1,6 +1,6 @@
 import type { AffittoAperto, ArrivoDelMese, CasaDelCliente, MeseAperto } from "../guardiano/case-del-cliente.server.ts";
 import type { EsitoArrivo } from "../lavoro/arrivo.server.ts";
-import { forseGiaConfermati, giaScrittoInParole, lUltimoInParole, soldiGiaInParole } from "../lavoro/arrivo.ts";
+import { confermatoInParole, forseGiaConfermati, giaScrittoInParole, lUltimoInParole, soldiGiaInParole } from "../lavoro/arrivo.ts";
 import { stessoMese } from "../lavoro/bonifico.ts";
 import { euro } from "../lavoro/importi.ts";
 import { inElenco } from "../lavoro/incarico.ts";
@@ -45,7 +45,8 @@ const IN_FILA = 3;
 const quantiMesi = (mesi: readonly Pick<MeseAperto, "mese">[], oggi: string) => `${String(mesi.length)} mesi, fino a ${nelMese(mesi.at(-1)?.mese ?? oggi, oggi)}`;
 
 // Per quanto un mese non confermato resta in «Da fare», contato dalla scadenza: dopo resta in vista nella casa, ma non chiede più
-// niente (sessione 7e, da confermare). Chi non ha pagato davvero lo segue ƎE.
+// niente (sessione 7e, da confermare). Chi non ha pagato davvero lo segue ƎE. Conta per ogni mese: uno vecchio mai confermato non toglie da
+// «Da fare» quelli dopo.
 export const GIORNI_IN_DA_FARE = 60;
 const daQuantiGiorni = (scadenza: string, oggi: string) => (Date.parse(oggi) - Date.parse(scadenza)) / 86_400_000;
 
@@ -55,9 +56,12 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   const societa = casa.perLa?.ragioneSociale ?? null;
   const sulConto = societa ? `sul conto di ${societa}` : "sul tuo conto";
   const passati = daQuantiGiorni(scadenza, oggi);
-  // Il mese in corso di una casa che adesso paga a ƎE: può essere arrivato qui, ma non è la prima cosa da pensare.
-  const qui = casa.dove === "bonifico-proprietario" || mese < `${oggi.slice(0, 7)}-01`;
-  const daFare = qui && passati > 0 && passati <= GIORNI_IN_DA_FARE;
+  const daFare = [tocca, ...tocca.dopo].some((m) => {
+    // Il mese in corso di una casa che adesso paga a ƎE: può essere arrivato qui, ma non è la prima cosa da pensare.
+    const qui = casa.dove === "bonifico-proprietario" || m.mese < `${oggi.slice(0, 7)}-01`;
+    const da = daQuantiGiorni(m.scadenza, oggi);
+    return qui && da > 0 && da <= GIORNI_IN_DA_FARE;
+  });
   const domanda = manca < dovuto ? `Vedi altri ${euro(manca)} di ${nome} ${sulConto}?` : `${passati > 0 ? "Hai visto" : "Vedi già"} i soldi di ${nome} ${sulConto}?`;
   const sempre = new Set(forseGiaConfermati(scritti, { locazioneId: a.id, mesi: [mese], importo: null, oggi }).map((s) => s.id));
   const ultimo = casa.ricevuti[0];
@@ -100,6 +104,9 @@ export const arriviInParole = (arrivi: readonly ArrivoDelMese[]) =>
     const testo = a.daEE ? `${euro(a.importo)} arrivati a ${a.aChi}, l'ha scritto ƎE ${quando}.` : `${a.tu ? "Hai" : `${a.aChi} ha`} confermato ${euro(a.importo)} ${quando}.`;
     return { id: a.id, testo };
   });
+
+// I mesi già finiti che un altro ha confermato da poco, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e).
+export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) => casa.confermatiDiPrima.map((s) => ({ id: s.id, testo: confermatoInParole(s, oggi) }));
 
 // I mesi di prima ancora aperti, dal più vecchio, tranne quello che chi guarda può confermare adesso e quelli che confermerà dopo: ha
 // già il suo posto. Nessun ritardo e nessun rimprovero: per chi paga, quanto manca e chi lo conferma.

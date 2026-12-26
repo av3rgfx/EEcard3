@@ -8,7 +8,7 @@ import { numeroDellaRicevuta, SOGLIA_DEI_CONTANTI } from "../lavoro/incasso.ts";
 import { causaleDi } from "../lavoro/conto.ts";
 import { aGruppi } from "../lavoro/iban.ts";
 import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
-import { arriviInParole, chiLoConferma, confermaLui, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, type RicevutoInPagina } from "./arrivo.ts";
+import { arriviInParole, chiLoConferma, confermaLui, confermatiDiPrima, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, type RicevutoInPagina } from "./arrivo.ts";
 import { aMezzogiorno, conArticolo, conIlMese, conIlNome, conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno, meseDi, meseEAnno, nomeDelMese, nudo } from "./giorni.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
 import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
@@ -54,11 +54,12 @@ export type CasaInPagina = {
   chiFaCosa: { nome: string; righe: string[] }[];
   // Dove il canone va a chi possiede (sessione 7e). «ricevuti»: «Ricevuto» e «È arrivato di meno», uno per affitto, per chi può
   // premerli; «registrati»: ciò che ha già confermato, con il numero del suo modulo. «confermati»: chi ha confermato questo mese,
-  // quando e quanto, e a chi chiedere una ricevuta. «mesiDiPrima»: quelli ancora aperti che confermerà un altro.
+  // quando e quanto, e a chi chiedere una ricevuta; «confermatiDiPrima», lo stesso per i mesi già finiti. «mesiDiPrima»: quelli ancora aperti che confermerà un altro.
   ricevuti: RicevutoInPagina[];
   registrati: { id: string; testo: string }[];
   confermati: { id: string; testo: string }[];
   ricevutaFirmata: string | null;
+  confermatiDiPrima: { id: string; testo: string }[];
   mesiDiPrima: string[];
 };
 export type ContoInPagina = { voci: { nome: string; mostra: string; copia: string }[]; cambiato: string | null };
@@ -667,6 +668,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     registrati: registratiDi(casa, oggi),
     confermati: mese ? arriviInParole(mese.arrivi) : [],
     ricevutaFirmata: laRicevutaLaDa(casa),
+    confermatiDiPrima: confermatiDiPrima(casa, oggi),
     mesiDiPrima: mesiDiPrima(casa, oggi),
   };
 }

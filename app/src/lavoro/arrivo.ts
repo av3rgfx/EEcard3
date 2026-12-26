@@ -51,6 +51,11 @@ export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: stri
   if (s.daEE) return `ƎE ha già scritto che ${societa ? `sono arrivati a ${societa}` : "ti sono arrivati"} ${quanto}.`;
   return `${societa ? "Sono già confermati" : "Hai già confermato"} ${quanto}.`;
 }
+// Lo stesso, per chi non li ha avuti: «Marta Ferri ha confermato 1.275,00 € per marzo, il 3 aprile.»
+export function confermatoInParole(s: SoldiGiaScritti & { aChi: string }, oggi: string): string {
+  const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}`;
+  return s.daEE ? `${quanto} arrivati a ${s.aChi}, l'ha scritto ƎE ${nelGiorno(s.giorno, oggi)}.` : `${s.aChi} ha confermato ${quanto}, ${nelGiorno(s.giorno, oggi)}.`;
+}
 // L'ultimo, sempre in vista: «L'ultimo che hai confermato: 1.275,00 € per marzo, il 1° aprile.» Anche quando sono soldi mandati da ƎE.
 export function lUltimoInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
   const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}, ${nelGiorno(s.giorno, oggi)}`;

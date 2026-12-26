@@ -172,10 +172,10 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
 async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [a] = (
-      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; abitavano: { a: Recapito | null; ancora: boolean }[] }>(sql`
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; abitavano: { a: Recapito | null; laVede: boolean }[] }>(sql`
         select c.via, c.civico, c.interno, m.mesi, ${recapitoInJson(sql`coalesce(a.persona_id, ${chiRappresenta(sql`a.societa_id`, oggi)})`)} as riceve,
           (select coalesce(json_agg(json_build_object('a', ${recapitoInJson(sql`coalesce(q.persona_id, ${chiRappresenta(sql`q.societa_id`, oggi)})`)},
-              'ancora', q.al is null or q.al >= ${oggi}::date) order by q.dal, q.creato_il, q.id), '[]')
+              'laVede', q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)) order by q.dal, q.creato_il, q.id), '[]')
             from inquilino q where q.locazione_id = a.locazione_id and q.dal < m.ultimo + interval '1 month' and (q.al is null or q.al >= m.primo)) as abitavano
         from arrivo a join locazione l on l.id = a.locazione_id join casa c on c.id = l.casa_id
           cross join lateral (select min(k.mese) as primo, max(k.mese) as ultimo, json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto) order by k.mese) as mesi
@@ -184,7 +184,7 @@ async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
     ).rows;
     if (!a) return [];
     const persone = new Map<string, { a: Recapito; avviso: Avviso }>();
-    for (const { a: chi, loLegge } of [{ a: a.riceve, loLegge: true }, ...a.abitavano.map((q) => ({ a: q.a, loLegge: q.ancora }))])
+    for (const { a: chi, loLegge } of [{ a: a.riceve, loLegge: true }, ...a.abitavano.map((q) => ({ a: q.a, loLegge: q.laVede }))])
       if (chi && !persone.has(chi.personaId)) persone.set(chi.personaId, { a: chi, avviso: avvisoDellArrivo({ ...a, oggi, loLegge }) });
     return [...persone.values()];
   });

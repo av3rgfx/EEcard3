@@ -22,7 +22,7 @@ Fatta **per intero** la **sessione 7e «Marta ha ricevuto»** del pezzo 7 «Il b
 |---|---|---|---|---|---|
 | 1 | Media | «Questi sono altri soldi?» | la stessa conferma si leggeva tre volte, e la domanda si perdeva | durante la domanda «L'ultimo che hai confermato» non c'è | P19 (P) |
 | 2 | Bassa | casa di Marta con un resto | la cifra si legge due volte, nella domanda e sotto | tenuto: la seconda dice anche da chi | P19 (P) |
-| 3 | Bassa | «È arrivato di meno», telefono | «Conferma» può finire sotto la barra finché non si scorre | tenuto: scrivendo la cifra la pagina scorre da sé | P26 (P) |
+| 3 | Bassa | «È arrivato di meno», telefono | «Conferma» può finire sotto la barra finché non si scorre | tenuto: ci si arriva scorrendo, o con «Vai» della tastiera, che conferma la cifra già scritta | P26 (P) |
 
 *Da conservare:* un solo pulsante arancione per pagina; che cosa parte scritto accanto ad «Annulla»; le stesse parole per chi conferma e per chi legge. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
 
@@ -47,7 +47,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». 
 
 *Non provato:* Scalingo; persone; una banca vera.
 
-*Proposta:* @@PR@@, da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+*Proposta:* [#172](https://github.com/av3rgfx/EEcard3/pull/172), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto, invariate; la prima serve prima della 7f.
 

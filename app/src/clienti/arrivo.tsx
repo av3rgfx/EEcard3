@@ -64,7 +64,7 @@ const NON_ARRIVATO = "Non è registrato: la rete si è interrotta prima che arri
 // Com'è andata: la conferma con ciò che il database ha scritto, o perché no. Il fuoco ci va da sé, se nessuno intanto è andato altrove.
 export function ComeEAndata({ arrivo, telefono }: { arrivo: Arrivo; telefono: string | null }) {
   const { registrato, perche } = arrivo;
-  if (registrato) return <Conferma testo={unita(`${registrato.testo} Lo vede anche ƎE.`)} seLibero />;
+  if (registrato) return <Conferma testo={unita(registrato.testo)} seLibero />;
   return perche && <Perche key={perche} testo={perche} telefono={telefono} />;
 }
 function Perche({ testo, telefono }: { testo: string; telefono: string | null }) {

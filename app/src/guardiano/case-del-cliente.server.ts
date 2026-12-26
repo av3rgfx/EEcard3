@@ -6,7 +6,7 @@ import type { DovePaga } from "../lavoro/incarico.ts";
 import type { SoldiGiaScritti } from "../lavoro/arrivo.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
 import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
-import { aLui, SOLDI_DI_CHI_RICEVE, type SoldiLetti } from "../lavoro/soldi-gia-scritti.server.ts";
+import { aLui, SOLDI_DI_CHI_RICEVE, type SoldiDiChiRiceve, type SoldiLetti } from "../lavoro/soldi-gia-scritti.server.ts";
 import { decidi, leggeIlConto, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
@@ -97,7 +97,7 @@ type CasaLetta = Indirizzo & {
   // andati a chi lo riceve.
   diretto: boolean;
   possonoPoi: string[];
-  scritti: SoldiLetti[];
+  scritti: SoldiDiChiRiceve[];
 };
 type SocietaLetta = {
   id: string;
@@ -277,10 +277,10 @@ export type MeseDellaCasa = CifreDelMese & { mese: string; aggiunto: string | nu
 export type ArrivoDelMese = Omit<ArrivoLetto, "aChiId" | "personaId"> & { tu: boolean };
 // Un affitto con mesi da confermare a chi possiede (sessione 7e), anche finito. «diPrima»: i mesi di prima ancora aperti, dal più
 // vecchio, ognuno con chi abitava lì allora. «tocca»: il solo che chi guarda può confermare adesso, il più vecchio aperto o quello che
-// viene; con che cosa è già scritto di quel mese e di quei soldi.
+// viene; con che cosa è già scritto di quel mese e di quei soldi, e gli altri che potrà confermare dopo.
 export type MeseAperto = { mese: string; scadenza: string; dovuto: number; manca: number; inquilini: string[]; confermano: ChiConferma[] };
 type ChiConferma = { nome: string; lui: boolean };
-export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseAperto & { scritti: SoldiGiaScritti[] }) | null };
+export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseAperto & { scritti: SoldiGiaScritti[]; dopo: MeseAperto[] }) | null };
 export type ConsegnaPreferita = "agenzia" | "bonifico" | null;
 export type CasaDelCliente = {
   casaId: string;
@@ -305,10 +305,12 @@ export type CasaDelCliente = {
   // affitto finito. Solo a chi legge la consegna: per chi abita la casa è sempre vuoto.
   daPrima: MeseDellaCasa[];
   // Dove il canone va, o è andato, a chi possiede (sessione 7e). «versione»: dell'incarico che lo dice, e «ricevuti» gli ultimi soldi
-  // andati a chi guarda per questa casa: vuoti per chi non può confermare.
+  // andati a chi guarda per questa casa: vuoti per chi non può confermare. «confermatiDiPrima»: i mesi già finiti che un altro ha
+  // confermato da poco, per chi li legge: quelli del mese in corso sono nel mese.
   aperti: AffittoAperto[];
   versione: string | null;
   ricevuti: SoldiGiaScritti[];
+  confermatiDiPrima: (SoldiGiaScritti & { aChi: string })[];
   // Dove si paga e a chi va il canone; la consegna (termine, compenso e come la vuole) solo per chi possiede; la regola manca se
   // l'incarico è stato firmato prima che la chiedesse (sessione 6a, scelta K). «lui»: è chi guarda, o la
   // società per cui guarda.
@@ -397,7 +399,7 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
     ...cifre(ora),
     corretto: il && prima ? { il, prima: cifre(prima) } : null,
     manca: letto.manca,
-    confermano: letto.manca > 0 ? chiConferma(letto, { chi, proprietari }) : [],
+    confermano: letto.manca > 0 && letto.aggiunto === null ? chiConferma(letto, { chi, proprietari }) : [],
     arrivi: letto.arrivi.map(({ id, aChi, giorno, importo, daEE, personaId }) => ({ id, aChi, giorno, importo, daEE, tu: !daEE && personaId === chiGuarda })),
     pagamenti: letto.incassi.map(({ ricevutaId, personaId, societaId, mesi, consegna, ...pagamento }) => {
       const lui = (personaId ?? societaId) === chi;
@@ -437,16 +439,24 @@ function mesiAperti(casa: CasaLetta, sue: Fonti, { chi, proprietari }: ChiGuarda
       return ora && m.manca > 0 && m.aggiunto === null && leggeIlMese(sue, m.mese, oggi) ? [{ letto: m, vista: aperto(m, { scadenza: ora.scadenza, dovuto: ora.canone + ora.oneri, manca: m.manca }) }] : [];
     });
     const diPrima = letti.filter(({ vista }) => vista.mese < meseDiOggi(oggi) || l.id !== corrente);
-    let tocca = possiede ? letti.find(({ letto }) => letto.possono.includes(chi)) : undefined;
-    // Quello che viene, se non è ancora nato: chi paga prima si può confermare prima.
-    if (!tocca && possiede && l.id === corrente && prossimo && prossimo.mese === meseDopo(oggi) && casa.possonoPoi.includes(chi) && !l.mesi.some((m) => m.mese === prossimo.mese)) {
+    const suoi = possiede ? letti.filter(({ letto }) => letto.possono.includes(chi)) : [];
+    let [tocca] = suoi;
+    // Quello che viene, se non è ancora nato: chi paga prima si può confermare prima. Solo con il mese in corso già pagato: se è aperto, o se
+    // la notte non l'ha ancora scritto, quei soldi possono essere i suoi.
+    const inCorsoPagato = l.mesi.some((m) => m.mese === meseDiOggi(oggi) && m.manca === 0);
+    if (!tocca && possiede && l.id === corrente && inCorsoPagato && prossimo && prossimo.mese === meseDopo(oggi) && casa.possonoPoi.includes(chi) && !l.mesi.some((m) => m.mese === prossimo.mese)) {
       const letto: MeseLetto = { mese: prossimo.mese, aggiunto: null, manca: prossimo.manca, versioni: [], incassi: [], arrivi: [], possono: casa.possonoPoi };
       tocca = { letto, vista: aperto(letto, { scadenza: prossimo.scadenza, dovuto: prossimo.manca, manca: prossimo.manca }) };
     }
     if (diPrima.length === 0 && !tocca) return [];
-    return [{ id: l.id, diPrima: diPrima.map(({ vista }) => vista), tocca: tocca ? { ...tocca.vista, scritti: giaScrittiDi(l.id, tocca.letto, casa.scritti, chi) } : null }];
+    return [{ id: l.id, diPrima: diPrima.map(({ vista }) => vista), tocca: tocca ? { ...tocca.vista, scritti: giaScrittiDi(l.id, tocca.letto, casa.scritti, chi), dopo: suoi.slice(1).map(({ vista }) => vista) } : null }];
   });
 }
+// Chi ha confermato un mese già finito, per gli altri che lo leggono: chi abita lì, solo del suo affitto.
+const confermatiPrima = (casa: CasaLetta, sue: Fonti, chi: string, { corrente, possiede, oggi }: { corrente: string | undefined; possiede: boolean; oggi: string }): CasaDelCliente["confermatiDiPrima"] =>
+  casa.scritti.flatMap(({ aChiId, ...s }) =>
+    s.come === "confermati" && !(possiede && aChiId === chi) && (possiede || s.locazioneId === corrente) && s.mesi.every((m) => (m < meseDiOggi(oggi) || s.locazioneId !== corrente) && leggeIlMese(sue, m, oggi)) ? [{ ...s, aLui: false }] : [],
+  );
 // Ciò che la domanda «Sono altri soldi?» guarda (forseGiaConfermati, in arrivo.ts): i soldi andati a chi conferma, e quelli di quel mese.
 function giaScrittiDi(locazioneId: string, m: MeseLetto, scritti: readonly SoldiLetti[], chi: string): SoldiGiaScritti[] {
   const suoi = scritti.filter((s) => s.aChiId === chi);
@@ -510,6 +520,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
           aperti,
           versione: conferma ? (incarico?.versione ?? null) : null,
           ricevuti: possiede ? aLui(casa.scritti.filter((s) => s.aChiId === chi), chi) : [],
+          confermatiDiPrima: puo("canone") ? confermatiPrima(casa, sue, chi, { corrente: affitto?.id, possiede, oggi }) : [],
           dove: puo("verbale-e-luogo-del-pagamento") ? (incarico?.dove ?? null) : null,
           aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: eSuo } : null,
           conto: conto
