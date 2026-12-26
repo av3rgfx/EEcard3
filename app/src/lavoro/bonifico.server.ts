@@ -2,12 +2,11 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
-import { mesiCheMancano } from "../notte/canoni.server.ts";
+import { finoAlPrimoMese, mesiCheMancano } from "../notte/canoni.server.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
 import { cosaImpedisceIlBonifico, forseGiaContati, GIORNI_DEGLI_STESSI_SOLDI, GIORNI_INDIETRO, leggiLArrivo, type CampiDelBonifico, type ImpedimentoDelBonifico, type SoldiScritti } from "./bonifico.ts";
 import { UUID } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
-import { meseDopo } from "./correzione.ts";
 import type { GiaPagato } from "./incasso.ts";
 import {
   avvisaDelPagamento,
@@ -42,7 +41,7 @@ const rappresentaOggi = (oggi: string) => sql`r.dal <= ${oggi}::date and (r.al i
 // Chi paga è un inquilino di quell'affitto, anche già finito o non ancora cominciato (scelta D), o la società inquilina che
 // rappresenta oggi. Le date non contano: il bonifico dell'ultimo mese può arrivare dopo l'uscita.
 const chiPaga = (operatore: Operatore, { personaId, casaId, locazioneId, societaId }: Omit<DelBonifico, "modulo">, oggi: string) => sql`
-  select x.persona_id, x.societa_id, x.locazione_id, x.dal, x.al, l.dal as comincia, parte.chi
+  select x.persona_id, x.societa_id, x.locazione_id, x.dal, x.al, parte.chi
   from locazione l join inquilino x on x.locazione_id = l.id
     cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
   where l.casa_id = ${casaId} and l.agenzia_id = ${operatore.agenziaId} and (${locazioneId}::uuid is null or l.id = ${locazioneId}::uuid)
@@ -107,7 +106,7 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
       select id as persona_id, null::uuid as societa_id, da, fino from persone
       union all select null, societa_id, da, fino from inquilini where societa_id is not null
       union all select null, r.societa_id, p.da, p.fino from persone p cross join lateral (select r.societa_id from rappresentante r where r.persona_id = p.id and ${rappresentaOggi(oggi)} offset 0) r),
-    ${mesiCheMancano(oggi, { fino: sql`select greatest(${meseDopo(oggi)}::date, comincia) from paga`, soloDi: sql`(select locazione_id from paga)` })},
+    ${mesiCheMancano(oggi, { fino: finoAlPrimoMese(oggi, sql`(select locazione_id from paga)`), soloDi: sql`(select locazione_id from paga)` })},
     aperti as (
       select k.id, k.mese, t.scadenza, t.dovuto, t.pagato, k.aggiunto_il
       from canone_del_mese k cross join lateral conto_del_mese(k.id) t

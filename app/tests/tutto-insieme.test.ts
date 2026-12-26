@@ -95,6 +95,9 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     // Nessun mese oltre il dovuto, e marzo di ogni casa scritto al massimo una volta.
     expect(await righe("select k.mese::text, c.dovuto, c.pagato from canone_del_mese k cross join lateral conto_del_mese(k.id) c where c.pagato > c.dovuto")).toEqual([]);
     expect(await righe("select k.locazione_id, k.mese from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id group by 1, 2 having count(*) > 1")).toEqual([]);
+    // Le case di Marta hanno lo stesso inquilino, e a ƎE nessuno ha risposto «Sono altri soldi»: il primo arrivo che scrive passa solo se non ce
+    // n'è ancora nessuno, e gli altri trovano la domanda, anche se scrivono per un'altra casa nello stesso istante.
+    expect((await righe("select 1 from arrivo where persona_id = $1 and da_lavoro_id is not null", [MARTA])).length, `giro ${String(giro)}`).toBeLessThanOrEqual(1);
     // Chi ha risposto «registrato» ha scritto davvero: nessun denaro perso.
     const [conto] = await righe<{ scritti: number }>("select ((select count(*) from arrivo) + (select count(*) from incasso))::int as scritti");
     // Di ogni arrivo resta chi l'ha scritto e su che cosa si è basato, com'era in chi è arrivato primo.

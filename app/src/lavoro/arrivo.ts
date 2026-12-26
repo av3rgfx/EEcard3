@@ -1,7 +1,9 @@
 import type { BASI_DELLA_VERIFICA, FONTI_DELL_ARRIVO } from "../db/schema.ts";
+import { conIlPunto } from "../clienti/giorni.ts";
 import { delGiorno, ilGiorno } from "../guardiano/parole.ts";
 import { giorniFra, leggiLArrivo, pochiGiorni, stessoMese, type ImpedimentoDelBonifico } from "./bonifico.ts";
-import { nomeDeiMesi } from "./correzione.ts";
+import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { nomeDeiMesi, perIMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
 import { cosaImpedisce, inParole, quandoRegistrato, type MeseDaIncassare } from "./incasso.ts";
 
@@ -58,8 +60,9 @@ export type SoldiGiaScritti = {
   base: Base | null;
   fonte: FonteDellArrivo | null;
   accreditato: string | null;
-  // Chi di ƎE l'ha scritto: c'è solo per chi lavora in agenzia.
+  // Chi di ƎE l'ha scritto, e quale casa è se non è questa: ci sono solo per chi lavora in agenzia.
   da?: string | null;
+  altraCasa?: Indirizzo | null;
 };
 
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: quel mese ne ha già, di chiunque e di qualunque
@@ -89,7 +92,7 @@ const perI = (mesi: readonly string[], oggi: string) => {
   if (mesi.length === 0) return "";
   const anno = oggi.slice(0, 4);
   const nomi = nomeDeiMesi([...mesi]).toLowerCase();
-  return ` per ${mesi.every((m) => m.startsWith(anno)) ? nomi.replaceAll(` ${anno}`, "") : nomi}`;
+  return ` per ${perIMesi(mesi.every((m) => m.startsWith(anno)) ? nomi.replaceAll(` ${anno}`, "") : nomi)}`;
 };
 
 // Chi ha verificato, e come (sessione 7f). Le due basi hanno due frasi, e nessuna dice più di ciò che è successo: con «detto» l'ha
@@ -177,7 +180,7 @@ export function impedimentoInParole(i: ImpedimentoDellArrivo | { perche: "altri-
     case "troppo":
       return `È più di quanto manca, ${euro(i.totale)}. Se i soldi sono anche di un altro mese, spuntalo; se no non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
     case "base":
-      return `Scegli come sai che i soldi sono arrivati a ${aChi}.`;
+      return conIlPunto(`Scegli come sai che i soldi sono arrivati a ${aChi}`);
     case "come":
       return "Scegli come te l'ha detto.";
     case "giorno-d-arrivo":
@@ -193,7 +196,8 @@ export function impedimentoInParole(i: ImpedimentoDellArrivo | { perche: "altri-
   }
 }
 
-// Ciò che è già scritto, per chi lavora in agenzia: la cifra, da dove viene, chi l'ha scritto e su che cosa si è basato.
+// Ciò che è già scritto, per chi lavora in agenzia: la cifra, da dove viene, chi l'ha scritto e su che cosa si è basato. Di un'altra casa dello
+// stesso inquilino si dice quale, come in «Registra il bonifico».
 export function soldiPerEE(s: SoldiGiaScritti, { aChi, oggi }: { aChi: string; oggi: string }): { cosa: string; dettaglio: string } {
   const mesi = s.mesi.length > 0 ? `,${perI(s.mesi, oggi)}` : "";
   const chi = s.da ?? "ƎE";
@@ -202,8 +206,8 @@ export function soldiPerEE(s: SoldiGiaScritti, { aChi, oggi }: { aChi: string; o
   if (s.come === "a-ee") return { cosa: `arrivati a ƎE ${nelGiorno(s.giorno, oggi)}${mesi}`, dettaglio: `Scritto da ${chi} ${quando}` };
   const cosa = `arrivati a ${s.aLui ? aChi : "un altro proprietario"}${mesi}`;
   const lui = s.aLui ? aChi : "chi li ha ricevuti";
-  const verificato = verificatoInParole(s, { aChi: lui, da: chi, oggi });
-  return { cosa, dettaglio: maiuscola(verificato ?? (s.daEE ? `scritto da ${chi} ${quando}` : `confermato da ${lui} ${quando}`)) };
+  const verificato = verificatoInParole(s, { aChi: lui, da: chi, oggi }) ?? (s.daEE ? `scritto da ${chi} ${quando}` : `confermato da ${lui} ${quando}`);
+  return { cosa, dettaglio: maiuscola(s.altraCasa ? `per ${indirizzoBreve(s.altraCasa)} · ${verificato}` : verificato) };
 }
 const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
 

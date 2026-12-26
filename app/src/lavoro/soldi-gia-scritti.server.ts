@@ -14,21 +14,30 @@ const aRoma = (quando: string) => sql.raw(`(${quando} at time zone 'Europe/Rome'
 // I soldi andati a chi riceve il canone di questa casa, di ogni affitto: confermati, o mandati da ƎE con un bonifico. Per ognuno gli
 // ultimi, di qualunque giorno, e tutti quelli scritti nell'ultimo mese: prima la domanda non li guarda (20 giorni, o lo stesso mese del
 // calendario). «chi»: solo i suoi, e allora il nome non serve. «perEE»: chi lavora in agenzia può scrivere un accredito di un anno fa, e la
-// domanda guarda i giorni della banca: si leggono quelli di tutto quell'anno, con chi di ƎE li ha scritti. Fuori da lì il nome non si legge.
+// domanda guarda i giorni della banca: si leggono quelli di tutto quell'anno, con chi di ƎE li ha scritti. E lo stesso bonifico può essere già
+// scritto per un'altra casa dello stesso inquilino, come in «Registra il bonifico»: si leggono anche gli arrivi di quegli affitti, con la
+// casa. Fuori da lì né il nome né l'altra casa si leggono.
 export const ULTIMI_GIORNI = 31;
 const NELL_ANNO = GIORNI_INDIETRO + GIORNI_DEGLI_STESSI_SOLDI;
 const chiHaScritto = (perEE: boolean, quale: string) => (perEE ? sql`, 'da', (select d.nome || ' ' || d.cognome from account_di_lavoro d where d.id = ${sql.raw(quale)})` : sql``);
 export const SOLDI_DI_CHI_RICEVE = (casaId: SQL, oggi: string, chi: SQL | null = null, { perEE = false } = {}) => {
   const suoi = (di: "a" | "u") => (chi ? sql`and ${chi} in (${sql.raw(di)}.persona_id, ${sql.raw(di)}.societa_id)` : sql``);
+  const suaCasa = sql`select h.id from locazione h where h.casa_id = ${casaId}`;
+  const affitti = perEE
+    ? sql`${suaCasa} union select y.locazione_id from locazione h join inquilino x on x.locazione_id = h.id join inquilino y on y.persona_id = x.persona_id or y.societa_id = x.societa_id where h.casa_id = ${casaId}`
+    : suaCasa;
+  const quale = perEE
+    ? sql`, 'altraCasa', (select json_build_object('via', q.via, 'civico', q.civico, 'interno', q.interno, 'comune', q.comune) from locazione l join casa q on q.id = l.casa_id where l.id = z.locazione_id and q.id <> ${casaId})`
+    : sql``;
   const nome = chi ? sql`` : sql`'aChi', coalesce((select n.nome || ' ' || n.cognome from persona n where n.id = z.chi), (select s.ragione_sociale from societa s where s.id = z.chi)), `;
   return sql`(select coalesce(json_agg(json_build_object('id', z.id, 'come', z.come, 'giorno', z.giorno, 'scritto', z.scritto, 'importo', z.importo, 'locazioneId', z.locazione_id,
         'mesi', case when z.come = 'mandati'
           then (select coalesce(json_agg(distinct k.mese order by k.mese), '[]') from parte_della_consegna q join canone_del_mese k on k.id = q.canone_del_mese_id where q.consegna_id = z.id)
           else (select coalesce(json_agg(k.mese order by k.mese), '[]') from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.arrivo_id = z.id) end,
-        'aChiId', z.chi, ${nome}'daEE', z.da_ee, 'base', z.base, 'fonte', z.fonte, 'accreditato', z.accreditato_il${chiHaScritto(perEE, "z.da_lavoro_id")}) order by z.il desc), '[]')
+        'aChiId', z.chi, ${nome}'daEE', z.da_ee, 'base', z.base, 'fonte', z.fonte, 'accreditato', z.accreditato_il${chiHaScritto(perEE, "z.da_lavoro_id")}${quale}) order by z.il desc), '[]')
     from (select y.*, row_number() over (partition by y.chi order by y.il desc) as posto from (
       select a.id, 'confermati' as come, ${aRoma("a.registrato_il")} as giorno, ${aRoma("a.registrato_il")} as scritto, a.registrato_il as il, a.importo, a.locazione_id, coalesce(a.persona_id, a.societa_id) as chi, a.da_lavoro_id is not null as da_ee, a.base, a.fonte, a.accreditato_il, a.da_lavoro_id
-      from arrivo a where a.locazione_id = any(array(select h.id from locazione h where h.casa_id = ${casaId})) ${suoi("a")}
+      from arrivo a where a.locazione_id = any(array(${affitti})) ${suoi("a")}
       union all
       select u.id, 'mandati', u.giorno, ${aRoma("u.registrata_il")}, u.registrata_il, u.importo, null, coalesce(u.persona_id, u.societa_id), true, null, null, null, u.da_lavoro_id
       from consegna u where u.casa_id = ${casaId} and u.mezzo = 'bonifico' ${suoi("u")}) y) z

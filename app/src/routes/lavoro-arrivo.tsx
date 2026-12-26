@@ -2,6 +2,7 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, pallino, PulsanteConPerche, Riquadro, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
+import { conIlPunto } from "../clienti/giorni.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { dalGiorno, ilGiorno } from "../guardiano/parole.ts";
 import { BASI_AMMESSE, campiDiChiLavora, COME_LO_DICE, cosaImpedisceLArrivo, forseGiaConfermati, impedimentoInParole, leggiLaVerifica, paginaDellArrivo, soldiPerEE, type CampiDiChiLavora, type VerificaScritta } from "../lavoro/arrivo.ts";
@@ -150,7 +151,7 @@ function DaScrivere({ pagina, locazioneId, societaId, torna, oggi }: DiPagina) {
           <Riquadro id="cambiato" testo={`Intanto quanto manca è cambiato, e non è registrato niente. ${[...risposta.testi, "Qui sotto ci sono le cifre di adesso: ricontrolla prima di registrare."].join(" ")}`} />
         )}
         {risposta?.esito === "incarico-cambiato" && (
-          <Riquadro id="incarico-cambiato" testo={`Intanto l'incarico di questa casa è cambiato: adesso si paga ${DOVE_VA_ADESSO(risposta.dove, risposta.aChi)}. Non è registrato niente: ricontrolla prima di registrare.`} />
+          <Riquadro id="incarico-cambiato" testo={`${conIlPunto(`Intanto l'incarico di questa casa è cambiato: adesso si paga ${DOVE_VA_ADESSO(risposta.dove, risposta.aChi)}`)} Non è registrato niente: ricontrolla prima di registrare.`} />
         )}
         {risposta?.esito === "rappresentante-cambiato" && <Riquadro id="rappresentante-cambiato" testo={`Adesso ${aChi} è rappresentata da ${risposta.chi}. Non è registrato niente: ricontrolla chi te l'ha detto.`} />}
         {risposta?.esito === "senza-rappresentante" && <Riquadro id="senza-rappresentante" testo={`Oggi nessuno rappresenta ${aChi}, e nessuno può averlo detto. Non è registrato niente: serve l'estratto conto.`} />}
@@ -165,7 +166,7 @@ function DaScrivere({ pagina, locazioneId, societaId, torna, oggi }: DiPagina) {
               titolo="Nessun mese da pagare"
               testo={`I mesi che possono essere arrivati a ${aChi} sono tutti pagati. Se sono arrivati altri soldi non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`}
             />
-            <GiaScritti righe={righeDi(pagina.scritti, aChi, oggi)} perChi={`per ${aChi}`} />
+            <GiaScritti righe={righeDi(pagina.scritti, aChi, oggi)} perChi={`sul conto di ${aChi} per questa casa`} />
           </>
         ) : (
           <Modulo
@@ -392,7 +393,7 @@ function Modulo({
       {forse.length > 0 ? (
         <SonoAltriSoldi domanda="Questi soldi sono già scritti?" righe={righeDi(forse, aChi, oggi)} risposto={risposto} rispondi={setVisti} fermo={fermo} />
       ) : (
-        <GiaScritti righe={righeDi(scritti, aChi, oggi)} perChi={`per ${aChi}`} />
+        <GiaScritti righe={righeDi(scritti, aChi, oggi)} perChi={`sul conto di ${aChi} per questa casa`} />
       )}
 
       {fermo ? (

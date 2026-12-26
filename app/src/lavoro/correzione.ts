@@ -193,6 +193,9 @@ export function nomeDeiMesi(mesi: readonly string[]): string {
   return maiuscola(diFila(mesi) ? daA(inizio, conAnno(ultimo)) : `${mesi.slice(0, -1).map(conAnno).join(", ")} e ${conAnno(ultimo)}`);
 }
 
+// Dopo «per»: «per marzo», ma «per i mesi da febbraio ad aprile».
+export const perIMesi = (nomi: string) => (nomi.startsWith("da ") ? `i mesi ${nomi}` : nomi);
+
 // Lo storico della casa: solo ciò che una correzione ha cambiato, con il totale che leggono i clienti.
 export function cambiDellaCorrezione(prima: DatiDelCanone, dopo: DatiDelCanone): string[] {
   const conOneri = prima.oneri > 0 || dopo.oneri > 0;

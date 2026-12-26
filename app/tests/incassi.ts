@@ -23,6 +23,8 @@ export type Casa = {
   oneri?: number;
   dal?: string;
   attivaDal?: string;
+  // Entro quale giorno del mese si paga, se non è il 5.
+  entroIl?: number;
   parziali?: boolean;
   // Con «bonifico-proprietario» ƎE non consegna niente: termine e compenso restano vuoti.
   dovePaga?: "agenzia" | "bonifico-ee" | "bonifico-proprietario";
@@ -88,13 +90,14 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
     );
     if (c.senzaRegola) await pool.query("alter table firma_dell_incarico enable trigger firma_valida");
   }
-  await righe("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, $5, $6, 5)", [
+  await righe("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, $5, $6, $7)", [
     locazioneN(n),
     casaN(n),
     agenzia,
     dal,
     c.canone ?? 85000,
     c.oneri ?? 6000,
+    c.entroIl ?? 5,
   ]);
   const chi = c.inquilino ?? n;
   await righe("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti') on conflict do nothing", [personaN(chi), agenzia]);

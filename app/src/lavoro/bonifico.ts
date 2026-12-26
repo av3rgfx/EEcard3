@@ -1,6 +1,6 @@
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
-import { nomeDeiMesi } from "./correzione.ts";
+import { nomeDeiMesi, perIMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
 import { cosaImpedisce, esiste, inParole, numeroDellaRicevuta, quantoManca, restaDaPagare, type Impedimento, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
 
@@ -122,7 +122,7 @@ export function mancheranno(importo: number, mesi: readonly MeseDaIncassare[], p
 
 // --- Le parole di ciò che è già scritto: la cifra, da dove viene e chi l'ha scritto.
 const nelGiorno = (giorno: string, oggi: string) => ilGiorno(giorno).replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
-const perI = (mesi: readonly string[]) => (mesi.length > 0 ? `, per ${nomeDeiMesi([...mesi]).toLowerCase()}` : "");
+const perI = (mesi: readonly string[]) => (mesi.length > 0 ? `, per ${perIMesi(nomeDeiMesi([...mesi]).toLowerCase())}` : "");
 export function soldiInParole(s: SoldiScritti, oggi: string): { cosa: string; dettaglio: string } {
   const quando = nelGiorno(s.arrivato ?? s.scritto, oggi);
   const cosa = {

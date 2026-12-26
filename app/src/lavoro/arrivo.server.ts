@@ -3,9 +3,9 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { nomeDi } from "../guardiano/case-del-cliente.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
-import { mesiCheMancano } from "../notte/canoni.server.ts";
+import { finoAlPrimoMese, mesiCheMancano } from "../notte/canoni.server.ts";
 import { cosaImpedisceLArrivo, forseGiaConfermati, leggiLaVerifica, type Base, type FonteDellArrivo, type ImpedimentoDellArrivo, type SoldiGiaScritti, type VerificaScritta } from "./arrivo.ts";
-import { avvisoDellArrivo, type Avviso, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
+import { avvisoDellArrivo, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
 import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
@@ -90,7 +90,7 @@ type Situazione = {
 };
 // Chi lavora in agenzia può scrivere anche il primo mese di un affitto che deve ancora cominciare, pagato alla firma (sessione 7f), come
 // per il bonifico a ƎE. Chi possiede arriva fino al mese che viene.
-const finoA = (da: ChiLoDice, { locazioneId }: DiArrivo, oggi: string) => ("operatore" in da ? sql`select greatest(${meseDopo(oggi)}::date, dal) from locazione where id = ${locazioneId}` : meseDopo(oggi));
+const finoA = (da: ChiLoDice, { locazioneId }: DiArrivo, oggi: string) => ("operatore" in da ? finoAlPrimoMese(oggi, sql`${locazioneId}::uuid`) : meseDopo(oggi));
 const situazione = (da: ChiLoDice, di: DiArrivo, scelti: string[] | SQL, oggi: string) => {
   const perEE = "operatore" in da;
   return sql`
@@ -132,7 +132,10 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
       // Chi non c'entra ha subito la sua risposta e non ferma la casa di nessuno. Chi ha aspettato rilegge se può ancora.
       async blocca(tx) {
         if ((await tx.execute(sql`select 1 ${puoDirlo(da, di, oggi)} for no key update of c`)).rows.length === 0) return false;
+        // Chi ha avuto i soldi: la società, o la persona. Così due operatrici che nello stesso istante scrivono lo stesso bonifico per due case
+        // dello stesso inquilino passano una alla volta, e la seconda trova la domanda.
         await tx.execute(sql`select 1 from societa where id = ${di.aChiId} for no key update`);
+        await tx.execute(sql`select 1 from persona where id = ${di.aChiId} for no key update`);
         return true;
       },
       giaArrivato: async (esecutore) =>
@@ -291,15 +294,16 @@ export const affittiDaRicevereInJson = (casa: SQL, oggi: string) => sql`(
       or (u.ultimo ->> 'scritto')::date > ${oggi}::date - ${ULTIMI_GIORNI}::integer))`;
 
 // «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
-// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo. Finché l'affitto non
-// comincia, chi riceve può non leggerlo ancora nella sua casa (lo legge solo se ce n'è un altro in corso; sessione 7f): il messaggio non gli
-// dice di guardarci.
+// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo. Un arrivo può essere di più
+// mesi: a chi abitava si dicono solo i suoi, e un arrivo che è anche di un mese non suo, passato il mese, in Connetto non lo trova (sessione 7f). Finché
+// l'affitto non comincia, chi riceve può non leggerlo ancora nella sua casa (lo legge solo se ce n'è un altro in corso): nemmeno a lui il
+// messaggio dice di guardarci.
 async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [a] = (
-      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; cominciato: boolean; abitavano: { a: Recapito | null; laVede: boolean }[] }>(sql`
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; cominciato: boolean; abitavano: { a: Recapito | null; dal: string; al: string | null; laVede: boolean }[] }>(sql`
         select c.via, c.civico, c.interno, m.mesi, ${recapitoInJson(sql`coalesce(a.persona_id, ${chiRappresenta(sql`a.societa_id`, oggi)})`)} as riceve, l.dal <= ${oggi}::date as cominciato,
-          (select coalesce(json_agg(json_build_object('a', ${recapitoInJson(sql`coalesce(q.persona_id, ${chiRappresenta(sql`q.societa_id`, oggi)})`)},
+          (select coalesce(json_agg(json_build_object('a', ${recapitoInJson(sql`coalesce(q.persona_id, ${chiRappresenta(sql`q.societa_id`, oggi)})`)}, 'dal', date_trunc('month', q.dal)::date, 'al', q.al,
               'laVede', q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)) order by q.dal, q.creato_il, q.id), '[]')
             from inquilino q where q.locazione_id = a.locazione_id and q.dal < m.ultimo + interval '1 month' and (q.al is null or q.al >= m.primo)) as abitavano
         from arrivo a join locazione l on l.id = a.locazione_id join casa c on c.id = l.casa_id
@@ -308,9 +312,14 @@ async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
         where a.id = ${modulo}`)
     ).rows;
     if (!a) return [];
-    const persone = new Map<string, { a: Recapito; avviso: Avviso }>();
-    for (const { a: chi, loLegge } of [{ a: a.riceve, loLegge: a.cominciato }, ...a.abitavano.map((q) => ({ a: q.a, loLegge: q.laVede }))])
-      if (chi && !persone.has(chi.personaId)) persone.set(chi.personaId, { a: chi, avviso: avvisoDellArrivo({ ...a, oggi, loLegge }) });
-    return [...persone.values()];
+    const persone = new Map<string, { a: Recapito; mesi: Set<MeseNelMessaggio>; loLegge: boolean }>();
+    const loSa = (chi: Recapito | null, mesi: MeseNelMessaggio[], laVede: boolean) => {
+      if (!chi || mesi.length === 0) return;
+      const gia = persone.get(chi.personaId);
+      persone.set(chi.personaId, { a: chi, mesi: new Set([...(gia?.mesi ?? []), ...mesi]), loLegge: (gia?.loLegge ?? false) || (laVede && mesi.length === a.mesi.length) });
+    };
+    loSa(a.riceve, a.mesi, a.cominciato);
+    for (const q of a.abitavano) loSa(q.a, a.mesi.filter(({ mese }) => q.dal <= mese && (q.al === null || q.al >= mese)), q.laVede);
+    return [...persone.values()].map(({ a: chi, mesi, loLegge }) => ({ a: chi, avviso: avvisoDellArrivo({ ...a, mesi: a.mesi.filter((m) => mesi.has(m)), oggi, loLegge }) }));
   });
 }

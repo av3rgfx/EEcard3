@@ -67,6 +67,9 @@ describe("i soldi già scritti", () => {
       dettaglio: "Da Davide Russo, per Via del Pratello 3, int. 2, Bologna · scritto da Sara Bianchi il 4 gennaio · ricevuta n.\u00a03/2027",
     });
   });
+  test("tre mesi di fila si leggono come si dicono", () => {
+    expect(parole({ mesi: ["2027-02-01", "2027-03-01", "2027-04-01"] }).cosa).toBe("con un bonifico arrivato il 4 marzo, per i mesi da febbraio ad aprile 2027");
+  });
   test("in contanti, confermati da chi possiede, mandati da ƎE", () => {
     expect(parole({ come: "contanti" }).cosa).toBe("in contanti il 4 marzo, per marzo 2027");
     expect(parole({ come: "a-chi-possiede", chi: "Marta Ferri", da: null, arrivato: null, ricevuta: null })).toEqual({ cosa: "arrivati a Marta Ferri, per marzo 2027", dettaglio: "Confermato il 5 marzo" });

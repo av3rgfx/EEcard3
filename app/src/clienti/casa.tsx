@@ -77,7 +77,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
               la conferma. */}
           {(casa.confermati.length > 0 || casa.ricevutaFirmata) && (
             <div className="flex flex-col gap-2">
-              <Confermati quali={casa.confermati.filter((c) => c.id !== arrivo.registrato?.id)} />
+              <Confermati quali={casa.confermati.filter((c) => c.id !== arrivo.registrato?.id)} telefono={telefono} />
               {casa.ricevutaFirmata && <p className="text-base wrap-anywhere">{casa.ricevutaFirmata}</p>}
             </div>
           )}
@@ -98,9 +98,9 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           )}
           {casa.consegna && <ConIlConto {...casa.consegna} telefono={telefono} />}
           {/* L'arancione è uno solo: se c'è un «Ricevuto» da premere, è il suo. */}
-          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare && inAlto.length === 0} conLaConsegna={conLaConsegna} />
-          <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} />
-          <Confermati quali={casa.confermatiDiPrima} />
+          <Pagamenti pagamenti={casa.pagamenti} soloQui={!casa.dove && !daConfermare && inAlto.length === 0} conLaConsegna={conLaConsegna} telefono={telefono} />
+          <Pagamenti pagamenti={casa.inAnticipo} soloQui={false} conLaConsegna={conLaConsegna} telefono={telefono} />
+          <Confermati quali={casa.confermatiDiPrima} telefono={telefono} />
           {casa.mesiDiPrima.length > 0 && (
             <section aria-labelledby="di-prima" className="flex flex-col gap-1">
               <h2 id="di-prima" className="text-base font-forte">
@@ -239,11 +239,13 @@ const RicevutaDellaConsegna = ({ href, nome, className = "" }: NonNullable<Soldi
 );
 
 // Chi ha confermato di aver ricevuto il canone sul suo conto, quando e quanto (sessione 7e).
-const Confermati = ({ quali }: { quali: CasaInPagina["confermati"] }) =>
+const Confermati = ({ quali, telefono }: { quali: CasaInPagina["confermati"]; telefono: string | null }) =>
   quali.map((c) => (
     <p key={c.id} className="flex gap-3 text-base">
       <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
-      <span className="min-w-0 wrap-anywhere">{unita(c.testo)}</span>
+      <span className="min-w-0 wrap-anywhere">
+        <ConIlNumero testo={unita(c.testo)} telefono={telefono} />
+      </span>
     </p>
   ));
 
@@ -253,10 +255,12 @@ function Pagamenti({
   pagamenti,
   soloQui,
   conLaConsegna,
+  telefono,
 }: {
   pagamenti: (CasaInPagina["pagamenti"][number] & Pick<CasaInPagina["inAnticipo"][number], "consegna">)[];
   soloQui: boolean;
   conLaConsegna: boolean;
+  telefono: string | null;
 }) {
   const pulsante = soloQui && pagamenti.length === 1;
   // Come nei titoli di «Ricevute» (ricevute.ts): il numero di una ricevuta di carta la distingue già da quella della consegna.
@@ -266,7 +270,9 @@ function Pagamenti({
       {testo && (
         <p className="flex gap-3 text-base">
           <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
-          <span className="min-w-0 wrap-anywhere">{unita(testo)}</span>
+          <span className="min-w-0 wrap-anywhere">
+            <ConIlNumero testo={unita(testo)} telefono={telefono} />
+          </span>
         </p>
       )}
       {ricevuta && (
