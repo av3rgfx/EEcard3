@@ -151,6 +151,7 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
           <strong className="font-forte whitespace-nowrap tabular-nums">{unita(r.cifra)}</strong>
           {r.da && `, ${r.da}`}
         </p>
+        {r.daPrima && <p className="text-base wrap-anywhere">{unita(r.daPrima)}</p>}
       </div>
       {momento === "attesa" ? (
         <PartePoi

@@ -31,6 +31,8 @@ export type RicevutoInPagina = {
   // Le righe sotto il pulsante: l'ultimo già scritto, e gli altri mesi che aspettano dopo questo.
   ultimo: string | null;
   altri: string | null;
+  // Prima del pulsante: i mesi da prima di Connetto ancora aperti, che segue ƎE. Questi soldi possono essere i loro.
+  daPrima: string | null;
   // Che cosa potrebbe essere gli stessi soldi: sempre, o solo con la stessa cifra.
   scritti: { id: string; testo: string; importo: number; sempre: boolean }[];
   inquilini: string;
@@ -42,7 +44,13 @@ const nelMese = (mese: string, oggi: string) => meseConLAnno(mese, oggi).toLower
 
 // Più di tanti mesi non si elencano: si dice quanti sono, e fino a quale. L'elenco intero con il totale è del pezzo 9.
 const IN_FILA = 3;
-const quantiMesi = (mesi: readonly Pick<MeseAperto, "mese">[], oggi: string) => `${String(mesi.length)} mesi, fino a ${nelMese(mesi.at(-1)?.mese ?? oggi, oggi)}`;
+const quantiMesi = (mesi: readonly Pick<MeseAperto, "mese">[], oggi: string) => {
+  const fino = nelMese(mesi.at(-1)?.mese ?? oggi, oggi);
+  return `${String(mesi.length)} mesi, fino ${fino.startsWith("a") ? "ad" : "a"} ${fino}`;
+};
+// «marzo (910,00 €)», o quanti sono.
+const conQuantoManca = (mesi: readonly Pick<MeseAperto, "mese" | "manca">[], oggi: string) =>
+  mesi.length > IN_FILA ? quantiMesi(mesi, oggi) : inElenco(mesi.map((m) => `${nelMese(m.mese, oggi)} (${euro(m.manca)})`));
 
 // Per quanto un mese non confermato resta in «Da fare», contato dalla scadenza: dopo resta in vista nella casa, ma non chiede più
 // niente (sessione 7e, da confermare). Chi non ha pagato davvero lo segue ƎE. Conta per ogni mese: uno vecchio mai confermato non toglie da
@@ -51,7 +59,7 @@ export const GIORNI_IN_DA_FARE = 60;
 const daQuantiGiorni = (scadenza: string, oggi: string) => (Date.parse(oggi) - Date.parse(scadenza)) / 86_400_000;
 
 function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<AffittoAperto["tocca"]>, oggi: string): RicevutoInPagina {
-  const { mese, manca, dovuto, scadenza, scritti } = tocca;
+  const { mese, manca, dovuto, scadenza, scritti, seguitiDaEE } = tocca;
   const nome = nelMese(mese, oggi);
   const societa = casa.perLa?.ragioneSociale ?? null;
   const sulConto = societa ? `sul conto di ${societa}` : "sul tuo conto";
@@ -81,7 +89,13 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
     delMese: manca < dovuto ? conIlPunto(`Di ${nome} mancano ancora ${euro(manca)}`) : conIlPunto(`${maiuscola(nome)} è di ${euro(dovuto)}`),
     daFare,
     ultimo: ultimo ? lUltimoInParole(ultimo, oggi, societa) : null,
-    altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${altri.length > IN_FILA ? quantiMesi(altri, oggi) : inElenco(altri.map((m) => `${nelMese(m.mese, oggi)} (${euro(m.manca)})`))}.` : null,
+    altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${conQuantoManca(altri, oggi)}.` : null,
+    daPrima:
+      seguitiDaEE.length > 1
+        ? `Restano aperti anche ${conQuantoManca(seguitiDaEE, oggi)}: se i soldi sono di uno di questi mesi, chiama ƎE.`
+        : seguitiDaEE[0]
+          ? `Resta aperto anche ${conQuantoManca(seguitiDaEE, oggi)}: se i soldi sono di ${nelMese(seguitiDaEE[0].mese, oggi)}, chiama ƎE.`
+          : null,
     scritti: scritti.filter((s) => sempre.has(s.id) || (s.aLui && stessoMese(s.scritto, oggi))).map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id) })),
     inquilini,
   };

@@ -387,7 +387,7 @@ describe("nessun mese aperto sparisce", () => {
     expect((await laCasa(LUCA)).confermatiDiPrima.map((c) => c.testo)).toEqual(["Marta Ferri ha confermato 1.275,00 € per aprile, il 4 aprile."]);
   });
 
-  test("un mese aggiunto da prima di Connetto lo segue ƎE: Marta non legge di confermarlo, e non le si offre quello dopo", async () => {
+  test("un mese aggiunto da prima di Connetto lo segue ƎE: Marta non legge di confermarlo, non le si offre quello dopo, e ad aprile legge che è ancora aperto", async () => {
     await creaCasa(prova.pool, 2, { dovePaga: "bonifico-proprietario", dal: "2027-01-01", attivaDal: "2027-03-10" });
     await conAccount(personaN(2), "chiara.due@esempio.it");
     il("2027-03-11");
@@ -397,7 +397,32 @@ describe("nessun mese aperto sparisce", () => {
     const chiara = await apre("chiara.due@esempio.it", `/casa/${casaN(2)}`);
     expect(chiara.dati.casa?.titolo).toBe("Marzo: non ancora confermato");
     expect(chiara.testo).not.toContain("lo conferma quando vede");
+    // Ad aprile marzo è ancora aperto: prima di confermare aprile legge che quei soldi possono essere di marzo.
+    il("2027-04-02");
+    await notte(APRILE);
+    const aprile = await daPremere(MARTA, casaN(2));
+    expect(aprile).toMatchObject({ mese: `${APRILE}/91000`, daPrima: "Resta aperto anche marzo (910,00 €): se i soldi sono di marzo, chiama ƎE." });
+    expect((await daPremere(MARTA)).daPrima).toBeNull();
+    expect(await aggiungiIlMese(prova.db, sara, casaN(2), { mese: "2027-02-01", canone: "850,00", oneri: "60,00" })).toMatchObject({ esito: "aggiunto" });
+    expect((await daPremere(MARTA, casaN(2))).daPrima).toBe("Restano aperti anche febbraio (910,00 €) e marzo (910,00 €): se i soldi sono di uno di questi mesi, chiama ƎE.");
     await righe("delete from account where email = 'chiara.due@esempio.it'");
+  });
+
+  test("un bonifico di ƎE a Marta non è un canone che ha confermato lei: Paolo e chi abita lì non lo leggono", async () => {
+    il("2027-04-03");
+    await notte(APRILE);
+    await aMano(`with c as (insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id, registrata_il)
+        select gen_random_uuid(), '${ID_TIGLI}', '${ID_AGENZIA}', i.id, '${ID_MARTA}', '2027-04-02', 121125, 'bonifico', '${idDi("operatore")}', '2027-04-02T10:00:00+02:00' from incarico i where i.casa_id = '${ID_TIGLI}' order by i.versione limit 1 returning id)
+      insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso) select c.id, m.id, 127500, 6375, 6375 from c, canone_del_mese m where m.locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and m.mese = '${MARZO}'`);
+    expect((await daPremere(MARTA)).ultimo).toBe("L'ultimo bonifico di ƎE: 1.211,25 € per marzo, il 2 aprile.");
+    for (const chi of [LUCA, ANNA, PAOLO]) expect((await laCasa(chi)).confermatiDiPrima, chi).toEqual([]);
+    await aMano("truncate consegna cascade");
+  });
+
+  test("più di tre mesi aperti si contano: «fino ad agosto»", async () => {
+    for (const mese of ["2027-04-01", "2027-05-01", "2027-06-01", "2027-07-01", "2027-08-01", "2027-09-01"]) await notte(mese);
+    il("2027-09-02");
+    expect((await daPremere(MARTA)).altri).toBe("Dopo questo restano da confermare 5 mesi, fino ad agosto.");
   });
 
   test("il 1° del mese, prima del lavoro della notte, non si offre il mese dopo ancora", async () => {

@@ -8,8 +8,8 @@ Fatta **per intero** la **sessione 7e «Marta ha ricevuto»** del pezzo 7 «Il b
 **Che cosa c'è adesso:**
 - **Marta dice «Ricevuto»** quando vede i soldi sul suo conto, senza aspettare che Luca carichi niente. Conferma solo la cifra e il mese che legge: se intanto sono cambiati non si registra niente, e la pagina dice che cosa è cambiato, con chi, quando e quanto. Ha 8 secondi per annullare. Paolo il pulsante non ce l'ha; per una società lo preme chi la rappresenta quel giorno;
 - **«È arrivato di meno»:** scrive quanto è arrivato e legge quanto manca prima di confermare. Il resto resta aperto;
-- **dal giorno dopo la scadenza** è la prima cosa nella sua casa e, se ha più case, in «Da fare»; prima c'è già, in fondo. I mesi di prima ancora aperti restano in vista, anche dopo un cambio di inquilino;
-- **Luca, Anna e Paolo leggono** chi ha confermato, quando e quanto. Prima della conferma Luca legge «non ancora confermato» e che, se ha già fatto il bonifico, non deve fare altro. ƎE non fa nessuna ricevuta e nessuna consegna: il numero della serie non si muove e nella coda di Sara non arriva niente;
+- **dal giorno dopo la scadenza** è la prima cosa nella sua casa e, se ha più case, in «Da fare»; prima c'è già, in fondo. I mesi di prima ancora aperti restano in vista, anche dopo un cambio di inquilino, e uno vecchio non toglie da «Da fare» quelli dopo;
+- **Luca, Anna e Paolo leggono** chi ha confermato, quando e quanto, anche se il mese intanto è finito. Prima della conferma Luca legge «non ancora confermato» e che, se ha già fatto il bonifico, non deve fare altro. ƎE non fa nessuna ricevuta e nessuna consegna: il numero della serie non si muove e nella coda di Sara non arriva niente;
 - **«Questi sono altri soldi?»** protegge Marta e Sara dagli stessi soldi scritti due volte: con la stessa cifra guarda anche i giorni in cui sono stati scritti;
 - **il nome di chi rappresenta una società** non arriva più agli altri clienti, nemmeno nella consegna del pezzo 6;
 - **i messaggi** «canone pagato» e «acconto pagato» (solo il finto servizio), e i due testi lasciati dalla 7a: in agenzia si ritira «la parte pagata a ƎE» quando il resto è già sul conto, e in «Ricevute» si legge «Arrivati a Marta Ferri».
@@ -30,7 +30,7 @@ Fatta **per intero** la **sessione 7e «Marta ha ricevuto»** del pezzo 7 «Il b
 
 **Controlli.** Tipi e scrittura senza errori; **@@PROVE@@**; 43 PDF come attesi (veraPDF); costruzione riuscita; nel browser **@@E2E@@**. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato. Tutto insieme sulle stesse case, 270 giri da circa 28 operazioni: nessun blocco incrociato.
 
-**Velocità** (ms, macchina senza altro in esecuzione; la tabella è in ARCHITECTURE.md): la casa di chi entra 20,3–22,1 su 36, quella di chi riceve sul suo conto 19,9–23,4 su 36, la coda 15,6–17,5 su 30, la pagina di una persona 15,4–18,3 su 33 (all'inizio della sessione 23,3–25,8). Controlli 51 su 51, due in più. *Trovato dalla misura:* con le letture nuove la casa di un cliente passava da 16 a 255 ms, perché il database cominciava a compilare la richiesta prima di eseguirla; adesso non compila più nessuna richiesta dell'app.
+**Velocità** (ms, macchina senza altro in esecuzione; la tabella è in ARCHITECTURE.md): la casa di chi entra 17,6–22,1 su 36, quella di chi riceve sul suo conto 19,5–24,9 su 36, la coda 15,6–20,9 su 30, la pagina di una persona 15,4–20,6 su 33 (all'inizio della sessione 23,3–25,8). Controlli 51 su 51, due in più. *Trovato dalla misura:* con le letture nuove la casa di un cliente passava da 16 a 255 ms, perché il database cominciava a compilare la richiesta prima di eseguirla; adesso non compila più nessuna richiesta dell'app.
 
 **Revisioni.** OCR in delega: 32 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. @@LETTORE@@
 
@@ -43,7 +43,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». 
 
 *Le altre:* chi ha avuto i soldi si dice sempre per nome; se il canone adesso va altrove il mese in corso si può confermare ma non è in «Da fare»; chi ha comprato la casa legge i mesi di prima e non li conferma; il messaggio arriva anche a chi ha appena premuto.
 
-**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma dal primo giorno d'affitto (7f).
+**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma dal primo giorno d'affitto (7f); **un inquilino con due case della stessa persona e un bonifico solo:** Marta può confermarlo in tutte e due, e niente l'avvisa (7m).
 
 *Non provato:* Scalingo; persone; una banca vera.
 

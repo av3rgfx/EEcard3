@@ -1368,7 +1368,7 @@ Chi apre la contabile di ƎE, l'IBAN in Connetto e «Dove si paga» che torna da
 ## Esiti della sessione 7e (26/12/2026, scelte dell'agente)
 «Ricevuto» e «È arrivato di meno» di chi riceve il canone sul suo conto, senza nessuna contabile ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), schede 1 e 2, scelte A, B, C, D, G, L e N; decisioni dell'utente in PRODUCT.md §12, 26/12/2026). Testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7e»; verifiche in STATUS.md. Una migrazione (0036: una colonna in più, i dati che ci sono non cambiano), nessuna libreria nuova, nessun indirizzo nuovo.
 
-**Chi conferma, e che cosa.** La pagina chiama `registraLArrivo`, scritta nella 7a, dalla sessione e dal guardiano come il «Ricevuto» del pezzo 6 (`azioni-della-casa.server.ts`, intento `arrivato`). Può solo la persona indicata per il conto che possiede ancora la casa; per una società, chi la rappresenta il giorno in cui conferma. A tutti gli altri si risponde come se la casa non ci fosse. Quale mese può confermare lo dice `puo_ricevere_il_canone`, la stessa regola per la pagina, il server e il database. Un mese per volta: il più vecchio ancora aperto, o quello che viene, se è già arrivato.
+**Chi conferma, e che cosa.** La pagina chiama `registraLArrivo`, scritta nella 7a, dalla sessione e dal guardiano come il «Ricevuto» del pezzo 6 (`azioni-della-casa.server.ts`, intento `arrivato`). Può solo la persona indicata per il conto che possiede ancora la casa; per una società, chi la rappresenta il giorno in cui conferma. A tutti gli altri si risponde come se la casa non ci fosse. Quale mese può confermare lo dice `puo_ricevere_il_canone`, la stessa regola per la pagina, il server e il database. Un mese per volta: il più vecchio ancora aperto, o quello che viene, se quello in corso è già pagato. Se il mese in corso è aperto ma non lo può confermare (l'ha aggiunto ƎE da prima di Connetto, o la notte non l'ha ancora scritto) non le si offre quello dopo: metterebbe lì i soldi di questo.
 
 **Si conferma ciò che si è letto.** Il modulo porta il mese con quanto mancava («2027-03-01/127500»), la versione dell'incarico e, se la persona ha risposto «Sì, sono altri», quali soldi aveva davanti. Se uno di questi è cambiato non si registra niente, e la pagina dice che cosa è cambiato, con chi ha scritto, quando e quanto. Dopo «registrato» la pagina rilegge dal database con il numero del modulo (`registrati`), e non ripete mai ciò che ha inviato: se la rete cade e il modulo torna con un'altra cifra, vale la prima e si legge quella.
 
@@ -1376,18 +1376,18 @@ Chi apre la contabile di ƎE, l'IBAN in Connetto e «Dove si paga» che torna da
 
 **«Questi sono altri soldi?»** compare se quel mese ne ha già, di chiunque; se chi conferma ne ha avuti, scritti da meno di 20 giorni; o, con la stessa cifra, se sono scritti nello stesso mese del calendario per la stessa casa. Contano anche i bonifici che ƎE ha mandato a chi conferma. La lettura è una (`soldi-gia-scritti.server.ts`), per la pagina e per il server, che chiede di nuovo se intanto ne è comparso un altro. La risposta resta scritta (`arrivo.altri_soldi`). A Marta il giorno della banca non si chiede (scelta C): si confrontano i giorni in cui i soldi sono stati scritti; la colonna con il giorno dell'accredito arriva con la 7f. Per Sara la stessa regola è in `forseGiaContati`: con la stessa cifra guarda anche i giorni in cui i soldi sono stati scritti, così lo stesso bonifico non rientra con il giorno di oggi. In `daQuando`, se manca il giorno d'ingresso, vale la decorrenza dell'affitto.
 
-**I mesi aperti restano in vista** (scelta N): il guardiano legge, solo dove il canone va o è andato a chi possiede, tutti i mesi non ancora pagati, anche di un affitto finito. Il mese resta di chi c'era: Marta lo conferma con il nome di chi abitava lì, chi è andato via lo legge in «Case dove abitavi», chi c'è adesso non legge niente. I mesi «da prima di Connetto» restano a ƎE fino al pezzo 9.
+**I mesi aperti restano in vista** (scelta N): il guardiano legge, solo dove il canone va o è andato a chi possiede, tutti i mesi non ancora pagati, anche di un affitto finito. Il mese resta di chi c'era: Marta lo conferma con il nome di chi abitava lì, chi è andato via lo legge in «Case dove abitavi», chi c'è adesso non legge niente. I mesi «da prima di Connetto» restano a ƎE fino al pezzo 9. Un mese confermato quando è già finito lo leggono ancora, nella casa, chi abita lì e l'altro proprietario: gli arrivi scritti nell'ultimo mese e comunque l'ultimo, con la lettura che la pagina faceva già.
 
 **Il nome di chi rappresenta una società** lo legge solo il suo rappresentante; gli altri clienti leggono la società. Vale anche per la consegna del pezzo 6, dove Paolo leggeva «confermata da» con il nome della persona. Il PDF della consegna a una società quel nome lo porta scritto e non si rifà mai: gli altri proprietari non lo aprono, e la pagina della ricevuta dice perché.
 
-**I messaggi** (scelta L, solo il finto servizio): «canone pagato» o «acconto pagato» a chi abitava lì in quel mese e a chi riceve, uno solo a persona, e solo quando si registra davvero. Senza cifre e senza nomi. Chi non abita più lì riceve il solo fatto, perché in Connetto non lo leggerebbe.
+**I messaggi** (scelta L, solo il finto servizio): «canone pagato» o «acconto pagato» a chi abitava lì in quel mese e a chi riceve, uno solo a persona, e solo quando si registra davvero. Senza cifre e senza nomi. Chi non abita più lì, o non ancora, riceve il solo fatto, perché in Connetto non lo leggerebbe.
 
 **Il database non compila più le richieste** (`jit=off` nel collegamento dell'app, `db.server.ts`). *Trovato dalla misura:* PostgreSQL stima quanto costa una richiesta e, sopra una soglia, la compila prima di eseguirla. Con le letture nuove la stima della casa di un cliente superava di poco la soglia (103.844 su 100.000): 200 ms di compilazione per una lettura che ne dura 2, e la casa passava da 16 a 255 ms. Le richieste di Connetto sono tutte brevi: compilare non conviene mai. *Alternativa:* alzare la soglia, ma il problema tornerebbe con più dati. La documentazione di PostgreSQL non era raggiungibile da questa sessione: la scelta si basa sulla misura.
 
 **La pagina di una persona** (correzione a parte): la sua richiesta più pesante si prepara una volta sola per collegamento (`.prepare("scheda_di_accesso")`), perché il database passava quasi tutto il tempo a farne il piano. Il guadagno pieno vale quando la pagina è usata spesso: un collegamento fermo da 10 secondi si chiude, e il successivo prepara da capo. Il controllo della velocità guarda anche il piano che vale per tutti i valori. La scheda della casa e la coda sono nella 7m.
 
 **Da confermare,** con motivo e alternativa:
-- **«Ricevuto» resta in «Da fare» per 60 giorni dalla scadenza,** poi resta nella casa senza chiedere più niente. *Motivo:* chi non ha pagato davvero lo segue ƎE, e una cosa da fare che non si può fare si smette di leggere. *Alternativa:* lasciarlo finché il mese è aperto;
+- **«Ricevuto» resta in «Da fare» per 60 giorni dalla scadenza,** poi resta nella casa senza chiedere più niente. Si contano per ogni mese: marzo mai confermato non toglie da «Da fare» quelli dopo. *Motivo:* chi non ha pagato davvero lo segue ƎE, e una cosa da fare che non si può fare si smette di leggere. *Alternativa:* lasciarlo finché il mese è aperto;
 - **se adesso il canone va altrove,** il mese in corso si può ancora confermare ma non va in «Da fare»; quelli di prima sì. *Alternativa:* tutti in «Da fare»;
 - **con la stessa cifra e per la stessa casa la domanda esce anche se i due sono scritti nello stesso mese del calendario,** oltre i 20 giorni, che non cambiano. *Alternativa:* solo i 20 giorni: una domanda in meno, un doppione possibile in più;
 - **il PDF della consegna a una società non lo aprono gli altri proprietari.** *Alternativa:* un modello del PDF senza quel nome, per le consegne nuove. Il nome di chi ritira con una delega resta;
@@ -1396,18 +1396,18 @@ Chi apre la contabile di ƎE, l'IBAN in Connetto e «Dove si paga» che torna da
 - **il messaggio arriva anche a chi ha appena premuto,** come dice la scelta L. *Alternativa:* non mandarglielo;
 - **la riga «Marta Ferri ha confermato…» in «Ricevute»** (scelta M) passa alla 7h, con la contabile di Luca: qui si legge nella casa.
 
-**Limiti noti, con il loro posto:** un «Ricevuto» sbagliato non si toglie fino al pezzo 8; un inquilino con due case dello stesso proprietario che paga con un bonifico solo va confermato casa per casa; chi paga prima che l'affitto cominci si conferma dal primo giorno d'affitto, o lo scrive Sara (7f); più di tre mesi aperti si contano, l'elenco con il totale è del pezzo 9.
+**Limiti noti, con il loro posto:** un «Ricevuto» sbagliato non si toglie fino al pezzo 8; un inquilino con due case dello stesso proprietario che paga con un bonifico solo va confermato casa per casa, e **niente avvisa se lo stesso bonifico si conferma in tutte e due** (7m, voce 16); chi paga prima che l'affitto cominci si conferma dal primo giorno d'affitto, o lo scrive Sara (7f); più di tre mesi aperti si contano, l'elenco con il totale è del pezzo 9.
 @@LETTORE@@
-**Velocità.** Nessun limite e nessun tetto di richieste alzato, nessuna lettura in più nelle pagine di prima. Due voci nuove misurano la casa di chi riceve sul suo conto, con anni di arrivi e mesi da confermare: prima il cliente misurato non ne aveva nessuno. In ms, nella sessione cloud, macchina senza altro in esecuzione; «prima» è il ramo principale più la sola correzione della pagina di una persona, che senza era a 23,3–25,8:
+**Velocità.** Nessun limite e nessun tetto di richieste alzato, nessuna lettura in più nelle pagine di prima. Due voci nuove misurano la casa di chi riceve sul suo conto, con anni di arrivi e mesi da confermare: prima il cliente misurato non ne aveva nessuno. In ms, nella sessione cloud, macchina senza altro in esecuzione; «prima» è il ramo principale più la sola correzione della pagina di una persona, che senza era a 23,3–25,8; «adesso» sono cinque giri, e fra un giro e l'altro cambiano anche pagine che nessuno ha toccato:
 
 | | prima | adesso | limite |
 |---|---|---|---|
-| la casa, di chi entra | 15,7 | 20,3–22,1 | 36 |
-| una casa, da «Le mie case» | 12,9 | 17,1–22,4 | 36 |
-| la casa di chi riceve sul suo conto | non misurata | 19,9–23,4 | 36 |
-| la coda | 17,5 | 15,6–17,5 | 30 |
-| la pagina di una persona | 16,4 | 15,4–18,3 | 33 |
-| la scheda della casa | 17,2 | 16,7–17,6 | 39 |
+| la casa, di chi entra | 15,7 | 17,6–22,1 | 36 |
+| una casa, da «Le mie case» | 12,9 | 15,9–22,4 | 36 |
+| la casa di chi riceve sul suo conto | non misurata | 19,5–24,9 | 36 |
+| la coda | 17,5 | 15,6–20,9 | 30 |
+| la pagina di una persona | 16,4 | 15,4–20,6 | 33 |
+| la scheda della casa | 17,2 | 16,7–25,9 | 39 |
 
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).

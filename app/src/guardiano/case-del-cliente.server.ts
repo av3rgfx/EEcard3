@@ -172,11 +172,11 @@ const FOGLIO_CON_UN_ALTRO_CONTO = (oggi: string) => sql`exists (select from inqu
   where q.locazione_id = l.id and dp.conto_id is distinct from conto_della_casa(c.id, ${oggi}::date))`;
 
 // Dove il canone va, o è andato, a chi possiede (sessione 7e): i mesi di prima ancora aperti della casa «c», con tutti quelli di un
-// affitto finito, e chi può confermarne uno.
-// I mesi da prima di Connetto restano a ƎE fino al pezzo 9.
+// affitto finito, e chi può confermarne uno. Quelli da prima di Connetto («aggiunto») si leggono ma non si confermano: li segue ƎE fino
+// al pezzo 9, e li scarta mesiAperti.
 const DIRETTO = sql`exists(select from incarico i where i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario')`;
 const DI_PRIMA_APERTI = (mese: string, oggi: string) => sql`case when d.diretto then array(select k.id from locazione l join canone_del_mese k on k.locazione_id = l.id cross join lateral conto_del_mese(k.id) t
-  where l.casa_id = c.id and (k.mese < ${mese}::date or l.al < ${oggi}::date) and k.aggiunto_il is null and t.dovuto > t.pagato) else '{}'::uuid[] end`;
+  where l.casa_id = c.id and (k.mese < ${mese}::date or l.al < ${oggi}::date) and t.dovuto > t.pagato) else '{}'::uuid[] end`;
 const CHI_PUO_CONFERMARE = (mese: SQL, oggi: string) => sql`case when d.diretto then (select coalesce(json_agg(coalesce(x.persona, x.societa)), '[]')
   from (select distinct i.indicata_persona_id as persona, i.indicata_societa_id as societa from incarico i where i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario') x
   where puo_ricevere_il_canone(c.id, ${mese}, x.persona, x.societa, ${oggi}::date)) else '[]'::json end`;
@@ -280,7 +280,7 @@ export type ArrivoDelMese = Omit<ArrivoLetto, "aChiId" | "personaId"> & { tu: bo
 // viene; con che cosa è già scritto di quel mese e di quei soldi, e gli altri che potrà confermare dopo.
 export type MeseAperto = { mese: string; scadenza: string; dovuto: number; manca: number; inquilini: string[]; confermano: ChiConferma[] };
 type ChiConferma = { nome: string; lui: boolean };
-export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseAperto & { scritti: SoldiGiaScritti[]; dopo: MeseAperto[] }) | null };
+export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseAperto & { scritti: SoldiGiaScritti[]; dopo: MeseAperto[]; seguitiDaEE: { mese: string; manca: number }[] }) | null };
 export type ConsegnaPreferita = "agenzia" | "bonifico" | null;
 export type CasaDelCliente = {
   casaId: string;
@@ -449,10 +449,13 @@ function mesiAperti(casa: CasaLetta, sue: Fonti, { chi, proprietari }: ChiGuarda
       tocca = { letto, vista: aperto(letto, { scadenza: prossimo.scadenza, dovuto: prossimo.manca, manca: prossimo.manca }) };
     }
     if (diPrima.length === 0 && !tocca) return [];
-    return [{ id: l.id, diPrima: diPrima.map(({ vista }) => vista), tocca: tocca ? { ...tocca.vista, scritti: giaScrittiDi(l.id, tocca.letto, casa.scritti, chi), dopo: suoi.slice(1).map(({ vista }) => vista) } : null }];
+    // I mesi che segue ƎE, da prima di Connetto, ancora aperti: chi conferma quello dopo deve sapere che i soldi possono essere i loro.
+    const seguitiDaEE = l.mesi.filter((m) => m.manca > 0 && m.aggiunto !== null && leggeIlMese(sue, m.mese, oggi)).map(({ mese, manca }) => ({ mese, manca }));
+    return [{ id: l.id, diPrima: diPrima.map(({ vista }) => vista), tocca: tocca ? { ...tocca.vista, scritti: giaScrittiDi(l.id, tocca.letto, casa.scritti, chi), dopo: suoi.slice(1).map(({ vista }) => vista), seguitiDaEE } : null }];
   });
 }
-// Chi ha confermato un mese già finito, per gli altri che lo leggono: chi abita lì, solo del suo affitto.
+// Chi ha confermato un mese già finito, per gli altri che lo leggono: chi abita lì, solo del suo affitto. Gli arrivi scritti nell'ultimo
+// mese e comunque l'ultimo di ognuno, che è ciò che la domanda «Sono altri soldi?» legge già.
 const confermatiPrima = (casa: CasaLetta, sue: Fonti, chi: string, { corrente, possiede, oggi }: { corrente: string | undefined; possiede: boolean; oggi: string }): CasaDelCliente["confermatiDiPrima"] =>
   casa.scritti.flatMap(({ aChiId, ...s }) =>
     s.come === "confermati" && !(possiede && aChiId === chi) && (possiede || s.locazioneId === corrente) && s.mesi.every((m) => (m < meseDiOggi(oggi) || s.locazioneId !== corrente) && leggeIlMese(sue, m, oggi)) ? [{ ...s, aLui: false }] : [],
