@@ -734,6 +734,10 @@ describe("i messaggi", () => {
     expect((await dueMesi({ dal: "2027-04-20", al: null })).davide).toMatch(/^Il canone di aprile e maggio di (.|\n)*sono in Connetto\.$/);
   });
 
+  test("chi esce il primo giorno di un mese quel mese c'era: legge tutti e due", async () => {
+    expect((await dueMesi({ dal: MARZO, al: MAGGIO })).davide).toMatch(/^Il canone di aprile e maggio di /);
+  });
+
   test("prima che l'affitto cominci Marta in Connetto non lo legge ancora: il messaggio non le dice di guardarci", async () => {
     await creaCasa(2, { dal: "2027-06-01", attivaDal: MARZO });
     svuotaMessaggiFinti();
