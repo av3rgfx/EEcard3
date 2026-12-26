@@ -33,7 +33,8 @@ const erroreDellIban = (e: NonNullable<ErroriDelConto["iban"]>) => {
   }
 };
 
-// La conferma al suo posto, dopo il salvataggio, e a chi va ridato il foglio: resta scritto anche nella scheda di ogni casa.
+// La conferma al suo posto, dopo il salvataggio, e a chi va ridato il foglio: resta scritto anche nella scheda della casa, tranne per
+// una società in affitto (il suo foglio arriva con il pezzo 17-bis).
 export type EsitoDelContoInPagina = { fatto: "scritto" | "cambiato" | "uguale"; case: CasaDaAvvisare[] };
 export function ConfermaDelConto({ esito: { fatto, case: tutte } }: { esito: EsitoDelContoInPagina }) {
   if (fatto === "uguale") return <Conferma testo="È già questo il conto: non è cambiato niente." />;
@@ -65,10 +66,14 @@ export function ConfermaDelConto({ esito: { fatto, case: tutte } }: { esito: Esi
               </li>
             ))}
           </ul>
+          {conIlFoglio.length > 0 && (
+            <p className="text-secondario text-testo">In agenzia, con raccomandata o a mano: mai per email o SMS. Finché non è fatto resta scritto nella scheda della casa.</p>
+          )}
+          {/* A mese pagato «Dove pagare» non c'è, e con lui il conto nuovo: chi ha un bonifico automatico va avvisato adesso. */}
           <p className="text-secondario text-testo">
-            In agenzia, con raccomandata o a mano: mai per email o SMS. Chi ha l&apos;account lo legge già nella sua casa; negli altri casi resta scritto nella scheda della casa finché
-            non è fatto.
+            Chi ha già pagato questo mese legge questo conto, in Connetto, dal mese prossimo: se ha un bonifico automatico, avvisalo tu. Gli altri, se hanno l&apos;account, lo leggono già.
           </p>
+          {societa.length > 0 && <p className="text-secondario text-testo">Per una società non resta scritto da nessuna parte: segnatela adesso.</p>}
         </section>
       )}
     </>
@@ -265,7 +270,7 @@ export function FoglioDelConto({
           aiuto="Se non ha né l'uno né l'altra, il conto si scrive un'altra volta."
           prefisso="conto"
         />
-        {adesso && <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra">Chi paga con bonifico vede subito il conto nuovo, e «Dove si paga» torna da consegnare.</p>}
+        {adesso && <p className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra">Chi deve ancora pagare vede subito il conto nuovo; chi ha già pagato questo mese, dal prossimo. «Dove si paga» torna da consegnare.</p>}
         <div className={filaDelFoglio}>
           <button type="submit" disabled={occupato} className={principaleNelFoglio}>
             {adesso ? "Cambia il conto" : "Salva il conto"}

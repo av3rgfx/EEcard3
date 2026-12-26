@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { ibanInventato } from "../prova/iban-inventati";
+import { caricaLeSocieta, ID_LOCAZIONE_GLICINI, ID_STUDIO_VERDI } from "../prova/societa-di-prova";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
 import { applicaMigrazioni } from "../src/db.server";
 import { databaseVuoto } from "./aiuto";
@@ -57,6 +58,17 @@ test("con tutto salva, dice a chi ridare il foglio e non ristampa l'IBAN; un cam
     { numero: 1, intestatario: "ƎE Gestioni", verifica: "contratto del conto, letto con il titolare", scritto_da: "Franco Sole" },
     { numero: 2, intestatario: "ƎE Gestioni", verifica: "app della banca del titolare", scritto_da: "Franco Sole" },
   ]);
+}, 20_000);
+
+test("la scheda della casa ricorda chi abita, non una società in affitto: di quella dice di segnarsela adesso", async () => {
+  // La conferma di prima non parlava di società: qui si legge solo «resta scritto», ed è vero.
+  expect((await lancia(COMPLETO, ibanInventato("SENZASOCIETA"))).scritto).not.toContain("una società");
+  await caricaLeSocieta(prova.db);
+  await prova.pool.query(`begin; set local session_replication_role = replica; update inquilino set persona_id = null, societa_id = '${ID_STUDIO_VERDI}' where locazione_id = '${ID_LOCAZIONE_GLICINI}'; commit`);
+  const { uscita, scritto } = await lancia(COMPLETO, ibanInventato("CONSOCIETA"));
+  expect(uscita).toBe(0);
+  expect(scritto).toContain("Studio Verdi S.a.s.");
+  expect(scritto).toContain("Per una società non resta scritto da nessuna parte: segnatela adesso.");
 }, 20_000);
 
 test("se il database rifiuta, dice che non ha salvato: né l'IBAN né la richiesta finiscono nel terminale", async () => {

@@ -118,12 +118,33 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
       ["IBAN", PRIMO],
       ["Causale", "Affitto marzo 2027, Via dei Tigli 14 int. 3"],
     ] as const) {
+      // Ogni volta che si copia la pagina si rilegge: la prossima parte quando questa è tornata.
+      const riletta = luca.waitForResponse((r) => r.url().includes(".data"));
       await luca.getByRole("button", { name: `Copia: ${voce}` }).click();
       await expect(luca.getByRole("status").filter({ hasText: `Copiato: ${voce}` })).toBeVisible();
       expect(await luca.evaluate(() => navigator.clipboard.readText())).toBe(testo);
+      await riletta;
     }
     await expect(main(luca)).toContainText("ƎE non ti chiede mai per email o SMS di pagare su un altro conto.");
     await expect(main(luca)).not.toContainText("Conto cambiato");
+
+    // Nell'ascensore la rete cade, o Connetto per un momento non risponde: copia, va nell'app della banca, torna, e i dati sono ancora lì.
+    for (const [cade, torna] of [
+      [() => luca.context().setOffline(true), () => luca.context().setOffline(false)],
+      [() => luca.route(`${APP}/casa**`, (r) => r.fulfill({ status: 503 })), () => luca.unroute(`${APP}/casa**`)],
+    ] as const) {
+      const risposta = () => Promise.race([luca.waitForEvent("requestfailed"), luca.waitForResponse((r) => r.status() === 503)]);
+      await cade();
+      for (const fa of [() => luca.getByRole("button", { name: "Copia: IBAN" }).click(), () => luca.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))]) {
+        const chiesto = risposta();
+        await fa();
+        await chiesto;
+      }
+      await luca.getByRole("button", { name: "Copia: Causale" }).click();
+      await expect(luca.getByRole("status").filter({ hasText: "Copiato: Causale" })).toBeVisible();
+      await expect(main(luca)).toContainText(aGruppi(PRIMO));
+      await torna();
+    }
 
     // Il conto cambia mentre la pagina di Luca è aperta: quello che copia è quello di prima, e la pagina glielo dice.
     await cambiaDaUnAltroComputer(SECONDO);

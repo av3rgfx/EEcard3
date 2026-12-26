@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Icona } from "../icone.tsx";
 import { useConJavaScript } from "../lavoro/una-volta-sola.tsx";
@@ -8,19 +8,33 @@ import { collegamento } from "./chiama.tsx";
 // Intestatario, IBAN e causale da copiare nell'app della banca (sessione 7d; DESIGN.md, «Testi e forme dell'agente nella sessione 7d»).
 // Un IBAN può cambiare mentre la pagina è aperta: si rilegge quando la persona ci torna e ogni volta che copia, e se ciò che ha
 // copiato non è più quello scritto qui glielo dice.
+// Si rilegge solo se Connetto risponde: se no React Router mette «Connetto non risponde» al posto di tutta la pagina, e l'IBAN
+// sparisce mentre la persona fa il bonifico nell'app della banca. Come in useControllo (una-volta-sola.tsx).
+function useRileggi() {
+  const { revalidate } = useRevalidator();
+  return useCallback(async () => {
+    try {
+      const { status } = await fetch(window.location.href, { method: "HEAD", cache: "no-store" });
+      if (status < 500) await revalidate();
+    } catch {
+      // Senza rete la pagina resta com'è.
+    }
+  }, [revalidate]);
+}
+
 export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
   const conJavaScript = useConJavaScript();
-  const { revalidate } = useRevalidator();
+  const rileggi = useRileggi();
   const [copiato, setCopiato] = useState<{ nome: string; copia: string; riuscito: boolean } | null>(null);
   useEffect(() => {
     const torna = () => {
-      if (document.visibilityState === "visible") void revalidate();
+      if (document.visibilityState === "visible") void rileggi();
     };
     document.addEventListener("visibilitychange", torna);
     return () => {
       document.removeEventListener("visibilitychange", torna);
     };
-  }, [revalidate]);
+  }, [rileggi]);
   const copia = async (nome: string, testo: string) => {
     let riuscito = true;
     try {
@@ -29,7 +43,7 @@ export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
       riuscito = false;
     }
     setCopiato({ nome, copia: testo, riuscito });
-    void revalidate();
+    void rileggi();
   };
   const adesso = conto.voci.find((v) => v.nome === copiato?.nome);
   const esito = !copiato

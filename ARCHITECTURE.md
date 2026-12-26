@@ -1330,15 +1330,22 @@ Chi apre la contabile di ƎE, l'IBAN in Connetto e «Dove si paga» che torna da
 
 **«Dove si paga».** La consegna porta il conto scritto sul foglio (`dove_si_paga.conto_id`) e come è arrivata (`come`). È valida se il conto è ancora quello, e il database rifiuta un foglio con un altro conto o con un giorno in cui quel conto non c'era. L'indice unico comprende il conto. Se il conto cambia mentre un'altra operatrice consegna, la seconda legge che il foglio stampato non vale più. L'informativa ha la stessa colonna `come`, con in più «email». Nel quaderno la fonte è «banco» solo se è successo in agenzia. Le righe già scritte restano identiche: consegnate in agenzia, senza conto.
 
-**La casa che si paga in agenzia non cambia,** e nemmeno una società in affitto: il suo foglio arriva con il 17-bis; quando il conto cambia, la conferma dice a Sara di avvisarla.
+**La casa che si paga in agenzia non cambia,** e nemmeno una società in affitto: il suo foglio arriva con il 17-bis. Quando il conto cambia, la conferma dice a Sara di avvisarla e di segnarsela, perché nella scheda della casa non resta scritto.
+
+**La pagina non sparisce mentre si copia.** Un conto può cambiare a pagina aperta: «Dove pagare» rilegge quando la persona torna alla pagina e ogni volta che copia. Lo fa solo se una richiesta leggera dice che Connetto risponde; se no l'errore prenderebbe il posto dell'IBAN proprio mentre lo si copia nell'app della banca. Resta scoperto l'istante fra quella richiesta e la rilettura, come nel controllo dopo la rete caduta degli altri moduli.
 
 **Da confermare,** con motivo e alternativa:
 - **il foglio già consegnato con l'IBAN scritto a mano torna da consegnare quando l'IBAN entra in Connetto.** *Motivo:* nessuno sa che cosa c'era scritto a mano, e il foglio nuovo porta il conto controllato. *Alternativa:* lasciarlo valido; un foglio in meno da ridare a ogni inquilino, ma un errore di copiatura resta nascosto;
-- **«Dove pagare» sparisce quando il mese è pagato,** IBAN compreso, com'era per il resto del riquadro. *Alternativa:* tenerlo sempre, per chi prepara il bonifico del mese dopo;
+- **«Dove pagare» sparisce quando il mese è pagato,** IBAN e «Conto cambiato» compresi, com'era per il resto del riquadro. Chi ha già pagato vede il conto nuovo dal mese dopo; fino ad allora lo sa dal foglio, e Sara legge di avvisarlo se ha un bonifico automatico. *Alternativa:* mostrare anche a mese pagato il conto nuovo e l'avviso, accanto a «Prossimo pagamento»: più sicuro, ma riapre la pagina del mese pagato (DESIGN.md, sessione 5d);
 - **«Conto cambiato il …» resta finché dura l'affitto,** e compare anche se cambia solo l'intestatario. *Motivo:* chi ha un bonifico automatico può non aprire la pagina per mesi. *Alternativa:* toglierlo dopo qualche mese;
 - **chi l'ha comunicato è l'operatore che lo segna,** senza un campo a parte. *Alternativa:* scrivere anche chi ha portato il foglio a mano;
 - **la base della verifica ha due voci,** foglio della banca o app della banca, e il documento è una spunta obbligatoria che non si conserva a parte. *Alternativa:* conservare anche il numero del documento, un dato personale in più;
 - **per l'operatore l'IBAN intero sta solo dove serve;** nella scheda della casa c'è il nome di chi lo riceve. *Alternativa:* scriverlo anche lì.
+
+**Dalla rilettura indipendente, lasciati scritti** (bassi, ognuno con il suo posto in docs/PIANO.md):
+- *alla 7m:* un giorno di anni fa in «Comunicato in un altro modo», che si può sbagliare a gennaio, è accettato per l'informativa e per un foglio senza conto, e poi non si corregge; «Copiato: Intestato a» e «Intestato a è appena cambiato»; «Era già segnato: consegnato a …» anche dopo una raccomandata; a una società in affitto senza IBAN si parla del foglio che non ha avuto (era così da prima);
+- *al 7-bis:* se si scopre che chi ha portato il conto di una società quel giorno non la rappresentava più, nessuna pagina invita a ricontrollarlo; chi deve riavere il foglio dopo un cambio del conto di ƎE lo elenca solo il comando;
+- *al 17-bis,* perché oggi non può succedere: `FOGLIO_SUPERATO` guarda qualunque foglio di prima e non solo l'ultimo; `conto_della_casa` controlla che chi riceve non abbia già venduto, non che possieda già la casa.
 
 **Velocità.** Nessun limite e nessun tetto di richieste alzato, nessuna lettura in più: il conto sta nelle richieste di prima. Nei dati grandi ci sono 1.960 conti con i loro cambi. *Trovato dalla misura e corretto:* la pagina di una persona leggeva tutta la tabella dei conti; adesso cerca con l'agenzia, e usa l'indice. In ms, nella sessione cloud, due giri per parte alternati, stessi dati, macchina senza altro in esecuzione (oggi più lenta di quella della 7b):
 

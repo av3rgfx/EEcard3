@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { contoInventato, ibanInventato } from "../prova/iban-inventati";
-import { caricaLeSocieta, ID_GLICINI, ID_GLICINI_8, idDella } from "../prova/societa-di-prova";
+import { caricaLeSocieta, ID_GLICINI, ID_GLICINI_8, ID_STUDIO_VERDI, idDella } from "../prova/societa-di-prova";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import { applicaMigrazioni } from "../src/db.server";
@@ -100,6 +100,38 @@ describe("chi legge l'IBAN", () => {
     // Il giorno in cui la rappresentava Giulia lo leggeva lei.
     il("2026-12-09");
     expect(await chiTrova(DELLA_GLICINI, ID_GLICINI_8)).toEqual([GIULIA]);
+  });
+
+  // Le righe in più valgono solo per queste due prove.
+  const inAffitto = async (chi: { persona?: string; societa?: string }, dal: string, prova_: () => Promise<void>) => {
+    const suoi = `locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and ${chi.persona ? `persona_id = '${chi.persona}'` : `societa_id = '${chi.societa ?? ""}'`}`;
+    await senzaRegole(`insert into inquilino (locazione_id, persona_id, societa_id, agenzia_id, dal) values ('${ID_LOCAZIONE_IN_CORSO}', ${chi.persona ? `'${chi.persona}'` : "null"}, ${chi.societa ? `'${chi.societa}'` : "null"}, '${ID_AGENZIA}', '${dal}')`);
+    try {
+      await prova_();
+    } finally {
+      await senzaRegole(`delete from inquilino where ${suoi}`);
+    }
+  };
+  test("chi deve ancora entrare lo legge dal giorno in cui entra", async () => {
+    await diMarta();
+    await inAffitto({ persona: idDella("senza rapporti") }, "2026-12-08", async () => {
+      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA]);
+      il("2026-12-08");
+      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, TERESA]);
+    });
+  });
+  test("se in affitto c'è una società lo legge solo chi la rappresenta quel giorno: né chi la rappresentava prima, né chi comincia domani", async () => {
+    await diMarta();
+    const passaA = (dal: string) =>
+      senzaRegole(`update rappresentante set al = '${dal}'::date - 1 where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("rappresentante della società ex inquilina")}';
+        insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ('${ID_STUDIO_VERDI}', '${idDella("senza rapporti")}', '${ID_AGENZIA}', '${dal}', 'visura-camerale', '${dal}')`);
+    await inAffitto({ societa: ID_STUDIO_VERDI }, "2026-12-01", async () => {
+      await passaA("2026-12-04");
+      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, ELENA]);
+      il("2026-12-04");
+      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, TERESA]);
+    });
+    await senzaRegole(`delete from rappresentante where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("senza rapporti")}'; update rappresentante set al = null where societa_id = '${ID_STUDIO_VERDI}' and persona_id = '${idDella("rappresentante della società ex inquilina")}'`);
   });
 
   test("cambia la persona indicata: quello di prima non si mostra più, e si legge «chiama ƎE» finché manca quello nuovo", async () => {

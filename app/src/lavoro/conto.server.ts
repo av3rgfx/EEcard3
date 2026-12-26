@@ -152,7 +152,7 @@ export async function scriviIlContoDiEE(db: Database, modulo: ModuloDelContoDiEE
 
 // --- A chi va ridato «Dove si paga» dopo un cambio: le case in cui si paga su quel conto, e chi ci abita e non ha ancora un foglio con
 // quel conto. Si ricava ogni volta dalle consegne: resta vero nella scheda di ogni casa finché il foglio non arriva. Una società
-// in affitto non ha ancora un foglio suo (pezzo 17-bis): si dice, così la si avvisa.
+// in affitto non ha ancora un foglio suo (pezzo 17-bis), e nella scheda non c'è: lo dice solo la conferma, così la si avvisa.
 export type CasaDaAvvisare = { casaId: string; indirizzo: string; inquilini: string[]; societa: string[] };
 export async function chiDeveRiavereIlFoglio(db: Database | Esecutore, contoId: string, oggi = oggiARoma()): Promise<CasaDaAvvisare[]> {
   const { rows } = await db.execute<Indirizzo & { casaId: string; inquilini: string[]; societa: string[] }>(sql`
