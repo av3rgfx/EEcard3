@@ -479,20 +479,134 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     }
   });
 
-  // Senza un ordine uguale per tutti, due bonifici che si incrociano si aspetterebbero a vicenda e il database ne fermerebbe uno.
-  test("le persone di un affitto si bloccano in ordine: chi aspetta la prima non tiene ferma la seconda", async () => {
+  test("la società uscita da più di venti giorni: conta l'arretrato che paga lei, non i bonifici di chi è rimasto, nei due versi", async () => {
     await conDavide();
-    const c = await prova.pool.connect();
-    try {
-      await c.query("begin");
-      await c.query("select 1 from persona where id = $1 for no key update", [personaN(1)]);
-      const suo = registra({ chi: DAVIDE });
-      await expect.poll(fermi, { timeout: 5_000 }).toBe(1);
-      expect(await righe("select 1 from persona where id = $1 for no key update skip locked", [personaN(DAVIDE)])).toHaveLength(1);
-      await c.query("rollback");
-      expect(await suo).toEqual({ esito: "registrato" });
-    } finally {
-      c.release();
+    await creaCasa(3, { inquilino: DAVIDE, societa: true, dal: MARZO });
+    await creaCasa(4, { dal: MARZO });
+    await entra(4, { societa: societaN(DAVIDE) }, "2027-03-10");
+    await notte(OGGI);
+    const poi = { arrivato: "2027-04-09", adesso: new Date("2027-04-10T08:00:00Z") };
+    const lArretrato = { casa: 4, chi: DAVIDE, societa: societaN(DAVIDE), ...poi };
+    const laSua = { casa: 2, mesi: [[APRILE, DOVUTO]] as [string, number][], ...poi };
+    const diChiResta = { casa: 4, mesi: [[APRILE, DOVUTO]] as [string, number][], ...poi };
+    const laCasaDellaSocieta = { casa: 3, chi: DAVIDE, mesi: [[APRILE, DOVUTO]] as [string, number][], ...poi };
+    for (const [una, altra, esito] of [
+      [lArretrato, laSua, "altri-soldi"],
+      [diChiResta, laCasaDellaSocieta, "registrato"],
+    ] as const) {
+      for (const [prima, seconda] of [[una, altra], [altra, una]] as const) {
+        await senzaIncassi();
+        expect((await registra(prima)).esito).toBe("registrato");
+        expect((await registra({ ...seconda, da: elena })).esito).toBe(esito);
+      }
+    }
+  });
+
+  // Lo Studio divide la casa 1 con Chiara e la casa 2 con Davide; da ieri nessuno lo rappresenta.
+  test("una società inquilina in tutte e due le case, che oggi nessuno rappresenta: si chiede lo stesso", async () => {
+    await creaCasa(2, { inquilino: DAVIDE, dal: MARZO });
+    await creaCasa(5, { inquilino: 5, societa: true, dal: MARZO });
+    for (const casa of [1, 2]) await entra(casa, { societa: societaN(5) });
+    await notte(OGGI);
+    expect(await registra({ casa: 5, chi: 5 })).toEqual({ esito: "registrato" });
+    await prova.pool.query("update rappresentante set al = $2 where societa_id = $1", [societaN(5), IERI]);
+    expect(await registra({ da: elena })).toMatchObject({ esito: "altri-soldi", scritti: [{ chi: "Studio Verdi S.a.s.", altraCasa: { civico: "5" } }] });
+    for (const [prima, seconda] of [[1, 2], [2, 1]] as const) {
+      await senzaIncassi();
+      expect((await registra({ casa: prima })).esito).toBe("registrato");
+      expect((await registra({ casa: seconda, da: elena })).esito).toBe("altri-soldi");
+    }
+    await senzaIncassi();
+    expect(esiti(await Promise.all([registra(), registra({ casa: 2, da: elena })]))).toEqual(["altri-soldi", "registrato"]);
+  });
+
+  // Nella casa 4 Davide (o la sua società) ed Elisa: un affitto fino al 31 marzo, e uno nuovo dal 1° aprile. Davide ha anche la casa 2.
+  test.each(["persona", "societa"] as const)("l'affitto rifatto nella stessa casa: chi ci abita ancora non è uscito, nei due versi (%s)", async (come) => {
+    const ELISA = 4;
+    const lui = come === "persona" ? { persona: personaN(DAVIDE) } : { societa: societaN(DAVIDE) };
+    await conDavide();
+    await creaCasa(3, { inquilino: DAVIDE, societa: true, dal: MARZO });
+    await creaCasa(4, { dal: MARZO });
+    await entra(4, lui);
+    await notte(OGGI);
+    await finisce(4);
+    await prova.pool.query("insert into locazione (id, casa_id, agenzia_id, dal, canone, oneri, giorno_di_scadenza) values ($1, $2, $3, $4, 85000, 6000, 5)", [locazioneN(94), casaN(4), ID_AGENZIA, APRILE]);
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, societa_id, agenzia_id, dal) select $1, persona_id, societa_id, agenzia_id, $3 from inquilino where locazione_id = $2", [locazioneN(94), locazioneN(4), APRILE]);
+    await notte("2027-04-26");
+    const poi = { arrivato: "2027-04-25", adesso: new Date("2027-04-26T08:00:00Z") };
+    // Marzo in ritardo, sull'affitto vecchio, a nome di Elisa.
+    const marzo = { casa: 4, chi: ELISA, locazione: locazioneN(4), ...poi };
+    const laSua = { casa: 2, mesi: [[APRILE, DOVUTO]] as [string, number][], ...poi };
+    for (const [prima, seconda] of [[marzo, laSua], [laSua, marzo]] as const) {
+      await senzaIncassi();
+      expect((await registra(prima)).esito).toBe("registrato");
+      expect((await registra({ ...seconda, da: elena })).esito).toBe("altri-soldi");
+    }
+  });
+
+  // Il primo mese si paga spesso alla firma: Elisa paga giugno a marzo, per la casa dove entrerà con Davide.
+  test("chi deve ancora entrare conta già: il primo mese pagato in anticipo e la casa dove abita adesso, nei due versi", async () => {
+    await conDavide();
+    await creaCasa(4, { dal: "2027-06-01" });
+    await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, '2027-06-01')", [locazioneN(4), personaN(DAVIDE), ID_AGENZIA]);
+    const inAnticipo = { casa: 4, mesi: [["2027-06-01", DOVUTO]] as [string, number][] };
+    for (const [prima, seconda] of [[inAnticipo, { casa: 2 }], [{ casa: 2 }, inAnticipo]] as const) {
+      await senzaIncassi();
+      expect((await registra(prima)).esito).toBe("registrato");
+      expect((await registra({ ...seconda, da: elena })).esito).toBe("altri-soldi");
+    }
+  });
+
+  // Lo Studio divide la casa 1 con Chiara. A ogni giro passa a una persona nuova, che ha una casa sua, mentre Sara ed Elena registrano.
+  test("il rappresentante cambia mentre due operatrici registrano: chi arriva dopo legge che c'è già, cinque volte su cinque", async () => {
+    await creaCasa(5, { inquilino: 5, societa: true, dal: MARZO });
+    await entra(1, { societa: societaN(5) });
+    for (let n = 21; n <= 25; n++) await creaCasa(n, { dal: MARZO });
+    await notte(OGGI);
+    for (let n = 21; n <= 25; n++) {
+      await senzaIncassi();
+      const cambio = await prova.pool.connect();
+      try {
+        await cambio.query("begin");
+        await cambio.query("select 1 from societa where id = $1 for no key update", [societaN(5)]);
+        await cambio.query("update rappresentante set al = $2 where societa_id = $1 and al is null", [societaN(5), `2027-02-${String(n - 1)}`]);
+        await cambio.query("insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ($1, $2, $3, $4, 'visura-camerale', $4)", [societaN(5), personaN(n), ID_AGENZIA, `2027-02-${String(n)}`]);
+        const suo = registra();
+        await expect.poll(fermi, { timeout: 5_000 }).toBe(1);
+        await cambio.query("commit");
+        expect(esiti(await Promise.all([suo, registra({ casa: n, da: elena })]))).toEqual(["altri-soldi", "registrato"]);
+      } finally {
+        cambio.release();
+      }
+    }
+  });
+
+  // Senza un ordine uguale per tutti, due bonifici che si incrociano si aspetterebbero a vicenda e il database ne fermerebbe uno. Qui
+  // persone e società nascono dal numero più alto al più basso: l'ordine in cui il database le trova non è quello giusto.
+  test("prima le società e poi le persone di un affitto, ognuna in ordine: chi aspetta la prima non tiene ferme le altre", async () => {
+    await creaCasa(13, { inquilino: 13, societa: true, dal: MARZO });
+    await creaCasa(12, { inquilino: 12, societa: true, partitaIva: "09876545014", dal: MARZO });
+    await creaCasa(11, { dal: MARZO });
+    await creaCasa(10, { dal: MARZO });
+    for (const n of [13, 12]) await entra(10, { societa: societaN(n) });
+    await entra(10, { persona: personaN(11) });
+    await notte(OGGI);
+    // In fila: la società 12, la 13, e poi le persone 10, 11, 12 e 13.
+    const fila = [...[12, 13].map((n) => ["societa", societaN(n)] as const), ...[10, 11, 12, 13].map((n) => ["persona", personaN(n)] as const)];
+    for (const [posto, [tabella, id]] of fila.entries()) {
+      await senzaIncassi();
+      const c = await prova.pool.connect();
+      try {
+        await c.query("begin");
+        await c.query(`select 1 from ${tabella} where id = $1 for no key update`, [id]);
+        const suo = registra({ casa: 10 });
+        await expect.poll(fermi, { timeout: 5_000 }).toBe(1);
+        for (const [altra, suoId] of fila.slice(posto + 1)) expect(await righe(`select 1 from ${altra} where id = $1 for no key update skip locked`, [suoId]), `${id} ferma, ${suoId} libera`).toHaveLength(1);
+        await c.query("rollback");
+        expect(await suo).toEqual({ esito: "registrato" });
+      } finally {
+        c.release();
+      }
     }
   });
 
