@@ -132,7 +132,7 @@ describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
       const fatti = new Map(dati.mese?.fatti.map((f) => [f.nome, f.valore]));
       expect(fatti.get("Mancano")).toBe(aEE === 0 || manca === 0 ? undefined : euro(manca));
       if (aEE > 0 && aEE < DOVUTO) expect(fatti.get("Arrivati a ƎE")).toBe(euro(aEE));
-      expect(fatti.get("Arrivati a chi possiede")).toBe(aEE > 0 && arrivati > aEE ? euro(arrivati - aEE) : undefined);
+      expect(fatti.get("Arrivati a Marta Ferri")).toBe(aEE > 0 && arrivati > aEE ? euro(arrivati - aEE) : undefined);
     }
   });
 });

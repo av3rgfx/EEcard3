@@ -354,6 +354,7 @@ export async function avvisaDelPagamento(db: Database, operatore: Operatore, mod
     const [y] = (
       await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & {
         mesi: MeseNelMessaggio[];
+        soloUnaParte: boolean;
         preferita: "agenzia" | "bonifico" | null;
         dellaSocieta: boolean;
         daConsegnare: RigaInElenco[];
@@ -365,6 +366,8 @@ export async function avvisaDelPagamento(db: Database, operatore: Operatore, mod
           (select json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto) order by k.mese)
             from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto
             where p.incasso_id = y.id) as mesi,
+          exists (select from parte_dell_incasso p join parte_dell_incasso w on w.canone_del_mese_id = p.canone_del_mese_id and w.arrivo_id is not null
+            cross join lateral conto_del_mese(p.canone_del_mese_id) conto where p.incasso_id = y.id and conto.pagato >= conto.dovuto) as "soloUnaParte",
           ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
           (select min(q.dal)::text from inquilino q where q.locazione_id = l.id and (q.persona_id = y.persona_id or q.societa_id = y.societa_id) having min(q.dal) > ${oggi}::date) as entra,
           ${recapitoInJson(sql`coalesce(y.persona_id, ${chiRappresenta(sql`y.societa_id`, oggi)})`)} as paga,

@@ -5,13 +5,16 @@ import { nomeDi } from "../guardiano/case-del-cliente.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { mesiCheMancano } from "../notte/canoni.server.ts";
 import { forseGiaConfermati, type SoldiGiaScritti } from "./arrivo.ts";
+import { avvisoDellArrivo, type Avviso, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
+import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
+import type { Indirizzo } from "./chi-e-dove.ts";
 import { meseDopo } from "./correzione.ts";
 import { cosaImpedisce, dividi, manca, type Impedimento, type MeseDaIncassare } from "./incasso.ts";
 import type { DovePaga } from "./incarico.ts";
 import { chiLiHaPagati, importoScritto, mesiScelti, scriviLeParti } from "./incasso.server.ts";
 import { aLui, SOLDI_DI_CHI_RICEVE, SOLDI_DI_QUEI_MESI, type SoldiLetti } from "./soldi-gia-scritti.server.ts";
-import { mentreSiRegistra, unaVoltaSola } from "./una-volta-sola.server.ts";
+import { mentreSiRegistra, registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // I soldi arrivati a chi possiede (pezzo 7, sessione 7a; ticket .scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md,
 // scelte A, B e G; ARCHITECTURE.md, «Esiti della sessione 7a»): dove il canone va sul conto di chi possiede, chi lo riceve dice che
@@ -159,5 +162,30 @@ export async function registraLArrivo(db: Database, da: ChiLoDice, di: DiArrivo,
       },
     });
   // La pagina di chi possiede non ha il numero nel suo indirizzo: chiede com'è andata per l'affitto (richiediFraPoco).
-  return mentreSiRegistra(di.modulo, () => mentreSiRegistra(di.locazioneId, registra));
+  const esito = await mentreSiRegistra(di.modulo, () => mentreSiRegistra(di.locazioneId, registra));
+  if (registratoAdesso(esito)) await avvisaDellArrivo(db, di.modulo, oggi);
+  return esito;
+}
+
+// «Canone pagato» o «acconto pagato» (scelta L; PRODUCT.md §10.5): chi ha mandato i soldi qui non si sa, perciò a tutti quelli che
+// abitavano lì in quei mesi, e a chi riceve. Per una società, a chi la rappresenta oggi. A ogni persona uno solo.
+async function avvisaDellArrivo(db: Database, modulo: string, oggi: string) {
+  await avvisaChiPuo("canone-pagato", async () => {
+    const [a] = (
+      await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & { mesi: MeseNelMessaggio[]; riceve: Recapito | null; abitavano: { a: Recapito | null; ancora: boolean }[] }>(sql`
+        select c.via, c.civico, c.interno, m.mesi, ${recapitoInJson(sql`coalesce(a.persona_id, ${chiRappresenta(sql`a.societa_id`, oggi)})`)} as riceve,
+          (select coalesce(json_agg(json_build_object('a', ${recapitoInJson(sql`coalesce(q.persona_id, ${chiRappresenta(sql`q.societa_id`, oggi)})`)},
+              'ancora', q.al is null or q.al >= ${oggi}::date) order by q.dal, q.creato_il, q.id), '[]')
+            from inquilino q where q.locazione_id = a.locazione_id and q.dal < m.ultimo + interval '1 month' and (q.al is null or q.al >= m.primo)) as abitavano
+        from arrivo a join locazione l on l.id = a.locazione_id join casa c on c.id = l.casa_id
+          cross join lateral (select min(k.mese) as primo, max(k.mese) as ultimo, json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto) order by k.mese) as mesi
+            from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto where p.arrivo_id = a.id) m
+        where a.id = ${modulo}`)
+    ).rows;
+    if (!a) return [];
+    const persone = new Map<string, { a: Recapito; avviso: Avviso }>();
+    for (const { a: chi, loLegge } of [{ a: a.riceve, loLegge: true }, ...a.abitavano.map((q) => ({ a: q.a, loLegge: q.ancora }))])
+      if (chi && !persone.has(chi.personaId)) persone.set(chi.personaId, { a: chi, avviso: avvisoDellArrivo({ ...a, oggi, loLegge }) });
+    return [...persone.values()];
+  });
 }

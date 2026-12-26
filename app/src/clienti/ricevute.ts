@@ -122,6 +122,7 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
   const conLaConsegna = [prima, ...altre].some((r) => r?.di === "consegna");
   const fatti = delMese(scelto)[0];
   const manca = fatti?.conto?.manca ?? 0;
+  // Con il nome (sessione 7e): «a chi possiede», letto da un altro proprietario o da chi ha comprato la casa, sembra dire a lui.
   const aChiPossiede = fatti?.conto ? fatti.conto.dovuto - manca - fatti.conto.aEE : 0;
   // Quanto è già stato consegnato, dalla prima volta; non se è tutto nella ricevuta aperta qui sopra.
   const consegne = ricevute.flatMap((r) => (r.di === "consegna" && r.mesi.some((m) => m.mese === scelto) ? [r] : [])).reverse();
@@ -149,7 +150,7 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
             { nome: "Da pagare entro", valore: giornoConIlPrimo(fatti.conto.scadenza) },
             { nome: "Canone e spese", valore: euro(fatti.conto.dovuto) },
             ...(fatti.importo < fatti.conto.dovuto ? [{ nome: "Arrivati a ƎE", valore: euro(fatti.conto.aEE) }] : []),
-            ...(aChiPossiede > 0 ? [{ nome: "Arrivati a chi possiede", valore: euro(aChiPossiede) }] : []),
+            ...(aChiPossiede > 0 ? [{ nome: `Arrivati a ${elenco.format(fatti.conto.aChi)}`, valore: euro(aChiPossiede) }] : []),
             ...(manca > 0 ? [{ nome: "Mancano", valore: euro(manca) }] : []),
             ...(giaSopra ? [] : consegnati),
             ...(fatti.aggiunto ? [{ nome: "Da prima di Connetto", valore: `aggiunto da ƎE ${ilGiorno(fatti.aggiunto)}` }] : []),
