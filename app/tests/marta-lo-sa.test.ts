@@ -708,7 +708,7 @@ describe("una consegna a cavallo di due anni", () => {
   });
 
   test("si leggono per intero solo le ricevute dell'anno aperto", () => {
-    const voce = (id: string, mesi: string[]) => ({ id, casaId: "c", locazioneId: "l", personaId: null, societaId: null, carta: false, mesi });
+    const voce = (id: string, mesi: string[]) => ({ di: "canone" as const, id, casaId: "c", locazioneId: "l", personaId: null, societaId: null, carta: false, mesi });
     const voci = [voce("gennaio", ["2027-01-01"]), voce("a cavallo", ["2026-12-01", "2027-01-01"]), voce("novembre", ["2026-11-01"])];
     const quali = (q: string) => annoAperto({ case: [], voci }, new URLSearchParams(q))?.voci.map((v) => v.id);
     expect(quali("anno=2027")).toEqual(["gennaio", "a cavallo"]);

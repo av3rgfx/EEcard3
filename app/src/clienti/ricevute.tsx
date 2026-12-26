@@ -3,7 +3,7 @@ import { Form, Link, useSubmit } from "react-router";
 import { Importo, pulsantePrincipale, pulsanteSecondario } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { unita } from "../lavoro/importi.ts";
-import { Dato, Sezione, TornaIndietro } from "./casa.tsx";
+import { Dato, Sezione, TornaIndietro, VediLaContabile } from "./casa.tsx";
 import { collegamento } from "./chiama.tsx";
 import type { RicevutaInPagina, RicevuteInPagina } from "./ricevute.ts";
 
@@ -49,13 +49,13 @@ export function ScegliCasaEAnno({ case_, anni }: { case_: RicevuteInPagina["case
   );
 }
 
-// I mesi con una ricevuta: sul telefono una fila da scorrere, sul computer a capo. Lo stato è un'icona, e lo dice anche a chi
+// I mesi con una ricevuta, o con soldi arrivati a chi possiede: sul telefono una fila da scorrere, sul computer a capo. Lo stato è un'icona, e lo dice anche a chi
 // non la vede. I 6 px attorno lasciano posto al contorno del fuoco. «relative»: i testi solo per chi ascolta sono in
 // posizione assoluta, e senza uscirebbero dalla fila allargando tutta la pagina.
 export function MesiAPillola({ mesi }: { mesi: RicevuteInPagina["mesi"] }) {
   if (mesi.length === 0) return null;
   return (
-    <nav aria-label="Mesi con una ricevuta" className="relative -mx-4 -my-1.5 overflow-x-auto px-4 py-1.5 laterale:-mx-1.5 laterale:px-1.5">
+    <nav aria-label="Mesi con un pagamento" className="relative -mx-4 -my-1.5 overflow-x-auto px-4 py-1.5 laterale:-mx-1.5 laterale:px-1.5">
       <ul className="flex gap-2 laterale:flex-wrap">
         {mesi.map((m) => (
           <li key={m.href} className="shrink-0">
@@ -89,12 +89,7 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4 rounded-riquadro bg-carta p-5 shadow-carta">
       <div className="flex flex-col gap-2">
-        {!piuMesi && (
-          <p className="flex items-center gap-2 text-secondario font-forte text-rame">
-            <span aria-hidden="true" className="h-0.5 w-5 shrink-0 rounded-full bg-rame" />
-            {ricevuta.righe[0]?.nome}
-          </p>
-        )}
+        {!piuMesi && <Mese testo={ricevuta.righe[0]?.nome} />}
         <Titolo id={id} className={`wrap-anywhere ${Titolo === "h1" ? "text-titolo" : "text-sezione"}`}>
           {ricevuta.titolo}
         </Titolo>
@@ -129,6 +124,50 @@ export function LaRicevuta({ ricevuta, titolo: Titolo }: { ricevuta: RicevutaInP
     </section>
   );
 }
+
+// I soldi arrivati sul conto di chi possiede (sessione 7h): lo stesso riquadro, senza niente da scaricare. La contabile è la prova di chi l'ha
+// mandata, non una ricevuta: per questo è un collegamento e non un pulsante.
+export function SoldiArrivatiAChiPossiede({ arrivati }: { arrivati: NonNullable<RicevuteInPagina["arrivati"]> }) {
+  return (
+    <section aria-labelledby="arrivati" className="flex flex-col gap-4 rounded-riquadro bg-carta p-5 shadow-carta">
+      <div className="flex flex-col gap-2">
+        <Mese testo={arrivati.mese} />
+        <h2 id="arrivati" className="text-sezione wrap-anywhere">
+          {arrivati.titolo}
+        </h2>
+      </div>
+      <ul className="flex flex-col gap-4">
+        {arrivati.righe.map((r) => (
+          <li key={r.id} className="flex gap-3 text-base">
+            <Icona nome="spunta" spessa className="mt-0.5 size-5 text-verde" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="wrap-anywhere">{unita(r.testo)}</p>
+              {r.contabili.map((c) => (
+                <VediLaContabile key={c.href} {...c} />
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {arrivati.ricevutaFirmata && <p className="text-base wrap-anywhere">{arrivati.ricevutaFirmata}</p>}
+      {arrivati.altre.length > 0 && (
+        <div className="flex flex-col gap-1 border-t border-linea pt-4">
+          <h3 className="text-secondario font-forte text-testo-secondario">Altre contabili di questo mese</h3>
+          {arrivati.altre.map((c) => (
+            <VediLaContabile key={c.href} {...c} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const Mese = ({ testo }: { testo: string | undefined }) => (
+  <p className="flex items-center gap-2 text-secondario font-forte text-rame">
+    <span aria-hidden="true" className="h-0.5 w-5 shrink-0 rounded-full bg-rame" />
+    {testo}
+  </p>
+);
 
 // Di un mese consegnato (sessione 6d): da quanto era pagato a quanto è andato a chi possiede.
 const Conto = ({ testo }: { testo: string | undefined }) => testo && <p className="basis-full text-secondario text-testo-secondario tabular-nums wrap-anywhere">{unita(testo)}</p>;

@@ -3,7 +3,6 @@ import type { Accesso } from "../accesso/auth.server.ts";
 import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente, type ClienteLetto } from "../accesso/sessione.server.ts";
 import { siApre, type RicevutaCheSiApre } from "../clienti/ricevute.ts";
-import type { InizioDelleRicevute } from "../clienti/tessera.server.ts";
 import { inPagina, type Forma, type Tessera, type TesseraLetta } from "../clienti/tessera.ts";
 import type { Database } from "../db.server.ts";
 import { account, persona, societa } from "../db/schema.ts";
@@ -17,7 +16,6 @@ import {
   leRicevuteDelCliente,
   unaRicevutaInSql,
   type ElencoDelCliente,
-  type RicevutaDelCliente,
   type VoceDelCliente,
 } from "./ricevute-del-cliente.server.ts";
 import { decidi, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Periodo, type PerLaSocieta, type Rapporto, type Voce } from "./tabella.ts";
@@ -87,12 +85,12 @@ export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): 
 export async function clienteConLeRicevute(
   richiesta: Request,
   quali: (elenco: ElencoDelCliente) => readonly VoceDelCliente[],
-): Promise<ClienteDentro & { elenco: ElencoDelCliente; ricevute: RicevutaDelCliente[]; inizio: InizioDelleRicevute }> {
+): Promise<ClienteDentro & { oggi: string; elenco: ElencoDelCliente } & Awaited<ReturnType<typeof leAperte>>> {
   const oggi = oggiARoma();
   const letto = await richiediCliente(richiesta, lElencoInSql(oggi));
   const chi = dentro(letto, oggi);
   const elenco = lElencoDelCliente(letto.inPiu, letto.personaId, oggi);
-  return { ...chi, elenco, ...(await leAperte(chi.accesso.db, quali(elenco), letto.inPiu.rapporti, letto.personaId, oggi)) };
+  return { ...chi, oggi, elenco, ...(await leAperte(chi.accesso.db, quali(elenco), letto.inPiu.rapporti, letto.personaId, oggi)) };
 }
 
 // Con una ricevuta sola, per la sua pagina e per il suo PDF: null se non c'è, o se oggi non la legge.

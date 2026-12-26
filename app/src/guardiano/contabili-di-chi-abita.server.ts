@@ -112,14 +112,23 @@ type UnaLetta = UnaContabile & { rapporti: RapportoLetto[] };
 const PESO = (id: string | null) => sql`(select octet_length(b.contenuto) from contabile_di_chi_abita b where b.id = ${id}::uuid)`;
 export const unaContabileInSql = (oggi: string, id: string | null): SQL<UnaLetta> => sql<UnaLetta>`(with ${I_SUOI_RAPPORTI} select json_build_object('rapporti', ${RAPPORTI_IN_JSON}, 'peso', ${PESO(id)}, 'contabili',
   ${LE_CONTABILI(sql`b.id = ${id}::uuid and l.casa_id = any(array(select c.id from casa c where c.id = any(array(select x.casa_id from rapporti x)) and c.attiva_dal <= ${oggi}::date))`, oggi)}))`;
+// Per sé, e per ogni società che rappresenta: ciascuna con i suoi rapporti, mai mischiati.
+export function apreUnaContabile(rapporti: readonly RapportoLetto[], c: ContabileLetta, personaId: string, oggi: string): boolean {
+  const sulla = rapporti.filter((r) => (r.tipo === "proprieta" ? r.casaId === c.casaId : r.locazioneId === c.locazioneId));
+  return [...new Set(sulla.map((r) => r.societaId))].some((societaId) => siApreLaContabile(c, fontiDi(sulla.filter((r) => r.societaId === societaId)), societaId ?? personaId, oggi));
+}
 export function laContabileDelCliente({ rapporti, contabili, peso }: UnaLetta, personaId: string, oggi: string): ContabileDaAprire | null {
   const [c] = contabili;
-  if (!c || peso === null) return null;
-  const sulla = rapporti.filter((r) => (r.tipo === "proprieta" ? r.casaId === c.casaId : r.locazioneId === c.locazioneId));
-  // Per sé, e per ogni società che rappresenta: ciascuna con i suoi rapporti, mai mischiati.
-  const apre = [...new Set(sulla.map((r) => r.societaId))].some((societaId) => siApreLaContabile(c, fontiDi(sulla.filter((r) => r.societaId === societaId)), societaId ?? personaId, oggi));
-  return apre ? { id: c.id, mesi: c.mesi, peso } : null;
+  return c && peso !== null && apreUnaContabile(rapporti, c, personaId, oggi) ? { id: c.id, mesi: c.mesi, peso } : null;
 }
+// Nella scheda della casa di ƎE: quelle degli ultimi giorni, anche sostituite, e quelle ancora senza risposta con un mese aperto.
+export const CONTABILI_PER_EE = (casa: SQL, oggi: string) =>
+  LE_CONTABILI(
+    sql`b.locazione_id = any(array(select z.id from locazione z where z.casa_id = ${casa})) and (b.inviata_il > ${oggi}::date - ${ULTIMI_GIORNI}::integer
+      or (r.contabile_id is null and exists (select from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese
+        where m.contabile_id = b.id and (k.id is null or exists (select from conto_del_mese(k.id) t where t.pagato < t.dovuto)))))`,
+    oggi,
+  );
 // Per chi lavora in agenzia: solo quelle della sua.
 export const unaContabilePerEE = (oggi: string, id: string) => sql`select ${LE_CONTABILI(sql`b.id = ${id}::uuid`, oggi)} as contabili, ${PESO(id)} as peso`;
 export function laContabilePerEE({ contabili: [c], peso }: UnaContabile, agenziaId: string, oggi: string): ContabileDaAprire | null {

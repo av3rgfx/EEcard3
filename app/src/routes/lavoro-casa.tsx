@@ -50,6 +50,7 @@ import {
   LUNGHEZZA_DEL_MOTIVO,
   mesiDaPrima,
   nomeDeiMesi,
+  perIMesi,
   stessiDati,
   type DatiDelCanone,
   type ErroriDellaCorrezione,
@@ -60,6 +61,8 @@ import {
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import { chiHaRitirato, CONSEGNE_NELLO_STORICO, paginaDellaConsegna, statoDelBonifico } from "../lavoro/consegna.ts";
 import { aggiungiLaRegola } from "../lavoro/compenso.server.ts";
+import { nomiDeiMesi } from "../lavoro/arrivo.ts";
+import { fileDellaContabilePerEE, statoPerEE } from "../lavoro/contabile-di-chi-abita.ts";
 import { FoglioDelCompenso, type RispostaDelCompenso } from "../lavoro/foglio-del-compenso.tsx";
 import { CambiaLaPreferenza, confermaDellaPreferenza, DA_DOVE, FoglioDellaPreferenza, IN_CHE_MODO, type RispostaDellaPreferenza } from "../lavoro/foglio-della-preferenza.tsx";
 import { cambiaLaPreferenza, FONTI_DELLA_PREFERENZA } from "../lavoro/preferenza.server.ts";
@@ -438,6 +441,36 @@ function vociDelloStorico(scheda: SchedaDellaCasa, oggi: string): VoceDelloStori
 
 // «Dove si paga» di chi abita qui (sessione 7d): se il conto è cambiato torna da consegnare, e resta scritto qui finché non è fatto,
 // anche se nessuno passa in agenzia. Da fare sta in cima, fatto sta con i dati da leggere.
+// Le contabili di chi abita (sessione 7h): Sara le apre per aiutare chi chiama. Per scrivere «Soldi arrivati a…» servono comunque le parole di
+// chi riceve, o l'estratto conto (PRODUCT.md §12, 26/12/2026).
+function ContabiliDellaCasa({ contabili, oggi, className }: { contabili: SchedaDellaCasa["contabili"]; oggi: string; className: string }) {
+  return (
+    <section aria-labelledby="contabili" className={className}>
+      <h2 id="contabili" className="text-sezione">
+        Contabili di chi abita
+      </h2>
+      <p className="text-secondario text-testo-secondario">Una contabile dice che il bonifico è partito, non che è arrivato: da sola non basta per scrivere i soldi arrivati.</p>
+      <ul>
+        {contabili.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-linea-leggera py-3 last:border-b-0">
+            <span className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
+              <span className="text-base wrap-anywhere">
+                <span className="font-forte">{c.di}</span>, per {perIMesi(nomiDeiMesi(c.mesi, oggi))}, a {c.a}
+              </span>
+              <span className="text-secondario text-testo-secondario wrap-anywhere">
+                Inviata {ilGiorno(c.inviata)}. {statoPerEE(c, ilGiorno)}.
+              </span>
+            </span>
+            <a href={fileDellaContabilePerEE(c.id)} target="_blank" rel="noopener" className={ASPETTO.secondario}>
+              Vedi la contabile<span className="sr-only"> di {c.di}, inviata {ilGiorno(c.inviata)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function DoveSiPagaDellaCasa({ scheda, className }: { scheda: SchedaDellaCasa; className: string }) {
   const { dati, firmatari } = scheda.incarico;
   const manca = scheda.doveSiPaga.some((x) => x.consegnatoIl === null);
@@ -717,6 +750,8 @@ export default function Casa() {
       {scheda.perLArrivo.map((a, n) => (
         <SoldiArrivati key={`${a.locazioneId}-${a.aChiId}`} casaId={scheda.id} affitto={a} oggi={pagina.oggi} principale={n === 0 && a.adesso && a.mese !== null && !scheda.daConsegnare} />
       ))}
+
+      {scheda.contabili.length > 0 && <ContabiliDellaCasa contabili={scheda.contabili} oggi={pagina.oggi} className={`${riquadroDaLeggere} gap-3`} />}
 
       {doveSiPaga === "da-consegnare" && <DoveSiPagaDellaCasa scheda={scheda} className="rounded-carta bg-carta p-6 shadow-carta" />}
 

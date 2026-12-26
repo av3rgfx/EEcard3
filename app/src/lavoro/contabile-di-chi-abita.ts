@@ -32,3 +32,26 @@ export const fileDellaContabile = (id: string) => `/contabili/${id}/contabile.pd
 export const fileDellaContabilePerEE = (id: string) => `/lavoro/contabili/${id}/contabile.pdf`;
 // Il nome del file lo sceglie Connetto: quello di chi l'ha caricato non si salva.
 export const nomeDelFile = (mesi: readonly string[]) => `Contabile-${mesi.length > 1 ? `${mesi[0]?.slice(0, 7) ?? ""}-${mesi.at(-1)?.slice(0, 7) ?? ""}` : (mesi[0]?.slice(0, 7) ?? "")}`;
+
+// Nella scheda della casa di ƎE: di chi è, per quali mesi, e a che punto è. «pagata»: i suoi mesi sono pagati per un'altra strada. «ferma»: chi
+// la riceveva non può più confermare quei mesi.
+export type ContabileInScheda = { id: string; di: string; a: string; inviata: string; mesi: string[]; risposto: string | null; stato: "da-confermare" | "sostituita" | "pagata" | "ferma" | RispostaAllaContabile };
+export function statoPerEE({ stato, risposto, a }: Pick<ContabileInScheda, "stato" | "risposto" | "a">, quando: (giorno: string) => string): string {
+  const il = risposto ? ` ${quando(risposto)}` : "";
+  switch (stato) {
+    case "da-confermare":
+      return `Da confermare: aspetta ${a}`;
+    case "sostituita":
+      return "Sostituita da una più nuova";
+    case "pagata":
+      return "Chiusa: il canone è pagato";
+    case "ferma":
+      return `Non aspetta più: ${a} non può confermare`;
+    case "arrivato":
+      return `Soldi arrivati, scritto${il}`;
+    case "di-meno":
+      return `Arrivata una parte, scritto${il}`;
+    case "gia-confermato":
+      return `${a} ha risposto${il}: soldi già confermati`;
+  }
+}

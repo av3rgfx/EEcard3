@@ -7,11 +7,13 @@ import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } 
 import type { Operatore } from "../src/accesso/banco.server";
 import type { RicevutoInPagina } from "../src/clienti/arrivo";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
+import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { contabilePerEE } from "../src/guardiano/guardiano.server";
 import { registraLArrivo } from "../src/lavoro/arrivo.server";
+import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { laCoda } from "../src/lavoro/coda.server";
-import { messaggiFinti } from "../src/messaggi.server";
+import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
 import { casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
@@ -93,10 +95,8 @@ const salvate = async () => (await righe<{ n: number }>("select count(*)::int as
 const inSospeso = () => readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"));
 const DOVE_SI_PAGA_A_CHI_POSSIEDE = `update incarico set dove_paga = 'bonifico-proprietario', numero_visibile = false, termine_giorni = null, compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null`;
 const conAccount = (personaId: string, email: string) => righe("insert into account (tipo, persona_id, email, email_verificata, benvenuto_visto_il) values ('cliente', $1, $2, true, now())", [personaId, email]);
-const arrivati = () => messaggiFinti().slice(dallaFineDi);
 const DELL_ACCESSO = new Set<string>(["codice", "avviso-accesso"]);
-let dallaFineDi = 0;
-const avvisi = () => arrivati().filter((m) => m.tipo === "contabile-da-confermare");
+const avvisi = () => messaggiFinti().filter((m) => m.tipo === "contabile-da-confermare");
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -121,7 +121,7 @@ beforeEach(async () => {
     update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update account set fermato_il = null`);
   il(MARZO);
   await notte(MARZO);
-  dallaFineDi = messaggiFinti().length;
+  svuotaMessaggiFinti();
   telefoni.clear();
 });
 afterAll(async () => {
@@ -196,14 +196,14 @@ describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () =>
     for (const chi of [MARTA, PAOLO, LUCA, ANNA]) expect(await laCasa(chi)).toMatchObject({ titolo: "Marzo è pagato", contabili: { daConfermare: [], degliAltri: [], risposte: [] } });
     // Restano leggibili a chi le apriva.
     expect(await chiLaApre(c.id)).toEqual([MARTA, LUCA]);
-    dallaFineDi = messaggiFinti().length;
+    svuotaMessaggiFinti();
     for (const invio of [{ sostituisce: c.id }, {}]) {
       const tardi = await manda(LUCA, invio);
       expect(tardi.stato).toBe(409);
       expect(tardi.perche).toBe("La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato 1.275,00 € alle 10:12.");
     }
     expect(await salvate()).toBe(1);
-    expect(arrivati().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
+    expect(messaggiFinti().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
   });
 });
 
@@ -223,7 +223,7 @@ describe("chi può mandarla", () => {
     expect((await apre(LUCA, `/casa/${ID_TIGLI}/contabile/file`)).stato).toBe(404);
     expect((await manda(LUCA, { origine: "https://altrove.example" })).stato).toBe(403);
     expect(await salvate()).toBe(0);
-    expect(arrivati().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
+    expect(messaggiFinti().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
   });
 
   test("a chi, e per quali mesi, li decide il server: un mese che non c'è, non di fila o già pagato, o un'altra persona, non si salva", async () => {
@@ -391,11 +391,11 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
     expect(await eGiaConfermato(MARTA, prima.id, [NON_ESISTE])).toMatchObject({ stato: 409, esito: "cambiato" });
     for (const chi of [PAOLO, LUCA, ANNA, GIORGIO]) expect((await eGiaConfermato(chi, prima.id, [r.scritti[0]?.id ?? ""])).stato, chi).toBe(404);
     expect(await risposte()).toEqual([]);
-    dallaFineDi = messaggiFinti().length;
+    svuotaMessaggiFinti();
     expect(await eGiaConfermato(MARTA, prima.id, r.scritti.map((s) => s.id))).toMatchObject({ stato: 200, esito: "registrato" });
     expect(await soldi()).toEqual({ arrivi: 1, totale: 118_000 });
     expect((await laCasa(MARTA)).registrati.find((x) => x.id === prima.id)?.testo).toBe("Contabile chiusa: sono i 1.180,00 € già confermati il 7 marzo, e non se ne sono aggiunti altri. Per marzo mancano ancora 95,00 €.");
-    expect(arrivati().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
+    expect(messaggiFinti().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
     // Due volte la stessa risposta è la stessa.
     expect(await eGiaConfermato(MARTA, prima.id, r.scritti.map((s) => s.id))).toMatchObject({ stato: 200 });
     // Marzo resta aperto di 95,00 €, e Luca lo legge con la risposta di Marta.
@@ -497,13 +497,99 @@ describe("si chiude da sola", () => {
   });
 });
 
+describe("dove si ritrova dopo", () => {
+  const ricevute = async (email: string, q = `casa=${ID_TIGLI}`) => {
+    const { dati, testo } = await apre(email, `/ricevute?${q}`);
+    return { ...(dati as unknown as RicevuteInPagina & { daEE: boolean }), testo };
+  };
+  const FIRMATA = "Se ti serve una ricevuta firmata, chiedila a Marta Ferri.";
+
+  test("«Ricevute»: chi ha confermato, quanto e quando, con la contabile solo per chi la può aprire", async () => {
+    il("2027-03-03");
+    const prima = await manda(LUCA);
+    il("2027-03-04");
+    const c = await manda(LUCA, { sostituisce: prima.id });
+    // Finché Marta non conferma non c'è niente: la contabile non è un pagamento.
+    expect(await ricevute(LUCA, "")).toMatchObject({ mesi: [], ricevuta: null, arrivati: null, daEE: false });
+    il("2027-03-05");
+    await preme(MARTA, await daPremere(MARTA));
+    il("2027-04-02");
+    const luca = await ricevute(LUCA);
+    expect(luca).toMatchObject({
+      mesi: [{ nome: "Marzo", stato: "pagato", scelto: true }],
+      ricevuta: null,
+      arrivati: {
+        mese: "Marzo 2027",
+        titolo: "Soldi arrivati a Marta Ferri",
+        righe: [{ testo: "Marta Ferri ha confermato 1.275,00 € il 5 marzo.", contabili: [{ href: `/contabili/${c.id}/contabile.pdf`, testo: "Vedi la tua contabile" }] }],
+        ricevutaFirmata: FIRMATA,
+        altre: [{ href: `/contabili/${prima.id}/contabile.pdf`, testo: "Vedi la tua contabile, inviata il 3 marzo e poi sostituita" }],
+      },
+      mese: { titolo: "Marzo in breve", fatti: [{ nome: "Da pagare entro", valore: "5 marzo 2027" }, { nome: "Canone e spese", valore: "1.275,00 €" }] },
+    });
+    expect((await ricevute(MARTA)).arrivati).toEqual({
+      mese: "Marzo 2027",
+      titolo: "Soldi arrivati a te",
+      righe: [{ id: expect.any(String) as string, testo: "Hai confermato 1.275,00 € il 5 marzo.", contabili: [{ href: `/contabili/${c.id}/contabile.pdf`, testo: "Vedi la contabile di Luca Benassi" }] }],
+      ricevutaFirmata: null,
+      altre: [],
+    });
+    for (const [chi, firmata] of [[ANNA, FIRMATA], [PAOLO, null]] as const) {
+      const { arrivati, testo } = await ricevute(chi);
+      expect(arrivati).toMatchObject({ righe: [{ testo: "Marta Ferri ha confermato 1.275,00 € il 5 marzo.", contabili: [] }], ricevutaFirmata: firmata, altre: [] });
+      for (const x of [prima, c]) expect(testo).not.toContain(x.id);
+      expect(testo).not.toContain("contabile.pdf");
+    }
+    for (const chi of [MARCO, GIORGIO]) expect((await ricevute(chi)).testo).not.toMatch(/Marta Ferri ha confermato|contabile\.pdf/);
+  });
+
+  test("scritto da ƎE: come l'ha verificato, senza il nome di chi lavora in agenzia; e una parte per volta", async () => {
+    il("2027-03-03");
+    const c = await manda(LUCA);
+    il("2027-03-08");
+    await daSara(MARZO, 127_500, "500,00");
+    expect((await ricevute(LUCA)).arrivati).toMatchObject({
+      righe: [{ testo: "500,00 € arrivati a Marta Ferri: confermato da Marta Ferri, al telefono, scritto da ƎE l'8 marzo." }],
+      altre: [{ testo: "Vedi la tua contabile, inviata il 3 marzo" }],
+    });
+    const [acconto] = await righe<{ id: string }>("select id from arrivo");
+    il("2027-03-09");
+    await preme(MARTA, await daPremere(MARTA), { visti: [acconto?.id ?? ""] });
+    const dopo = await ricevute(LUCA);
+    expect(dopo.arrivati?.righe).toMatchObject([{ contabili: [] }, { testo: "Marta Ferri ha confermato 775,00 € il 9 marzo.", contabili: [{ href: `/contabili/${c.id}/contabile.pdf` }] }]);
+    expect(dopo.arrivati?.altre).toEqual([]);
+    expect(dopo.mese?.fatti.at(-1)).toEqual({ nome: "Arrivati a Marta Ferri", valore: "1.275,00 €" });
+    for (const chi of [LUCA, MARTA, PAOLO]) expect((await ricevute(chi)).testo).not.toMatch(/Sara|Conti/);
+  });
+
+  test("la scheda della casa di Sara: tutte, con a che punto sono, e mai fra le basi dei soldi arrivati", async () => {
+    const inScheda = async () => (await schedaDellaCasa(prova.db, sara, ID_TIGLI))?.contabili.map(({ id, stato, di, a }) => ({ id, stato, di, a }));
+    expect(await inScheda()).toEqual([]);
+    il("2027-03-03");
+    const prima = await manda(LUCA);
+    il("2027-03-04");
+    const c = await manda(LUCA, { sostituisce: prima.id });
+    il("2027-03-04", "11:00");
+    const anna = await manda(ANNA);
+    const nomi = { a: "Marta Ferri" };
+    expect(await inScheda()).toEqual([
+      { id: anna.id, stato: "da-confermare", di: "Anna Galli", ...nomi },
+      { id: c.id, stato: "da-confermare", di: "Luca Benassi", ...nomi },
+      { id: prima.id, stato: "sostituita", di: "Luca Benassi", ...nomi },
+    ]);
+    il("2027-03-05");
+    expect((await daSara(MARZO, 127_500)).esito).toBe("registrato");
+    expect((await inScheda())?.map((x) => x.stato)).toEqual(["arrivato", "arrivato", "sostituita"]);
+  });
+});
+
 describe("nello stesso istante", () => {
   test("Luca manda, o cambia, mentre Marta preme «Ricevuto» o Sara scrive: mai una contabile in attesa per un mese pagato, mai un file a metà", async () => {
     for (let giro = 0; giro < 6; giro += 1) {
       await aMano("truncate risposta_alla_contabile, mese_della_contabile, contabile_di_chi_abita, arrivo, incasso, parte_dell_incasso, canone_del_mese cascade");
       il("2027-03-03");
       await notte(MARZO);
-      dallaFineDi = messaggiFinti().length;
+      svuotaMessaggiFinti();
       const prima = giro % 2 === 0 ? null : await manda(LUCA);
       const r = await daPremere(MARTA);
       const [mandata, premuto] = await Promise.all([manda(LUCA, prima ? { sostituisce: prima.id } : {}), giro % 3 === 2 ? daSara(MARZO, 127_500) : preme(MARTA, r)]);
@@ -545,7 +631,7 @@ describe("senza account, e senza nessuna contabile", () => {
     expect((await laCasa(LUCA)).contabili.carica?.perche).toBe("Se vuoi, manda la contabile a ƎE: aiuta Marta Ferri a riconoscere il bonifico.");
     const c = await manda(LUCA);
     expect(c).toMatchObject(MANDATA);
-    expect(arrivati().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
+    expect(messaggiFinti().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
     const luca = await laCasa(LUCA);
     expect(luca.titolo).toBe("Marzo: contabile inviata");
     expect(luca.contabili.daConfermare[0]?.poi).toMatch(/^Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto\./);
@@ -573,9 +659,9 @@ describe("senza account, e senza nessuna contabile", () => {
         .query(`begin; insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, caricata_da, a_persona_id, sostituisce_id, contenuto, inviata_il)
           values ('${id}', '${locazione}', '${ID_AGENZIA}', '${chi}', '${chi}', '${a}', ${sostituisce ? `'${sostituisce}'` : "null"}, '%PDF-', '${quando}');
           ${mese ? `insert into mese_della_contabile (contabile_id, mese) values ('${id}', '${mese}');` : ""} commit`)
-        .then(() => "salvata", async (errore: { constraint?: string }) => {
+        .then(() => "salvata", async (errore: unknown) => {
           await prova.pool.query("rollback").catch(() => null);
-          return errore.constraint ?? String(errore);
+          return (errore as { constraint?: string }).constraint ?? "senza vincolo";
         });
     };
     expect(await mette({ chi: ID_MARTA })).toBe("contabile_di_chi_abita_di_chi_abita");
@@ -590,7 +676,7 @@ describe("senza account, e senza nessuna contabile", () => {
     expect((await daSara(MARZO, 127_500)).esito).toBe("registrato");
     expect(await mette({})).toBe("mese_della_contabile_gia_pagato");
     const [arrivo] = await righe<{ id: string }>("select id from arrivo");
-    const risponde = (valori: string) => prova.pool.query(`insert into risposta_alla_contabile (contabile_id, risposta, arrivo_id, persona_id, il) values ('${c.id}', ${valori}, '2027-03-03T10:00:00Z')`).then(() => "salvata", (errore: { constraint?: string }) => errore.constraint);
+    const risponde = (valori: string) => prova.pool.query(`insert into risposta_alla_contabile (contabile_id, risposta, arrivo_id, persona_id, il) values ('${c.id}', ${valori}, '2027-03-03T10:00:00Z')`).then(() => "salvata", (errore: unknown) => (errore as { constraint?: string }).constraint);
     expect(await risponde(`'gia-confermato', '${arrivo?.id ?? ""}', '${ID_LUCA}'`)).toBe("risposta_alla_contabile_di_chi_riceve");
     expect(await risponde(`'arrivato', '${NON_ESISTE}', null`)).toBe("risposta_alla_contabile_con_i_suoi_soldi");
     // Sara ha chiuso il mese, e con lui la contabile: non si cambia più.

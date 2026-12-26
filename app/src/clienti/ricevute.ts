@@ -1,6 +1,8 @@
-import type { ConsegnaDelCliente, ElencoDelCliente, RicevutaDelCanone, RicevutaDelCliente, VoceDelCliente } from "../guardiano/ricevute-del-cliente.server.ts";
+import type { ArrivoDelCliente, ConsegnaDelCliente, ContabileInRicevute, ElencoDelCliente, RicevutaDelCanone, RicevutaDelCliente, VoceDelCliente } from "../guardiano/ricevute-del-cliente.server.ts";
 import { delGiorno, giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
+import { arrivoInParole, nelGiorno } from "../lavoro/arrivo.ts";
+import { fileDellaContabile } from "../lavoro/contabile-di-chi-abita.ts";
 import { euro } from "../lavoro/importi.ts";
 import { fileInParole, numeroDellaRicevuta } from "../lavoro/incasso.ts";
 import { registrataEOriginale } from "../lavoro/ricevuta.ts";
@@ -10,7 +12,7 @@ import { conIlNome, conIlPunto, meseDi, meseEAnno } from "./giorni.ts";
 
 // La scheda «Ricevute» e una ricevuta aperta, in parole (sessione 5d; DESIGN.md, «Schermate dell'inquilino», «Ricevute», e
 // «Testi e forme dell'agente nella sessione 5d»): i mesi, il mese scelto con la sua ricevuta e i suoi fatti in breve. Dalla
-// sessione 6d, per chi possiede, anche le ricevute della consegna. Arriva solo ciò che il guardiano dà oggi
+// sessione 6d, per chi possiede, anche le ricevute della consegna; dalla 7h i soldi arrivati sul conto di chi possiede, con la loro contabile. Arriva solo ciò che il guardiano dà oggi
 // (src/guardiano/ricevute-del-cliente.server.ts). Niente database qui.
 
 export type RicevutaInPagina = {
@@ -32,16 +34,22 @@ export type RicevutaInPagina = {
 };
 // «conto»: di un mese consegnato, da quanto era pagato a quanto è andato a chi possiede.
 type Riga = { nome: string; valore: string; conto?: string };
+type Contabile = { href: string; testo: string };
+// I soldi del mese arrivati a chi possiede (sessione 7h; scelta M della revisione): chi l'ha confermato e quando, con la sua contabile. Non c'è una
+// ricevuta di ƎE: quei soldi da ƎE non sono passati, e una firmata si chiede a chi li ha avuti. «altre»: le contabili del mese che non hanno
+// risposta in questi soldi.
+export type ArrivatiInPagina = { mese: string; titolo: string; righe: { id: string; testo: string; contabili: Contabile[] }[]; ricevutaFirmata: string | null; altre: Contabile[] };
 export type RicevuteInPagina = {
   // Le scelte ci sono solo se c'è da scegliere: più case, più anni.
   case: { id: string; nome: string; scelta: boolean }[];
   anni: { anno: string; scelto: boolean }[];
-  // I mesi con una ricevuta dell'anno scelto, dal più recente: quello che si cerca si vede senza scorrere.
+  // I mesi con una ricevuta, o con soldi arrivati a chi possiede, dell'anno scelto, dal più recente: quello che si cerca si vede senza scorrere.
   mesi: { nome: string; href: string; scelto: boolean; stato: "pagato" | "in-parte" }[];
   mese: { titolo: string; fatti: Riga[] } | null;
   // La più recente del mese scelto; le altre, con più acconti, una per riga.
   ricevuta: RicevutaInPagina | null;
   altre: { href: string; titolo: string; testo: string }[];
+  arrivati: ArrivatiInPagina | null;
   // Fra tutte ce n'è una di carta: la frase sulle ricevute di prima di Connetto dice «le altre».
   altreDiCarta: boolean;
 };
@@ -112,12 +120,43 @@ export function annoAperto({ voci }: ElencoDelCliente, q: URLSearchParams): { ca
   return { casaId, mesi, scelto, anno, voci: sue.filter((v) => v.mesi.some((m) => m.startsWith(anno))) };
 }
 
-// «ricevute»: quelle dell'anno aperto, dalla più recente.
-export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly RicevutaDelCliente[], q: URLSearchParams): RicevuteInPagina {
+type DelMese = ArrivoDelCliente & { importo: number };
+function arrivatiInPagina(mese: string, arrivi: readonly DelMese[], contabili: readonly ContabileInRicevute[], oggi: string): ArrivatiInPagina | null {
+  if (arrivi.length === 0) return null;
+  const persone = (quali: readonly DelMese[]) => elenco.format([...new Set(quali.map((a) => a.aChi))]);
+  const daChiedere = arrivi.filter((a) => a.chiedeLaRicevuta && !a.suoi);
+  const collegate = (quali: readonly ContabileInRicevute[], conIlGiorno: boolean) =>
+    quali.map((c) => ({
+      href: fileDellaContabile(c.id),
+      testo: `Vedi la ${c.sua ? "tua contabile" : `contabile di ${c.di}`}${conIlGiorno ? `, inviata ${nelGiorno(c.inviata, oggi)}${c.sostituita ? " e poi sostituita" : ""}` : ""}`,
+    }));
+  const risponde = (c: ContabileInRicevute) => arrivi.some((a) => a.id === c.arrivoId);
+  return {
+    mese: meseEAnno(mese),
+    titolo: `Soldi arrivati a ${arrivi.every((a) => a.tu) ? "te" : persone(arrivi)}`,
+    righe: arrivi.map((a) => ({ id: a.id, testo: arrivoInParole({ ...a, mesi: [] }, { tu: a.tu, suoi: a.suoi, oggi }), contabili: collegate(contabili.filter((c) => c.arrivoId === a.id), false) })),
+    ricevutaFirmata: daChiedere.length > 0 ? conIlPunto(`Se ti serve una ricevuta firmata, chiedila a ${persone(daChiedere)}`) : null,
+    altre: collegate(contabili.filter((c) => !risponde(c)), true),
+  };
+}
+
+// «ricevute»: quelle dell'anno aperto, dalla più recente. «arrivi»: dal primo.
+export function ricevuteInPagina(
+  tutte: ElencoDelCliente,
+  { ricevute, arrivi, contabili }: { ricevute: readonly RicevutaDelCliente[]; arrivi: readonly ArrivoDelCliente[]; contabili: readonly ContabileInRicevute[] },
+  q: URLSearchParams,
+  oggi: string,
+): RicevuteInPagina {
   const aperto = annoAperto(tutte, q);
-  if (!aperto) return { case: [], anni: [], mesi: [], mese: null, ricevuta: null, altre: [], altreDiCarta: false };
+  if (!aperto) return { case: [], anni: [], mesi: [], mese: null, ricevuta: null, altre: [], arrivati: null, altreDiCarta: false };
   const { casaId, mesi, scelto, anno } = aperto;
-  const delMese = (mese: string) => ricevute.flatMap((r) => (r.di === "canone" ? r.mesi.filter((m) => m.mese === mese) : []));
+  const delMese = (mese: string) => [...ricevute.flatMap((r) => (r.di === "canone" ? r.mesi : [])), ...arrivi.flatMap((a) => a.mesi)].filter((m) => m.mese === mese);
+  const arrivati = arrivatiInPagina(
+    scelto,
+    arrivi.flatMap((a) => a.mesi.filter((m) => m.mese === scelto).map((m) => ({ ...a, importo: m.importo }))),
+    contabili.filter((c) => c.mesi.includes(scelto)),
+    oggi,
+  );
   const [prima, ...altre] = ricevute.filter(siApre).filter((r) => r.mesi.some((m) => m.mese === scelto));
   const conLaConsegna = [prima, ...altre].some((r) => r?.di === "consegna");
   const fatti = delMese(scelto)[0];
@@ -149,8 +188,8 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
           fatti: [
             { nome: "Da pagare entro", valore: giornoConIlPrimo(fatti.conto.scadenza) },
             { nome: "Canone e spese", valore: euro(fatti.conto.dovuto) },
-            ...(fatti.importo < fatti.conto.dovuto ? [{ nome: "Arrivati a ƎE", valore: euro(fatti.conto.aEE) }] : []),
-            ...(aChiPossiede > 0 ? [{ nome: `Arrivati a ${elenco.format(fatti.conto.aChi)}`, valore: euro(aChiPossiede) }] : []),
+            ...(fatti.importo < fatti.conto.dovuto && fatti.conto.aEE > 0 ? [{ nome: "Arrivati a ƎE", valore: euro(fatti.conto.aEE) }] : []),
+            ...(aChiPossiede > 0 && (prima !== undefined || arrivati?.righe.length !== 1) ? [{ nome: `Arrivati a ${elenco.format(fatti.conto.aChi)}`, valore: euro(aChiPossiede) }] : []),
             ...(manca > 0 ? [{ nome: "Mancano", valore: euro(manca) }] : []),
             ...(giaSopra ? [] : consegnati),
             ...(fatti.aggiunto ? [{ nome: "Da prima di Connetto", valore: `aggiunto da ƎE ${ilGiorno(fatti.aggiunto)}` }] : []),
@@ -159,6 +198,7 @@ export function ricevuteInPagina(tutte: ElencoDelCliente, ricevute: readonly Ric
       : null,
     ricevuta: prima ? ricevutaInPagina(prima) : null,
     altre: altre.map((r) => ({ href: indirizzoDi(r), titolo: titoloDi(r, conLaConsegna), testo: `${euro(r.importo)} ${r.di === "canone" ? "ricevuti" : r.mezzo === "bonifico" ? "inviati" : "consegnati"} ${ilGiorno(r.giorno)}` })),
+    arrivati,
     altreDiCarta: tutte.voci.some((v) => v.carta),
   };
 }

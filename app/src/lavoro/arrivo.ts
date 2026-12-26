@@ -86,7 +86,7 @@ export const forseGiaConfermati = (
   );
 
 const senzaAnno = (detto: string, giorno: string, oggi: string) => detto.replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
-const nelGiorno = (giorno: string, oggi: string) => senzaAnno(ilGiorno(giorno), giorno, oggi);
+export const nelGiorno = (giorno: string, oggi: string) => senzaAnno(ilGiorno(giorno), giorno, oggi);
 // L'anno si dice solo se non è quello di oggi, come per i giorni.
 export const nomiDeiMesi = (mesi: readonly string[], oggi: string) => {
   const anno = oggi.slice(0, 4);

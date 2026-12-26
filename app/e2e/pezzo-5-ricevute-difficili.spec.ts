@@ -91,7 +91,7 @@ test.describe("Pezzo 5, ricevute difficili", () => {
     await expect(pagina.getByRole("listitem").filter({ hasText: conAnno(PRIMO) })).toContainText("180,00 €");
     await guarda(pagina, "p5-difficile-ricevuta");
     await pagina.goto("/ricevute");
-    const mesi = pagina.getByRole("navigation", { name: "Mesi con una ricevuta" }).getByRole("link");
+    const mesi = pagina.getByRole("navigation", { name: "Mesi con un pagamento" }).getByRole("link");
     await expect(mesi.first()).toHaveAccessibleName(new RegExp(`^${ilMese(PRIMO)} ?, pagato in parte$`));
     await guarda(pagina, "p5-difficile-ricevute");
     await pagina.context().close();
@@ -144,7 +144,7 @@ test.describe("Pezzo 5, ricevute difficili", () => {
     // La rete si ferma prima del file della ricevuta del mese prima, che a gennaio sta nell'anno prima.
     await pagina.route("**/ricevuta.pdf", (richiesta) => (richiesta.request().resourceType() === "fetch" ? richiesta.abort() : richiesta.continue()));
     if (PRIMA.slice(0, 4) !== PRIMO.slice(0, 4)) await pagina.getByLabel("Anno").selectOption(PRIMA.slice(0, 4));
-    else await pagina.getByRole("navigation", { name: "Mesi con una ricevuta" }).getByRole("link", { name: new RegExp(`^${ilMese(PRIMA)}`) }).click();
+    else await pagina.getByRole("navigation", { name: "Mesi con un pagamento" }).getByRole("link", { name: new RegExp(`^${ilMese(PRIMA)}`) }).click();
     await expect(titolo).not.toHaveText(recente ?? "");
     const numero = /\d+/.exec((await titolo.textContent()) ?? "")?.[0] ?? "";
     const [scaricata] = await Promise.all([pagina.waitForEvent("download"), pagina.getByRole("link", { name: "Invia" }).click()]);

@@ -5,6 +5,8 @@ import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
 import { affittiDaRicevereInJson, type AffittoDaRicevere } from "./arrivo.server.ts";
+import { CONTABILI_PER_EE, mesiCheAspettano, type ContabileLetta } from "../guardiano/contabili-di-chi-abita.server.ts";
+import type { ContabileInScheda } from "./contabile-di-chi-abita.ts";
 import { affittiDaPagareInJson, type AffittoDaPagare } from "./incasso.server.ts";
 import { consegneDellaCasaInJson, daConsegnareDellaCasaInJson, type ConsegnaDellaCasa } from "./consegna.server.ts";
 import type { FonteDellaPreferenza } from "./preferenza.server.ts";
@@ -356,6 +358,8 @@ export type SchedaDellaCasa = Indirizzo & {
   perIlBonifico: AffittoDaPagare[];
   // Dove il canone va sul conto di chi possiede: quanto manca, e a chi (sessione 7f).
   perLArrivo: AffittoDaRicevere[];
+  // Le contabili di chi abita (sessione 7h), dall'ultima: si aprono, e non sono mai la base di una conferma scritta da qui.
+  contabili: ContabileInScheda[];
   // Solo per i fogli «Correggi il canone» e «Aggiungi un mese da prima di Connetto»: i mesi aperti come sono adesso.
   // «daPrima»: aggiunto, e la correzione del canone non lo tocca.
   perCorreggere: { mesi: (MeseAperto & { daPrima: boolean })[] } | null;
@@ -423,6 +427,7 @@ export async function schedaDellaCasa(
         daConsegnare: RigaInElenco[];
         perIlBonifico: AffittoDaPagare[];
         perLArrivo: AffittoDaRicevere[];
+        contabili: ContabileLetta[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
     >(sql`
@@ -455,7 +460,7 @@ export async function schedaDellaCasa(
         ${consegneDellaCasaInJson(sql`c.id`)} as consegne,
         ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
         ${affittiDaPagareInJson({ casa: sql`c.id` }, operatore.agenziaId, oggi)} as "perIlBonifico",
-        ${affittiDaRicevereInJson(sql`c.id`, oggi)} as "perLArrivo",
+        ${affittiDaRicevereInJson(sql`c.id`, oggi)} as "perLArrivo", ${CONTABILI_PER_EE(sql`c.id`, oggi)} as contabili,
         ${
           conIMesi
             ? sql`json_build_object('mesi', (
@@ -482,11 +487,19 @@ export async function schedaDellaCasa(
     locazione: l && ultima ? { ...l, ...ultima.dopo, versione: ultima.versione } : l,
     correzioni,
     daConsegnare: casa.daConsegnare.map(inElenco)[0] ?? null,
+    contabili: casa.contabili.toReversed().map((c) => ({ id: c.id, di: c.di, a: c.a, inviata: c.inviata, mesi: c.mesi, risposto: c.risposto, stato: statoDellaContabile(c) })),
     indirizzo: indirizzoBreve(casa),
     mancanti: mancanti(casa),
     incarico: statoDellIncarico(incarico, firmatari, preferenza),
   };
 }
+
+const statoDellaContabile = (c: ContabileLetta): ContabileInScheda["stato"] => {
+  if (c.sostituita) return "sostituita";
+  if (c.risposta) return c.risposta;
+  if (c.aperti.length === 0) return "pagata";
+  return mesiCheAspettano(c).length > 0 ? "da-confermare" : "ferma";
+};
 
 // --- La locazione in corso (scelta L), scritta come capita (scelta F) e con le date controllate dal database (scelta
 // G). Un errore in un campo non salva niente: il modulo dice quali campi correggere.
