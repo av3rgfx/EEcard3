@@ -120,6 +120,18 @@ describe("chi legge l'IBAN", () => {
       expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA, TERESA]);
     });
   });
+  test("chi è uscito non lo legge più, anche se l'affitto continua", async () => {
+    await diMarta();
+    const esce = (il: string) => senzaRegole(`update inquilino set al = ${il} where locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and persona_id = '${idDi("inquilino")}'`);
+    await esce(`'${OGGI}'`);
+    try {
+      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, LUCA, ANNA]);
+      il("2026-12-04");
+      expect(await chiTrova(DI_MARTA)).toEqual([MARTA, ANNA]);
+    } finally {
+      await esce("null");
+    }
+  });
   test("se in affitto c'è una società lo legge solo chi la rappresenta quel giorno: né chi la rappresentava prima, né chi comincia domani", async () => {
     await diMarta();
     const passaA = (dal: string) =>
@@ -215,6 +227,15 @@ describe("«Dove pagare»", () => {
     test("chi ha avuto solo il foglio con il conto nuovo no", async () => {
       await diMarta(DI_MARTA, "2020-01-10");
       await daIlFoglio(await diMarta(DI_MARTA_NUOVO, "2020-01-20"), "2020-01-21");
+      expect(await cambiato()).toBeNull();
+    });
+    // Rilettura delle correzioni: senza il filtro sull'affitto, un foglio qualunque faceva comparire l'avviso a tutti, e nessuna prova se ne accorgeva.
+    test("il foglio dato in un'altra casa non conta", async () => {
+      await diMarta(DI_MARTA, "2020-01-10");
+      await diMarta(DI_MARTA_NUOVO, "2020-01-20");
+      await senzaRegole(`insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, come, giorno, da_lavoro_id)
+        select q.id, i.id, q.agenzia_id, 'in-agenzia', '2020-01-12', '${idDi("operatore")}' from incarico i join locazione l on l.casa_id = i.casa_id join inquilino q on q.locazione_id = l.id where i.casa_id = '${ID_GLICINI_8}' limit 1`);
+      expect((await prova.pool.query("select from dove_si_paga")).rowCount).toBe(1);
       expect(await cambiato()).toBeNull();
     });
   });

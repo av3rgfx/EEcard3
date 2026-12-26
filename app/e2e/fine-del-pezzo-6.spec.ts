@@ -228,12 +228,17 @@ test.describe("Fine del pezzo 6", () => {
       const elena = { accountId: ID_ELENA, accountDiLavoroId: ID_ELENA, agenziaId: ID_AGENZIA, nome: "Elena", cognome: "Riva" };
       const suoi = { incassi, visto: "94000/88360", fattura: `34/${ANNO}`, correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti", contabile: "", conto: "", preferenza: "agenzia" } as const;
       expect(await registraLaConsegna(prova.db, elena, { casaId: casaN(4), modulo: randomUUID() }, { ...suoi, incassi }, new Date(alleOre(delMese(4), "09:40")))).toEqual({ esito: "registrato" });
+      // Ed è cambiato anche il conto in banca: Sara deve sapere tutte e due le cose (rilettura delle correzioni della 7d).
+      await contoInventato(prova.pool, ID_AGENZIA, { persona: idDi("proprietario") }, { iban: ibanInventato("MARTA 1"), intestatario: "Marta Ferri", giorno: PRIMO, da: ID_ELENA });
     });
-    await expect(cambiato).toContainText("La tua consegna non è registrata: intanto questi soldi risultano già consegnati. Controlla che non siano stati dati due volte.");
-    await expect(cambiato).toBeFocused();
+    const giaDati = cambiato.filter({ hasText: "La tua consegna non è registrata: intanto questi soldi risultano già consegnati. Controlla che non siano stati dati due volte." });
+    await expect(giaDati).toBeFocused();
+    await expect(cambiato.filter({ hasText: "Intanto è cambiato il conto in banca di Marta Ferri, e la consegna non è registrata. Controlla sulla contabile su quale IBAN hai mandato i soldi" })).toBeVisible();
+    await expect(cambiato).toHaveCount(2);
     await expect(page.getByRole("main")).toContainText("L'ultima: 883,60 € a Marta Ferri");
     await expect(page.getByRole("link", { name: "Apri la consegna" })).toHaveCount(1);
     await guarda(page, "f6-rete-e-gia-consegnati");
+    await aMano("delete from conto_bancario");
     await page.setViewportSize(COMPUTER);
   });
 

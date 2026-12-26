@@ -158,6 +158,10 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   const contabile = useContabile(casaId, inviati?.contabile ?? "");
   // L'invio non è arrivato, e intanto un'altra persona ha consegnato gli stessi incassi: i soldi possono essere usciti due volte.
   const daUnAltro = invio[0] === "non-registrato" && Boolean(inviati?.incassi.some((id) => !ora.incassi.some((i) => i.id === id)));
+  // Il bonifico può essere già partito su un conto che non è più il suo: si dice anche se il rifiuto è per un altro motivo, o se quei
+  // soldi li ha consegnati un'altra persona (sessione 7d). Quando si può solo riprovare, dopo la rete caduta, lo dice il modulo.
+  const rifiutati = daUnAltro ? inviati : risposta?.campi;
+  const contoCambiato = risposta?.esito === "conto-cambiato" || (rifiutati && altroConto(ora, rifiutati));
   const inSospeso = contabileInSospeso(ora.caricate.filter((c) => !c.mia || giaCaricate.includes(c.id)), oggi);
   return (
     <>
@@ -170,8 +174,7 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
       <div className={conIlFoglio}>
         {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
         <div ref={avviso} className={cartaDelModulo}>
-          {/* Anche quando il rifiuto è per un altro motivo: i soldi possono essere già partiti (sessione 7d). */}
-          {risposta && (risposta.esito === "conto-cambiato" || altroConto(ora, risposta.campi)) && (
+          {contoCambiato && (
             <Riquadro id="conto-cambiato" testo={`Intanto è cambiato il conto in banca di ${ora.chi}, e la consegna non è registrata. ${CONTROLLA_LA_CONTABILE}`} />
           )}
           {gia && (
