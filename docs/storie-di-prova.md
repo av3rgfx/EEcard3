@@ -238,6 +238,7 @@ Approvate dall'utente il 24/12/2026 così come proposte, nel ticket [Revisione d
 7. Aprile è pagato, in due parti, con due contabili. In agenzia un acconto in contanti per questa casa resta rifiutato.
 
 ### Storia 3. Davide paga sul conto di ƎE, e mancano 10 euro
+*Intera dal 26/12/2026* (`app/e2e/pezzo-7-bonifico-su-ee.spec.ts`): il passo 1, con intestatario, IBAN e causale, è arrivato con la 7d. *Il passo 1 della storia 1 e i passi 2 e 6 della storia 4 hanno già la loro prova* (`app/e2e/pezzo-7-dove-si-paga.spec.ts`); le storie intere arrivano con la 7m.
 *All'inizio* (lo crea la prova): Via dei Glicini 8, Bologna, della Glicini Immobiliare S.r.l., rappresentata da Andrea Conti; inquilino Davide Russo, 800 €, «si paga entro il giorno 5». Nell'incarico il canone si paga con bonifico sul conto di ƎE, niente pagamenti parziali, e il compenso si trattiene (5%, regola inventata). Marzo 2027 è da pagare.
 1. Lunedì 1° marzo 2027 Davide legge «Dove pagare: con bonifico a ƎE», con intestatario, IBAN e causale, e «Se hai già fatto il bonifico non devi fare altro». Non c'è «Carica la contabile».
 2. Martedì 2 fa il bonifico, ma scrive 790,00 €. Giovedì 4 i soldi sono sul conto di ƎE.

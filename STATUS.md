@@ -9,8 +9,8 @@ Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall
 
 | Che cosa | Sessione |
 |---|---|
-| Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa |
-| «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d |
+| Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa (*fatto*) |
+| «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d (*fatto*) |
 | Lo stesso bonifico può rientrare senza domanda se Sara scrive il giorno di oggi invece di quello della banca; e, quando si potrà rifare un affitto nella stessa casa, se manca il giorno d'ingresso di una persona nuova | 7e |
 | I soldi arrivati a chi possiede non dicono la base della verifica né il giorno dell'accredito | 7f |
 | Una casa si può attivare senza nessun inquilino, e poi non se ne può più aggiungere: ƎE non registra incassi | 7f per la riga che avvisa, 17-bis per aggiungerlo |
@@ -283,7 +283,7 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 
 ### Ciò che resta fuori dal pezzo 6 (chi lo decide, o in quale pezzo arriva)
 - **Decide l'utente:**
-  1. *Cambia nella 7d: la apre solo chi ha ricevuto quei soldi (decisione del 26/12/2026 sulle contabili; che valga anche per quella di ƎE è da confermare, in cima).* **chi apre la contabile** (scelta della 6e). La apre chi possiede la casa **oggi e la possedeva già il giorno del bonifico**: così Paolo legge l'IBAN intero di Marta. Non la apre più chi l'ha venduta, e non la apre chi l'ha comprata dopo. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
+  1. *Cambiato nella 7d: la apre solo chi ha ricevuto quei soldi (decisione del 26/12/2026 sulle contabili; che valga anche per quella di ƎE è da confermare).* **chi apre la contabile** (scelta della 6e). La apre chi possiede la casa **oggi e la possedeva già il giorno del bonifico**: così Paolo legge l'IBAN intero di Marta. Non la apre più chi l'ha venduta, e non la apre chi l'ha comprata dopo. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
   2. **«Chi fa cosa» dice a Luca che ƎE consegna a Marta** e che conferma lei. È una decisione approvata nel pezzo 4; Luca simulato se ne è stupito. *Raccomandazione:* lasciarlo;
   3. **le parole già approvate** che i clienti simulati hanno capito male: «Parte tra pochi secondi», «Invia», «contabile», «la consegna è arrivata», e quando arriva un bonifico scritto dentro «Non lo vedi ancora?». Le proposte sono in DESIGN.md, sessione 6f;
   4. **un bonifico fatto in banca di cui in Connetto non c'è niente:** se Sara si dimentica anche di caricare la contabile, un'altra persona non può saperlo. *Alternativa:* un segno «bonifico in corso» prima di andare in banca, cioè un passo in più ogni volta. *Raccomandazione:* chiedere prima al collaboratore di ƎE come fanno oggi;
@@ -315,7 +315,7 @@ Motivo e alternative di ognuna sono dov'è scritto fra parentesi. Sono tutte rev
 - **6b** (DESIGN.md): «Consegne da fare» sopra «Attivazioni da completare», al contrario della scelta H del ticket.
 - **6c** (ARCHITECTURE.md): dieci righe per gruppo nella coda invece di venti.
 - **6d** (ARCHITECTURE.md e DESIGN.md): chi compra legge anche le consegne di prima; i soldi di un mese passato restano in pagina finché aspettano; i messaggi solo a chi ha pagato e a chi riceve, per email o SMS, e uno solo se tutto accade lo stesso giorno; in «Ricevute» si apre la più recente; il numero della fattura visibile a chi possiede.
-- **6e** (ARCHITECTURE.md): chi apre la contabile (*cambia nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare, in cima*); «Annulla» prima che il «Ricevuto» parta; al banco il «Cambia» sempre «di persona»; il «Ricevuto» che manca fuori dalla coda.
+- **6e** (ARCHITECTURE.md): chi apre la contabile (*cambiato nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare*); «Annulla» prima che il «Ricevuto» parta; al banco il «Cambia» sempre «di persona»; il «Ricevuto» che manca fuori dalla coda.
 - **6f** (ARCHITECTURE.md): «Bonifici senza «Ricevuto»» in «Oggi», ultimi 60 giorni e dieci righe; le ultime 12 consegne nello «Storico»; gli avvisi che non bloccano; lo stesso PDF ammesso con un avviso; una contabile mai registrata tenuta 7 giorni invece di uno; 100 KB al massimo per un modulo.
 - **I testi** di tutte e sei le sessioni (DESIGN.md, da «sessione 6a» a «sessione 6f»), insieme a quelli del pezzo 13.
 
@@ -367,7 +367,7 @@ Fatta la **sessione 6e «Il bonifico e il «Ricevuto»»** del pezzo 6 «La cons
 *Proposta:* [#165](https://github.com/av3rgfx/EEcard3/pull/165), senza unione automatica, perché tocca il guardiano. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Schermate prima e dopo in [docs/schermate/6e/](docs/schermate/6e/).
 
 *Da confermare* (scelte dell'agente, con motivo e alternative):
-- in ARCHITECTURE.md, «Esiti della sessione 6e»: **chi apre la contabile** (*cambia nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare, in cima*), che porta il conto corrente di chi riceve (solo chi possiede oggi e possedeva il giorno del bonifico); «Annulla» che ferma il «Ricevuto» prima che parta, e quindi la pagina da tenere aperta 8 secondi; al banco la fonte del «Cambia» sempre «di persona»; il «Ricevuto» che non compare nella coda;
+- in ARCHITECTURE.md, «Esiti della sessione 6e»: **chi apre la contabile** (*cambiato nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare*), che porta il conto corrente di chi riceve (solo chi possiede oggi e possedeva il giorno del bonifico); «Annulla» che ferma il «Ricevuto» prima che parta, e quindi la pagina da tenere aperta 8 secondi; al banco la fonte del «Cambia» sempre «di persona»; il «Ricevuto» che non compare nella coda;
 - in DESIGN.md, «Testi e forme dell'agente nella sessione 6e»: le parole nuove, fra cui «Parte tra pochi secondi. Resta su questa pagina.» e i rifiuti della contabile.
 
 *Prossimo passo:* la **sessione 6f**, controlli di fine pezzo e resoconto (messaggio in START_HERE.md).
