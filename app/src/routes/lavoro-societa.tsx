@@ -12,6 +12,8 @@ import {
   useNavigate,
   useNavigation,
 } from "react-router";
+import { ConfermaDelConto, ContoPerIBonifici, FoglioDelConto, type EsitoDelContoInPagina, type RispostaDelConto } from "../lavoro/conto-per-i-bonifici.tsx";
+import { chiDeveRiavereIlFoglio, scriviIlConto } from "../lavoro/conto.server.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { giornoEMese } from "../accesso/testi.server.ts";
 import {
@@ -93,12 +95,16 @@ function cosaDice(m: ModificaDellaSocieta) {
       return `${r?.nome ?? ""}, dal ${r ? giornoConIlPrimo(r.dal) : ""} al ${r?.al ? giornoConIlPrimo(r.al) : ""}: non la rappresenta più. Scritto da ${m.da} il ${quando}.`;
     case "adesione-firmata":
       return `Adesione firmata da ${m.firmataDa ?? ""} per la società, segnata da ${m.da} il ${quando}.`;
+    case "conto-scritto":
+      return `Conto per i bonifici scritto da ${m.da} il ${quando}.`;
+    case "conto-cambiato":
+      return `Conto per i bonifici cambiato da ${m.da} il ${quando}.`;
     default:
       return `Sede: prima ${m.prima ?? ""}, cambiata da ${m.da} il ${quando}.`;
   }
 }
 
-const FOGLI = ["modifica", "rappresentante", "fine-rappresentanza"] as const;
+const FOGLI = ["modifica", "rappresentante", "fine-rappresentanza", "conto"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 const CONFERME: Record<string, string> = {
   modificata: "Modifiche salvate.",
@@ -112,6 +118,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!pagina) nonTrovata();
   await segnaAperta(accesso.db, chi, pagina.id, "societa");
   const q = new URL(request.url).searchParams;
+  // Il conto si scrive solo se la società riceve i soldi di una casa e ha un rappresentante oggi; dopo, a chi ridare «Dove si paga».
+  const fatto = q.get("fatto");
+  const adesso = pagina.conto?.adesso;
+  const esitoDelConto: EsitoDelContoInPagina | null =
+    adesso && (fatto === "conto-scritto" || fatto === "conto-cambiato" || fatto === "conto-uguale")
+      ? { fatto: fatto === "conto-scritto" ? "scritto" : fatto === "conto-cambiato" ? "cambiato" : "uguale", case: fatto === "conto-uguale" ? [] : await chiDeveRiavereIlFoglio(accesso.db, adesso.id) }
+      : null;
   return data(
     {
       operatore,
@@ -136,7 +149,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         : "Adesione: non ancora firmata",
       case: pagina.case,
       modifiche: pagina.modifiche.map(cosaDice),
-      foglio: FOGLI.find((f) => f === q.get("foglio")) ?? null,
+      conto: pagina.conto,
+      esitoDelConto,
+      contoCambiatoIntanto: q.has("cambiato"),
+      foglio: FOGLI.find((f) => f === q.get("foglio") && (f !== "conto" || (pagina.conto && pagina.rappresentante))) ?? null,
       // La persona nuova del foglio del rappresentante: l'identificativo nasce con il foglio, così il secondo invio non
       // la raddoppia.
       nuovoId: q.get("foglio") === "rappresentante" ? crypto.randomUUID() : null,
@@ -153,6 +169,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 type ModuloScritto = { dal: string; documento: string; nota: string; documentoDel: string };
 type Risposta =
   | { tipo: "modifica"; errori: ErroriDellaSocieta; gia: SocietaGiaInConnetto | null; campi: Record<CampoDellaSocieta, string> }
+  | { tipo: "conto"; conto: RispostaDelConto }
   | { tipo: "ricerca"; scritto: string; persone: PersonaInElenco[]; altre: boolean }
   | { tipo: "nome"; errori: Pick<ErroriDelRappresentante, "nome" | "cognome">; nuova: { id: string; nome: string; cognome: string } }
   | { tipo: "omonimi"; uguali: Omonimo[]; altre: boolean; nuova: { id: string; nome: string; cognome: string } }
@@ -183,6 +200,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito === "errori") return risposta({ tipo: "modifica", errori: esito.errori, gia: null, campi }, 400);
       if (esito.esito === "gia-in-connetto") return risposta({ tipo: "modifica", errori: {}, gia: esito.societa, campi }, 409);
       return redirect(`${qui}?fatto=modificata`);
+    }
+    // Il conto della società, con davanti chi la rappresenta oggi (sessione 7d).
+    case "conto": {
+      const campi = { intestatario: campo("intestatario"), iban: campo("iban"), verificatoCon: campo("verificatoCon"), documento: campo("documento") === "si", davanti: campo("davanti"), prima: campo("prima") };
+      const esito = await scriviIlConto(accesso.db, chi, { societaId: params.societa }, campi);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "cambiato-intanto") return redirect(`${qui}?foglio=conto&cambiato=1`);
+      if (esito.esito === "errori") return risposta({ tipo: "conto", conto: { esito: "errori", errori: esito.errori, campi } }, 400);
+      if (esito.esito === "non-indicata" || esito.esito === "senza-rappresentante") return risposta({ tipo: "conto", conto: { esito: esito.esito, errori: {}, campi } }, 409);
+      return redirect(`${qui}?fatto=conto-${esito.esito}`);
     }
     // La stessa ricerca di «Aggiungi un proprietario», solo fra le persone: il rappresentante è una persona dell'agenzia.
     case "cerca": {
@@ -302,6 +329,7 @@ export default function Societa() {
       </div>
 
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
+      {pagina.esitoDelConto && <ConfermaDelConto esito={pagina.esitoDelConto} />}
 
       <section aria-labelledby="rappresentante" className="flex flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
         <h2 id="rappresentante" className="text-sezione">
@@ -338,6 +366,14 @@ export default function Societa() {
           )}
         </div>
       </section>
+
+      {pagina.conto && (
+        <ContoPerIBonifici
+          qui={qui}
+          conto={pagina.conto}
+          manca={pagina.rappresentante ? null : "Per scriverlo serve chi rappresenta la società oggi: aggiungi prima il rappresentante."}
+        />
+      )}
 
       <div className="grid items-start gap-6 due-colonne:grid-cols-2">
         <section aria-labelledby="case-della-societa" className="flex min-w-0 flex-col gap-3 rounded-carta bg-carta p-6 shadow-carta">
@@ -382,6 +418,19 @@ export default function Societa() {
       )}
       {pagina.foglio === "rappresentante" && (
         <FoglioRappresentante qui={qui} pagina={pagina} risposta={risposta ?? null} chiudi={chiudi} occupato={occupato} />
+      )}
+      {pagina.foglio === "conto" && pagina.conto && pagina.rappresentante && (
+        <FoglioDelConto
+          key={pagina.conto.adesso?.id ?? "nuovo"}
+          chi={pagina.rappresentante.nome}
+          di={pagina.ragioneSociale}
+          davanti={pagina.rappresentante.personaId}
+          adesso={pagina.conto.adesso}
+          cambiatoIntanto={pagina.contoCambiatoIntanto}
+          risposta={risposta?.tipo === "conto" ? risposta.conto : null}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
       )}
       {pagina.foglio === "fine-rappresentanza" && pagina.rappresentante && (
         <FoglioFine

@@ -5,6 +5,7 @@ import { filtroDelleSocieta, oggiARoma, VOCE_DELLA_SOCIETA } from "../guardiano/
 import { bloccaLaCasa } from "./attivazione.server.ts";
 import { collega, riga, UUID, type Esecutore, type Ruolo } from "./case.server.ts";
 import { chiEDove, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo, type RapportoConLaCasa } from "./chi-e-dove.ts";
+import { contoPerLaPagina, contoPerLaPaginaInSql, type ContoPerLaPagina } from "./conto.server.ts";
 import { LUNGHEZZA_DELLA_RAGIONE_SOCIALE } from "./parti.ts";
 import { leggiPartitaIva, type ErroreDellaPartitaIva } from "./partita-iva.ts";
 import { rapportiDellaSocieta } from "./persone.server.ts";
@@ -126,7 +127,10 @@ export type TipoDiModifica =
   | "sede-cambiata"
   | "rappresentante-dal"
   | "rappresentante-fino-al"
-  | "adesione-firmata";
+  | "adesione-firmata"
+  // Il conto per i bonifici, senza l'IBAN (sessione 7d).
+  | "conto-scritto"
+  | "conto-cambiato";
 // Per i fatti del rappresentante, la sua riga com'è oggi: chi, da quando, fino a quando («Giulia Neri, dal 1° marzo 2026
 // al 14 gennaio 2027»). Una rappresentanza chiusa non cambia più (migrazione 0015).
 export type RappresentanzaNelleModifiche = { nome: string; dal: string; al: string | null };
@@ -154,6 +158,8 @@ export type PaginaDellaSocieta = DatiDellaSocieta & {
   case: CasaDellaSocieta[];
   modifiche: ModificaDellaSocieta[];
   adesione: AdesioneDellaSocieta | null;
+  // Il conto su cui riceve i soldi; null se non li riceve per nessuna casa (sessione 7d).
+  conto: ContoPerLaPagina | null;
 };
 
 export const sedeDi = (s: Pick<DatiDellaSocieta, "via" | "civico" | "comune">) => indirizzoBreve({ ...s, interno: null });
@@ -169,6 +175,7 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
         rappresentante: (Omit<RappresentanteDiOggi, "documento"> & { documento: "visura-camerale" | "altro"; nota: string | null }) | null;
         modifiche: (Omit<ModificaDellaSocieta, "il"> & { il: string })[];
         adesione: AdesioneDellaSocieta | null;
+        conto: Parameters<typeof contoPerLaPagina>[0];
       }
     >(sql`
       select societa.id, societa.ragione_sociale as "ragioneSociale", societa.partita_iva as "partitaIva",
@@ -190,7 +197,8 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
           where f.societa_id = societa.id and f.voce = ${VOCE_DELLA_SOCIETA}) as modifiche,
         (select json_build_object('giorno', a.giorno, 'firmataDa', ap.nome || ' ' || ap.cognome)
           from adesione a join persona ap on ap.id = a.firmata_da_persona_id
-          where a.societa_id = societa.id and a.ruolo = 'proprietario') as adesione
+          where a.societa_id = societa.id and a.ruolo = 'proprietario') as adesione,
+        ${contoPerLaPaginaInSql(sql`societa.agenzia_id`, sql`null::uuid`, sql`societa.id`, oggi)} as conto
       from societa
       where societa.id = ${societaId} and ${filtroDelleSocieta(comeChi(operatore))}`)
   ).rows;
@@ -222,6 +230,7 @@ export async function paginaDellaSocieta(db: Database, operatore: Operatore, soc
     })),
     modifiche: s.modifiche.map((m) => ({ ...m, il: new Date(m.il) })),
     adesione: s.adesione,
+    conto: contoPerLaPagina(s.conto),
   };
 }
 

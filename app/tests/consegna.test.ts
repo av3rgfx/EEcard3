@@ -63,7 +63,7 @@ const daConsegnare = async (n = 1, oggi = OGGI) => {
 // Il modulo come lo manda la pagina: tutto spuntato, e la cifra che la pagina mostra.
 const compila = async (n: number, altro: Partial<CampiDellaConsegna> = {}): Promise<CampiDellaConsegna> => {
   const ora = await daConsegnare(n);
-  const campi = { incassi: ora?.incassi.map((i) => i.id) ?? [], visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: ora?.preferenza ?? "agenzia", ...altro };
+  const campi = { incassi: ora?.incassi.map((i) => i.id) ?? [], visto: "", fattura: "12/2027", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", conto: "", preferenza: ora?.preferenza ?? "agenzia", ...altro };
   return { ...campi, visto: altro.visto ?? (ora ? ilRiepilogo(ora, campi).visto : "") };
 };
 type Modulo = Partial<CampiDellaConsegna> & { casa?: number; modulo?: string; da?: Operatore; adesso?: Date; db?: Database };
@@ -127,6 +127,7 @@ describe("la consegna in contanti (storie 1 e 2)", () => {
       rappresentante: null,
       siConsegna: true,
       preferenza: null,
+      conto: null,
       trattenuto: true,
       regola: { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" },
       contantiOggi: 0,

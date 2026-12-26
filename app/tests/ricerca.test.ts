@@ -354,7 +354,8 @@ describe("«Aperti di recente»", () => {
       `select table_name || '.' || column_name as nome from information_schema.columns
        where table_schema = 'public' and (column_name ~ 'recent|scritt' or table_name ~ 'recent|scritt')`,
     );
-    expect(altre.rows.map((r) => r.nome)).toEqual(["account_di_lavoro.aperti_di_recente"]);
+    // Dalla sessione 7d c'è anche chi ha scritto il conto di ƎE: un nome, dal comando di chi mantiene Connetto.
+    expect(altre.rows.map((r) => r.nome).sort()).toEqual(["account_di_lavoro.aperti_di_recente", "conto_bancario.scritto_da"]);
   });
 
   test("al massimo 8, e «Svuota» li cancella davvero", async () => {

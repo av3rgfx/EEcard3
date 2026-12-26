@@ -16,7 +16,9 @@ import { filtroDellePersone, oggiARoma, vociDelQuaderno, type ChiLavoro } from "
 import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "../lavoro/chi-e-dove.ts";
 import { rappresentanzeConLeCaseInJson, rappresentanzeInJson, rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
 import { caseDaChiudere, daChiudereInJson, type CasaDaChiudere, type RigaDaChiudere } from "../lavoro/incarico.server.ts";
+import type { ComeArrivaLInformativa } from "../lavoro/conto.ts";
 import { conAdesioneInSql } from "../lavoro/adesione.server.ts";
+import { contiDelleSocietaInSql, contoPerLaPagina, contoPerLaPaginaInSql, type ContoDellaSocieta, type ContoPerLaPagina } from "../lavoro/conto.server.ts";
 import { affittiDaPagareInJson, daIncassareOggi, ultimiPagamentiInJson, type AffittoDaPagare, type DaIncassare, type UltimoPagamento } from "../lavoro/incasso.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "../lavoro/consegna.ts";
 import { bonificiDaConfermareInJson, daConsegnareAllaPersonaInJson, type BonificoDaConfermare } from "../lavoro/consegna.server.ts";
@@ -121,7 +123,12 @@ export type Fatto = {
     | "adesione-firmata"
     | "informativa-consegnata"
     | "account-creato"
-    | "uscita-da-tutti";
+    | "uscita-da-tutti"
+    // Il conto per i bonifici, senza l'IBAN (sessione 7d).
+    | "conto-scritto"
+    | "conto-cambiato";
+  // Dove o come è successo: «banco» solo se in agenzia (sessione 7d, per l'informativa).
+  fonte: string;
   il: Date;
   // Chi l'ha fatto in agenzia, o la persona stessa («uscita-da-tutti», sessione 4d).
   da: string;
@@ -157,6 +164,8 @@ export type Scheda = {
   alBanco: CasaDaChiudere[];
   // Il giorno in cui ha ricevuto l'informativa al banco, una volta per persona (sessione 3b).
   informativa: string | null;
+  // Come è arrivata: «al banco» si dice solo se è vero (sessione 7d).
+  informativaCome: ComeArrivaLInformativa | null;
   // L'inquilino al banco (sessione 3c): le case di cui è inquilino con «Dove si paga» da consegnare, o consegnato oggi.
   perLInquilino: CasaDellInquilino[];
   perIncassare: DaIncassare[];
@@ -165,6 +174,9 @@ export type Scheda = {
   // Che cosa c'è da consegnare a questa persona, o alla società che rappresenta oggi, casa per casa (sessione 6b).
   perConsegnare: DaConsegnareInElenco[];
   ultimiPagamenti: UltimoPagamento[];
+  // Il conto su cui riceve i soldi (null se non li riceve), e quello delle società che rappresenta oggi (sessione 7d).
+  conto: ContoPerLaPagina | null;
+  contiDelleSocieta: ContoDellaSocieta[];
   // L'adesione da inquilino, una per persona (sessione 3c).
   adesioneDaInquilino: string | null;
   // L'account nasce solo con un'adesione: la sua o quella della società che rappresenta oggi (sessione 3c).
@@ -179,7 +191,7 @@ export type Scheda = {
 // segnarla fra gli aperti di recente, e resta nel suo tetto (prova/tetti-velocita.json). I cambi in corso si leggono
 // sempre, nella stessa richiesta: la carta «Accesso» dice quando il codice è partito (sessione 2c).
 const modificheInJson = (voci: string[]) => sql`(
-  select coalesce(json_agg(json_build_object('tipo', f.tipo, 'il', f.il,
+  select coalesce(json_agg(json_build_object('tipo', f.tipo, 'fonte', f.fonte, 'il', f.il,
     'da', coalesce(l.nome || ' ' || l.cognome, persona.nome || ' ' || persona.cognome),
     'motivo', f.motivo, 'nota', f.nota, 'canale', f.canale, 'prima', f.prima, 'dopo', f.dopo,
     'passkeyCancellate', f.passkey_cancellate) order by f.il desc, f.id desc), '[]')
@@ -211,12 +223,16 @@ export async function schedaDiAccesso(
       // «Da chiudere con …» (sessione 3a): nella stessa richiesta, così la pagina resta nel suo tetto.
       alBanco: sql<RigaDaChiudere[]>`${daChiudereInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       informativa: sql<string | null>`(select i.giorno::text from informativa i where i.persona_id = ${persona.id})`,
+      informativaCome: sql<ComeArrivaLInformativa | null>`(select i.come from informativa i where i.persona_id = ${persona.id})`,
       // L'inquilino al banco e l'account (sessione 3c), sempre nella stessa richiesta.
       perLInquilino: sql<RigaDellInquilino[]>`${perLInquilinoInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       // «Registra l'incasso» (sessione 5b) e «Registra il bonifico» (sessione 7b).
       affitti: sql<AffittoDaPagare[]>`${affittiDaPagareInJson({ persona: sql`${persona.id}` }, operatore.agenziaId, oggi)}`,
       // «Registra la consegna» (sessione 6b).
       perConsegnare: sql<RigaInElenco[]>`${daConsegnareAllaPersonaInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
+      // Il conto su cui riceve i soldi, e quello delle società che rappresenta (sessione 7d).
+      conto: sql<Parameters<typeof contoPerLaPagina>[0]>`${contoPerLaPaginaInSql(sql`${persona.agenziaId}`, sql`${persona.id}`, sql`null::uuid`, oggi)}`,
+      contiDelleSocieta: sql<ContoDellaSocieta[]>`${contiDelleSocietaInSql(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       ultimiPagamenti: sql<UltimoPagamento[]>`${ultimiPagamentiInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       adesioneDaInquilino: sql<string | null>`(select a.giorno::text from adesione a where a.persona_id = ${persona.id} and a.ruolo = 'inquilino')`,
       puoAvereAccount: sql<boolean>`${conAdesioneInSql(sql`${persona.id}`, oggi)}`,
@@ -270,11 +286,14 @@ export async function schedaDiAccesso(
     perLeSocieta: chi.perLeSocieta,
     alBanco: caseDaChiudere(chi.alBanco),
     informativa: chi.informativa,
+    informativaCome: chi.informativaCome,
     perLInquilino: caseDellInquilino(chi.perLInquilino),
     perIncassare: daIncassareOggi(chi.affitti, oggi),
     perIlBonifico: chi.affitti.filter((a, n, tutti) => tutti.findIndex((b) => b.locazioneId === a.locazioneId && b.societaId === a.societaId) === n),
     perConsegnare: chi.perConsegnare.map(inElenco),
     ultimiPagamenti: chi.ultimiPagamenti,
+    conto: contoPerLaPagina(chi.conto),
+    contiDelleSocieta: chi.contiDelleSocieta,
     adesioneDaInquilino: chi.adesioneDaInquilino,
     puoAvereAccount: chi.puoAvereAccount,
     accountCreatoIl: chi.accountCreatoIl,

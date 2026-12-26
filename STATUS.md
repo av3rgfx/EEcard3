@@ -1,5 +1,72 @@
 # Stato del progetto
 
+## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7d)
+Fatta **per intero** la **sessione 7d «Dove si paga»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7d». **A che pezzo siamo:** pezzo 7, tre sessioni di dieci; la prossima è la **7e «Marta ha ricevuto»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7b ([#169](https://github.com/av3rgfx/EEcard3/pull/169)) e i documenti del 26/12 ([#170](https://github.com/av3rgfx/EEcard3/pull/170)) sono nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **la contabile del bonifico di ƎE** la apre, fra i clienti, solo chi ha ricevuto quei soldi, o chi rappresenta oggi la società che li ha ricevuti. Paolo legge ancora cifra, giorno, stato e la ricevuta della consegna;
+- **l'IBAN è in Connetto.** Sara lo scrive in agenzia, con Marta davanti e il suo documento, e dice dove l'ha letto; una cifra copiata male si rifiuta. Ogni cambio resta con data, autore e verifica; le quattro regole le tiene anche il database. Se è di una società viene chi la rappresenta oggi. Quello di ƎE lo scrive solo chi mantiene Connetto, con un comando;
+- **Luca copia** intestatario, IBAN e causale da «Dove pagare», legge «Conto cambiato il …» e che ƎE non chiede mai per email o SMS di pagare su un altro conto. Marta legge il suo conto; Paolo solo il nome;
+- **il foglio «Dove si paga»** ha l'IBAN stampato. Se il conto cambia torna da consegnare in ogni casa che paga lì, e solo in quelle: Sara lo legge nella conferma e, finché non è fatto, nella scheda della casa;
+- **chi in agenzia non viene mai:** foglio e informativa si chiudono anche con «Comunicato in un altro modo», come e quando. «Al banco» si scrive solo se è vero;
+- **in «Registra la consegna»** Sara legge il conto su cui mandare il bonifico, e a Marta «Se non le hai mai dato l'IBAN…» si dice solo quando manca. Se il conto cambia mentre ha la pagina aperta, al primo invio non si registra e lo legge, con che cosa controllare; al secondo registra.
+
+**Pagine.** Nessun indirizzo nuovo; cambiano la casa di chi abita e di chi possiede, la pagina della persona e della società, «Al banco» di chi abita, la scheda della casa, «Registra la consegna» e il foglio da stampare. Prima e dopo, telefono e computer, in [docs/schermate/7d/](docs/schermate/7d/), con il foglio in PDF.
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere e sul foglio stampato. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Luca, dal telefono, fa il bonifico e non vuole sbagliare conto; Sara, al computer, copia un IBAN con Marta davanti. **Primi 5 secondi:** per Luca quanto, entro quando e a chi; per Sara che cosa le manca da fare.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Bassa | «Registra la consegna», conto di una società | «Glicini Immobiliare S.r.l..», due punti | un punto solo | P37 (P) |
+| 2 | Bassa | casa di Luca, telefono | l'IBAN va a capo | tenuto: va a capo fra un gruppo di quattro e l'altro, e «Copia» lo prende intero | P20 (M) |
+| 3 | Bassa | casa di Luca | «Conto cambiato il …» in ambra resta per tutto l'affitto, e un avviso che c'è sempre si smette di leggere | tenuto, da confermare: chi ha un bonifico automatico può non aprire la pagina per mesi | P33 (P) |
+| 4 | Bassa | «Registra la consegna», conto cambiato | l'avviso è in cima, e il conto nuovo su cui controllare sta più sotto, soprattutto dal telefono | tenuto: il fuoco va sull'avviso, il conto ha il suo titolo e l'avviso dice che cosa confrontare | P26 (P) |
+| 5 | Bassa | scheda della casa | ««Dove si paga» da consegnare» sta sopra i dati della casa | tenuto: è l'unica cosa da fare lì; quando è fatta scende | P16 (P) |
+
+*Da conservare:* ogni dato con il suo «Copia» accanto; l'IBAN a gruppi di quattro ovunque; prima il documento, poi i numeri. *Non verificabile da qui:* persone, telefoni veri, una banca vera, uno screen reader, una stampante.
+
+**Prove viste rosse.** *La contabile:* 7, poi verdi. *L'IBAN e il foglio:* scritte prima quelle della cifra di controllo e del database; la prova che cerca l'IBAN in ogni pagina, quella del comando e quelle nel browser sono nate **dopo** il codice. Perciò, alla fine, **una difesa tolta per volta** in una copia dell'app, 34 volte: dove le prove restavano verdi ne è stata aggiunta una; adesso ognuna ne fa diventare rossa almeno una. *Le correzioni delle riletture:* rosse prima, o tolta la correzione e viste tornare rosse; quelle sulla rete, nell'app vera. *Le correzioni chieste dall'orchestratrice:* dieci rosse prima (sette del server, tre nel browser), poi verdi, e un'altra nel browser per ciò che ha trovato la loro rilettura; sei difese tolte una per volta, tutte viste rosse. Una difesa in più non si raggiunge da nessuna pagina: «Registra la consegna» che non mostra mai il conto di ƎE.
+
+**Controlli.** Tipi e scrittura senza errori; **2.040 prove su 2.040**; 43 PDF come attesi (veraPDF); costruzione riuscita. Nel browser **164 prove su 164** prima delle correzioni delle riletture; dopo, qui, le 45 delle pagine toccate, e tutte su GitHub. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato. Delle prove di prima cambiano quelle sulla contabile, per la decisione del 26/12/2026, e poche altre, per i testi nuovi o perché partono da un database senza il conto.
+
+**Velocità** (ms, nella sessione cloud, oggi più lenta di ieri; la tabella è in ARCHITECTURE.md): la casa di chi entra 20,0–21,6 su 36 (prima 16,7–19,8), la scheda della casa 27,1–27,8 su 39 (prima 25,3–26,5), la pagina di una persona 30,6–31,1 su 33 (prima 27,7–28,5), la coda 27,3–29,2 su 30 (prima 26,9–27,3). Dopo le ultime correzioni, tre giri: la casa di chi entra 20,7–20,9, la pagina di una persona 27,2–31,5, la coda 26,2–27,6. Controlli 49 su 49, da soli. *Da sapere:* coda e pagina della persona hanno poco spazio per la 7e e la 7f.
+
+**Revisioni.** OCR in delega: 35 file rivedibili, poi i 4 cambiati dopo le riletture, tutti letti; nessun difetto critico o alto. Corretti, con la loro prova: la pagina di una persona leggeva tutta la tabella dei conti (trovato dalla misura); il comando, se il database rifiutava, stampava l'IBAN nel terminale; il fuoco non tornava sull'errore al secondo invio uguale. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Un lettore indipendente,** su tutto il codice, che ha guardato prima di tutto chi legge che cosa: nessuna fuga dell'IBAN né della contabile, nessun difetto critico o alto, **tre medi,** corretti; poi ha riletto le correzioni, tre volte; ciò che ha trovato lì (la rete che cade a metà, il solo nome o la sola cifra che cambiano a pagina aperta, un testo non vero) è corretto:
+- senza rete, o con la rete che cade subito dopo «Copia», la pagina spariva, e con lei l'IBAN: adesso si guarda a parte se conto e cifra da pagare sono ancora quelli, e si rilegge solo se sono cambiati;
+- Sara leggeva «Chi paga con bonifico vede subito il conto nuovo», ma chi ha già pagato lo vede dal primo mese da pagare, e chi non ha l'account o non è ancora entrato non lo vede; e se nessuno paga su quel conto non c'era niente da ridare;
+- Sara leggeva «resta scritto nella scheda della casa» anche per una società in affitto, e non è vero.
+
+**La rilettura della sessione orchestratrice** (26/12/2026), su tutta la proposta: nessuna fuga, nessun difetto critico o alto, **tre medi,** corretti, con la loro prova:
+- in «Registra la consegna» nessuno diceva a Sara che il conto era cambiato mentre mandava il bonifico;
+- il foglio stampato poteva dire due intestatari, quello della casa e quello scritto in banca: adesso uno solo;
+- «Conto cambiato il …» mancava a chi aveva avuto il foglio prima di entrare in casa.
+
+Con loro, l'intestatario si conta come lo conta il database: una faccina in un nome lungo lo faceva rifiutare lì, e l'IBAN finiva nel registro del database. Il lettore indipendente ha riletto queste differenze: niente di critico, alto o medio, quattro bassi. Corretti due: l'avviso del conto cambiato mancava se, con la rete caduta, quei soldi li aveva già consegnati un'altra persona; e nessuna prova avrebbe visto il foglio di un'altra casa contare come il proprio. Uno era una frase imprecisa di ARCHITECTURE.md, uno è nella 7m.
+
+I bassi rimasti sono scritti in ARCHITECTURE.md («Dalla rilettura indipendente») e in docs/PIANO.md, nella 7m, nel 7-bis e nel 17-bis.
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7d». **Le più importanti:**
+1. **la decisione sulle contabili vale anche per quella di ƎE** (lettura dell'agente). *Alternativa:* Paolo la apre come prima, fino al parere sulla privacy;
+2. **un foglio già dato con l'IBAN scritto a mano torna da consegnare** quando l'IBAN entra in Connetto. *Motivo:* nessuno sa che cosa c'era scritto. *Alternativa:* lasciarlo valido: meno fogli da ridare, ma un errore di copiatura resta nascosto;
+3. **la verifica:** la persona davanti, il documento, e nome e IBAN letti su un foglio o nell'app della banca. Mai per telefono o email;
+4. **«Conto cambiato il …» resta finché dura l'affitto,** anche se è cambiato solo l'intestatario. *Alternativa:* toglierlo dopo qualche mese;
+5. **a mese pagato l'IBAN sparisce** con tutto «Dove pagare», e con lui «Conto cambiato»: chi ha già pagato lo sa dal foglio, e Sara legge di avvisare chi ha un bonifico automatico. *Alternativa,* più sicura: mostrare anche allora il conto nuovo e l'avviso; cambia la pagina del mese pagato.
+
+*Le altre:* «chi l'ha comunicato» è l'operatore che lo segna; degli IBAN di prima si leggono solo le ultime quattro cifre; per chi lavora l'IBAN intero sta solo nella pagina di chi lo riceve, nel foglio e in «Registra la consegna».
+
+**Rimandato dal piano:** il cambio di dove si paga a una casa attiva, l'inquilino in più e il foglio per una società in affitto (17-bis); chi può cambiare un IBAN e la pagina dell'agenzia (7-bis). Quando il conto cambia, una società in affitto Sara la deve avvisare da sola: glielo dice la conferma, non la scheda della casa.
+
+*Non provato:* Scalingo; persone; una banca vera; una stampante vera.
+
+*Proposta:* [#171](https://github.com/av3rgfx/EEcard3/pull/171), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+
+*Domande aperte:* sono le sei della sezione qui sotto, invariate; la prima serve prima della 7f.
+
+*Prossimo passo:* la **sessione 7e «Marta ha ricevuto»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (26 dicembre 2026, decisioni dell'utente nei documenti)
 Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall'orchestratrice, **senza codice**. L'utente ha riletto le scelte fatte dall'agente nel pezzo 7 e ha deciso. **A che pezzo siamo:** pezzo 7, due sessioni di dieci; la prossima è la **7d «Dove si paga»** (messaggio in START_HERE.md).
 
@@ -9,8 +76,8 @@ Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall
 
 | Che cosa | Sessione |
 |---|---|
-| Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa |
-| «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d |
+| Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa (*fatto*) |
+| «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d (*fatto*) |
 | Lo stesso bonifico può rientrare senza domanda se Sara scrive il giorno di oggi invece di quello della banca; e, quando si potrà rifare un affitto nella stessa casa, se manca il giorno d'ingresso di una persona nuova | 7e |
 | I soldi arrivati a chi possiede non dicono la base della verifica né il giorno dell'accredito | 7f |
 | Una casa si può attivare senza nessun inquilino, e poi non se ne può più aggiungere: ƎE non registra incassi | 7f per la riga che avvisa, 17-bis per aggiungerlo |
@@ -283,7 +350,7 @@ Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ric
 
 ### Ciò che resta fuori dal pezzo 6 (chi lo decide, o in quale pezzo arriva)
 - **Decide l'utente:**
-  1. *Cambia nella 7d: la apre solo chi ha ricevuto quei soldi (decisione del 26/12/2026 sulle contabili; che valga anche per quella di ƎE è da confermare, in cima).* **chi apre la contabile** (scelta della 6e). La apre chi possiede la casa **oggi e la possedeva già il giorno del bonifico**: così Paolo legge l'IBAN intero di Marta. Non la apre più chi l'ha venduta, e non la apre chi l'ha comprata dopo. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
+  1. *Cambiato nella 7d: la apre solo chi ha ricevuto quei soldi (decisione del 26/12/2026 sulle contabili; che valga anche per quella di ƎE è da confermare).* **chi apre la contabile** (scelta della 6e). La apre chi possiede la casa **oggi e la possedeva già il giorno del bonifico**: così Paolo legge l'IBAN intero di Marta. Non la apre più chi l'ha venduta, e non la apre chi l'ha comprata dopo. *Raccomandazione:* lasciarla com'è fino al parere sulla privacy, perché è la prova anche dei suoi soldi; se il parere dice di no, si restringe a chi riceve, e gli altri leggono solo che c'è;
   2. **«Chi fa cosa» dice a Luca che ƎE consegna a Marta** e che conferma lei. È una decisione approvata nel pezzo 4; Luca simulato se ne è stupito. *Raccomandazione:* lasciarlo;
   3. **le parole già approvate** che i clienti simulati hanno capito male: «Parte tra pochi secondi», «Invia», «contabile», «la consegna è arrivata», e quando arriva un bonifico scritto dentro «Non lo vedi ancora?». Le proposte sono in DESIGN.md, sessione 6f;
   4. **un bonifico fatto in banca di cui in Connetto non c'è niente:** se Sara si dimentica anche di caricare la contabile, un'altra persona non può saperlo. *Alternativa:* un segno «bonifico in corso» prima di andare in banca, cioè un passo in più ogni volta. *Raccomandazione:* chiedere prima al collaboratore di ƎE come fanno oggi;
@@ -315,7 +382,7 @@ Motivo e alternative di ognuna sono dov'è scritto fra parentesi. Sono tutte rev
 - **6b** (DESIGN.md): «Consegne da fare» sopra «Attivazioni da completare», al contrario della scelta H del ticket.
 - **6c** (ARCHITECTURE.md): dieci righe per gruppo nella coda invece di venti.
 - **6d** (ARCHITECTURE.md e DESIGN.md): chi compra legge anche le consegne di prima; i soldi di un mese passato restano in pagina finché aspettano; i messaggi solo a chi ha pagato e a chi riceve, per email o SMS, e uno solo se tutto accade lo stesso giorno; in «Ricevute» si apre la più recente; il numero della fattura visibile a chi possiede.
-- **6e** (ARCHITECTURE.md): chi apre la contabile (*cambia nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare, in cima*); «Annulla» prima che il «Ricevuto» parta; al banco il «Cambia» sempre «di persona»; il «Ricevuto» che manca fuori dalla coda.
+- **6e** (ARCHITECTURE.md): chi apre la contabile (*cambiato nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare*); «Annulla» prima che il «Ricevuto» parta; al banco il «Cambia» sempre «di persona»; il «Ricevuto» che manca fuori dalla coda.
 - **6f** (ARCHITECTURE.md): «Bonifici senza «Ricevuto»» in «Oggi», ultimi 60 giorni e dieci righe; le ultime 12 consegne nello «Storico»; gli avvisi che non bloccano; lo stesso PDF ammesso con un avviso; una contabile mai registrata tenuta 7 giorni invece di uno; 100 KB al massimo per un modulo.
 - **I testi** di tutte e sei le sessioni (DESIGN.md, da «sessione 6a» a «sessione 6f»), insieme a quelli del pezzo 13.
 
@@ -367,7 +434,7 @@ Fatta la **sessione 6e «Il bonifico e il «Ricevuto»»** del pezzo 6 «La cons
 *Proposta:* [#165](https://github.com/av3rgfx/EEcard3/pull/165), senza unione automatica, perché tocca il guardiano. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Schermate prima e dopo in [docs/schermate/6e/](docs/schermate/6e/).
 
 *Da confermare* (scelte dell'agente, con motivo e alternative):
-- in ARCHITECTURE.md, «Esiti della sessione 6e»: **chi apre la contabile** (*cambia nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare, in cima*), che porta il conto corrente di chi riceve (solo chi possiede oggi e possedeva il giorno del bonifico); «Annulla» che ferma il «Ricevuto» prima che parta, e quindi la pagina da tenere aperta 8 secondi; al banco la fonte del «Cambia» sempre «di persona»; il «Ricevuto» che non compare nella coda;
+- in ARCHITECTURE.md, «Esiti della sessione 6e»: **chi apre la contabile** (*cambiato nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare*), che porta il conto corrente di chi riceve (solo chi possiede oggi e possedeva il giorno del bonifico); «Annulla» che ferma il «Ricevuto» prima che parta, e quindi la pagina da tenere aperta 8 secondi; al banco la fonte del «Cambia» sempre «di persona»; il «Ricevuto» che non compare nella coda;
 - in DESIGN.md, «Testi e forme dell'agente nella sessione 6e»: le parole nuove, fra cui «Parte tra pochi secondi. Resta su questa pagina.» e i rifiuti della contabile.
 
 *Prossimo passo:* la **sessione 6f**, controlli di fine pezzo e resoconto (messaggio in START_HERE.md).

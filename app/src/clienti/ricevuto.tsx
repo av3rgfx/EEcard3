@@ -162,12 +162,13 @@ function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: Re
 
 // «Cambia» (PRODUCT.md §10.3, «Come il proprietario riceve la consegna»): chiuso è una riga. Funziona anche senza JavaScript.
 const COME = { agenzia: "In agenzia", bonifico: "Con bonifico" } as const;
-export function ComePreferisci({ casa, preferenza, perLa, telefono }: { casa: string; preferenza: keyof typeof COME; perLa: string | null; telefono: string | null }) {
-  // Connetto non sa se ƎE ha già il conto di chi riceve: lo si dice prima e dopo aver scelto (fine del pezzo 6).
-  const seMancaIlConto = `Se non le hai mai dato l'IBAN${perLa ? " della società" : ""}, chiama ƎE.`;
+export function ComePreferisci({ casa, preferenza, ibanManca, perLa, telefono }: { casa: string; preferenza: keyof typeof COME; ibanManca: boolean; perLa: string | null; telefono: string | null }) {
+  // Se ƎE non ha ancora il conto di chi riceve lo si dice prima e dopo aver scelto (fine del pezzo 6). Dalla 7d Connetto lo sa; ma ƎE può
+  // averlo fuori da Connetto, e allora non serve richiamare.
+  const seMancaIlConto = ibanManca ? `Se non le hai mai dato l'IBAN${perLa ? " della società" : ""}, chiama ƎE.` : null;
   const cheCosaVuolDire = {
     agenzia: "Passi a ritirarli in contanti, negli orari di apertura.",
-    bonifico: `${perLa ? conIlPunto(`ƎE li manda sul conto di ${perLa}`) : "ƎE li manda sul tuo conto."} ${seMancaIlConto}`,
+    bonifico: `${perLa ? conIlPunto(`ƎE li manda sul conto di ${perLa}`) : "ƎE li manda sul tuo conto."}${seMancaIlConto ? ` ${seMancaIlConto}` : ""}`,
   };
   const invio = useFetcher<Esito>();
   const [controllo, daCapo] = useControllo(invio.data);
@@ -245,7 +246,7 @@ export function ComePreferisci({ casa, preferenza, perLa, telefono }: { casa: st
         </invio.Form>
       </details>
       {salvata && <Conferma testo={`Scelta salvata: ${COME[preferenza].toLowerCase()}. La vede anche ƎE.`} />}
-      {salvata && preferenza === "bonifico" && (
+      {salvata && preferenza === "bonifico" && seMancaIlConto && (
         <p className="text-base wrap-anywhere">
           <ConIlNumero testo={seMancaIlConto} telefono={telefono} />
         </p>

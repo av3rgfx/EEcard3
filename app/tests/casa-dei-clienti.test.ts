@@ -389,6 +389,8 @@ describe("la casa del proprietario", () => {
       expect(giorgio?.chiFaCosa.map((f) => f.nome)).toEqual(["Proprietà", "In affitto", "Il bonifico va a"]);
       const teresa = (await apre(TERESA)).dati.casa;
       expect(teresa?.dove).toEqual({
+        titolo: "Dove pagare",
+        conto: null,
         testo: "Con bonifico sul conto di Giorgio Valli: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.",
         orari: null,
         inAgenzia: false,

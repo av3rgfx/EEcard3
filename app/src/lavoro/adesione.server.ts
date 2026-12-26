@@ -5,6 +5,7 @@ import type { Database } from "../db.server.ts";
 import { filtroDellePersone, oggiARoma, VOCE_DELLA_SOCIETA } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, bloccaLeCaseDellAdesione } from "./attivazione.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { COME_ARRIVA_L_INFORMATIVA, fonteDiComeArriva, IN_AGENZIA, leggiComeArriva, type ErroriDiComeArriva, type ModuloDiComeArriva } from "./conto.ts";
 
 // Adesione e informativa al banco (pezzo 3, sessione 3b; PRODUCT.md §10.2, punto 3, §10.5 e §12, 21/12/2026; DESIGN.md,
 // «Al banco»; scelte dell'agente B, F, G e I del ticket .scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-
@@ -159,26 +160,30 @@ export const conAdesioneInSql = (persona: SQL, oggi: string) => sql`(
   or exists (select 1 from rappresentante r join adesione ad on ad.societa_id = r.societa_id
     where r.persona_id = ${persona} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)))`;
 
-// --- «Informativa consegnata» (scelta G): una volta per persona, con il giorno; la seconda volta non scrive niente.
+// --- «Informativa consegnata» (scelta G): una volta per persona, con il giorno; la seconda volta non scrive niente. A chi non viene in
+// agenzia arriva in un altro modo, anche per email (sessione 7d): resta scritto quale.
 export async function consegnaInformativa(
   db: Database,
   operatore: Operatore,
   personaId: string,
   oggi = oggiARoma(),
-): Promise<{ esito: "consegnata" | "gia-consegnata" | "non-trovata" }> {
+  modulo: ModuloDiComeArriva = IN_AGENZIA,
+): Promise<{ esito: "consegnata" | "gia-consegnata" | "non-trovata" } | { esito: "errori"; errori: ErroriDiComeArriva }> {
   if (!UUID.test(personaId)) return { esito: "non-trovata" };
+  const letto = leggiComeArriva(COME_ARRIVA_L_INFORMATIVA, modulo, oggi);
   return db.transaction(async (tx) => {
     const { rows } = await tx.execute(sql`
       select 1 from persona where persona.id = ${personaId} and ${filtroDellePersone(comeChi(operatore), VOCE)}`);
     if (rows.length === 0) return { esito: "non-trovata" } as const;
+    if ("errori" in letto) return { esito: "errori", errori: letto.errori } as const;
     const scritta = await tx.execute(sql`
       with nuova as (
-        insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id)
-        values (${personaId}, ${operatore.agenziaId}, ${oggi}, ${operatore.accountDiLavoroId})
+        insert into informativa (persona_id, agenzia_id, come, giorno, da_lavoro_id)
+        values (${personaId}, ${operatore.agenziaId}, ${letto.come}, ${letto.giorno}, ${operatore.accountDiLavoroId})
         on conflict do nothing
         returning persona_id)
       insert into fatto (voce, tipo, fonte, da_lavoro_id, persona_id)
-      select ${VOCE}, 'informativa-consegnata', 'banco', ${operatore.accountDiLavoroId}, persona_id from nuova`);
+      select ${VOCE}, 'informativa-consegnata', ${fonteDiComeArriva(letto.come)}, ${operatore.accountDiLavoroId}, persona_id from nuova`);
     return (scritta.rowCount ?? 0) > 0 ? ({ esito: "consegnata" } as const) : ({ esito: "gia-consegnata" } as const);
   });
 }

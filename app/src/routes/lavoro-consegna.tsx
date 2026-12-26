@@ -21,6 +21,7 @@ import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { regolaCompleta, regolaInParole } from "../lavoro/compenso.ts";
 import {
+  altroConto,
   anteprimaDellaRicevuta,
   appenaRegistrata,
   cambiatoIntanto,
@@ -29,6 +30,7 @@ import {
   chiHaRitirato,
   consegnatoAMano,
   contabileInSospeso,
+  CONTROLLA_LA_CONTABILE,
   cosaImpedisce,
   giaConsegnato,
   ilCompenso,
@@ -50,6 +52,7 @@ import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from
 import { CampoDellaContabile, useContabile, VUOTO } from "../lavoro/carica-la-contabile.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
+import { aGruppi } from "../lavoro/iban.ts";
 import { euro, importoScritto, unita } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, quandoRegistrato } from "../lavoro/incasso.ts";
 import { daRiscrivere, type MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
@@ -155,6 +158,10 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   const contabile = useContabile(casaId, inviati?.contabile ?? "");
   // L'invio non è arrivato, e intanto un'altra persona ha consegnato gli stessi incassi: i soldi possono essere usciti due volte.
   const daUnAltro = invio[0] === "non-registrato" && Boolean(inviati?.incassi.some((id) => !ora.incassi.some((i) => i.id === id)));
+  // Il bonifico può essere già partito su un conto che non è più il suo: si dice anche se il rifiuto è per un altro motivo, o se quei
+  // soldi li ha consegnati un'altra persona (sessione 7d). Quando si può solo riprovare, dopo la rete caduta, lo dice il modulo.
+  const rifiutati = daUnAltro ? inviati : risposta?.campi;
+  const contoCambiato = risposta?.esito === "conto-cambiato" || (rifiutati && altroConto(ora, rifiutati));
   const inSospeso = contabileInSospeso(ora.caricate.filter((c) => !c.mia || giaCaricate.includes(c.id)), oggi);
   return (
     <>
@@ -167,6 +174,9 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
       <div className={conIlFoglio}>
         {/* Gli avvisi stanno fuori dal modulo, che può rinascere o sparire: chi li legge non perde il fuoco. */}
         <div ref={avviso} className={cartaDelModulo}>
+          {contoCambiato && (
+            <Riquadro id="conto-cambiato" testo={`Intanto è cambiato il conto in banca di ${ora.chi}, e la consegna non è registrata. ${CONTROLLA_LA_CONTABILE}`} />
+          )}
           {gia && (
             <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
               {gia.map((c) => (
@@ -292,6 +302,40 @@ const etichetta = "text-base font-forte";
 // Un dubbio da togliersi prima di registrare: non è un errore, e il pulsante resta acceso.
 const daControllare = "rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere";
 const aiuto = "text-secondario text-testo-secondario";
+// Dove mandare il bonifico (sessione 7d): intestatario e IBAN di chi riceve, scritti con quella persona davanti. Un tocco li sceglie interi.
+function ContoDiChiRiceve({ ora }: { ora: DaConsegnare }) {
+  return (
+    <section aria-labelledby="conto-di-chi-riceve" className="flex min-w-0 flex-col gap-2 border-t border-linea-leggera pt-4">
+      <h2 id="conto-di-chi-riceve" className="text-sezione">
+        Il conto su cui mandarli
+      </h2>
+      {ora.conto ? (
+        <>
+          <dl className="flex flex-col gap-2">
+            <div className="flex flex-col">
+              <dt className="text-secondario text-testo-secondario">Intestato a</dt>
+              <dd className="text-base font-forte select-all wrap-anywhere">{ora.conto.intestatario}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-secondario text-testo-secondario">IBAN</dt>
+              <dd className="text-sezione tabular-nums select-all">{aGruppi(ora.conto.iban)}</dd>
+            </div>
+          </dl>
+          <p className={aiuto}>Scritto {ilGiorno(ora.conto.giorno)}. Se te ne arriva un altro per email o SMS non usarlo: si cambia solo in agenzia.</p>
+        </>
+      ) : (
+        <p className="text-base wrap-anywhere">
+          Non è ancora in Connetto: si scrive in agenzia, dalla pagina di{" "}
+          <Link to={ora.societaId ? `/lavoro/societa/${ora.societaId}` : `/lavoro/persone/${ora.personaId ?? ""}`} className="font-forte text-rame underline underline-offset-4">
+            {ora.chi}
+          </Link>
+          {ora.chi.endsWith(".") ? "" : "."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 const conIlMezzo = (mezzo: MezzoDellaConsegna) => (mezzo === "bonifico" ? "con bonifico" : "in contanti");
 // Il mezzo della preferenza: «in agenzia» se nessuno l'ha mai segnata.
 const preferito = (preferenza: DaConsegnare["preferenza"]): MezzoDellaConsegna => (preferenza === "bonifico" ? "bonifico" : "contanti");
@@ -339,7 +383,7 @@ function Modulo({
   const { mezzo, soloBonifico } = mezzoDaUsare(ora, netto, scelto);
   const conBonifico = mezzo === "bonifico";
   const contabile = conBonifico && caricamento.stato === "caricata" ? caricamento.id : "";
-  const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia" };
+  const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia", conto: ora.conto?.id ?? "" };
   // La delega già servita la conosce solo il server: vale finché nome e data restano quelli.
   const stessaDelega = campi?.altraPersona && scritti.altraPersona && campi.nome === scritti.nome && campi.delegaDel === scritti.delegaDel;
   const loSaIlServer = delServer?.perche === "delega-usata" && stessaDelega;
@@ -394,6 +438,7 @@ function Modulo({
     <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
       <input type="hidden" name="visto" value={visto} />
       <input type="hidden" name="preferenza" value={adesso.preferenza} />
+      <input type="hidden" name="conto" value={adesso.conto} />
       <input type="hidden" name="contabile" value={contabile} />
       <fieldset disabled={fermo} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa consegni</legend>
@@ -489,6 +534,8 @@ function Modulo({
           </p>
         </fieldset>
       )}
+
+      {!senzaRegola && conBonifico && <ContoDiChiRiceve ora={ora} />}
 
       {conFattura && (
         <div className="flex min-w-0 flex-col gap-2 border-t border-linea-leggera pt-4">
@@ -599,7 +646,7 @@ function Modulo({
           {nonRegistrata && !daUnAltro && (
             <Riquadro
               id="non-registrato"
-              testo={intanto ? `Non è registrata, e intanto è cambiato ${intanto}: ricontrolla prima di registrare.` : "Non è registrata: riprova. La rete si è interrotta prima che arrivasse."}
+              testo={intanto ? `Non è registrata, e intanto è cambiato ${intanto}: ricontrolla prima di registrare.${altroConto(ora, nonRegistrata) ? ` ${CONTROLLA_LA_CONTABILE}` : ""}` : "Non è registrata: riprova. La rete si è interrotta prima che arrivasse."}
             />
           )}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}

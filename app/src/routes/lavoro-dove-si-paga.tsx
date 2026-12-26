@@ -1,13 +1,15 @@
 import { data, Link, useLoaderData } from "react-router";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { data as giorno } from "../lavoro/chi-e-dove.ts";
+import { aGruppi } from "../lavoro/iban.ts";
 import { foglioDoveSiPaga } from "../lavoro/inquilino.server.ts";
 import type { Route } from "./+types/lavoro-dove-si-paga";
 
 // «Dove si paga» da stampare (sessione 3c, proposta 3 e scelta dell'agente B; DESIGN.md, «Al banco»): una pagina A4
 // dal browser, aperta in un'altra scheda dall'«Al banco» dell'inquilino. ƎE in testa con il suo indirizzo, la casa, la
 // proprietà, chi è in affitto e dove si paga, dalla versione in vigore dell'incarico firmata da tutti. Il conto dei
-// bonifici non è un dato di Connetto: si scrive a mano sulla riga vuota. Al posto del testo «Testo in attesa del parere
+// bonifici, dalla sessione 7d, è quello scritto in Connetto: intestatario, IBAN e causale; finché manca resta la riga vuota da scrivere a
+// mano. Al posto del testo «Testo in attesa del parere
 // legale». Nessun PDF conservato. «?casa=» è la casa in affitto.
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
@@ -39,7 +41,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? `In agenzia${foglio.indirizzoDellAgenzia ? `, ${foglio.indirizzoDellAgenzia}` : ""}, solo contanti`
       : foglio.dovePaga === "bonifico-ee"
         ? `Con bonifico sul conto di ${foglio.agenzia}`
-        : `Con bonifico sul conto della proprietà${foglio.aChi ? `, intestato a ${foglio.aChi}` : ""}`;
+        : // Di chi è il conto, non a chi è intestato: quello si legge una volta sola, sotto, com'è in banca.
+          `Con bonifico sul conto ${foglio.aChi ? `di ${foglio.aChi}` : "della proprietà"}`;
   return data(
     {
       esito: "foglio" as const,
@@ -49,7 +52,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       proprieta: foglio.proprieta.join(", "),
       inquilino: foglio.inquilino,
       comeSiPaga,
-      bonifico: foglio.dovePaga !== "agenzia",
+      ibanAMano: foglio.dovePaga !== "agenzia" && !foglio.conto,
+      conto: foglio.conto
+        ? { intestatario: foglio.conto.intestatario, iban: aGruppi(foglio.conto.iban), causale: foglio.causale, dal: giorno(foglio.conto.giorno) }
+        : null,
       versione: foglio.versione,
       consegnatoIl: foglio.consegnatoIl ? giorno(foglio.consegnatoIl) : null,
     },
@@ -110,7 +116,7 @@ export default function FoglioDoveSiPaga() {
               <dd className="text-base font-forte wrap-anywhere">{r.valore}</dd>
             </div>
           ))}
-          {pagina.bonifico && (
+          {pagina.ibanAMano && (
             <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-linea-leggera py-2">
               <dt className="text-base">Conto (IBAN), scritto a mano</dt>
               <dd className="min-w-[60%] flex-1 border-b border-testo pb-1">
@@ -122,6 +128,32 @@ export default function FoglioDoveSiPaga() {
         </dl>
         <p className="text-secondario text-testo-secondario">Dall&apos;incarico di gestione, versione {pagina.versione}.</p>
       </section>
+
+      {pagina.conto && (
+        <section aria-labelledby="bonifico" className="flex flex-col gap-3 rounded-interno border border-linea p-5 break-inside-avoid">
+          <h2 id="bonifico" className="text-sezione">
+            I dati per il bonifico
+          </h2>
+          <dl className="flex flex-col gap-3">
+            <div className="flex flex-col">
+              <dt className="text-secondario">Intestato a</dt>
+              <dd className="text-sezione wrap-anywhere">{pagina.conto.intestatario}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-secondario">IBAN</dt>
+              <dd className="text-titolo tabular-nums">{pagina.conto.iban}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-secondario">Causale, cambiando il mese ogni volta</dt>
+              <dd className="text-sezione wrap-anywhere">{pagina.conto.causale}</dd>
+            </div>
+          </dl>
+          <p className="text-base">
+            Conto scritto in Connetto il {pagina.conto.dal}: questo foglio sostituisce quelli di prima. {pagina.agenzia} non ti chiede mai per email o SMS di pagare su un altro
+            conto: se ti arriva un messaggio così, non pagare e chiama {pagina.agenzia}.
+          </p>
+        </section>
+      )}
 
       <section aria-labelledby="testo" className="flex flex-col gap-2">
         <h2 id="testo" className="text-sezione">

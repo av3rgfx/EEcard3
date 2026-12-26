@@ -37,7 +37,7 @@ import {
   type MeseAggiunto,
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
-import { RegistraIlBonifico, RegistraLaConsegna } from "../lavoro/al-banco.tsx";
+import { comEArrivato, RegistraIlBonifico, RegistraLaConsegna } from "../lavoro/al-banco.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import {
   cambiDellaCorrezione,
@@ -71,6 +71,7 @@ import {
   A_CHI_SI_CONSEGNA,
   adesioneDellaProprieta,
   COMPENSO,
+  cosaMancaAllIncarico,
   DATI_DEL_CANONE,
   datiDelCanoneInParole,
   datiInParole,
@@ -435,6 +436,58 @@ function vociDelloStorico(scheda: SchedaDellaCasa, oggi: string): VoceDelloStori
   return [...preferenze, ...consegne, ...aggiunti, ...correzioni].toReversed().sort((a, b) => b.giorno.localeCompare(a.giorno) || Date.parse(b.il) - Date.parse(a.il));
 }
 
+// «Dove si paga» di chi abita qui (sessione 7d): se il conto è cambiato torna da consegnare, e resta scritto qui finché non è fatto,
+// anche se nessuno passa in agenzia. Da fare sta in cima, fatto sta con i dati da leggere.
+function DoveSiPagaDellaCasa({ scheda, className }: { scheda: SchedaDellaCasa; className: string }) {
+  const { dati, firmatari } = scheda.incarico;
+  const manca = scheda.doveSiPaga.some((x) => x.consegnatoIl === null);
+  const indicata = dati.dovePaga === "bonifico-proprietario" ? firmatari.find((f) => f.tipo === dati.indicata?.tipo && idDelFirmatario(f) === dati.indicata.id) : undefined;
+  const senzaIban = dati.dovePaga !== "agenzia" && scheda.doveSiPaga.every((x) => x.conto === null);
+  return (
+    <section aria-labelledby="dove-si-paga" className={`flex min-w-0 flex-col gap-3 ${className}`}>
+      <h2 id="dove-si-paga" className="text-sezione">
+        {manca ? "«Dove si paga» da consegnare" : "«Dove si paga»"}
+      </h2>
+      <ul className="flex flex-col">
+        {scheda.doveSiPaga.map((x) => (
+          <li key={x.personaId} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-linea-leggera py-3">
+            <span className="flex min-w-0 flex-[1_1_15rem] flex-col">
+              <span className="text-base font-forte wrap-anywhere">{x.nome}</span>
+              <span className={`text-base wrap-anywhere ${x.consegnatoIl === null ? "text-ambra" : "text-testo-secondario"}`}>
+                {x.consegnatoIl !== null
+                  ? comEArrivato(x.come, x.consegnatoIl)
+                  : x.cambiatoIl
+                    ? `Da ridare: il foglio che ha è di prima, il conto di adesso è del ${giorno(x.cambiatoIl)}`
+                    : "Non l'ha ancora ricevuto"}
+              </span>
+            </span>
+            {x.consegnatoIl === null && (
+              <Link to={`/lavoro/persone/${x.personaId}`} className={ASPETTO.secondario}>
+                Apri «Al banco» di {x.nome}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      {senzaIban && (
+        <p className="text-base text-testo-secondario wrap-anywhere">
+          {indicata ? (
+            <>
+              L&apos;IBAN di{" "}
+              <Link to={indicata.tipo === "persona" ? `/lavoro/persone/${indicata.personaId}` : `/lavoro/societa/${indicata.societaId}`} className="font-forte text-rame underline underline-offset-4">
+                {nomeDelFirmatario(indicata)}
+              </Link>{" "}
+              non è ancora in Connetto: si scrive nella sua pagina, in agenzia. Fino ad allora sul foglio si scrive a mano.
+            </>
+          ) : (
+            "L'IBAN di ƎE non è ancora in Connetto: lo scrive chi gestisce Connetto. Fino ad allora sul foglio si scrive a mano."
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function DaInserire() {
   return <span className="font-forte text-ambra">da inserire</span>;
 }
@@ -501,6 +554,8 @@ export default function Casa() {
   const incaricoFirmato = firmatari.length > 0 && daFirmare.length === 0;
   // L'adesione di un proprietario basta per attivare la casa (PRODUCT.md §10.2, punto 3; sessione 3b).
   const adesione = adesioneDellaProprieta(firmatari);
+  // Il foglio si consegna solo con l'incarico firmato da tutti; per una società in affitto arriva con il pezzo 17-bis.
+  const doveSiPaga = scheda.doveSiPaga.length === 0 || cosaMancaAllIncarico(scheda.incarico) !== null ? null : scheda.doveSiPaga.some((x) => x.consegnatoIl === null) ? "da-consegnare" : "consegnato";
   // I dati del canone, dal contratto: insieme sono una cosa sola (decisioni dell'utente del 21/12/2026; sessione 4a).
   const datiMancanti = DATI_DEL_CANONE.filter((d) => scheda.mancanti.includes(d));
   const [primoDato] = datiMancanti;
@@ -653,6 +708,8 @@ export default function Casa() {
         />
       ))}
 
+      {doveSiPaga === "da-consegnare" && <DoveSiPagaDellaCasa scheda={scheda} className="rounded-carta bg-carta p-6 shadow-carta" />}
+
       {/* Schede da leggere: un contorno, senza l'ombra di ciò che si tocca. */}
       <div className="grid gap-6 due-colonne:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <section aria-labelledby="persone-della-casa" className={`${riquadroDaLeggere} gap-5`}>
@@ -801,6 +858,8 @@ export default function Casa() {
             </p>
           )}
         </div>
+
+        {doveSiPaga === "consegnato" && <DoveSiPagaDellaCasa scheda={scheda} className={`${riquadroDaLeggere} due-colonne:col-span-2`} />}
 
         {/* Com'era prima, chi l'ha corretto e perché: le versioni restano (PRODUCT.md §7). Dalla 5e anche i mesi aggiunti. La
             voce più recente in cima. */}

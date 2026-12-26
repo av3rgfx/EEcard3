@@ -160,7 +160,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     // cellulare: è lì che parte l'SMS «Adesione attiva».
     await database(async (db) => {
       await db.query("update persona set forma = 'femminile' where id = $1", [CHIARA]);
-      await db.query("insert into informativa (persona_id, agenzia_id, giorno, da_lavoro_id) values ($1, $2, $4, $3)", [CHIARA, AGENZIA, ID_SARA, OGGI]);
+      await db.query("insert into informativa (persona_id, agenzia_id, come, giorno, da_lavoro_id) values ($1, $2, 'in-agenzia', $4, $3)", [CHIARA, AGENZIA, ID_SARA, OGGI]);
       await db.query(
         `insert into adesione (persona_id, agenzia_id, ruolo, giorno, firmata_da_persona_id, da_lavoro_id)
          values ($1, $2, 'inquilino', $4, $1, $3)`,

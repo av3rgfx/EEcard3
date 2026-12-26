@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { FILE_FINTI } from "../prova/file-finti";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
 import { daSeguire, type Operatore } from "../src/accesso/banco.server";
 import { confermaIlRicevuto } from "../src/clienti/ricevuto.server";
@@ -94,6 +95,7 @@ const compila = async (n: number, altro: Partial<CampiDellaConsegna> = {}): Prom
     mezzo: "bonifico",
     contabile: altro.contabile ?? (await contabile(n)),
     preferenza: ora?.preferenza ?? "agenzia",
+    conto: ora?.conto?.id ?? "",
     ...altro,
   };
   return { ...campi, visto: ora ? ilRiepilogo(ora, campi).visto : "" };
@@ -233,6 +235,35 @@ describe("registrare un bonifico", () => {
       consegne: [{ modulo, da: "Sara Bianchi", il: ADESSO.toISOString(), importo: 89300, ritira: "Marta Ferri", mezzo: "bonifico" }],
     });
     expect(await quante()).toEqual(INVIATA);
+  });
+
+  // Sessione 7d: Sara fa il bonifico sull'IBAN che ha letto nella pagina, e intanto Elena l'ha cambiato.
+  describe("il conto di Marta cambia mentre Sara ha la pagina aperta", () => {
+    const scrivi = (conto: string) => contoInventato(prova.pool, ID_AGENZIA, { persona: ID_MARTA }, { iban: ibanInventato(conto), intestatario: "Marta Ferri", giorno: OGGI, da: ID_SARA });
+    const invia = (campi: CampiDellaConsegna) => registraLaConsegna(prova.db, sara, { casaId: casaN(1), modulo: randomUUID() }, campi, ADESSO);
+
+    test("con il bonifico non si registra; riletto il conto di adesso sì, con la stessa contabile", async () => {
+      const quale = await contabile();
+      // Anche se quando ha aperto la pagina l'IBAN non c'era ancora.
+      const senza = await compila(1, { contabile: quale });
+      await scrivi("MARTA 1");
+      expect(await invia(senza)).toEqual({ esito: "conto-cambiato" });
+      const primo = await compila(1, { contabile: quale });
+      await scrivi("MARTA 2");
+      expect(await invia(primo)).toEqual({ esito: "conto-cambiato" });
+      // Prima di ciò che manca nel modulo: è la cosa più urgente da leggere.
+      expect(await invia({ ...primo, fattura: "" })).toEqual({ esito: "conto-cambiato" });
+      expect(await quante()).toEqual(NESSUNA);
+      expect(await invia(await compila(1, { contabile: quale }))).toEqual(REGISTRATO);
+      expect(await quante()).toEqual(INVIATA);
+    });
+
+    test("in contanti non ferma niente", async () => {
+      await scrivi("MARTA 1");
+      const campi = await compila(1, { mezzo: "contanti", contabile: "" });
+      await scrivi("MARTA 2");
+      expect(await invia(campi)).toEqual(REGISTRATO);
+    });
   });
 
   test("due consegne della stessa casa con la stessa contabile, insieme: ne passa una", async () => {

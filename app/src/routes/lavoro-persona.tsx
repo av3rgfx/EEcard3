@@ -33,6 +33,7 @@ import {
 import { cosaVedeLaPersona, frasiDiCosaVede } from "../guardiano/cosa-vede.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import {
+  comEArrivato,
   DaChiudere,
   DaChiudereDaInquilino,
   conLaSocieta,
@@ -49,6 +50,8 @@ import { data as giorno, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from
 import { confermaDellaPreferenza, FoglioDellaPreferenza } from "../lavoro/foglio-della-preferenza.tsx";
 import { cambiaLaPreferenza } from "../lavoro/preferenza.server.ts";
 import { consegnaInformativa, firmaAdesione, type Avviso } from "../lavoro/adesione.server.ts";
+import { ConfermaDelConto, ContoPerIBonifici, FoglioDelConto, type EsitoDelContoInPagina, type RispostaDelConto } from "../lavoro/conto-per-i-bonifici.tsx";
+import { chiDeveRiavereIlFoglio, scriviIlConto } from "../lavoro/conto.server.ts";
 import { chiNonHaFirmato, cosaMancaAllIncarico, cosaMancaPerAttivare, DOVE_PAGA_IN_PAROLE, inElenco } from "../lavoro/incarico.ts";
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
 import { consegnaDoveSiPaga, firmaAdesioneDaInquilino } from "../lavoro/inquilino.server.ts";
@@ -80,7 +83,9 @@ export function meta({ loaderData: caricato }: Route.MetaArgs) {
   ];
 }
 
-const FOGLI = ["modifica", "ferma", "riapri", "cambia", "account", "preferenza"] as const;
+// Come è arrivata l'informativa, se non in agenzia (sessione 7d).
+const COME_E_ARRIVATA: Record<string, string> = { raccomandata: "mandata con raccomandata", "a-mano": "data a mano", email: "mandata per email" };
+const FOGLI = ["modifica", "ferma", "riapri", "cambia", "account", "preferenza", "conto"] as const;
 type NomeDelFoglio = (typeof FOGLI)[number];
 const eCanale = (valore: string | null): valore is Canale => valore === "email" || valore === "cellulare";
 
@@ -94,6 +99,7 @@ function cosaDice(fatto: {
   prima: string | null;
   dopo: string | null;
   passkeyCancellate: number | null;
+  fonte: string;
 }) {
   const quando = quandoDaOggi(fatto.il);
   switch (fatto.tipo) {
@@ -115,7 +121,14 @@ function cosaDice(fatto: {
     case "adesione-firmata":
       return `Adesione firmata al banco, segnata da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
     case "informativa-consegnata":
-      return `Informativa consegnata al banco da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
+      return fatto.fonte === "banco"
+        ? `Informativa consegnata al banco da ${fatto.da} il ${giornoEMese(fatto.il)}.`
+        : `Informativa ${COME_E_ARRIVATA[fatto.fonte] ?? "comunicata"}, segnata da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
+    // Mai l'IBAN: il conto, con le ultime cifre di quelli di prima, sta nella sua carta (sessione 7d).
+    case "conto-scritto":
+      return `Conto per i bonifici scritto da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
+    case "conto-cambiato":
+      return `Conto per i bonifici cambiato da ${fatto.da} il ${giornoEMese(fatto.il)}.`;
     case "account-creato":
       return `Account creato al banco da ${fatto.da} il ${giornoEMese(fatto.il)}, con ${fatto.canale === "email" ? "l'email verificata" : "il cellulare verificato"}.`;
     case "uscita-da-tutti":
@@ -160,11 +173,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (foglio === "cambia" && !eCanale(canale)) foglio = null;
   // Senza account non c'è un accesso da fermare o da cambiare: l'account nasce al banco, con «Crea l'account», solo con
   // un'adesione (sessione 3c).
-  if (!scheda.conAccount && foglio !== "modifica" && foglio !== "account" && foglio !== "preferenza") foglio = null;
+  if (!scheda.conAccount && foglio !== "modifica" && foglio !== "account" && foglio !== "preferenza" && foglio !== "conto") foglio = null;
   if (foglio === "account" && (scheda.conAccount || !scheda.puoAvereAccount)) foglio = null;
   // «Cambia» come riceve i soldi (sessione 6e): solo di una casa con qualcosa da consegnarle.
   const daCambiare = foglio === "preferenza" ? (scheda.perConsegnare.find((c) => c.casaId === q.get("casa")) ?? null) : null;
   if (foglio === "preferenza" && !daCambiare) foglio = null;
+  // Il conto si scrive solo di chi riceve i soldi di una casa (sessione 7d).
+  if (foglio === "conto" && !scheda.conto) foglio = null;
   const inCorso = eCanale(canale) ? scheda.cambi.find((c) => c.canale === canale) : undefined;
 
   // La conferma al suo posto, dopo un'azione.
@@ -248,11 +263,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       dovePaga: c.stato.dati.dovePaga ? DOVE_PAGA_IN_PAROLE[c.stato.dati.dovePaga] : null,
       manca: cosaMancaAllIncarico(c.stato),
       consegnatoIl: c.consegnatoIl,
+      come: c.come,
+      conto: c.conto,
+      finale: c.finale,
+      cambiatoIl: c.cambiatoIl,
+      ibanManca: c.stato.dati.dovePaga !== "agenzia" && c.conto === null,
+      daRistampare: fatto === "dove-si-paga-da-ristampare" && c.casaId === q.get("casa") && c.consegnatoIl === null,
     }),
   );
   const affittoDelFatto = perLInquilino.find((c) => c.casaId === q.get("casa"));
   if (fatto === "dove-si-paga-consegnato" && affittoDelFatto)
-    conferma = `«Dove si paga» per ${affittoDelFatto.casa} consegnato a ${scheda.nome} ${scheda.cognome}.`;
+    conferma =
+      affittoDelFatto.come === "in-agenzia" || !affittoDelFatto.consegnatoIl
+        ? `«Dove si paga» per ${affittoDelFatto.casa} consegnato a ${scheda.nome} ${scheda.cognome}.`
+        : `«Dove si paga» per ${affittoDelFatto.casa}, ${scheda.nome} ${scheda.cognome}: ${comEArrivato(affittoDelFatto.come, affittoDelFatto.consegnatoIl).replace(/^./, (l) => l.toLowerCase())}.`;
   if (fatto === "dove-si-paga-gia-consegnato" && affittoDelFatto)
     conferma = `Era già segnato: «Dove si paga» per ${affittoDelFatto.casa} consegnato a ${scheda.nome} ${scheda.cognome}.`;
   if (fatto === "adesione-inquilino-firmata")
@@ -267,8 +291,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         : "";
     conferma = `Account creato: ${scheda.nome} entra con un codice${dove}.${avvisoDellAdesione(q.get("avviso"))}`;
   }
-  if (fatto === "informativa-consegnata") conferma = `${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
+  if (fatto === "informativa-consegnata" && scheda.informativa)
+    conferma =
+      scheda.informativaCome === "in-agenzia"
+        ? `${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`
+        : `Informativa di ${scheda.nome} ${scheda.cognome}: ${comEArrivato(scheda.informativaCome, scheda.informativa, true).replace(/^./, (l) => l.toLowerCase())}.`;
   if (fatto === "informativa-gia-consegnata") conferma = `Era già segnato: ${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
+
+  // Il conto appena scritto, e a chi ridare «Dove si paga» (sessione 7d).
+  const adesso = scheda.conto?.adesso;
+  const esitoDelConto: EsitoDelContoInPagina | null =
+    adesso && (fatto === "conto-scritto" || fatto === "conto-cambiato" || fatto === "conto-uguale")
+      ? { fatto: fatto === "conto-scritto" ? "scritto" : fatto === "conto-cambiato" ? "cambiato" : "uguale", case: fatto === "conto-uguale" ? [] : await chiDeveRiavereIlFoglio(accesso.db, adesso.id, oggi) }
+      : null;
 
   const avviso = avvisoDelFermoDaEE(new Date());
   const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi, scheda.perLeSocieta), scheda.nome);
@@ -286,11 +321,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       conAccount: scheda.conAccount,
       forma: scheda.forma,
       informativa: scheda.informativa,
+      informativaCome: scheda.informativaCome,
       puoAvereAccount: scheda.puoAvereAccount,
       accountCreatoIl: scheda.accountCreatoIl,
       adesioneDaInquilino: scheda.adesioneDaInquilino,
     } satisfies PersonaAlBanco,
     perLInquilino,
+    conto: scheda.conto,
+    contiDelleSocieta: scheda.contiDelleSocieta,
+    esitoDelConto,
+    contoCambiatoIntanto: q.has("cambiato"),
     perIncassare: scheda.perIncassare,
     perIlBonifico: scheda.perIlBonifico,
     perConsegnare: scheda.perConsegnare,
@@ -390,8 +430,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     return typeof valore === "string" ? valore : "";
   };
   const qui = `/lavoro/persone/${encodeURIComponent(params.persona)}`;
-  const errore = (e: Errore) => data({ errore: e, incarico: null }, { status: 400 });
-  const diIncarico = (r: RispostaDellIncarico) => data({ errore: null, incarico: r }, { status: 400 });
+  type Risposta = { errore: Errore | null; incarico: RispostaDellIncarico | null; conto: RispostaDelConto | null };
+  const niente: Risposta = { errore: null, incarico: null, conto: null };
+  const errore = (e: Errore) => data<Risposta>({ ...niente, errore: e }, { status: 400 });
+  const diIncarico = (r: RispostaDellIncarico) => data<Risposta>({ ...niente, incarico: r }, { status: 400 });
   const casaId = campo("casa");
 
   switch (campo("intento")) {
@@ -475,6 +517,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (esito.esito !== "salvato") return diIncarico({ casaId, tipo: "salva", esito: esito.esito });
       return redirect(`${qui}?fatto=incarico-salvato&casa=${encodeURIComponent(casaId)}`);
     }
+    // Il conto su cui riceve i soldi, con questa persona davanti (sessione 7d). Il guardiano dell'azione è in conto.server.ts.
+    case "conto": {
+      const campi = { intestatario: campo("intestatario"), iban: campo("iban"), verificatoCon: campo("verificatoCon"), documento: campo("documento") === "si", davanti: campo("davanti"), prima: campo("prima") };
+      const esito = await scriviIlConto(accesso.db, chi, { personaId: params.persona }, campi);
+      if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "cambiato-intanto") return redirect(`${qui}?foglio=conto&cambiato=1`);
+      if (esito.esito === "errori") return data<Risposta>({ ...niente, conto: { esito: "errori", errori: esito.errori, campi } }, { status: 400 });
+      if (esito.esito === "non-indicata" || esito.esito === "senza-rappresentante") return data<Risposta>({ ...niente, conto: { esito: esito.esito, errori: {}, campi } }, { status: 409 });
+      return redirect(`${qui}?fatto=conto-${esito.esito}`);
+    }
     // Come riceve i soldi, detto di persona (sessione 6e).
     case "preferenza": {
       const scelta = campo("preferenza");
@@ -513,8 +565,10 @@ export async function action({ request, params }: Route.ActionArgs) {
       return diIncarico({ casaId, tipo: "adesione", esito: esito.esito });
     }
     case "informativa-consegna": {
-      const esito = await consegnaInformativa(accesso.db, chi, params.persona);
+      const campi = { come: campo("arrivo"), giorno: campo("giorno") };
+      const esito = await consegnaInformativa(accesso.db, chi, params.persona, undefined, campi);
       if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "errori") return diIncarico({ casaId, tipo: "informativa", esito: "errori", errori: esito.errori, campi });
       return redirect(`${qui}?fatto=${esito.esito === "consegnata" ? "informativa-consegnata" : "informativa-gia-consegnata"}`);
     }
     // «Crea l'account» (sessione 3c, scelta H): il codice al recapito nuovo, poi il codice letto dalla persona.
@@ -539,8 +593,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     // L'inquilino al banco (sessione 3c, proposta 3).
     case "dove-si-paga-consegna": {
-      const esito = await consegnaDoveSiPaga(accesso.db, chi, params.persona, casaId);
+      const campi = { come: campo("arrivo"), giorno: campo("giorno") };
+      const esito = await consegnaDoveSiPaga(accesso.db, chi, params.persona, casaId, undefined, { ...campi, conto: campo("conto") });
       if (esito.esito === "non-trovata") nonTrovata();
+      if (esito.esito === "errori") return diIncarico({ casaId, tipo: "dove-si-paga", esito: "errori", errori: esito.errori, campi });
+      // Il foglio stampato ha il conto di prima: la carta si ricarica con quello di adesso.
+      if (esito.esito === "conto-cambiato") return redirect(`${qui}?fatto=dove-si-paga-da-ristampare&casa=${encodeURIComponent(casaId)}`);
       if (esito.esito === "consegnato" || esito.esito === "gia-consegnato")
         return redirect(`${qui}?fatto=${esito.esito === "consegnato" ? "dove-si-paga-consegnato" : "dove-si-paga-gia-consegnato"}&casa=${encodeURIComponent(casaId)}`);
       return diIncarico({ casaId, tipo: "dove-si-paga", esito: esito.esito });
@@ -701,6 +759,7 @@ export default function Persona() {
         </div>
       )}
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
+      {pagina.esitoDelConto && <ConfermaDelConto esito={pagina.esitoDelConto} />}
 
       {pagina.perIncassare.map((c) => (
         <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} bonifico={inAgenzia.get(c.casaId)} oggi={pagina.oggi} principale={c === daIncassare} />
@@ -749,6 +808,17 @@ export default function Persona() {
               <Incassi incassi={pagina.ultimiPagamenti} />
             </section>
           )}
+          {pagina.conto && <ContoPerIBonifici qui={qui} conto={pagina.conto} manca={null} />}
+          {pagina.contiDelleSocieta.map((s) => (
+            <section key={s.societaId} aria-label={`Conto per i bonifici di ${s.ragioneSociale}`} className="flex flex-col gap-1 rounded-carta bg-carta p-6 shadow-carta">
+              <p className="text-base wrap-anywhere">
+                {s.manca ? "Il conto per i bonifici della società non c'è ancora: si scrive nella sua pagina." : "Il conto per i bonifici della società si cambia nella sua pagina."}
+              </p>
+              <Link to={`/lavoro/societa/${s.societaId}`} className="flex min-h-11 items-center self-start text-base font-forte text-rame underline underline-offset-4 wrap-anywhere">
+                {s.ragioneSociale}
+              </Link>
+            </section>
+          ))}
           {pagina.conAccount ? (
           <section aria-labelledby="carta-accesso" className="flex flex-col gap-4 rounded-carta bg-carta p-6 shadow-carta">
             <h2 id="carta-accesso" className="text-sezione">
@@ -988,6 +1058,19 @@ export default function Persona() {
           chi={pagina.daCambiare.chi ?? nomeIntero}
           preferenza={pagina.daCambiare.preferenza}
           chiediLaFonte={false}
+          chiudi={chiudi}
+          occupato={occupato}
+        />
+      )}
+      {pagina.foglio === "conto" && pagina.conto && (
+        <FoglioDelConto
+          key={pagina.conto.adesso?.id ?? "nuovo"}
+          chi={nomeIntero}
+          di={null}
+          davanti={pagina.id}
+          adesso={pagina.conto.adesso}
+          cambiatoIntanto={pagina.contoCambiatoIntanto}
+          risposta={risposta?.conto ?? null}
           chiudi={chiudi}
           occupato={occupato}
         />

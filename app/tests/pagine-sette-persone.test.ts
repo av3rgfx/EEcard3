@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { creaAutenticatore } from "../prova/autenticatore";
 import { pagineDa, type Pagina } from "../prova/guardiano-pagine";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati";
 import {
   caricaLeSocieta,
   ID_GLICINI,
@@ -18,6 +19,7 @@ import { creaAccesso, type Accesso } from "../src/accesso/auth.server";
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server";
 import { applicaMigrazioni } from "../src/db.server";
+import { laCoda } from "../src/lavoro/coda.server";
 import { ilRiepilogo, type DaConsegnare } from "../src/lavoro/consegna";
 import { messaggiFinti } from "../src/messaggi.server";
 import { UNA_FOTO } from "../prova/pdf-finti";
@@ -148,10 +150,10 @@ const RICEVUTE_DEI_CLIENTI = (file: string) =>
     ] as [string, Esito[]][]
   ).map(([id, esiti]): [string, Esito[]] => [`/ricevute/${id}${file}`, esiti]);
 
-// La contabile del bonifico (sessione 6e): solo chi possiede la casa, e solo di una consegna con bonifico. Luca, che ha pagato quel
-// mese, no. Il codice della contabile o della consegna non apre niente.
+// La contabile del bonifico (sessione 6e): solo Marta, che ha ricevuto quei soldi (dal 26/12/2026; prima anche Paolo, che possiede la
+// casa con lei), e solo di una consegna con bonifico. Luca, che ha pagato quel mese, no. Il codice della contabile o della consegna non apre niente.
 const CONTABILI_DEI_CLIENTI = [
-  [RICEVUTA_DEL_BONIFICO, [E, P, P, NT, NT, NT, NT, E, E, NT, NT, NT, NT]] as [string, Esito[]],
+  [RICEVUTA_DEL_BONIFICO, [E, P, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT]] as [string, Esito[]],
   ...[RICEVUTA_DELLA_CONSEGNA, RICEVUTA_CON_ANNA, RICEVUTA_DI_LUCA, ID_BONIFICO, ID_CONTABILE, ID_TIGLI, ID_CHE_NON_ESISTE, "1%20or%201=1", "%00"].map((id): [string, Esito[]] => [
     id,
     [E, NT, NT, NT, NT, NT, NT, E, E, NT, NT, NT, NT],
@@ -283,6 +285,12 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     [`/lavoro/persone/${LUCA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${ID_SENZA_ACCOUNT}?foglio=account`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}?foglio=preferenza&casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Il conto su cui riceve i soldi (sessione 7d), anche tornando dal foglio di chi è arrivato secondo e dopo averlo scritto.
+    [`/lavoro/persone/${MARTA}?foglio=conto`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}?foglio=conto&cambiato=1`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${MARTA}?fatto=conto-cambiato`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${ID_ANDREA}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${DAVIDE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}?foglio=account`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
   ],
   // Il foglio dell'adesione da stampare (sessione 3b): solo l'operatore della sua agenzia. Per chi non possiede una casa
@@ -305,6 +313,7 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // l'incarico firmato da tutti, o per chi non è in affitto lì, la pagina dice che non si stampa.
   "/lavoro/persone/:persona/dove-si-paga": [
     [`/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/persone/${DAVIDE}/dove-si-paga?casa=${ID_GLICINI_8}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_DA_ATTIVARE}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${MARTA}/dove-si-paga?casa=${ID_TIGLI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -335,6 +344,9 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     // «Cambia rappresentante» e «Non la rappresenta più»: solo l'operatore; il rappresentante di oggi nemmeno.
     [`/lavoro/societa/${ID_SOCIETA}?foglio=rappresentante`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/societa/${ID_SOCIETA}?foglio=fine-rappresentanza`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    // Il conto della società (sessione 7d): in queste pagine lo scrive l'operatore, con davanti chi la rappresenta oggi.
+    [`/lavoro/societa/${ID_SOCIETA}?foglio=conto`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
+    [`/lavoro/societa/${ID_SOCIETA}?fatto=conto-cambiato`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/societa/${ID_STUDIO_VERDI}`, [EL, EL, EL, EL, EL, EL, EL, P, NT, EL, EL, EL, EL]],
     [`/lavoro/societa/${ID_SOCIETA_LONTANA}`, [EL, EL, EL, EL, EL, EL, EL, NT, P, EL, EL, EL, EL]],
     [`/lavoro/societa/${ID_CHE_NON_ESISTE}`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
@@ -913,22 +925,22 @@ describe("la ricevuta quando un rapporto finisce, o l'accesso si ferma (sessione
     expect(Buffer.from(await risposta.arrayBuffer()).equals(PDF_PICCOLO)).toBe(true);
   });
 
-  test("chi ha comprato la casa dopo il bonifico legge la ricevuta, non la contabile con il conto di chi c'era prima; chi l'ha venduta, niente", async () => {
-    const possiede = (dal: string, al: string | null) => prova.pool.query("update proprieta set dal = $1, al = $2 where casa_id = $3 and persona_id = $4", [dal, al, ID_TIGLI, MARTA]);
+  test("chi ha comprato la casa dopo il bonifico legge la ricevuta, non la contabile con il conto di un altro; chi l'ha avuto e poi vende, niente", async () => {
+    const possiede = (chi: "proprietario" | "coproprietario", dal: string, al: string | null) =>
+      prova.pool.query("update proprieta set dal = $1, al = $2 where casa_id = $3 and persona_id = $4", [dal, al, ID_TIGLI, persona(chi).id]);
     const { rows } = await prova.pool.query<{ dal: string }>("select dal::text from proprieta where casa_id = $1 and persona_id = $2", [ID_TIGLI, MARTA]);
     try {
-      for (const [dal, al, ricevuta, contabile] of [
-        ["2025-10-10", null, P, P],
-        ["2025-10-11", null, P, NT],
-        ["2020-01-01", "2026-12-15", P, P],
-        ["2020-01-01", "2026-12-14", NT, NT],
+      // Il bonifico è del 10/10/2025, a Marta.
+      for (const [chi, dal, al, ricevuta, contabile] of [
+        ["coproprietario", "2025-10-11", null, P, NT],
+        ["proprietario", "2020-01-01", "2026-12-15", P, P],
+        ["proprietario", "2020-01-01", "2026-12-14", NT, NT],
       ] as const) {
-        await possiede(dal, al);
-        expect((await apre("proprietario", RICEVUTA_DEL_BONIFICO))["/ricevute/:ricevuta"], dal).toBe(ricevuta);
-        expect((await laContabile("proprietario")).esito, dal).toBe(contabile);
+        await possiede(chi, dal, al);
+        expect([(await apre(chi, RICEVUTA_DEL_BONIFICO))["/ricevute/:ricevuta"], (await laContabile(chi)).esito], `${chi} ${dal}`).toEqual([ricevuta, contabile]);
       }
     } finally {
-      await possiede(rows[0]?.dal ?? "2020-01-01", null);
+      for (const chi of ["proprietario", "coproprietario"] as const) await possiede(chi, rows[0]?.dal ?? "2020-01-01", null);
     }
   });
 });
@@ -1536,5 +1548,182 @@ describe("la ricevuta di prima del «Ricevuto» (fine del pezzo 6)", () => {
       }
       expect(Object.fromEntries(visti), file).toEqual(Object.fromEntries(CHI.map((chi) => [chi, chi === "operatore" ? P : DI_LAVORO.includes(chi) ? NT : EL])));
     }
+  });
+});
+
+// Gli stessi tre IBAN inventati cercati in tutto quello che ogni pagina manda, dati nascosti compresi, aperta con l'indirizzo scritto a mano
+// da ognuna delle 13 persone (sessione 7d; PRODUCT.md §10.7, «dentro luogo del pagamento», e §12, 26/12/2026). Fuori dalle pagine dette
+// qui non ci devono essere: né nel quaderno, né in «Registrato oggi», nella ricerca, negli indirizzi, nei titoli o nei registri del server.
+describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
+  const DI_MARTA = ibanInventato("MARTA");
+  const DELLA_GLICINI = ibanInventato("GLICINI");
+  const DI_EE = ibanInventato("CONTODIEE");
+  const NUOVO_DI_MARTA = ibanInventato("MARTADUE");
+  const TUTTI = { Marta: DI_MARTA, Glicini: DELLA_GLICINI, "ƎE": DI_EE } as const;
+  const SARA = persona("operatore").id;
+  const senzaSpazi = (testo: string) => testo.replace(/[\s\u00a0]+/g, "").toUpperCase();
+  const registri: string[] = [];
+
+  // Con il bonifico al proprietario ƎE non trattiene il compenso e non ha un termine per consegnare.
+  const doveSiPaga = (casa: string, dove: string) =>
+    prova.pool.query(`begin; set local session_replication_role = replica; update incarico set dove_paga = '${dove}', compenso_come = null, compenso_valore = null, compenso_iva = null,
+      ${dove === "bonifico-proprietario" ? "compenso_trattenuto = null, termine_giorni = null, numero_visibile = false" : "compenso_trattenuto = false, termine_giorni = 10, numero_visibile = null"} where casa_id = '${casa}'; commit`);
+
+  // Tutto quello che una pagina manda a chi la apre: i dati, un file, dove rimanda, il titolo.
+  async function mandato(modulo: Modulo & { meta?: (a: { loaderData: unknown }) => unknown }, percorso: string, indirizzo: string, chi: Chi) {
+    const { dati } = await esitoDi(() => modulo.loader?.({ request: richiesta(indirizzo, chi), params: parametri(percorso, indirizzo), context: {} }));
+    if (dati instanceof Response) return `${await dati.clone().text()} ${JSON.stringify([...dati.headers])}`;
+    const loaderData = dati && typeof dati === "object" && "data" in dati && "init" in dati ? dati.data : dati;
+    const titolo = JSON.stringify(loaderData && typeof loaderData === "object" ? (modulo.meta?.({ loaderData }) ?? null) : null);
+    for (const iban of [...Object.values(TUTTI), NUOVO_DI_MARTA]) expect(senzaSpazi(titolo), `il titolo di ${indirizzo}`).not.toContain(iban);
+    return JSON.stringify(dati ?? null);
+  }
+  async function ciSiLegge() {
+    const visti: Record<string, string[]> = {};
+    for (const [percorso, indirizzi] of Object.entries(ATTESI)) {
+      const modulo = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "");
+      if (!modulo?.loader) continue;
+      for (const [indirizzo] of indirizzi)
+        for (const chi of CHI) {
+          const tutto = senzaSpazi(await mandato(modulo, percorso, indirizzo, chi));
+          for (const [di, iban] of Object.entries(TUTTI)) if (tutto.includes(iban)) (visti[`${di}: ${chi}`] ??= []).push(indirizzo);
+        }
+    }
+    return visti;
+  }
+
+  beforeAll(async () => {
+    for (const come of ["log", "info", "warn", "error", "debug"] as const) vi.spyOn(console, come).mockImplementation((...cose) => void registri.push(cose.map(String).join(" ")));
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: MARTA }, { iban: DI_MARTA, intestatario: "Marta Ferri", giorno: "2026-12-10", da: SARA });
+    await contoInventato(prova.pool, ID_AGENZIA, { societa: ID_GLICINI, davanti: ID_ANDREA }, { iban: DELLA_GLICINI, intestatario: "Glicini Immobiliare S.r.l.", giorno: "2026-12-14", da: SARA });
+    await contoInventato(prova.pool, ID_AGENZIA, "ƎE", { iban: DI_EE, intestatario: "ƎE Gestioni", giorno: "2026-12-10", da: SARA });
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+  });
+
+  const LA_CASA = [`/casa`, `/casa/${ID_TIGLI}`, `/casa/${ID_TIGLI}?come=proprietario`];
+  // Sara lo legge dove le serve: nella pagina di chi riceve i soldi, e sul foglio da consegnare a chi paga lì.
+  const LA_PAGINA_DI_MARTA = ["", "?foglio=preferenza&casa=" + ID_TIGLI, "?foglio=conto", "?foglio=conto&cambiato=1", "?fatto=conto-cambiato", "?foglio=account"].map((q) => `/lavoro/persone/${MARTA}${q}`);
+  const LA_PAGINA_DELLA_GLICINI = ["", "?foglio=modifica", "?foglio=rappresentante", "?foglio=fine-rappresentanza", "?foglio=conto", "?fatto=conto-cambiato"].map((q) => `/lavoro/societa/${ID_GLICINI}${q}`);
+  // «Registra la consegna», dove manda i soldi incassati: non nelle consegne già registrate.
+  const LA_CONSEGNA = (casa: string, ...moduli: string[]) => moduli.map((m) => `/lavoro/case/${casa}/consegna?modulo=${m}`);
+  const PER_MARTA = [...LA_PAGINA_DI_MARTA, ...LA_CONSEGNA(ID_TIGLI, ID_MODULO)];
+  const PER_LA_GLICINI = [...LA_PAGINA_DELLA_GLICINI, ...LA_CONSEGNA(ID_GLICINI_8, ID_CONSEGNA)];
+  const IL_FOGLIO_DI_LUCA = `/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_TIGLI}`;
+  const IL_FOGLIO_DI_DAVIDE = `/lavoro/persone/${DAVIDE}/dove-si-paga?casa=${ID_GLICINI_8}`;
+
+  test.each<[string, string, string, Record<string, string[]>]>([
+    [
+      "in Via dei Tigli si paga in agenzia, in Via dei Glicini a ƎE",
+      "agenzia",
+      "bonifico-ee",
+      { "Marta: operatore": PER_MARTA, "Glicini: operatore": PER_LA_GLICINI, "ƎE: operatore": [IL_FOGLIO_DI_DAVIDE] },
+    ],
+    [
+      "in Via dei Tigli si paga a Marta, in Via dei Glicini alla società",
+      "bonifico-proprietario",
+      "bonifico-proprietario",
+      {
+        "Marta: inquilino": LA_CASA,
+        "Marta: coinquilino": LA_CASA,
+        "Marta: operatore": [...PER_MARTA, IL_FOGLIO_DI_LUCA],
+        "Glicini: operatore": [...PER_LA_GLICINI, IL_FOGLIO_DI_DAVIDE],
+      },
+    ],
+    [
+      "in Via dei Tigli si paga a ƎE",
+      "bonifico-ee",
+      "bonifico-ee",
+      {
+        "ƎE: inquilino": LA_CASA,
+        "ƎE: coinquilino": LA_CASA,
+        "Marta: operatore": PER_MARTA,
+        "Glicini: operatore": PER_LA_GLICINI,
+        "ƎE: operatore": [IL_FOGLIO_DI_LUCA, IL_FOGLIO_DI_DAVIDE],
+      },
+    ],
+  ])(
+    "%s: solo loro, solo lì",
+    async (_caso, tigli, glicini, attesi) => {
+      await doveSiPaga(ID_TIGLI, tigli);
+      await doveSiPaga(ID_GLICINI_8, glicini);
+      // Il suo conto Marta lo legge sempre nella sua casa, e Andrea quello della società che rappresenta oggi. Paolo mai. Andrea ha due case: «/casa»
+      // è il loro elenco, senza i dati del conto.
+      const voluti: Record<string, string[]> = { "Marta: proprietario": LA_CASA, "Glicini: rappresentante di oggi": [`/casa/${ID_GLICINI_8}`], ...attesi };
+      const inOrdine = (r: Record<string, string[]>) => Object.fromEntries(Object.entries(r).map(([chi, dove]) => [chi, dove.toSorted()]));
+      expect(inOrdine(await ciSiLegge())).toEqual(inOrdine(voluti));
+    },
+    60_000,
+  );
+
+  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, scrive o cambia un conto; Sara sì, e l'IBAN resta solo dove si legge", async () => {
+    const conti = async () => (await prova.pool.query<{ n: string }>("select count(*) as n from conto_bancario")).rows[0]?.n;
+    const prima = await conti();
+    const idDi = async (iban: string) => (await prova.pool.query<{ id: string }>("select id from conto_bancario where iban = $1", [iban])).rows[0]?.id ?? "";
+    const modulo = { intento: "conto", intestatario: "Marta Ferri", iban: NUOVO_DI_MARTA, verificatoCon: "app-della-banca", documento: "si", davanti: MARTA, prima: await idDi(DI_MARTA) };
+    const dellaSocieta = { ...modulo, davanti: ID_ANDREA, prima: await idDi(DELLA_GLICINI) };
+    const manda = async (percorso: string, indirizzo: string, chi: Chi, m: Record<string, string>, origine = ORIGINE) => {
+      const domanda = richiesta(indirizzo, chi, m);
+      domanda.headers.set("origin", origine);
+      const azione = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "")?.action;
+      try {
+        return await azione?.({ request: domanda, params: parametri(percorso, indirizzo), context: {} });
+      } catch (e) {
+        if (e instanceof Response) return e;
+        throw e;
+      }
+    };
+    for (const chi of CHI.filter((c) => c !== "operatore"))
+      for (const [percorso, indirizzo, m] of [
+        ["/lavoro/persone/:persona", `/lavoro/persone/${MARTA}`, modulo],
+        ["/lavoro/societa/:societa", `/lavoro/societa/${ID_GLICINI}`, dellaSocieta],
+        ["/casa", "/casa", modulo],
+        ["/casa/:casa", `/casa/${ID_TIGLI}`, modulo],
+        ["/profilo", "/profilo", modulo],
+      ] as const) {
+        const risposta = await manda(percorso, indirizzo, chi, m);
+        expect(risposta instanceof Response ? risposta.status : "nessuna risposta", `${chi}, ${indirizzo}`).toBeGreaterThanOrEqual(300);
+      }
+    expect((await manda("/lavoro/persone/:persona", `/lavoro/persone/${MARTA}`, "operatore", modulo, "https://altrove.example")) as Response).toMatchObject({ status: 403 });
+    expect(await conti()).toBe(prima);
+
+    // Sara sì: la risposta e l'indirizzo dove rimanda non dicono l'IBAN.
+    const risposta = (await manda("/lavoro/persone/:persona", `/lavoro/persone/${MARTA}`, "operatore", modulo)) as Response;
+    expect([risposta.status, risposta.headers.get("location")]).toEqual([302, `/lavoro/persone/${MARTA}?fatto=conto-cambiato`]);
+    expect(await conti()).toBe(String(Number(prima) + 1));
+
+    // Nel database sta solo nella sua tabella: né nel quaderno, né in un'altra.
+    const { rows: tabelle } = await prova.pool.query<{ nome: string }>("select format('%I.%I', table_schema, table_name) as nome from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') and table_type = 'BASE TABLE'");
+    const conLIban: string[] = [];
+    for (const { nome } of tabelle)
+      if ((await prova.pool.query(`select from ${nome} t where upper(regexp_replace(t::text, '\\s', '', 'g')) like any($1) limit 1`, [[...Object.values(TUTTI), NUOVO_DI_MARTA].map((i) => `%${i}%`)])).rowCount) conLIban.push(nome);
+    expect(conLIban).toEqual(["public.conto_bancario"]);
+
+    // La ricerca non lo conosce, scritto intero o a pezzi; in «Registrato oggi» c'è il cambio, senza le cifre.
+    for (const q of [NUOVO_DI_MARTA, NUOVO_DI_MARTA.replace(/(.{4})/g, "$1 ").trim(), NUOVO_DI_MARTA.slice(-8)]) {
+      const trovati = JSON.stringify(await manda("/lavoro/cerca", "/lavoro/cerca", "operatore", { q }));
+      expect(trovati).not.toContain(MARTA);
+    }
+    // Il quaderno ha il giorno vero del database, non quello di questa prova.
+    const { rows: giorni } = await prova.pool.query<{ oggi: string }>("select (now() at time zone 'Europe/Rome')::date::text as oggi");
+    const registrato = JSON.stringify(await laCoda(prova.db, { accountId: "", accountDiLavoroId: SARA, agenziaId: ID_AGENZIA, nome: "Sara", cognome: "Bianchi" }, giorni[0]?.oggi));
+    expect(registrato).toContain("Conto per i bonifici cambiato");
+    expect(senzaSpazi(registrato)).not.toContain(NUOVO_DI_MARTA);
+    expect(senzaSpazi(registri.join(" "))).not.toMatch(new RegExp([...Object.values(TUTTI), NUOVO_DI_MARTA].join("|")));
+  }, 60_000);
+
+  test("una cifra sbagliata: a Sara torna il suo foglio, e nemmeno quella resta scritta da qualche parte", async () => {
+    const sbagliato = `${NUOVO_DI_MARTA.slice(0, -1)}${NUOVO_DI_MARTA.endsWith("9") ? "8" : "9"}`;
+    const { rows } = await prova.pool.query<{ id: string; n: string }>("select conto_in_vigore($1, $2, null) as id, (select count(*) from conto_bancario) as n", [ID_AGENZIA, MARTA]);
+    const azione = moduli.get(pagine.find((p) => p.percorso === "/lavoro/persone/:persona")?.file ?? "")?.action;
+    const risposta = await azione?.({
+      request: richiesta(`/lavoro/persone/${MARTA}`, "operatore", { intento: "conto", intestatario: "Marta Ferri", iban: sbagliato, verificatoCon: "app-della-banca", documento: "si", davanti: MARTA, prima: rows[0]?.id ?? "" }),
+      params: { persona: MARTA },
+      context: {},
+    });
+    expect(risposta).toMatchObject({ data: { conto: { esito: "errori", errori: { iban: { errore: "controllo" } } } }, init: { status: 400 } });
+    expect((await prova.pool.query<{ n: string }>("select count(*) as n from conto_bancario")).rows[0]?.n).toBe(rows[0]?.n);
+    expect(senzaSpazi(registri.join(" "))).not.toContain(sbagliato);
   });
 });

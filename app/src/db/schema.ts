@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { MOTIVI_DEL_FERMO } from "../accesso/motivi.ts";
 import { COME_SI_CALCOLA, IVA_DEL_COMPENSO } from "../lavoro/compenso.ts";
+import { COME_ARRIVA_IL_FOGLIO, COME_ARRIVA_L_INFORMATIVA, CON_CHE_COSA_SI_VERIFICA } from "../lavoro/conto.ts";
 import { TIPI_DI_FILE } from "../lavoro/ricevuta.ts";
 import {
   type AnyPgColumn,
@@ -609,12 +610,15 @@ export const informativa = pgTable(
     personaId: uuid("persona_id").notNull(),
     agenziaId: agenziaDelRapporto(),
     giorno: date("giorno", { mode: "string" }).notNull(),
+    // In agenzia, oppure in un altro modo (sessione 7d): chi abita può non venire mai.
+    come: text("come", { enum: COME_ARRIVA_L_INFORMATIVA }).notNull(),
     daLavoroId: uuid("da_lavoro_id")
       .notNull()
       .references(() => accountDiLavoro.id),
     creataIl: creatoIl("creata_il"),
   },
   (t) => [
+    check("informativa_come", sql`${t.come} in ('in-agenzia', 'raccomandata', 'a-mano', 'email')`),
     foreignKey({
       name: "informativa_persona_della_stessa_agenzia",
       columns: [t.personaId, t.agenziaId],
@@ -625,11 +629,75 @@ export const informativa = pgTable(
   ],
 );
 
+// Il conto su cui si fa un bonifico (sessione 7d; PRODUCT.md §12, 26/12/2026): della persona o della società che riceve i soldi, o
+// di ƎE (persona e società vuote), uno per tutte le case. Vale quello con il numero più alto; quelli di prima restano, ognuno con
+// il giorno, chi l'ha scritto e la base della verifica: per una persona o una società, con che cosa l'operatore ha controllato
+// nome e IBAN e chi aveva davanti; per ƎE, la verifica scritta da chi mantiene Connetto. Il database controlla le cifre dell'IBAN
+// (iban_valido) e che davanti ci fosse chi rappresentava la società (trigger conto_bancario_valido, migrazione 0035); una riga
+// non cambia e non si cancella. Quale conto valga per una casa lo dice conto_della_casa.
+export const contoBancario = pgTable(
+  "conto_bancario",
+  {
+    id: id(),
+    agenziaId: uuid("agenzia_id")
+      .notNull()
+      .references(() => agenzia.id),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    numero: integer("numero").notNull(),
+    // Com'è in banca: chi fa il bonifico deve scriverlo uguale.
+    intestatario: text("intestatario").notNull(),
+    iban: text("iban").notNull(),
+    giorno: date("giorno", { mode: "string" }).notNull(),
+    verificatoCon: text("verificato_con", { enum: CON_CHE_COSA_SI_VERIFICA }),
+    davantiPersonaId: uuid("davanti_persona_id"),
+    daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
+    // Solo per quello di ƎE.
+    verifica: text("verifica"),
+    scrittoDa: text("scritto_da"),
+    creatoIl: creatoIl("creato_il"),
+  },
+  (t) => [
+    unique("conto_bancario_id_agenzia_unica").on(t.id, t.agenziaId),
+    foreignKey({
+      name: "conto_bancario_persona_della_stessa_agenzia",
+      columns: [t.personaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    foreignKey({
+      name: "conto_bancario_societa_della_stessa_agenzia",
+      columns: [t.societaId, t.agenziaId],
+      foreignColumns: [societa.id, societa.agenziaId],
+    }),
+    foreignKey({
+      name: "conto_bancario_davanti_della_stessa_agenzia",
+      columns: [t.davantiPersonaId, t.agenziaId],
+      foreignColumns: [persona.id, persona.agenziaId],
+    }),
+    // Un cambio per volta, per ognuno; gli stessi indici servono alle chiavi esterne e a trovare il conto in vigore.
+    uniqueIndex("conto_bancario_uno_per_volta").on(t.agenziaId, t.personaId, t.numero),
+    uniqueIndex("conto_bancario_uno_per_volta_della_societa").on(t.agenziaId, t.societaId, t.numero),
+    uniqueIndex("conto_bancario_uno_per_volta_di_ee").on(t.agenziaId, t.numero).where(sql`${t.personaId} is null and ${t.societaId} is null`),
+    index("conto_bancario_davanti_persona_id_indice").on(t.davantiPersonaId, t.agenziaId),
+    indice("conto_bancario", t.daLavoroId),
+    check("conto_bancario_iban", sql`iban_valido(${t.iban})`),
+    check("conto_bancario_intestatario", sql`length(btrim(${t.intestatario})) between 2 and 100 and ${t.numero} > 0`),
+    check(
+      "conto_bancario_verificato",
+      sql`case when num_nonnulls(${t.personaId}, ${t.societaId}) = 1
+          then coalesce(${t.verificatoCon}, '') in ('foglio-della-banca', 'app-della-banca') and ${t.davantiPersonaId} is not null and ${t.daLavoroId} is not null
+            and ${t.davantiPersonaId} = coalesce(${t.personaId}, ${t.davantiPersonaId}) and num_nonnulls(${t.verifica}, ${t.scrittoDa}) = 0
+          else num_nonnulls(${t.personaId}, ${t.societaId}, ${t.verificatoCon}, ${t.davantiPersonaId}, ${t.daLavoroId}) = 0
+            and length(btrim(coalesce(${t.verifica}, ''))) > 0 and length(btrim(coalesce(${t.scrittoDa}, ''))) > 0 end`,
+    ),
+  ],
+);
+
 // «Dove si paga» consegnato all'inquilino al banco (PRODUCT.md §10.2, punto 2; proposta 3 e scelta B del pezzo 3;
 // sessione 3c): la comunicazione scritta, da ƎE per conto della proprietà, di dove si paga il canone, presa dalla
-// versione dell'incarico in vigore, firmata da tutti i proprietari. Una per inquilino e per versione: con un incarico
-// nuovo (pezzo 17-bis) si consegna di nuovo. Il database controlla la versione e le firme alla scrittura (trigger
-// dove_si_paga_valido, migrazione 0018) e non la lascia cambiare né cancellare.
+// versione dell'incarico in vigore, firmata da tutti i proprietari. Una per inquilino, versione e conto: con un incarico
+// nuovo (pezzo 17-bis), o con un conto nuovo (sessione 7d), si consegna di nuovo. Il database controlla la versione, le firme e
+// il conto alla scrittura (trigger dove_si_paga_valido, migrazioni 0018 e 0035) e non la lascia cambiare né cancellare.
 export const doveSiPaga = pgTable(
   "dove_si_paga",
   {
@@ -639,6 +707,10 @@ export const doveSiPaga = pgTable(
       .references(() => inquilino.id),
     incaricoId: uuid("incarico_id").notNull(),
     agenziaId: agenziaDelRapporto(),
+    // Il conto scritto sul foglio. Vuoto se si paga in agenzia, o se il conto non era in Connetto e si è scritto a mano.
+    contoId: uuid("conto_id"),
+    // In agenzia, oppure in un altro modo: con raccomandata o a mano fuori dall'agenzia. Mai per email o SMS.
+    come: text("come", { enum: COME_ARRIVA_IL_FOGLIO }).notNull(),
     giorno: date("giorno", { mode: "string" }).notNull(),
     daLavoroId: uuid("da_lavoro_id")
       .notNull()
@@ -651,7 +723,15 @@ export const doveSiPaga = pgTable(
       columns: [t.incaricoId, t.agenziaId],
       foreignColumns: [incarico.id, incarico.agenziaId],
     }),
-    uniqueIndex("dove_si_paga_uno_per_inquilino_e_versione").on(t.inquilinoId, t.incaricoId),
+    foreignKey({
+      name: "dove_si_paga_conto_della_stessa_agenzia",
+      columns: [t.contoId, t.agenziaId],
+      foreignColumns: [contoBancario.id, contoBancario.agenziaId],
+    }),
+    check("dove_si_paga_come", sql`${t.come} in ('in-agenzia', 'raccomandata', 'a-mano')`),
+    uniqueIndex("dove_si_paga_uno_per_conto").on(t.inquilinoId, t.incaricoId, t.contoId),
+    uniqueIndex("dove_si_paga_uno_senza_conto").on(t.inquilinoId, t.incaricoId).where(sql`${t.contoId} is null`),
+    index("dove_si_paga_conto_id_indice").on(t.contoId, t.agenziaId),
     index("dove_si_paga_incarico_id_indice").on(t.incaricoId, t.agenziaId),
     indice("dove_si_paga", t.daLavoroId),
   ],
@@ -1463,6 +1543,8 @@ export const limiteRichieste = pgTable("limite_richieste", {
 // a chi sono arrivati i soldi, quanti e chi l'ha detto stanno lì; «da_lavoro_id» è vuoto se l'ha confermato chi li ha ricevuti.
 // Dalla sessione 6b «consegna-registrata» della casa nella voce «consegna», con la sua consegna («consegna_id»): l'inquilino
 // quella voce non la legge mai.
+// Dalla sessione 7d «conto-scritto» e «conto-cambiato», della persona nella voce «adesione-e-documento» o della società nella voce
+// «dati-della-societa»: solo che è successo, chi e quando. L'IBAN sta nella tabella conto_bancario e in nessun altro posto.
 export const VOCI_DEI_FATTI = ["accesso", "incarico-di-gestione", "contratto", "dati-della-societa", "adesione-e-documento", "canone", "consegna"] as const;
 export const TIPI_DEI_FATTI = [
   "fermato",
@@ -1486,6 +1568,8 @@ export const TIPI_DEI_FATTI = [
   "casa-attivata",
   "account-creato",
   "dove-si-paga-consegnato",
+  "conto-scritto",
+  "conto-cambiato",
   "uscita-da-tutti",
   "canone-corretto",
   "incasso-registrato",
@@ -1504,8 +1588,9 @@ export const fatto = pgTable(
     il: timestamp("il", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
     voce: text("voce", { enum: VOCI_DEI_FATTI }).notNull(),
     tipo: text("tipo", { enum: TIPI_DEI_FATTI }).notNull(),
-    // Da dove arriva: piattaforma, banco, telefono, email, piano carta.
-    fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta"] }).notNull(),
+    // Da dove arriva: piattaforma, banco, telefono, email, piano carta. Dalla sessione 7d «Dove si paga» e l'informativa possono
+    // arrivare anche con raccomandata o a mano fuori dall'agenzia: allora non è mai «banco».
+    fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta", "raccomandata", "a-mano"] }).notNull(),
     // Chi l'ha fatto in agenzia. Vuoto solo per ciò che fa la persona da sé (controllo «fatto_chi_lo_fa»).
     daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
     // Il contenitore, secondo la voce: la persona (accesso), la casa (incarico di gestione) o la locazione (contratto).
@@ -1581,7 +1666,7 @@ export const fatto = pgTable(
               or (${t.tipo} = 'consegna-ricevuta' and ${t.personaId} is not null and ${t.fonte} = 'piattaforma')
               or (${t.tipo} = 'preferenza-cambiata' and (${t.personaId} is null) = (${t.fonte} <> 'piattaforma'))))
         or (${t.voce} = 'dati-della-societa'
-            and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
+            and ${t.tipo} in ('societa-creata', 'ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata', 'conto-scritto', 'conto-cambiato')
             and ${t.societaId} is not null and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null
             and ${t.rappresentanteId} is null)
         or (${t.voce} = 'dati-della-societa' and ${t.tipo} in ('rappresentante-dal', 'rappresentante-fino-al')
@@ -1590,10 +1675,14 @@ export const fatto = pgTable(
         or (${t.voce} = 'dati-della-societa' and ${t.tipo} = 'adesione-firmata'
             and ${t.societaId} is not null and ${t.rappresentanteId} is null
             and ${t.personaId} is null and ${t.casaId} is null and ${t.locazioneId} is null)
-        or (${t.voce} = 'adesione-e-documento' and ${t.tipo} in ('adesione-firmata', 'informativa-consegnata')
+        or (${t.voce} = 'adesione-e-documento' and ${t.tipo} in ('adesione-firmata', 'informativa-consegnata', 'conto-scritto', 'conto-cambiato')
             and ${t.personaId} is not null and ${t.casaId} is null and ${t.locazioneId} is null and ${t.societaId} is null))`,
     ),
-    check("fatto_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')`),
+    check(
+      "fatto_fonte",
+      sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')
+        or (${t.fonte} in ('raccomandata', 'a-mano') and ${t.tipo} in ('dove-si-paga-consegnato', 'informativa-consegnata'))`,
+    ),
     // Da sé, dalla piattaforma: «esci da tutti i dispositivi», i due «Ricevuto» e il «Cambia» di chi riceve.
     check(
       "fatto_chi_lo_fa",
@@ -1627,7 +1716,7 @@ export const fatto = pgTable(
     check(
       "fatto_della_societa_completo",
       sql`${t.voce} <> 'dati-della-societa'
-        or (${t.tipo} in ('societa-creata', 'rappresentante-dal', 'rappresentante-fino-al', 'adesione-firmata') and ${t.prima} is null and ${t.dopo} is null)
+        or (${t.tipo} in ('societa-creata', 'rappresentante-dal', 'rappresentante-fino-al', 'adesione-firmata', 'conto-scritto', 'conto-cambiato') and ${t.prima} is null and ${t.dopo} is null)
         or (${t.tipo} in ('ragione-sociale-cambiata', 'partita-iva-cambiata', 'sede-cambiata')
             and ${t.prima} is not null and ${t.dopo} is not null and ${t.prima} <> ${t.dopo})`,
     ),

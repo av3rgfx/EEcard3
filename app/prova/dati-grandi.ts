@@ -8,6 +8,7 @@ import {
   agenzia,
   cambioDiRecapito,
   casa,
+  contoBancario,
   creazioneDiAccount,
   doveSiPaga,
   fatto,
@@ -27,6 +28,7 @@ import {
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { misureDelPilota } from "../src/notte/misure.server.ts";
 import { FILE_FINTI } from "./file-finti.ts";
+import { ibanInventato } from "./iban-inventati.ts";
 import { accountDi, firmePrimaDellaRegola, OGGI, svuota } from "./via-dei-tigli.ts";
 
 // Dati inventati grandi per i controlli di velocità (ARCHITECTURE.md, «Velocità con molti utenti»): circa 2.000 case
@@ -66,6 +68,8 @@ export type DatiGrandi = {
   // Dalla sessione 3c: «Dove si paga» consegnato agli inquilini delle case attive, e i «Crea l'account» rimasti a metà.
   doveSiPaga: Riga<typeof doveSiPaga>[];
   creazioni: Riga<typeof creazioneDiAccount>[];
+  // Dalla sessione 7d: i conti su cui si paga, con i loro cambi, nell'ordine in cui sono stati scritti.
+  conti: Riga<typeof contoBancario>[];
 };
 
 // Generatore pseudocasuale mulberry32: stesso seme, stessa sequenza, su ogni computer.
@@ -145,6 +149,7 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     informative: [],
     doveSiPaga: [],
     creazioni: [],
+    conti: [],
   };
   const agenziaId = dati.agenzia.id;
   const nuovaPersona = () => {
@@ -335,7 +340,41 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
   aggiungiDoveSiPaga(dati, c);
   aggiungiLeCreazioniDiAccount(dati, c);
   aggiungiICanoni(dati, c);
+  aggiungiIConti(dati, c, oggi);
   return dati;
+}
+
+// Sessione 7d, in fondo perché i dati di prima restino quelli del seme: nell'ultimo mese quattro su cinque di chi riceve i soldi di una
+// casa hanno portato il loro IBAN, uno su quattro di loro l'ha già cambiato, e quello di ƎE è cambiato una volta. Più del vero, per
+// misurare il caso peggiore. Gli IBAN sono inventati, di una banca che non esiste.
+function aggiungiIConti(dati: DatiGrandi, c: ReturnType<typeof casuale>, oggi: number) {
+  const agenziaId = dati.agenzia.id;
+  const dette = new Set<string>();
+  const nomi = new Map(dati.persone.map((p) => [p.id, `${p.nome} ${p.cognome}`]));
+  const societa = new Map(dati.societa.map((s) => [s.id, s.ragioneSociale]));
+  const alle10 = (quel: number) => new Date(quel * GIORNO + 9 * 3_600_000);
+  const iban = () => ibanInventato(String(dati.conti.length + 1));
+  const diEE = (numero: number, quel: number) => ({ id: c.id(), agenziaId, numero, intestatario: "Agenzia d'esempio", iban: iban(), giorno: data(quel), verifica: "Contratto del conto", scrittoDa: "Chi mantiene Connetto" });
+  dati.conti.push(diEE(1, oggi - 30));
+  dati.conti.push(diEE(2, oggi - 12));
+  for (const i of dati.incarichi) {
+    const [personaId, societaId] = [i.indicataPersonaId ?? null, i.indicataSocietaId ?? null];
+    const chi = personaId ?? societaId;
+    if (!chi || dette.has(chi)) continue;
+    dette.add(chi);
+    if (c.numero() < 0.2) continue;
+    const primo = oggi - c.intero(10, 30);
+    const giorni = c.numero() < 0.25 ? [primo, primo + c.intero(1, 9)] : [primo];
+    for (const [n, quel] of giorni.entries()) {
+      const davantiPersonaId = personaId ?? dati.rappresentanti.find((r) => r.societaId === societaId && r.dal <= data(quel) && (r.al === null || r.al >= data(quel)))?.personaId;
+      // Una società che nessuno rappresenta non può portarlo.
+      if (!davantiPersonaId) break;
+      const daLavoroId = c.uno(dati.operatori).id;
+      const intestatario = personaId ? (nomi.get(personaId) ?? "") : (societa.get(societaId ?? "") ?? "");
+      dati.conti.push({ id: c.id(), agenziaId, personaId, societaId, numero: n + 1, intestatario, iban: iban(), giorno: data(quel), verificatoCon: c.uno(["foglio-della-banca", "app-della-banca"]), davantiPersonaId, daLavoroId });
+      dati.fatti.push({ id: c.id(), voce: personaId ? "adesione-e-documento" : "dati-della-societa", tipo: n === 0 ? "conto-scritto" : "conto-cambiato", personaId, societaId, fonte: "banco", daLavoroId, il: alle10(quel) });
+    }
+  }
 }
 
 // Sessione 4a (scelta dell'agente M del pezzo 4), in fondo perché i dati di prima restino quelli del seme: ogni locazione
@@ -369,7 +408,7 @@ function aggiungiLeAdesioni(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
     const adesioneId = c.id();
     const daLavoroId = f.daLavoroId;
     dati.adesioni.push({ id: adesioneId, personaId, agenziaId, ruolo: "proprietario", giorno: quel, firmataDaPersonaId: personaId, daLavoroId });
-    dati.informative.push({ id: c.id(), personaId, agenziaId, giorno: quel, daLavoroId });
+    dati.informative.push({ id: c.id(), personaId, agenziaId, come: "in-agenzia", giorno: quel, daLavoroId });
     const il = alle10(quel);
     dati.fatti.push({ id: c.id(), voce: "adesione-e-documento", tipo: "adesione-firmata", personaId, adesioneId, fonte: "banco", daLavoroId, il });
     dati.fatti.push({ id: c.id(), voce: "adesione-e-documento", tipo: "informativa-consegnata", personaId, fonte: "banco", daLavoroId, il });
@@ -410,7 +449,7 @@ function aggiungiDoveSiPaga(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
     const diQuelGiorno = (proprietari.get(casaId) ?? []).filter((p) => p.al === null || p.al >= quel);
     if (diQuelGiorno.length === 0 || !diQuelGiorno.every((p) => firmate.has(`${i.id}/${p.personaId ?? p.societaId ?? ""}`))) continue;
     const daLavoroId = c.uno(dati.operatori).id;
-    dati.doveSiPaga.push({ id: c.id(), inquilinoId: x.id, incaricoId: i.id, agenziaId, giorno: quel, daLavoroId });
+    dati.doveSiPaga.push({ id: c.id(), inquilinoId: x.id, incaricoId: i.id, agenziaId, come: "in-agenzia", giorno: quel, daLavoroId });
     dati.fatti.push({
       id: c.id(),
       voce: "contratto",
@@ -681,6 +720,18 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await aBlocchi(dati.informative, (b) => tx.insert(informativa).values(b));
     // Dopo incarichi, firme e inquilini: il database controlla l'incarico firmato da tutti (sessione 3c).
     await aBlocchi(dati.doveSiPaga, (b) => tx.insert(doveSiPaga).values(b));
+    // Prima il primo conto di ognuno, poi i cambi. Due su tre di chi paga su un conto hanno già riavuto il foglio, con quel conto
+    // (sessione 7d); gli altri no, e la scheda della loro casa lo dice.
+    await aBlocchi(dati.conti, (b) => tx.insert(contoBancario).values(b));
+    await tx.execute(sql`
+      with rifatti as (
+        insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, conto_id, come, giorno, da_lavoro_id)
+        select d.inquilino_id, d.incarico_id, d.agenzia_id, k.id, case abs(hashtext(d.id::text)) % 4 when 0 then 'raccomandata' else 'in-agenzia' end, ${OGGI}::date - 1, d.da_lavoro_id
+        from dove_si_paga d join incarico i on i.id = d.incarico_id join conto_bancario k on k.id = conto_della_casa(i.casa_id, ${OGGI}::date - 1)
+        where abs(hashtext(d.inquilino_id::text)) % 3 < 2 returning inquilino_id, come, da_lavoro_id)
+      insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, persona_id, il)
+      select 'contratto', 'dove-si-paga-consegnato', case r.come when 'in-agenzia' then 'banco' else r.come end, r.da_lavoro_id, x.locazione_id, x.persona_id, ${OGGI}::date - interval '14 hours'
+      from rifatti r join inquilino x on x.id = r.inquilino_id`);
     await aBlocchi(dati.creazioni, (b) => tx.insert(creazioneDiAccount).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));

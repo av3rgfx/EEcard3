@@ -7,7 +7,7 @@ import { avvisoDellaConsegna, type MeseNelMessaggio } from "./avvisi-del-canone.
 import { avvisaChiPuo, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
-import { CONSEGNE_NELLO_STORICO, cosaImpedisce, GIORNI_DEI_BONIFICI, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
+import { altroConto, CONSEGNE_NELLO_STORICO, cosaImpedisce, GIORNI_DEI_BONIFICI, ilRiepilogo, pulito, type CampiDellaConsegna, type DaConsegnare, type GiaConsegnato, type Impedimento, type RigaDellaConsegna } from "./consegna.ts";
 import { leggiData } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDellaConsegna, type SenzaRicevuta } from "./ricevuta.server.ts";
@@ -51,6 +51,8 @@ const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
       and exists (select from proprieta q where q.casa_id = c.id and (q.persona_id = x.persona_id or q.societa_id = x.societa_id)
         and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)), false) as "siConsegna",
     c.consegna_preferita as preferenza, coalesce(x.compenso_trattenuto, false) as trattenuto, ${REGOLA} as regola,
+    (select json_build_object('id', k.id, 'intestatario', k.intestatario, 'iban', k.iban, 'giorno', k.giorno) from conto_bancario k
+      where k.id = conto_in_vigore(c.agenzia_id, x.persona_id, x.societa_id) and num_nonnulls(x.persona_id, x.societa_id) = 1) as conto,
     contanti_consegnati(x.persona_id, x.societa_id, ${oggi}::date) as "contantiOggi",
     (select coalesce(json_agg(json_build_object('id', y.id, 'giorno', y.giorno, 'chi', coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale),
         'carta', (select r.carta from ricevuta r where r.incasso_id = y.id),
@@ -217,6 +219,8 @@ export type EsitoConsegna =
   | { esito: "cambiato" }
   // Intanto chi riceve ha cambiato come vuole i soldi: si rilegge prima di mandarli.
   | { esito: "preferenza-cambiata" }
+  // Intanto è cambiato il suo conto in banca, e il bonifico può essere partito su quello di prima: si legge, e poi si registra (sessione 7d).
+  | { esito: "conto-cambiato" }
   | { esito: "impedito"; impedimento: Impedimento }
   // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
   | SenzaRicevuta
@@ -230,6 +234,7 @@ async function controlla(db: Esecutore, casaId: string, ora: DaConsegnare, campi
   const { righe, compenso, netto, visto } = ilRiepilogo(ora, campi);
   if (visto !== campi.visto) return { cambiato: true };
   if ((ora.preferenza ?? "agenzia") !== campi.preferenza) return { altraPreferenza: true };
+  if (altroConto(ora, campi)) return { contoCambiato: true };
   const impedimento = cosaImpedisce(ora, campi, oggi) ?? (await contabileSparita(db, casaId, campi)) ?? (await delegaGiaUsata(db, casaId, ora, campi, oggi));
   if (impedimento) return { impedimento };
   const { mezzo } = campi;
@@ -340,12 +345,13 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiCasa, campi:
       const [ora] = (await tx.execute<DaConsegnare>(situazione(operatore, di.casaId, oggi))).rows;
       if (!ora) return { esito: "non-trovata" };
 
-      const { spariti, altraPreferenza, impedimento, registra } = await controlla(tx, di.casaId, ora, campi, oggi);
+      const { spariti, altraPreferenza, contoCambiato, impedimento, registra } = await controlla(tx, di.casaId, ora, campi, oggi);
       if (spariti) {
         const consegne = await chiLiHaConsegnati(tx, di.casaId, spariti);
         return consegne.length > 0 ? { esito: "gia-consegnato", consegne } : { esito: "cambiato" };
       }
       if (altraPreferenza) return { esito: "preferenza-cambiata" };
+      if (contoCambiato) return { esito: "conto-cambiato" };
       if (impedimento) return { esito: "impedito", impedimento };
       if (!registra) return { esito: "cambiato" };
       const { righe, netto, mezzo, fattura, delega, contabile } = registra;

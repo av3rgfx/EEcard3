@@ -280,7 +280,7 @@ export async function caricaViaDeiTigli(db: Database) {
     await tx.insert(doveSiPaga).values(
       inquilini
         .filter((x) => x.al === null && x.dal !== null)
-        .map((x) => ({ inquilinoId: x.id, incaricoId: ID_INCARICO_TIGLI, agenziaId: ID_AGENZIA, giorno: x.dal ?? "", daLavoroId: idDi("operatore") })),
+        .map((x) => ({ inquilinoId: x.id, incaricoId: ID_INCARICO_TIGLI, agenziaId: ID_AGENZIA, come: "in-agenzia" as const, giorno: x.dal ?? "", daLavoroId: idDi("operatore") })),
     );
     // Le adesioni e le informative di chi ha un account a Via dei Tigli 14 (sessione 3b, scelta dell'agente P): firmate e
     // consegnate al banco il primo giorno del rapporto. Marta e Paolo da proprietari; Luca, Anna e Marco da inquilini.
@@ -302,7 +302,7 @@ export async function caricaViaDeiTigli(db: Database) {
       })),
     );
     await tx.insert(informativa).values(
-      aderenti.map(([tipo, , giorno]) => ({ personaId: idDi(tipo), agenziaId: ID_AGENZIA, giorno, daLavoroId: idDi("operatore") })),
+      aderenti.map(([tipo, , giorno]) => ({ personaId: idDi(tipo), agenziaId: ID_AGENZIA, come: "in-agenzia" as const, giorno, daLavoroId: idDi("operatore") })),
     );
     // I canoni dal primo mese della locazione a dicembre 2026, aperti dal compito vero del lavoro notturno (sessione 4a,
     // scelta dell'agente M): il primo giro nell'ambiente trova solo ciò che è dovuto dopo.

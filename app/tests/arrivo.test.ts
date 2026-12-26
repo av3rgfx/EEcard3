@@ -16,7 +16,7 @@ import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { giaPagato } from "../src/lavoro/incasso";
 import { paginaDellIncasso, registraLIncasso } from "../src/lavoro/incasso.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
-import { databaseVuoto } from "./aiuto";
+import { databaseVuoto, viaDeiTigliDiPrima } from "./aiuto";
 import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, GLICINI, incassaIn, locazioneN, personaN, type ArrivoScritto, type Casa } from "./incassi";
 
 // I soldi arrivati a chi possiede (pezzo 7, sessione 7a; docs/storie-di-prova.md, «Pezzo 7»; ticket
@@ -97,7 +97,7 @@ const conti = async (casa = 1) =>
     ).map((k) => [k.mese.slice(0, 7), `${String(k.pagato)}/${String(k.dovuto)}`]),
   );
 // Il modulo della consegna, tutto compilato, per quei soldi.
-const DA_CONSEGNARE = (id: string) => ({ incassi: [id], visto: String(DOVUTO), fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", preferenza: "agenzia" as const });
+const DA_CONSEGNARE = (id: string) => ({ incassi: [id], visto: String(DOVUTO), fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti" as const, contabile: "", conto: "", preferenza: "agenzia" as const });
 const esiti = (tutti: { esito: string }[]) => tutti.map((e) => e.esito).sort();
 // Confermato da Marta. Se l'ha scritto ƎE, «chi» dice chi; a un cliente, solo «ƎE».
 const DA_MARTA = { mese: FEBBRAIO, il: ADESSO.toISOString(), importo: DOVUTO, aChi: "Marta Ferri", chi: null };
@@ -703,17 +703,21 @@ describe("gli incassi, le ricevute e le consegne di prima della sessione 7a", ()
       const scritto = JSON.parse(readFileSync(giornale, "utf8")) as { entries: { idx: number }[] };
       writeFileSync(giornale, JSON.stringify({ ...scritto, entries: scritto.entries.filter((e) => e.idx <= 32) }));
       await migrate(vecchio.db, { migrationsFolder: cartella });
-      await caricaViaDeiTigli(vecchio.db);
+      await viaDeiTigliDiPrima(vecchio);
       const leggi = async <T extends object>(testo: string) => (await vecchio.pool.query<T>(testo)).rows;
       // Due case: una pagata in due volte e consegnata a metà, l'altra con due mesi insieme.
       for (const n of [1, 2]) await creaCasaIn(vecchio.pool, n, { parziali: true });
       await vecchio.db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
       const primo = await incassaIn(vecchio.pool, 1, { parti: [[FEBBRAIO, 50000]] });
+      // La consegna la scrive il codice di oggi, che legge anche il conto di chi riceve (sessione 7d): allora non c'era, e qui è finto e vuoto.
+      await vecchio.pool.query(`create table conto_bancario (id uuid, intestatario text, iban text, giorno date);
+        create function conto_in_vigore(uuid, uuid, uuid) returns uuid language sql as 'select null::uuid'`);
       const consegna = { casaId: casaN(1), modulo: randomUUID() };
       const letta = await paginaDellaConsegna(vecchio.db, sara, consegna, OGGI);
       if (!letta || letta.registrata) throw new Error("La consegna non si apre");
       const campi = { ...DA_CONSEGNARE(primo), fattura: "12/2027" };
       expect(await registraLaConsegna(vecchio.db, sara, consegna, { ...campi, visto: ilRiepilogo(letta.daConsegnare, campi).visto }, ADESSO)).toEqual({ esito: "registrato" });
+      await vecchio.pool.query("drop function conto_in_vigore; drop table conto_bancario");
       await incassaIn(vecchio.pool, 1, { parti: [[FEBBRAIO, 41000]] });
       await incassaIn(vecchio.pool, 2, { parti: [[FEBBRAIO, 91000], [MARZO, 20000]] });
 

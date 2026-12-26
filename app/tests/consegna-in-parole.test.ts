@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { ibanInventato } from "../prova/iban-inventati";
 import { compensoDaTrattenere } from "../src/lavoro/compenso";
 import {
   appenaRegistrata,
@@ -40,6 +41,7 @@ const PRATELLO: DaConsegnare = {
   rappresentante: null,
   siConsegna: true,
   preferenza: "agenzia",
+  conto: null,
   trattenuto: true,
   regola: { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" },
   contantiOggi: 0,
@@ -60,6 +62,7 @@ const campi = (altro: Partial<CampiDellaConsegna> = {}): CampiDellaConsegna => (
   mezzo: "contanti",
   contabile: "",
   preferenza: "agenzia",
+  conto: "",
   ...altro,
 });
 const BONIFICO = { mezzo: "bonifico", contabile: "00000000-0000-4000-8000-00000000c0b1" } as const;
@@ -264,11 +267,11 @@ describe("con un bonifico", () => {
     const glicini = { chi: "Glicini Immobiliare S.r.l.", personaId: null, societaId: "glicini", rappresentante: null };
     expect(inParole(perche(BONIFICO, glicini) ?? { perche: "regola" }, glicini.chi)).toBe("Glicini Immobiliare S.r.l. non ha un rappresentante oggi: senza, nessuno può confermare il bonifico.");
   });
-  test("dal modulo: il mezzo, la contabile e la preferenza che la pagina mostrava", () => {
+  test("dal modulo: il mezzo, la contabile, la preferenza e il conto in banca che la pagina mostrava", () => {
     const modulo = new FormData();
-    expect(campiDalModulo(modulo)).toMatchObject({ mezzo: "contanti", contabile: "", preferenza: "agenzia" });
-    for (const [nome, valore] of Object.entries({ mezzo: "bonifico", contabile: BONIFICO.contabile, preferenza: "bonifico" })) modulo.append(nome, valore);
-    expect(campiDalModulo(modulo)).toMatchObject({ ...BONIFICO, preferenza: "bonifico" });
+    expect(campiDalModulo(modulo)).toMatchObject({ mezzo: "contanti", contabile: "", preferenza: "agenzia", conto: "" });
+    for (const [nome, valore] of Object.entries({ mezzo: "bonifico", contabile: BONIFICO.contabile, preferenza: "bonifico", conto: "k1" })) modulo.append(nome, valore);
+    expect(campiDalModulo(modulo)).toMatchObject({ ...BONIFICO, preferenza: "bonifico", conto: "k1" });
   });
   test("dopo: a chi è andato, e se è stato confermato", () => {
     const c = { chi: "Marta Ferri", ritira: "Marta Ferri", delegaDel: null, rappresentante: null, mezzo: "bonifico" as const };
@@ -344,6 +347,18 @@ describe("che cosa è cambiato intanto", () => {
     // Elena le ha dato altri contanti per un'altra casa: questi possono andare solo con bonifico.
     expect(cambiatoIntanto({ ...PRATELLO, contantiOggi: 450_000 }, inviati)).toBe("il mezzo");
     expect(cambiatoIntanto({ ...PRATELLO, incassi: [], preferenza: "bonifico" }, inviati)).toBe("il conto e come Marta Ferri riceve i soldi");
+  });
+
+  // Sessione 7d: senza dirlo, dopo la rete caduta «Riprova» registrava un bonifico mandato sull'IBAN di prima.
+  test("il conto in banca di chi riceve, solo con un bonifico", () => {
+    const conto = { id: "k2", intestatario: "Marta Ferri", iban: ibanInventato("MARTA 2"), giorno: OGGI };
+    const conBonifico = { ...inviati, ...BONIFICO };
+    expect(cambiatoIntanto({ ...PRATELLO, conto }, { ...conBonifico, conto: "k2" })).toBe("");
+    expect(cambiatoIntanto({ ...PRATELLO, conto }, { ...conBonifico, conto: "k1" })).toBe("il conto in banca di Marta Ferri");
+    // Anche se prima non c'era, o se adesso non c'è più.
+    expect(cambiatoIntanto({ ...PRATELLO, conto }, conBonifico)).toBe("il conto in banca di Marta Ferri");
+    expect(cambiatoIntanto(PRATELLO, { ...conBonifico, conto: "k1" })).toBe("il conto in banca di Marta Ferri");
+    expect(cambiatoIntanto({ ...PRATELLO, conto }, { ...inviati, conto: "k1" })).toBe("");
   });
 });
 

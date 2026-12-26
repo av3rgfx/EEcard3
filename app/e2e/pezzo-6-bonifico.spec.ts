@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { type Browser, type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 import { UNA_FOTO, unPdf } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati.ts";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import type { Operatore } from "../src/accesso/banco.server.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
+import { aGruppi } from "../src/lavoro/iban.ts";
 import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
@@ -20,6 +22,7 @@ const delMese = (n: number) => piuGiorni(PRIMO, n - 1);
 const MARTA = "marta.ferri@esempio.it";
 const PAOLO = "paolo.gentile@esempio.it";
 const LUCA = "luca.benassi@esempio.it";
+const IBAN_DI_MARTA = ibanInventato("MARTA 1");
 const diSolito = process.env.DATABASE_URL;
 
 const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra la consegna" });
@@ -142,6 +145,12 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     const mezzo = page.getByRole("group", { name: "Come li consegni" });
     await expect(mezzo.getByRole("radio", { name: "Bonifico, come preferisce" })).toBeChecked();
     await expect(daConsegnare(page)).toHaveText("Da consegnare a Marta Ferri1.211,25 €con bonifico");
+    // Dove mandarli: finché l'IBAN manca la pagina dice dove si scrive (sessione 7d).
+    const dove = page.getByRole("region", { name: "Il conto su cui mandarli" });
+    await expect(dove).toContainText("Non è ancora in Connetto: si scrive in agenzia, dalla pagina di Marta Ferri.");
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: idDi("proprietario") }, { iban: IBAN_DI_MARTA, intestatario: "Marta Ferri", giorno: delMese(5), da: idDi("operatore") });
+    await page.reload();
+    await expect(dove).toContainText(`Intestato aMarta FerriIBAN${aGruppi(IBAN_DI_MARTA)}`);
     await page.getByLabel("Fattura del compenso").fill(`12/${ANNO}`);
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await expect(registra(page)).toHaveAccessibleDescription(/contabile/i);
@@ -389,22 +398,45 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await ancheA(page, "p6-difficile-bonifico-modulo");
   });
 
-  test("la preferenza cambia mentre Sara ha il modulo aperto: non registra, lo dice, e la contabile resta", async ({ page, context }) => {
+  test("l'IBAN di Marta e la preferenza cambiano mentre Sara ha il modulo aperto: non registra, lo dice, e la contabile resta", async ({ page, context }) => {
+    const scrivi = (conto: string) => contoInventato(prova.pool, ID_AGENZIA, { persona: idDi("proprietario") }, { iban: ibanInventato(conto), intestatario: "Marta Ferri", giorno: delMese(4), da: idDi("operatore") });
+    const avvisi = page.getByRole("alert");
+    const dove = page.getByRole("region", { name: "Il conto su cui mandarli" });
+    const caricata = page.getByRole("status").filter({ hasText: "La contabile è caricata." });
+    const contoCambiato = `Intanto è cambiato il conto in banca di Marta ${LUNGO}, e la consegna non è registrata. Controlla sulla contabile su quale IBAN hai mandato i soldi: se non è quello di adesso, chiama subito la banca.`;
+    await scrivi("MARTA 1");
     await saraEntra(page, context);
     await page.goto(`/lavoro/case/${casaN(1)}/consegna`);
     await page.getByLabel("Fattura del compenso").fill(`21/${ANNO}`);
     await contabile(page).setInputFiles(unFile("contabile.pdf", unPdf()));
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
+    await expect(dove).toContainText(aGruppi(ibanInventato("MARTA 1")));
+
+    // Sara il bonifico l'ha già fatto, sull'IBAN che ha letto qui: Connetto se ne accorge, e non perde ciò che ha scritto (sessione 7d).
+    await scrivi("MARTA 2");
+    await registra(page).click();
+    await expect(avvisi).toHaveText(contoCambiato);
+    await expect(avvisi).toBeFocused();
+    await expect(dove).toContainText(aGruppi(ibanInventato("MARTA 2")));
+    await expect(caricata).toBeVisible();
+    await expect(page.getByLabel("Fattura del compenso")).toHaveValue(`21/${ANNO}`);
+    expect((await prova.pool.query("select 1 from consegna")).rowCount).toBe(0);
+    await guarda(page, "p7d-consegna-conto-cambiato");
+    await page.setViewportSize(COMPUTER);
+    // Lo dice anche se il rifiuto è per un altro motivo, e tutti e due insieme.
+    await scrivi("MARTA 3");
     await prova.pool.query("update casa set consegna_preferita = 'agenzia' where id = $1", [casaN(1)]);
     await registra(page).click();
-    await expect(page.getByRole("alert")).toHaveText(`Intanto è cambiato come Marta ${LUNGO} riceve i soldi: adesso in agenzia. La consegna non è registrata: controlla il mezzo qui sotto.`);
+    await expect(avvisi).toHaveText([
+      contoCambiato,
+      `Intanto è cambiato come Marta ${LUNGO} riceve i soldi: adesso in agenzia. La consegna non è registrata: controlla il mezzo qui sotto.`,
+    ]);
     await expect(page.getByRole("radio", { name: "Contanti, come preferisce" })).toBeChecked();
     expect((await prova.pool.query("select 1 from consegna")).rowCount).toBe(0);
     await guarda(page, "p6-difficile-bonifico-preferenza");
     await page.setViewportSize(COMPUTER);
     // Il bonifico è già partito: si registra lo stesso, per questa volta, senza ricaricare il file.
     await page.getByRole("radio", { name: "Bonifico" }).check();
-    const caricata = page.getByRole("status").filter({ hasText: "La contabile è caricata." });
     await expect(caricata).toBeVisible();
     // Se la contabile non c'è più (il lavoro notturno la toglie dopo un giorno), dice solo questo, finché non se ne sceglie un'altra.
     await prova.pool.query("delete from contabile_della_consegna");

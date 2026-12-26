@@ -14,7 +14,7 @@ import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.
 import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { intestazione, nomeDi, preparaIFile, ricevutaDelCanone } from "../src/lavoro/ricevuta.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
-import { databaseVuoto } from "./aiuto";
+import { databaseVuoto, viaDeiTigliDiPrima } from "./aiuto";
 import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, incassaIn, locazioneN, personaN, societaN, type Casa } from "./incassi";
 
 // Il bonifico sul conto di ƎE (pezzo 7, sessione 7b; docs/storie-di-prova.md, «Pezzo 7», storia 3; ticket
@@ -750,7 +750,7 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     const letta = await paginaDellaConsegna(prova.db, sara, consegna, "2027-02-26");
     if (!letta || letta.registrata) throw new Error("La consegna non si apre");
     const [contabile] = await righe<{ id: string }>("insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) values ($1, $2, $3, '%PDF-finto') returning id", [casaN(2), ID_AGENZIA, ID_SARA]);
-    const campi = { incassi: [primo], fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "bonifico" as const, contabile: contabile?.id ?? "", preferenza: "agenzia" as const };
+    const campi = { incassi: [primo], fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "bonifico" as const, contabile: contabile?.id ?? "", conto: "", preferenza: "agenzia" as const };
     expect(await registraLaConsegna(prova.db, sara, consegna, { ...campi, visto: ilRiepilogo(letta.daConsegnare, campi).visto }, new Date("2027-02-26T09:00:00Z"))).toEqual({ esito: "registrato" });
     expect((await daPagare({ casa: 2 }))?.scritti).toMatchObject([
       { come: "mandato", arrivato: "2027-02-26", chi: "Marta Ferri", mesi: [FEBBRAIO], ricevuta: null },
@@ -984,7 +984,7 @@ describe("gli incassi e le ricevute di prima della sessione 7b", () => {
       const scritto = JSON.parse(readFileSync(giornale, "utf8")) as { entries: { idx: number }[] };
       writeFileSync(giornale, JSON.stringify({ ...scritto, entries: scritto.entries.filter((e) => e.idx <= 33) }));
       await migrate(vecchio.db, { migrationsFolder: cartella });
-      await caricaViaDeiTigli(vecchio.db);
+      await viaDeiTigliDiPrima(vecchio);
       const leggi = async <T extends object>(testo: string) => (await vecchio.pool.query<T>(testo)).rows;
       for (const n of [1, 2]) await creaCasaIn(vecchio.pool, n, { parziali: true });
       await notte(MARZO, vecchio.db);
