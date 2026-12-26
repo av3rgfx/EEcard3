@@ -10,6 +10,7 @@ import { clienteConLeCase, nonTrovata } from "../guardiano/guardiano.server.ts";
 import { Icona } from "../icone.tsx";
 import { cheNonVa, NON_SI_LEGGE, QuantoEPartito, rispostaDi, spedisci } from "../lavoro/carica-la-contabile.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
+import type { Rifiuto } from "../lavoro/contabile.ts";
 import { rifiutoPerChiAbita } from "../lavoro/contabile-di-chi-abita.ts";
 import { unita } from "../lavoro/importi.ts";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
@@ -99,6 +100,7 @@ const Titolo = ({ titolo, sotto }: { titolo: string; sotto: string }) => (
 
 // «buono»: quello che si guarda e che parte. L'indirizzo per guardarlo vale solo in questa pagina.
 type Scelto = { stato: "nessuno" } | { stato: "buono"; file: File; url: string } | { stato: "rifiutato"; testo: string };
+const rifiutato = (no: Rifiuto | "non-si-legge"): Scelto => ({ stato: "rifiutato", testo: no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no) });
 type Esito = { esito: "incerto" } | { esito: "no"; testo: string };
 const inMegabyte = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const pesoDi = (byte: number) => (byte < 100_000 ? `${String(Math.max(1, Math.round(byte / 1000)))} KB` : `${inMegabyte.format(byte / 1_000_000)} MB`);
@@ -129,12 +131,15 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     if (questo !== ultimo.current) return;
     setEsito(null);
     // Si guarda come PDF, qualunque cosa dica il file di sé.
-    setScelto(no ? { stato: "rifiutato", testo: no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no) } : { stato: "buono", file, url: URL.createObjectURL(new Blob([file], { type: "application/pdf" })) });
+    setScelto(no ? rifiutato(no) : { stato: "buono", file, url: URL.createObjectURL(new Blob([file], { type: "application/pdf" })) });
   }, []);
   useEffect(() => {
     // Scelto prima che la pagina avesse JavaScript.
     void scegli(campo.current?.files?.[0]);
-    return () => invio.current?.abort();
+    return () => {
+      invio.current?.abort();
+      invio.current = null;
+    };
   }, [scegli]);
   const url = scelto.stato === "buono" ? scelto.url : null;
   useEffect(() => () => {
@@ -143,7 +148,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
 
   const inCorso = percento !== null || controllo === "controllo";
   const troppoPresto = useIlTempoDiVederla(scelto);
-  const manda = (evento: { preventDefault: () => void; timeStamp: number }) => {
+  const manda = async (evento: { preventDefault: () => void; timeStamp: number }) => {
     evento.preventDefault();
     if (scelto.stato !== "buono" || !mesi || inCorso || invio.current || troppoPresto(evento)) return;
     daCapo();
@@ -151,13 +156,23 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     setPercento(0);
     const parte = new XMLHttpRequest();
     invio.current = parte;
+    const { file } = scelto;
     const finito = (nuovo: Esito | null) => {
       invio.current = null;
       setPercento(null);
       setEsito(nuovo);
     };
+    // Dopo averlo scelto può essere stato cancellato o cambiato: spedito così sembrerebbe la rete, e premere di nuovo non servirebbe mai.
+    const no = await cheNonVa(file);
+    // Intanto ha lasciato la pagina: non parte più niente.
+    if (invio.current !== parte) return;
+    if (no) {
+      finito(null);
+      setScelto(rifiutato(no));
+      return;
+    }
     const dove = new URLSearchParams({ modulo: pagina.modulo, per: pagina.per, a: mesi.aId, mesi: mesi.mesi.join(","), ...(sostituisce !== null && { sostituisce }) });
-    spedisci(parte, scelto.file, `/casa/${pagina.casaId}/contabile/file?${dove.toString()}`, {
+    spedisci(parte, file, `/casa/${pagina.casaId}/contabile/file?${dove.toString()}`, {
       partito: setPercento,
       caduta() {
         finito({ esito: "incerto" });
@@ -211,7 +226,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     <>
       <Titolo titolo={sostituisce !== null ? `Sostituisci la contabile ${primo.di}` : soloUna ? `Contabile ${primo.di}` : "Contabile del bonifico"} sotto={[pagina.indirizzo, soloUna ? primo.cifra : null].filter(Boolean).join(" · ")} />
       <div ref={corpo} className={cartaDelModulo}>
-        <form onSubmit={manda} className="flex min-w-0 flex-col gap-6">
+        <form onSubmit={(evento) => void manda(evento)} className="flex min-w-0 flex-col gap-6">
           <p className="text-base wrap-anywhere">
             {sostituisce !== null
               ? `Quella nuova prende il posto di quella inviata ${pagina.inviataPrima ?? ""}: ${chiLaApre} vede solo quella nuova, senza un altro messaggio. Quella di prima la apri solo tu, e ƎE.`

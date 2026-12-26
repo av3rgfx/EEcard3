@@ -12,7 +12,7 @@ type Argomenti = { request: Request; params: Record<string, string>; context: un
 type Pagina = { loader: (a: Argomenti) => Promise<unknown>; action?: (a: Argomenti) => Promise<unknown> };
 // «invia»: i campi di un modulo, da un sito; «file»: un file che parte da solo (sessione 7h); senza, la pagina si apre.
 type Come = { invia?: Record<string, string>; file?: ReadableStream<Uint8Array>; peso?: number | null; metodo?: "HEAD"; origine?: string };
-export type RispostaDellaPagina<Dati> = { stato: number; verso: string | null; dati: Dati; testo: string };
+export type RispostaDellaPagina<Dati> = { stato: number; verso: string | null; dati: Dati; testo: string; cache?: string | null };
 
 export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.Pool }) {
   const accesso = creaAccesso(db);
@@ -69,7 +69,7 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
         if (tornato instanceof Response) {
           const json = tornato.headers.get("content-type")?.startsWith("application/json");
           const testo = Buffer.from(await tornato.clone().arrayBuffer()).toString(json ? "utf8" : "latin1");
-          return { stato: tornato.status, verso: null, dati: (json ? JSON.parse(testo) : tornato) as Dati, testo };
+          return { stato: tornato.status, verso: null, dati: (json ? JSON.parse(testo) : tornato) as Dati, testo, cache: tornato.headers.get("cache-control") };
         }
         const dati = (tornato as { type?: string }).type === "DataWithResponseInit" ? (tornato as { data: unknown }).data : tornato;
         return { stato: (tornato as { init?: ResponseInit | null }).init?.status ?? 200, verso: null, dati: dati as Dati, testo: JSON.stringify(dati) };

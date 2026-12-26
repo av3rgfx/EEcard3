@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
@@ -413,6 +416,70 @@ test.describe("la contabile di Luca", () => {
     await expect(marta.getByText("Parte tra pochi secondi")).toBeVisible();
     expect(await arrivi()).toEqual([]);
     await marta.context().close();
+  });
+
+  test("il file cancellato o cambiato dopo averlo scelto: si dice che non si legge più, non che è caduta la rete; e si può riscegliere", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    const partiti: string[] = [];
+    luca.on("request", (r) => {
+      if (r.method() === "POST") partiti.push(r.url());
+    });
+    await luca.getByRole("link", { name: "Carica la contabile" }).click();
+    const cartella = await mkdtemp(path.join(tmpdir(), "connetto-prova-"));
+    const file = path.join(cartella, "bonifico.pdf");
+    const scegli = async () => {
+      await writeFile(file, unPdf());
+      // Il clic su «Scegli un altro file» svuota il campo: qui lo fa la prova.
+      await luca.locator("input[type=file]").setInputFiles([]);
+      await luca.locator("input[type=file]").setInputFiles(file);
+      await expect(luca.getByText("bonifico.pdf")).toBeVisible();
+      await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    };
+    for (const succede of [() => rm(file), () => writeFile(file, unPdf({ pagine: 3 }))]) {
+      await scegli();
+      await succede();
+      await invia(luca).click();
+      await expect(luca.getByRole("alert")).toHaveText("Questo file non si legge più. Sceglilo di nuovo.");
+      await expect(luca.getByRole("alert")).toBeFocused();
+      await expect(invia(luca)).toHaveCount(0);
+    }
+    await guarda(luca, "p7-7h-file-che-non-si-legge");
+    expect(partiti).toEqual([]);
+    expect(await contabili()).toEqual([]);
+    await scegli();
+    await invia(luca).click();
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    await luca.context().close();
+    await rm(cartella, { recursive: true });
+  });
+
+  test("chi preme e torna subito alla casa, mentre il file si rilegge, non manda niente", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    const partiti: string[] = [];
+    luca.on("request", (r) => {
+      if (r.method() === "POST") partiti.push(r.url());
+    });
+    await luca.getByRole("link", { name: "Carica la contabile" }).click();
+    await scegliIlFile(luca, unPdf());
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    // Un disco lento: il file si rilegge quando lo dice la prova.
+    await luca.evaluate(() => {
+      Blob.prototype.arrayBuffer = async function (this: Blob) {
+        await new Promise((poi) => {
+          addEventListener("letto", poi, { once: true });
+        });
+        return new Response(this).arrayBuffer();
+      };
+    });
+    // Due tocchi: il secondo non fa niente nemmeno adesso.
+    await invia(luca).dblclick();
+    await luca.goBack();
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText(/^Marzo/);
+    await luca.evaluate(() => dispatchEvent(new Event("letto")));
+    await luca.waitForTimeout(500);
+    expect(partiti).toEqual([]);
+    expect(await contabili()).toEqual([]);
+    await luca.context().close();
   });
 
   // Dopo l'entrata si torna a un file, che non è una pagina dell'app: se non si ricarica, resta una pagina vuota.

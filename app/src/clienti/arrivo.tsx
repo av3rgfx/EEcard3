@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useActionData, useFetcher, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { Link, NavigationType, useActionData, useFetcher, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, scelta, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
 import { euro, importoScritto, leggiImporto, unita } from "../lavoro/importi.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
@@ -134,7 +134,7 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   // Dopo «Sono arrivati altri soldi» «Ricevuto» compare dove c'erano le risposte: il secondo tocco di chi preme due volte non lo prende.
   // Senza JavaScript la risposta apre di nuovo la pagina, e vale lo stesso. Così anche da «Le mie case»: «Ricevuto» compare dove c'era la casa
   // toccata. Aperta dall'indirizzo o da un messaggio, il primo tocco conta subito.
-  const daUnaPagina = useNavigationType() === "PUSH";
+  const daUnaPagina = useNavigationType() === NavigationType.Push;
   const troppoPresto = useIlTempoDiVederla(altri, daUnaPagina || parametri.has("altri"));
 
   const tocca = (importo: string | null) => {

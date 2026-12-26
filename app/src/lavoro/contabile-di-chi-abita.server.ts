@@ -40,13 +40,14 @@ function cosaSiManda(casa: CasaDelCliente, m: ContabileMandata): SiManda | Exclu
   if (!casa.affitto || !a || m.mesi.some((mese, n) => a.mesi[n]?.mese !== mese)) return { esito: "cambiato", mesi: m.mesi };
   return { locazioneId: casa.affitto.locazioneId, aId: a.aId, mesi: m.mesi };
 }
-// Se intanto quei mesi sono stati pagati si dice chi l'ha confermato e quando: è la prima cosa che chi ha mandato il file vuole sapere.
+// Se intanto quei mesi sono stati pagati si dice chi l'ha confermato e quando: è la prima cosa che chi ha mandato il file vuole sapere. Solo dei
+// mesi che legge: li dice l'indirizzo, e uno di prima che entrasse è di altri.
 async function perchePagato(db: Esecutore, casa: CasaDelCliente, no: Exclude<PercheNonSiSalva, { esito: "gia-pagato" }>): Promise<PercheNonSiSalva> {
   const locazioneId = casa.affitto?.locazioneId;
   if (!locazioneId || no.esito === "gia-mandata") return no;
   const { rows } = await db.execute<{ mese: string }>(sql`
     select k.mese::text from canone_del_mese k cross join lateral conto_del_mese(k.id) t
-    where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(no.mesi)}::text[]) and t.pagato >= t.dovuto`);
+    where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(no.mesi.filter(casa.leggeIlMese))}::text[]) and t.pagato >= t.dovuto`);
   if (rows.length === 0) return no;
   const [g] = await chiLiHaPagati(db, locazioneId, rows.map((r) => r.mese));
   // A un cliente chi lavora in agenzia è «ƎE».

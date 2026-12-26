@@ -21,6 +21,9 @@ const unaPerVolta = fila(1);
 // Il file non sta mai intero in memoria, né arrivando né uscendo: la strada verso il database ne fa più copie, e con cinque da
 // 20 MB caricate e dieci aperte insieme l'app si fermava (fine del pezzo 6).
 const PEZZO_CHE_ARRIVA = 256 * 1024;
+// La rete che cambia a metà (dal Wi-Fi al cellulare) qui sembra ancora aperta: senza un limite si aspettano minuti byte che non arrivano, e
+// chi ha mandato il file legge «Controllo se è arrivata…» senza poter premere di nuovo. Lenta non è muta: a ogni pezzo si ricomincia.
+const SILENZIO_MS = 15_000;
 
 // Il file già controllato. «aPezzi» lo porta nella transazione, da chiamare prima di bloccare qualcosa: sono fino a 20 MB. I pezzi si
 // uniscono nel database, che ha la sua memoria (IL_CONTENUTO).
@@ -35,7 +38,7 @@ export async function conIlPdf<Esito>(corpo: ReadableStream<Uint8Array> | null, 
   try {
     const file = path.join(cartella, "contabile.pdf");
     const peso = await scrivi(corpo, file);
-    const perche = rifiutoSubito(peso, await pezzoDi(file, 0)) ?? (finisce(await pezzoDi(file, peso - PRIMI_BYTE)) ? null : "non-si-apre") ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
+    const perche = rifiutoSubito(peso, await pezzoDi(file, 0)) ?? ((await finisce(file, peso)) ? null : "non-si-apre") ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
     if (perche) return { esito: "rifiutata", perche };
     const aPezzi = async (tx: Esecutore) => {
       await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
@@ -48,34 +51,56 @@ export async function conIlPdf<Esito>(corpo: ReadableStream<Uint8Array> | null, 
   }
 }
 
-// Quanti byte sono arrivati davvero. Oltre il massimo si smette di leggere.
+// Quanti byte sono arrivati davvero. Oltre il massimo, o se non arriva più niente, si smette di leggere.
 async function scrivi(corpo: ReadableStream<Uint8Array>, file: string): Promise<number> {
   let peso = 0;
-  await pipeline(
-    Readable.fromWeb(corpo as FlussoDiNode<Uint8Array>),
-    async function* finoAlMassimo(pezzi: AsyncIterable<Uint8Array>) {
-      for await (const pezzo of pezzi) {
-        peso += pezzo.length;
-        if (peso > PESO_DELLA_CONTABILE) return;
-        yield pezzo;
-      }
-    },
-    createWriteStream(file, { mode: 0o600 }),
-  );
+  const silenzio = new AbortController();
+  const attesa = setTimeout(() => {
+    silenzio.abort();
+  }, SILENZIO_MS);
+  try {
+    await pipeline(
+      Readable.fromWeb(corpo as FlussoDiNode<Uint8Array>),
+      async function* finoAlMassimo(pezzi: AsyncIterable<Uint8Array>) {
+        for await (const pezzo of pezzi) {
+          attesa.refresh();
+          peso += pezzo.length;
+          if (peso > PESO_DELLA_CONTABILE) return;
+          yield pezzo;
+        }
+      },
+      createWriteStream(file, { mode: 0o600 }),
+      { signal: silenzio.signal },
+    );
+  } finally {
+    clearTimeout(attesa);
+  }
   return peso;
 }
 
-async function pezzoDi(file: string, da: number): Promise<Uint8Array> {
+async function pezzoDi(file: string, da: number, quanti = PRIMI_BYTE): Promise<Uint8Array> {
   const aperto = await open(file);
   try {
-    const { buffer, bytesRead } = await aperto.read(new Uint8Array(PRIMI_BYTE), 0, PRIMI_BYTE, Math.max(0, da));
+    const { buffer, bytesRead } = await aperto.read(new Uint8Array(quanti), 0, quanti, da);
     return buffer.subarray(0, bytesRead);
   } finally {
     await aperto.close();
   }
 }
-// Scaricato a metà, chi lo apre lo «ripara» e mostra le pagine che trova. Un PDF finisce con questa parola, entro gli ultimi 1024 byte.
-const finisce = (fine: Uint8Array) => Buffer.from(fine).includes("%%EOF");
+// Scaricato a metà, chi lo apre lo «ripara» e mostra le pagine che trova. Un PDF finisce con questa parola, entro gli ultimi 1024 byte: dopo,
+// certe banche lasciano spazi, a capo o zeri, che non contano.
+const A_VUOTO = new Set([0, 9, 10, 12, 13, 32]);
+async function finisce(file: string, peso: number): Promise<boolean> {
+  let fine = peso;
+  while (fine > 0) {
+    const da = Math.max(0, fine - PEZZO_CHE_ARRIVA);
+    const ultimo = (await pezzoDi(file, da, fine - da)).findLastIndex((byte) => !A_VUOTO.has(byte));
+    fine = da + ultimo + 1;
+    if (ultimo >= 0) break;
+  }
+  const inizio = Math.max(0, fine - PRIMI_BYTE);
+  return Buffer.from(await pezzoDi(file, inizio, fine - inizio)).includes("%%EOF");
+}
 
 async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
   if (!(await haLaPagina(file, 1))) return "non-si-apre";

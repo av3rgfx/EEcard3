@@ -60,11 +60,11 @@ const aPezzi = (file: Buffer, { pezzo = 64 * 1024, rotto = false } = {}) =>
 let quante = 0;
 // Ogni file è diverso, come quelli veri.
 const unFile = () => unPdf({ testo: `Bonifico di prova ${String((quante += 1))}` });
-type Invio = { file?: Buffer; mesi?: string[]; a?: string; modulo?: string; per?: string; sostituisce?: string; casaId?: string; peso?: number | null; rotto?: boolean; origine?: string };
-const manda = async (email: string, { file = unFile(), mesi = [MARZO], a = ID_MARTA, modulo = randomUUID(), per = "", sostituisce, casaId = ID_TIGLI, peso = file.length, rotto = false, origine }: Invio = {}) => {
+type Invio = { file?: Buffer; mesi?: string[]; a?: string; modulo?: string; per?: string; sostituisce?: string; casaId?: string; peso?: number | null; rotto?: boolean; origine?: string; flusso?: ReadableStream<Uint8Array> };
+const manda = async (email: string, { file = unFile(), mesi = [MARZO], a = ID_MARTA, modulo = randomUUID(), per = "", sostituisce, casaId = ID_TIGLI, peso = file.length, rotto = false, origine, flusso }: Invio = {}) => {
   const q = new URLSearchParams({ modulo, per, a, mesi: mesi.join(","), ...(sostituisce && { sostituisce }) });
-  const { stato, dati, testo } = await (await telefono(email))(`/casa/${casaId}/contabile/file?${q.toString()}`, { file: aPezzi(file, { rotto }), peso, ...(origine && { origine }) });
-  return { stato, testo, id: modulo, esito: dati.esito, perche: dati.perche, rifiuto: dati.rifiuto };
+  const { stato, dati, testo, cache } = await (await telefono(email))(`/casa/${casaId}/contabile/file?${q.toString()}`, { file: flusso ?? aPezzi(file, { rotto }), peso, ...(origine && { origine }) });
+  return { stato, testo, cache, id: modulo, esito: dati.esito, perche: dati.perche, rifiuto: dati.rifiuto };
 };
 const MANDATA = { stato: 200, esito: "registrato" };
 const scelte = async (email: string, casaId: string = ID_TIGLI) => (await apre(email, `/casa/${casaId}/contabile?modulo=${randomUUID()}`)).dati.scelte.map((s) => s.mesi);
@@ -379,6 +379,9 @@ describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
       telefoni.clear();
       expect((await dalGuardiano(ID_ANNA)).contabili).toMatchObject([{ siApre: null, mesi: [APRILE], aspettano: [APRILE], aperti: [APRILE] }]);
       expect(await scelte(ANNA)).toEqual([[APRILE], [APRILE, MAGGIO]]);
+      // Nemmeno scrivendo marzo a mano nell'indirizzo, quando è già pagato (sotto): prima lo si prova da non pagato.
+      const aMarzo = await manda(ANNA, { mesi: [MARZO] });
+      expect(aMarzo.stato).toBe(409);
       // Un arrivo solo per marzo, e uno per il resto di marzo e per aprile.
       expect(await preme(MARTA, await daPremere(MARTA), { importo: "500" })).toMatchObject({ stato: 200 });
       il("2027-04-03");
@@ -390,6 +393,8 @@ describe("chi la apre: chi riceveva quel mese, non chi riceve oggi", () => {
       expect(testo).not.toMatch(/marzo 2027|per marzo|775,00|500,00/i);
       const mesi = async (chi: string) => (await arriviDalGuardiano(chi)).map((x) => x.mesi.map((m) => m.mese));
       expect(await mesi(ID_ANNA)).toEqual([[APRILE]]);
+      expect(await manda(ANNA, { mesi: [MARZO] })).toMatchObject({ stato: 409, perche: aMarzo.perche });
+      expect((await manda(LUCA, { mesi: [MARZO] })).perche).toMatch(/Marta Ferri/);
       expect(await mesi(ID_LUCA)).toEqual([[MARZO], [MARZO, APRILE]]);
     } finally {
       await aMano(`update inquilino q set dal = l.dal from locazione l where l.id = q.locazione_id and q.locazione_id = '${ID_LOCAZIONE_IN_CORSO}' and q.persona_id = '${ID_ANNA}'`);
@@ -563,6 +568,81 @@ describe("i file finti, rotti, enormi", () => {
     expect(avvisi()).toEqual([]);
     expect(await manda(LUCA)).toMatchObject(MANDATA);
   }, 60_000);
+
+  test("dopo la fine certe banche lasciano spazi, a capo o zeri: il PDF è buono, quanti che siano; scaricato a metà no", async () => {
+    il("2027-03-03");
+    for (const [n, coda] of [Buffer.alloc(1100, " "), Buffer.alloc(5000), Buffer.from("\r\n\t\f".repeat(20_000)), Buffer.alloc(3 * 1024 * 1024)].entries()) {
+      const file = Buffer.concat([unFile(), coda]);
+      expect(await manda(LUCA, { file }), String(n)).toMatchObject(MANDATA);
+      const [salvata] = await righe<{ peso: number }>("select octet_length(contenuto) as peso from contabile_di_chi_abita");
+      expect(salvata?.peso, String(n)).toBe(file.length);
+      await aMano("truncate contabile_di_chi_abita cascade");
+    }
+    const intero = unPdf({ pagine: 3 });
+    for (const no of [Buffer.concat([intero.subarray(0, Math.floor(intero.length * 0.7)), Buffer.alloc(5000)]), Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(200_000)])])
+      expect(await manda(LUCA, { file: no })).toMatchObject({ stato: 422, rifiuto: expect.stringMatching(/non si apre/) as string });
+  });
+
+  // Il telefono passa dal Wi-Fi alla rete del cellulare: per il server il collegamento è ancora aperto, e non arriva più niente.
+  test("la rete cambia a metà invio: dopo 15 secondi di silenzio si smette di aspettare, la pagina lo sa e Luca può premere di nuovo", async () => {
+    il("2027-03-03");
+    const [file, modulo] = [unFile(), randomUUID()];
+    await telefono(LUCA);
+    const comEAndata = async () => (await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile?modulo=${modulo}`, { metodo: "HEAD" })).stato;
+    // I timer sono finti, i file e il database no: gli si lascia un po' di tempo vero.
+    const conIlTempoVero = async (invio: ReturnType<typeof manda>, ms: number) => {
+      const finito: number[] = [];
+      void invio.then((r) => finito.push(r.stato));
+      for (const da = performance.now(); finito.length === 0 && performance.now() - da < ms; ) await new Promise((poi) => setImmediate(poi));
+      return finito[0];
+    };
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    il("2027-03-03");
+    try {
+      let chiuso = false;
+      const muto = manda(LUCA, { modulo, peso: file.length, flusso: new ReadableStream({ start: (strada) => { strada.enqueue(new Uint8Array(file.subarray(0, 300))); }, cancel: () => { chiuso = true; } }) });
+      await vi.waitFor(() => { expect(inSospeso()).toHaveLength(1); });
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(await comEAndata()).toBe(503);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(await conIlTempoVero(muto, 2000)).toBe(503);
+      expect(chiuso).toBe(true);
+      expect(await comEAndata()).toBe(200);
+      expect(inSospeso()).toEqual([]);
+      expect(await salvate()).toBe(0);
+      expect(await manda(LUCA, { file, modulo })).toMatchObject(MANDATA);
+
+      // Lenta non è muta: a ogni pezzo si ricomincia ad aspettare.
+      const lento = unFile();
+      let mandati = 0;
+      const meta = Math.ceil(lento.length / 4);
+      const piano = manda(ANNA, { peso: lento.length, flusso: new ReadableStream({
+        async pull(strada) {
+          if (mandati > 0) await new Promise((poi) => setTimeout(poi, 10_000));
+          strada.enqueue(new Uint8Array(lento.subarray(mandati, mandati + meta)));
+          mandati += meta;
+          if (mandati >= lento.length) strada.close();
+        },
+      }) });
+      let stato: number | undefined;
+      for (let secondi = 0; stato === undefined && secondi < 60; secondi += 1) {
+        // Prima che il primo pezzo arrivi il tempo sta fermo: intanto si legge il database.
+        if (mandati > 0) await vi.advanceTimersByTimeAsync(1000);
+        stato = await conIlTempoVero(piano, 50);
+      }
+      expect(stato).toBe(200);
+    } finally {
+      vi.useFakeTimers({ toFake: ["Date"] });
+    }
+  }, 20_000);
+
+  test("nessuna risposta all'invio resta nel browser: il nome di chi ha confermato e la cifra sono di adesso", async () => {
+    il("2027-03-03");
+    const mandata = await manda(LUCA);
+    for (const [r, stato] of [[mandata, 200], [await manda(LUCA), 409], [await manda(LUCA, { sostituisce: mandata.id, file: UNA_FOTO }), 422], [await manda(LUCA, { sostituisce: mandata.id, rotto: true }), 503]] as const) {
+      expect([r.stato, r.cache]).toEqual([stato, "no-store"]);
+    }
+  });
 
   // Il file resta com'è arrivato: chi lo apre lo guarda come PDF, chiuso in sé e senza programmi (scelta dell'agente; ARCHITECTURE.md).
   test("un PDF con un programma o con un allegato dentro si salva com'è, e si apre senza poter fare niente", async () => {
@@ -1161,6 +1241,20 @@ describe("nello stesso istante", () => {
       expect(await comEAndata(modulo)).toBe(200);
     } finally {
       altro.release();
+    }
+  });
+
+  test("Marta risponde «è quello che ho già confermato» da due telefoni insieme: la seconda aspetta la prima, e tutte e due leggono che è registrato", async () => {
+    il("2027-03-07");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "500" })).toMatchObject({ stato: 200 });
+    il("2027-03-07", "20:30");
+    for (let giro = 0; giro < 5; giro += 1) {
+      const c = await manda(LUCA);
+      expect(c, String(giro)).toMatchObject(MANDATA);
+      const visti = (await daPremere(MARTA)).scritti.map((s) => s.id);
+      const insieme = await Promise.all(Array.from({ length: 4 }, () => eGiaConfermato(MARTA, c.id, visti)));
+      expect(insieme.map((x) => x.esito), String(giro)).toEqual(Array.from({ length: 4 }, () => "registrato"));
+      await aMano("truncate risposta_alla_contabile, mese_della_contabile, contabile_di_chi_abita cascade");
     }
   });
 

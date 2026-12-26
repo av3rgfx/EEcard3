@@ -338,6 +338,8 @@ export type CasaDelCliente = {
   conto: { intestatario: string; iban: string; scrittoIl: string; cambiatoIl: string | null } | null;
   foglioSuperato: boolean;
   consegna: { termine: number; trattenuto: boolean; regola: RegolaDelCompenso | null; preferita: ConsegnaPreferita } | null;
+  // Se chi guarda legge quel mese di questo affitto: chi abita, da quando è entrato (tabella.ts). Per ciò che si chiede fuori da qui.
+  leggeIlMese: (mese: string) => boolean;
   // Ha già visto lo stato del canone questo mese (scelta K); per gli inquilini non si guarda.
   visto: boolean;
 };
@@ -591,6 +593,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
             puo("consegna") && incarico && incarico.termine !== null && incarico.trattenuto !== null
               ? { termine: incarico.termine, trattenuto: incarico.trattenuto, regola: incarico.trattenuto ? regolaCompleta(incarico.regola) : null, preferita: casa.consegnaPreferita }
               : null,
+          leggeIlMese: (mese) => leggeIlMese(sue, mese, oggi),
           visto: ruolo === "proprietario" && casa.visti.includes(chi),
         };
       };
