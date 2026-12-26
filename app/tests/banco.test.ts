@@ -1,3 +1,5 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { creaAutenticatore } from "../prova/autenticatore";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
@@ -13,7 +15,8 @@ import {
 import { chiediCodice, entra } from "../src/accesso/entrata.server";
 import { clienteEntrato } from "../src/accesso/sessione.server";
 import { creaInvito, apriInvito, creaPasskeyConInvito, entraConLaPasskey, opzioniPerEntrare } from "../src/accesso/lavoro.server";
-import { applicaMigrazioni } from "../src/db.server";
+import { applicaMigrazioni, type Database } from "../src/db.server";
+import * as schema from "../src/db/schema";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
 import { databaseVuoto } from "./aiuto";
 
@@ -31,6 +34,7 @@ const ID_LUCA = "00000000-0000-4000-8000-000000000303";
 const ID_SARA = "00000000-0000-4000-8000-000000000307";
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const ID_PAOLA = "00000000-0000-4000-8000-000000000309";
+const ID_DELL_ALTRA = "00000000-0000-4000-8000-000000000311";
 const ID_SENZA_EMAIL = "00000000-0000-4000-8000-000000000310";
 const ORIGINE = "http://localhost:5173";
 const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
@@ -312,6 +316,38 @@ describe("«Ferma l'accesso»", () => {
       esito: "non-trovata",
     });
     expect((await schedaDiAccesso(prova.db, sara, ID_MARTA))?.stato.tipo).toBe("attivo");
+  });
+
+  // La scheda è una richiesta preparata (sessione 7e): sullo stesso collegamento il testo deve restare uguale, e dalla sesta volta
+  // PostgreSQL può usare un piano solo per tutti. Ognuno legge comunque solo ciò che è suo, e di quel giorno.
+  test("con un collegamento solo, molte aperture: due persone, due operatrici e due giorni leggono ognuno il suo", async () => {
+    await prova.pool.query("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Irma', 'Dellaltra')", [ID_DELL_ALTRA, ID_ALTRA_AGENZIA]);
+    // L'affitto di Luca comincia più in là del primo dei due giorni: la scheda dice cose diverse.
+    const casi = [sara, paola].flatMap((chi) => [ID_MARTA, ID_LUCA, ID_DELL_ALTRA].flatMap((persona) => ["2020-01-01", "2027-03-04"].map((oggi) => ({ chi, persona, oggi }))));
+    const conUnCollegamento = async <T>(leggi: (db: Database, pool: pg.Pool) => Promise<T>) => {
+      const pool = new pg.Pool({ connectionString: prova.url, max: 1 });
+      try {
+        return await leggi(drizzle(pool, { schema }), pool);
+      } finally {
+        await pool.end();
+      }
+    };
+    // Ognuna letta per prima, su un collegamento suo.
+    const attese: Awaited<ReturnType<typeof schedaDiAccesso>>[] = [];
+    for (const { chi, persona, oggi } of casi) attese.push(await conUnCollegamento((db) => schedaDiAccesso(db, chi, persona, { oggi })));
+    expect(attese.map((s) => s?.nome)).toEqual(["Marta", "Marta", "Luca", "Luca", undefined, undefined, undefined, undefined, undefined, undefined, "Irma", "Irma"]);
+    expect(attese[2]).not.toEqual(attese[3]);
+    await conUnCollegamento(async (db, pool) => {
+      for (let giro = 0; giro < 3; giro += 1) {
+        for (const [n, { chi, persona, oggi }] of casi.entries()) expect(await schedaDiAccesso(db, chi, persona, { oggi }), `${chi.nome}, ${persona}, ${oggi}`).toEqual(attese[n]);
+      }
+      // È davvero preparata, una volta sola.
+      const { rows } = await pool.query("select (custom_plans + generic_plans)::int as aperture from pg_prepared_statements where name = 'scheda_di_accesso'");
+      expect(rows).toEqual([{ aperture: 3 * casi.length }]);
+      // E con il piano per tutti, imposto, legge ancora le stesse cose.
+      await pool.query("set plan_cache_mode = force_generic_plan");
+      for (const [n, { chi, persona, oggi }] of casi.entries()) expect(await schedaDiAccesso(db, chi, persona, { oggi })).toEqual(attese[n]);
+    });
   });
 
   test("un identificativo che non è di una persona, o è scritto male, non trova niente e non dà errore", async () => {
