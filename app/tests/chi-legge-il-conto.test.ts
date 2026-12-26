@@ -194,6 +194,10 @@ test("«Registra la consegna» ha il conto di chi riceve, l'ultimo; finché manc
   await siPaga("agenzia");
   await scrivi("ƎE", DI_EE, "ƎE Gestioni");
   expect([await conto(ID_TIGLI), await conto(ID_GLICINI_8)]).toEqual([null, null]);
+  // Se l'incarico non dice a chi vanno i soldi non c'è niente da mandare, e nemmeno la pagina.
+  await senzaRegole(`update incarico set indicata_persona_id = null where casa_id = '${ID_TIGLI}'`);
+  expect(await conto(ID_TIGLI)).toBe("niente");
+  await senzaRegole(`update incarico set indicata_persona_id = '${idDi("proprietario")}' where casa_id = '${ID_TIGLI}'`);
   await diMarta();
   await diMarta(DI_MARTA_NUOVO);
   await scrivi({ persona: idDi("coproprietario") }, DI_PAOLO, "Paolo Gentile");

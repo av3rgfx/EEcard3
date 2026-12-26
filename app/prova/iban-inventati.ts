@@ -5,8 +5,9 @@ import type pg from "pg";
 const BANCA = "X9999999999";
 
 // Dodici caratteri al massimo per il numero del conto: «MARTA 1» diventa «0000000MARTA1».
-export function ibanInventato(conto: string) {
-  const resto = `${BANCA}${conto.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(-12).padStart(12, "0")}`;
+export const ibanInventato = (conto: string) => conLeCifre(`${BANCA}${conto.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(-12).padStart(12, "0")}`);
+// Con le due cifre giuste davanti a qualunque resto: anche a uno che non ha la forma di un IBAN italiano.
+export function conLeCifre(resto: string) {
   const numeri = `${resto}IT00`.replace(/[A-Z]/g, (c) => String(parseInt(c, 36)));
   return `IT${String(98n - (BigInt(numeri) % 97n)).padStart(2, "0")}${resto}`;
 }

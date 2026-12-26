@@ -454,6 +454,10 @@ describe("i casi vicini", () => {
     // La contabile dice il conto della società: Marta, che non la rappresenta più, non la apre (la riga dalla 6f).
     expect((await apre(PAOLO, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato).toBe(200);
     expect((await apre(MARTA, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato).toBe(404);
+    // Nemmeno se ora la casa è in parte sua: legge la ricevuta come chi possiede, non il conto della società (sessione 7d).
+    await aMano(`insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${casaN(7)}', '${idDi("proprietario")}', '${ID_AGENZIA}', '2020-01-01')`);
+    expect((await apre(MARTA, `/ricevute/${c.ricevuta}`)).stato).toBe(200);
+    expect((await apre(MARTA, `/ricevute/${c.ricevuta}/contabile.pdf`)).stato).toBe(404);
     expect(await premeRicevuto(PAOLO, casaN(7), c.id)).toMatchObject({ dati: { esito: "registrato" } });
   });
 

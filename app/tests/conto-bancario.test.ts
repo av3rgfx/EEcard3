@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { ibanInventato } from "../prova/iban-inventati";
+import { conLeCifre, ibanInventato } from "../prova/iban-inventati";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
-import type { Operatore } from "../src/accesso/banco.server";
+import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import { chiDeveRiavereIlFoglio, scriviIlConto, scriviIlContoDiEE, type ModuloDelConto } from "../src/lavoro/conto.server";
 import { leggiIban } from "../src/lavoro/iban";
@@ -91,6 +91,20 @@ describe("il database non accetta un conto senza le sue garanzie", () => {
     expect(await inserisci({})).toBe("accettata");
   });
 
+  test("le cifre di controllo tornano, ma non ha la forma di un IBAN italiano: un carattere in meno o in più, una lettera al posto di una cifra", async () => {
+    for (const resto of ["X99999999990000000MART", "X999999999900000000MARTA", "X9999999O990000000MARTA", "9X999999999000000MARTA1"]) {
+      const iban = conLeCifre(resto);
+      expect(await inserisci({ iban }), iban).toBe("conto_bancario_iban");
+      expect("errore" in leggiIban(iban), iban).toBe(true);
+    }
+  });
+
+  test("un cambio con un giorno prima di quello che cambia", async () => {
+    expect(await inserisci({})).toBe("accettata");
+    expect(await inserisci({ numero: 2, iban: DI_MARTA_NUOVO, giorno: "2027-02-02" })).toBe("conto_bancario_valido");
+    expect(await inserisci({ numero: 2, iban: DI_MARTA_NUOVO })).toBe("accettata");
+  });
+
   test("la regola del database e quella della pagina dicono lo stesso", async () => {
     const provati = Array.from({ length: 60 }, (_, n) => ibanInventato(`CONTO ${String(n * 7919)}`)).flatMap((iban, n) => [iban, sbagliato(iban), `${iban.slice(0, n % 27)}7${iban.slice((n % 27) + 1)}`]);
     const [uno] = await righe<{ detti: boolean[] }>("select array_agg(iban_valido(x) order by posto) as detti from unnest($1::text[]) with ordinality u(x, posto)", [provati]);
@@ -169,6 +183,10 @@ describe("Sara scrive l'IBAN di Marta, con lei davanti", () => {
     ]);
     expect((await quaderno()).map((f) => f.tipo)).toEqual(["conto-scritto", "conto-cambiato"]);
     expect(await contoDellaCasa(1)).toBe(DI_MARTA_NUOVO);
+    // Nella pagina di Marta quello di adesso è intero; di quello di prima solo il finale, così nessuno lo copia.
+    const scheda = await schedaDiAccesso(prova.db, sara, MARTA, { oggi: DOMANI });
+    expect(scheda?.conto).toMatchObject({ adesso: { iban: DI_MARTA_NUOVO, da: "Elena Riva" }, prima: [{ finale: DI_MARTA.slice(-4), da: "Sara Bianchi" }] });
+    expect(JSON.stringify(scheda)).not.toContain(DI_MARTA.slice(-16));
   });
 
   test("lo stesso conto riscritto uguale non è un cambio; con un altro intestatario sì", async () => {
@@ -191,6 +209,25 @@ describe("Sara scrive l'IBAN di Marta, con lei davanti", () => {
     expect(esiti.map((e) => e.esito).sort()).toEqual(["cambiato-intanto", "cambiato-intanto", "scritto"]);
     expect(await conti()).toHaveLength(1);
     expect(await quaderno()).toHaveLength(1);
+  });
+
+  test("chi scrive aspetta chi sta già scrivendo per la stessa persona, e poi legge il suo conto", async () => {
+    const altra = await prova.pool.connect();
+    try {
+      await altra.query("begin");
+      await altra.query("select from persona where id = $1 for no key update", [MARTA]);
+      const mia = scrivi({ iban: DI_MARTA_NUOVO });
+      await expect.poll(async () => (await righe<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))[0]?.n).toBe(1);
+      await altra.query(
+        "insert into conto_bancario (agenzia_id, persona_id, numero, intestatario, iban, giorno, verificato_con, davanti_persona_id, da_lavoro_id) values ($1, $2, 1, 'Marta Ferri', $3, $4, 'app-della-banca', $2, $5)",
+        [ID_AGENZIA, MARTA, DI_MARTA, OGGI, ID_SARA],
+      );
+      await altra.query("commit");
+      expect(await mia).toEqual({ esito: "cambiato-intanto" });
+    } finally {
+      altra.release();
+    }
+    expect((await conti()).map((c) => c.iban)).toEqual([DI_MARTA]);
   });
 
   test("solo per chi riceve i soldi di una casa, e solo dalla sua agenzia", async () => {
