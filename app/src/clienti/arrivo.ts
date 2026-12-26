@@ -72,8 +72,9 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   });
   const domanda = manca < dovuto ? `Vedi altri ${euro(manca)} di ${nome} ${sulConto}?` : `${passati > 0 ? "Hai visto" : "Vedi già"} i soldi di ${nome} ${sulConto}?`;
   const sempre = new Set(forseGiaConfermati(scritti, { locazioneId: a.id, mesi: [mese], importo: null, oggi }).map((s) => s.id));
-  // Quello scritto da ƎE per un mese finito si legge già sopra, con chi l'ha verificato e come.
-  const ultimo = casa.ricevuti[0] && !casa.confermatiDiPrima.some((s) => s.id === casa.ricevuti[0]?.id) ? casa.ricevuti[0] : null;
+  // L'acconto dello stesso mese, o quello scritto da ƎE per un mese finito, si legge già sopra, con chi l'ha verificato e come.
+  const giaSopra = new Set([...casa.confermatiDiPrima, ...(casa.affitto?.mese?.mese === mese ? casa.affitto.mese.arrivi : [])].map((s) => s.id));
+  const ultimo = casa.ricevuti[0] && !giaSopra.has(casa.ricevuti[0].id) ? casa.ricevuti[0] : null;
   const altri = a.diPrima.filter((m) => m.mese > mese && m.confermano.some((c) => c.lui));
   const inquilini = inElenco(tocca.inquilini);
   return {

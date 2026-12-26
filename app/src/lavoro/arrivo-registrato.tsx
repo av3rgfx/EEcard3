@@ -58,7 +58,7 @@ export function ArrivoRegistrato({ arrivo: a, torna, oggi }: { arrivo: ArrivoScr
         <p className="border-t border-linea-leggera pt-3 text-base wrap-anywhere">{verificato ? `${maiuscola(verificato)}.` : `Scritto da ${a.da} ${quandoRegistrato(a.il, oggi)}.`}</p>
         {a.rappresentante && <p className="text-base wrap-anywhere">L&apos;ha detto {a.rappresentante}, che rappresenta la società.</p>}
         <p className="text-secondario text-testo-secondario wrap-anywhere">
-          {a.aChi} e chi abita la casa lo leggono in Connetto, con «ƎE» al posto del tuo nome. Se è sbagliato, per ora non si toglie: avvisa chi segue la casa.
+          In Connetto lo legge chi possiede e chi abita la casa, se ha l&apos;account, con «ƎE» al posto del tuo nome. Se è sbagliato, per ora non si toglie: avvisa chi segue la casa.
         </p>
       </div>
       <div className={filaDelFoglio}>

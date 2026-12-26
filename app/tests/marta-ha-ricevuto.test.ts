@@ -387,6 +387,30 @@ describe("nessun mese aperto sparisce", () => {
     expect((await laCasa(LUCA)).confermatiDiPrima.map((c) => c.testo)).toEqual(["Marta Ferri ha confermato 1.275,00 € per aprile, il 4 aprile."]);
   });
 
+  test("un arrivo solo per due mesi, scritto da ƎE: tutti leggono anche il mese già finito, una volta sola e con le stesse parole", async () => {
+    il("2027-04-03");
+    await notte(APRILE);
+    const insieme = registraLArrivo(prova.db, { operatore: sara, verifica: { base: "estratto-conto", come: "", accreditato: "2027-04-02" } }, { locazioneId: ID_LOCAZIONE_IN_CORSO, aChiId: ID_MARTA, modulo: randomUUID() }, { mesi: [`${MARZO}/127500`, `${APRILE}/127500`], visti: [], incarico: "1", importo: "2.000,00" }, new Date());
+    expect(await insieme).toEqual({ esito: "registrato" });
+    const come = "confermato da ƎE, visto l'estratto conto, accredito del 2 aprile, scritto il 3 aprile.";
+    for (const chi of [LUCA, ANNA, PAOLO])
+      expect(await laCasa(chi), chi).toMatchObject({ confermati: [{ testo: `725,00 € arrivati a Marta Ferri: ${come}` }], confermatiDiPrima: [{ testo: `2.000,00 € per marzo e aprile arrivati a Marta Ferri: ${come}` }] });
+    expect(await laCasa(MARTA)).toMatchObject({ confermati: [{ testo: `725,00 € arrivati a te: ${come} Se non ti risulta, chiama ƎE.` }], confermatiDiPrima: [{ testo: `2.000,00 € per marzo e aprile arrivati a te: ${come} Se non ti risulta, chiama ƎE.` }] });
+    // «L'ultimo scritto da ƎE», sotto «Ricevuto», lo ripeterebbe.
+    expect(await daPremere(MARTA)).toMatchObject({ mese: `${APRILE}/55000`, ultimo: null });
+    // Il mese dopo sono tutti e due di prima.
+    il("2027-05-02");
+    await notte("2027-05-01");
+    expect((await laCasa(LUCA)).confermatiDiPrima.map((c) => c.testo)).toEqual([`2.000,00 € per marzo e aprile arrivati a Marta Ferri: ${come}`]);
+  });
+
+  test("dopo un acconto dello stesso mese «L'ultimo che hai confermato» non ripete la riga che si legge già sopra", async () => {
+    il("2027-03-08");
+    expect(await daSara(MARZO, 127_500, "500,00")).toEqual({ esito: "registrato" });
+    expect((await laCasa(MARTA)).confermati).toHaveLength(1);
+    expect(await daPremere(MARTA)).toMatchObject({ mese: `${MARZO}/77500`, ultimo: null });
+  });
+
   test("un mese aggiunto da prima di Connetto lo segue ƎE: Marta non legge di confermarlo, non le si offre quello dopo, e ad aprile legge che è ancora aperto", async () => {
     await creaCasa(prova.pool, 2, { dovePaga: "bonifico-proprietario", dal: "2027-01-01", attivaDal: "2027-03-10" });
     await conAccount(personaN(2), "chiara.due@esempio.it");
