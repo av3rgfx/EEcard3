@@ -1,3 +1,4 @@
+import { dalGiorno } from "../guardiano/parole.ts";
 import type { Indirizzo } from "./chi-e-dove.ts";
 import { maiuscola, meseDi } from "./correzione.ts";
 import type { MezzoDellaConsegna } from "./ricevuta.ts";
@@ -29,12 +30,15 @@ const conLePuntiDue = (testo: string, poi: string | null) => maiuscola(poi ? `${
 const inSms = (testo: string, poi: string | null) => `Connetto: ${testo}.${poi ? ` ${maiuscola(poi)}.` : ""}`;
 
 // «comeLoRiceve» è null, solo il fatto: a chi ha pagato, e a chi riceve quando non può ancora ritirarlo (incasso.server.ts).
-export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve | null }): Avviso {
+// «entra»: il giorno in cui comincia l'affitto di chi ha pagato prima con un bonifico (sessione 7b): fino ad allora in Connetto
+// la casa e la ricevuta non le vede.
+export function avvisoDelPagamento(a: DiCheCosa & { comeLoRiceve: ComeLoRiceve | null; entra?: string | null }): Avviso {
   const { tanti, acconto, testo } = ilFatto(a, "pagat");
   const arriva = tanti ? "arriveranno" : "arriverà";
   const come = { "in-agenzia": `puoi ritirar${tanti ? "li" : "lo"} in agenzia`, "con-bonifico": `ti ${arriva} con bonifico`, "bonifico-alla-societa": `${arriva} con bonifico` };
   const poi = a.comeLoRiceve && come[a.comeLoRiceve];
-  return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${conLePuntiDue(testo, poi)}\n${DOVE_SI_LEGGE}`, sms: inSms(testo, poi) };
+  const dove = a.entra ? `La cifra e la ricevuta le trovi in Connetto ${dalGiorno(a.entra)}, quando comincia l'affitto: se ti servono prima, chiedile in agenzia.` : DOVE_SI_LEGGE;
+  return { oggetto: acconto ? "Acconto pagato" : "Canone pagato", email: `${conLePuntiDue(testo, poi)}\n${dove}`, sms: inSms(testo, poi) };
 }
 
 // Con un bonifico (sessione 6e) i soldi sono partiti, non ancora arrivati: «inviato», e che cosa fare quando si vedono.

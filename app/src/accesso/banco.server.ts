@@ -17,7 +17,7 @@ import { chiEDove, type RapportoConLaCasa, type Rappresentanza } from "../lavoro
 import { rappresentanzeConLeCaseInJson, rappresentanzeInJson, rapportiInJson, type Forma } from "../lavoro/persone.server.ts";
 import { caseDaChiudere, daChiudereInJson, type CasaDaChiudere, type RigaDaChiudere } from "../lavoro/incarico.server.ts";
 import { conAdesioneInSql } from "../lavoro/adesione.server.ts";
-import { daIncassareInJson, ultimiPagamentiInJson, type DaIncassare, type UltimoPagamento } from "../lavoro/incasso.server.ts";
+import { affittiDaPagareInJson, daIncassareOggi, ultimiPagamentiInJson, type AffittoDaPagare, type DaIncassare, type UltimoPagamento } from "../lavoro/incasso.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "../lavoro/consegna.ts";
 import { bonificiDaConfermareInJson, daConsegnareAllaPersonaInJson, type BonificoDaConfermare } from "../lavoro/consegna.server.ts";
 import { caseDellInquilino, perLInquilinoInJson, type CasaDellInquilino, type RigaDellInquilino } from "../lavoro/inquilino.server.ts";
@@ -160,6 +160,8 @@ export type Scheda = {
   // L'inquilino al banco (sessione 3c): le case di cui è inquilino con «Dove si paga» da consegnare, o consegnato oggi.
   perLInquilino: CasaDellInquilino[];
   perIncassare: DaIncassare[];
+  // Un bonifico sul conto di ƎE si registra per ogni affitto, anche finito con dei mesi aperti o non ancora cominciato (sessione 7b).
+  perIlBonifico: AffittoDaPagare[];
   // Che cosa c'è da consegnare a questa persona, o alla società che rappresenta oggi, casa per casa (sessione 6b).
   perConsegnare: DaConsegnareInElenco[];
   ultimiPagamenti: UltimoPagamento[];
@@ -211,8 +213,8 @@ export async function schedaDiAccesso(
       informativa: sql<string | null>`(select i.giorno::text from informativa i where i.persona_id = ${persona.id})`,
       // L'inquilino al banco e l'account (sessione 3c), sempre nella stessa richiesta.
       perLInquilino: sql<RigaDellInquilino[]>`${perLInquilinoInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
-      // «Registra l'incasso» (sessione 5b).
-      perIncassare: sql<DaIncassare[]>`${daIncassareInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
+      // «Registra l'incasso» (sessione 5b) e «Registra il bonifico» (sessione 7b).
+      affitti: sql<AffittoDaPagare[]>`${affittiDaPagareInJson({ persona: sql`${persona.id}` }, operatore.agenziaId, oggi)}`,
       // «Registra la consegna» (sessione 6b).
       perConsegnare: sql<RigaInElenco[]>`${daConsegnareAllaPersonaInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
       ultimiPagamenti: sql<UltimoPagamento[]>`${ultimiPagamentiInJson(sql`${persona.id}`, operatore.agenziaId, oggi)}`,
@@ -269,7 +271,8 @@ export async function schedaDiAccesso(
     alBanco: caseDaChiudere(chi.alBanco),
     informativa: chi.informativa,
     perLInquilino: caseDellInquilino(chi.perLInquilino),
-    perIncassare: chi.perIncassare,
+    perIncassare: daIncassareOggi(chi.affitti, oggi),
+    perIlBonifico: chi.affitti.filter((a, n, tutti) => tutti.findIndex((b) => b.locazioneId === a.locazioneId && b.societaId === a.societaId) === n),
     perConsegnare: chi.perConsegnare.map(inElenco),
     ultimiPagamenti: chi.ultimiPagamenti,
     adesioneDaInquilino: chi.adesioneDaInquilino,

@@ -31,8 +31,13 @@ export const RICEVUTA_DI_CARTA: DatiDellaRicevuta = {
   mesi: ["2026-12-01", "2027-01-01"].map((mese) => ({ ...GENNAIO, mese })),
 };
 
+// Un bonifico arrivato sul conto di ƎE (sessione 7b): il giorno della banca, e quello in cui si è registrato, anche dell'anno dopo.
+const CON_BONIFICO: DatiDellaRicevuta = { ...RICEVUTA_DI_LUCA, registrataIl: "2027-01-04T09:10:00.000Z", giorno: "2027-01-04", arrivatoIl: "2026-12-31" };
+
 export const RICEVUTE_DI_PROVA: Record<string, DatiDellaRicevuta> = {
   "due-proprietari": RICEVUTA_DI_LUCA,
+  "con-bonifico": CON_BONIFICO,
+  "con-bonifico-di-meno": { ...CON_BONIFICO, mesi: [{ ...GENNAIO, giaPagato: 50000, pagato: 76500 }] },
   "di-carta": RICEVUTA_DI_CARTA,
   "di-carta-difficile": { ...RICEVUTA_DI_CARTA, numero: { ...DI_CARTA, carta: 999_999_999, blocchetto: "BLOCCHETTO" }, da: "Maria Annunziata Bartolomei Castelbarco Visconti" },
   "sotto-la-marca": { ...RICEVUTA_DI_LUCA, mesi: [{ ...GENNAIO, giaPagato: 120000, pagato: 7500 }] },

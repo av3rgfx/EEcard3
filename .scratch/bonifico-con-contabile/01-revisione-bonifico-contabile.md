@@ -263,12 +263,12 @@ Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro
 
 La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **quando** si fa. *Motivo:* dopo la revisione tre lettori indipendenti (ciò che è approvato, le dipendenze nel codice, la vita in agenzia) hanno riletto la divisione: molte righe sono casi rari che la revisione ha aggiunto di suo e che l'utente non ha ancora confermato. Il nucleo si finisce prima, e il resto va nel pezzo che riapre già quelle pagine. *Alternativa:* le quattordici sessioni, come sopra; se l'utente lo dice prima della fine della 7b si torna indietro senza rifare niente. I nomi delle sessioni non cambiano.
 
-**L'ordine:** 7a (fatta il 25/12/2026), 7b, 7d, 7e, 7f, 7h, 7j, 7k, 7l, 7m con dentro il resoconto della 7n.
+**L'ordine:** 7a e 7b (fatte il 25/12/2026), 7d, 7e, 7f, 7h, 7j, 7k, 7l, 7m con dentro il resoconto della 7n.
 
 | Sessione | Che cosa cambia |
 |---|---|
 | **7b** | Prende dalla 7c la spunta del mese che viene. Se arriva più di quanto manca, la pagina e il database rifiutano, e la frase nuova dice di **non scrivere una cifra diversa da quella della banca**: quella di oggi, «il resto si dà indietro e non si registra», è falsa per un bonifico già arrivato |
-| **7d** | Senza «Bonifici attesi»: Sara cerca per nome |
+| **7d** | Senza «Bonifici attesi»: Sara cerca per nome. *Dalla 7b:* la casa di chi paga sul conto di ƎE dice ancora «i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia»: con l'IBAN in pagina la frase cambia |
 | **7e** | Non cambia. *Dalla 7a:* dopo «registrato» la pagina rilegge dal database quanto e per quali mesi, e non ripete ciò che ha inviato: se la rete è caduta e il modulo torna con un'altra cifra, vale la prima. La pagina passa dal guardiano e dalla sessione, come il «Ricevuto» del pezzo 6. Due testi da sistemare, in STATUS.md, sezione della 7a: il messaggio quando in agenzia c'è solo una parte, e «Arrivati a chi possiede» letto da un altro proprietario |
 | **7f** | Solo la conferma detta a voce o per email, anche per chi non ha l'account. *Dalla 7a:* se oggi nessuno rappresenta la società, il servizio risponde `senza-rappresentante`: serve la frase per Sara |
 | **7h** | Senza «arrivato a ƎE» e senza le contabili di chi non abita più lì. Lascia il posto a «Non è arrivato» e conserva il segno di riconoscimento del file com'è arrivato, prima di ogni riduzione: serve per riconoscere lo stesso file |

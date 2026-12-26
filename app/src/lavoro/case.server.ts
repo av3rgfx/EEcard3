@@ -4,6 +4,7 @@ import type { Database } from "../db.server.ts";
 import { filtroDellePersone, filtroDelleSocieta, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { attivaSeCompleta, bloccaLaCasa, leggiLaCasa } from "./attivazione.server.ts";
 import { inElenco, type DaConsegnareInElenco, type RigaInElenco } from "./consegna.ts";
+import { affittiDaPagareInJson, type AffittoDaPagare } from "./incasso.server.ts";
 import { consegneDellaCasaInJson, daConsegnareDellaCasaInJson, type ConsegnaDellaCasa } from "./consegna.server.ts";
 import type { FonteDellaPreferenza } from "./preferenza.server.ts";
 import type { DatiDelCanone, MeseAperto } from "./correzione.ts";
@@ -347,6 +348,8 @@ export type SchedaDellaCasa = Indirizzo & {
   aggiunti: MeseAggiunto[];
   // Che cosa c'è da consegnare a chi possiede, e a chi (sessione 6b). Null se non c'è niente.
   daConsegnare: DaConsegnareInElenco | null;
+  // Gli affitti di cui si può registrare un bonifico arrivato a ƎE, una riga per inquilino (sessione 7b).
+  perIlBonifico: AffittoDaPagare[];
   // Solo per i fogli «Correggi il canone» e «Aggiungi un mese da prima di Connetto»: i mesi aperti come sono adesso.
   // «daPrima»: aggiunto, e la correzione del canone non lo tocca.
   perCorreggere: { mesi: (MeseAperto & { daPrima: boolean })[] } | null;
@@ -411,6 +414,7 @@ export async function schedaDellaCasa(
         preferenze: CambioDellaPreferenza[];
         consegne: ConsegnaDellaCasa[];
         daConsegnare: RigaInElenco[];
+        perIlBonifico: AffittoDaPagare[];
         perCorreggere: SchedaDellaCasa["perCorreggere"];
       }
     >(sql`
@@ -442,6 +446,7 @@ export async function schedaDellaCasa(
           where f.casa_id = c.id and f.tipo = 'preferenza-cambiata') as preferenze,
         ${consegneDellaCasaInJson(sql`c.id`)} as consegne,
         ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
+        ${affittiDaPagareInJson({ casa: sql`c.id` }, operatore.agenziaId, oggi)} as "perIlBonifico",
         ${
           conIMesi
             ? sql`json_build_object('mesi', (

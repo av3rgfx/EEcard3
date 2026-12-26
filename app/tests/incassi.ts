@@ -36,6 +36,8 @@ export type Casa = {
   // Di chi è l'affitto: l'inquilino numero n, o la società numero n.
   inquilino?: number;
   societa?: boolean;
+  // Serve solo con due società nella stessa prova.
+  partitaIva?: string;
   // La casa è della società GLICINI, rappresentata dalla proprietaria.
   dellaSocieta?: boolean;
   cap?: string;
@@ -98,8 +100,8 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
   await righe("insert into persona (id, agenzia_id, nome, cognome) values ($1, $2, 'Chiara', 'Monti') on conflict do nothing", [personaN(chi), agenzia]);
   if (c.societa) {
     await righe(
-      `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ($1, $2, 'Studio Verdi S.a.s.', '07654325013', 'Via Irnerio', '5', 'Bologna')`,
-      [societaN(chi), agenzia],
+      `insert into societa (id, agenzia_id, ragione_sociale, partita_iva, via, civico, comune) values ($1, $2, 'Studio Verdi S.a.s.', $3, 'Via Irnerio', '5', 'Bologna')`,
+      [societaN(chi), agenzia, c.partitaIva ?? "07654325013"],
     );
     await righe(
       `insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) values ($1, $2, $3, '2021-01-01', 'visura-camerale', '2021-01-01')`,
@@ -112,8 +114,8 @@ export async function creaCasa(pool: pg.Pool, n: number, c: Casa = {}) {
 }
 
 // Un incasso già registrato, scritto nel database con le sue parti, la sua ricevuta e due file finti: per le prove che
-// partono da lì (la consegna). Ne dà il numero.
-export async function incassaIn(pool: pg.Pool, n: number, i: { giorno?: string; parti?: [mese: string, importo: number][]; chi?: number; daLavoro?: string } = {}) {
+// partono da lì (la consegna). Ne dà il numero. Un bonifico (sessione 7b) può essere registrato dopo il giorno in cui è arrivato.
+export async function incassaIn(pool: pg.Pool, n: number, i: { giorno?: string; parti?: [mese: string, importo: number][]; chi?: number; daLavoro?: string; mezzo?: "contanti" | "bonifico"; registratoIl?: string } = {}) {
   const id = randomUUID();
   const parti = i.parti ?? [[FEBBRAIO, 91000]];
   const giorno = i.giorno ?? "2027-02-03";
@@ -122,8 +124,8 @@ export async function incassaIn(pool: pg.Pool, n: number, i: { giorno?: string; 
     await c.query("begin");
     await c.query(
       `insert into incasso (id, locazione_id, agenzia_id, persona_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-       select $1, l.id, l.agenzia_id, $3, $4, $5, 'contanti', 'banco', $6, $4::date + interval '10 hours' from locazione l where l.id = $2`,
-      [id, locazioneN(n), personaN(i.chi ?? n), giorno, parti.reduce((somma, [, importo]) => somma + importo, 0), i.daLavoro ?? ID_SARA],
+       select $1, l.id, l.agenzia_id, $3, $4, $5, $7, 'banco', $6, coalesce($8::timestamptz, $4::date + interval '10 hours') from locazione l where l.id = $2`,
+      [id, locazioneN(n), personaN(i.chi ?? n), giorno, parti.reduce((somma, [, importo]) => somma + importo, 0), i.daLavoro ?? ID_SARA, i.mezzo ?? "contanti", i.registratoIl ?? null],
     );
     for (const [mese, importo] of parti) {
       await c.query("insert into parte_dell_incasso (incasso_id, canone_del_mese_id, importo) select $1, id, $3 from canone_del_mese where mese = $2 and locazione_id = $4", [id, mese, importo, locazioneN(n)]);

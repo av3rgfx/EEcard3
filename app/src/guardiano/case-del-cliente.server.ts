@@ -4,7 +4,7 @@ import { meseDopo, scadenzaDelMese } from "../lavoro/correzione.ts";
 import { regolaCompleta, type RegolaDelCompenso, type RegolaScritta } from "../lavoro/compenso.ts";
 import type { DovePaga } from "../lavoro/incarico.ts";
 import type { NumeroDellaRicevuta } from "../lavoro/incasso.ts";
-import type { MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
+import type { MezzoDellaConsegna, MezzoDellIncasso } from "../lavoro/ricevuta.ts";
 import { decidi, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, rapportiDi, rappresentaOggi, type Fonti, type Periodo, type Voce } from "./tabella.ts";
 
 // Le case di un cliente, per le sue pagine (sessione 4c; PRODUCT.md §10.7 e ARCHITECTURE.md, «Esiti della sessione 4c»).
@@ -33,6 +33,7 @@ type IncassoLetto = NumeroDellaRicevuta & {
   societaId: string | null;
   chi: string;
   giorno: string;
+  mezzo: MezzoDellIncasso;
   // Quanto è andato a questo mese, e tutti i mesi della ricevuta.
   importo: number;
   mesi: string[];
@@ -170,7 +171,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
                     'scadenza', v.scadenza, 'canone', v.canone, 'oneri', v.oneri) order by v.posto) from versioni_del_mese(k.id) v),
                   'incassi', (select coalesce(json_agg(json_build_object('ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
                       'personaId', i.persona_id, 'societaId', i.societa_id, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
-                      'giorno', i.giorno, 'importo', p.importo,
+                      'giorno', i.giorno, 'mezzo', i.mezzo, 'importo', p.importo,
                       'mesi', (select json_agg(km.mese order by km.mese) from parte_dell_incasso pm join canone_del_mese km on km.id = pm.canone_del_mese_id
                         where pm.incasso_id = i.id),
                       'consegna', (select json_build_object('id', u.id, 'giorno', u.giorno, 'mezzo', u.mezzo, 'importo', u.importo, 'aChiId', coalesce(u.persona_id, u.societa_id), 'personaId', ${CHI_RICEVE},
@@ -204,11 +205,11 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
 // «corretto»: il giorno dell'ultima correzione che in questo mese ha cambiato qualcosa, e com'era prima (PRODUCT.md §10.3).
 // Chi ha corretto e il motivo restano dell'operatore: la richiesta non li legge nemmeno.
 type CifreDelMese = { scadenza: string; canone: number; oneri: number };
-// Un pagamento di un mese (sessione 5d), e quanto manca ancora: chi, quando, quanto è andato a quel mese. Per ora sempre contanti, in agenzia
-// (incasso_valido, migrazione 0033). I soldi arrivati a chi possiede stanno in «manca» e non qui: chi li ha confermati si dice con le sue pagine. «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
+// Un pagamento di un mese (sessione 5d), e quanto manca ancora: chi, quando, quanto è andato a quel mese. In contanti, in agenzia, o con un
+// bonifico sul conto di ƎE: allora «giorno» è quello in cui è arrivato (sessione 7b). I soldi arrivati a chi possiede stanno in «manca» e non qui: chi li ha confermati si dice con le sue pagine. «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
 // può mancare: dice anche mesi che chi guarda non può leggere (leggeLaRicevuta, nella tabella).
 // «consegna»: quando chi possiede ha avuto quei soldi, e da chi; vuota se aspettano ancora, e sempre per chi abita la casa.
-export type PagamentoDelMese = NumeroDellaRicevuta & { chi: string; lui: boolean; giorno: string; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
+export type PagamentoDelMese = NumeroDellaRicevuta & { chi: string; lui: boolean; giorno: string; mezzo: MezzoDellIncasso; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
 // «tu»: chi l'ha ritirata, o ha dato la delega, è la persona che guarda. Di un bonifico (sessione 6e): «aspetta», può ancora
 // essere confermato, perché chi l'ha avuto possiede ancora la casa; «tocca», lo può fare chi guarda; «contabile», la può aprire.
 export type ConsegnaDelMese = Omit<ConsegnaLetta, "personaId" | "aChiId" | "conferma"> & {

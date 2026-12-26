@@ -255,10 +255,10 @@ describe("un acconto, per chi abita e per chi possiede", () => {
     const ricevuta = await paga(personaN(2), casaN(2), [["2027-02-01", 91_000]], "500,00");
     expect(await laCasa(CHIARA, casaN(2))).toMatchObject({
       occhiello: "Prossimo pagamento",
-      titolo: "Febbraio: mancano 410,00 €",
+      titolo: "Febbraio: manca ancora una parte",
       calma: "Da pagare entro venerdì 5.",
-      totale: null,
-      importi: ["canone 850,00 €", "spese 60,00 €", "già arrivati 500,00 €", "mancano 410,00 €"],
+      totale: "410,00 €",
+      importi: ["canone 850,00 €", "spese 60,00 €", "già arrivati 500,00 €"],
       dove: { inAgenzia: true },
       pagamenti: [
         {
@@ -282,7 +282,7 @@ describe("un acconto, per chi abita e per chi possiede", () => {
   test("dopo la scadenza quello che manca era da pagare, e lo dice a tutti e due senza dare compiti a Marta", async () => {
     il("2027-02-06");
     const chiara = await laCasa(CHIARA, casaN(2));
-    expect([chiara?.occhiello, chiara?.titolo, chiara?.calma]).toEqual(["Febbraio 2027", "Febbraio: mancano 410,00 €", "Erano da pagare entro il 5."]);
+    expect([chiara?.occhiello, chiara?.titolo, chiara?.calma]).toEqual(["Febbraio 2027", "Febbraio: manca ancora una parte", "Erano da pagare entro il 5."]);
     expect(chiara?.giaPagato).toBe("Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te.");
     expect((await laCasa(MARTA, casaN(2)))?.calma).toBe(
       "Sono arrivati 500,00 €, mancano 410,00 €: erano da pagare entro il 5. Connetto non manda solleciti all'inquilino: se serve, è ƎE a sentire l'inquilino.",

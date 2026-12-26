@@ -35,7 +35,9 @@ import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts"
 import {
   DaChiudere,
   DaChiudereDaInquilino,
+  conLaSocieta,
   RegistraLaConsegna,
+  RegistraIlBonifico,
   RegistraLIncasso,
   type CampiDellaFirma,
   type CasaAlBanco,
@@ -290,6 +292,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     } satisfies PersonaAlBanco,
     perLInquilino,
     perIncassare: scheda.perIncassare,
+    perIlBonifico: scheda.perIlBonifico,
     perConsegnare: scheda.perConsegnare,
     daCambiare,
     // La casa solo se serve a distinguerli: con una sola è già scritta in cima.
@@ -298,8 +301,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       a: paginaDellaRicevuta({ personaId: scheda.personaId, casaId: p.casaId, modulo: p.modulo }),
       importo: euro(p.importo),
       cosa: nomeDeiMesi(p.mesi),
-      dove: tutti.some((x) => x.casaId !== p.casaId || x.societa) ? `${indirizzoBreve(p)}${p.societa ? ` · per ${p.societa}` : ""}` : null,
-      quando: `il ${giorno(p.giorno)}`,
+      dove: tutti.some((x) => x.casaId !== p.casaId || x.societa) ? conLaSocieta(p) : null,
+      quando: `${p.mezzo === "bonifico" ? "bonifico arrivato " : ""}il ${giorno(p.giorno)}`,
       ricevuta: numeroDellaRicevuta(p),
     })),
     puoAvereAccount: scheda.puoAvereAccount,
@@ -630,7 +633,12 @@ export default function Persona() {
   const { stato } = pagina;
   // Un solo pulsante arancione: il primo mese da incassare, se c'è; se no la prima consegna.
   const daIncassare = pagina.perIncassare.find((c) => c.mese);
-  const daConsegnare = daIncassare ? undefined : pagina.perConsegnare[0];
+  // Il bonifico di chi di solito paga in agenzia sta nella carta del suo incasso; gli altri affitti hanno la loro.
+  // Di una casa il primo, come in «perIncassare».
+  const inAgenzia = new Map(pagina.perIlBonifico.filter((a) => a.dovePaga === "agenzia" && a.dal <= pagina.oggi && (a.al === null || a.al >= pagina.oggi)).toReversed().map((a) => [a.casaId, a]));
+  const conLaSuaCarta = pagina.perIlBonifico.filter((a) => inAgenzia.get(a.casaId) !== a);
+  const daRegistrare = daIncassare ? undefined : conLaSuaCarta.find((a) => a.mese);
+  const daConsegnare = daIncassare ?? daRegistrare ? undefined : pagina.perConsegnare[0];
 
   // Il foglio si chiude con «Annulla» o con Esc: la pagina torna senza, e il fuoco torna sul collegamento che l'ha
   // aperto (chi usa la tastiera riparte da lì, non dall'inizio della pagina). Il cambio aperto da «Riaprire» riporta
@@ -695,13 +703,16 @@ export default function Persona() {
       {pagina.conferma && <Conferma testo={pagina.conferma} />}
 
       {pagina.perIncassare.map((c) => (
-        <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} oggi={pagina.oggi} principale={c === daIncassare} />
+        <RegistraLIncasso key={`incasso-${c.casaId}`} personaId={pagina.id} casa={c} bonifico={inAgenzia.get(c.casaId)} oggi={pagina.oggi} principale={c === daIncassare} />
+      ))}
+      {conLaSuaCarta.map((a) => (
+        <RegistraIlBonifico key={`bonifico-${a.locazioneId}-${a.societaId ?? ""}`} inquilini={[a]} titolo={conLaSocieta(a)} oggi={pagina.oggi} principale={a === daRegistrare} />
       ))}
       {pagina.perConsegnare.map((c) => (
         <RegistraLaConsegna
           key={`consegna-${c.casaId}`}
           casa={c}
-          titolo={`${indirizzoBreve(c)}${c.societa ? ` · per ${c.societa}` : ""}`}
+          titolo={conLaSocieta(c)}
           principale={c === daConsegnare}
           cambia={`${qui}?foglio=preferenza&casa=${c.casaId}`}
         />
@@ -724,7 +735,7 @@ export default function Persona() {
           oggi={pagina.oggi}
           risposta={risposta?.incarico ?? null}
           occupato={occupato}
-          principale={!daIncassare && !daConsegnare}
+          principale={!daIncassare && !daRegistrare && !daConsegnare}
         />
       ))}
 

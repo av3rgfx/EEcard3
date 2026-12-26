@@ -125,6 +125,19 @@ const bonificiFinoAOggi = async () => {
       where ${daConfermare} and giorno > (select max(giorno) - 60 from consegna where ${daConfermare}); commit`);
 };
 
+// «Registra il bonifico» legge anche i bonifici per le altre case di chi abita con chi paga (sessione 7b), ma nei dati grandi nessuno ha
+// due case: qui chi paga divide l'affitto con chi ne ha un'altra, quella con più bonifici.
+const conChiHaUnAltraCasa = (casa: string) =>
+  pool.query(
+    `insert into inquilino (locazione_id, agenzia_id, dal, persona_id)
+     select l.id, l.agenzia_id, l.dal, z.persona_id from locazione l cross join lateral (
+       select z.persona_id from inquilino z join incasso y on y.locazione_id = z.locazione_id and y.mezzo = 'bonifico'
+       where z.agenzia_id = l.agenzia_id and z.locazione_id <> l.id and z.persona_id is not null and z.al is null
+       group by z.persona_id order by count(*) desc, z.persona_id limit 1) z
+     where l.casa_id = $1 and l.al is null on conflict do nothing`,
+    [casa],
+  );
+
 // Una ricevuta che quel cliente può leggere: del canone o, con «della=consegna» dopo «?», della consegna (sessione 6d).
 const laSuaRicevuta = async (cliente: string, dellaConsegna: boolean) =>
   (
@@ -226,22 +239,24 @@ describe("velocità delle pagine sui dati grandi", () => {
     if (percorso === "/lavoro") await bonificiFinoAOggi();
     // L'inquilino al banco (sessione 3c): il foglio «Dove si paga» e l'adesione da inquilino si misurano su un inquilino
     // di oggi dell'agenzia dell'operatore che ha già «Dove si paga», con la sua casa, non su una pagina che non si stampa.
-    // «Registra l'incasso» (sessione 5b) su chi paga in agenzia e ha più mesi da pagare.
-    const incasso = percorso.includes("/incasso");
-    const daInquilino = incasso || percorso.includes("dove-si-paga") || percorso.includes("ruolo=inquilino");
+    // «Registra l'incasso» (sessione 5b) su chi paga in agenzia e ha più mesi da pagare; «Registra il bonifico» (sessione 7b)
+    // su chi paga sul conto di ƎE e ha più soldi già scritti, che la pagina mostra.
+    const paga = percorso.includes("/incasso") ? "agenzia" : percorso.includes("/bonifico") ? "bonifico-ee" : null;
+    const daInquilino = paga !== null || percorso.includes("dove-si-paga") || percorso.includes("ruolo=inquilino");
     const [inquilino] = daInquilino
       ? (
           await pool.query<{ persona: string; casa: string }>(
             `select x.persona_id as persona, i.casa_id as casa
              from dove_si_paga d join inquilino x on x.id = d.inquilino_id join incarico i on i.id = d.incarico_id
              where d.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
-               and x.persona_id is not null and x.al is null and (not $1 or i.dove_paga = 'agenzia')
-             order by case when $1 then (select count(*) from canone_del_mese k cross join lateral conto_del_mese(k.id) t
+               and x.persona_id is not null and x.al is null and ($1::text is null or i.dove_paga = $1)
+             order by case $1 when 'bonifico-ee' then (select count(*) from incasso y where y.locazione_id = x.locazione_id) when 'agenzia' then (select count(*) from canone_del_mese k cross join lateral conto_del_mese(k.id) t
                  where k.locazione_id = x.locazione_id and t.pagato < t.dovuto) end desc, (select count(*) from fatto f where f.persona_id = x.persona_id) desc, x.persona_id limit 1`,
-            [incasso],
+            [paga],
           )
         ).rows
       : [];
+    if (paga === "bonifico-ee" && inquilino) await conChiHaUnAltraCasa(inquilino.casa);
     // «:persona» nel percorso: una persona cliente dei dati grandi, dell'agenzia dell'operatore, fra quelle con più
     // modifiche all'accesso.
     const persona = inquilino

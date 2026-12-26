@@ -311,7 +311,7 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     });
     await saraEntra(page, context);
     await page.goto("/lavoro/coda");
-    await expect(page.getByRole("term").filter({ hasText: "incasso di oggi" })).toHaveText("incasso di oggi, 1.275,00 €");
+    await expect(page.getByRole("term").filter({ hasText: "incasso di oggi" })).toHaveText("incasso di oggi, 1.275,00 € in contanti");
     const incassi = page.getByRole("region", { name: "Incassi di oggi" });
     await expect(incassi.getByRole("listitem")).toHaveCount(1);
     await expect(incassi).toContainText(`alle 10:42 · ricevuta ${RICEVUTA}`);

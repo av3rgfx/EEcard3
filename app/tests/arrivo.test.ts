@@ -225,7 +225,25 @@ describe("mai due volte", () => {
     await creaCasa(2);
     await notte(FEBBRAIO);
     expect(await conferma({ modulo, casa: 2 })).toEqual({ esito: "non-trovata" });
+    // Il modulo di Marta rimandato da chi lavora in agenzia non è la conferma di chi lavora: legge chi l'ha fatta.
+    expect(await conferma({ modulo, da: daSara() })).toEqual({ esito: "gia-pagato", mesi: [DA_MARTA] });
     expect(await quanti()).toEqual(UNO_SOLO);
+  });
+
+  test("lo stesso mese due volte nel modulo non è una pagina di Connetto: si rilegge", async () => {
+    expect(await conferma({ mesi: [[FEBBRAIO, DOVUTO], [FEBBRAIO, DOVUTO]] })).toEqual({ esito: "cambiato", mesi: [] });
+    expect(await quanti()).toEqual(NESSUNO);
+  });
+
+  test("chi intanto ha venduto e rimanda lo stesso modulo non legge più niente, nemmeno se il database l'aveva fermato per il numero doppio", async () => {
+    const modulo = randomUUID();
+    expect(await conferma({ modulo })).toEqual({ esito: "registrato" });
+    await righe("update proprieta set al = '2027-02-02' where casa_id = $1", [casaN(1)]);
+    expect(await conferma({ modulo })).toEqual({ esito: "non-trovata" });
+    const fermato = new Proxy(prova.db, { get: (db, che): unknown => (che === "transaction" ? () => Promise.reject(Object.assign(new Error("numero doppio"), { code: "23505" })) : Reflect.get(db, che)) });
+    expect(await conferma({ modulo, db: fermato })).toEqual({ esito: "non-trovata" });
+    await righe("update proprieta set al = null where casa_id = $1", [casaN(1)]);
+    expect(await conferma({ modulo, db: fermato })).toEqual({ esito: "registrato" });
   });
 
   test("Sara scrive mentre Marta conferma: chi arriva secondo aspetta, poi legge chi è stato", async () => {
@@ -701,7 +719,7 @@ describe("gli incassi, le ricevute e le consegne di prima della sessione 7a", ()
 
       const TABELLE = ["incasso", "parte_dell_incasso", "ricevuta", "file_della_ricevuta", "serie_delle_ricevute", "consegna", "parte_della_consegna", "fatto", "canone_del_mese", "riga_del_canone", "incarico", "casa"];
       const tutto = async () =>
-        Object.fromEntries(await Promise.all(TABELLE.map(async (t) => [t, (await leggi<{ riga: object }>(`select to_jsonb(t) - 'arrivo_id' - 'mancava' as riga from ${t} t order by t::text`)).map((x) => JSON.stringify(x.riga)).sort()] as const)));
+        Object.fromEntries(await Promise.all(TABELLE.map(async (t) => [t, (await leggi<{ riga: object }>(`select to_jsonb(t) - 'arrivo_id' - 'mancava' - 'altri_soldi' as riga from ${t} t order by t::text`)).map((x) => JSON.stringify(x.riga)).sort()] as const)));
       const iConti = () => leggi("select k.id, c.dovuto, c.pagato, c.scadenza from canone_del_mese k cross join lateral conto_del_mese(k.id) c order by k.id");
       const [prima, contiPrima] = [await tutto(), await iConti()];
       expect(Object.values(prima).every((r) => r.length > 0)).toBe(true);

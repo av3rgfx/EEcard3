@@ -31,7 +31,7 @@ import {
 import { leggiImporto } from "./importi.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
 import { anteprimaDelFoglio, conLaSuaRicevuta, intestazione, nomeDi, preparaIFile, ricevutaDelCanone, type SenzaRicevuta } from "./ricevuta.server.ts";
-import type { MeseInRicevuta } from "./ricevuta.ts";
+import type { MeseInRicevuta, MezzoDellIncasso } from "./ricevuta.ts";
 import { registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
 
 // «Registra l'incasso» (pezzo 5, sessione 5b; PRODUCT.md §10.3 e §12, 22/12/2026; ARCHITECTURE.md, «Esiti della sessione
@@ -57,7 +57,7 @@ const chiPaga = (operatore: Operatore, personaId: string, casaId: string, oggi: 
   limit 1`;
 
 // Il dovuto di un mese, diviso: lo scrive la ricevuta. «daPrima»: il giorno in cui ƎE l'ha aggiunto da prima di Connetto.
-type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number; daPrima: string | null };
+export type MeseDellIncasso = MeseDaIncassare & { canone: number; oneri: number; daPrima: string | null };
 type Situazione = Indirizzo & {
   personaId: string | null;
   societaId: string | null;
@@ -82,6 +82,7 @@ type Situazione = Indirizzo & {
 
 // Per quanti giorni dopo l'attivazione la pagina ricorda che può mancare un mese di prima.
 const APPENA_ENTRATA = 90;
+export const eAppenaEntrata = (dal: SQL, oggi: string) => sql`coalesce(${dal} <= c.attiva_dal and c.attiva_dal > ${oggi}::date - ${APPENA_ENTRATA}::integer, false)`;
 const situazione = (operatore: Operatore, personaId: string, casaId: string, oggi: string, giorno = oggi) => {
   const recente = sql`(x.giorno > ${oggi}::date - 366 or x.giorno = ${giorno}::date)`;
   return sql`
@@ -93,7 +94,7 @@ const situazione = (operatore: Operatore, personaId: string, casaId: string, ogg
     coalesce(i.parziali, false) as parziali,
     exists (select from proprieta x where x.casa_id = c.id and x.societa_id is not null
       and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) as "dellaSocieta",
-    paga.dal, coalesce(paga.dal <= c.attiva_dal and c.attiva_dal > ${oggi}::date - ${APPENA_ENTRATA}::integer, false) as "appenaEntrata",
+    paga.dal, ${eAppenaEntrata(sql`paga.dal`, oggi)} as "appenaEntrata",
     (select coalesce(json_agg(x order by x.giorno), '[]') from (
       select x.giorno, sum(x.importo)::integer as importo from incasso x
       where (x.persona_id = paga.persona_id or x.societa_id = paga.societa_id) and x.mezzo = 'contanti' and ${recente}
@@ -113,37 +114,60 @@ const situazione = (operatore: Operatore, personaId: string, casaId: string, ogg
 };
 const contantiDel = (ora: Situazione, giorno: string) => ora.contanti.find((c) => c.giorno === giorno)?.importo ?? 0;
 
-// «Registra l'incasso» in cima ad «Al banco» (DESIGN.md, «Al banco»): una riga per casa in affitto oggi alla persona, o alla
-// società che rappresenta oggi, dove si incassa in agenzia; il mese più vecchio che manca e quanti altri ce ne sono. Una
-// sottorichiesta della pagina della persona (schedaDiAccesso).
+// Gli affitti di cui si possono registrare dei soldi arrivati a ƎE, in agenzia o sul suo conto: per la pagina della persona e per la
+// scheda della casa (sessioni 5b e 7b). Una riga per inquilino, con il mese più vecchio che manca e quanti altri. Di chi è uscito
+// solo i mesi ancora aperti fino all'uscita, perché il suo bonifico può arrivare dopo; chi deve ancora entrare c'è, perché può
+// arrivare prima. In uno stesso affitto viene prima chi ci abita ancora. Una sottorichiesta della stessa pagina.
 export type DaIncassare = Indirizzo & {
   casaId: string;
   societa: string | null;
   mese: { mese: string; scadenza: string; manca: number; pagato: number } | null;
   altri: number;
 };
-export const daIncassareInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
+export type AffittoDaPagare = DaIncassare & {
+  locazioneId: string;
+  chi: string;
+  // La pagina da cui si registra: di chi paga o, per una società, di chi la rappresenta oggi. Null se oggi non la rappresenta nessuno.
+  personaId: string | null;
+  societaId: string | null;
+  dal: string;
+  al: string | null;
+  dovePaga: "agenzia" | "bonifico-ee";
+};
+export const affittiDaPagareInJson = (di: { persona: SQL } | { casa: SQL }, agenziaId: string, oggi: string) => {
+  const oggiLaRappresenta = sql`r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)`;
+  const inquilini =
+    "persona" in di
+      ? // Due letture, ognuna con il suo indice: con un «o» solo PostgreSQL legge tutte le case dell'agenzia.
+        sql`select x.*, x.persona_id as da_chi from inquilino x where x.persona_id = ${di.persona}
+        union all
+        select x.*, r.persona_id from rappresentante r join inquilino x on x.societa_id = r.societa_id where r.persona_id = ${di.persona} and ${oggiLaRappresenta}`
+      : sql`select x.*, coalesce(x.persona_id, (select r.persona_id from rappresentante r where r.societa_id = x.societa_id and ${oggiLaRappresenta} order by r.dal limit 1)) as da_chi
+        from locazione l join inquilino x on x.locazione_id = l.id where l.casa_id = ${di.casa}`;
+  return sql`(
   select coalesce(json_agg(json_build_object('casaId', c.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
-    'societa', (select s.ragione_sociale from societa s where s.id = a.societa_id), 'mese', m.mese, 'altri', coalesce(m.quanti - 1, 0)) order by c.creata_il, c.id), '[]')
-  from (
-    select distinct on (l.casa_id) l.casa_id, l.id as locazione_id, x.societa_id
-    from (
-      -- Due letture, ognuna con il suo indice: con un «o» solo PostgreSQL legge tutte le case dell'agenzia.
-      select x.* from inquilino x where x.persona_id = ${persona}
-      union all
-      select x.* from rappresentante r join inquilino x on x.societa_id = r.societa_id
-      where r.persona_id = ${persona} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date)) x
-      join locazione l on l.id = x.locazione_id
-    where x.agenzia_id = ${agenziaId} and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)
-    order by l.casa_id, x.persona_id nulls last, x.creato_il, x.id) a
-    join casa c on c.id = a.casa_id and c.attiva_dal <= ${oggi}::date
-    join lateral (select dove_paga from incarico where casa_id = c.id order by versione desc limit 1) i on i.dove_paga = 'agenzia'
+    'locazioneId', l.id, 'chi', parte.chi, 'personaId', x.da_chi, 'societaId', parte.societa_id, 'societa', parte.ragione_sociale, 'dal', x.dal, 'al', x.al, 'dovePaga', i.dove_paga,
+    'mese', m.mese, 'altri', coalesce(m.quanti - 1, 0)) order by c.creata_il, c.id, l.dal desc, coalesce(x.al < ${oggi}::date, false), x.persona_id nulls last, x.creato_il, x.id), '[]')
+  from (${inquilini}) x
+    join locazione l on l.id = x.locazione_id
+    join casa c on c.id = l.casa_id and c.attiva_dal <= ${oggi}::date
+    join lateral (select dove_paga from incarico where casa_id = c.id order by versione desc limit 1) i on i.dove_paga in ('agenzia', 'bonifico-ee')
+    cross join lateral ${parteDellAgenzia("x", agenziaId)} parte
     left join lateral (
       select json_build_object('mese', k.mese, 'scadenza', t.scadenza, 'manca', t.dovuto - t.pagato, 'pagato', t.pagato) as mese, count(*) over ()::int as quanti
       from canone_del_mese k cross join lateral conto_del_mese(k.id) t
-      where k.locazione_id = a.locazione_id and t.pagato < t.dovuto
+      where k.locazione_id = l.id and (x.al is null or x.al >= ${oggi}::date or k.mese <= x.al) and t.pagato < t.dovuto
       order by k.mese limit 1) m on true
-  where incarico_firmato_da_tutti(c.id, ${oggi}::date))`;
+  where x.agenzia_id = ${agenziaId} and x.dal is not null and (x.al is null or x.al >= ${oggi}::date or m.mese is not null) and incarico_firmato_da_tutti(c.id, ${oggi}::date))`;
+};
+
+// «Registra l'incasso» in cima ad «Al banco» (DESIGN.md, «Al banco»): una riga per casa in affitto oggi, dove si paga in agenzia.
+export function daIncassareOggi(affitti: readonly AffittoDaPagare[], oggi: string): DaIncassare[] {
+  const inAgenzia = affitti.filter((a) => a.dovePaga === "agenzia" && a.dal <= oggi && (a.al === null || a.al >= oggi));
+  return inAgenzia
+    .filter((a, n) => inAgenzia.findIndex((b) => b.casaId === a.casaId) === n)
+    .map(({ casaId, via, civico, interno, comune, societa, mese, altri }) => ({ casaId, via, civico, interno, comune, societa, mese, altri }));
+}
 
 // «Ultimi pagamenti» nella pagina della persona (sessione 5d; DESIGN.md, «Al banco»): i suoi e quelli delle società che
 // rappresenta oggi, dal più recente, ciascuno con la sua ricevuta. Una sottorichiesta della stessa pagina; due letture,
@@ -153,13 +177,14 @@ export type UltimoPagamento = Indirizzo & NumeroDellaRicevuta & {
   // L'incasso, che apre la pagina della sua ricevuta (paginaDellaRicevuta).
   modulo: string;
   casaId: string;
+  mezzo: MezzoDellIncasso;
   giorno: string;
   importo: number;
   mesi: string[];
   societa: string | null;
 };
 export const ultimiPagamentiInJson = (persona: SQL, agenziaId: string, oggi: string) => sql`(
-  select coalesce(json_agg(json_build_object('modulo', u.id, 'casaId', c.id, 'giorno', u.giorno, 'importo', u.importo, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
+  select coalesce(json_agg(json_build_object('modulo', u.id, 'casaId', c.id, 'mezzo', u.mezzo, 'giorno', u.giorno, 'importo', u.importo, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
     'mesi', (select json_agg(k.mese order by k.mese) from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id where p.incasso_id = u.id),
     'societa', (select s.ragione_sociale from societa s where s.id = u.societa_id),
     'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune) order by u.giorno desc, u.registrato_il desc), '[]')
@@ -174,13 +199,17 @@ export const ultimiPagamentiInJson = (persona: SQL, agenziaId: string, oggi: str
     join ricevuta r on r.incasso_id = u.id join locazione l on l.id = u.locazione_id join casa c on c.id = l.casa_id)`;
 
 // L'incasso già registrato con quel numero di modulo, per questa casa e questa persona (o la società di cui è l'affitto).
-const registratoIn = (operatore: Operatore, { personaId, casaId, modulo }: DiChi) => sql`
+export const registratoIn = (operatore: Operatore, { personaId, casaId, modulo }: DiChi) => sql`
   from incasso i join locazione l on l.id = i.locazione_id
   where i.id = ${modulo} and i.agenzia_id = ${operatore.agenziaId} and l.casa_id = ${casaId}
     and (i.persona_id = ${personaId} or i.societa_id is not null)`;
 
 export type Registrato = Indirizzo & NumeroDellaRicevuta & {
   chi: string;
+  casaId: string;
+  mezzo: MezzoDellIncasso;
+  // Solo di un bonifico non ancora consegnato: il termine parte da quando è arrivato, e può essere già passato (sessione 7b).
+  daConsegnareEntro: string | null;
   importo: number;
   giorno: string;
   il: string;
@@ -192,7 +221,21 @@ export type Registrato = Indirizzo & NumeroDellaRicevuta & {
 };
 
 export type DiChi = { personaId: string; casaId: string; modulo: string };
-const valido = (di: DiChi) => UUID.test(di.personaId) && UUID.test(di.casaId) && UUID.test(di.modulo);
+export const valido = (di: DiChi) => UUID.test(di.personaId) && UUID.test(di.casaId) && UUID.test(di.modulo);
+
+// Quell'incasso come lo mostra «Incasso registrato», che è anche la pagina della sua ricevuta.
+export const registratoInJson = (operatore: Operatore, di: DiChi) => sql`(
+    select json_build_object('chi', parte.chi, 'casaId', c.id, 'mezzo', x.mezzo, 'importo', x.importo, 'giorno', x.giorno, 'il', x.registrato_il, 'da', d.nome || ' ' || d.cognome,
+      'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'ricevutaId', r.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
+      'daConsegnareEntro', case when x.mezzo = 'bonifico' and x.consegna_id is null
+        then x.giorno + (select i.termine_giorni from incarico i where i.casa_id = c.id order by i.versione desc limit 1) end,
+      'parti', (select json_agg(json_build_object('mese', k.mese, 'importo', p.importo, 'manca', t.dovuto - t.pagato) order by k.mese)
+        from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t
+        where p.incasso_id = x.id))
+    from incasso x join ricevuta r on r.incasso_id = x.id join account_di_lavoro d on d.id = x.da_lavoro_id
+      join locazione y on y.id = x.locazione_id join casa c on c.id = y.casa_id
+      cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
+    where x.id = (select i.id ${registratoIn(operatore, di)}))`;
 
 export type PaginaDellIncasso = Omit<Situazione, "personaId" | "societaId" | "locazioneId">;
 
@@ -207,16 +250,7 @@ export async function paginaDellIncasso(
   if (!valido(di)) return null;
   const [riga] = (
     await db.execute<{ registrato: Registrato | null; daPagare: Situazione | null }>(sql`
-      select (
-        select json_build_object('chi', parte.chi, 'importo', x.importo, 'giorno', x.giorno, 'il', x.registrato_il, 'da', d.nome || ' ' || d.cognome,
-          'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'ricevutaId', r.id, 'via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune,
-          'parti', (select json_agg(json_build_object('mese', k.mese, 'importo', p.importo, 'manca', t.dovuto - t.pagato) order by k.mese)
-            from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) t
-            where p.incasso_id = x.id))
-        from incasso x join ricevuta r on r.incasso_id = x.id join account_di_lavoro d on d.id = x.da_lavoro_id
-          join locazione y on y.id = x.locazione_id join casa c on c.id = y.casa_id
-          cross join lateral ${parteDellAgenzia("x", operatore.agenziaId)} parte
-        where x.id = (select i.id ${registratoIn(operatore, di)})) as registrato,
+      select ${registratoInJson(operatore, di)} as registrato,
       (select to_json(s) from (${situazione(operatore, di.personaId, di.casaId, oggi)}) s) as "daPagare"`)
   ).rows;
   if (riga?.registrato) return { registrato: riga.registrato };
@@ -235,8 +269,9 @@ export type EsitoIncasso =
   | { esito: "gia-pagato"; mesi: GiaPagato[] }
   // Lo stesso foglio di carta è già registrato, per questi o per altri mesi.
   | { esito: "carta-gia-registrata"; gia: CartaGiaRegistrata }
-  // Quanto manca non è più quello che la pagina diceva: una correzione, un acconto. Si rilegge, e non si registra.
-  | { esito: "cambiato" }
+  // Quanto manca non è più quello che la pagina diceva: si rilegge, e non si registra. «mesi»: di quelli cambiati, gli ultimi soldi
+  // scritti, se ce ne sono (sessione 7b); può essere anche solo il canone corretto.
+  | { esito: "cambiato"; mesi: GiaPagato[] }
   | { esito: "impedito"; impedimento: Impedimento }
   | { esito: "non-si-incassa" }
   // Il foglio o il PDF non si sono fatti: non è registrato niente, e lo stesso modulo si può inviare di nuovo.
@@ -314,7 +349,7 @@ export async function registraLIncasso(
 
 // «Canone pagato» (sessione 6d; PRODUCT.md §10.5): a chi ha pagato e a chi riceve la consegna, se la casa è ancora sua. Per una
 // società a chi la rappresenta oggi. Se sono la stessa persona ne parte uno, quello che dice come riceve i soldi.
-async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: string, oggi: string) {
+export async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-pagato", async () => {
     const [y] = (
       await db.execute<Pick<Indirizzo, "via" | "civico" | "interno"> & {
@@ -322,6 +357,7 @@ async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: st
         preferita: "agenzia" | "bonifico" | null;
         dellaSocieta: boolean;
         daConsegnare: RigaInElenco[];
+        entra: string | null;
         paga: Recapito | null;
         riceve: Recapito | null;
       }>(sql`
@@ -330,6 +366,7 @@ async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: st
             from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto
             where p.incasso_id = y.id) as mesi,
           ${daConsegnareDellaCasaInJson(sql`c.id`, operatore.agenziaId)} as "daConsegnare",
+          (select min(q.dal)::text from inquilino q where q.locazione_id = l.id and (q.persona_id = y.persona_id or q.societa_id = y.societa_id) having min(q.dal) > ${oggi}::date) as entra,
           ${recapitoInJson(sql`coalesce(y.persona_id, ${chiRappresenta(sql`y.societa_id`, oggi)})`)} as paga,
           case when exists (select from proprieta q where q.casa_id = c.id and (q.persona_id = x.indicata_persona_id or q.societa_id = x.indicata_societa_id)
               and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date))
@@ -348,7 +385,7 @@ async function avvisaDelPagamento(db: Database, operatore: Operatore, modulo: st
     const aspettano = y.daConsegnare.reduce((s, casa) => s + (inElenco(casa).netto ?? 0), 0);
     let comeLoRiceve: ComeLoRiceve | null = null;
     if (resta > 0) comeLoRiceve = y.preferita === "bonifico" || aspettano >= SOGLIA_DEI_CONTANTI ? conBonifico : "in-agenzia";
-    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve }) };
+    const chiRiceve = { a: y.riceve, avviso: avvisoDelPagamento({ ...y, entra: null, oggi, comeLoRiceve }) };
     if (y.paga?.personaId === y.riceve?.personaId) return [chiRiceve];
     return [{ a: y.paga, avviso: avvisoDelPagamento({ ...y, oggi, comeLoRiceve: null }) }, chiRiceve];
   });
@@ -389,42 +426,67 @@ function registraUnaVolta(db: Database, operatore: Operatore, di: DiChi, campi: 
         if (gia) return { esito: "carta-gia-registrata", gia };
       }
       const giorno = foglio?.giorno ?? oggi;
-      const fonte = foglio ? "piano-carta" : "banco";
 
       const { mesi, spariti, cambiati } = mesiScelti(ora, campi.mesi);
       if (spariti.length > 0) {
         const giaPagati = await chiLiHaPagati(tx, ora.locazioneId, spariti);
-        return giaPagati.length > 0 ? { esito: "gia-pagato", mesi: giaPagati } : { esito: "cambiato" };
+        return { esito: giaPagati.length > 0 ? "gia-pagato" : "cambiato", mesi: giaPagati };
       }
-      if (cambiati.length > 0) return { esito: "cambiato" };
+      if (cambiati.length > 0) return { esito: "cambiato", mesi: await chiLiHaPagati(tx, ora.locazioneId, cambiati) };
       const importo = importoScritto(campi.importo);
       const impedimento = cosaImpedisce({ mesi, importo, parziali: ora.parziali, contantiOggi: contantiDel(ora, giorno), ...(giorno !== oggi && { foglioDel: giorno }) });
       if (impedimento || importo === null) return { esito: "impedito", impedimento: impedimento ?? { perche: "importo" } };
 
-      await tx.execute(sql`
-        insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
-        values (${di.modulo}, ${ora.locazioneId}, ${operatore.agenziaId}, ${ora.personaId}, ${ora.societaId}, ${giorno}::date, ${importo}, 'contanti',
-          ${fonte}, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz)`);
-      await scriviLeParti(tx, { incassoId: di.modulo }, { casaId: di.casaId, locazioneId: ora.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
-      // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
-      // vuole il numero, cioè i due file.
-      const { parte, ...testa } = await intestazione(tx, operatore, { casaId: di.casaId, personaId: ora.personaId, societaId: ora.societaId }, oggi);
-      const [numerata] = (
-        await tx.execute<{ id: string } & NumeroDellaRicevuta>(sql`
-          insert into ricevuta (incasso_id, carta, blocchetto) values (${di.modulo}, ${foglio?.carta ?? null}, ${foglio?.blocchetto ?? null})
-          returning id, numero, anno, carta, blocchetto`)
-      ).rows;
-      if (!numerata) throw new Error("La ricevuta non ha preso il numero");
-      const dati = { ...testa, chiPaga: parte, numero: numerata, registrataIl: adesso.toISOString(), giorno, segnataIl: oggi, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
-      const file = await preparaIFile(ricevutaDelCanone(dati), adesso);
-      await tx.execute(sql`
-        with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
-          values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})
-        insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id)
-        values ('canone', 'incasso-registrato', ${fonte}, ${operatore.accountDiLavoroId}, ${ora.locazioneId}, ${di.modulo})`);
+      await scriviLIncasso(tx, operatore, { modulo: di.modulo, casaId: di.casaId, da: ora, mesi, importo, giorno, mezzo: "contanti", foglio, oggi, adesso });
       return { esito: "registrato" };
     },
   });
+}
+
+// L'incasso con le sue parti, la ricevuta numerata, i suoi file e il fatto nel quaderno: uguale per i contanti, il foglio di
+// carta e il bonifico sul conto di ƎE (sessione 7b), che nella ricevuta ha due giorni: quando è arrivato e quando si registra.
+export async function scriviLIncasso(
+  tx: Esecutore,
+  operatore: Operatore,
+  a: {
+    modulo: string;
+    casaId: string;
+    da: Pick<Situazione, "locazioneId" | "personaId" | "societaId">;
+    mesi: MeseDellIncasso[];
+    importo: number;
+    // Quando sono arrivati i soldi.
+    giorno: string;
+    mezzo: MezzoDellIncasso;
+    foglio?: FoglioDiCarta | null;
+    altriSoldi?: boolean;
+    oggi: string;
+    adesso: Date;
+  },
+) {
+  const { modulo, casaId, da, mesi, importo, giorno, mezzo, foglio, oggi, adesso } = a;
+  const fonte = foglio ? "piano-carta" : "banco";
+  await tx.execute(sql`
+    insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il, altri_soldi)
+    values (${modulo}, ${da.locazioneId}, ${operatore.agenziaId}, ${da.personaId}, ${da.societaId}, ${giorno}::date, ${importo}, ${mezzo},
+      ${fonte}, ${operatore.accountDiLavoroId}, ${adesso.toISOString()}::timestamptz, ${a.altriSoldi ?? false})`);
+  await scriviLeParti(tx, { incassoId: modulo }, { casaId, locazioneId: da.locazioneId, mesi, parti: dividi(importo, mesi), oggi });
+  // Prima del numero, che ferma gli altri incassi dell'agenzia fino alla conferma: in quel tempo resta solo ciò che
+  // vuole il numero, cioè i due file.
+  const { parte, ...testa } = await intestazione(tx, operatore, { casaId, personaId: da.personaId, societaId: da.societaId }, oggi);
+  const [numerata] = (
+    await tx.execute<{ id: string } & NumeroDellaRicevuta>(sql`
+      insert into ricevuta (incasso_id, carta, blocchetto) values (${modulo}, ${foglio?.carta ?? null}, ${foglio?.blocchetto ?? null})
+      returning id, numero, anno, carta, blocchetto`)
+  ).rows;
+  if (!numerata) throw new Error("La ricevuta non ha preso il numero");
+  const giorni = mezzo === "bonifico" ? { giorno: oggi, arrivatoIl: giorno } : { giorno, segnataIl: oggi };
+  const dati = { ...testa, chiPaga: parte, numero: numerata, registrataIl: adesso.toISOString(), ...giorni, da: nomeDi(operatore), mesi: inRicevuta(importo, mesi) };
+  const file = await preparaIFile(ricevutaDelCanone(dati), adesso);
+  await tx.execute(sql`
+    with salvati as (insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
+      values ${sql.join(file.map((f) => sql`(${numerata.id}, ${f.tipo}, ${f.contenuto})`), sql`, `)})
+    insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, incasso_id)
+    values ('canone', 'incasso-registrato', ${fonte}, ${operatore.accountDiLavoroId}, ${da.locazioneId}, ${modulo})`);
 }
 
 // Lo stesso foglio di carta, già registrato da qualcuno dell'agenzia: stesso numero nell'anno del foglio e, se è scritto,
@@ -444,20 +506,21 @@ async function stessoFoglio(db: Esecutore, operatore: Operatore, { giorno, carta
   return gia ? { ...gia, il: new Date(gia.il).toISOString() } : null;
 }
 
-// Le parti per mese di un incasso, o dei soldi arrivati a chi possiede, che dicono anche la cifra vista (sessione 7a). Si apre fino
-// all'ultimo mese che riceve qualcosa: uno spuntato a cui un acconto non arriva resta da aprire. Dal mese più vecchio, che è
-// l'ordine in cui il database li blocca.
+// Le parti per mese di un incasso, o dei soldi arrivati a chi possiede, ognuna con quanto mancava prima (sessioni 7a e 7b): il
+// database lo controlla. Si aprono i mesi che ricevono qualcosa e non sono ancora aperti, anche uno più vecchio degli altri: uno
+// spuntato a cui un acconto non arriva resta da aprire. Dal mese più vecchio, che è l'ordine in cui il database li blocca.
 export async function scriviLeParti(
   tx: Esecutore,
   di: { incassoId: string } | { arrivoId: string },
   { casaId, locazioneId, mesi, parti, oggi }: { casaId: string; locazioneId: string; mesi: readonly MeseDaIncassare[]; parti: readonly Parte[]; oggi: string },
 ) {
-  const ultimo = mesi.find((m) => m.mese === parti.at(-1)?.mese);
-  if (ultimo && !ultimo.aperto) {
-    await tx.execute(apriIMesi(oggi, { fino: ultimo.mese, soloDi: sql`${locazioneId}::uuid` }, sql`array[${casaId}::uuid]`));
+  const ricevono = parti.flatMap((p) => mesi.filter((m) => m.mese === p.mese).map((m) => ({ ...m, ...p, mancava: manca(m) })));
+  const daAprire = ricevono.findLast((m) => !m.aperto);
+  if (daAprire) {
+    await tx.execute(apriIMesi(oggi, { fino: daAprire.mese, soloDi: sql`${locazioneId}::uuid` }, sql`array[${casaId}::uuid]`));
   }
   const arrivo = "arrivoId" in di;
-  const righe = parti.map((p) => ({ ...p, mancava: arrivo ? mesi.filter((m) => m.mese === p.mese).map(manca)[0] : null }));
+  const righe = ricevono.map(({ mese, importo, mancava }) => ({ mese, importo, mancava }));
   await tx.execute(sql`
     insert into parte_dell_incasso (${arrivo ? sql`arrivo_id` : sql`incasso_id`}, canone_del_mese_id, importo, mancava)
     select ${arrivo ? di.arrivoId : di.incassoId}, k.id, p.importo, p.mancava

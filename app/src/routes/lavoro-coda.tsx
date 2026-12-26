@@ -45,7 +45,7 @@ function Numero({ testo, valore }: { testo: string; valore: number }) {
 }
 
 export default function Coda() {
-  const { operatore, vociInCoda, incassiDiOggi, registratoOggi, consegne, attivazioni, registrati, altriRegistrati } = useLoaderData<typeof loader>();
+  const { operatore, vociInCoda, incassiDiOggi, bonificiDiOggi, registratoOggi, consegne, attivazioni, registrati, altriRegistrati } = useLoaderData<typeof loader>();
   return (
     <Telaio operatore={operatore} scheda="coda">
       <div className="flex flex-col gap-x-10 gap-y-2 laterale:flex-row laterale:flex-wrap laterale:items-baseline">
@@ -53,7 +53,7 @@ export default function Coda() {
         <dl className="flex flex-wrap gap-x-8 gap-y-1">
           <Numero testo={vociInCoda === 1 ? "voce in coda" : "voci in coda"} valore={vociInCoda} />
           <Numero
-            testo={`${incassiDiOggi.quanti === 1 ? "incasso" : "incassi"} di oggi${incassiDiOggi.quanti > 0 ? `, ${incassiDiOggi.totale}` : ""}`}
+            testo={`${incassiDiOggi.quanti === 1 ? "incasso" : "incassi"} di oggi${incassiDiOggi.quanti > 0 ? `, ${incassiDiOggi.totale} in contanti` : ""}`}
             valore={incassiDiOggi.quanti}
           />
           <Numero testo="registrato oggi" valore={registratoOggi} />
@@ -96,7 +96,7 @@ export default function Coda() {
             )}
           </div>
         )}
-        {incassiDiOggi.quanti + registrati.length > 0 && (
+        {incassiDiOggi.quanti + bonificiDiOggi.quanti + registrati.length > 0 && (
           <div className="flex min-w-0 flex-col gap-8">
             {incassiDiOggi.quanti > 0 && (
               <section aria-labelledby="incassi" className="flex flex-col">
@@ -107,7 +107,17 @@ export default function Coda() {
                 <Altri quanti={incassiDiOggi.altri} cercando="chi ha pagato" />
               </section>
             )}
-            {registrati.length > 0 && <RegistratoOggi registrati={registrati} altri={altriRegistrati} conIncassi={incassiDiOggi.quanti > 0} />}
+            {bonificiDiOggi.quanti > 0 && (
+              <section aria-labelledby="bonifici" className="flex flex-col">
+                <h2 id="bonifici" className={titoloDellElenco}>
+                  Bonifici registrati oggi
+                </h2>
+                <p className="py-2 text-secondario text-testo-secondario">Sono sul conto di ƎE: non contano negli incassi in contanti.</p>
+                <Incassi incassi={bonificiDiOggi.elenco} />
+                <Altri quanti={bonificiDiOggi.altri} cercando="chi ha pagato" />
+              </section>
+            )}
+            {registrati.length > 0 && <RegistratoOggi registrati={registrati} altri={altriRegistrati} conIncassi={incassiDiOggi.quanti + bonificiDiOggi.quanti > 0} />}
           </div>
         )}
       </div>

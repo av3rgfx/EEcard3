@@ -84,7 +84,7 @@ export function cartaDalModulo(campi: Pick<FormData | URLSearchParams, "get">): 
   return campo("di-carta") === "si" ? { giorno: campo("giorno"), numero: campo("numero"), blocchetto: campo("blocchetto") } : null;
 }
 
-const esiste = (giorno: string) => {
+export const esiste = (giorno: string) => {
   const letto = /^\d{4}-\d{2}-\d{2}$/.test(giorno) ? new Date(`${giorno}T00:00:00Z`) : new Date(NaN);
   return !Number.isNaN(letto.getTime()) && letto.toISOString().startsWith(giorno);
 };
@@ -114,13 +114,13 @@ export const entroQuando = (m: Pick<MeseDaIncassare, "mese" | "scadenza" | "paga
   `${inAnticipo(m, oggi) ? "in anticipo, " : m.scadenza < oggi ? "era da pagare " : ""}${entroIl(m.scadenza)}${m.daPrima ? ", da prima di Connetto" : ""}${m.pagato > 0 ? `, già arrivati ${euro(m.pagato)}` : ""}`;
 
 // Con un acconto: quanto resta di ogni mese spuntato. Null se la somma li copre tutti.
-export function restaDaPagare(importo: number, mesi: readonly MeseDaIncassare[]): string | null {
+export function restaDaPagare(importo: number, mesi: readonly MeseDaIncassare[], comeDirlo = "Restano da pagare"): string | null {
   const parti = dividi(importo, mesi);
   const resti = mesi.flatMap((m) => {
     const resta = manca(m) - (parti.find((p) => p.mese === m.mese)?.importo ?? 0);
     return resta > 0 ? [`${euro(resta)} di ${meseDi(m.mese)}`] : [];
   });
-  return resti.length > 0 ? `Restano da pagare ${elenco.format(resti)}.` : null;
+  return resti.length > 0 ? `${comeDirlo} ${elenco.format(resti)}.` : null;
 }
 
 export function inParole(i: Impedimento, chi: string): string {
@@ -193,13 +193,13 @@ export type IncassoGiaScritto = { mese: string; il: string; importo: number; aCh
 // Se i soldi sono arrivati a chi possiede (sessione 7a) non c'è ricevuta: si dice chi li ha avuti e, se l'ha scritto ƎE, chi.
 export type ArrivoGiaScritto = { mese: string; il: string; importo: number; aChi: string; chi: string | null };
 export type GiaPagato = IncassoGiaScritto | ArrivoGiaScritto;
-export const giaPagato = (g: Omit<IncassoGiaScritto, "modulo" | "personaId" | "importo"> | ArrivoGiaScritto, oggi: string) => {
-  const quando = quandoRegistrato(g.il, oggi);
-  const come = g.aChi === undefined
-    ? `l'ha registrato ${g.chi} ${quando}, ricevuta ${numeroDellaRicevuta(g)}`
-    : `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quando}`;
-  return `${maiuscola(meseDi(g.mese))}${g.mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${g.mese.slice(0, 4)}`} è già pagato: ${come}.`;
-};
+const conLAnno = (mese: string, oggi: string) => `${maiuscola(meseDi(mese))}${mese.slice(0, 4) === oggi.slice(0, 4) ? "" : ` ${mese.slice(0, 4)}`}`;
+const haConfermato = (g: ArrivoGiaScritto, oggi: string) => `${g.aChi} ha confermato ${euro(g.importo)}${g.chi ? `, l'ha scritto ${g.chi}` : ""} ${quandoRegistrato(g.il, oggi)}`;
+export const giaPagato = (g: Omit<IncassoGiaScritto, "modulo" | "personaId" | "importo"> | ArrivoGiaScritto, oggi: string) =>
+  `${conLAnno(g.mese, oggi)} è già pagato: ${g.aChi === undefined ? `l'ha registrato ${g.chi} ${quandoRegistrato(g.il, oggi)}, ricevuta ${numeroDellaRicevuta(g)}` : haConfermato(g, oggi)}.`;
+// Lo stesso quando il mese non è ancora tutto pagato (sessione 7b): chi, quando e quanto, accanto a «quanto manca è cambiato».
+export const giaScritto = (g: Omit<IncassoGiaScritto, "modulo" | "personaId"> | ArrivoGiaScritto, oggi: string) =>
+  `${conLAnno(g.mese, oggi)}: ${g.aChi === undefined ? `${g.chi} ha registrato ${euro(g.importo)} ${quandoRegistrato(g.il, oggi)}, ricevuta ${numeroDellaRicevuta(g)}` : haConfermato(g, oggi)}.`;
 
 // Lo stesso foglio di carta segnato di nuovo: chi, quando, per chi e per quali mesi. «personaId» è null per una società.
 export type CartaGiaRegistrata = { chi: string; il: string; paga: string; mesi: string[]; modulo: string; personaId: string | null; casaId: string } & NumeroDellaRicevuta;

@@ -280,9 +280,12 @@ describe("la casa dell'inquilino", () => {
       dove: {
         testo: "Con bonifico sul conto di ƎE: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.",
         inAgenzia: false,
+        // Sessione 7b: che cosa succede dopo il bonifico.
+        ricevuta: "Se hai già fatto il bonifico non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.",
       },
     });
-    expect(testo).not.toMatch(/compenso|trattien|giorni|Andrea|Giulia|01234565008|Riva di Reno/i);
+    // «giorni» può esserci solo lì: i giorni della consegna sono di chi possiede.
+    expect(testo.replaceAll("di solito entro due giorni lavorativi", "")).not.toMatch(/compenso|trattien|giorni|Andrea|Giulia|01234565008|Riva di Reno/i);
     expect(dati.societa).toEqual([]);
     expect(dati.casa?.chiFaCosa.map((f) => f.nome)).toEqual(["Proprietà", "In affitto", "ƎE consegna il canone a", "Chi conferma a ƎE di averlo ricevuto"]);
     // Le stesse parole, nella stessa casa, arrivano a chi rappresenta la proprietà.

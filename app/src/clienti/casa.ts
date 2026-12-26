@@ -5,7 +5,7 @@ import { daA, diFila, fraseDellaCorrezione } from "../lavoro/correzione.ts";
 import { ilConto, regolaInParole } from "../lavoro/compenso.ts";
 import { euro } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, SOGLIA_DEI_CONTANTI } from "../lavoro/incasso.ts";
-import { inElenco, passaDaEE } from "../lavoro/incarico.ts";
+import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
 import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
 
@@ -117,15 +117,15 @@ function fattoDi(casa: CasaDelCliente, oggi: string): { titolo: string; breve: s
       return casa.ruolo === "inquilino" ? mese(era) : mese("non ancora pagato", `Non ancora pagato: ${era}`);
     }
     case "in-parte": {
-      const mancano = `mancano ${euro(affitto?.mese?.manca ?? 0)}`;
-      return mese(casa.ruolo === "inquilino" ? mancano : "pagato in parte", `Pagato in parte: ${mancano}`);
+      // A chi paga la cifra che manca sta grande sotto il titolo, una volta sola (revisione del pezzo 7, disegno 10).
+      return mese(casa.ruolo === "inquilino" ? "manca ancora una parte" : "pagato in parte", `Pagato in parte: mancano ${euro(affitto?.mese?.manca ?? 0)}`);
     }
     // Con un pagamento solo si dice chi e quando; con più di uno, sotto, uno per riga. Se una parte è arrivata a chi possiede,
     // il pagamento in agenzia non è tutto il mese.
     case "pagato": {
       const pagamenti = affitto?.mese?.pagamenti ?? [];
       const unico = unicoPagamento(affitto?.mese);
-      const quando = `Pagato${unico ? ` ${ilGiornoDelMese(unico.giorno)}` : ""}`;
+      const quando = `Pagato${unico ? `${unico.mezzo === "bonifico" ? " con bonifico arrivato" : ""} ${ilGiornoDelMese(unico.giorno)}` : ""}`;
       // I due stati del mese (DESIGN.md, «Le mie case»): consegnato quando non c'è più niente che aspetta.
       // Un bonifico è consegnato quando chi l'ha avuto preme «Ricevuto»; finché manca è inviato.
       const consegne = pagamenti.flatMap((p) => p.consegna ?? []);
@@ -158,7 +158,8 @@ function titoloDelBonifico(casa: CasaDelCliente): string | null {
 const nudo = (giorno: string) => `${numero(giorno)} ${nomeDelMese.format(aMezzogiorno(giorno))}`;
 const ilGiornoDelMese = (giorno: string) => articolato("il", nudo(giorno));
 const conIlMese = (giorno: string) => `${conIlNome(giorno)} ${nomeDelMese.format(aMezzogiorno(giorno))}`;
-const haPagato = (p: PagamentoDelMese, quanto = "") => `${p.chi} ha pagato ${quanto}${ilGiornoDelMese(p.giorno)}, in agenzia`;
+// Di un bonifico si sa il giorno in cui è arrivato, non quello in cui è partito (sessione 7b).
+const haPagato = (p: PagamentoDelMese, quanto = "") => `${p.chi} ha pagato ${quanto}${p.mezzo === "bonifico" ? `con bonifico, arrivato ${ilGiornoDelMese(p.giorno)}` : `${ilGiornoDelMese(p.giorno)}, in agenzia`}`;
 const laRicevuta = (p: PagamentoDelMese) => (p.ricevutaId ? { href: `/ricevute/${p.ricevutaId}`, nome: numeroDellaRicevuta(p) } : null);
 
 // Per chi abita la casa: come, dove, quando e il numero, se non è già nel titolo (parole scelte dall'utente il 24/12/2026).
@@ -169,7 +170,8 @@ function pagatoCosi(p: PagamentoDelMese, { parte = "", nelTitolo = false, inAnti
     ? [numero, p.carta && ORIGINALE_DI_CARTA].filter(Boolean).join(" ")
     : "La ricevuta comprende un mese prima del tuo arrivo: ce l'ha chi ha pagato.";
   const chi = p.lui ? (parte ? `${parte} pagati` : "Pagato") : parte ? `${p.chi} ha pagato ${parte}` : `Ha pagato ${p.chi}`;
-  return `${chi}${inAnticipo ? " in anticipo," : ""} in contanti, in agenzia, ${conIlMese(p.giorno)}. ${ricevuta}`;
+  const come = p.mezzo === "bonifico" ? "con bonifico, arrivato a ƎE" : "in contanti, in agenzia,";
+  return `${chi}${inAnticipo ? " in anticipo," : ""} ${come} ${conIlMese(p.giorno)}. ${ricevuta}`;
 }
 
 function pagamentiDi(casa: CasaDelCliente): PagamentoInPagina[] {
@@ -360,7 +362,9 @@ function soldiPerIncasso(casa: CasaDelCliente, mese: MeseDellaCasa): ({ soldi: S
       return { soldi: { frase: `${chi.manda(resta)} entro ${entro}.`, conto }, aspetta: true };
     }
     const loAspettano = chi.lui ? `${chi.perLa} ti aspettano` : ` aspettano ${chi.nome}`;
-    return { soldi: { frase: `${resta}${loAspettano} in agenzia ${articolato("dal", nudo(p.giorno))}.`, conto }, aspetta: true };
+    // Di un bonifico il giorno è quello della banca, e in agenzia i contanti non c'erano ancora: si dice solo dove sono.
+    const dalGiornoInCui = p.mezzo === "bonifico" ? "" : ` ${articolato("dal", nudo(p.giorno))}`;
+    return { soldi: { frase: `${resta}${loAspettano} in agenzia${dalGiornoInCui}.`, conto }, aspetta: true };
   });
 }
 // Prima gli altri mesi che aspettano ancora, poi il mese di oggi; se ci sono tutti e due, ogni riga dice il suo. Che cosa può
@@ -439,7 +443,7 @@ function inAnticipoDi(casa: CasaDelCliente, oggi: string): CasaInPagina["inAntic
         if (stessa) testo = `${intero ? giaPagato : `${parte}, in anticipo`}, con la stessa ricevuta.`;
         else testo = intero ? `${giaPagato}. ${pagatoCosi(p)}` : pagatoCosi(p, { parte, inAnticipo: true });
       } else {
-        const quando = stessa ? ", in anticipo, con la stessa ricevuta" : ` ${ilGiornoDelMese(p.giorno)}, in anticipo`;
+        const quando = stessa ? ", in anticipo, con la stessa ricevuta" : `${p.mezzo === "bonifico" ? " con bonifico, arrivato" : ""} ${ilGiornoDelMese(p.giorno)}, in anticipo`;
         const suoi = soldi[n];
         if (suoi && !consegneSopra.has(p.consegna?.id)) consegna = suoi.ricevuta;
         const chi = chiSopra.has(p.consegna?.id) ? null : suoi?.chi;
@@ -493,6 +497,9 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
 }
 
 // «Dove pagare» per l'inquilino (scelta D): dall'incarico firmato. I dati del conto non sono in Connetto fino al pezzo 7.
+// Dalla 7b chi paga sul conto di ƎE legge che cosa succede dopo: il bonifico lo segna ƎE, quando arriva.
+// Se ne è arrivata solo una parte si parla del resto: il bonifico di prima l'ha già fatto, e qualcosa da fare c'è.
+const loSegnaEE = (inParte: boolean) => `Se hai già ${inParte ? "mandato anche il resto" : "fatto il bonifico"} non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.`;
 const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.";
 function doveDi(casa: CasaDelCliente, stato: Stato, agenzia: LeCaseDelCliente["agenzia"]): CasaInPagina["dove"] {
   // Un mese pagato non ha più niente da pagare da nessuna parte.
@@ -506,14 +513,15 @@ function doveDi(casa: CasaDelCliente, stato: Stato, agenzia: LeCaseDelCliente["a
     testo: `Con bonifico sul conto ${conto}: i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.`,
     orari: null,
     inAgenzia: false,
-    ricevuta: null,
+    ricevuta: casa.dove === "bonifico-ee" ? loSegnaEE(stato === "in-parte") : null,
   };
 }
 
-const giaPagatoDi = (inAgenzia: boolean) =>
-  inAgenzia
-    ? "Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te."
-    : "Se hai fatto il bonifico e qui non risulta, chiama ƎE: controllano con te.";
+const giaPagatoDi = (dove: DovePaga | null, inParte: boolean) => {
+  if (dove === "bonifico-ee") return `Se l'hai ${inParte ? "mandato" : "fatto"} da più di due giorni lavorativi e qui non risulta, chiama ƎE: controllano con te.`;
+  if (dove === "bonifico-proprietario") return "Se hai fatto il bonifico e qui non risulta, chiama ƎE: controllano con te.";
+  return "Se hai pagato in agenzia e qui non risulta, chiama ƎE: controllano la ricevuta con te.";
+};
 
 // La consegna prima del pagamento: quanto riceverà chi possiede, spese comprese, e chi si muove (testi del 24/12/2026). Con il
 // bonifico al proprietario non c'è consegna.
@@ -562,7 +570,7 @@ function chiFaCosa(casa: CasaDelCliente): CasaInPagina["chiFaCosa"] {
 const importiDi = (mese: MeseDellaCasa, conArrivati: boolean) => [
   `canone ${euro(mese.canone)}`,
   ...(mese.oneri > 0 ? [`spese ${euro(mese.oneri)}`] : []),
-  ...(conArrivati ? [`già arrivati ${euro(arrivati(mese))}`, `mancano ${euro(mese.manca)}`] : []),
+  ...(conArrivati ? [`già arrivati ${euro(arrivati(mese))}`] : []),
 ];
 
 export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["agenzia"], oggi: string): CasaInPagina {
@@ -581,8 +589,8 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
     occhiello: occhielloDi(casa, stato, oggi),
     titolo: fattoDi(casa, oggi).titolo,
     calma: calmaDi(casa, stato, oggi),
-    // Con un acconto la cifra che conta è quella che manca, e la dice il titolo.
-    totale: mese && inquilino && stato !== "in-parte" ? totale : null,
+    // Con un acconto la cifra che conta è quella che manca.
+    totale: mese && inquilino ? (stato === "in-parte" ? euro(mese.manca) : totale) : null,
     // Chi ha già pagato tutto le voci le ha nella ricevuta.
     importi: mese && !(pagato && inquilino) ? importiDi(mese, inquilino && arrivato) : [],
     corretto: mese?.corretto
@@ -591,7 +599,7 @@ export function casaInPagina(casa: CasaDelCliente, agenzia: LeCaseDelCliente["ag
         ? `Da prima di Connetto: l'ha aggiunto ƎE ${ilGiornoDelMese(mese.aggiunto)}.`
         : null,
     nota: mese && inquilino && !pagato && (casa.affitto?.inquilini.length ?? 0) > 1 ? "È l'importo per tutta la casa, non a testa." : null,
-    giaPagato: inquilino && mese && (stato === "non-pagato" || stato === "in-parte") && oggi > mese.scadenza ? giaPagatoDi(dove?.inAgenzia ?? true) : null,
+    giaPagato: inquilino && mese && (stato === "non-pagato" || stato === "in-parte") && oggi > mese.scadenza ? giaPagatoDi(casa.dove, stato === "in-parte") : null,
     dove,
     consegna: arrivato ? null : consegnaDi(casa),
     pagamenti: pagamentiDi(casa),

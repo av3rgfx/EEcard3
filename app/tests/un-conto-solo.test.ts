@@ -7,6 +7,7 @@ import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { euro } from "../src/lavoro/importi";
+import { registraLaConsegna } from "../src/lavoro/consegna.server";
 import { paginaDellIncasso } from "../src/lavoro/incasso.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { databaseVuoto } from "./aiuto";
@@ -95,13 +96,13 @@ describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
     const manca = DOVUTO - arrivati;
     expect(await conto()).toEqual({ dovuto: DOVUTO, pagato: arrivati });
 
-    // Chi abita la casa: il titolo dice pagato, quanto manca o quando si paga; le voci dicono le stesse cifre.
+    // Chi abita la casa: il titolo dice pagato, che ne manca una parte o quando si paga; le voci dicono le stesse cifre.
     const diChiara = await laCasa(CHIARA);
     if (arrivati === 0) expect(diChiara).toMatchObject({ titolo: "Febbraio: paghi entro venerdì 5", totale: euro(DOVUTO) });
     else if (manca === 0) expect([diChiara.titolo, diChiara.totale, diChiara.importi, diChiara.dove]).toEqual(["Febbraio è pagato", euro(DOVUTO), [], null]);
     else {
-      expect(diChiara).toMatchObject({ titolo: `Febbraio: mancano ${euro(manca)}`, totale: null });
-      expect(diChiara.importi).toEqual(["canone 1.200,00 €", "spese 75,00 €", `già arrivati ${euro(arrivati)}`, `mancano ${euro(manca)}`]);
+      expect(diChiara).toMatchObject({ titolo: "Febbraio: manca ancora una parte", totale: euro(manca) });
+      expect(diChiara.importi).toEqual(["canone 1.200,00 €", "spese 75,00 €", `già arrivati ${euro(arrivati)}`]);
     }
 
     // Chi possiede.
@@ -171,5 +172,33 @@ describe("la casa dei clienti con soldi arrivati a chi possiede", () => {
     const intero = await laCasa(CHIARA);
     expect(intero.prossimo).toBe("Aprile: 1.275,00 €, entro il 5");
     for (const casa of [intero, await laCasa(MARTA)]) expect(casa.inAnticipo).toEqual([{ testo: "Marzo è già pagato, in anticipo.", ricevuta: null }]);
+  });
+
+  // Le due frasi che dicono dove sono i soldi quando un mese è pagato in due posti (rilettura della sessione 7a).
+  test("pagato in due posti e consegnata la parte di ƎE: «Le mie case» non dice che il mese è consegnato, che sarebbe solo una parte", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(40000, "2027-02-01T08:00:00Z");
+    await daOraInPoi("agenzia");
+    const incasso = await inAgenzia(87500);
+    expect(await registraLaConsegna(prova.db, sara, { casaId: casaN(1), modulo: randomUUID() }, { incassi: [incasso], visto: "87500/87500", fattura: "", correzioni: {}, altraPersona: false, nome: "", delegaDel: "", controllata: false, mezzo: "contanti", contabile: "", preferenza: "agenzia" }, ADESSO)).toMatchObject({ esito: "registrato" });
+    await prova.pool.query("insert into casa (id, agenzia_id, via, civico, comune, attiva_dal) values ($1, (select agenzia_id from casa limit 1), 'Via Irnerio', '9', 'Bologna', '2027-01-25')", [casaN(2)]);
+    await prova.pool.query("insert into proprieta (casa_id, persona_id, agenzia_id, dal) select $1, persona_id, agenzia_id, dal from proprieta where casa_id = $2", [casaN(2), casaN(1)]);
+    const { dati } = await (await dispositivo(MARTA))("/casa");
+    expect(dati.gruppi.flatMap((g) => g.case).find((c) => c.id === casaN(1))?.stato).toBe("Pagato");
+  });
+
+  test("il mese che viene arrivato in due posti: chi abita legge la sua ricevuta di ƎE e, a parte, quanto è arrivato a chi possiede", async () => {
+    await prepara("bonifico-proprietario");
+    await apri(MARZO);
+    await aMarta(DOVUTO);
+    await aMarta(50000, "2027-02-02T08:01:00Z", MARZO);
+    await daOraInPoi("agenzia");
+    await inAgenzia(77500, OGGI, MARZO);
+    for (const chi of [CHIARA, MARTA]) {
+      const { inAnticipo } = await laCasa(chi);
+      expect(inAnticipo).toHaveLength(2);
+      expect(inAnticipo[0]?.testo).toMatch(chi === CHIARA ? /^775,00 € di marzo pagati in anticipo, in contanti, in agenzia/ : /^Marzo: Chiara Monti ha già pagato 775,00 € il 3 febbraio, in anticipo\./);
+      expect(inAnticipo[1]).toEqual({ testo: "Di marzo sono già arrivati 500,00 € a chi possiede la casa, in anticipo.", ricevuta: null });
+    }
   });
 });
