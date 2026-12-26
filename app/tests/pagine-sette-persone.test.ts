@@ -1606,6 +1606,10 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
   // Sara lo legge dove le serve: nella pagina di chi riceve i soldi, e sul foglio da consegnare a chi paga lì.
   const LA_PAGINA_DI_MARTA = ["", "?foglio=preferenza&casa=" + ID_TIGLI, "?foglio=conto", "?foglio=conto&cambiato=1", "?fatto=conto-cambiato", "?foglio=account"].map((q) => `/lavoro/persone/${MARTA}${q}`);
   const LA_PAGINA_DELLA_GLICINI = ["", "?foglio=modifica", "?foglio=rappresentante", "?foglio=fine-rappresentanza", "?foglio=conto", "?fatto=conto-cambiato"].map((q) => `/lavoro/societa/${ID_GLICINI}${q}`);
+  // «Registra la consegna», dove manda i soldi incassati: non nelle consegne già registrate.
+  const LA_CONSEGNA = (casa: string, ...moduli: string[]) => moduli.map((m) => `/lavoro/case/${casa}/consegna?modulo=${m}`);
+  const PER_MARTA = [...LA_PAGINA_DI_MARTA, ...LA_CONSEGNA(ID_TIGLI, ID_MODULO)];
+  const PER_LA_GLICINI = [...LA_PAGINA_DELLA_GLICINI, ...LA_CONSEGNA(ID_GLICINI_8, ID_CONSEGNA)];
   const IL_FOGLIO_DI_LUCA = `/lavoro/persone/${LUCA}/dove-si-paga?casa=${ID_TIGLI}`;
   const IL_FOGLIO_DI_DAVIDE = `/lavoro/persone/${DAVIDE}/dove-si-paga?casa=${ID_GLICINI_8}`;
 
@@ -1614,7 +1618,7 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
       "in Via dei Tigli si paga in agenzia, in Via dei Glicini a ƎE",
       "agenzia",
       "bonifico-ee",
-      { "Marta: operatore": LA_PAGINA_DI_MARTA, "Glicini: operatore": LA_PAGINA_DELLA_GLICINI, "ƎE: operatore": [IL_FOGLIO_DI_DAVIDE] },
+      { "Marta: operatore": PER_MARTA, "Glicini: operatore": PER_LA_GLICINI, "ƎE: operatore": [IL_FOGLIO_DI_DAVIDE] },
     ],
     [
       "in Via dei Tigli si paga a Marta, in Via dei Glicini alla società",
@@ -1623,8 +1627,8 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
       {
         "Marta: inquilino": LA_CASA,
         "Marta: coinquilino": LA_CASA,
-        "Marta: operatore": [...LA_PAGINA_DI_MARTA, IL_FOGLIO_DI_LUCA],
-        "Glicini: operatore": [...LA_PAGINA_DELLA_GLICINI, IL_FOGLIO_DI_DAVIDE],
+        "Marta: operatore": [...PER_MARTA, IL_FOGLIO_DI_LUCA],
+        "Glicini: operatore": [...PER_LA_GLICINI, IL_FOGLIO_DI_DAVIDE],
       },
     ],
     [
@@ -1634,8 +1638,8 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
       {
         "ƎE: inquilino": LA_CASA,
         "ƎE: coinquilino": LA_CASA,
-        "Marta: operatore": LA_PAGINA_DI_MARTA,
-        "Glicini: operatore": LA_PAGINA_DELLA_GLICINI,
+        "Marta: operatore": PER_MARTA,
+        "Glicini: operatore": PER_LA_GLICINI,
         "ƎE: operatore": [IL_FOGLIO_DI_LUCA, IL_FOGLIO_DI_DAVIDE],
       },
     ],

@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { type Browser, type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 import { UNA_FOTO, unPdf } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati.ts";
+import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import type { Operatore } from "../src/accesso/banco.server.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
+import { aGruppi } from "../src/lavoro/iban.ts";
 import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
@@ -20,6 +22,7 @@ const delMese = (n: number) => piuGiorni(PRIMO, n - 1);
 const MARTA = "marta.ferri@esempio.it";
 const PAOLO = "paolo.gentile@esempio.it";
 const LUCA = "luca.benassi@esempio.it";
+const IBAN_DI_MARTA = ibanInventato("MARTA 1");
 const diSolito = process.env.DATABASE_URL;
 
 const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra la consegna" });
@@ -142,6 +145,12 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     const mezzo = page.getByRole("group", { name: "Come li consegni" });
     await expect(mezzo.getByRole("radio", { name: "Bonifico, come preferisce" })).toBeChecked();
     await expect(daConsegnare(page)).toHaveText("Da consegnare a Marta Ferri1.211,25 €con bonifico");
+    // Dove mandarli: finché l'IBAN manca la pagina dice dove si scrive (sessione 7d).
+    const dove = page.getByRole("region", { name: "Il conto su cui mandarli" });
+    await expect(dove).toContainText("Non è ancora in Connetto: si scrive in agenzia, dalla pagina di Marta Ferri.");
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: idDi("proprietario") }, { iban: IBAN_DI_MARTA, intestatario: "Marta Ferri", giorno: delMese(5), da: idDi("operatore") });
+    await page.reload();
+    await expect(dove).toContainText(`Intestato aMarta FerriIBAN${aGruppi(IBAN_DI_MARTA)}`);
     await page.getByLabel("Fattura del compenso").fill(`12/${ANNO}`);
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await expect(registra(page)).toHaveAccessibleDescription(/contabile/i);

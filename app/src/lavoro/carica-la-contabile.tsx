@@ -141,7 +141,7 @@ export function CampoDellaContabile({
         </p>
       </div>
       <p id="contabile-aiuto" className="text-secondario text-testo-secondario wrap-anywhere">
-        Il PDF scaricato dal sito della banca, fino a 20&nbsp;MB. Lo apre anche {chi}.
+        Il PDF scaricato dal sito della banca, fino a 20&nbsp;MB. {`Lo apre anche ${chi}.`.replace(/\.\.$/, ".")}
       </p>
       <noscript>
         <p className="text-base">Per caricare la contabile serve JavaScript, che in questo browser è spento.</p>

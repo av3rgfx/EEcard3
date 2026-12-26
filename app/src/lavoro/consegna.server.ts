@@ -51,6 +51,8 @@ const situazione = (operatore: Operatore, casaId: string, oggi: string) => sql`
       and exists (select from proprieta q where q.casa_id = c.id and (q.persona_id = x.persona_id or q.societa_id = x.societa_id)
         and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)), false) as "siConsegna",
     c.consegna_preferita as preferenza, coalesce(x.compenso_trattenuto, false) as trattenuto, ${REGOLA} as regola,
+    (select json_build_object('intestatario', k.intestatario, 'iban', k.iban, 'giorno', k.giorno) from conto_bancario k
+      where k.id = conto_in_vigore(c.agenzia_id, x.persona_id, x.societa_id) and num_nonnulls(x.persona_id, x.societa_id) = 1) as conto,
     contanti_consegnati(x.persona_id, x.societa_id, ${oggi}::date) as "contantiOggi",
     (select coalesce(json_agg(json_build_object('id', y.id, 'giorno', y.giorno, 'chi', coalesce(p.nome || ' ' || p.cognome, s.ragione_sociale),
         'carta', (select r.carta from ricevuta r where r.incasso_id = y.id),

@@ -36,6 +36,8 @@ export type DaConsegnare = Indirizzo & {
   // La casa è attiva, il suo incarico in vigore è firmato da tutti e chi riceve la possiede ancora.
   siConsegna: boolean;
   preferenza: Preferenza | null;
+  // Il conto su cui mandarle i soldi con un bonifico (sessione 7d); null se non è ancora scritto.
+  conto: { intestatario: string; iban: string; giorno: string } | null;
   trattenuto: boolean;
   regola: RegolaScritta;
   // I contanti che chi riceve ha già ritirato oggi, su tutte le sue case.

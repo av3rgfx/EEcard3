@@ -4,6 +4,7 @@ import { caricaLeSocieta, ID_GLICINI, ID_GLICINI_8, idDella } from "../prova/soc
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import { applicaMigrazioni } from "../src/db.server";
+import { paginaDellaConsegna } from "../src/lavoro/consegna.server";
 import { databaseVuoto } from "./aiuto";
 import { iDispositivi, type RispostaDellaPagina } from "./pagine-dei-clienti";
 
@@ -181,4 +182,23 @@ describe("«Dove pagare»", () => {
     // Di Paolo non si dice niente, nemmeno così.
     expect((await apre(PAOLO)).casa).toMatchObject({ preferenza: null, ibanManca: false });
   });
+});
+
+// Sara legge dove mandare il bonifico proprio dove lo registra (punto 5 della sessione 7d): il conto di chi riceve, mai quello di ƎE.
+test("«Registra la consegna» ha il conto di chi riceve, l'ultimo; finché manca niente, nemmeno quello di ƎE", async () => {
+  const sara = { accountId: idDi("operatore"), accountDiLavoroId: idDi("operatore"), agenziaId: ID_AGENZIA, nome: "Sara", cognome: "Bianchi" };
+  const conto = async (casaId: string, chi = sara) => {
+    const pagina = await paginaDellaConsegna(prova.db, chi, { casaId, modulo: "00000000-0000-4000-8000-0000000000aa" }, "2026-12-15");
+    return pagina && pagina.registrata === null ? pagina.daConsegnare.conto : "niente";
+  };
+  await siPaga("agenzia");
+  await scrivi("ƎE", DI_EE, "ƎE Gestioni");
+  expect([await conto(ID_TIGLI), await conto(ID_GLICINI_8)]).toEqual([null, null]);
+  await diMarta();
+  await diMarta(DI_MARTA_NUOVO);
+  await scrivi({ persona: idDi("coproprietario") }, DI_PAOLO, "Paolo Gentile");
+  await scrivi({ societa: ID_GLICINI, davanti: idDella("rappresentante di oggi") }, DELLA_GLICINI, "Glicini Immobiliare S.r.l.", "2026-12-15");
+  expect(await conto(ID_TIGLI)).toEqual({ intestatario: "Marta Ferri e Rosa Ferri", iban: DI_MARTA_NUOVO, giorno: OGGI });
+  expect(await conto(ID_GLICINI_8)).toMatchObject({ iban: DELLA_GLICINI });
+  expect(await conto(ID_TIGLI, { ...sara, agenziaId: "00000000-0000-4000-8000-0000000000bb" })).toBe("niente");
 });

@@ -40,6 +40,7 @@ const PRATELLO: DaConsegnare = {
   rappresentante: null,
   siConsegna: true,
   preferenza: "agenzia",
+  conto: null,
   trattenuto: true,
   regola: { come: "percentuale-canone-e-spese", valore: 500, iva: "compresa" },
   contantiOggi: 0,

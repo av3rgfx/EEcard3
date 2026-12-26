@@ -50,6 +50,7 @@ import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from
 import { CampoDellaContabile, useContabile, VUOTO } from "../lavoro/carica-la-contabile.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
+import { aGruppi } from "../lavoro/iban.ts";
 import { euro, importoScritto, unita } from "../lavoro/importi.ts";
 import { numeroDellaRicevuta, quandoRegistrato } from "../lavoro/incasso.ts";
 import { daRiscrivere, type MezzoDellaConsegna } from "../lavoro/ricevuta.ts";
@@ -292,6 +293,40 @@ const etichetta = "text-base font-forte";
 // Un dubbio da togliersi prima di registrare: non è un errore, e il pulsante resta acceso.
 const daControllare = "rounded-interno bg-ambra-fondo px-4 py-3 text-base text-ambra wrap-anywhere";
 const aiuto = "text-secondario text-testo-secondario";
+// Dove mandare il bonifico (sessione 7d): intestatario e IBAN di chi riceve, scritti con quella persona davanti. Un tocco li sceglie interi.
+function ContoDiChiRiceve({ ora }: { ora: DaConsegnare }) {
+  return (
+    <section aria-labelledby="conto-di-chi-riceve" className="flex min-w-0 flex-col gap-2 border-t border-linea-leggera pt-4">
+      <h2 id="conto-di-chi-riceve" className="text-sezione">
+        Il conto su cui mandarli
+      </h2>
+      {ora.conto ? (
+        <>
+          <dl className="flex flex-col gap-2">
+            <div className="flex flex-col">
+              <dt className="text-secondario text-testo-secondario">Intestato a</dt>
+              <dd className="text-base font-forte select-all wrap-anywhere">{ora.conto.intestatario}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-secondario text-testo-secondario">IBAN</dt>
+              <dd className="text-sezione tabular-nums select-all">{aGruppi(ora.conto.iban)}</dd>
+            </div>
+          </dl>
+          <p className={aiuto}>Scritto {ilGiorno(ora.conto.giorno)}. Se te ne arriva un altro per email o SMS non usarlo: si cambia solo in agenzia.</p>
+        </>
+      ) : (
+        <p className="text-base wrap-anywhere">
+          Non è ancora in Connetto: si scrive in agenzia, dalla pagina di{" "}
+          <Link to={ora.societaId ? `/lavoro/societa/${ora.societaId}` : `/lavoro/persone/${ora.personaId ?? ""}`} className="font-forte text-rame underline underline-offset-4">
+            {ora.chi}
+          </Link>
+          {ora.chi.endsWith(".") ? "" : "."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 const conIlMezzo = (mezzo: MezzoDellaConsegna) => (mezzo === "bonifico" ? "con bonifico" : "in contanti");
 // Il mezzo della preferenza: «in agenzia» se nessuno l'ha mai segnata.
 const preferito = (preferenza: DaConsegnare["preferenza"]): MezzoDellaConsegna => (preferenza === "bonifico" ? "bonifico" : "contanti");
@@ -489,6 +524,8 @@ function Modulo({
           </p>
         </fieldset>
       )}
+
+      {!senzaRegola && conBonifico && <ContoDiChiRiceve ora={ora} />}
 
       {conFattura && (
         <div className="flex min-w-0 flex-col gap-2 border-t border-linea-leggera pt-4">
