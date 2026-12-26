@@ -141,6 +141,8 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await marta.waitForTimeout(8_500);
     expect(await arrivi()).toEqual([118_000]);
     await ricevuto(marta).click();
+    // Il tempo di leggerla: prima il tocco non conta.
+    await marta.waitForTimeout(800);
     await domanda.getByRole("button", { name: "Sì, sono altri" }).click();
     await expect(annulla(marta)).toBeFocused();
     await expect(marta.getByRole("heading", { name: "Marzo è pagato" })).toBeVisible(DOPO_GLI_8_SECONDI);
@@ -148,26 +150,68 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await marta.context().close();
   });
 
-  // Il pulsante sparisce sotto il dito e al suo posto compaiono le risposte: il secondo tocco non deve rispondere da solo.
-  test("due tocchi veloci in fondo a «Ricevuto» non rispondono alla domanda «Questi sono altri soldi?»", async ({ browser }) => {
+  // Il pulsante sparisce sotto il dito e al suo posto compaiono le risposte: i tocchi dopo il primo non devono rispondere da soli, anche se
+  // sono tre, o se il secondo arriva quando la domanda è già lì da mezzo secondo (sessione 7f).
+  for (const [quali, attese] of [
+    ["due tocchi, il secondo subito", [150]],
+    ["due tocchi, il secondo dopo mezzo secondo", [550]],
+    ["tre tocchi, uno ogni 450 ms", [450, 450]],
+  ] as const) {
+    test(`${quali}, in fondo a «Ricevuto»: non rispondono alla domanda «Questi sono altri soldi?»`, async ({ browser }) => {
+      await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 127_500]], il: "2027-03-08T08:42:00Z" });
+      const marta = await entra(browser, MARTA);
+      await expect(marta.getByRole("heading", { name: "Marzo è pagato" })).toBeVisible();
+      await ricevuto(marta).scrollIntoViewIfNeeded();
+      const dove = await ricevuto(marta).boundingBox();
+      if (!dove) throw new Error("«Ricevuto» non si vede");
+      const punto = { x: dove.x + dove.width / 2, y: dove.y + dove.height - 5 };
+      const domanda = marta.getByRole("group", { name: "Questi sono altri soldi?" });
+      const si = domanda.getByRole("button", { name: "Sì, sono altri" });
+      // I tocchi partono dalla pagina, con il suo orologio: contati da qui, con la macchina lenta, l'intervallo non sarebbe quello.
+      const sotto = await marta.evaluate(
+        async ({ x, y, attese }) => {
+          const tocca = () => {
+            const li = document.elementFromPoint(x, y);
+            li?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+            return li?.closest("button")?.textContent ?? "";
+          };
+          const toccati = [tocca()];
+          for (const attesa of attese) {
+            await new Promise((fatto) => setTimeout(fatto, attesa));
+            toccati.push(tocca());
+          }
+          return toccati;
+        },
+        { ...punto, attese: [...attese] },
+      );
+      // In quel punto c'è davvero la risposta: se no la prova sarebbe verde senza guardare niente.
+      expect(sotto).toEqual(["Ricevuto", ...attese.map(() => "Sì, sono altri")]);
+      await expect(domanda).toContainText("Hai già confermato 1.275,00 € per marzo");
+      await marta.waitForTimeout(8_500);
+      await expect(domanda).toBeVisible();
+      expect(await arrivi()).toEqual([127_500]);
+      // Il pulsante non è mai spento: non c'è un perché da dire, e con Tab ci si arriva subito.
+      await expect(si).toBeEnabled();
+      // Chi la legge e risponde va avanti come prima.
+      await si.click();
+      await expect(annulla(marta)).toBeFocused();
+      await marta.context().close();
+    });
+  }
+
+  test("la domanda appena comparsa: «Sì, sono altri» si raggiunge subito con Tab", async ({ browser }) => {
     await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 127_500]], il: "2027-03-08T08:42:00Z" });
     const marta = await entra(browser, MARTA);
-    await expect(marta.getByRole("heading", { name: "Marzo è pagato" })).toBeVisible();
-    await ricevuto(marta).scrollIntoViewIfNeeded();
-    const dove = await ricevuto(marta).boundingBox();
-    if (!dove) throw new Error("«Ricevuto» non si vede");
-    const tocco = () => marta.mouse.click(dove.x + dove.width / 2, dove.y + dove.height - 5);
-    await tocco();
-    await marta.waitForTimeout(150);
-    await tocco();
-    const domanda = marta.getByRole("group", { name: "Questi sono altri soldi?" });
-    await expect(domanda).toContainText("Hai già confermato 1.275,00 € per marzo");
-    await marta.waitForTimeout(8_500);
-    await expect(domanda).toBeVisible();
-    expect(await arrivi()).toEqual([127_500]);
-    // Chi la legge e risponde va avanti come prima.
-    await domanda.getByRole("button", { name: "Sì, sono altri" }).click();
-    await expect(annulla(marta)).toBeFocused();
+    await ricevuto(marta).focus();
+    // Nello stesso momento: il pulsante che c'era e quello che compare.
+    const spento = await marta.evaluate(async () => {
+      [...document.querySelectorAll("button")].find((b) => b.textContent === "Ricevuto")?.click();
+      await new Promise((fatto) => setTimeout(fatto, 50));
+      return [...document.querySelectorAll("button")].find((b) => b.textContent === "Sì, sono altri")?.disabled;
+    });
+    expect(spento).toBe(false);
+    await marta.keyboard.press("Tab");
+    await expect(marta.getByRole("button", { name: "Sì, sono altri" })).toBeFocused();
     await marta.context().close();
   });
 

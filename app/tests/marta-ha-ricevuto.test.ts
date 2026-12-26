@@ -532,6 +532,18 @@ describe("nessun mese aperto sparisce", () => {
     await righe("delete from account where email = $1", [ELISA]);
   });
 
+  test("chi esce a metà del mese, con il mese già confermato, non lo legge fra quelli aperti", async () => {
+    il("2027-03-10");
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject(REGISTRATO);
+    const ANNA = "anna.galli@esempio.it";
+    await aMano(`update inquilino set al = '2027-03-15' where persona_id = '${idDi("coinquilino")}'`);
+    il("2027-03-20");
+    const fuori = (await apre(ANNA)).dati.abitate;
+    expect(fuori).toMatchObject([{ aperti: null }]);
+    expect(JSON.stringify(fuori)).not.toContain("non risulta ancora confermato");
+    await aMano(`update inquilino set al = null where persona_id = '${idDi("coinquilino")}'`);
+  });
+
   test("l'affitto rifatto con un'altra persona nello stesso mese: chi entra non legge chi ha confermato il marzo di prima", async () => {
     await creaCasa(prova.pool, 5, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
     await notte(MARZO);

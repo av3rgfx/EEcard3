@@ -286,20 +286,24 @@ function ApriDiMeno({ r, apri }: { r: RicevutoInPagina; apri: () => void }) {
 }
 
 // La domanda compare dove c'era «Ricevuto»: il secondo di due tocchi veloci cadrebbe qui, e risponderebbe prima che si legga. Per un momento
-// non risponde; «No, sono gli stessi» sì, perché non registra niente.
+// il pulsante non ascolta, e ogni tocco che non ascolta fa ripartire l'attesa: tre tocchi in fila non rispondono più di due (sessione 7f).
+// Non si spegne: spento vorrebbe un perché (DESIGN.md, «Pulsanti spenti «con il perché»»), e non si raggiungerebbe con Tab. Conta quando la
+// persona ha toccato, non quando il telefono se ne accorge. «No, sono gli stessi» risponde sempre: non registra niente.
 const IL_TEMPO_DI_VEDERLA = 700;
 function SiSonoAltri({ rispondi }: { rispondi: () => void }) {
-  const [siVede, setSiVede] = useState(false);
+  const daQuando = useRef(0);
   useEffect(() => {
-    const sveglia = setTimeout(() => {
-      setSiVede(true);
-    }, IL_TEMPO_DI_VEDERLA);
-    return () => {
-      clearTimeout(sveglia);
-    };
+    daQuando.current = performance.now();
   }, []);
   return (
-    <button type="button" disabled={!siVede} className={secondarioNelFoglio} onClick={rispondi}>
+    <button
+      type="button"
+      className={secondarioNelFoglio}
+      onClick={(evento) => {
+        if (evento.timeStamp - daQuando.current < IL_TEMPO_DI_VEDERLA) daQuando.current = evento.timeStamp;
+        else rispondi();
+      }}
+    >
       Sì, sono altri
     </button>
   );
