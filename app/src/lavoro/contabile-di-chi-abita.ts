@@ -25,7 +25,10 @@ export type PercheNonSiSalva =
   | { esito: "gia-pagato"; mesi: string[]; scritto: { il: string; importo: number; aChi: string | null; chi: string | null } }
   | { esito: "gia-mandata"; mesi: string[] }
   | { esito: "gia-risposta"; mesi: string[]; chi: string }
-  | { esito: "cambiato"; mesi: string[] };
+  | { esito: "cambiato"; mesi: string[] }
+  | { esito: "troppe"; mesi: string[] };
+// Quante ne manda una persona in un giorno: ogni file resta per sempre, e cambiarla senza fine riempirebbe il database.
+export const CONTABILI_AL_GIORNO = 20;
 
 // Dove si apre il file. Chi può lo decide la strada, ogni volta.
 export const fileDellaContabile = (id: string) => `/contabili/${id}/contabile.pdf`;

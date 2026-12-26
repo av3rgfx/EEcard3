@@ -7,7 +7,7 @@ import { avvisoDellaContabile } from "./avvisi-del-canone.ts";
 import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Rifiuto } from "./contabile.ts";
-import type { PercheNonSiSalva } from "./contabile-di-chi-abita.ts";
+import { CONTABILI_AL_GIORNO, type PercheNonSiSalva } from "./contabile-di-chi-abita.ts";
 import { chiLiHaPagati } from "./incasso.server.ts";
 import { conIlPdf, IL_CONTENUTO } from "./pdf-da-fuori.server.ts";
 import { mentreSiRegistra, registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
@@ -80,7 +80,13 @@ export async function riceviLaContabileDiChiAbita(
   const adessoNo = cosaSiManda(prima, mandata);
   if (!adessoNo) return { esito: "non-trovata" };
   // Se il numero c'è già può essere lo stesso file mandato di nuovo dopo una rete caduta: lo dice il confronto, con il file in mano.
-  if ("esito" in adessoNo && !(await db.execute(sql`select 1 from contabile_di_chi_abita b where b.id = ${modulo} and b.caricata_da = ${personaId}`)).rows[0]) return perchePagato(db, prima, adessoNo);
+  const { rows: [sue] } = await db.execute<{ questa: boolean; oggi: number }>(sql`
+    select coalesce(bool_or(b.id = ${modulo}), false) as questa, count(*) filter (where (b.inviata_il at time zone 'Europe/Rome')::date = ${oggi}::date)::integer as oggi
+    from contabile_di_chi_abita b where b.caricata_da = ${personaId}`);
+  if (!sue?.questa) {
+    if ("esito" in adessoNo) return perchePagato(db, prima, adessoNo);
+    if (sue && sue.oggi >= CONTABILI_AL_GIORNO) return { esito: "troppe", mesi: adessoNo.mesi };
+  }
 
   const esito = await mentreSiRegistra(modulo, () =>
     conIlPdf(corpo, dichiarati, ({ aPezzi }) =>

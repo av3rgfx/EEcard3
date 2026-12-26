@@ -417,6 +417,24 @@ describe("i file finti, rotti, enormi", () => {
     expect(aperta.dati.headers?.get("x-content-type-options")).toBe("nosniff");
   });
 
+  test("al massimo venti al giorno per persona: ogni file resta per sempre, e cambiarla cento volte riempirebbe il database", async () => {
+    il("2027-03-03");
+    const prima = await manda(LUCA);
+    const altre = (quante: number) => aMano(`insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, caricata_da, a_persona_id, contenuto, inviata_il)
+      select gen_random_uuid(), b.locazione_id, b.agenzia_id, b.persona_id, b.caricata_da, b.a_persona_id, '%PDF-finto', b.inviata_il from contabile_di_chi_abita b, generate_series(1, ${String(quante)}) where b.id = '${prima.id}';
+      insert into mese_della_contabile (contabile_id, mese) select b.id, '2026-01-01' from contabile_di_chi_abita b where b.id <> '${prima.id}'`);
+    await altre(18);
+    const ventesima = await manda(LUCA, { sostituisce: prima.id });
+    expect(ventesima).toMatchObject(MANDATA);
+    const no = await manda(LUCA, { sostituisce: ventesima.id });
+    expect(no).toMatchObject({ stato: 409, perche: "La contabile non è partita: oggi ne hai già mandate 20, e di più in un giorno non se ne possono mandare. Quelle già partite restano: riprova domani." });
+    expect(await salvate()).toBe(20);
+    // Lo stesso invio ripetuto dopo una rete caduta non è una in più, e il massimo è di ciascuno.
+    expect(await manda(LUCA, { modulo: ventesima.id, sostituisce: prima.id })).not.toMatchObject({ perche: no.perche });
+    expect(await manda(ANNA)).toMatchObject(MANDATA);
+    il("2027-03-04");
+    expect(await manda(LUCA, { sostituisce: ventesima.id })).toMatchObject(MANDATA);
+  });
   test("lo stesso invio due volte ne salva uno; lo stesso numero con un altro file no", async () => {
     il("2027-03-03");
     const [file, modulo] = [unFile(), randomUUID()];

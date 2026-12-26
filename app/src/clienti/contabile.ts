@@ -1,7 +1,7 @@
 import type { CasaDelCliente, ContabileDaMandare } from "../guardiano/case-del-cliente.server.ts";
 import type { ContabileDelCliente } from "../guardiano/contabili-di-chi-abita.server.ts";
 import { giaScrittoInParole, nelGiorno, nomiDeiMesi } from "../lavoro/arrivo.ts";
-import { fileDellaContabile, type PercheNonSiSalva } from "../lavoro/contabile-di-chi-abita.ts";
+import { CONTABILI_AL_GIORNO, fileDellaContabile, type PercheNonSiSalva } from "../lavoro/contabile-di-chi-abita.ts";
 import { perIMesi } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
 import { conIlPunto, meseDi } from "./giorni.ts";
@@ -161,5 +161,7 @@ export function percheNonSiSalva(no: PercheNonSiSalva, { oggi, io }: { oggi: str
       return `Questa contabile non è partita: ${no.chi} ha già risposto a quella di prima. Torna alla casa per vedere com'è andata.`;
     case "cambiato":
       return `La contabile non è partita: mentre la pagina era aperta è cambiato qualcosa ${perI(no.mesi, oggi)}. Torna alla casa per vedere com'è adesso.`;
+    case "troppe":
+      return `La contabile non è partita: oggi ne hai già mandate ${String(CONTABILI_AL_GIORNO)}, e di più in un giorno non se ne possono mandare. Quelle già partite restano: riprova domani.`;
   }
 }
