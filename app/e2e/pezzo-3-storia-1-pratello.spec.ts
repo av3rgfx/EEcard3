@@ -336,7 +336,7 @@ test.describe("Pezzo 3, storia 1. Marta e Paolo firmano l'incarico di Via del Pr
     await senzaErroriDiAccessibilita(foglio);
     await schermata(foglio, "p3-s1-8-dove-si-paga");
     await foglio.close();
-    await daChiudere.getByRole("button", { name: "Consegnato" }).click();
+    await daChiudere.getByRole("button", { name: "Consegnato in agenzia" }).click();
     await expect(sara.getByText(`«Dove si paga» per ${LA_CASA} consegnato a Chiara Monti.`)).toBeVisible();
 
     // Le consegna l'informativa; Chiara sceglie l'adesione gratuita e firma il foglio.

@@ -43,13 +43,11 @@ export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
     <div className="flex flex-col gap-3">
       <dl className="flex flex-col rounded-interno border border-linea bg-carta px-4">
         {conto.voci.map(({ nome, mostra, copia: testo }) => (
-          <div key={nome} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
-            <div className="min-w-0 flex-[1_1_12rem]">
-              <dt className="text-secondario text-testo-secondario">{nome}</dt>
-              <dd className="text-base font-forte tabular-nums wrap-anywhere">{mostra}</dd>
-            </div>
+          <div key={nome} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-linea-leggera py-2 last:border-b-0">
+            <dt className="self-end text-secondario text-testo-secondario">{nome}</dt>
+            <dd className="col-start-1 self-start text-base font-forte tabular-nums wrap-anywhere">{mostra}</dd>
             {conJavaScript && (
-              <dd>
+              <dd className="col-start-2 row-span-2 row-start-1">
                 <button type="button" className={collegamento} aria-label={`Copia: ${nome}`} onClick={() => void copia(nome, testo)}>
                   Copia
                 </button>

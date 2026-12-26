@@ -473,7 +473,7 @@ export function DaChiudereDaInquilino({
                 {casa.consegnatoIl !== null
                   ? `${comEArrivato(casa.come, casa.consegnatoIl)}: ${casa.dovePaga ?? ""}.`
                   : casa.manca === null
-                    ? `${casa.cambiatoIl ? `Da ridare: il foglio che ha è di prima, il conto di adesso è del ${giorno(casa.cambiatoIl)}. ` : ""}Dall'incarico firmato: ${casa.dovePaga ?? ""}${casa.finale ? `, sul conto che finisce con ${casa.finale}` : ""}. ${
+                    ? `${casa.cambiatoIl ? `Da ridare: il foglio che ha è di prima, il conto di adesso è del ${giorno(casa.cambiatoIl)}. ` : ""}Dall'incarico firmato: ${casa.dovePaga ?? ""}${casa.finale ? `, che finisce con ${casa.finale}` : ""}. ${
                         casa.ibanManca ? "L'IBAN non è ancora in Connetto: sul foglio si scrive a mano." : "Si stampa e si consegna."
                       }`
                     : `Si stampa quando l'incarico è firmato da tutti: ${casa.manca}.`}

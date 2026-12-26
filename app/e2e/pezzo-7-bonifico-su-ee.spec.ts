@@ -1,20 +1,26 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { AMBIENTE_DELLA_PROVA } from "../prova/ambiente-app.ts";
+import { ibanInventato } from "../prova/iban-inventati.ts";
 import { caricaLeSocieta, ID_GLICINI_8, ID_LOCAZIONE_GLICINI } from "../prova/societa-di-prova.ts";
 import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
+import { aGruppi } from "../src/lavoro/iban.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { accendiAllOra, clienteEntra, COMPUTER, guarda, saraEntra, TELEFONO } from "./aiuto.ts";
 import { ELENA, giaPagati } from "./incassi.ts";
 
-// Storia 3 del pezzo 7 (docs/storie-di-prova.md): Davide paga sul conto di ƎE, e mancano 10 euro. La parte della sessione 7b:
-// l'IBAN in «Dove pagare» arriva con la 7d. Lunedì 1°, venerdì 5 e lunedì 8 marzo 2027, in un database suo. Le regole, senza
+// Storia 3 del pezzo 7 (docs/storie-di-prova.md): Davide paga sul conto di ƎE, e mancano 10 euro. Il conto di ƎE lo scrive il comando di
+// chi mantiene Connetto, e Davide lo copia in «Dove pagare» (sessione 7d). Lunedì 1°, venerdì 5 e lunedì 8 marzo 2027, in un database suo. Le regole, senza
 // browser, sono in tests/bonifico.test.ts e tests/bonifico-che-cosa-si-legge.test.ts. Solo dati inventati.
 const PORTA = 3117;
 const APP = `http://localhost:${String(PORTA)}`;
 const DAVIDE = "davide.russo@esempio.it";
 const PERSONA_DAVIDE = "00000000-0000-4000-8000-000000000535";
 const MARZO = "2027-03-01";
+const IBAN_DI_EE = ibanInventato("EE 2027");
 
 test.use({ baseURL: APP });
 
@@ -66,8 +72,20 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
 
   test("1. Lunedì 1° marzo Davide legge dove pagare, e che dopo il bonifico non deve fare altro", async ({ browser }) => {
     await quando("2027-03-01T09:00:00+01:00");
+    // Finché manca, la frase di prima; poi il comando di chi mantiene Connetto lo scrive, con la verifica.
     const davide = await cliente(browser, DAVIDE);
     const dove = davide.getByRole("main");
+    await expect(dove).toContainText("i dati del bonifico sono nel foglio «Dove si paga» che ti hanno dato in agenzia.");
+    const comando = ["--disable-warning=ExperimentalWarning", fileURLToPath(new URL("../comandi/lavoro.ts", import.meta.url)), "iban-ee", "--intestatario", "ƎE Gestioni S.r.l."];
+    const scrivi = (...altro: string[]) => execFileSync(process.execPath, [...comando, ...altro], { encoding: "utf8", input: `${IBAN_DI_EE}\n`, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ...AMBIENTE_DELLA_PROVA } });
+    expect(() => scrivi("--chi", "Franco Sole")).toThrow(/Manca --verifica/);
+    expect(scrivi("--chi", "Franco Sole", "--verifica", "Contratto del conto, letto con il titolare")).toContain("Davide Russo");
+    await davide.reload();
+    await expect(dove).toContainText("Dove pagare: con bonifico a ƎE");
+    await expect(dove).toContainText("ƎE Gestioni S.r.l.");
+    await expect(dove).toContainText(aGruppi(IBAN_DI_EE));
+    await expect(dove).toContainText(/Affitto marzo 2027, Via dei Glicini 8/);
+    await expect(dove).toContainText("ƎE non ti chiede mai per email o SMS di pagare su un altro conto.");
     await expect(dove).toContainText("Marzo: paghi entro venerdì 5");
     await expect(dove).toContainText("Se hai già fatto il bonifico non devi fare altro: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.");
     await expect(davide.getByText("Carica la contabile")).toHaveCount(0);
@@ -194,6 +212,7 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
     await expect(casa).toContainText("10,00 €");
     await expect(casa).toContainText("790,00 € pagati con bonifico, arrivato a ƎE giovedì 4 marzo. Ricevuta n. 3/2027.");
     await expect(casa).toContainText("Se hai già mandato anche il resto non devi fare altro");
+    await expect(casa).toContainText(aGruppi(IBAN_DI_EE));
     await guarda(davide, "p7-s3-6-davide");
     await davide.goto("/ricevute");
     await davide.getByRole("link", { name: /Marzo/ }).first().click();
