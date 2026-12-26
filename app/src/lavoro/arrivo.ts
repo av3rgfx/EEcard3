@@ -36,10 +36,15 @@ export const forseGiaConfermati = (scritti: readonly SoldiGiaScritti[], { locazi
   );
 
 const nelGiorno = (giorno: string, oggi: string) => ilGiorno(giorno).replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
-const perI = (mesi: readonly string[]) => (mesi.length > 0 ? ` per ${nomeDeiMesi([...mesi]).toLowerCase()}` : "");
+// L'anno si dice solo se non è quello di oggi, come per i giorni.
+const perI = (mesi: readonly string[], oggi: string) => {
+  const anno = oggi.slice(0, 4);
+  const nomi = nomeDeiMesi([...mesi]).toLowerCase();
+  return mesi.length > 0 ? ` per ${mesi.every((m) => m.startsWith(anno)) ? nomi.replaceAll(` ${anno}`, "") : nomi}` : "";
+};
 // «Hai già confermato 1.275,00 € per marzo, il 1° aprile.» «societa»: per chi la rappresenta i soldi sono della società.
 export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
-  const quanto = `${euro(s.importo)}${perI(s.mesi)}, ${nelGiorno(s.giorno, oggi)}`;
+  const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}, ${nelGiorno(s.giorno, oggi)}`;
   if (s.come === "mandati") return `ƎE ${societa ? `ha mandato a ${societa}` : "ti ha mandato"} con bonifico ${quanto}.`;
   if (s.come === "a-ee") return `Sono già arrivati a ƎE ${quanto}.`;
   if (!s.aLui) return `Sono già arrivati a un altro proprietario ${quanto}.`;
@@ -48,7 +53,7 @@ export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: stri
 }
 // L'ultimo, sempre in vista: «L'ultimo che hai confermato: 1.275,00 € per marzo, il 1° aprile.» Anche quando sono soldi mandati da ƎE.
 export function lUltimoInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
-  const quanto = `${euro(s.importo)}${perI(s.mesi)}, ${nelGiorno(s.giorno, oggi)}`;
+  const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}, ${nelGiorno(s.giorno, oggi)}`;
   if (s.come === "mandati") return `L'ultimo bonifico di ƎE: ${quanto}.`;
   return `L'ultimo ${s.daEE ? "scritto da ƎE" : societa ? "già confermato" : "che hai confermato"}: ${quanto}.`;
 }

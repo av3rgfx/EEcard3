@@ -41,6 +41,10 @@ export const troppo = (nome: string, manca: number) => `Per ${nome} mancano ${eu
 const nelMese = (mese: string, oggi: string) => meseConLAnno(mese, oggi).toLowerCase();
 const di = (nome: string) => (/^[aeiou]/i.test(nome) ? `d'${nome}` : `di ${nome}`);
 
+// Più di tanti mesi non si elencano: si dice quanti sono, e fino a quale. L'elenco intero con il totale è del pezzo 9.
+const IN_FILA = 3;
+const quantiMesi = (mesi: readonly Pick<MeseAperto, "mese">[], oggi: string) => `${String(mesi.length)} mesi, fino a ${nelMese(mesi.at(-1)?.mese ?? oggi, oggi)}`;
+
 // Per quanto un mese non confermato resta in «Da fare», contato dalla scadenza: dopo resta in vista nella casa, ma non chiede più
 // niente (sessione 7e, da confermare). Chi non ha pagato davvero lo segue ƎE.
 export const GIORNI_IN_DA_FARE = 60;
@@ -74,7 +78,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
     delMese: manca < dovuto ? conIlPunto(`${maiuscola(di(nome))} mancano ancora ${euro(manca)}`) : conIlPunto(`${maiuscola(nome)} è di ${euro(dovuto)}`),
     daFare,
     ultimo: ultimo ? lUltimoInParole(ultimo, oggi, societa) : null,
-    altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${inElenco(altri.map((m) => `${nelMese(m.mese, oggi)} (${euro(m.manca)})`))}.` : null,
+    altri: altri.length > 0 ? `Dopo questo ${altri.length > 1 ? "restano" : "resta"} da confermare ${altri.length > IN_FILA ? quantiMesi(altri, oggi) : inElenco(altri.map((m) => `${nelMese(m.mese, oggi)} (${euro(m.manca)})`))}.` : null,
     scritti: scritti.filter((s) => sempre.has(s.id) || (s.aLui && stessoMese(s.scritto, oggi))).map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id) })),
     inquilini,
   };
@@ -101,22 +105,25 @@ export const arriviInParole = (arrivi: readonly ArrivoDelMese[]) =>
 // I mesi di prima ancora aperti, dal più vecchio, tranne quello che chi guarda può confermare adesso e quelli che confermerà dopo: ha
 // già il suo posto. Nessun ritardo e nessun rimprovero: per chi paga, quanto manca e chi lo conferma.
 export function mesiDiPrima(casa: CasaDelCliente, oggi: string): string[] {
-  return casa.aperti.flatMap((a) =>
-    a.diPrima.filter((m) => !m.confermano.some((c) => c.lui)).map((m) => {
+  return casa.aperti.flatMap((a) => {
+    const altri = a.diPrima.filter((m) => !confermaLui(m));
+    const inFondo = altri.length > IN_FILA ? altri.slice(IN_FILA - 1) : [];
+    const righe = (inFondo.length > 0 ? altri.slice(0, IN_FILA - 1) : altri).map((m) => {
       const chi = chiLoConferma(m);
       const nome = maiuscola(nelMese(m.mese, oggi));
       const quanto = `${m.manca < m.dovuto ? "altri " : ""}${euro(m.manca)}`;
       if (!chi) return `${nome}: ${m.manca < m.dovuto ? "mancano" : "non risultano"} ${euro(m.manca)}. Per questo mese chiama ƎE.`;
       if (casa.ruolo === "inquilino") return `${nome}: ${chi} non ha ancora confermato ${quanto}. Se li hai già mandati non devi fare altro.`;
       return `${nome}: ${quanto}${m.inquilini.length > 0 ? ` da ${inElenco(m.inquilini)}` : ""}. Li conferma ${chi}, quando li vede sul conto.`;
-    }),
-  );
+    });
+    return inFondo.length > 0 ? [...righe, `E così altri ${quantiMesi(inFondo, oggi)}.`] : righe;
+  });
 }
 
 // In «Le mie case», dopo il fatto del mese: nessun mese aperto sparisce quando ne comincia un altro (scelta N).
 export function mesiDiPrimaInBreve(casa: CasaDelCliente, oggi: string): string {
   const mesi = casa.aperti.flatMap((a) => a.diPrima);
-  const nomi = (quali: readonly MeseAperto[]) => (quali.length > 3 ? `${String(quali.length)} mesi` : inElenco(quali.map((m) => nelMese(m.mese, oggi))));
+  const nomi = (quali: readonly MeseAperto[]) => (quali.length > IN_FILA ? quantiMesi(quali, oggi) : inElenco(quali.map((m) => nelMese(m.mese, oggi))));
   const suoi = mesi.filter(confermaLui);
   const degliAltri = mesi.filter((m) => !confermaLui(m));
   return [
