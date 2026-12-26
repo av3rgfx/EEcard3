@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
@@ -282,8 +282,20 @@ test.describe("Soldi arrivati a Marta Ferri", () => {
       await nonEsceDiLato(sara);
     }
     expect(provati).toBe(16);
+    // La domanda cambia anche dopo, a pagina ferma da un pezzo: con il giorno dell'accredito entrano i soldi di marzo. Una risposta data in
+    // quel momento è per la domanda di prima: non vale.
+    await ascolta(sara);
+    await estratto(sara).click();
+    const domanda = sara.getByRole("group", { name: "Questi soldi sono già scritti?" });
+    await expect(domanda.getByRole("listitem")).toHaveCount(1);
+    await sara.getByLabel("Giorno dell'accredito").fill("2027-03-08");
+    await altri(sara).click();
+    await expect(domanda.getByRole("listitem")).toHaveCount(2);
+    await expect(altri(sara)).not.toBeChecked();
     // Chi la legge e risponde va avanti come sempre.
     await ascolta(sara);
+    await altri(sara).click();
+    await expect(altri(sara)).toBeChecked();
     await estratto(sara).click();
     await expect(estratto(sara)).toBeChecked();
     expect(await diOggi()).toEqual([]);
@@ -297,9 +309,19 @@ test.describe("Soldi arrivati a Marta Ferri", () => {
     await expect(sara.getByRole("radio", { name: "Me l'ha detto Marta Ferri, che rappresenta Glicini Immobiliare S.r.l." })).not.toBeChecked();
     await guarda(sara, "p7-7f-societa");
     await sara.setViewportSize(COMPUTER);
-    await prova.pool.query("begin; set local session_replication_role = replica; update rappresentante set al = '2027-04-01' where societa_id = '" + GLICINI + "'; commit");
-    // Con la pagina aperta: non si registra, e legge perché.
+    const aMano = (testo: string) => prova.pool.query(`begin; set local session_replication_role = replica; ${testo}; commit`);
+    // Con la pagina aperta comincia a rappresentarla un altro: non si registra, e chi l'ha detto si sceglie di nuovo.
+    await aMano(`update rappresentante set al = '2027-04-01' where societa_id = '${GLICINI}';
+      insert into rappresentante (societa_id, persona_id, agenzia_id, dal, documento, documento_del) select '${GLICINI}', '${idDi("coproprietario")}', agenzia_id, '2027-04-02', 'visura-camerale', '2027-04-02' from societa where id = '${GLICINI}'`);
     await tutto(sara).check();
+    await detto(sara).check();
+    await sara.getByRole("radio", { name: "Al telefono" }).check();
+    await registra(sara).click();
+    await expect(sara.getByRole("radio", { name: "Me l'ha detto Paolo Gentile, che rappresenta Glicini Immobiliare S.r.l." })).not.toBeChecked();
+    await expect(tutto(sara)).toBeChecked();
+    await ascolta(sara);
+    // E poi più nessuno: legge perché.
+    await aMano(`update rappresentante set al = '2027-04-02' where societa_id = '${GLICINI}'`);
     await detto(sara).check();
     await sara.getByRole("radio", { name: "Al telefono" }).check();
     await registra(sara).click();

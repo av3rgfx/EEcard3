@@ -13,7 +13,9 @@ import { registraIlBonifico } from "../src/lavoro/bonifico.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { giaPagato } from "../src/lavoro/incasso";
 import { messaggiFinti, svuotaMessaggiFinti } from "../src/messaggi.server";
+import { mentreSiRegistra } from "../src/lavoro/una-volta-sola.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
+import * as laPagina from "../src/routes/lavoro-arrivo";
 import { databaseVuoto } from "./aiuto";
 import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, GLICINI, locazioneN, personaN, type ArrivoScritto, type Casa } from "./incassi";
 
@@ -22,6 +24,10 @@ import { arrivaIn, cambiaDovePaga, casaN, creaCasa as creaCasaIn, GLICINI, locaz
 // non si inventa; e gli stessi soldi non si scrivono due volte, anche se li scrivono Sara, Elena e Marta. Solo dati inventati: Via del
 // Pratello 1, di Marta, con Chiara Monti dal 1° febbraio 2027, 1.275,00 € entro il 5, sul conto di Marta.
 
+vi.mock("../src/guardiano/guardiano.server", async (vero) => ({
+  ...(await vero<object>()),
+  lavoro: () => Promise.resolve({ chi: sara, accesso: { db: prova.db }, operatore: { nome: sara.nome, cognome: sara.cognome, inCoda: 0 } }),
+}));
 const ADESSO = new Date("2027-03-09T09:05:00Z"); // le 10:05 di martedì 9 marzo 2027, a Roma
 const OGGI = "2027-03-09";
 const [MARZO, APRILE] = ["2027-03-01", "2027-04-01"] as const;
@@ -305,6 +311,42 @@ describe("Sara scrive ciò che le ha detto Marta, o ciò che ha visto", () => {
     const conIlNumero = (casa: number, aChiId: string, chi = sara) => arrivoDaScrivere(prova.db, chi, { casaId: casaN(casa), locazioneId: locazioneN(2), aChiId, modulo: suo }, OGGI);
     expect((await conIlNumero(2, MARTA))?.registrato).not.toBeNull();
     for (const altrove of [await conIlNumero(2, MARTA, paola), await conIlNumero(1, MARTA), await conIlNumero(2, PAOLO)]) expect(altrove).toBeNull();
+  });
+});
+
+describe("la pagina", () => {
+  const indirizzo = (modulo: string) => `http://localhost:5173/lavoro/case/${casaN(1)}/arrivo?locazione=${locazioneN(1)}&a=${MARTA}&modulo=${modulo}`;
+  const chiede = async (fai: unknown, richiesta: Request) => {
+    try {
+      return (await (fai as (a: object) => Promise<{ data?: object }>)({ request: richiesta, params: { casa: casaN(1) }, context: {} })) as { data: { esito?: string; impedimento?: unknown }; init?: { status?: number } } | Response;
+    } catch (e) {
+      return e as Response;
+    }
+  };
+
+  test("se dal modulo manca quanto è arrivato non vale «tutto»: non si registra niente", async () => {
+    const modulo = randomUUID();
+    const campi = { mesi: `${MARZO}/${String(DOVUTO)}`, incarico: "1", base: "estratto-conto", accreditato: "2027-03-05" };
+    const invia = (altro: Record<string, string>) => chiede(laPagina.action, new Request(indirizzo(modulo), { method: "POST", headers: { origin: "http://localhost:5173" }, body: new URLSearchParams({ ...campi, ...altro }) }));
+    for (const altro of [{}, { quanto: "" }, { quanto: "boh" }, { importo: "100" }] as Record<string, string>[]) expect(await invia(altro)).toMatchObject({ data: { esito: "impedito" }, init: { status: 400 } });
+    expect(await quanti()).toBe(0);
+    expect(await invia({ quanto: "tutto" })).toMatchObject({ status: 302 });
+    expect(await quanti()).toBe(1);
+  });
+
+  test("mentre si sta registrando, chi controlla com'è andata aspetta, invece di leggere che non è arrivato", async () => {
+    const modulo = randomUUID();
+    const controlla = async () => {
+      const risposta = await chiede(laPagina.loader, new Request(indirizzo(modulo), { method: "HEAD" }));
+      return risposta instanceof Response ? risposta.status : 200;
+    };
+    expect(await controlla()).toBe(200);
+    let finisci: () => void = () => undefined;
+    const inCorso = mentreSiRegistra(modulo, () => new Promise<void>((poi) => (finisci = poi)));
+    expect(await controlla()).toBe(503);
+    finisci();
+    await inCorso;
+    expect(await controlla()).toBe(200);
   });
 });
 
