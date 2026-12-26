@@ -280,12 +280,26 @@ describe("velocità delle pagine sui dati grandi", () => {
             )
           ).rows[0]?.id
         : undefined;
+    // Dove si paga sul conto di chi possiede (sessione 7f), quella dell'agenzia dell'operatore con più soldi arrivati e un mese da pagare.
+    const [arrivo] = tetto.lavoro && tetto.conArrivi
+      ? (
+          await pool.query<{ casa: string; locazione: string; aChi: string }>(
+            `select l.casa_id as casa, l.id as locazione, coalesce(x.persona_id, x.societa_id) as "aChi" from arrivo x join locazione l on l.id = x.locazione_id
+               join proprieta p on p.casa_id = l.casa_id and coalesce(p.persona_id, p.societa_id) = coalesce(x.persona_id, x.societa_id) and p.al is null
+             where x.agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff') and l.al is null
+               and exists (select from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = l.id and t.pagato < t.dovuto)
+             group by 1, 2, 3 order by count(*) desc, l.id limit 1`,
+          )
+        ).rows
+      : [];
     const daConsegnare = tetto.delModulo ? await unaDaConsegnare(cookie) : undefined;
     // «:casa» nel percorso: una casa con cui il cliente del controllo ha oggi un rapporto (proprietà o affitto in corso).
     const casa = inquilino
       ? inquilino.casa
       : daConsegnare
       ? daConsegnare.casa
+      : arrivo
+      ? arrivo.casa
       : percorso.includes("/consegna")
       ? (
           // «Registra la consegna» (sessione 6b) sulla casa dell'agenzia dell'operatore con più incassi da consegnare.
@@ -349,6 +363,8 @@ describe("velocità delle pagine sui dati grandi", () => {
       .replace(":file", file ?? ":file")
       .replace(":persona", persona ?? ":persona")
       .replace(/:casa(\?$)?/, casa ?? ":casa")
+      .replace(":locazione", arrivo?.locazione ?? ":locazione")
+      .replace(":aChi", arrivo?.aChi ?? ":aChi")
       .replace(":societa", societa ?? ":societa")
       .replace(":codice", codice ?? ":codice")
       .replace(":modulo", crypto.randomUUID())
@@ -370,7 +386,7 @@ describe("velocità delle pagine sui dati grandi", () => {
       expect(risposta.status).toBe(tetto.rimanda ? 302 : tetto.nonTrovata ? 404 : 200);
       const testo = await risposta.text();
       if (percorso === "/lavoro") expect(testo).toContain("Bonifici senza «Ricevuto»");
-      if (tetto.conArrivi) expect(testo).toMatch(percorso.includes(":casa") ? />Ricevuto</ : /conferma/i);
+      if (tetto.conArrivi) expect(testo).toMatch(tetto.lavoro ? /Soldi arrivati a/ : percorso.includes(":casa") ? />Ricevuto</ : /conferma/i);
     }, 5, tetto.daVedere ? daVedere : tetto.statoDaVedere ? statoDaVedere : undefined);
     console.info(
       `${percorso}: ${String(Math.max(...esito.richiestePerGiro))} richieste, ${esito.medianaMs.toFixed(1)} ms ` +

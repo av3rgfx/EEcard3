@@ -3,6 +3,7 @@ import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { oggiARoma } from "../guardiano/guardiano.server.ts";
 import { apriIMesi, mesiCheMancano } from "../notte/canoni.server.ts";
+import type { Base } from "./arrivo.ts";
 import { bloccaLaCasa } from "./attivazione.server.ts";
 import { avvisoDelPagamento, type ComeLoRiceve, type MeseNelMessaggio } from "./avvisi-del-canone.ts";
 import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./avvisi-del-canone.server.ts";
@@ -534,9 +535,9 @@ export async function scriviLeParti(
 
 // Per ogni mese, l'ultima volta che sono arrivati dei soldi: a ƎE, o a chi possiede.
 export async function chiLiHaPagati(tx: Esecutore, locazioneId: string, mesi: string[]): Promise<GiaPagato[]> {
-  const { rows } = await tx.execute<{ mese: string; importo: number; il: string; aChi: string | null; chi: string | null; incasso: Pick<IncassoGiaScritto, "modulo" | "personaId"> & NumeroDellaRicevuta }>(sql`
+  const { rows } = await tx.execute<{ mese: string; importo: number; il: string; aChi: string | null; chi: string | null; base: Base | null; incasso: Pick<IncassoGiaScritto, "modulo" | "personaId"> & NumeroDellaRicevuta }>(sql`
     select distinct on (k.mese) k.mese::text, p.importo, to_json(coalesce(i.registrato_il, a.registrato_il)) as il,
-      coalesce(n.nome || ' ' || n.cognome, s.ragione_sociale) as "aChi", d.nome || ' ' || d.cognome as chi,
+      coalesce(n.nome || ' ' || n.cognome, s.ragione_sociale) as "aChi", d.nome || ' ' || d.cognome as chi, a.base,
       json_build_object('numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto, 'modulo', i.id, 'personaId', i.persona_id) as incasso
     from canone_del_mese k join parte_dell_incasso p on p.canone_del_mese_id = k.id
       left join incasso i on i.id = p.incasso_id left join ricevuta r on r.incasso_id = i.id
@@ -544,8 +545,8 @@ export async function chiLiHaPagati(tx: Esecutore, locazioneId: string, mesi: st
       left join account_di_lavoro d on d.id = coalesce(i.da_lavoro_id, a.da_lavoro_id)
     where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(mesi)}::text[])
     order by k.mese, coalesce(i.registrato_il, a.registrato_il) desc`);
-  return rows.map(({ mese, importo, il, aChi, chi, incasso }) => {
+  return rows.map(({ mese, importo, il, aChi, chi, base, incasso }) => {
     const comune = { mese, importo, il: new Date(il).toISOString() };
-    return aChi === null ? { ...comune, chi: chi ?? "", ...incasso } : { ...comune, aChi, chi };
+    return aChi === null ? { ...comune, chi: chi ?? "", ...incasso } : { ...comune, aChi, chi, ...(base && { base }) };
   });
 }

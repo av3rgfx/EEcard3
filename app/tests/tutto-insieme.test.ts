@@ -13,7 +13,7 @@ import { databaseVuoto } from "./aiuto";
 import { cambiaDovePaga, casaN, creaCasa, GLICINI, locazioneN, personaN } from "./incassi";
 
 // Tutto insieme sulle stesse case (pezzo 7, sessione 7e; ARCHITECTURE.md, «Lo stesso denaro una volta sola»): «Ricevuto» di Marta da due
-// telefoni e di Sara, il bonifico a ƎE, i contanti, la correzione del canone, il cambio di chi rappresenta la società e il lavoro
+// telefoni, di Sara e di Elena con le due basi (sessione 7f), il bonifico a ƎE, i contanti, la correzione del canone, il cambio di chi rappresenta la società e il lavoro
 // notturno. L'ordine dei blocchi è casa, società, persone, mesi, serie: nessuno aspetta chi lo aspetta (errore 40P01), e ogni mese è
 // pagato al massimo una volta. CONNETTO_GIRI per cercare più a lungo. Solo dati inventati.
 const GIRI = Number(process.env.CONNETTO_GIRI ?? 6);
@@ -21,11 +21,12 @@ const [MARZO, APRILE] = ["2027-03-01", "2027-04-01"] as const;
 const ADESSO = new Date("2027-03-30T08:42:00Z");
 const [OGGI, DOVUTO] = ["2027-03-30", 91000];
 const MARTA = idDi("proprietario");
+const ID_ELENA = "00000000-0000-4000-8000-000000000308";
 // La 5 e la 6 pagavano a Marta fino a marzo e adesso a ƎE: marzo può arrivare da tutte e due le parti. La 3 è della società.
 const CASE = [1, 2, 3, 5, 6];
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
-let sara: Operatore;
+let [sara, elena] = [] as unknown as [Operatore, Operatore];
 const righe = async <T extends object>(testo: string, valori: unknown[] = []) => (await prova.pool.query<T>(testo, valori)).rows;
 
 beforeAll(async () => {
@@ -34,10 +35,12 @@ beforeAll(async () => {
   prova = await databaseVuoto();
   await applicaMigrazioni(prova.db);
   await caricaViaDeiTigli(prova.db);
-  [sara] = (await righe<Operatore>(
-    `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = $1`,
-    [idDi("operatore")],
-  )) as [Operatore];
+  await prova.pool.query(`insert into account_di_lavoro (id, agenzia_id, nome, cognome) select '${ID_ELENA}', agenzia_id, 'Elena', 'Riva' from account_di_lavoro where id = '${idDi("operatore")}';
+    insert into account (tipo, account_di_lavoro_id, email, email_verificata) values ('lavoro', '${ID_ELENA}', 'elena.riva@esempio.it', true)`);
+  [sara, elena] = (await righe<Operatore>(
+    `select a.id as "accountId", l.id as "accountDiLavoroId", l.agenzia_id as "agenziaId", l.nome, l.cognome from account a join account_di_lavoro l on l.id = a.account_di_lavoro_id where l.id = any($1) order by l.id = $2 desc`,
+    [[idDi("operatore"), ID_ELENA], idDi("operatore")],
+  )) as [Operatore, Operatore];
 });
 afterAll(async () => {
   vi.useRealTimers();
@@ -74,11 +77,14 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     await cambiaDovePaga(prova.pool, 6, "agenzia", "2027-03-20");
     await notte(MARZO)();
     const daMarta: ChiLoDice = { personaId: MARTA };
-    const daSara: ChiLoDice = { operatore: sara, fonte: "telefono" };
-    const doppio = randomUUID();
+    const daSara: ChiLoDice = { operatore: sara, verifica: { base: "detto", come: "telefono", accreditato: "" } };
+    const daElena: ChiLoDice = { operatore: elena, verifica: { base: "estratto-conto", come: "", accreditato: "2027-03-29" } };
+    // Lo stesso modulo di Marta e, a parte, uno di Elena, tutti e due inviati due volte insieme.
+    const [doppio, doppioDiElena] = [randomUUID(), randomUUID()];
     const tutte = [
-      ...CASE.flatMap((n) => [arrivo(n, daMarta), arrivo(n, daMarta), arrivo(n, daSara)]),
+      ...CASE.flatMap((n) => [arrivo(n, daMarta), arrivo(n, daMarta), arrivo(n, daSara), arrivo(n, daElena)]),
       ...[arrivo(1, daMarta, doppio, [MARZO, APRILE]), arrivo(1, daMarta, doppio, [MARZO, APRILE])],
+      ...[arrivo(2, daElena, doppioDiElena), arrivo(2, daElena, doppioDiElena)],
       ...[5, 6].flatMap((n) => [bonifico(n), contanti(n)]),
       ...[1, 2, 5].map((n) => dopo((giro % 3) * n * 10, correzione(n, giro % 2 ? "800,00" : "900,00"))),
       ...[notte(APRILE), dopo((giro % 8) * 5, notte(APRILE)), dopo((giro % 4) * 25, rappresentante)],
@@ -89,10 +95,15 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
     // Nessun mese oltre il dovuto, e marzo di ogni casa scritto al massimo una volta.
     expect(await righe("select k.mese::text, c.dovuto, c.pagato from canone_del_mese k cross join lateral conto_del_mese(k.id) c where c.pagato > c.dovuto")).toEqual([]);
     expect(await righe("select k.locazione_id, k.mese from parte_dell_incasso p join canone_del_mese k on k.id = p.canone_del_mese_id group by 1, 2 having count(*) > 1")).toEqual([]);
+    // Le case di Marta hanno lo stesso inquilino, e a ƎE nessuno ha risposto «Sono altri soldi»: il primo arrivo che scrive passa solo se non ce
+    // n'è ancora nessuno, e gli altri trovano la domanda, anche se scrivono per un'altra casa nello stesso istante.
+    expect((await righe("select 1 from arrivo where persona_id = $1 and da_lavoro_id is not null", [MARTA])).length, `giro ${String(giro)}`).toBeLessThanOrEqual(1);
     // Chi ha risposto «registrato» ha scritto davvero: nessun denaro perso.
     const [conto] = await righe<{ scritti: number }>("select ((select count(*) from arrivo) + (select count(*) from incasso))::int as scritti");
+    // Di ogni arrivo resta chi l'ha scritto e su che cosa si è basato, com'era in chi è arrivato primo.
+    expect(await righe(`select 1 from arrivo where (da_lavoro_id is null) is distinct from (base is null) or (base = 'estratto-conto') is distinct from (da_lavoro_id = '${ID_ELENA}' and accreditato_il = '2027-03-29')`)).toEqual([]);
     const registrati = esiti.filter((e) => e.status === "fulfilled" && e.value.esito === "registrato").length;
-    const doppi = (await righe("select 1 from arrivo where id = $1", [doppio])).length;
+    const doppi = (await righe("select 1 from arrivo where id = any($1)", [[doppio, doppioDiElena]])).length;
     expect(conto?.scritti, `giro ${String(giro)}`).toBe(registrati - doppi);
   }
   // Se un giorno tutto fosse rifiutato, la prova sarebbe verde senza provare niente.

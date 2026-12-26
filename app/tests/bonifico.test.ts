@@ -11,6 +11,7 @@ import { applicaMigrazioni, CARTELLA_MIGRAZIONI, type Database } from "../src/db
 import { bonificoDaRegistrare, registraIlBonifico, type EsitoDelBonifico } from "../src/lavoro/bonifico.server";
 import { ilRiepilogo } from "../src/lavoro/consegna";
 import { paginaDellaConsegna, registraLaConsegna } from "../src/lavoro/consegna.server";
+import { correggiIlCanone } from "../src/lavoro/correzione.server";
 import { registraLIncasso } from "../src/lavoro/incasso.server";
 import { intestazione, nomeDi, preparaIFile, ricevutaDelCanone } from "../src/lavoro/ricevuta.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
@@ -921,6 +922,20 @@ describe("i giorni (scelta D)", () => {
     // Anche se l'affitto comincia fra due mesi: si vede il suo primo mese, e solo quello.
     await creaCasa(3, { dal: "2027-06-01" });
     expect((await daPagare({ casa: 3 }))?.mesi.map((m) => m.mese)).toEqual(["2027-06-01"]);
+  });
+
+  // Dal 15 maggio, e si paga entro il 5: il 5 maggio l'affitto non è ancora cominciato, e il primo mese è giugno (sessione 7f).
+  test.each([
+    ["entro il 5", 5, null, "2027-06-01"],
+    ["entro il 20", 20, null, "2027-05-01"],
+    ["corretto da 5 a 20", 5, "20", "2027-05-01"],
+    ["corretto da 20 a 5", 20, "5", "2027-06-01"],
+  ] as const)("l'affitto comincia il 15, si paga %s: un mese solo, quello giusto, e si registra", async (_, giorno, corretto, mese) => {
+    await creaCasa(2, { dal: "2027-05-15", entroIl: giorno });
+    if (corretto) expect(await correggiIlCanone(prova.db, sara, casaN(2), { canone: "850,00", oneri: "60,00", giornoDiScadenza: corretto, motivo: "copiato male dal contratto", versione: "1" }, OGGI)).toMatchObject({ esito: "corretta" });
+    expect((await daPagare({ casa: 2 }))?.mesi.map((m) => m.mese)).toEqual([mese]);
+    expect(await registra({ casa: 2, mesi: [[mese, DOVUTO]] })).toEqual({ esito: "registrato" });
+    expect((await daPagare({ casa: 2 }))?.mesi).toEqual([]);
   });
 
   test("i due file conservati dicono «bonifico», il giorno in cui è arrivato e quello in cui si è registrato", async () => {

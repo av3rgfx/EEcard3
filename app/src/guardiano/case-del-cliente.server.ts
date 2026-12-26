@@ -31,8 +31,9 @@ export type RapportoLetto = {
 // «possono»: le persone e le società che oggi possono dire che il canone di quel mese è arrivato sul loro conto (puo_ricevere_il_canone).
 type MeseLetto = { mese: string; aggiunto: string | null; manca: number; versioni: (CifreDelMese & { il: string | null })[]; incassi: IncassoLetto[]; arrivi: ArrivoLetto[]; possono: string[] };
 // I soldi di quel mese arrivati a chi possiede (sessione 7e). «personaId»: chi l'ha confermato; per una società, chi la rappresentava.
-// Il suo nome la richiesta non lo legge: a un altro cliente si dice la società.
-type ArrivoLetto = { id: string; aChiId: string; aChi: string; personaId: string | null; giorno: string; importo: number; daEE: boolean };
+// Il suo nome la richiesta non lo legge: a un altro cliente si dice la società. Se l'ha scritto ƎE, su che cosa si è basata (sessione 7f):
+// chi di ƎE l'ha scritto non si legge.
+type ArrivoLetto = { id: string; aChiId: string; aChi: string; personaId: string | null; giorno: string; importo: number; daEE: boolean } & Pick<SoldiLetti, "base" | "fonte" | "accreditato">;
 type IncassoLetto = NumeroDellaRicevuta & {
   id: string;
   ricevutaId: string;
@@ -182,7 +183,7 @@ const CHI_PUO_CONFERMARE = (mese: SQL, oggi: string) => sql`case when d.diretto 
   where puo_ricevere_il_canone(c.id, ${mese}, x.persona, x.societa, ${oggi}::date)) else '[]'::json end`;
 const GLI_ARRIVI = sql`case when d.diretto then (select coalesce(json_agg(json_build_object('id', a.id, 'aChiId', coalesce(a.persona_id, a.societa_id), 'aChi', ${nomeDi(sql`a.persona_id`, sql`a.societa_id`)},
     'personaId', coalesce(a.persona_id, (select rp.persona_id from rappresentante rp where rp.id = a.rappresentante_id)),
-    'giorno', (a.registrato_il at time zone 'Europe/Rome')::date, 'importo', p.importo, 'daEE', a.da_lavoro_id is not null) order by a.registrato_il), '[]')
+    'giorno', (a.registrato_il at time zone 'Europe/Rome')::date, 'importo', p.importo, 'daEE', a.da_lavoro_id is not null, 'base', a.base, 'fonte', a.fonte, 'accreditato', a.accreditato_il) order by a.registrato_il), '[]')
   from parte_dell_incasso p join arrivo a on a.id = p.arrivo_id where p.canone_del_mese_id = k.id) else '[]'::json end`;
 
 const meseDiOggi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
@@ -273,8 +274,9 @@ export type ConsegnaDelMese = Omit<ConsegnaLetta, "personaId" | "aChiId" | "conf
 // «aggiunto»: il giorno in cui ƎE ha aggiunto un mese da prima di Connetto (sessione 5e); chi l'ha aggiunto resta dell'operatore.
 // «confermano»: chi può dire che è arrivato sul suo conto, fra chi possiede la casa (sessione 7e): la persona, o la società.
 export type MeseDellaCasa = CifreDelMese & { mese: string; aggiunto: string | null; corretto: { il: string; prima: CifreDelMese } | null; pagamenti: PagamentoDelMese[]; arrivi: ArrivoDelMese[]; manca: number; confermano: ChiConferma[] };
-// «tu»: l'ha confermato chi guarda. «aChi» è la persona o la società che ha avuto i soldi: il nome di chi la rappresenta non esce di qui.
-export type ArrivoDelMese = Omit<ArrivoLetto, "aChiId" | "personaId"> & { tu: boolean };
+// «tu»: l'ha confermato chi guarda, o l'ha scritto ƎE e i soldi li ha avuti chi guarda. «suoi»: li ha avuti chi guarda, o la società per cui
+// guarda. «aChi» è la persona o la società che ha avuto i soldi: il nome di chi la rappresenta non esce di qui.
+export type ArrivoDelMese = Omit<ArrivoLetto, "aChiId" | "personaId"> & { tu: boolean; suoi: boolean };
 // Un affitto con mesi da confermare a chi possiede (sessione 7e), anche finito. «diPrima»: i mesi di prima ancora aperti, dal più
 // vecchio, ognuno con chi abitava lì allora. «tocca»: il solo che chi guarda può confermare adesso, il più vecchio aperto o quello che
 // viene; con che cosa è già scritto di quel mese e di quei soldi, e gli altri che potrà confermare dopo.
@@ -400,7 +402,7 @@ function meseDellaCasa(letto: MeseLetto | undefined, sue: Fonti, { chi, personaI
     corretto: il && prima ? { il, prima: cifre(prima) } : null,
     manca: letto.manca,
     confermano: letto.manca > 0 && letto.aggiunto === null ? chiConferma(letto, { chi, proprietari }) : [],
-    arrivi: letto.arrivi.map(({ id, aChi, giorno, importo, daEE, personaId }) => ({ id, aChi, giorno, importo, daEE, tu: !daEE && personaId === chiGuarda })),
+    arrivi: letto.arrivi.map(({ aChiId, personaId, ...a }) => ({ ...a, tu: a.daEE ? aChiId === chiGuarda : personaId === chiGuarda, suoi: aChiId === chi })),
     pagamenti: letto.incassi.map(({ ricevutaId, personaId, societaId, mesi, consegna, ...pagamento }) => {
       const lui = (personaId ?? societaId) === chi;
       return { ...pagamento, lui, consegna: consegna && leggeLaConsegna ? laConsegna(consegna) : null, ricevutaId: leggeLaRicevuta(sue, { mesi, haPagato: lui }, oggi) ? ricevutaId : null };
@@ -455,17 +457,21 @@ function mesiAperti(casa: CasaLetta, sue: Fonti, { chi, proprietari }: ChiGuarda
   });
 }
 // Chi ha confermato un mese già finito, per gli altri che lo leggono: chi abita lì, solo del suo affitto. Gli arrivi scritti nell'ultimo
-// mese e comunque l'ultimo di ognuno, che è ciò che la domanda «Sono altri soldi?» legge già.
+// mese e comunque l'ultimo di ognuno, che è ciò che la domanda «Sono altri soldi?» legge già. Un arrivo per due mesi, uno finito e uno
+// no, si dice anche qui, intero: chi ha letto la cifra nel messaggio la ritrova. E se l'ha scritto ƎE lo legge anche chi li ha avuti: non
+// l'ha confermato da qui, e se non gli risulta deve poterlo dire (sessione 7f).
 const confermatiPrima = (casa: CasaLetta, sue: Fonti, chi: string, { corrente, possiede, oggi }: { corrente: string | undefined; possiede: boolean; oggi: string }): CasaDelCliente["confermatiDiPrima"] =>
   casa.scritti.flatMap(({ aChiId, ...s }) =>
-    s.come === "confermati" && !(possiede && aChiId === chi) && (possiede || s.locazioneId === corrente) && s.mesi.every((m) => (m < meseDiOggi(oggi) || s.locazioneId !== corrente) && leggeIlMese(sue, m, oggi)) ? [{ ...s, aLui: false }] : [],
+    s.come === "confermati" && (s.daEE || !(possiede && aChiId === chi)) && (possiede || s.locazioneId === corrente) && s.mesi.some((m) => m < meseDiOggi(oggi) || s.locazioneId !== corrente) && s.mesi.every((m) => leggeIlMese(sue, m, oggi))
+      ? [{ ...s, aLui: possiede && aChiId === chi }]
+      : [],
   );
 // Ciò che la domanda «Sono altri soldi?» guarda (forseGiaConfermati, in arrivo.ts): i soldi andati a chi conferma, e quelli di quel mese.
 function giaScrittiDi(locazioneId: string, m: MeseLetto, scritti: readonly SoldiLetti[], chi: string): SoldiGiaScritti[] {
   const suoi = scritti.filter((s) => s.aChiId === chi);
   const diQuelMese: SoldiLetti[] = [
-    ...m.arrivi.map((a) => ({ id: a.id, come: "confermati" as const, giorno: a.giorno, scritto: a.giorno, importo: a.importo, mesi: [m.mese], locazioneId, aChiId: a.aChiId, daEE: a.daEE })),
-    ...m.incassi.map((i) => ({ id: i.id, come: "a-ee" as const, giorno: i.giorno, scritto: i.giorno, importo: i.importo, mesi: [m.mese], locazioneId, aChiId: null, daEE: true })),
+    ...m.arrivi.map((a) => ({ id: a.id, come: "confermati" as const, giorno: a.giorno, scritto: a.giorno, importo: a.importo, mesi: [m.mese], locazioneId, aChiId: a.aChiId, daEE: a.daEE, base: a.base, fonte: a.fonte, accreditato: a.accreditato })),
+    ...m.incassi.map((i) => ({ id: i.id, come: "a-ee" as const, giorno: i.giorno, scritto: i.giorno, importo: i.importo, mesi: [m.mese], locazioneId, aChiId: null, daEE: true, base: null, fonte: null, accreditato: null })),
   ];
   return aLui([...suoi, ...diQuelMese.filter((s) => !suoi.some((x) => x.id === s.id))], chi);
 }

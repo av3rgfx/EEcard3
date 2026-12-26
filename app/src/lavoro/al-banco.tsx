@@ -3,6 +3,8 @@ import { Form, Link } from "react-router";
 import { campoDiTesto, filaDelFoglio, Numero, pallino, principaleNelFoglio, Riquadro, scelta, secondarioNelFoglio, spentoNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { dalGiorno, giornoConIlPrimo, ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
+import { paginaDellArrivo, soldiPerEE } from "./arrivo.ts";
+import type { AffittoDaRicevere } from "./arrivo.server.ts";
 import { paginaDelBonifico } from "./bonifico.ts";
 import { CampiDellaRegola, Scelte } from "./campi-dell-incarico.tsx";
 import { data as giorno, indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
@@ -19,6 +21,7 @@ import {
   datiDelCanoneInParole,
   datiInParole,
   idDelFirmatario,
+  inElenco,
   nomeDelFirmatario,
   passaDaEE,
   percheSpento,
@@ -563,7 +566,7 @@ export function DaChiudereDaInquilino({
 }
 
 // Quanto manca di un affitto, e da qui si registra: una carta con il mese più vecchio che manca e i pulsanti.
-function CartaDelCanone({ id, titolo, affitto: { mese, altri }, quando, oggi, children }: { id: string; titolo: string; affitto: Pick<DaIncassare, "mese" | "altri">; quando?: string | null; oggi: string; children: ReactNode }) {
+function CartaDelCanone({ id, titolo, affitto: { mese, altri }, quando, nota, oggi, children }: { id: string; titolo: string; affitto: Pick<DaIncassare, "mese" | "altri">; quando?: string | null; nota?: ReactNode; oggi: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-wrap items-center gap-4 rounded-carta bg-carta p-6 shadow-carta">
       <DisegnoDellaCasa className="size-16" />
@@ -589,6 +592,7 @@ function CartaDelCanone({ id, titolo, affitto: { mese, altri }, quando, oggi, ch
           )
         )}
         {quando && <p className="text-base text-testo-secondario">{quando}</p>}
+        {nota}
       </div>
       <div className="flex w-full flex-col gap-3 laterale:w-auto laterale:flex-none">{children}</div>
     </section>
@@ -643,6 +647,38 @@ export function RegistraIlBonifico({ inquilini, titolo, oggi, principale, daCasa
             .
           </p>
         ),
+      )}
+    </CartaDelCanone>
+  );
+}
+
+// «Soldi arrivati a Marta Ferri» (sessione 7f): nella scheda della casa, una carta per affitto il cui canone va sul conto di chi possiede.
+// Quanto manca, e l'ultimo arrivo scritto, anche da chi l'ha ricevuto.
+export function SoldiArrivati({ casaId, affitto: a, oggi, principale }: { casaId: string; affitto: AffittoDaRicevere; oggi: string; principale: boolean }) {
+  const quando = a.al && a.al < oggi ? `Affitto finito ${ilGiorno(a.al)}` : a.dal > oggi ? `L'affitto comincia ${ilGiorno(a.dal)}` : null;
+  const ultimo = a.ultimo && soldiPerEE(a.ultimo, { aChi: a.aChi, oggi });
+  return (
+    <CartaDelCanone
+      id={`arrivo-${a.locazioneId}-${a.aChiId}`}
+      titolo={a.inquilini.length > 0 ? `In affitto: ${inElenco(a.inquilini)}` : "In affitto, senza inquilini in Connetto"}
+      affitto={a}
+      quando={quando}
+      oggi={oggi}
+      nota={
+        <>
+          <p className="text-base wrap-anywhere">{a.adesso ? "Si paga" : "Si pagava"} sul conto di {a.aChi}</p>
+          {a.ultimo && ultimo && (
+            <p className="text-secondario text-testo-secondario wrap-anywhere">
+              Ultimi soldi scritti: <span className="whitespace-nowrap tabular-nums">{euro(a.ultimo.importo)}</span> {ultimo.cosa}. {ultimo.dettaglio}.
+            </p>
+          )}
+        </>
+      }
+    >
+      {(a.mese !== null || (a.adesso && (a.al === null || a.al >= oggi))) && (
+        <Link to={paginaDellArrivo({ casaId, locazioneId: a.locazioneId, aChiId: a.aChiId })} className={azione(principale)}>
+          Soldi arrivati a {a.aChi}
+        </Link>
       )}
     </CartaDelCanone>
   );

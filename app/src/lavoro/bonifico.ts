@@ -1,6 +1,6 @@
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
-import { nomeDeiMesi } from "./correzione.ts";
+import { nomeDeiMesi, perIMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
 import { cosaImpedisce, esiste, inParole, numeroDellaRicevuta, quantoManca, restaDaPagare, type Impedimento, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
 
@@ -16,7 +16,8 @@ import { cosaImpedisce, esiste, inParole, numeroDellaRicevuta, quantoManca, rest
 export type SoldiScritti = {
   id: string;
   come: "contanti" | "bonifico" | "a-chi-possiede" | "mandato";
-  // Il giorno in cui sono arrivati, o partiti; null se Connetto non lo sa (i soldi andati a chi possiede).
+  // Il giorno in cui sono arrivati, o partiti; null se Connetto non lo sa (i soldi andati a chi possiede, se nessuno ha detto quello
+  // dell'accredito).
   arrivato: string | null;
   // Il giorno in cui sono stati scritti, a Roma.
   scritto: string;
@@ -34,7 +35,7 @@ export type SoldiScritti = {
 };
 
 export const GIORNI_DEGLI_STESSI_SOLDI = 20;
-const giorniFra = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+export const giorniFra = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: il mese ne ha già, di qualunque giorno, o fra i
 // due arrivi passano meno di 20 giorni. Si contano fra gli arrivi, non da oggi: a fine mese si può rileggere un bonifico del 4. Se a
@@ -121,13 +122,13 @@ export function mancheranno(importo: number, mesi: readonly MeseDaIncassare[], p
 
 // --- Le parole di ciò che è già scritto: la cifra, da dove viene e chi l'ha scritto.
 const nelGiorno = (giorno: string, oggi: string) => ilGiorno(giorno).replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
-const perI = (mesi: readonly string[]) => (mesi.length > 0 ? `, per ${nomeDeiMesi([...mesi]).toLowerCase()}` : "");
+const perI = (mesi: readonly string[]) => (mesi.length > 0 ? `, per ${perIMesi(nomeDeiMesi([...mesi]).toLowerCase())}` : "");
 export function soldiInParole(s: SoldiScritti, oggi: string): { cosa: string; dettaglio: string } {
   const quando = nelGiorno(s.arrivato ?? s.scritto, oggi);
   const cosa = {
     contanti: `in contanti ${quando}${perI(s.mesi)}`,
     bonifico: `con un bonifico arrivato ${quando}${perI(s.mesi)}`,
-    "a-chi-possiede": `arrivati a ${s.chi}${perI(s.mesi)}`,
+    "a-chi-possiede": `arrivati a ${s.chi}${s.arrivato ? ` ${quando}` : ""}${perI(s.mesi)}`,
     mandato: `mandati da ƎE a ${s.chi} con bonifico ${quando}${perI(s.mesi)}`,
   }[s.come];
   const pagato = s.come === "contanti" || s.come === "bonifico" ? `Da ${s.chi}${s.altraCasa ? `, per ${indirizzoBreve(s.altraCasa)}` : ""}` : null;

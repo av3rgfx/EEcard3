@@ -260,6 +260,13 @@
       "when": 1798272553143,
       "tag": "0036_altri_soldi_dell_arrivo",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798290536060,
+      "tag": "0037_chi_ha_verificato_e_come",
+      "breakpoints": true
     }
   ]
 }

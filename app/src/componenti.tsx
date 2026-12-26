@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 // Pezzi comuni delle pagine d'accesso (DESIGN.md, «Componenti e token»): pulsanti, campo di testo e il riquadro
 // ambra dell'errore al suo posto.
@@ -36,6 +36,23 @@ export function useFuocoSullErrore<Elemento extends HTMLElement = HTMLFormElemen
     if (risposta) modulo.current?.querySelector<HTMLElement>("[data-fuoco-errore], input[aria-invalid='true']")?.focus();
   }, [risposta]);
   return modulo;
+}
+
+// Ciò che compare dove c'era altro: il secondo di due tocchi veloci cadrebbe lì, e risponderebbe prima che si legga. Per un momento non
+// ascolta, e ogni tocco che non ascolta fa ripartire l'attesa: tre tocchi in fila non rispondono più di due (sessione 7f). Non si spegne:
+// spento vorrebbe un perché (DESIGN.md, «Pulsanti spenti «con il perché»»), e non si raggiungerebbe con Tab. Conta quando la persona ha
+// toccato, non quando il telefono se ne accorge. «cambiato»: quando cambia, la cosa è nuova e l'attesa riparte.
+const IL_TEMPO_DI_VEDERLA = 700;
+export function useIlTempoDiVederla(cambiato?: unknown) {
+  const daQuando = useRef(0);
+  useEffect(() => {
+    daQuando.current = performance.now();
+  }, [cambiato]);
+  return useCallback(({ timeStamp }: { timeStamp: number }) => {
+    if (timeStamp - daQuando.current >= IL_TEMPO_DI_VEDERLA) return false;
+    daQuando.current = timeStamp;
+    return true;
+  }, []);
 }
 
 // In cima a un modulo con più campi, dopo un invio con errori: quanti campi correggere. Il fuoco ci va a ogni invio

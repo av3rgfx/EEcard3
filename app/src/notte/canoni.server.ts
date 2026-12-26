@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { meseDopo } from "../lavoro/correzione.ts";
 import type { Compito } from "./notte.server.ts";
 
 // Il canone del mese (scelta A; PRODUCT.md §10.3): per ogni locazione di una casa attiva, dal primo giorno di ogni mese,
@@ -32,6 +33,13 @@ export const mesiCheMancano = (oggi: string, { fino = oggi, soloDi }: Quali = {}
       where a.pronto) x
     where x.scadenza > x.attiva_dal and x.scadenza >= x.dal and (x.al is null or x.scadenza <= x.al)
       and not exists (select 1 from canone_del_mese k where k.locazione_id = x.id and k.mese = x.mese))`;
+
+// Fino a che mese può scrivere chi lavora in agenzia: quello che viene, o il primo di un affitto che deve ancora cominciare, pagato alla firma.
+// Se l'affitto comincia dopo il giorno in cui si paga («dal 15, entro il 5») il primo è il mese dopo; il giorno è quello in vigore, anche se è
+// stato corretto (sessione 7f).
+export const finoAlPrimoMese = (oggi: string, affitto: SQL) => sql`
+  select greatest(${meseDopo(oggi)}::date, l.dal + case when v.giorno_di_scadenza < extract(day from l.dal) then interval '1 month' else interval '0' end)::date
+  from locazione l cross join lateral canone_in_vigore(l.id) v where l.id = ${affitto}`;
 
 // Apre i mesi che mancano, ognuno con le sue righe. Le case vanno bloccate prima.
 export const apriIMesi = (oggi: string, quali: Quali, leCase: SQL) => sql`

@@ -37,7 +37,7 @@ import {
   type MeseAggiunto,
   type SchedaDellaCasa,
 } from "../lavoro/case.server.ts";
-import { comEArrivato, RegistraIlBonifico, RegistraLaConsegna } from "../lavoro/al-banco.tsx";
+import { comEArrivato, RegistraIlBonifico, RegistraLaConsegna, SoldiArrivati } from "../lavoro/al-banco.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import {
   cambiDellaCorrezione,
@@ -690,6 +690,13 @@ export default function Casa() {
             {firmatari.length === 0 && (
               <p className="py-2 text-base text-testo-secondario">«Al banco» si apre dalla proprietà: aggiungi prima un proprietario.</p>
             )}
+            {/* Dove si paga a chi possiede i soldi arrivati si scrivono anche senza inquilini (sessione 7f). */}
+            {scheda.inquilini.length === 0 && scheda.incarico.dati.dovePaga !== "bonifico-proprietario" && (
+              <p className="flex items-start gap-2 border-t border-linea-leggera py-3 text-base text-ambra">
+                <Icona nome="orologio" spessa className="mt-1 size-4" />
+                <span>Nessun inquilino ancora: senza, non si registrano gli incassi. Aggiungilo prima: a casa attiva, per ora, non si può.</span>
+              </p>
+            )}
             <p className="mt-auto border-t border-linea-leggera pt-3 text-secondario text-testo-secondario">Il resto si completa anche dopo l&apos;attivazione.</p>
           </section>
         )}
@@ -706,6 +713,9 @@ export default function Casa() {
           principale={n === 0 && inquilini[0]?.dovePaga === "bonifico-ee" && inquilini[0].mese !== null && !scheda.daConsegnare}
           daCasa
         />
+      ))}
+      {scheda.perLArrivo.map((a, n) => (
+        <SoldiArrivati key={`${a.locazioneId}-${a.aChiId}`} casaId={scheda.id} affitto={a} oggi={pagina.oggi} principale={n === 0 && a.adesso && a.mese !== null && !scheda.daConsegnare} />
       ))}
 
       {doveSiPaga === "da-consegnare" && <DoveSiPagaDellaCasa scheda={scheda} className="rounded-carta bg-carta p-6 shadow-carta" />}

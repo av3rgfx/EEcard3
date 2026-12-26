@@ -30,6 +30,8 @@ export default [
   route("lavoro/case/:casa", "routes/lavoro-casa.tsx"),
   route("lavoro/case/:casa/incarico", "routes/lavoro-incarico.tsx"),
   route("lavoro/case/:casa/consegna", "routes/lavoro-consegna.tsx"),
+  // I soldi arrivati a chi possiede, scritti da ƎE (pezzo 7, sessione 7f).
+  route("lavoro/case/:casa/arrivo", "routes/lavoro-arrivo.tsx"),
   route("lavoro/cerca", "routes/lavoro-cerca.tsx"),
   route("lavoro/persone", "routes/lavoro-persone.tsx"),
   route("lavoro/persone/:persona", "routes/lavoro-persona.tsx"),

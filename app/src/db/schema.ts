@@ -912,7 +912,12 @@ export const incasso = pgTable(
 // chi» sono arrivati si scrive sempre: la persona indicata nell'incarico o la società, con chi la rappresentava quel giorno.
 // «fonte»: dalla piattaforma l'ha confermato chi li ha ricevuti; se no l'ha detto a ƎE, a voce o per email, e l'ha scritto
 // «da_lavoro_id». Non cambia e non si cancella; le sue parti fanno il totale (trigger arrivo_completo, migrazione 0033).
-export const FONTI_DELL_ARRIVO = ["piattaforma", "banco", "telefono", "email"] as const;
+// «base»: su che cosa si è basato chi lavora in agenzia (sessione 7f; PRODUCT.md §7, regola 13): «detto», gliel'ha detto chi ha
+// ricevuto i soldi, o chi rappresenta la società, e «fonte» dice come; «estratto-conto», ha visto l'estratto del conto che riceve, e il
+// giorno dell'accredito è obbligatorio. Vuota se ha confermato chi li ha ricevuti, e negli arrivi scritti prima della 7f: che ogni
+// arrivo nuovo scritto da ƎE ce l'abbia lo vuole il trigger arrivo_valido (0037). La contabile di chi paga non è una base.
+export const FONTI_DELL_ARRIVO = ["piattaforma", "banco", "telefono", "email", "estratto-conto"] as const;
+export const BASI_DELLA_VERIFICA = ["detto", "estratto-conto"] as const;
 export const arrivo = pgTable(
   "arrivo",
   {
@@ -926,6 +931,9 @@ export const arrivo = pgTable(
     importo: integer("importo").notNull(),
     fonte: text("fonte", { enum: FONTI_DELL_ARRIVO }).notNull(),
     daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
+    base: text("base", { enum: BASI_DELLA_VERIFICA }),
+    // Il giorno che scrive la banca, non quello in cui l'arrivo è stato scritto qui (registrato_il).
+    accreditatoIl: date("accreditato_il", { mode: "string" }),
     // Chi l'ha scritto ha risposto «Sono altri soldi» (sessione 7e), come per il bonifico su ƎE.
     altriSoldi: boolean("altri_soldi").notNull().default(false),
     registratoIl: creatoIl("registrato_il"),
@@ -953,9 +961,19 @@ export const arrivo = pgTable(
     indice("arrivo", t.rappresentanteId),
     indice("arrivo", t.daLavoroId),
     check("arrivo_importo", sql`${t.importo} > 0`),
-    check("arrivo_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email')`),
+    check("arrivo_fonte", sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'estratto-conto')`),
     check("arrivo_chi_lo_scrive", sql`(${t.daLavoroId} is null) = (${t.fonte} = 'piattaforma')`),
-    check("arrivo_chi_rappresenta_la_societa", sql`(${t.rappresentanteId} is null) = (${t.societaId} is null)`),
+    check("arrivo_base", sql`${t.base} in ('detto', 'estratto-conto')`),
+    // Ogni base con i suoi campi, e mai con quelli dell'altra.
+    check(
+      "arrivo_base_con_i_suoi_campi",
+      sql`case ${t.base}
+        when 'detto' then ${t.fonte} in ('banco', 'telefono', 'email')
+        when 'estratto-conto' then ${t.fonte} = 'estratto-conto' and ${t.accreditatoIl} is not null
+        else ${t.fonte} <> 'estratto-conto' and ${t.accreditatoIl} is null end`,
+    ),
+    // Chi l'ha detto per la società. Con l'estratto conto non l'ha detto nessuno, e vale anche se oggi nessuno la rappresenta.
+    check("arrivo_chi_rappresenta_la_societa", sql`(${t.rappresentanteId} is null) = (${t.societaId} is null or ${t.base} is not distinct from 'estratto-conto')`),
   ],
 );
 
@@ -1591,8 +1609,8 @@ export const fatto = pgTable(
     voce: text("voce", { enum: VOCI_DEI_FATTI }).notNull(),
     tipo: text("tipo", { enum: TIPI_DEI_FATTI }).notNull(),
     // Da dove arriva: piattaforma, banco, telefono, email, piano carta. Dalla sessione 7d «Dove si paga» e l'informativa possono
-    // arrivare anche con raccomandata o a mano fuori dall'agenzia: allora non è mai «banco».
-    fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta", "raccomandata", "a-mano"] }).notNull(),
+    // arrivare anche con raccomandata o a mano fuori dall'agenzia: allora non è mai «banco». «estratto-conto» solo per un arrivo (7f).
+    fonte: text("fonte", { enum: ["piattaforma", "banco", "telefono", "email", "piano-carta", "raccomandata", "a-mano", "estratto-conto"] }).notNull(),
     // Chi l'ha fatto in agenzia. Vuoto solo per ciò che fa la persona da sé (controllo «fatto_chi_lo_fa»).
     daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
     // Il contenitore, secondo la voce: la persona (accesso), la casa (incarico di gestione) o la locazione (contratto).
@@ -1683,7 +1701,8 @@ export const fatto = pgTable(
     check(
       "fatto_fonte",
       sql`${t.fonte} in ('piattaforma', 'banco', 'telefono', 'email', 'piano-carta')
-        or (${t.fonte} in ('raccomandata', 'a-mano') and ${t.tipo} in ('dove-si-paga-consegnato', 'informativa-consegnata'))`,
+        or (${t.fonte} in ('raccomandata', 'a-mano') and ${t.tipo} in ('dove-si-paga-consegnato', 'informativa-consegnata'))
+        or (${t.fonte} = 'estratto-conto' and ${t.tipo} = 'arrivo-registrato')`,
     ),
     // Da sé, dalla piattaforma: «esci da tutti i dispositivi», i due «Ricevuto» e il «Cambia» di chi riceve.
     check(
