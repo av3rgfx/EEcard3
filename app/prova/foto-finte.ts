@@ -21,7 +21,7 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
   let dritta = sharp(foglio(larga, alta, testo)).flatten({ background: "#fff" });
   if (rumore > 0) {
     const grana = await sharp({ create: { width: larga, height: alta, channels: 3, background: "#888", noise: { type: "gaussian", mean: 128, sigma: rumore } } }).raw().toBuffer();
-    dritta = sharp(await dritta.composite([{ input: grana, raw: { width: larga, height: alta, channels: 3 }, blend: "soft-light" }]).raw().toBuffer(), { raw: { width: larga, height: alta, channels: 3 } });
+    dritta = sharp(await dritta.composite([{ input: grana, raw: { width: larga, height: alta, channels: 3 }, blend: "soft-light" }]).removeAlpha().raw().toBuffer(), { raw: { width: larga, height: alta, channels: 3 } });
   }
   // Come la salva un telefono tenuto in verticale: i punti sono girati, e un numero dice di quanto (6: un quarto di giro a destra).
   let foto = girata ? sharp(await dritta.rotate(270).png({ compressionLevel: 0 }).toBuffer()).withMetadata({ orientation: 6 }) : dritta;

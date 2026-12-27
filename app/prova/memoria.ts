@@ -218,9 +218,9 @@ const lavori: Promise<unknown>[] = [
 // Tre che si accettano: quella che manda il telefono, la più grande, e la peggiore ancora ammessa (colore pieno, file pesante). Vanno tutte girate.
 const PIENO = { chromaSubsampling: "4:4:4" };
 const FOTO = {
-  telefono: () => unaFoto({ girata: true, rumore: 14 }),
-  grande: () => unaFoto({ larga: 2000, girata: true, rumore: 14, come: { quality: 92 } }),
-  peggiore: () => unaFoto({ larga: 2000, girata: true, rumore: 60, come: { quality: 100, ...PIENO } }),
+  telefono: () => unaFoto({ girata: true, rumore: 80 }),
+  grande: () => unaFoto({ larga: 2000, girata: true, rumore: 60, come: { quality: 92 } }),
+  peggiore: () => unaFoto({ larga: 2000, girata: true, rumore: 130, come: { quality: 100, ...PIENO } }),
 };
 const buone: Buffer[] = [];
 const rifiutate: Buffer[] = [];
