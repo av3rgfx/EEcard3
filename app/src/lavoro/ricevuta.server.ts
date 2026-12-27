@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Operatore } from "../accesso/banco.server.ts";
 import type { Database } from "../db.server.ts";
 import { fila } from "../fila.ts";
+import { mentreIlBancoRegistra } from "../programmi.server.ts";
 import { comeImmagine, componi, TypstNonRiuscito } from "../typst.server.ts";
 import { UUID, type Esecutore } from "./case.server.ts";
 import { parteDellAgenzia } from "./persone.server.ts";
@@ -25,8 +26,10 @@ const PPI_DELL_ANTEPRIMA = 90;
 // Quanti incassi e consegne insieme tengono un collegamento al database, dei dieci che l'app ha (src/db.server.ts). Il
 // numero della ricevuta li mette comunque in fila, e chi ha il numero aspetta i suoi due file: senza questo limite, con
 // Typst fermo il banco pieno li occuperebbe tutti, e si fermerebbero anche le pagine dei clienti. Il «Ricevuto» dei clienti ha
-// la sua fila: molti premuti insieme non fanno aspettare chi sta al banco (fine del pezzo 6).
-const alBanco = fila(4);
+// la sua fila: molti premuti insieme non fanno aspettare chi sta al banco (fine del pezzo 6). E solo il banco ferma le foto: con «Ricevuto»
+// un cliente fermerebbe quelle degli altri.
+const quattro = fila(4);
+const alBanco = <Esito>(registra: () => Promise<Esito>) => mentreIlBancoRegistra(() => quattro(registra));
 export const deiClienti = fila(2);
 
 // Registra «modulo» con la sua ricevuta: in fila con gli altri e, se la ricevuta non si fa, non è registrato niente. La

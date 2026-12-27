@@ -63,12 +63,15 @@ const bonifico = (casa: number, modulo = randomUUID()) => () =>
 const contanti = (casa: number, modulo = randomUUID()) => () =>
   registraLIncasso(prova.db, sara, { personaId: personaN(1), casaId: casaN(casa), modulo }, { mesi: [`${MARZO}/${String(DOVUTO)}`], importo: "910,00" }, ADESSO);
 // La contabile di chi abita, dalle case che ha letto un momento prima: da qui al salvataggio tutto può essere cambiato.
-const contabile = (casa: number, { modulo = randomUUID(), sostituisce = null, file = unPdf({ testo: `Bonifico ${modulo}` }) }: { modulo?: string; sostituisce?: string | null; file?: Buffer } = {}) => async () => {
+// Una persona ne manda al massimo cinque insieme (sessione 7j): chi trova pieno aspetta e manda di nuovo, come dice la frase.
+type Contabile = { modulo?: string; sostituisce?: string | null; file?: Buffer };
+const contabile = (casa: number, { modulo = randomUUID(), sostituisce = null, file = unPdf({ testo: `Bonifico ${modulo}` }) }: Contabile = {}) => async (): Promise<{ esito: string }> => {
   const [letta] = (await prova.db.execute<{ lette: Parameters<typeof leCaseDelCliente>[0] }>(sql`select ${leCaseInSql(OGGI)} as lette from persona where id = ${personaN(1)}`)).rows;
   if (!letta) throw new Error("manca chi abita");
-  const mandata = { casaId: casaN(casa), per: "", modulo, aId: casa === 3 ? GLICINI : MARTA, mesi: [MARZO], sostituisce };
-  const { esito } = await riceviLaContabileDiChiAbita(prova.db, personaN(1), leCaseDelCliente(letta.lette, personaN(1), OGGI), mandata, new Blob([new Uint8Array(file)]).stream(), file.length, ADESSO);
-  return { esito: `contabile: ${esito}` };
+  const mandata = { casaId: casaN(casa), per: "", modulo, aId: casa === 3 ? GLICINI : MARTA, mesi: [MARZO], sostituisce, foto: null };
+  const mandato = await riceviLaContabileDiChiAbita(prova.db, personaN(1), leCaseDelCliente(letta.lette, personaN(1), OGGI), mandata, new Blob([new Uint8Array(file)]).stream(), file.length, ADESSO);
+  if (mandato.esito === "rifiutata" && mandato.perche === "troppi-insieme") return dopo(5, contabile(casa, { modulo, sostituisce, file }))();
+  return { esito: `contabile: ${mandato.esito}` };
 };
 const correzione = (casa: number, canone: string) => () =>
   correggiIlCanone(prova.db, sara, casaN(casa), { canone, oneri: "60,00", giornoDiScadenza: "5", motivo: "copiato male dal contratto", versione: "1" }, OGGI);
@@ -149,5 +152,7 @@ test("arrivi, bonifici, contanti, correzioni, chi rappresenta e lavoro notturno 
   }
   // Se un giorno tutto fosse rifiutato, la prova sarebbe verde senza provare niente.
   for (const esito of ["registrato", "gia-pagato", "corretta", "notte", "salvato", "contabile: registrato", "contabile: gia-mandata"]) expect(visti.get(esito) ?? 0, esito).toBeGreaterThanOrEqual(GIRI / 2);
+  // Se una contabile restasse fuori, i conti qui sopra varrebbero solo per le altre.
+  expect(visti.get("contabile: rifiutata")).toBeUndefined();
   if (process.env.CONNETTO_GIRI) console.info(Object.fromEntries(visti));
 });

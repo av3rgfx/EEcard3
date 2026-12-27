@@ -14,3 +14,13 @@ export const contabiliMaiUsate: Compito = {
     return { quante: rowCount ?? 0 };
   },
 };
+
+// Le foto dei fogli (sessione 7j): quelle lasciate a metà, e quelle già diventate un PDF, che restavano solo per ripetere un invio dopo una rete
+// caduta. Quelle di ieri si lasciano: chi manda a cavallo della notte finisce il suo documento.
+export const fotoDeiFogli: Compito = {
+  nome: "foto-dei-fogli",
+  async fai(tx, oggi) {
+    const { rowCount } = await tx.execute(sql`delete from pagina_fotografata where (inviata_il at time zone 'Europe/Rome')::date < ${oggi}::date - 1`);
+    return { quante: rowCount ?? 0 };
+  },
+};

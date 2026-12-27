@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
-    "start": "node server.js ./build/server/index.js",
+    "start": "sh avvio.sh",
     "scalingo-postbuild": "npm run typst && npm run build",
     "typst": "node --disable-warning=ExperimentalWarning comandi/typst.ts",
     "pdf": "node --disable-warning=ExperimentalWarning prova/controlla-pdf.ts",
@@ -23,6 +23,7 @@
     "notte": "node --disable-warning=ExperimentalWarning comandi/notte.ts",
     "misure": "node --disable-warning=ExperimentalWarning comandi/misure.ts",
     "migrazione": "drizzle-kit generate",
+    "memoria": "NODE_ENV=production node --disable-warning=ExperimentalWarning prova/memoria.ts",
     "velocita": "vitest run --config vitest.velocita.config.ts",
     "build:prova": "CONNETTO_PROVA=1 react-router build"
   },
@@ -42,7 +43,8 @@
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.4"
+    "react-router": "8.5.4",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@alibaba-group/open-code-review": "1.14.12",

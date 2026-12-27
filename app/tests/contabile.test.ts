@@ -233,7 +233,22 @@ describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)",
     for await (const pezzo of (await rispostaConLaContabile(prova.db, sara, ricevutaId))?.body ?? []) arrivati.push(pezzo);
     expect(Buffer.concat(arrivati).equals(file)).toBe(true);
     expect(Math.max(...mandati.map((p) => p.length))).toBe(256 * 1024);
-    expect(Math.max(...arrivati.map((p) => p.length))).toBe(1024 * 1024);
+    expect(Math.max(...arrivati.map((p) => p.length))).toBe(256 * 1024);
+  });
+
+  test("una contabile normale, fino a 1 MB, si legge con una richiesta sola al database, sempre a pezzi; oltre, una per pezzo", async () => {
+    for (const [peso, letture] of [[100_000, 1], [256 * 1024, 1], [900_000, 1], [1024 * 1024, 1], [1024 * 1024 + 1, 5]] as const) {
+      const file = unPdf({ peso });
+      expect(file.length).toBe(peso);
+      const risposta = await rispostaConLaContabile(prova.db, sara, await caricaPer(file));
+      const spia = vi.spyOn(pg.Pool.prototype, "query");
+      const arrivati: Uint8Array[] = [];
+      for await (const pezzo of risposta?.body ?? []) arrivati.push(pezzo);
+      expect([peso, spia.mock.calls.length, Buffer.concat(arrivati).equals(file)]).toEqual([peso, letture, true]);
+      spia.mockRestore();
+      expect(Math.max(...arrivati.map((p) => p.length))).toBeLessThanOrEqual(256 * 1024);
+      await prova.pool.query("truncate contabile_della_consegna");
+    }
   });
 
   test("sei aperte insieme si leggono due pezzi per volta, e arrivano tutte", async () => {
@@ -272,7 +287,7 @@ describe("come si apre (chi la può aprire è in pagine-sette-persone.test.ts)",
 
   test("chi smette di scaricare a metà non lascia niente acceso", async () => {
     const lettore = (await rispostaConLaContabile(prova.db, sara, await caricaPer(unPdf({ peso: 5 * 1024 * 1024 }))))?.body?.getReader();
-    expect((await lettore?.read())?.value).toHaveLength(1024 * 1024);
+    expect((await lettore?.read())?.value).toHaveLength(256 * 1024);
     await lettore?.cancel();
     expect(prova.pool.idleCount).toBe(prova.pool.totalCount);
   });

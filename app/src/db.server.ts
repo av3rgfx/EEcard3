@@ -15,11 +15,16 @@ export function creaDatabase(indirizzo: string | undefined) {
   // Senza compilare le richieste («jit»): PostgreSQL lo fa quando stima che una richiesta costi molto, e per la casa di un cliente
   // spendeva 200 ms a ogni apertura per una lettura che ne dura 2 (sessione 7e, misurato sui dati grandi). Qui sono tutte brevi.
   const pool = new pg.Pool({ connectionString: indirizzo, options: "-c jit=off" });
-  // Un collegamento inattivo chiuso dal database (riavvio, manutenzione) non deve fermare l'app: il pool lo scarta
-  // e la richiesta dopo ne apre uno nuovo. Nel registro solo il codice, mai l'errore intero, che porta l'indirizzo
-  // con la password (ARCHITECTURE.md, «Registri»).
-  pool.on("error", (errore: Error & { code?: string }) => {
+  // Un collegamento chiuso dal database (riavvio, manutenzione) non deve fermare l'app: il pool lo scarta e la richiesta
+  // dopo ne apre uno nuovo. Nel registro solo il codice, mai l'errore intero, che porta l'indirizzo con la password
+  // (ARCHITECTURE.md, «Registri»).
+  const chiuso = (errore: Error & { code?: string }) => {
     console.error(`Collegamento al database chiuso: ${errore.code ?? "senza codice"}`);
+  };
+  pool.on("error", chiuso);
+  // Il pool ascolta solo quelli fermi: per chi è a metà di una transazione si ascolta il collegamento, che di errori può darne due.
+  pool.on("connect", (collegamento) => {
+    collegamento.on("error", chiuso);
   });
   const db: Database = drizzle(pool, { schema });
   return { db, pool, chiudi: () => pool.end() };

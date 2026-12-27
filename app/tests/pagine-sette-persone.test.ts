@@ -23,6 +23,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { ilRiepilogo, type DaConsegnare } from "../src/lavoro/consegna";
 import { messaggiFinti } from "../src/messaggi.server";
+import { unaFoto } from "../prova/foto-finte";
 import { UNA_FOTO } from "../prova/pdf-finti";
 import { databaseVuoto } from "./aiuto";
 
@@ -250,6 +251,8 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
     ...[ID_SAN_VITALE, ID_GLICINI_8, ID_DA_ATTIVARE, ID_LOCAZIONE_IN_CORSO, ID_CHE_NON_ESISTE, "1%20or%201=1"].map((casa): [string, Esito[]] => [`/casa/${casa}/contabile?modulo=${ID_MODULO}`, NESSUN_CLIENTE]),
   ],
   "/casa/:casa/contabile/file": [[`/casa/${ID_TIGLI}/contabile/file?modulo=${ID_MODULO}&a=${MARTA}&mesi=2026-12-01`, NESSUN_CLIENTE]],
+  // Una foto del foglio si manda con un invio, che è più sotto (sessione 7j): aperta come una pagina non c'è per nessuno.
+  "/casa/:casa/contabile/foto": [[`/casa/${ID_TIGLI}/contabile/foto`, NESSUN_CLIENTE]],
   "/contabili/:contabile/contabile.pdf": DI_CHI_ABITA.map(([id, esiti]) => [`/contabili/${id}/contabile.pdf`, esiti]),
   "/lavoro/contabili/:contabile/contabile.pdf": DI_CHI_ABITA.map(([id, esiti]) => [
     `/lavoro/contabili/${id}/contabile.pdf`,
@@ -322,6 +325,9 @@ const ATTESI: Record<string, [string, Esito[]][]> = {
   // La contabile si carica con un invio, che è più sotto (sessione 6e): aperto come una pagina non c'è per nessuno.
   "/lavoro/case/:casa/consegna/contabile": [
     [`/lavoro/case/${ID_TIGLI}/consegna/contabile`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
+  ],
+  "/lavoro/case/:casa/consegna/contabile/foto": [
+    [`/lavoro/case/${ID_TIGLI}/consegna/contabile/foto`, [EL, EL, EL, EL, EL, EL, EL, NT, NT, EL, EL, EL, EL]],
   ],
   // Il foglio dell'incarico da stampare (sessione 3a): solo l'operatore della sua agenzia; senza i dati, la pagina dice
   // che non si stampa ancora.
@@ -1828,6 +1834,48 @@ describe("chi legge l'IBAN, e da dove (sessione 7d)", () => {
     const si = (await manda("coinquilino", ID_MODULO)).dati as Response;
     expect([si.status, si.headers.get("cache-control"), await si.json()]).toEqual([200, "no-store", { esito: "registrato" }]);
     expect(await quante()).toBe(prima + 1);
+  });
+
+  // Sessione 7j: le foto di un foglio, prima che diventino una contabile. Hanno un numero, e chi lo scrive a mano nell'indirizzo non ottiene
+  // niente: né chi abita con lui, né chi possiede la casa, né chi lavora in agenzia. Le stesse regole per quelle di Sara.
+  test("le foto di un foglio: le manda chi può mandare quella contabile, e le unisce solo chi le ha mandate", async () => {
+    await doveSiPaga(ID_TIGLI, "bonifico-proprietario");
+    const foto = await unaFoto({ larga: 300, alta: 400 });
+    const manda = (percorso: string, indirizzo: string, chi: Chi, corpo: Uint8Array | null, origine = ORIGINE) => {
+      const { action } = moduli.get(pagine.find((p) => p.percorso === percorso)?.file ?? "") ?? {};
+      if (!action) throw new Error(`manca ${percorso}`);
+      const headers = { cookie: cookie.get(chi) ?? "", origin: origine, "content-length": String(corpo?.length ?? 0) };
+      return esitoDi(() => action({ request: new Request(`${ORIGINE}${indirizzo}`, { method: "POST", headers, body: corpo && new Uint8Array(corpo) }), params: { casa: ID_TIGLI }, context: {} }));
+    };
+    const numeroDi = async ({ dati }: { dati: unknown }) => ((await (dati as Response).json()) as { id: string }).id;
+    const quante = async () => (await prova.pool.query<{ n: number }>("select ((select count(*) from contabile_di_chi_abita) + (select count(*) from contabile_della_consegna))::int as n")).rows[0]?.n;
+    const prima = await quante();
+    const [DI_CHI_ABITA_QUI, DI_EE] = [["/casa/:casa/contabile/foto", `/casa/${ID_TIGLI}/contabile/foto`], ["/lavoro/case/:casa/consegna/contabile/foto", `/lavoro/case/${ID_TIGLI}/consegna/contabile/foto`]] as const;
+    const daiClienti = (chi: Chi) => (chi === "nessuno" || DI_LAVORO.includes(chi) ? E : NT);
+    const dalLavoro = (chi: Chi) => (chi === "operatrice di un'altra agenzia" ? NT : NE);
+    for (const chi of CHI.filter((c) => c !== "inquilino" && c !== "coinquilino")) expect((await manda(...DI_CHI_ABITA_QUI, chi, foto)).esito, chi).toBe(daiClienti(chi));
+    for (const chi of CHI.filter((c) => c !== "operatore")) expect((await manda(...DI_EE, chi, foto)).esito, chi).toBe(dalLavoro(chi));
+    for (const [[percorso, indirizzo], chi] of [[DI_CHI_ABITA_QUI, "inquilino"], [DI_EE, "operatore"]] as const) await expect(manda(percorso, indirizzo, chi, foto, "https://altrove.esempio")).rejects.toThrow("risposta 403");
+    const [diLuca, diSara] = [await numeroDi(await manda(...DI_CHI_ABITA_QUI, "inquilino", foto)), await numeroDi(await manda(...DI_EE, "operatore", foto))];
+
+    // Il mese che la pagina propone a chi abita: per gli altri, che la pagina non ce l'hanno, quello di Luca.
+    const { loader } = moduli.get(pagine.find((p) => p.percorso === "/casa/:casa/contabile")?.file ?? "") ?? {};
+    const meseDi = async (chi: Chi) => {
+      const { dati } = await esitoDi(() => loader?.({ request: richiesta(`/casa/${ID_TIGLI}/contabile?modulo=${crypto.randomUUID()}`, chi), params: { casa: ID_TIGLI }, context: {} }));
+      return (dati as { data: { scelte: { aId: string; mesi: string[] }[] } }).data.scelte.find((x) => x.aId === MARTA)?.mesi[0] ?? "";
+    };
+    const mesi: Partial<Record<Chi, string>> = { inquilino: await meseDi("inquilino"), coinquilino: await meseDi("coinquilino") };
+    const unisceComeChiAbita = (chi: Chi, id: string) => manda("/casa/:casa/contabile/file", `/casa/${ID_TIGLI}/contabile/file?modulo=${crypto.randomUUID()}&a=${MARTA}&mesi=${mesi[chi] ?? mesi.inquilino ?? ""}&foto=${id}`, chi, null);
+    const unisceComeEE = (chi: Chi, id: string) => manda("/lavoro/case/:casa/consegna/contabile", `/lavoro/case/${ID_TIGLI}/consegna/contabile?foto=${id}`, chi, null);
+    for (const chi of CHI) {
+      for (const id of chi === "inquilino" ? [diSara] : [diLuca, diSara]) expect((await unisceComeChiAbita(chi, id)).esito, `${chi} come chi abita`).toBe(daiClienti(chi));
+      for (const id of chi === "operatore" ? [diLuca] : [diLuca, diSara]) expect((await unisceComeEE(chi, id)).esito, `${chi} come ƎE`).toBe(chi === "operatore" ? NT : dalLavoro(chi));
+    }
+    expect(await quante()).toBe(prima);
+    // E chi le ha mandate sì, con la stessa richiesta.
+    expect(((await unisceComeChiAbita("inquilino", diLuca)).dati as Response).status).toBe(200);
+    expect(((await unisceComeEE("operatore", diSara)).dati as Response).status).toBe(200);
+    expect(await quante()).toBe((prima ?? 0) + 2);
   });
 
   test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, scrive o cambia un conto; Sara sì, e l'IBAN resta solo dove si legge", async () => {

@@ -25,11 +25,13 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
   const contabile = (await import("../src/routes/contabile-file")) as unknown as Pagina;
   const mandaLaContabile = (await import("../src/routes/contabile")) as unknown as Pagina;
   const contabileCheParte = (await import("../src/routes/contabile-che-parte")) as unknown as Pagina;
+  const fotoDellaContabile = (await import("../src/routes/contabile-foto")) as unknown as Pagina;
   const contabileDiChiAbita = (await import("../src/routes/contabile-di-chi-abita-file")) as unknown as Pagina;
   const PAGINE: [RegExp, Pagina][] = [
     [/^\/contabili\/(?<contabile>[^/]+)\/contabile\.pdf$/, contabileDiChiAbita],
     [/^\/casa\/(?<casa>[^/]+)\/contabile$/, mandaLaContabile],
     [/^\/casa\/(?<casa>[^/]+)\/contabile\/file$/, contabileCheParte],
+    [/^\/casa\/(?<casa>[^/]+)\/contabile\/foto$/, fotoDellaContabile],
     [/^\/ricevute\/(?<ricevuta>[^/]+)\/contabile\.pdf$/, contabile],
     [/^\/casa$/, casa],
     [/^\/casa\/(?<casa>[^/]+)$/, casaDaVicino],
@@ -60,7 +62,7 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
         if (!fai) throw new Error(`${indirizzo} non riceve moduli`);
         const modulo = { method: "POST", headers: { cookie, origin: origine } };
         const domandaDellaPagina = file
-          ? { ...modulo, headers: { ...modulo.headers, "content-type": "application/pdf", ...(typeof peso === "number" && { "content-length": String(peso) }) }, body: file, duplex: "half" }
+          ? { ...modulo, headers: { ...modulo.headers, "content-type": "application/pdf", ...(typeof peso === "number" && { "content-length": String(peso) }), ...(peso === null && { "transfer-encoding": "chunked" }) }, body: file, duplex: "half" }
           : invia
             ? { ...modulo, body: new URLSearchParams(invia) }
             : { method: metodo ?? "GET", headers: { cookie } };

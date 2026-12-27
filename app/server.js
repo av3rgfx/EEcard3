@@ -29,12 +29,46 @@ app.use(express.static("public", { maxAge: "1h" }));
 morgan.token("percorso", (richiesta) => (richiesta.originalUrl ?? richiesta.url ?? "").split("?")[0]);
 app.use(morgan(":method :percorso :status :res[content-length] - :response-time ms"));
 // Un modulo sta in pochi KB, e l'app lo legge tutto in memoria prima di guardarlo: senza un massimo, uno enorme mandato apposta
-// la fermerebbe (ha 256 MB). Solo la contabile, di ƎE o di chi abita, è un file: la legge a pezzi e la conta l'app (contabile.server.ts). Il peso
-// dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive si rifiuta.
+// la fermerebbe (ha 256 MB). Solo la contabile, di ƎE o di chi abita, è un file, e così una sua foto: li legge a pezzi e li conta l'app
+// (pdf-da-fuori.server.ts). Il peso dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive
+// si rifiuta.
 const PESO_DI_UN_MODULO = 100 * 1024;
-const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data)?|casa\/[^/]+\/contabile\/file)\/?$/;
+// Quanto si legge ancora, per buttarlo, dopo un «no»: un file appena oltre i 20 MB arriva in fondo, e chi l'ha mandato legge la sua frase. Uno
+// senza fine, che può mandare anche chi non è entrato, terrebbe occupato il processore di tutti: a quel punto si chiude il collegamento.
+const DA_BUTTARE = 25 * 1024 * 1024;
+const DA_BUTTARE_MS = 60_000;
+const buttaIlResto = (richiesta) => {
+  richiesta.removeAllListeners("data");
+  const { socket } = richiesta;
+  if (richiesta.complete || socket.destroyed) return richiesta.resume();
+  const chiudi = () => richiesta.destroy();
+  const orologio = setTimeout(chiudi, DA_BUTTARE_MS);
+  let buttati = 0;
+  richiesta
+    .on("data", (pezzo) => {
+      buttati += pezzo.length;
+      if (buttati > DA_BUTTARE) chiudi();
+    })
+    .resume();
+  // Chi finisce bene lo dice la richiesta, e il collegamento può servire ancora. Se invece cade adesso, dopo la risposta, Node lo dice solo al
+  // collegamento: senza ascoltarlo l'orologio terrebbe tutto in memoria fino alla fine.
+  const basta = () => {
+    clearTimeout(orologio);
+    socket.off("close", basta);
+  };
+  richiesta.once("close", basta);
+  socket.once("close", basta);
+};
+const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data|\/foto)?|casa\/[^/]+\/contabile\/(?:file|foto))\/?$/;
 app.use((richiesta, risposta, avanti) => {
-  if (LA_CONTABILE.test(richiesta.path)) return avanti();
+  if (LA_CONTABILE.test(richiesta.path)) {
+    // Se l'app dice di no prima di leggere tutto il file, il resto si legge e si butta: il browser guarda la risposta solo quando ha finito di
+    // mandare, e restava fermo a metà finché il collegamento non cadeva.
+    risposta.once("finish", () => {
+      buttaIlResto(richiesta);
+    });
+    return avanti();
+  }
   const senzaPeso = richiesta.headers["transfer-encoding"] !== undefined;
   if (!senzaPeso && Number(richiesta.headers["content-length"] ?? 0) <= PESO_DI_UN_MODULO) return avanti();
   // Il corpo non si legge: il collegamento si chiude.

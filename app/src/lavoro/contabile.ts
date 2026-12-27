@@ -1,8 +1,9 @@
 // La contabile del bonifico con cui ƎE manda i soldi a chi possiede (pezzo 6, sessione 6e; PRODUCT.md §10.3; DESIGN.md,
 // «Consegna»; ARCHITECTURE.md, «Documenti, foto e ricevute»): che cosa si accetta e come si dice di no. Le stesse regole nel
-// browser, prima di mandare il file, e sul server, che decide (contabile.server.ts). Foto e scanner arrivano con il pezzo 7.
+// browser, prima di mandare il file, e sul server, che decide (contabile.server.ts). Le foto del foglio sono in foto.ts (sessione 7j).
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
+import { DELLE_FOTO, type RifiutoDelleFoto } from "./foto.ts";
 
 export const PESO_DELLA_CONTABILE = 20 * 1024 * 1024;
 export const PAGINE_DELLA_CONTABILE = 20;
@@ -14,7 +15,14 @@ export type GiaIn = Indirizzo & { giorno: string; numero: number | null; anno: n
 export const giaInParole = (g: GiaIn) =>
   `Questo PDF è già la contabile di un'altra consegna: ${g.numero === null ? "" : `n.\u00a0${String(g.numero)}/${String(g.anno)}, `}${ilGiorno(g.giorno)}, ${indirizzoBreve(g)}. Controlla di aver scelto quello giusto.`;
 
-export type Rifiuto = "non-pdf" | "non-si-apre" | "troppo-grande" | "troppe-pagine";
+// Qui il file non c'entra: ce ne sono troppi, suoi o di tutti (pdf-da-fuori.server.ts). Le stesse frasi per chi abita, per chi lavora in agenzia
+// e per una foto. Nella pagina, dopo un no, il file si sceglie di nuovo.
+export type RifiutoDellaFila = "troppi-insieme" | "troppa-coda";
+export const DELLA_FILA: Record<RifiutoDellaFila, string> = {
+  "troppi-insieme": "Stai già mandando altri file. Aspetta che finiscano, poi scegli di nuovo questo.",
+  "troppa-coda": "In questo momento arrivano molti file, e questo non è stato salvato. Sceglilo di nuovo tra qualche minuto.",
+};
+export type Rifiuto = "non-pdf" | "non-si-apre" | "troppo-grande" | "troppe-pagine" | RifiutoDellaFila | RifiutoDelleFoto;
 
 // Dal contenuto, mai dal nome né da ciò che dichiara il browser. Prima di «%PDF-» possono esserci solo spazi, che qualche
 // programma lascia: un file che comincia con altro potrebbe essere due cose insieme.
@@ -33,6 +41,11 @@ export function rifiutoInParole(perche: Rifiuto): string {
       return "Questo file pesa più di 20 MB. Serve solo la contabile di questo bonifico, com'è scaricata dal sito della banca.";
     case "troppe-pagine":
       return "Questo PDF ha più di 20 pagine. Serve solo la contabile di questo bonifico.";
+    case "troppi-insieme":
+    case "troppa-coda":
+      return DELLA_FILA[perche];
+    default:
+      return DELLE_FOTO[perche];
   }
 }
 

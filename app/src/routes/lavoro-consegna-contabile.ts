@@ -2,19 +2,21 @@ import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { lavoro, nonTrovata } from "../guardiano/guardiano.server.ts";
 import { giaInParole, rifiutoInParole } from "../lavoro/contabile.ts";
 import { riceviLaContabile } from "../lavoro/contabile.server.ts";
+import { lePagine } from "../lavoro/foto.ts";
+import { pesoDichiarato } from "../lavoro/pdf-da-fuori.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/lavoro-consegna-contabile";
 
 // La contabile che l'operatore carica da «Registra la consegna» (pezzo 6, sessione 6e): il corpo della richiesta è il file, senza
-// il suo nome. La risposta è il numero da mandare con il modulo, con un avviso se quel file è già servito, o che cosa non va. Non registra niente.
+// il suo nome; se il foglio è fotografato è vuoto, e l'indirizzo dice quali foto già mandate. La risposta è il numero da mandare con il modulo,
+// con un avviso se quel file è già servito, o che cosa non va. Non registra niente.
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
   const { chi, accesso } = await lavoro(request, { daSola: true });
-  const peso = request.headers.get("content-length");
   try {
-    const esito = await riceviLaContabile(accesso.db, chi, params.casa, request.body, peso === null ? null : Number(peso));
+    const esito = await riceviLaContabile(accesso.db, chi, params.casa, request.body, pesoDichiarato(request), lePagine(new URL(request.url).searchParams.get("foto")));
     switch (esito.esito) {
       case "caricata":
         return Response.json({ id: esito.id, avviso: esito.giaIn && giaInParole(esito.giaIn) }, { headers: NIENTE_CACHE });

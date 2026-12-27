@@ -15,6 +15,8 @@ export default [
   // La contabile di chi abita (pezzo 7, sessione 7h): la pagina per mandarla e, senza una pagina intorno, il file che parte e quello che si apre.
   route("casa/:casa/contabile", "routes/contabile.tsx"),
   route("casa/:casa/contabile/file", "routes/contabile-che-parte.ts"),
+  // Una foto del foglio, che aspetta le altre (sessione 7j).
+  route("casa/:casa/contabile/foto", "routes/contabile-foto.ts"),
   route("contabili/:contabile/contabile.pdf", "routes/contabile-di-chi-abita-file.ts"),
   route("ricevute", "routes/ricevute.tsx"),
   route("ricevute/:ricevuta", "routes/ricevuta.tsx"),
@@ -48,6 +50,7 @@ export default [
   route("lavoro/persone/:persona/incasso/anteprima", "routes/lavoro-incasso-anteprima.ts"),
   route("lavoro/case/:casa/consegna/anteprima", "routes/lavoro-consegna-anteprima.ts"),
   route("lavoro/case/:casa/consegna/contabile", "routes/lavoro-consegna-contabile.ts"),
+  route("lavoro/case/:casa/consegna/contabile/foto", "routes/lavoro-consegna-contabile-foto.ts"),
   route("lavoro/ricevute/:ricevuta/:file", "routes/lavoro-ricevuta-file.ts"),
   route("lavoro/contabili/:contabile/contabile.pdf", "routes/lavoro-contabile-file.ts"),
   route("lavoro/societa/:societa", "routes/lavoro-societa.tsx"),

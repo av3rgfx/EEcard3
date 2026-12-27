@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unPdf } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
@@ -17,6 +17,7 @@ import { accendiAllOra, chiediIlCodice, clienteEntra, guarda, saraEntra, scherma
 const APP = "http://localhost:3134";
 const [MARZO, MARTA, LUCA, ANNA, PAOLO] = ["2027-03-01", "marta.ferri@esempio.it", "luca.benassi@esempio.it", "anna.galli@esempio.it", "paolo.gentile@esempio.it"] as const;
 const LA_CASA = `/casa/${ID_TIGLI}`;
+const ID_MARTA = idDi("proprietario");
 const DOPO_GLI_8_SECONDI = { timeout: 12_000 };
 // Chi legge ci mette un momento: prima i pulsanti appena comparsi non ascoltano.
 const IL_TEMPO_DI_LEGGERE = 900;
@@ -564,5 +565,85 @@ test.describe("la contabile di Luca", () => {
     // Le pagine dell'app li chiedono ancora.
     expect(await apre(luca, `${LA_CASA}.data`)).toBe(200);
     await luca.context().close();
+  });
+
+  // Sessione 7j: il no arriva prima che il server legga il file. Chi manda deve vedere la frase, non una rete caduta, anche con un file grande.
+  test("con cinque file di Luca già in viaggio, il sesto riceve la sua frase subito; finiti quelli, lo sceglie di nuovo e parte", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    const cookie = (await luca.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+    const inViaggio = Array.from({ length: 5 }, () => {
+      const invio = chiedi(APP, { method: "POST", path: `${LA_CASA}/contabile/file?modulo=${crypto.randomUUID()}&a=${ID_MARTA}&mesi=${MARZO}`, headers: { cookie, origin: APP, "content-length": 1_000_000 } });
+      invio.on("error", () => undefined).write("%PDF-1.7\n");
+      return invio;
+    });
+    await luca.waitForTimeout(1000);
+    await luca.getByRole("link", { name: "Carica la contabile" }).click();
+    const grande = unPdf({ peso: 19 * 1024 * 1024 });
+    await scegliIlFile(luca, grande);
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).click();
+    await expect(luca.getByRole("alert").filter({ hasText: "Stai già mandando altri file. Aspetta che finiscano, poi scegli di nuovo questo." })).toBeVisible();
+    expect(await contabili()).toEqual([]);
+    for (const invio of inViaggio) invio.destroy();
+    await luca.waitForTimeout(500);
+    await scegliIlFile(luca, grande);
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).click();
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    expect(await contabili()).toEqual([null]);
+    await luca.context().close();
+  });
+
+  // Lo stesso per ogni no detto prima di leggere: una casa che non è più sua, la sessione scaduta. Prima della 7j restava fermo a metà finché il collegamento non cadeva.
+  test("un file grande per una casa che non c'è, o con la sessione scaduta: la risposta arriva, e non resta a metà", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    const spedisce = (dove: string) =>
+      luca.evaluate(async (indirizzo) => {
+        const inizio = performance.now();
+        const risposta = await fetch(indirizzo, { method: "POST", body: new Uint8Array(19 * 1024 * 1024), redirect: "manual", signal: AbortSignal.timeout(10_000) }).then((r) => r.status || r.type, String);
+        return { risposta, subito: performance.now() - inizio < 3000 };
+      }, dove);
+    const dove = (casa: string) => `/casa/${casa}/contabile/file?modulo=${crypto.randomUUID()}&a=${ID_MARTA}&mesi=${MARZO}`;
+    expect(await spedisce(dove(crypto.randomUUID()))).toEqual({ risposta: 404, subito: true });
+    await luca.context().clearCookies();
+    expect(await spedisce(dove(ID_TIGLI))).toEqual({ risposta: "opaqueredirect", subito: true });
+    await luca.context().close();
+  });
+
+  // Le pagine manderanno le foto dalla 7k; la strada c'è già. Qui le fa il browser, come farà il telefono: ridotte a 2000 punti e in JPEG.
+  test("due foto fatte dal browser passano dal server vero, oltre 100 KB, e diventano la contabile che Marta apre; anche quella di Sara passa", async ({ browser, page, context }) => {
+    const spedisce = (pagina: Page, dove: string, larga = 1414, alta = 2000) =>
+      pagina.evaluate(
+        async ({ dove, larga, alta }) => {
+          const foglio = new OffscreenCanvas(larga, alta);
+          const penna = foglio.getContext("2d");
+          if (!penna) throw new Error("niente da disegnare");
+          // Tanti segni su un foglio bianco, perché pesi come una foto.
+          for (let n = 0; n < 12_000; n += 1) {
+            penna.fillStyle = n === 0 ? "#fff" : `hsl(${String((n * 37) % 360)} 60% 45%)`;
+            penna.fillRect(n && (n * 7919) % larga, n && (n * 104_729) % alta, n ? 9 : larga, n ? 3 : alta);
+          }
+          const foto = await foglio.convertToBlob({ type: "image/jpeg", quality: 0.92 });
+          const risposta = await fetch(dove, { method: "POST", body: foto });
+          return { peso: foto.size, stato: risposta.status, ...((await risposta.json()) as { id?: string; rifiuto?: string }) };
+        },
+        { dove, larga, alta },
+      );
+    const luca = await entra(browser, LUCA);
+    const foto = [await spedisce(luca, `${LA_CASA}/contabile/foto`), await spedisce(luca, `${LA_CASA}/contabile/foto`, 2000, 2000)];
+    for (const f of foto) expect([f.stato, f.peso > 200 * 1024], JSON.stringify(f)).toEqual([200, true]);
+    expect(await spedisce(luca, `${LA_CASA}/contabile/foto`, 2000, 2001)).toMatchObject({ stato: 422, rifiuto: "Non riusciamo a preparare questa foto. Rifalla, manda il PDF della banca o prova da un altro telefono." });
+    expect(await contabili()).toEqual([]);
+    const unite = `${LA_CASA}/contabile/file?modulo=${crypto.randomUUID()}&a=${ID_MARTA}&mesi=${MARZO}&foto=${foto.map((f) => f.id ?? "").join(",")}`;
+    expect(await luca.evaluate((dove) => fetch(dove, { method: "POST" }).then((r) => r.status), unite)).toBe(200);
+    expect(await contabili()).toEqual([null]);
+    const [c] = (await prova.pool.query<{ id: string }>("select id from contabile_di_chi_abita")).rows;
+    const marta = await entra(browser, MARTA);
+    await expect(marta.getByRole("link", { name: "Vedi la contabile" })).toBeVisible();
+    const aperta = await marta.request.get(`/contabili/${c?.id ?? ""}/contabile.pdf`);
+    expect([aperta.status(), (await aperta.body()).subarray(0, 5).toString()]).toEqual([200, "%PDF-"]);
+    for (const pagina of [luca, marta]) await pagina.context().close();
+    await saraEntra(page, context);
+    expect(await spedisce(page, `/lavoro/case/${ID_TIGLI}/consegna/contabile/foto`)).toMatchObject({ stato: 200, id: expect.any(String) });
   });
 });
