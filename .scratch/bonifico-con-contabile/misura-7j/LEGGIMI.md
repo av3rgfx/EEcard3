@@ -146,7 +146,7 @@ volta: i giri valgono.
 ### Rifatti lo stesso giorno, con foto tutte diverse
 Il lettore indipendente ha trovato che la misura univa **cinque volte le stesse foto**: Typst le tiene in memoria una volta sola, e l'unione sembrava pesare la metà. Con
 cinque foto diverse da 2000×2000 superava il suo tetto di 120 MB e falliva sempre. E «la peggiore» non lo era: il server prende anche una foto **tutta grana**, 12,9 MB.
-Con quella il suo carico (quattro persone che mandano e uniscono solo foto così, e collegamenti che cadono a metà) è arrivato a **216**, 208 e 190 MB, senza un'unione riuscita.
+Con quella il suo carico (quattro persone che mandano e uniscono solo foto così, e collegamenti che cadono a metà) è arrivato a **216** e 208 MB, e a 190 con anche i PDF da 20 MB, senza un'unione riuscita.
 
 Corretto il programma: una pagina riscritta ha al massimo 3 milioni di punti e 800 KB. Quanto chiede Typst per unirne cinque diverse, da solo:
 
@@ -174,7 +174,7 @@ Corretta anche la misura: cinque foto diverse per tipo, e la peggiore è la gran
 si riscrive tre volte prima di starci (0,8 s invece di 0,3).
 
 *Nei giri «peggiori» da 45 secondi le cinque foto non arrivano a unirsi.* Perciò due giri da 120 secondi (`--quali=peggiore --secondi=120`), con 7 e 8 unioni riuscite: **174** e **175** MB
-(`docker stats` 185 e 228). E il carico del lettore, rifatto uguale: **162, 170 e 165** MB dove prima dava 216, 208 e 190, con 24 unioni riuscite su 24; con anche i PDF da 20 MB, **179** MB (prima 182) e 6 unioni su 6. In tutti, nessun programma chiuso e nessuna cartella rimasta.
+(`docker stats` 185 e 228). E il carico del lettore, rifatto uguale: **162, 170 e 165** MB dove prima dava 216 e 208, con 24 unioni riuscite su 24; con anche i PDF da 20 MB, **179** MB (prima 190) e 6 unioni su 6. Rifatto da lui sullo stesso codice: 160 MB, e 173 con i PDF. In tutti, nessun programma chiuso e nessuna cartella rimasta.
 
 ### Chi apre un file da solo
 Quaranta aperture del file piccolo e venti del grande, tre volte prima e tre dopo, alternate; mediane in ms. «Prima»: pezzi da 1 MB e nessuna variabile.
