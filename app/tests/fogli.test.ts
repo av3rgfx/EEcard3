@@ -12,7 +12,7 @@ const UN_MOMENTO = PRIMA_DI_MANDARLA_MS + 50;
 const TUTTE_LE_PAUSE = PRIMA_DI_RIPROVARE_MS.reduce((a, b) => a + b, UN_MOMENTO);
 
 type Mandata = { testo: string; finisci: (risposta: Risposta) => void; fermata: () => boolean };
-function banco(sempre?: (testo: string, volta: number) => Risposta) {
+function banco(sempre?: (testo: string, volta: number) => Risposta, lento: { raddrizza?: number; gira?: number; giraRotta?: boolean } = {}) {
   const partite: Mandata[] = [];
   const angoliUsati: Angoli[] = [];
   let girate = 0;
@@ -30,10 +30,13 @@ function banco(sempre?: (testo: string, volta: number) => Risposta) {
     },
     async raddrizza(file, _, angoli) {
       angoliUsati.push(angoli);
+      if (lento.raddrizza) await new Promise((r) => setTimeout(r, lento.raddrizza));
       return (await file.text()).startsWith("storto") ? null : jpeg(`${await file.text()} a mano`);
     },
     async gira(b, giri) {
       girate += 1;
+      if (lento.gira) await new Promise((r) => setTimeout(r, lento.gira));
+      if (lento.giraRotta) throw new FotoNonVa("non-si-prepara");
       return jpeg(`${await b.text()} girata ${String(giri)}`);
     },
     async manda(b, segnale) {
@@ -56,7 +59,11 @@ const numerata = (testo: string): Risposta => ({ id: `n-${testo}` });
 const passano = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => void vi.useFakeTimers());
-afterEach(() => void vi.useRealTimers());
+afterEach(async () => {
+  // Le foto di tutte le pagine hanno una fila sola: ciò che una prova lascia a metà fermerebbe quella dopo.
+  await vi.runOnlyPendingTimersAsync();
+  vi.useRealTimers();
+});
 
 describe("le foto partono mentre si guarda", () => {
   test("una per volta, nell'ordine scelto, e i numeri si uniscono nell'ordine che si vede", async () => {
@@ -247,6 +254,25 @@ describe("ciò che cambia mentre parte", () => {
   });
 });
 
+test("lasciata la pagina, una foto che finiva di aprirsi non parte più", async () => {
+  const b = banco(numerata);
+  b.fogli.chiudi();
+  b.fogli.aggiungi([foto("tardi")]);
+  await passano(5_000);
+  expect([b.testi(), b.fogli.adesso().pagine]).toEqual([[], []]);
+});
+test("si cambia idea mentre una foto si prepara: quella nuova aspetta, e non se ne aprono due insieme", async () => {
+  const [prima, dopo] = [banco(numerata), banco(numerata)];
+  prima.fogli.aggiungi([foto("a"), foto("b")]);
+  await passano(50);
+  prima.fogli.chiudi();
+  dopo.fogli.aggiungi([foto("c")]);
+  await passano(40);
+  expect([prima.massimo(), dopo.massimo()]).toEqual([1, 0]);
+  await passano(5_000);
+  expect([prima.testi(), dopo.testi()]).toEqual([[], ["c"]]);
+});
+
 describe("quante e quali", () => {
   test("la sesta si ferma qui, e delle nuove non se ne prende una parte", async () => {
     const b = banco(numerata);
@@ -264,6 +290,24 @@ describe("quante e quali", () => {
     await passano(5_000);
     expect(b.testi()).toEqual(["a", "b"]);
     expect(b.fogli.adesso().avviso).toEqual({ testo: "Questa foto c'è già: è la pagina 2.", nome: "copia di b.jpg" });
+  });
+  test("ciò che non andava si legge finché serve: togliendo, spostando o inviando se ne va", async () => {
+    const b = banco(numerata);
+    b.fogli.aggiungi([foto("a"), foto("b")]);
+    await passano(5_000);
+    const nonVa = () => {
+      b.fogli.avvisa("Questa foto c'è già: è la pagina 2.");
+      expect(b.fogli.adesso().avviso).not.toBeNull();
+    };
+    nonVa();
+    b.fogli.spostaPrima(b.chiave(1));
+    expect(b.fogli.adesso().avviso).toBeNull();
+    nonVa();
+    b.fogli.togli(b.chiave(1));
+    expect(b.fogli.adesso().avviso).toBeNull();
+    nonVa();
+    await b.fogli.unisci(() => Promise.resolve({ testo: "", stato: 409 }), new AbortController().signal);
+    expect(b.fogli.adesso().avviso).toBeNull();
   });
   test("una che non si apre si toglie da sola e lo dice; le altre restano", async () => {
     const b = banco(numerata);
@@ -307,6 +351,41 @@ describe("il foglio", () => {
     await passano(3_000);
     expect(b.fogli.adesso().avviso?.testo).toMatch(/resta com'è/);
     expect(b.testi()).toEqual(["storto", "storto"]);
+  });
+  test("raddrizzarla non riesce, e intanto è stata girata o tolta: parte solo quella girata, e di quella tolta non si dice niente", async () => {
+    // L'altra foto finisce di partire proprio mentre questa si gira: se passasse per pronta, partirebbe quella che non si vede più.
+    const b = banco(undefined, { raddrizza: 1_500, gira: 900 });
+    b.fogli.aggiungi([foto("a"), foto("storto")]);
+    await passano(300);
+    b.fogli.apriGliAngoli(b.chiave(1));
+    await passano(UN_MOMENTO);
+    b.fogli.raddrizza(b.chiave(1), ANGOLI);
+    await passano(800);
+    b.fogli.ruota(b.chiave(1));
+    await passano(1_000);
+    expect(b.fogli.perche()).toBe("Aspetta che la foto sia pronta.");
+    b.partite[0]?.finisci(numerata("a"));
+    await passano(5_000);
+    expect(b.testi()).toEqual(["a", "storto girata 1"]);
+    expect(b.fogli.adesso().avviso).toBeNull();
+    b.fogli.apriGliAngoli(b.chiave(1));
+    await passano(1_000);
+    b.fogli.raddrizza(b.chiave(1), ANGOLI);
+    await passano(100);
+    b.fogli.togli(b.chiave(1));
+    await passano(3_000);
+    expect(b.fogli.adesso().avviso).toBeNull();
+  });
+  test("girarla non riesce: resta quella che si vedeva, lo si dice, e parte lei", async () => {
+    const b = banco(numerata, { giraRotta: true });
+    b.fogli.aggiungi([foto("foglio"), foto("b")]);
+    await passano(4_000);
+    b.fogli.ruota(b.chiave(0));
+    await passano(UN_MOMENTO + 100);
+    expect(b.fogli.adesso().avviso).toEqual({ testo: "Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.", nome: null });
+    expect(b.fogli.adesso().pagine[0]).toMatchObject({ come: "dritta", giri: { intera: 0, dritta: 0 }, preparo: false });
+    expect(b.testi()).toEqual(["foglio dritto", "b", "foglio dritto"]);
+    expect(await b.fogli.numeri()).toEqual(["n-foglio dritto", "n-b"]);
   });
   test("girata e poi raddrizzata a mano: gli angoli sono quelli della foto di partenza", async () => {
     const b = banco(numerata);

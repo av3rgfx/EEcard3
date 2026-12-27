@@ -123,6 +123,9 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const [scelto, setScelto] = useState<Scelto>({ stato: "nessuno" });
   const [percento, setPercento] = useState<number | null>(null);
   const [unisco, setUnisco] = useState(false);
+  // I file appena scelti si stanno leggendo: con quelli che stanno in un altro posto, e non sul telefono, ci vuole tempo. Intanto non si invia, se no
+  // mancherebbe una pagina senza dirlo.
+  const [leggo, setLeggo] = useState(0);
   const [esito, setEsito] = useState<Esito | null>(null);
   const [controllo, daCapo] = useControllo(esito);
   const { revalidate } = useRevalidator();
@@ -153,7 +156,9 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       const [primo] = file;
       if (!primo) return;
       const questo = ++ultimo.current;
+      setLeggo((n) => n + 1);
       const cosa = await Promise.all(file.map(cheCosE));
+      setLeggo((n) => n - 1);
       if (questo !== ultimo.current) return;
       const foto = cosa.filter((c) => c === "foto").length;
       const pdf = cosa.filter((c) => c === "pdf").length;
@@ -187,7 +192,9 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   );
   const aggiungi = async (file: File[]) => {
     if (!fogli || file.length === 0) return;
+    setLeggo((n) => n + 1);
     const cosa = await Promise.all(file.map(cheCosE));
+    setLeggo((n) => n - 1);
     const no = cosa.findIndex((c) => c !== "foto");
     const perche = cosa[no];
     if (!perche || perche === "foto") fogli.aggiungi(file);
@@ -215,7 +222,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const troppoPresto = useIlTempoDiVederla(fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : scelto);
   const manda = async (evento: { preventDefault: () => void; timeStamp: number }) => {
     evento.preventDefault();
-    if (!mesi || inCorso || invio.current || troppoPresto(evento)) return;
+    if (!mesi || inCorso || leggo > 0 || invio.current || troppoPresto(evento)) return;
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     daCapo();
     setEsito(null);
@@ -251,7 +258,10 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       const unite = await mostrato.fogli.unisci((numeri) => spedito(null, `${strada}&foto=${numeri.join(",")}`, parte.signal, () => undefined), parte.signal);
       if (!eAncoraQui()) return;
       if (unite === "ferma") {
-        finito(null);
+        // Il perché è accanto alla foto, che può essere molto più su: qui si dice quale, e che si può premere di nuovo.
+        const n = mostrato.fogli.ferma();
+        const quale = fotografate.pagine.length > 1 ? `La pagina ${String(n + 1)}` : "La foto";
+        finito(n < 0 ? null : { esito: "no", testo: `${quale} non è arrivata, e la contabile non è partita. ${fotografate.pagine.length > 1 ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` });
         return;
       }
       arrivata = unite;
@@ -277,6 +287,13 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const errore = inCorso ? null : controllo === "non-registrato" || esito?.esito === "no" ? (esito?.testo ?? null) : null;
   // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
   const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
+  // La pagina si è riletta da sola, e non c'è più niente da mandare: chi non guarda lo schermo deve sentirlo.
+  const niente = useRef<HTMLParagraphElement>(null);
+  const cEraDaMandare = useRef(scelte.length > 0);
+  useEffect(() => {
+    if (cEraDaMandare.current && scelte.length === 0) niente.current?.focus();
+    cEraDaMandare.current = scelte.length > 0;
+  }, [scelte.length]);
   const riquadro = errore && (
     <p id="invio-esito" role="alert" tabIndex={-1} data-fuoco-errore="" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
       <ConIlNumero testo={unita(errore)} telefono={pagina.telefono} />
@@ -288,7 +305,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       <>
         <Titolo titolo="Contabile del bonifico" sotto={pagina.indirizzo} />
         <div ref={corpo} className={cartaDelModulo}>
-          {riquadro ?? <p className="text-base">{sostituisce === null ? "Adesso non c'è nessun canone per cui mandare una contabile." : "Questa contabile non si può sostituire: non aspetta più una conferma."} Non devi fare nulla.</p>}
+          {riquadro ?? <p ref={niente} tabIndex={-1} className="text-base outline-offset-4">{sostituisce === null ? "Adesso non c'è nessun canone per cui mandare una contabile." : "Questa contabile non si può sostituire: non aspetta più una conferma."} Non devi fare nulla.</p>}
           <Link to={pagina.torna} className={`${principaleNelFoglio} ${comeCollegamento}`}>
             Torna alla casa
           </Link>
@@ -301,7 +318,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const soloUna = scelte.length === 1;
   const daFoto = mostrato.stato === "foto";
   const siPuoInviare = mostrato.stato === "buono" || (daFoto && !fotografate.pagine.some((p) => p.correggi));
-  const perche = !siPuoInviare ? null : !mesi ? "Scegli per quale canone è il bonifico." : (fogli?.perche() ?? null);
+  const perche = !siPuoInviare ? null : !mesi ? "Scegli per quale canone è il bonifico." : leggo > 0 ? "Aspetta che la foto sia pronta." : (fogli?.perche() ?? null);
   const chiLaApre = a ?? "chi riceve il bonifico";
   return (
     <>
@@ -316,7 +333,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
           onDrop={(evento) => {
             evento.preventDefault();
             const file = [...evento.dataTransfer.files];
-            if (!inCorso) void (mostrato.stato === "foto" ? aggiungi(file) : scegli(file));
+            if (!inCorso && leggo === 0) void (mostrato.stato === "foto" ? aggiungi(file) : scegli(file));
           }}
           className="flex min-w-0 flex-col gap-6">
           <p className="text-base wrap-anywhere">
@@ -328,7 +345,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
           {!soloUna && <PerQualeCanone scelte={scelte} scelta={mesi} scegli={setQuale} fermo={inCorso} conIlNome={!unoSolo} />}
           {mostrato.stato === "foto" ? <mostrato.Controlla fogli={mostrato.fogli} stato={fotografate} fermo={inCorso} aggiungi={aggiungi} /> : <IlFile scelto={mostrato} campo={campo} scegli={scegli} fermo={inCorso} />}
           <p className="text-secondario text-testo-secondario first-letter:uppercase wrap-anywhere">
-            {daFoto ? `${chiLaApre} non vede niente finché non premi «${pulsante}». ` : mostrato.stato !== "buono" && `Non parte niente finché non premi «${pulsante}». `}
+            {mostrato.stato !== "buono" && `${chiLaApre} non vede niente finché non premi «${pulsante}». `}
             {`La possono aprire solo ${chiLaApre}, ƎE e tu. Chi abita con te e gli altri proprietari leggono solo che l'hai mandata.`}
           </p>
           {siPuoInviare && (

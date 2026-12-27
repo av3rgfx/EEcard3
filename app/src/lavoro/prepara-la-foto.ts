@@ -118,10 +118,10 @@ async function inJpeg(da: HTMLCanvasElement, giri = 0): Promise<Immagine> {
 }
 
 // Lo strumento, dal nostro sito e solo quando arriva una foto (ARCHITECTURE.md, «Scanner dei documenti»): sta dietro questo punto solo. Se non
-// arriva in tempo o non parte, si va avanti senza; alla foto dopo si riprova.
+// arriva in tempo o non parte, si va avanti senza; alla foto dopo si riprova. Si aspetta una volta sola: con cinque foto sarebbe quasi un minuto.
 type Strumento = typeof import("scanic");
 let inArrivo: Promise<Strumento> | undefined;
-const QUANTO_SI_ASPETTA_MS = 10_000;
+let quantoSiAspetta = 10_000;
 async function loStrumento(): Promise<Strumento | null> {
   let sveglia: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -130,8 +130,9 @@ async function loStrumento(): Promise<Strumento | null> {
       inArrivo,
       new Promise<null>((basta) => {
         sveglia = setTimeout(() => {
+          quantoSiAspetta = 0;
           basta(null);
-        }, QUANTO_SI_ASPETTA_MS);
+        }, quantoSiAspetta);
       }),
     ]);
   } catch {

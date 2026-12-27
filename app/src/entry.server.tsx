@@ -13,8 +13,8 @@ import { rigaDellErrore } from "./registro.server.ts";
 export const streamTimeout = 5_000;
 
 // Una pagina parla solo con Connetto: se una libreria provasse a scaricare qualcosa da un altro sito, il browser la ferma. Vale per tutte le
-// pagine (ARCHITECTURE.md, «Esiti della sessione 7k»). Mai «unsafe-eval» né «blob:».
-const NESSUN_SITO_ESTERNO = "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+// pagine (ARCHITECTURE.md, «Esiti della sessione 7k»). Mai «unsafe-eval» né «blob:». Senza «object-src»: Safari, in passato, ha fermato i PDF.
+const NESSUN_SITO_ESTERNO = "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 export const handleError: HandleErrorFunction = (error, { request }) => {
   if (request.signal.aborted) return;

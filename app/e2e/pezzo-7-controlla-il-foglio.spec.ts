@@ -119,6 +119,8 @@ test.describe("Controlla il foglio", () => {
   test("fotografa il foglio, lo vede raddrizzato, e Marta riceve proprio quello", async ({ browser }) => {
     const { pagina, richieste, foto, unioni } = await entra(browser);
     await guarda(pagina, "p7-7k-scegli");
+    // Le foto partono mentre si guardano: ciò che non parte prima di «Invia» è la contabile.
+    await expect(pagina.getByText("Marta Ferri non vede niente finché non premi «Invia a Marta Ferri».")).toBeVisible();
     expect(richieste.filter((r) => /scanic|controlla-il-foglio/.test(r.url()))).toEqual([]);
     await scegli(pagina, jpeg(foglio));
     await expect(pagina.getByRole("heading", { name: "Controlla il foglio" })).toBeFocused(PREPARATA);
@@ -184,6 +186,35 @@ test.describe("Controlla il foglio", () => {
     await invia(pagina);
     await inviata(pagina);
     expect(await contabili()).toHaveLength(1);
+    await pagina.context().close();
+  });
+
+  test("rete debole e file lontani: lo strumento si aspetta una volta sola, e finché un file si legge non si invia senza di lui", async ({ browser }) => {
+    const { pagina, unioni } = await entra(browser);
+    // Il collegamento resta appeso: né sì né no.
+    await pagina.route(/scanic/, () => undefined);
+    const piccole = await Promise.all([1, 2, 3].map((n) => unaFoto({ larga: 707, alta: 1000, testo: `Foglio ${String(n)}` })));
+    await scegli(pagina, ...piccole.map((f, n) => jpeg(f, `${String(n)}.jpg`)));
+    // Dieci secondi per la prima, e per le altre niente: senza, sarebbero trenta.
+    await expect(pagina.getByText("La foto resta com'è: controlla che si legga tutto.")).toHaveCount(3, { timeout: 18_000 });
+    await pronte(pagina, 3);
+    // Un file che sta in un altro posto, e arriva piano.
+    await pagina.evaluate(() => {
+      const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+      Blob.prototype.arrayBuffer = async function () {
+        await new Promise((r) => setTimeout(r, 2_000));
+        return leggi.call(this);
+      };
+    });
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await aggiungi(pagina, jpeg(foglio));
+    const invio = pagina.getByRole("button", { name: "Invia a Marta Ferri" });
+    await expect(invio).toHaveAccessibleDescription("Aspetta che la foto sia pronta.");
+    await pagina.locator("form").evaluate((f: HTMLFormElement) => {
+      f.requestSubmit();
+    });
+    await expect(pagina.getByRole("heading", { name: "Pagina 4 di 4" })).toBeVisible(PREPARATA);
+    expect(unioni()).toEqual([]);
     await pagina.context().close();
   });
 
@@ -312,6 +343,63 @@ test.describe("Controlla il foglio", () => {
     for (const p of [pagina, marta.pagina]) await p.context().close();
   });
 
+  test("senza rete «Invia» dice accanto al pulsante quale foto manca, quelle dopo non fingono di partire, e «Riprova» non perde il fuoco", async ({ browser }) => {
+    const { pagina, foto } = await entra(browser);
+    await pagina.route("**/contabile/foto", (r) => r.abort("internetdisconnected"));
+    await scegli(pagina, jpeg(foglio), jpeg(seconda, "b.jpg"));
+    await expect(pagina.getByText("Foglio trovato e raddrizzato: controlla che ci sia tutto.")).toHaveCount(2, PREPARATA);
+    await invia(pagina);
+    const accanto = pagina.locator("#invio-esito");
+    await expect(accanto).toHaveText("La pagina 1 non è arrivata, e la contabile non è partita. Le foto sono ancora qui: premi di nuovo.", { timeout: 40_000 });
+    await expect(accanto).toBeFocused();
+    await expect(accanto).toBeInViewport();
+    await expect(pagina.getByText("Non è ancora partita.")).toHaveCount(1);
+    await expect(pagina.getByText("La carico intanto che guardi…")).toHaveCount(0);
+    await guarda(pagina, "p7-7k-senza-rete");
+    const provate = foto().length;
+    await pagina.unroute("**/contabile/foto");
+    await pagina.getByRole("button", { name: "Riprova" }).press("Enter");
+    await expect(pagina.getByText("Foglio trovato e raddrizzato: controlla che ci sia tutto.").first()).toBeFocused();
+    await pronte(pagina, 2);
+    expect(foto()).toHaveLength(provate + 2);
+    await invia(pagina);
+    await inviata(pagina);
+    await pagina.context().close();
+  });
+
+  test("lo schermo resta dove si guarda: una foto che finisce di prepararsi non lo sposta, e ciò che si legge è il perché di adesso", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    await scegli(pagina, jpeg(foglio));
+    await pronte(pagina, 1);
+    // Un tocco, in Safari, lascia il fuoco sulla pagina intera: vale per il foglio trovato e per quello incerto, che apre i suoi angoli.
+    const incerto = await fotoDelFoglio({ confuso: true });
+    for (const [file, n] of [[seconda, 2], [incerto, 3]] as const) {
+      await aggiungi(pagina, jpeg(file, `${String(n)}.jpg`));
+      await expect(pagina.getByRole("heading", { name: `Pagina ${String(n)} di ${String(n)}` })).toBeFocused();
+      await expect(pagina.getByText("Preparo la foto…")).toBeVisible();
+      const [alto, eAncoraQui] = await pagina.evaluate(() => {
+        document.querySelector("main")?.focus();
+        scrollTo(0, 0);
+        return [scrollY, document.activeElement?.tagName];
+      });
+      expect(eAncoraQui).toBe("MAIN");
+      await expect(pagina.getByText("Preparo la foto…")).toHaveCount(0, PREPARATA);
+      await pagina.waitForTimeout(300);
+      expect(await pagina.evaluate(() => [scrollY, document.activeElement?.tagName])).toEqual([alto, "MAIN"]);
+    }
+    await expect(pagina.getByRole("group", { name: "Angoli del foglio" })).toHaveCount(1);
+    await pagina.getByRole("button", { name: "Usa così com'è", exact: true }).click();
+    await pronte(pagina, 3);
+    // Un avviso di prima non copre il perché dell'invio che non riesce.
+    await aggiungi(pagina, { name: "banca.pdf", mimeType: "application/pdf", buffer: unPdf() });
+    await expect(pagina.getByRole("alert")).toBeFocused();
+    await pagina.route(/contabile\/file/, (r) => r.fulfill({ status: 409, json: { perche: "La contabile non è partita: prova della prova." } }));
+    await invia(pagina);
+    await expect(pagina.getByRole("alert")).toHaveText("La contabile non è partita: prova della prova.");
+    await expect(pagina.getByRole("alert")).toBeFocused();
+    await pagina.context().close();
+  });
+
   test("ciò che non va si dice, e le foto già scelte restano: HEIC, la sesta, un PDF in mezzo, la stessa due volte", async ({ browser }) => {
     const { pagina, foto } = await entra(browser);
     const heic: Scelta = { name: "IMG_0007.HEIC", mimeType: "image/heic", buffer: Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypheic"), Buffer.alloc(400)]) };
@@ -346,12 +434,18 @@ test.describe("Controlla il foglio", () => {
     ] as const) {
       await aggiungi(pagina, ...file);
       await expect(avviso).toHaveText(perche, PREPARATA);
+      await expect(avviso).toBeFocused();
       await pronte(pagina, 4);
     }
     // Anche «Scegli un altro file» non butta via niente, se ciò che si sceglie non va.
     await pagina.getByLabel("Scegli un altro file").setInputFiles([{ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("ciao") }]);
     await expect(avviso).toHaveText(/^Questo file non va bene/);
     await pronte(pagina, 4);
+    // Il browser non dice niente se si sceglie lo stesso file di prima: aprendo la finestra il campo si svuota.
+    const altro = pagina.getByLabel("Scegli un altro file");
+    expect(await altro.inputValue()).toMatch(/x\.txt$/);
+    await Promise.all([pagina.waitForEvent("filechooser"), pagina.getByText("Scegli un altro file").click()]);
+    expect(await altro.inputValue()).toBe("");
     expect(foto()).toHaveLength(4);
     await aggiungi(pagina, ...scelte.slice(4, 5));
     await pronte(pagina, 5);
@@ -404,13 +498,12 @@ test.describe("Controlla il foglio", () => {
     const { pagina, foto, unioni } = await entra(browser, LUCA, `/casa/${ID_TIGLI}`);
     await pagina.getByRole("link", { name: "Carica la contabile" }).click();
     await scegli(pagina, jpeg(foglio), jpeg(seconda, "b.jpg"));
-    await expect(pagina.getByRole("heading", { name: "Pagina 2 di 2" })).toBeVisible(PREPARATA);
-    // Torna alla casa mentre le foto partono: si fermano, e non si salva niente.
+    // Torna alla casa quando la prima parte: la seconda non parte più, e non si salva niente.
+    await expect.poll(() => foto().length, PREPARATA).toBe(1);
     await pagina.goBack();
     await expect(pagina.getByRole("link", { name: "Carica la contabile" })).toBeVisible();
-    const partiteFinora = foto().length;
-    await pagina.waitForTimeout(2_500);
-    expect([foto().length, unioni().length]).toEqual([partiteFinora, 0]);
+    await pagina.waitForTimeout(4_000);
+    expect([foto().length, unioni().length]).toEqual([1, 0]);
     await pagina.goForward();
     await expect(pagina.getByText("Scegli il file o fai una foto")).toBeVisible();
     await scegli(pagina, jpeg(foglio));
@@ -454,7 +547,7 @@ test.describe("Controlla il foglio", () => {
     await expect(dopo.pagina.getByRole("alert")).toContainText("La contabile non è partita, e non serve più:", PREPARATA);
     await expect(dopo.pagina.getByRole("alert")).toBeFocused();
     await guarda(dopo.pagina, "p7-7k-pagato-intanto");
-    await expect(prima.pagina.getByRole("main")).toContainText("Adesso non c'è nessun canone per cui mandare una contabile. Non devi fare nulla.", PREPARATA);
+    await expect(prima.pagina.getByText("Adesso non c'è nessun canone per cui mandare una contabile. Non devi fare nulla.")).toBeFocused(PREPARATA);
     for (const { pagina } of [dopo, prima]) {
       await expect(pagina.getByRole("button", { name: /^Invia/ })).toHaveCount(0);
       await expect(pagina.getByRole("link", { name: "Torna alla casa" })).toBeVisible();
@@ -476,8 +569,17 @@ test.describe("Controlla il foglio", () => {
     await pagina.getByRole("button", { name: "Usa così com'è" }).click();
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await pagina.getByRole("button", { name: "Raddrizza il foglio" }).click();
+    // Mentre lo raddrizza non dice il contrario.
+    await pagina.evaluate(() => {
+      const letti: string[] = [];
+      new MutationObserver(() => letti.push(document.activeElement?.textContent ?? "")).observe(document.body, { childList: true, subtree: true, characterData: true });
+      Object.assign(window, { letti });
+    });
     await pagina.getByRole("button", { name: "Raddrizza il foglio" }).click();
     await expect(pagina.getByText("Foglio raddrizzato: controlla che ci sia tutto.")).toBeVisible(PREPARATA);
+    const letti = await pagina.evaluate(() => (window as unknown as { letti: string[] }).letti);
+    expect(letti).toContain("Preparo la foto…");
+    expect(letti.filter((l) => l.startsWith("La foto resta"))).toEqual([]);
     await pronte(pagina, 1);
     await expect(pagina.getByRole("alert")).toHaveCount(0);
     await pagina.context().close();
@@ -501,6 +603,15 @@ test.describe("Controlla il foglio", () => {
     await pronte(pagina, 1);
     await lascia("Pronta da inviare.", seconda, "b.jpg");
     await pronte(pagina, 2);
+    // La foto che si vede non si trascina: per più di un browser sarebbe un file nuovo, e diventerebbe un'altra pagina.
+    const cominciati = pagina.evaluate(() => new Promise((si) => {
+      addEventListener("dragstart", () => { si("cominciato"); });
+      setTimeout(si, 2_500, "fermo");
+    }));
+    const fogli = pagina.getByRole("img", { name: /foglio fotografato/ });
+    await fogli.nth(1).dragTo(fogli.first());
+    expect(await cominciati).toBe("fermo");
+    await expect(pagina.getByRole("heading", { name: /^Pagina/ })).toHaveCount(2);
     await pagina.context().close();
   });
 
@@ -578,7 +689,7 @@ test.describe("Controlla il foglio", () => {
   });
 
   test("nessun sito esterno: il browser lo vieta su ogni pagina, e nella costruzione non c'è niente che ne cerchi uno", async ({ browser, request }) => {
-    const regola = "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    const regola = "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     for (const indirizzo of ["/", "/entra", "/una-pagina-che-non-c-e"]) expect((await request.get(`${APP}${indirizzo}`)).headers()["content-security-policy"]).toBe(regola);
     const { pagina, richieste } = await entra(browser);
     await scegli(pagina, jpeg(foglio));

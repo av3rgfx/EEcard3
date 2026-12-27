@@ -73,7 +73,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
       <ol className="flex min-w-0 flex-col gap-8">
         {pagine.map((p, n) => (
           <li key={p.chiave} className="flex min-w-0 flex-col gap-3">
-            <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} altra={quante === 1 ? altra : null} />
+            <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} aspetta={fogli.ferma() >= 0} altra={quante === 1 ? altra : null} />
           </li>
         ))}
       </ol>
@@ -82,14 +82,18 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   );
 }
 
-function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; pagina: Pagina; n: number; quante: number; fermo: boolean; altra: ReactNode }) {
+// «aspetta»: un'altra foto si è fermata, e questa non parte finché non riparte quella.
+function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli: Fogli; pagina: Pagina; n: number; quante: number; fermo: boolean; aspetta: boolean; altra: ReactNode }) {
   const { chiave, vista, preparo, correggi, come, trovato, strumento, invio } = pagina;
   const quale = quante > 1 ? ` la pagina ${String(n)}` : "";
   const esito = useRef<HTMLParagraphElement>(null);
-  // Dopo gli angoli il pulsante premuto non c'è più: si riparte da com'è venuta.
+  // Dopo gli angoli il pulsante premuto non c'è più: si riparte da com'è venuta. Solo dopo gli angoli: una foto che finisce di prepararsi da sola
+  // non deve portare lo schermo via da quella che si sta guardando.
+  const correggeva = useRef(correggi);
   useEffect(() => {
-    if (!correggi && vista && fuocoLibero(esito.current)) esito.current?.focus();
-  }, [correggi, vista]);
+    if (correggeva.current && !correggi && fuocoLibero(esito.current)) esito.current?.focus();
+    correggeva.current = correggi;
+  }, [correggi]);
   // I pulsanti cambiano di posto: il secondo di due tocchi veloci toglierebbe un'altra pagina.
   const troppoPresto = useIlTempoDiVederla(`${String(correggi)} ${come} ${String(quante)} ${String(n)}`);
   const premi = (fai: () => void) => (evento: { timeStamp: number }) => {
@@ -111,6 +115,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
       </>
     );
   }
+  const raddrizzo = preparo && vista.comEra.correggi;
   if (correggi && !preparo) return <>{testata}<GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} url={vista.url} rapporto={vista.rapporto} fermo={fermo} incerto={trovato === "incerto"} /></>;
   return (
     <>
@@ -120,14 +125,16 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
           src={vista.url}
           alt={`Il foglio fotografato${quante > 1 ? `, pagina ${String(n)}` : ""}, come lo vedrà chi lo apre`}
           style={{ aspectRatio: vista.rapporto, width: `min(100%, 65svh * ${String(vista.rapporto)})` }}
+          // Trascinata, il browser la darebbe come un file: diventerebbe un'altra pagina, uguale.
+          draggable={false}
           className={`block h-auto rounded-interno border border-linea bg-carta ${preparo ? "opacity-60" : ""}`}
         />
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <p ref={esito} tabIndex={-1} className="text-base outline-offset-2 wrap-anywhere">
-          {come === "intera" ? "La foto resta com'è: controlla che si legga tutto." : `${trovato === "da-solo" ? "Foglio trovato e raddrizzato" : "Foglio raddrizzato"}: controlla che ci sia tutto.`}
+          {raddrizzo ? "Preparo la foto…" : come === "intera" ? "La foto resta com'è: controlla che si legga tutto." : `${trovato === "da-solo" ? "Foglio trovato e raddrizzato" : "Foglio raddrizzato"}: controlla che ci sia tutto.`}
         </p>
-        <Arrivo invio={invio} />
+        {!raddrizzo && <Arrivo invio={invio} aspetta={aspetta} />}
       </div>
       {invio.stato === "ferma" && (
         <div className="flex flex-col items-start gap-3 rounded-interno bg-ambra-fondo px-4 py-3">
@@ -136,7 +143,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
             {invio.testo}
           </p>
           {invio.siRiprova && (
-            <button type="button" disabled={fermo} onClick={() => { fogli.riprova(); }} className={pulsante}>
+            <button type="button" disabled={fermo} onClick={() => { esito.current?.focus({ preventScroll: true }); fogli.riprova(); }} className={pulsante}>
               Riprova
             </button>
           )}
@@ -176,13 +183,13 @@ const pulsante = `${pulsanteSulFondo} disabled:opacity-60`;
 const Nascosto = ({ testo }: { testo: string }) => (testo ? <span className="sr-only">{testo}</span> : null);
 
 // A che punto è, senza interrompere chi guarda: «Pronta» solo quando il server ha dato il numero.
-function Arrivo({ invio }: { invio: Invio }) {
+function Arrivo({ invio, aspetta }: { invio: Invio; aspetta: boolean }) {
   if (invio.stato === "ferma") return null;
   const pronta = invio.stato === "arrivata";
   return (
     <p className="flex items-center gap-2 text-secondario text-testo-secondario tabular-nums">
       {pronta && <Icona nome="spunta" spessa className="size-4 text-verde" />}
-      {pronta ? "Pronta da inviare." : invio.stato === "riprovo" ? "Non è ancora arrivata: riprovo da sola fra poco." : `La carico intanto che guardi…${invio.stato === "parte" && invio.percento > 0 ? ` ${String(invio.percento)}%` : ""}`}
+      {pronta ? "Pronta da inviare." : invio.stato === "riprovo" ? "Non è ancora arrivata: riprovo da sola fra poco." : invio.stato === "attesa" && aspetta ? "Non è ancora partita." : `La carico intanto che guardi…${invio.stato === "parte" && invio.percento > 0 ? ` ${String(invio.percento)}%` : ""}`}
     </p>
   );
 }
@@ -202,8 +209,9 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
   const foto = useRef<HTMLDivElement>(null);
   const punti = useRef<HTMLDivElement>(null);
   const id = useId();
-  // Aperti da un pulsante, che non c'è più: il fuoco va al primo angolo.
+  // Aperti da un pulsante, che non c'è più: il fuoco va al primo angolo. Se si aprono da soli il fuoco resta dov'è: magari si guarda un'altra pagina.
   useEffect(() => {
+    if (incerto) return;
     const primo = punti.current?.querySelector("button") ?? null;
     if (fuocoLibero(primo)) primo?.focus();
   }, []);

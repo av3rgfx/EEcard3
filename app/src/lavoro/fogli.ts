@@ -23,7 +23,8 @@ export type Pagina = {
   trovato: "da-solo" | "a-mano" | "incerto" | "no";
   strumento: boolean;
   correggi: boolean;
-  vista: (Immagine & { url: string }) | null;
+  // «com'era»: ciò che la pagina sapeva quando questa immagine è comparsa. Se cambiarla non riesce, si torna lì.
+  vista: (Immagine & { url: string; comEra: Pick<Pagina, "come" | "giri" | "angoli" | "correggi" | "trovato"> }) | null;
   // Da quando si vede: chi gira una foto tre volte ne manda una sola.
   daQuando: number;
   invio: Invio;
@@ -58,8 +59,10 @@ export class Fogli {
   readonly #chiAscolta = new Set<() => void>();
   #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0 };
   #prossimaChiave = 1;
-  // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono.
-  #lavori: Promise<void> = Promise.resolve();
+  // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono. Anche fra le pagine di prima e quelle
+  // nuove, quando si sceglie un altro file mentre una si prepara.
+  static #lavori: Promise<void> = Promise.resolve();
+  #chiuso = false;
   #corsa: Promise<void> | undefined;
   #inViaggio: { chiave: number; ferma: AbortController } | undefined;
   #fretta = false;
@@ -77,6 +80,7 @@ export class Fogli {
 
   // Tutte o nessuna: se sono troppe non se ne prende una parte, perché mancherebbe una pagina senza dirlo.
   aggiungi(file: readonly File[]) {
+    if (this.#chiuso) return;
     const { pagine } = this.#stato;
     if (pagine.length + file.length > FOTO_DI_UN_DOCUMENTO) {
       this.avvisa(DELLE_FOTO["troppe-foto"]);
@@ -90,14 +94,14 @@ export class Fogli {
     for (const { chiave } of nuove) this.#inFila(chiave, (p) => this.#prepara(p));
   }
 
-  // Ciò che si è scelto non va, e le pagine che ci sono restano.
+  // Ciò che si è scelto non va, e le pagine che ci sono restano. Si legge finché non cambiano le pagine o si invia: dopo potrebbe non essere più vero.
   avvisa(testo: string, nome: string | null = null) {
     this.#dici({ avviso: { testo, nome } });
   }
   togli(chiave: number) {
     const n = this.#posto(chiave);
     this.#via(chiave);
-    this.#dici({ annuncio: `Pagina ${String(n + 1)} tolta.` });
+    this.#dici({ avviso: null, annuncio: `Pagina ${String(n + 1)} tolta.` });
   }
   // Una pagina si scambia con quella prima.
   spostaPrima(chiave: number) {
@@ -106,7 +110,7 @@ export class Fogli {
     const [prima, questa] = [pagine[n - 1], pagine[n]];
     if (!prima || !questa) return;
     pagine.splice(n - 1, 2, questa, prima);
-    this.#dici({ pagine, annuncio: `Adesso è la pagina ${String(n)}.` });
+    this.#dici({ pagine, avviso: null, annuncio: `Adesso è la pagina ${String(n)}.` });
   }
   ruota(chiave: number) {
     this.#cambiaCiòCheSiVede(chiave, (p) => ({
@@ -126,9 +130,9 @@ export class Fogli {
     this.#inFila(chiave, async (p) => {
       const dritta = await this.#strumenti.raddrizza(p.file, p.intera?.jpeg ?? p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
       if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
-      else {
+      else if (this.#questa(chiave)?.versione === p.versione) {
         this.avvisa("Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");
-        this.#cambia(p.chiave, () => ({ preparo: false, strumento: false }));
+        this.#cambia(chiave, () => ({ preparo: false, strumento: false }));
         this.#fraPoco();
       }
     });
@@ -142,6 +146,8 @@ export class Fogli {
   dimenticaINumeri() {
     this.#dici({ pagine: this.#stato.pagine.map((p) => (p.invio.stato === "arrivata" ? { ...p, invio: { stato: "attesa" } } : p)) });
   }
+  // Quella che si è fermata, e che «Invia» o «Riprova» rimandano. Le altre, intanto, non partono: senza rete non arriverebbero nemmeno loro.
+  ferma = (): number => this.#stato.pagine.findIndex(({ invio }) => invio.stato === "ferma" && invio.siRiprova);
   // Perché non si può ancora inviare. Ciò che non è ancora partito, o è caduto, non ferma: «Invia» lo manda.
   perche(): string | null {
     const { pagine } = this.#stato;
@@ -165,6 +171,7 @@ export class Fogli {
   }
   // Le unisce, con ciò che manda la pagina. «ferma»: una foto non è arrivata, e lo dice lei; o intanto la pagina si è chiusa.
   async unisci(manda: (numeri: string[]) => Promise<{ testo: string; stato: number } | null>, segnale: AbortSignal) {
+    this.#dici({ avviso: null });
     let [sparite, rotta] = [false, false];
     for (;;) {
       // Quelle che mancano partono adesso.
@@ -183,6 +190,7 @@ export class Fogli {
     }
   }
   chiudi() {
+    this.#chiuso = true;
     clearTimeout(this.#sveglia);
     for (const { chiave } of this.#stato.pagine) this.#via(chiave);
     this.#chiAscolta.clear();
@@ -216,14 +224,23 @@ export class Fogli {
   }
   #inFila(chiave: number, lavoro: (p: Pagina) => Promise<void>) {
     const versione = this.#questa(chiave)?.versione;
-    this.#lavori = this.#lavori.then(async () => {
+    Fogli.#lavori = Fogli.#lavori.then(async () => {
       const p = this.#questa(chiave);
       if (p?.versione !== versione || !p) return;
       try {
         await lavoro(p);
       } catch (errore) {
         // Tolta intanto, o già cambiata di nuovo: non c'è niente da dire.
-        if (this.#questa(chiave)?.versione !== versione) return;
+        const adesso = this.#questa(chiave);
+        if (!adesso || adesso.versione !== versione) return;
+        // Era già pronta, e non si riesce a cambiarla: resta quella che si vede.
+        if (adesso.vista) {
+          const { comEra } = adesso.vista;
+          this.#cambia(chiave, () => ({ ...comEra, preparo: false }));
+          this.avvisa("Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.");
+          this.#fraPoco();
+          return;
+        }
         this.#via(chiave);
         this.avvisa(NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], p.file.name);
       }
@@ -233,7 +250,9 @@ export class Fogli {
     const prima = this.#questa(chiave);
     if (prima?.versione !== versione) return;
     if (prima.vista) URL.revokeObjectURL(prima.vista.url);
-    this.#cambia(chiave, () => ({ ...altro, preparo: false, vista: { ...immagine, url: URL.createObjectURL(immagine.jpeg) }, daQuando: performance.now() }), annuncio);
+    const { come, giri, angoli, correggi, trovato } = { ...prima, ...altro };
+    const vista = { ...immagine, url: URL.createObjectURL(immagine.jpeg), comEra: { come, giri, angoli, correggi, trovato } };
+    this.#cambia(chiave, () => ({ ...altro, preparo: false, vista, daQuando: performance.now() }), annuncio);
     this.#fraPoco();
   }
   async #prepara(p: Pagina) {
