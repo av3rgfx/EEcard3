@@ -19,8 +19,10 @@ export const routes = { no: { id: "no", path: "casa/:casa/contabile/foto", modul
 );
 const MINUTO_CORTO = `data:text/javascript,const vero = globalThis.setTimeout; globalThis.setTimeout = (fa, ms, ...a) => vero(fa, ms === 60000 ? 1500 : ms, ...a);`;
 let app: ChildProcess;
+let avvisi = "";
 beforeAll(async () => {
-  app = spawn(process.execPath, ["--import", MINUTO_CORTO, "server.js", path.join(cartella, "index.mjs")], { env: { PATH: process.env.PATH, HOST: "127.0.0.1", PORT: String(PORTA) }, stdio: ["ignore", "pipe", "inherit"] });
+  app = spawn(process.execPath, ["--import", MINUTO_CORTO, "server.js", path.join(cartella, "index.mjs")], { env: { PATH: process.env.PATH, HOST: "127.0.0.1", PORT: String(PORTA) }, stdio: ["ignore", "pipe", "pipe"] });
+  app.stderr?.on("data", (pezzo: Buffer) => (avvisi += pezzo.toString()));
   await new Promise((pronta) => app.stdout?.once("data", pronta));
 });
 afterAll(() => {
@@ -83,6 +85,19 @@ describe("un file, dopo un «no»", () => {
     expect(performance.now() - inizio).toBeGreaterThan(1000);
   });
 
+  // Chi ne manda tanti uno dietro l'altro usa sempre lo stesso collegamento: quello che si ascolta per uno si toglie quando è finito.
+  test("tanti sullo stesso collegamento non lasciano niente indietro", async () => {
+    const { strada, manda, comincia, risposte } = await collegamento();
+    for (let n = 1; n <= 15; n += 1) {
+      await comincia(5);
+      await expect.poll(risposte, { interval: 5 }).toBe(n);
+      await manda("dieci");
+    }
+    await aspetta(100);
+    expect([strada.destroyed, avvisi]).toEqual([false, ""]);
+    strada.destroy();
+  });
+
   // Uno arrivato intero non lascia niente da aspettare: l'app che si spegne, a un aggiornamento, non resta accesa un minuto per lui.
   test("chi ha finito non tiene accesa l'app", async () => {
     const { strada, manda, comincia, risposte } = await collegamento();
@@ -94,6 +109,12 @@ describe("un file, dopo un «no»", () => {
     await manda(new Uint8Array(MB));
     await aspetta(200);
     expect(risposte()).toBe(2);
+    // E uno che cade a metà, quando la risposta è già partita: Node lo dice solo al collegamento, non più alla richiesta. Tenerli tutti in memoria
+    // per un minuto spegneva l'app, anche da chi non è entrato.
+    await comincia(20 * MB);
+    await manda(new Uint8Array(MB));
+    await aspetta(200);
+    expect(risposte()).toBe(3);
     strada.destroy();
     const inizio = performance.now();
     app.kill();

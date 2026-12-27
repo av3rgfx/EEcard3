@@ -39,7 +39,8 @@ const DA_BUTTARE = 25 * 1024 * 1024;
 const DA_BUTTARE_MS = 60_000;
 const buttaIlResto = (richiesta) => {
   richiesta.removeAllListeners("data");
-  if (richiesta.complete) return richiesta.resume();
+  const { socket } = richiesta;
+  if (richiesta.complete || socket.destroyed) return richiesta.resume();
   const chiudi = () => richiesta.destroy();
   const orologio = setTimeout(chiudi, DA_BUTTARE_MS);
   let buttati = 0;
@@ -48,10 +49,15 @@ const buttaIlResto = (richiesta) => {
       buttati += pezzo.length;
       if (buttati > DA_BUTTARE) chiudi();
     })
-    .once("close", () => {
-      clearTimeout(orologio);
-    })
     .resume();
+  // Chi finisce bene lo dice la richiesta, e il collegamento può servire ancora. Se invece cade adesso, dopo la risposta, Node lo dice solo al
+  // collegamento: senza ascoltarlo l'orologio terrebbe tutto in memoria fino alla fine.
+  const basta = () => {
+    clearTimeout(orologio);
+    socket.off("close", basta);
+  };
+  richiesta.once("close", basta);
+  socket.once("close", basta);
 };
 const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data|\/foto)?|casa\/[^/]+\/contabile\/(?:file|foto))\/?$/;
 app.use((richiesta, risposta, avanti) => {
