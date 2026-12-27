@@ -225,7 +225,7 @@ describe("le foto diventano un PDF", () => {
     expect(await mandaUnaFoto(LUCA, pdf)).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO["non-foto"] });
     const q = new URLSearchParams({ modulo: randomUUID(), per: "", a: ID_MARTA, mesi: MARZO });
     const no = await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile/file?${q.toString()}`, { file: aPezzi(foglio), peso: foglio.length });
-    expect([no.stato, no.dati.rifiuto]).toEqual([422, expect.stringContaining("non è un PDF")]);
+    expect([no.stato, no.dati.rifiuto]).toEqual([422, expect.stringContaining("Questo file non va bene. Serve il PDF")]);
     expect(await contabili()).toEqual([]);
   });
 

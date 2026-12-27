@@ -175,8 +175,9 @@ test.describe("la contabile di Luca", () => {
     const rifiuto = luca.getByRole("alert");
     // Questi li ferma già la pagina.
     for (const [file, perche] of [
-      [Buffer.from("\u0089PNG una foto con il nome di un PDF"), /PDF/],
-      [Buffer.alloc(0), /non è un PDF/],
+      // Il nome dice PDF, ma dentro c'è un'immagine rovinata: si guarda che cos'è, non come si chiama.
+      [Buffer.from("\u0089PNG una foto con il nome di un PDF", "latin1"), /^Questa foto non si apre/],
+      [Buffer.alloc(0), /^Questo file non va bene. Serve il PDF della banca/],
       [unPdf({ peso: 20 * 1024 * 1024 + 1 }), /20.MB/],
     ] as const) {
       await scegliIlFile(luca, file);

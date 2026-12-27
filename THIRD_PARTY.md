@@ -27,3 +27,8 @@ Le sole differenze di trasporto possono riguardare le terminazioni di riga.
 Ponytail è la copia fornita dall’utente nel suo ambiente, con licenza MIT dichiarata nel manifesto. Non è stata attribuita a un repository pubblico non verificato.
 
 Le regole Apple del template sono una sintesi originale con collegamenti alle fonti, separata dalle skill upstream. Nessun asset grafico Apple viene redistribuito.
+
+## Nell'app: ciò che il telefono scarica
+Le licenze delle librerie dentro i file che il browser scarica stanno in un file fatto dalla costruzione, `/licenze.md` (`build.license` in `app/vite.config.ts`): si aggiorna da solo.
+- scanic 1.8.0, MIT, versione fissa (27/12/2026): trova e raddrizza il foglio fotografato. Il suo rilevatore «intelligente», che scaricherebbe un modello da un altro sito, resta fuori dalla costruzione (`app/src/lavoro/scanic-senza-rilevatore.ts`).
+  https://github.com/marquaye/scanic

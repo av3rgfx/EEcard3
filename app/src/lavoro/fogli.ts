@@ -311,7 +311,7 @@ export class Fogli {
       const siRiprova = risposta === "caduta" || risposta === "sito" || (typeof risposta === "object" && risposta.riprova);
       const pausa = PRIMA_DI_RIPROVARE_MS[volta];
       if (!siRiprova || pausa === undefined) {
-        ora({ stato: "ferma", testo: this.#perche(chiave, risposta), siRiprova });
+        ora({ stato: "ferma", testo: perNonArrivare(risposta), siRiprova });
         if (risposta === "altro" && eAncoraLei()) this.#dici({ rileggi: this.#stato.rileggi + 1 });
         return;
       }
@@ -325,17 +325,17 @@ export class Fogli {
       });
     }
   }
-  // «La rete si è interrotta» solo se è la rete.
-  #perche(chiave: number, risposta: Exclude<Risposta, { id: string }>): string {
-    if (typeof risposta === "object") return risposta.rifiuto;
-    const quale = this.#stato.pagine.length > 1 ? `La pagina ${String(this.#posto(chiave) + 1)}` : "La foto";
-    switch (risposta) {
-      case "caduta":
-        return `${quale} non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.`;
-      case "sito":
-        return `${quale} non è arrivata: in questo momento non riusciamo a prenderla. È ancora qui: riprova tra qualche minuto, o manda il PDF della banca.`;
-      default:
-        return `${quale} non è arrivata. Ricarica la pagina e riprova; puoi anche farne a meno.`;
-    }
+}
+
+// «La rete si è interrotta» solo se è la rete. Il numero della pagina lo mette chi la mostra: se se ne toglie un'altra, cambia.
+function perNonArrivare(risposta: Exclude<Risposta, { id: string }>): string {
+  if (typeof risposta === "object") return risposta.rifiuto;
+  switch (risposta) {
+    case "caduta":
+      return "Questa foto non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.";
+    case "sito":
+      return "Questa foto non è arrivata: in questo momento non riusciamo a prenderla. È ancora qui: riprova tra qualche minuto, o manda il PDF della banca.";
+    default:
+      return "Questa foto non è arrivata. Ricarica la pagina e riprova; puoi anche farne a meno.";
   }
 }

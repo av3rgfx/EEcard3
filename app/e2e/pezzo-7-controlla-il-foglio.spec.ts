@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { type Browser, expect, type Page, type Request, test } from "@playwright/test";
 import sharp from "sharp";
 import { fotoDelFoglio, SEGRETI, SUL_TAVOLO, unaFoto } from "../prova/foto-finte.ts";
@@ -270,7 +271,13 @@ test.describe("Controlla il foglio", () => {
     await expect(pagina.getByRole("heading", { name: "Pagina 3 di 3" })).toBeFocused(PREPARATA);
     await expect(pagina.getByText("Non è ancora arrivata: riprovo da sola fra poco.")).toBeVisible(PREPARATA);
     await guarda(pagina, "p7-7k-riprova-da-sola");
-    await expect(pagina.getByRole("alert")).toHaveText("La pagina 3 non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.", { timeout: 30_000 });
+    await expect(pagina.getByRole("alert")).toHaveText("Pagina 3. Questa foto non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.", { timeout: 30_000 });
+    // Il numero segue la pagina.
+    await pagina.getByRole("button", { name: "Sposta prima la pagina 3" }).click();
+    await expect(pagina.getByRole("alert")).toHaveText(/^Pagina 2\. Questa foto/);
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Sposta prima la pagina 3" }).click();
+    await expect(pagina.getByRole("alert")).toHaveText(/^Pagina 3\. Questa foto/);
     // Le prove decise, e non una di più.
     expect([cadute, foto().length]).toEqual([4, 6]);
     await guarda(pagina, "p7-7k-rete-caduta");
@@ -443,6 +450,34 @@ test.describe("Controlla il foglio", () => {
     }
     await invia(pagina);
     await inviata(pagina);
+    await pagina.context().close();
+  });
+
+  test("nessun sito esterno: il browser lo vieta su ogni pagina, e nella costruzione non c'è niente che ne cerchi uno", async ({ browser, request }) => {
+    const regola = "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    for (const indirizzo of ["/", "/entra", "/una-pagina-che-non-c-e"]) expect((await request.get(`${APP}${indirizzo}`)).headers()["content-security-policy"]).toBe(regola);
+    const { pagina, richieste } = await entra(browser);
+    await scegli(pagina, jpeg(foglio));
+    await pronte(pagina, 1);
+    // Una libreria che ci provasse si ferma qui: il browser non la lascia uscire.
+    const fermata = await pagina.evaluate(async () => {
+      const vietato = new Promise((si) => {
+        addEventListener("securitypolicyviolation", (e) => {
+          si(`${e.effectiveDirective} ${e.blockedURI}`);
+        });
+      });
+      await fetch("https://cdn.esempio.invalid/modello").catch(() => null);
+      return Promise.race([vietato, new Promise((si) => setTimeout(si, 2000, "nessuno l'ha fermata"))]);
+    });
+    expect(fermata).toBe("connect-src https://cdn.esempio.invalid/modello");
+    expect(richieste.map((r) => new URL(r.url())).filter((u) => u.protocol.startsWith("http") && u.origin !== APP && u.hostname !== "cdn.esempio.invalid")).toEqual([]);
+    const cartella = new URL("../build-prova/client/", import.meta.url);
+    const file = readdirSync(new URL("assets/", cartella)).filter((f) => f.endsWith(".js"));
+    expect(file.some((f) => f.startsWith("scanic-"))).toBe(true);
+    for (const f of file) expect([f, /jsdelivr|unpkg|cdnjs/.exec(readFileSync(new URL(`assets/${f}`, cartella), "utf8"))]).toEqual([f, null]);
+    // Chi scarica scanic ne riceve anche la licenza.
+    const licenze = await (await request.get(`${APP}/licenze.md`)).text();
+    expect([licenze.includes("scanic - 1.8.0 (MIT)"), licenze.includes("Permission is hereby granted")]).toEqual([true, true]);
     await pagina.context().close();
   });
 });

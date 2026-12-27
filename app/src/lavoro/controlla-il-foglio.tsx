@@ -124,6 +124,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
       {invio.stato === "ferma" && (
         <div className="flex flex-col items-start gap-3 rounded-interno bg-ambra-fondo px-4 py-3">
           <p role="alert" className="text-secondario text-ambra wrap-anywhere">
+            {quante > 1 && <span className="sr-only">Pagina {String(n)}. </span>}
             {invio.testo}
           </p>
           {invio.siRiprova && (
