@@ -265,8 +265,8 @@ export class Fogli {
   // Scelte insieme possono non andare in più d'una: di ognuna si dice il nome, e ogni perché una volta sola.
   #nonVa(testo: string, nome: string) {
     const { avviso } = this.#stato;
-    if (!avviso?.nome) this.avvisa(testo, nome);
-    else this.avvisa(avviso.testo.includes(testo) ? avviso.testo : `${avviso.testo} ${testo}`, `${avviso.nome}, ${nome}`);
+    if (!avviso) this.avvisa(testo, nome);
+    else this.avvisa(avviso.testo.includes(testo) ? avviso.testo : `${avviso.testo} ${testo}`, avviso.nome ? `${avviso.nome}, ${nome}` : nome);
   }
   #mostra({ chiave, versione }: Pagina, immagine: Immagine, altro: Partial<Pagina>, annuncio: string) {
     const prima = this.#questa(chiave);

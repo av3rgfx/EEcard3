@@ -401,15 +401,17 @@ test.describe("Controlla il foglio", () => {
     // Non è più vero, e non si legge più; e il fuoco resta dov'è.
     await expect(accanto).toHaveCount(0);
     await expect(pagina.locator(":focus")).toHaveText("Foglio trovato e raddrizzato: controlla che ci sia tutto.");
-    // Se la foto non va, il perché è già sotto il pulsante: il fuoco va lì.
+    // Se la foto non va mentre si aspetta, il perché è già sotto il pulsante: il fuoco, che il pulsante spento aveva perso, torna lì.
     await pagina.route("**/contabile/foto", async (r) => {
       await new Promise((fatto) => setTimeout(fatto, 2_000));
       await r.fulfill({ status: 422, json: { rifiuto: "Questa foto non va: prova della prova.", riprova: false } });
     });
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    const prima = foto().length;
     await pagina.getByRole("button", { name: "Ruota la pagina 2" }).click();
-    await expect(pagina.getByText("Pronta da inviare.")).toHaveCount(1);
+    await expect.poll(() => foto().length, PREPARATA).toBe(prima + 1);
     await invia(pagina);
+    await expect(pagina.getByText("Aspetto le foto e preparo la contabile…")).toBeVisible();
     const invio = pagina.getByRole("button", { name: "Invia a Marta Ferri" });
     await expect(invio).toHaveAccessibleDescription("La pagina 2 non si può mandare: toglila.");
     await expect(invio).toBeFocused();

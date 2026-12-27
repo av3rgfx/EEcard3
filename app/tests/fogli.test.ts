@@ -352,6 +352,10 @@ describe("quante e quali", () => {
     expect(b.fogli.adesso().avviso?.nome).toBe("IMG_2.jpg, rotta.jpg, IMG_3.jpg");
     expect(b.fogli.adesso().avviso?.testo).toMatch(/^Questa foto è in un formato dell'iPhone(?!.*iPhone.*formato dell'iPhone).*Questa foto non si apre/);
     expect(b.fogli.adesso().pagine).toHaveLength(2);
+    b.fogli.aggiungi([foto("IMG_5", "heic")]);
+    b.fogli.aggiungi(Array.from({ length: 4 }, (_, n) => foto(`troppa ${String(n)}`, `t${String(n)}`)));
+    await passano(5_000);
+    expect(b.fogli.adesso().avviso).toMatchObject({ nome: "IMG_5.jpg", testo: expect.stringMatching(/^Al massimo 5 foto.*iPhone/) as string });
     b.fogli.aggiungi([foto("IMG_4", "heic"), foto("ancora", "a")]);
     await passano(5_000);
     expect(b.fogli.adesso().avviso).toMatchObject({ nome: "IMG_4.jpg, ancora.jpg", testo: expect.stringMatching(/iPhone.*Questa foto c'è già: è la pagina 1\.$/) as string });
