@@ -198,8 +198,8 @@ const lavori: Promise<unknown>[] = [
     const importo = (di.manca / 100).toFixed(2).replace(".", ",");
     const indirizzo = `/lavoro/persone/${di.persona}/incasso`;
     const campi = new URLSearchParams({ mesi: `${di.mese}/${String(di.manca)}`, importo });
-    const contata = acceso;
     const anteprima = await chiedi("anteprima della ricevuta", `${indirizzo}/anteprima?casa=${di.casa}&${campi.toString()}`, scelto(operatori, i));
+    const contata = acceso;
     const incasso = await chiedi("incasso, con la ricevuta", `${indirizzo}?casa=${di.casa}&modulo=${crypto.randomUUID()}`, scelto(operatori, i), { method: "POST", body: campi });
     // Dove il canone non si incassa in agenzia l'anteprima non c'è (404) e l'incasso dice perché (409): è una risposta giusta, non un lavoro perso.
     if (acceso && anteprima.stato === "404" && incasso.stato === "409" && incasso.motivo === "non-si-incassa") nonSiIncassa += 1;

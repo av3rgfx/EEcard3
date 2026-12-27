@@ -118,3 +118,43 @@ programma si chiude, nessun lavoro si perde e ogni ricevuta arriva in 5 secondi.
 prototipo: ogni persona manda al massimo cinque file insieme, quindi le venti foto arrivano da quattro clienti e non da due; chi trova la fila piena legge di
 riprovare, e riprova; le cinque foto unite si salvano davvero. *Due giri corti di prova del programma (12 e 25 secondi) non contano:* nel primo le foto non
 partivano mai, perché l'agenzia passava sempre davanti; è un difetto della fila, corretto.
+
+### Risultato del 27/12/2026: i miei otto giri passano
+Sul commit `0f81af6`, a macchina ferma, uno alla volta e nell'ordine scritto sopra. In MB; accanto il conto di `docker stats`, che comprende anche i file letti da poco:
+
+| Giro | Picco | `docker stats` | App | Foto | Ricevuta più lenta |
+|---|---|---|---|---|---|
+| misto 1 | 165 | 191 | 106 | 52 | 1,0 s |
+| peggiori 1 | 166 | 170 | 107 | 52 | 1,2 s |
+| misto 2 | 160 | 169 | 101 | 52 | 1,3 s |
+| peggiori 2 | **170** | 200 | 111 | 52 | 1,1 s |
+| misto 3 | 158 | 163 | 99 | 44 | 1,1 s |
+| peggiori 3 | 161 | 244 | 102 | 52 | 1,2 s |
+| tetto vero 210, misto | 165 | 190 | 107 | 52 | 1,2 s |
+| tetto vero 210, peggiori | 166 | 200 | 107 | 52 | 1,2 s |
+
+Nessun programma chiuso, nessun lavoro perso, in ogni giro venti foto salvate. **Il 244** di `docker stats` è di un giro in cui il picco vero era 161: la differenza sono
+file che il sistema può buttare via, e con il tetto a 210 non succede niente. Nei due giri con il tetto vero le ricevute escono in 1,2 s.
+
+### Chi apre un file da solo
+Quaranta aperture del file piccolo e venti del grande, tre volte prima e tre dopo, alternate; mediane in ms. «Prima»: pezzi da 1 MB e nessuna variabile.
+
+| | Prima | Dopo |
+|---|---|---|
+| contabile da 100 KB | 25,7 · 26,2 · 29,3 | 26,2 · 25,3 · 26,4 |
+| contabile da 20 MB, dentro la stessa macchina | 288 · 277 · 286 | 431 · 436 · 434 |
+| contabile da 20 MB, con una rete da 50 megabit | 3200 · 3200 | 3200 · 3200 |
+
+La contabile normale non cambia. Quella da 20 MB costa 0,15 s in più al server, che con una rete da 50 megabit non si vedono: i pezzi si leggono mentre gli altri viaggiano.
+
+### Il processore lento
+Mezzo processore (`--cpu=0.5`), due giri senza foto e tre con (il terzo con un contatore provvisorio, poi tolto, che scriveva quanto dura ogni programma). Nessuna ricevuta persa in nessuno, picco 126–127 MB senza foto e 149–156 con.
+
+| | Senza foto | Con le foto |
+|---|---|---|
+| anteprima della ricevuta, mediana e massimo | 1,1–1,2 e 2,1 s | 1,4–1,5 e 3,8 s |
+| incasso con la ricevuta, mediana e massimo | 2,1–2,3 e 3,8 s | 2,9–3,2 e **6,5 s** |
+
+**Con le foto la risposta supera i 5 secondi** (6,5, 6,1 e 5,5 nei tre giri), senza no: la prova qui non passa. Il tempo massimo dentro cui una ricevuta deve
+uscire, che è di 5 s attesa compresa, invece regge: contati uno per uno, un foglio aspetta la foto in corso al massimo 2,0 s e ne impiega 0,4. Una foto dura 1,9–2,2 s sotto
+questo carico (0,6 da sola; 0,3 con un processore intero). Quindi **il tempo massimo di una foto resta 3 s**: 3 più 0,4 stanno nei 5, e con 2 s fallirebbero le foto senza salvare nessuna ricevuta.
