@@ -21,7 +21,8 @@ export type ContabileLetta = {
   aId: string;
   a: string;
   inviata: string;
-  istante: number;
+  // Dopo l'invio sono arrivati dei soldi per uno dei suoi mesi, e nessuno le ha ancora risposto: possono non essere tutti i suoi.
+  unaParteDopo: boolean;
   sostituisce: string | null;
   sostituita: boolean;
   abitaAncora: boolean;
@@ -37,13 +38,17 @@ export type ContabileLetta = {
 const A_ROMA = (quando: SQL) => sql`(${quando} at time zone 'Europe/Rome')::date`;
 // Entra in Connetto da solo, con un recapito controllato: la persona, o chi rappresenta oggi la società.
 export const ENTRA_DA_SOLO = (persona: SQL, societa: SQL, oggi: string) => sql`exists (select from account suo where suo.persona_id = coalesce(${persona}, ${chiRappresenta(societa, oggi)}) and suo.tipo = 'cliente' and suo.fermato_il is null and (suo.email_verificata or suo.cellulare_verificato))`;
+// Per quel mese, «k», sono arrivati dei soldi dopo l'invio. Conta l'istante in cui sono stati scritti in Connetto: il giorno non basta, perché il
+// resto si può pagare lo stesso giorno.
+const ARRIVATI_DOPO = sql`exists (select from parte_dell_incasso p where p.canone_del_mese_id = k.id
+  and coalesce((select a.registrato_il from arrivo a where a.id = p.arrivo_id), (select i.registrato_il from incasso i where i.id = p.incasso_id)) > b.inviata_il)`;
 // «quali»: la condizione su «b», la contabile, su «r», la sua risposta, e su «affitto». Chi la usa dentro un'altra richiesta ha già un «l»: con lo
 // stesso nome qui dentro, «b.locazione_id = l.id» sarebbe vero sempre, e ogni casa leggerebbe le contabili di tutte.
 // La casa, la risposta e i mesi si cercano contabile per contabile: con un'unione, o con un «exists», PostgreSQL leggeva intere quelle tabelle, che
 // crescono ogni mese.
 export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(json_agg(json_build_object('id', b.id, 'agenziaId', b.agenzia_id, 'casaId', affitto.casa_id, 'locazioneId', b.locazione_id,
     'diId', coalesce(b.persona_id, b.societa_id), 'di', ${nomeDi(sql`b.persona_id`, sql`b.societa_id`)}, 'aId', coalesce(b.a_persona_id, b.a_societa_id), 'a', ${nomeDi(sql`b.a_persona_id`, sql`b.a_societa_id`)},
-    'inviata', ${A_ROMA(sql`b.inviata_il`)}, 'istante', extract(epoch from b.inviata_il), 'sostituisce', b.sostituisce_id, 'sostituita', exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id),
+    'inviata', ${A_ROMA(sql`b.inviata_il`)}, 'unaParteDopo', n.una_parte_dopo, 'sostituisce', b.sostituisce_id, 'sostituita', exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id),
     'abitaAncora', exists (select from inquilino q where q.locazione_id = b.locazione_id and (q.persona_id = b.persona_id or q.societa_id = b.societa_id) and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)),
     'risposta', r.risposta, 'risposto', ${A_ROMA(sql`r.il`)}, 'arrivoId', r.arrivo_id, 'mesi', n.mesi, 'aperti', n.aperti,
     'daSolo', ${ENTRA_DA_SOLO(sql`b.a_persona_id`, sql`b.a_societa_id`, oggi)}
@@ -52,7 +57,8 @@ export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(j
     left join lateral (select x.risposta, x.il, x.arrivo_id from risposta_alla_contabile x where x.contabile_id = b.id limit 1) r on true
     cross join lateral (select json_agg(m.mese order by m.mese) as mesi,
         coalesce(json_agg(json_build_object('mese', m.mese, 'puo', puo_ricevere_il_canone(affitto.casa_id, m.mese, b.a_persona_id, b.a_societa_id, ${oggi}::date)) order by m.mese)
-          filter (where k.id is null or (select t.pagato < t.dovuto from conto_del_mese(k.id) t)), '[]') as aperti
+          filter (where k.id is null or (select t.pagato < t.dovuto from conto_del_mese(k.id) t)), '[]') as aperti,
+        coalesce(bool_or(${ARRIVATI_DOPO}) filter (where r.risposta is null), false) as una_parte_dopo
       from mese_della_contabile m left join canone_del_mese k on k.locazione_id = b.locazione_id and k.mese = m.mese where m.contabile_id = b.id) n
   where ${quali})`;
 // Quelle che una pagina può dover dire, per la casa di un cliente e per la scheda di ƎE: mandate dal mese scorso in poi (una arriva al più per il
@@ -70,7 +76,7 @@ export const mesiCheAspettano = (c: Pick<ContabileLetta, "sostituita" | "rispost
 
 export type ContabileDelCliente = {
   // Solo se la può aprire: il numero, il giorno, e la risposta con i soldi.
-  siApre: { id: string; aId: string; inviata: string; istante: number; sostituisce: string | null; risposta: RispostaAllaContabile | null; risposto: string | null; arrivoId: string | null } | null;
+  siApre: { id: string; aId: string; inviata: string; unaParteDopo: boolean; sostituisce: string | null; risposta: RispostaAllaContabile | null; risposto: string | null; arrivoId: string | null } | null;
   locazioneId: string;
   di: string;
   sua: boolean;
@@ -90,10 +96,10 @@ export function contabiliDelCliente(lette: readonly ContabileLetta[], fonti: Fon
     const suoi = (mesi: readonly string[]) => mesi.filter((m) => leggeIlMese(fonti, m, oggi));
     const aspettano = suoi(mesiCheAspettano(c));
     if (!apre && aspettano.length === 0) return [];
-    const { id, aId, inviata, istante, sostituisce, risposta, risposto, arrivoId } = c;
+    const { id, aId, inviata, unaParteDopo, sostituisce, risposta, risposto, arrivoId } = c;
     return [
       {
-        siApre: apre ? { id, aId, inviata, istante, sostituisce, risposta, risposto, arrivoId } : null,
+        siApre: apre ? { id, aId, inviata, unaParteDopo, sostituisce, risposta, risposto, arrivoId } : null,
         locazioneId: c.locazioneId,
         di: c.di,
         sua: c.diId === chi,

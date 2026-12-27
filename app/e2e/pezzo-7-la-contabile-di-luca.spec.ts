@@ -550,7 +550,7 @@ test.describe("la contabile di Luca", () => {
     const [c] = (await prova.pool.query<{ id: string }>("select id from contabile_di_chi_abita")).rows;
     const suo = `/contabili/${c?.id ?? ""}/contabile.pdf`;
     expect(await apre(luca, suo)).toBe(200);
-    for (const come of [`${suo}.data`, `${suo}/_.data`, `${suo.replace(".pdf", "%2Epdf")}.data`, `${suo.replace(".pdf", ".PDF")}.data`, "/ricevute/1/ricevuta.pdf.data", "/ricevute/1/contabile.pdf.data", "/lavoro/ricevute/1/foglio.pdf.data", "/lavoro/contabili/1/contabile.pdf.data"]) {
+    for (const come of [`${suo}.data`, `${suo}/_.data`, `${suo.replace(".pdf", "%2Epdf")}.data`, `${suo.replace(".pdf", ".PDF")}.data`, "/ricevute/1/ricevuta.pdf.data", "/ricevute/1/contabile.pdf.data", "/lavoro/ricevute/1/foglio.pdf.data", "/lavoro/contabili/1/contabile.pdf.data", "/lavoro/ricevute/1/anteprima.png.data", "/lavoro/ricevute/1/anteprima.png/_.data"]) {
       const r = await luca.request.get(come);
       expect(r.status(), come).toBe(404);
       expect((await r.body()).length, come).toBeLessThan(200);

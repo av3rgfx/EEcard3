@@ -848,7 +848,20 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     expect(await laCasa(LUCA)).toMatchObject(IL_RESTO);
     il(giorno, "18:00");
     expect(await manda(LUCA)).toMatchObject(MANDATA);
-    expect(await laCasa(LUCA)).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", totale: null, dove: null });
+    const luca = await laCasa(LUCA);
+    expect(luca).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", totale: null, dove: null });
+    expect(luca.contabili.daConfermare[0]?.poi).toContain("vede i 675,00 € sul conto");
+    expect(luca.contabili.daConfermare[0]?.poi).not.toMatch(SENZA_FARE_NULLA);
+  });
+
+  test("i soldi di marzo arrivati dopo per un'altra casa non contano", async () => {
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO });
+    await notte(MARZO);
+    il("2027-03-03");
+    expect(await manda(LUCA)).toMatchObject(MANDATA);
+    await incassaIn(prova.pool, 43, { giorno: "2027-03-04", parti: [[MARZO, 50_000]] });
+    il("2027-03-04", "18:00");
+    expect(await laCasa(LUCA)).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", totale: null });
   });
 
   // Conta l'ora, non il giorno: chi paga il resto lo stesso giorno non deve rileggerlo da pagare.
@@ -891,6 +904,57 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     const RESTA = { titolo: "Aprile: manca ancora una parte", totale: "1.050,00 €" };
     expect(await laCasa(LUCA)).toMatchObject({ ...RESTA, contabili: { daConfermare: [{ id: aprile.id }] } });
     expect(await laCasa(ANNA)).toMatchObject(RESTA);
+  });
+
+  // La contabile dice due mesi, e i soldi arrivano per uno: dell'altro non si sa niente, e chi l'ha mandata deve rileggerlo come gli altri.
+  test.each([
+    ["una parte, e poi il resto", [["2027-04-06", 127_500, "600"], ["2027-04-07", 67_500, "675"]]],
+    ["tutto in una volta", [["2027-04-06", 127_500, undefined]]],
+  ] as const)("la contabile di due mesi, e i soldi solo sul più vecchio (%s): tornano quanto manca e dove pagare, come li legge Anna", async (_, arrivi) => {
+    await notte(APRILE);
+    il("2027-04-02");
+    const c = await manda(LUCA, { mesi: [MARZO, APRILE] });
+    expect(c).toMatchObject(MANDATA);
+    expect(await laCasa(LUCA)).toMatchObject({ totale: null, contabili: { daConfermare: [{ poi: expect.stringMatching(SENZA_FARE_NULLA) as string }] } });
+    // Aprile è ancora tutto da pagare.
+    for (const [giorno, manca, importo] of arrivi) {
+      il(giorno);
+      expect(await daSara(MARZO, manca, importo, (await righe<{ id: string }>("select id from arrivo")).map((x) => x.id)), giorno).toMatchObject({ esito: "registrato" });
+      const [luca, anna] = [await laCasa(LUCA), await laCasa(ANNA)];
+      expect(luca, giorno).toMatchObject({ titolo: anna.titolo, totale: "1.275,00 €", contabili: { daConfermare: [{ id: c.id }] } });
+      expect(luca.dove, giorno).not.toBeNull();
+      expect(luca.contabili.daConfermare[0]?.poi, giorno).not.toMatch(SENZA_FARE_NULLA);
+    }
+  });
+
+  test("lo stesso se la parte di marzo è arrivata a marzo, e la casa si legge ad aprile", async () => {
+    il("2027-03-03");
+    const c = await manda(LUCA, { mesi: [MARZO, APRILE] });
+    expect(c).toMatchObject(MANDATA);
+    il("2027-03-09");
+    expect(await daSara(MARZO, 127_500, "600")).toMatchObject({ esito: "registrato" });
+    await notte(APRILE);
+    il("2027-04-01");
+    const APRILE_DA_PAGARE = { totale: "1.275,00 €", dove: { titolo: "Dove pagare" }, contabili: { daConfermare: [{ id: c.id }] } };
+    expect(await laCasa(LUCA)).toMatchObject(APRILE_DA_PAGARE);
+    il("2027-04-02");
+    expect(await daSara(MARZO, 67_500, undefined, (await righe<{ id: string }>("select id from arrivo")).map((x) => x.id))).toMatchObject({ esito: "registrato" });
+    const luca = await laCasa(LUCA);
+    expect(luca).toMatchObject(APRILE_DA_PAGARE);
+    expect(luca.contabili.daConfermare[0]?.poi).not.toMatch(SENZA_FARE_NULLA);
+  });
+
+  test("la contabile del resto di marzo, letta ad aprile: marzo è fra i mesi di prima, e non si dice che non c'è niente da fare", async () => {
+    il("2027-03-05");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "600" })).toMatchObject({ stato: 200 });
+    il("2027-03-06");
+    const c = await manda(LUCA);
+    await notte(APRILE);
+    il("2027-04-02");
+    const { contabili } = await laCasa(LUCA);
+    expect(contabili.daConfermare).toMatchObject([{ id: c.id }]);
+    expect(contabili.daConfermare[0]?.poi).toContain("vede i 675,00 € sul conto");
+    expect(contabili.daConfermare[0]?.poi).not.toMatch(SENZA_FARE_NULLA);
   });
 });
 

@@ -42,7 +42,7 @@ app.use((richiesta, risposta, avanti) => {
 });
 // Un file lo apre il browser, con il suo indirizzo. Con «.data» in fondo, come l'app chiede i dati di una pagina, React Router lo terrebbe tutto in
 // memoria e lo darebbe senza «no-store»: per i file quella strada non c'è. Si guarda l'indirizzo messo in ordine e decodificato, come fa lui.
-const I_DATI_DI_UN_FILE = /\.pdf(?:\/+_?)?\.data$/i;
+const I_DATI_DI_UN_FILE = /\.(?:pdf|png)(?:\/+_?)?\.data$/i;
 const inChiaro = (richiesta) => {
   try {
     return decodeURIComponent(new URL(`http://connetto${richiesta.originalUrl}`).pathname);

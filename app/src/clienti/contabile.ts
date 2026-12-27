@@ -40,12 +40,7 @@ const siApre = (c: ContabileDelCliente): c is Aperta => c.siApre !== null;
 // Le sue che aspettano ancora, e quella del mese di oggi: è il fatto del mese. Se dopo l'invio ne è arrivata una parte, il fatto torna a
 // essere quanto manca (PRODUCT.md §12, 26/12/2026): chi l'ha mandata deve ancora pagare il resto. Se era già arrivata prima, la contabile è del resto.
 const sueInAttesa = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.sua && c.aspettano.length > 0);
-export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(casa).find((c) => c.aspettano.includes(delMeseDi(oggi)) && !unaParteDopo(casa, c.siApre.istante)) ?? null;
-// Conta l'istante in cui i soldi sono stati scritti in Connetto. Il giorno non basta, perché il resto si può pagare lo stesso giorno.
-function unaParteDopo(casa: CasaDelCliente, inviata: number): boolean {
-  const { pagamenti, arrivi } = casa.affitto?.mese ?? { pagamenti: [], arrivi: [] };
-  return [...pagamenti, ...arrivi].some((soldi) => soldi.istante > inviata);
-}
+export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(casa).find((c) => c.aspettano.includes(delMeseDi(oggi)) && !c.siApre.unaParteDopo) ?? null;
 // Quelle che deve confermare chi guarda.
 export const daConfermareLui = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.aLui && c.aspettano.length > 0);
 
@@ -63,12 +58,12 @@ export type LeContabiliInPagina = {
 const chiLaConferma = (c: Pick<ContabileDelCliente, "a" | "daSolo">) => (c.daSolo ? `Lo conferma ${c.a}, quando vede i soldi sul conto.` : `Lo conferma ${c.a} tramite ƎE, quando vede i soldi sul conto.`);
 
 function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabiliInPagina["daConfermare"][number] {
-  const { id, inviata, sostituisce } = c.siApre;
+  const { id, inviata, unaParteDopo, sostituisce } = c.siApre;
   const quanto = inTutto(casa, c.aspettano);
   const scaduto = casa.aperti.some((a) => a.diPrima.some((m) => c.aspettano.includes(m.mese))) || (c.aspettano.includes(delMeseDi(oggi)) && oggi > (casa.affitto?.mese?.scadenza ?? oggi));
   const conferma = c.daSolo ? `Il canone risulta pagato quando ${c.a} vede ${quanto === null ? "i soldi" : `i ${euro(quanto)}`} sul conto e lo conferma.` : chiLaConferma(c);
-  // Con un mese pagato in parte può toccare ancora a chi paga: che non deve fare nulla non si sa.
-  const poi = c.aspettano.some((m) => delMese(casa, m)?.inParte) ? conferma : `${conferma} Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`;
+  // Con un mese pagato in parte, o se dopo l'invio è arrivato qualcosa e lei aspetta ancora, può toccare a chi paga: che non deve fare nulla non si sa.
+  const poi = unaParteDopo || c.aspettano.some((m) => delMese(casa, m)?.inParte) ? conferma : `${conferma} Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`;
   const soloDiOggi = c.aspettano.length === 1 && c.aspettano[0] === delMeseDi(oggi);
   return {
     id,
