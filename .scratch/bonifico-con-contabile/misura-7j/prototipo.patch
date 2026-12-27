@@ -1,0 +1,487 @@
+diff -ruN a/foto/riscrivi.js b/foto/riscrivi.js
+--- a/foto/riscrivi.js	1970-01-01 00:00:00.000000000 +0000
++++ b/foto/riscrivi.js	2026-12-27 03:38:35.000000000 +0000
+@@ -0,0 +1,12 @@
++import sharp from "sharp";
++process.stdin.on("end", () => process.exit(4)).resume();
++sharp.block({ operation: ["VipsForeignLoad"] });
++sharp.unblock({ operation: ["VipsForeignLoadJpegFile"] });
++sharp.cache(false);
++sharp.concurrency(1);
++const [, , da, a] = process.argv;
++try {
++  await sharp(da, { failOn: "warning", limitInputPixels: 8_000_000, limitInputChannels: 3, sequentialRead: true, autoOrient: true })
++    .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toFile(a);
++} catch { process.exit(3); }
++process.exit(0);
+diff -ruN a/prova/foto-finte.ts b/prova/foto-finte.ts
+--- a/prova/foto-finte.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/prova/foto-finte.ts	2026-12-27 03:38:35.000000000 +0000
+@@ -0,0 +1,11 @@
++// Foto inventate, fatte al momento: un foglio di banca finto con sopra il rumore di una foto vera.
++import sharp from "sharp";
++const riga = (y: number, corpo: number, testo: string) => `<text x="120" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif">${testo}</text>`;
++const foglio = (w: number, h: number) =>
++  Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1414 2000" width="${String(w)}" height="${String(h)}"><rect width="1414" height="2000" fill="#f4f1ea"/>${riga(160, 44, "Banca Inventata S.p.A.")}${riga(260, 30, "Contabile di bonifico eseguito")}${Array.from({ length: 60 }, (_, i) => riga(340 + i * 26, 19, `Riga ${String(i)} IBAN IT60X0542811101000000123456 importo 1.275,00 EUR causale canone marzo 2027`)).join("")}</svg>`);
++export async function unaFoto({ punti = 0, progressiva = false } = {}) {
++  const [width, height] = punti ? [2448, 3264] : [1414, 2000];
++  const rumore = await sharp({ create: { width, height, channels: 3, background: "#888", noise: { type: "gaussian", mean: 128, sigma: 14 } } }).png().toBuffer();
++  const dritta = await sharp(foglio(width, height)).composite([{ input: rumore, blend: "soft-light" }]).png().toBuffer();
++  return sharp(dritta).withMetadata({ orientation: 6 }).jpeg(progressiva ? { quality: 98, chromaSubsampling: "4:4:4", progressive: true } : { quality: punti ? 92 : 85 }).toBuffer();
++}
+diff -ruN a/prova/memoria.ts b/prova/memoria.ts
+--- a/prova/memoria.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/prova/memoria.ts	2026-12-27 03:38:48.000000000 +0000
+@@ -0,0 +1,228 @@
++// Quanta memoria prende Connetto con tutto insieme (pezzo 7, sessione 7j; LEGGIMI.md accanto a questa modifica):
++//   NODE_ENV=production node prova/memoria.ts                    il carico della fine del pezzo 6, più venti foto alla volta da due clienti
++//   NODE_ENV=production node prova/memoria.ts --senza-foto       lo stesso carico senza le foto
++//   altre opzioni: --quali=telefono,base,progressiva --tetto=512 --secondi=45 --cpu=0.5
++// Serve «npm run ambiente -- --senza-app» e la costruzione di produzione. L'app gira in un contenitore con quel tetto e senza swap, su una
++// copia dei dati grandi; il carico parte da qui, fuori dal contenitore. Solo dati inventati.
++import { spawn, spawnSync } from "node:child_process";
++import { existsSync } from "node:fs";
++import { setTimeout as aspetta } from "node:timers/promises";
++import pg from "pg";
++import { creaAccesso } from "../src/accesso/auth.server.ts";
++import { chiediCodice, entra } from "../src/accesso/entrata.server.ts";
++import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server.ts";
++import { creaDatabase } from "../src/db.server.ts";
++import { messaggiFinti } from "../src/messaggi.server.ts";
++import { AMBIENTE_DELLA_PROVA } from "./ambiente-app.ts";
++import { creaAutenticatore } from "./autenticatore.ts";
++import { unaFoto } from "./foto-finte.ts";
++import { unPdf } from "./pdf-finti.ts";
++
++const opzione = (nome: string, se: string) => process.argv.find((a) => a.startsWith(`--${nome}=`))?.split("=")[1] ?? se;
++const TETTO = Number(opzione("tetto", "256"));
++const SECONDI = Number(opzione("secondi", "45"));
++const CPU = opzione("cpu", "");
++const CON_LE_FOTO = !process.argv.includes("--senza-foto");
++const IMMAGINE = "mirror.gcr.io/library/node:22-slim";
++const CONTENITORE = "eecard3-memoria";
++const BASE = "postgres://eecard:solo-prova@127.0.0.1:54317";
++const DB = `${BASE}/eecard_memoria`;
++const PORTA = 43117;
++const QUI = `http://127.0.0.1:${String(PORTA)}`;
++const MB = 1024 * 1024;
++
++const docker = (...a: string[]) => {
++  const { status, stdout, stderr } = spawnSync("docker", a, { encoding: "utf8" });
++  if (status !== 0) throw new Error(`docker ${a[0] ?? ""}: ${stderr}`);
++  return stdout.trim();
++};
++
++// Una copia dei dati grandi: il carico scrive incassi e contabili.
++const capo = new pg.Client({ connectionString: `${BASE}/postgres` });
++await capo.connect();
++await capo.query("drop database if exists eecard_memoria with (force)");
++await capo.query("create database eecard_memoria template eecard_grande");
++Object.assign(process.env, AMBIENTE_DELLA_PROVA, { CONNETTO_INDIRIZZO: QUI.replace("127.0.0.1", "localhost") });
++const { db, pool, chiudi } = creaDatabase(DB);
++// Le pagine di prova stanno solo nella copia.
++await pool.query("create table prova_pagina (id uuid primary key, contenuto bytea)");
++const accesso = creaAccesso(db);
++const righe = async <T extends object>(testo: string, valori: unknown[] = []) => (await pool.query<T>(testo, valori)).rows;
++const biscotti = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0] ?? "").filter((c) => !c.endsWith("="));
++
++async function cliente(email: string) {
++  await pool.query("delete from limite_di_accesso; delete from limite_richieste");
++  const domanda = new Request(`${QUI}/entra`, { method: "POST", headers: { origin: QUI, "user-agent": "Prova" } });
++  await chiediCodice(accesso, domanda, email);
++  const codice = /\b(\d{6})\b/.exec(messaggiFinti().findLast((m) => m.a === email && m.tipo === "codice")?.testo ?? "")?.[1] ?? "";
++  const esito = await entra(accesso, domanda, email, codice);
++  if (esito.esito !== "entrato") throw new Error(`${email}: ${esito.esito}`);
++  return biscotti(esito.intestazioni).join("; ");
++}
++async function operatore(n: number) {
++  const email = `memoria${String(n)}@ee-esempio.it`;
++  await pool.query(
++    `with nuovo as (insert into account_di_lavoro (agenzia_id, nome, cognome) select id, 'Prova', 'Memoria' from agenzia order by id limit 1 returning id)
++     insert into account (tipo, account_di_lavoro_id, email, email_verificata) select 'lavoro', id, $1, true from nuovo`,
++    [email],
++  );
++  const invito = await creaInvito(db, email);
++  const cookie = new Map<string, string>();
++  const ricevi = (h: Headers) => biscotti(h).forEach((c) => cookie.set(c.split("=")[0] ?? "", c));
++  const domanda = () => new Request(`${QUI}/lavoro/entra`, { method: "POST", headers: { origin: QUI, cookie: [...cookie.values()].join("; ") } });
++  const aperto = await apriInvito(accesso, domanda(), invito.esito === "creato" ? invito.codice : "");
++  if (aperto.esito !== "valido") throw new Error(aperto.esito);
++  ricevi(aperto.intestazioni);
++  const creata = await creaPasskeyConInvito(accesso, domanda(), creaAutenticatore().crea(aperto.opzioni, process.env.CONNETTO_INDIRIZZO ?? ""));
++  if (creata.esito !== "creata") throw new Error(creata.esito);
++  ricevi(creata.intestazioni);
++  return [...cookie.values()].filter((c) => c.includes("session_token")).join("; ");
++}
++
++const AGENZIA = (await righe<{ id: string }>("select id from agenzia order by id limit 1"))[0]?.id ?? "";
++const operatori = [await operatore(1), await operatore(2), await operatore(3)];
++const emailDiClienti = await righe<{ email: string }>("select email from account a where tipo = 'cliente' and exists (select from adesione d where d.persona_id = a.persona_id) order by email limit 12");
++const clienti: string[] = [];
++for (const { email } of emailDiClienti) clienti.push(await cliente(email));
++// Chi abita e ha una contabile da confermare: la cambia di continuo.
++const conContabile = await righe<{ email: string; casa: string; contabile: string }>(
++  `select distinct on (a.email) a.email, l.casa_id as casa, b.id as contabile from contabile_di_chi_abita b join account a on a.persona_id = b.persona_id join locazione l on l.id = b.locazione_id and l.al is null
++     join inquilino q on q.locazione_id = l.id and q.persona_id = b.persona_id and q.al is null
++     join proprieta p on p.casa_id = l.casa_id and coalesce(p.persona_id, p.societa_id) = coalesce(b.a_persona_id, b.a_societa_id) and p.al is null
++   where not exists (select from risposta_alla_contabile r where r.contabile_id = b.id) and not exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id)
++     and exists (select from mese_della_contabile m join canone_del_mese k on k.locazione_id = l.id and k.mese = m.mese cross join lateral conto_del_mese(k.id) t where m.contabile_id = b.id and t.pagato < t.dovuto)
++   order by a.email limit 4`);
++const abitanti = await Promise.all(conContabile.map(async (c) => ({ ...c, cookie: "" })));
++for (const a of abitanti) a.cookie = await cliente(a.email);
++
++const PDF_GRANDE = unPdf({ pagine: 3, peso: 20 * MB });
++const [bonifico] = await righe<{ consegna: string; ricevuta: string; casa: string }>("select c.id as consegna, v.id as ricevuta, c.casa_id as casa from consegna c join ricevuta v on v.consegna_id = c.id where c.mezzo = 'bonifico' and c.agenzia_id = $1 order by v.id limit 1", [AGENZIA]);
++const aMano = async (testo: string, valori: unknown[]) => {
++  const c = await pool.connect();
++  try {
++    await c.query("begin");
++    await c.query("set local session_replication_role = replica");
++    await c.query(testo, valori);
++    await c.query("commit");
++  } finally {
++    c.release();
++  }
++};
++await aMano("update contabile_della_consegna set contenuto = $1 where consegna_id = $2", [PDF_GRANDE, bonifico?.consegna]);
++// Chi paga in agenzia, con il suo mese più vecchio ancora da pagare.
++const daIncassare = await righe<{ persona: string; casa: string; mese: string; manca: number }>(
++  `select distinct on (l.casa_id) x.persona_id as persona, l.casa_id as casa, k.mese::text as mese, (t.dovuto - t.pagato)::int as manca
++   from canone_del_mese k join locazione l on l.id = k.locazione_id and l.al is null join inquilino x on x.locazione_id = l.id and x.persona_id is not null and x.al is null
++     join casa c on c.id = l.casa_id and c.agenzia_id = $1 join incarico i on i.casa_id = c.id and i.dove_paga = 'agenzia' cross join lateral conto_del_mese(k.id) t
++   where t.pagato < t.dovuto and k.mese <= current_date and t.dovuto - t.pagato < 400000 order by l.casa_id, k.mese limit 400`,
++  [AGENZIA],
++);
++const caseDiLavoro = (await righe<{ id: string }>("select id from casa where agenzia_id = $1 order by id limit 60", [AGENZIA])).map((c) => c.id);
++
++// --- L'app nel contenitore.
++spawnSync("docker", ["rm", "--force", CONTENITORE]);
++const ambiente = { ...AMBIENTE_DELLA_PROVA, CONNETTO_INDIRIZZO: process.env.CONNETTO_INDIRIZZO ?? "", DATABASE_URL: DB, PORT: String(PORTA), HOST: "127.0.0.1" };
++const id = docker("run", "--detach", "--name", CONTENITORE, "--network", "host", "--memory", `${String(TETTO)}m`, "--memory-swap", `${String(TETTO)}m`, ...(CPU ? ["--cpus", CPU] : []),
++  "--volume", `${process.cwd()}:/app:ro`, "--workdir", "/app", ...Object.entries(ambiente).flatMap(([n, v]) => ["--env", `${n}=${v}`]), IMMAGINE, "node", "server.js", "./build/server/index.js");
++for (let n = 0; n < 100 && !(await fetch(`${QUI}/entra`).then((r) => r.ok, () => false)); n += 1) await aspetta(200);
++
++// La memoria si legge da fuori, ogni 4 millesimi di secondo, da un programma suo: il carico non lo rallenta. Due conti, tutti e due di TUTTO ciò
++// che gira nel contenitore: «ferma» è ciò che il sistema non può riprendersi; «docker» quello di «docker stats», che conta anche
++// i file letti da poco.
++const v1 = `/sys/fs/cgroup/memory/docker/${id}`;
++const V2 = [`/sys/fs/cgroup/system.slice/docker-${id}.scope`, `/sys/fs/cgroup/docker/${id}`].find((c) => existsSync(c)) ?? "";
++const contatore = spawn(process.execPath, ["-e", `
++  const { readFileSync } = require("node:fs"); const v1 = ${JSON.stringify(existsSync(v1))}; const dove = v1 ? ${JSON.stringify(v1)} : ${JSON.stringify(V2)};
++  const leggi = (f) => readFileSync(dove + "/" + f, "utf8"); let ferma = 0, docker = 0, quando = 0, n = 0, chi = []; const inizio = Date.now();
++  const stat = () => Object.fromEntries(leggi("memory.stat").trim().split("\\n").map((r) => r.split(" ")).map(([k, v]) => [k, Number(v)]));
++  // Chi c'è dentro al momento del picco: la memoria propria di ogni programma (senza i file, che sono in comune).
++  const dentro = () => leggi("cgroup.procs").trim().split("\\n").flatMap((p) => { try { const [, tutta, file] = readFileSync("/proc/" + p + "/statm", "utf8").split(" "); return [readFileSync("/proc/" + p + "/cmdline", "utf8").split("\\0").slice(0, 6).join(" ").slice(0, 70) + " " + Math.round((tutta - file) * 4096 / 1048576) + " MB"]; } catch { return []; } });
++  setInterval(() => { try {
++    const usata = Number(leggi(v1 ? "memory.usage_in_bytes" : "memory.current")), s = stat(); n += 1;
++    const file = v1 ? s.total_cache - s.total_shmem : s.file - s.shmem; const f = usata - file, d = usata - (v1 ? s.total_inactive_file : s.inactive_file);
++    if (f > ferma) { ferma = f; quando = Date.now() - inizio; chi = dentro(); } if (d > docker) docker = d;
++  } catch { } }, 4);
++  process.on("message", (m) => { if (m === "adesso") process.send({ ferma, docker, quando, n, chi }); if (m === "da capo") { ferma = docker = 0; } });`], { stdio: ["ignore", "inherit", "inherit", "ipc"] });
++type Memoria = { ferma: number; docker: number; quando: number; n: number; chi: string[] };
++const memoria = () => new Promise<Memoria>((dimmi) => { contatore.once("message", (m) => { dimmi(m as Memoria); }); contatore.send("adesso"); });
++await aspetta(1500);
++const aRiposo = await memoria();
++
++// --- Il carico.
++const tempi = new Map<string, number[]>();
++const esiti = new Map<string, number>();
++let acceso = true;
++async function chiedi(nome: string, indirizzo: string, cookie: string, opzioni: RequestInit = {}) {
++  const inizio = performance.now();
++  let stato: string;
++  let testo = "";
++  try {
++    const r = await fetch(`${QUI}${indirizzo}`, { redirect: "manual", ...opzioni, headers: { cookie, origin: QUI, ...(opzioni.headers as Record<string, string> | undefined) } });
++    const corpo = await r.arrayBuffer();
++    if (r.headers.get("content-type")?.includes("json")) testo = Buffer.from(corpo).toString();
++    stato = String(r.status);
++  } catch (e) {
++    stato = (e as { cause?: { code?: string } }).cause?.code ?? "caduta";
++    if (acceso) await aspetta(200);
++  }
++  if (acceso) {
++    tempi.set(nome, [...(tempi.get(nome) ?? []), performance.now() - inizio]);
++    esiti.set(`${nome} ${stato}`, (esiti.get(`${nome} ${stato}`) ?? 0) + 1);
++  }
++  return { stato, dati: testo ? (JSON.parse(testo) as Record<string, string>) : {} };
++}
++const sempre = async (fai: (n: number) => Promise<unknown>) => {
++  for (let n = 0; acceso; n += 1) await fai(n);
++};
++const scelto = <T>(da: readonly T[], n: number) => da[n % da.length] as T;
++const pdf = { method: "POST", headers: { "content-type": "application/pdf" }, body: new Uint8Array(PDF_GRANDE) };
++const lavori: Promise<unknown>[] = [
++  ...Array.from({ length: 5 }, (_, i) => sempre(() => chiedi("contabile di ƎE, 20 MB, caricata", `/lavoro/case/${bonifico?.casa ?? ""}/consegna/contabile`, scelto(operatori, i), pdf))),
++  ...Array.from({ length: 10 }, (_, i) => sempre(() => chiedi("contabile di 20 MB, aperta", `/lavoro/ricevute/${bonifico?.ricevuta ?? ""}/contabile.pdf`, scelto(operatori, i)))),
++  ...clienti.map((cookie) => sempre((n) => chiedi("pagina di un cliente", scelto(["/casa", "/ricevute", "/profilo", "/tessera"], n), cookie))),
++  ...Array.from({ length: 4 }, (_, i) => sempre((n) => chiedi("pagina di lavoro", scelto(["/lavoro/coda", "/lavoro", `/lavoro/case/${scelto(caseDiLavoro, n)}`, `/lavoro/case/${bonifico?.casa ?? ""}/consegna?modulo=${crypto.randomUUID()}`], n + i), scelto(operatori, i)))),
++  ...Array.from({ length: 2 }, (_, i) => sempre(async (n) => {
++    const di = daIncassare[n * 2 + i];
++    if (!di) return aspetta(500);
++    const importo = (di.manca / 100).toFixed(2).replace(".", ",");
++    const indirizzo = `/lavoro/persone/${di.persona}/incasso`;
++    const campi = new URLSearchParams({ mesi: `${di.mese}/${String(di.manca)}`, importo });
++    await chiedi("anteprima della ricevuta", `${indirizzo}/anteprima?casa=${di.casa}&${campi.toString()}`, scelto(operatori, i));
++    await chiedi("incasso, con la ricevuta", `${indirizzo}?casa=${di.casa}&modulo=${crypto.randomUUID()}`, scelto(operatori, i), { method: "POST", body: campi });
++    await aspetta(200);
++  })),
++  ...abitanti.slice(0, 2).map((a) => sempre(async () => {
++    const modulo = crypto.randomUUID();
++    const { dati } = await chiedi("contabile di chi abita, 20 MB", `/casa/${a.casa}/contabile/file?${new URLSearchParams({ modulo, per: "", sostituisce: a.contabile }).toString()}`, a.cookie, pdf);
++    if (dati.esito === "registrato") a.contabile = modulo;
++    // Venti al giorno per persona: qui è sempre un altro giorno.
++    await aMano("update contabile_di_chi_abita set inviata_il = inviata_il - interval '2 days' where id = $1", [a.contabile]);
++  })),
++];
++const QUALI = opzione("quali", "telefono,base,progressiva").split(",");
++const FOTO = CON_LE_FOTO ? await Promise.all(QUALI.map((q) => unaFoto({ punti: q === "telefono" ? 0 : 8_000_000, progressiva: q === "progressiva" }))) : [];
++// Dieci foto per volta da ognuno dei due, tutte insieme, e poi unite cinque alla volta.
++if (CON_LE_FOTO) for (const a of abitanti.slice(2, 4)) lavori.push(sempre(async () => {
++  const pagine = (await Promise.all(Array.from({ length: 10 }, (_, n) => chiedi("foto", `/casa/${a.casa}/contabile/pagina`, a.cookie, { method: "POST", headers: { "content-type": "image/jpeg" }, body: new Uint8Array(scelto(FOTO, n)) })))).flatMap((r) => (r.dati.pagina ? [r.dati.pagina] : []));
++  for (const cinque of [pagine.slice(0, 5), pagine.slice(5, 10)]) if (cinque.length > 0 && acceso) await chiedi("cinque foto unite", `/casa/${a.casa}/contabile/pagina?pagine=${cinque.join(",")}`, a.cookie, { method: "POST" });
++}));
++
++await aspetta(SECONDI * 1000);
++const alPicco = await memoria();
++acceso = false;
++const { State: stato } = (JSON.parse(docker("inspect", CONTENITORE)) as [{ State: { OOMKilled: boolean; Running: boolean } }])[0];
++docker("rm", "--force", CONTENITORE);
++contatore.kill();
++await Promise.allSettled(lavori);
++const inMb = (b: number) => `${(b / MB).toFixed(0)} MB`;
++console.log(`\nTetto ${String(TETTO)} MB, ${String(SECONDI)} s${CPU ? `, ${CPU} CPU` : ""}, ${CON_LE_FOTO ? "con" : "senza"} le foto. L'app è ${stato.Running && !stato.OOMKilled ? "rimasta accesa" : "✗ CADUTA"}${stato.OOMKilled ? " (memoria finita in un programma)" : ""}.`);
++console.log(`A riposo ${inMb(aRiposo.ferma)}. Picco: ${inMb(alPicco.ferma)} che il sistema non può riprendersi, ${inMb(alPicco.docker)} come lo conta «docker stats» (${String(alPicco.n)} letture, al secondo ${(alPicco.quando / 1000).toFixed(0)}).\nAl picco, memoria propria di ogni programma:\n  ${alPicco.chi.join("\n  ")}\n`);
++for (const [nome, t] of tempi) {
++  const o = t.toSorted((a, b) => a - b);
++  const quanti = [...esiti].filter(([n]) => n.startsWith(`${nome} `)).map(([n, q]) => `${n.slice(nome.length + 1)} × ${String(q)}`).join(", ");
++  console.log(`${nome.padEnd(36)} mediana ${(o[Math.floor(o.length / 2)] ?? 0).toFixed(0).padStart(6)} ms, al massimo ${(o.at(-1) ?? 0).toFixed(0).padStart(6)} ms   ${quanti}`);
++}
++await chiudi();
++await capo.query("drop database eecard_memoria with (force)");
++await capo.end();
++process.exit(stato.Running && !stato.OOMKilled ? 0 : 1);
+diff -ruN a/ricevute/pagine.typ b/ricevute/pagine.typ
+--- a/ricevute/pagine.typ	1970-01-01 00:00:00.000000000 +0000
++++ b/ricevute/pagine.typ	2026-12-27 03:38:35.000000000 +0000
+@@ -0,0 +1,6 @@
++#set document(title: "Documento fotografato", date: none)
++#set text(lang: "it")
++#set page(margin: 0pt)
++#for n in range(1, int(sys.inputs.pagine) + 1) {
++  page(width: 210mm, height: 297mm, image("/" + str(n) + ".jpg", width: 100%, height: 100%, fit: "contain", alt: "Pagina " + str(n)))
++}
+diff -ruN a/server.js b/server.js
+--- a/server.js	2026-12-27 03:38:27.147895678 +0000
++++ b/server.js	2026-12-27 03:38:35.000000000 +0000
+@@ -32,7 +32,7 @@
+ // la fermerebbe (ha 256 MB). Solo la contabile, di ƎE o di chi abita, è un file: la legge a pezzi e la conta l'app (contabile.server.ts). Il peso
+ // dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive si rifiuta.
+ const PESO_DI_UN_MODULO = 100 * 1024;
+-const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data)?|casa\/[^/]+\/contabile\/file)\/?$/;
++const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data)?|casa\/[^/]+\/contabile\/(?:file|pagina))\/?$/;
+ app.use((richiesta, risposta, avanti) => {
+   if (LA_CONTABILE.test(richiesta.path)) return avanti();
+   const senzaPeso = richiesta.headers["transfer-encoding"] !== undefined;
+diff -ruN a/src/lavoro/pdf-da-fuori.server.ts b/src/lavoro/pdf-da-fuori.server.ts
+--- a/src/lavoro/pdf-da-fuori.server.ts	2026-12-27 03:38:27.149522117 +0000
++++ b/src/lavoro/pdf-da-fuori.server.ts	2026-12-27 03:38:35.000000000 +0000
+@@ -8,7 +8,8 @@
+ import { sql } from "drizzle-orm";
+ import type { Database } from "../db.server.ts";
+ import { fila } from "../fila.ts";
+-import { haLaPagina } from "../typst.server.ts";
++import { copyFile, readFile, writeFile } from "node:fs/promises";
++import { haLaPagina, riscrivi, unisci } from "../typst.server.ts";
+ import type { Esecutore } from "./case.server.ts";
+ import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type Rifiuto } from "./contabile.ts";
+ 
+@@ -141,3 +142,46 @@
+     },
+   });
+ }
++
++export async function provaPagina(db: Database, corpo: ReadableStream<Uint8Array>): Promise<string> {
++  const cartella = await mkdtemp(path.join(tmpdir(), "connetto-foto-"));
++  try {
++    const file = path.join(cartella, "arrivata.jpg");
++    await scrivi(corpo, file);
++    const id = crypto.randomUUID();
++    await unaPerVolta(async () => {
++      await riscrivi(file, path.join(cartella, "1.jpg"));
++      const contenuto = await readFile(path.join(cartella, "1.jpg"));
++      await db.execute(sql`insert into prova_pagina (id, contenuto) values (${id}, ${contenuto})`);
++    });
++    return id;
++  } finally {
++    await rm(cartella, { recursive: true, force: true });
++  }
++}
++export async function provaUnione(db: Database, ids: string[]): Promise<number> {
++  const cartella = await mkdtemp(path.join(tmpdir(), "connetto-foto-"));
++  try {
++    return await unaPerVolta(async () => {
++      let n = 0;
++      for (const id of ids) {
++        const { rows } = await db.execute<{ contenuto: Buffer }>(sql`select contenuto from prova_pagina where id = ${id}`);
++        await writeFile(path.join(cartella, `${String((n += 1))}.jpg`), rows[0]!.contenuto);
++      }
++      await copyFile("ricevute/pagine.typ", path.join(cartella, "pagine.typ"));
++      const pdf = path.join(cartella, "contabile.pdf");
++      await unisci(cartella, n, pdf);
++      if (!(await finisce(pdf, (await readFile(pdf)).length))) throw new Error("fine");
++      if (await rifiutoDaDentro(pdf)) throw new Error("dentro");
++      await db.transaction(async (tx) => {
++        await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
++        let k = 0;
++        for await (const pezzo of createReadStream(pdf, { highWaterMark: PEZZO_CHE_ARRIVA })) await tx.execute(sql`insert into pezzo_della_contabile values (${k++}, ${pezzo})`);
++        await tx.execute(sql`insert into prova_pagina (id, contenuto) values (${crypto.randomUUID()}, ${IL_CONTENUTO})`);
++      });
++      return n;
++    });
++  } finally {
++    await rm(cartella, { recursive: true, force: true });
++  }
++}
+diff -ruN a/src/routes/prova-foto.ts b/src/routes/prova-foto.ts
+--- a/src/routes/prova-foto.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/src/routes/prova-foto.ts	2026-12-27 03:38:35.000000000 +0000
+@@ -0,0 +1,10 @@
++import { clienteConLeCase } from "../guardiano/guardiano.server.ts";
++import { provaPagina, provaUnione } from "../lavoro/pdf-da-fuori.server.ts";
++export async function action({ request }: { request: Request }) {
++  const { accesso } = await clienteConLeCase(request);
++  const pagine = new URL(request.url).searchParams.get("pagine");
++  try {
++    if (pagine) return Response.json({ quante: await provaUnione(accesso.db, pagine.split(",")) });
++    return Response.json({ pagina: await provaPagina(accesso.db, request.body!) });
++  } catch (e) { console.error(e); return new Response(String(e), { status: 503 }); }
++}
+diff -ruN a/src/routes.ts b/src/routes.ts
+--- a/src/routes.ts	2026-12-27 03:38:27.149664389 +0000
++++ b/src/routes.ts	2026-12-27 03:38:35.000000000 +0000
+@@ -15,6 +15,7 @@
+   // La contabile di chi abita (pezzo 7, sessione 7h): la pagina per mandarla e, senza una pagina intorno, il file che parte e quello che si apre.
+   route("casa/:casa/contabile", "routes/contabile.tsx"),
+   route("casa/:casa/contabile/file", "routes/contabile-che-parte.ts"),
++  route("casa/:casa/contabile/pagina", "routes/prova-foto.ts"),
+   route("contabili/:contabile/contabile.pdf", "routes/contabile-di-chi-abita-file.ts"),
+   route("ricevute", "routes/ricevute.tsx"),
+   route("ricevute/:ricevuta", "routes/ricevuta.tsx"),
+diff -ruN a/src/typst.server.ts b/src/typst.server.ts
+--- a/src/typst.server.ts	2026-12-27 03:38:27.150368011 +0000
++++ b/src/typst.server.ts	2026-12-27 03:38:35.000000000 +0000
+@@ -32,14 +32,21 @@
+ // Come comincia un file riuscito; «si» è la risposta di haLaPagina.
+ const INIZIO = { pdf: "%PDF-", png: "\x89PNG", si: "1" } as const;
+ 
+-let accesi = 0;
+-// Chi registra passa davanti alle anteprime, che sono un di più: con il server affaticato un incasso non fallisce per loro.
+-const code: Record<"documenti" | "anteprime", (() => void)[]> = { documenti: [], anteprime: [] };
+-const libera = () => {
+-  accesi -= 1;
+-  (code.documenti.shift() ?? code.anteprime.shift())?.();
++let occupati = 0;
++type Posto = "documenti" | "anteprime" | "da-fuori";
++type InFila = { posto: Posto; parti: () => void };
++const inFila: InFila[] = [];
++const ORDINE: Posto[] = ["documenti", "anteprime", "da-fuori"];
++const quanto = (posto: Posto) => (posto === "da-fuori" ? INSIEME : 1);
++const avanti = () => {
++  for (;;) {
++    const primo = ORDINE.map((p) => inFila.find((l) => l.posto === p)).find((l) => l);
++    if (!primo || occupati + quanto(primo.posto) > INSIEME) return;
++    inFila.splice(inFila.indexOf(primo), 1);
++    occupati += quanto(primo.posto);
++    primo.parti();
++  }
+ };
+-
+ // Con un file che arriva da fuori, un tetto alla memoria: un PDF fatto apposta la prenderebbe tutta (provato: 3 GB da un file di
+ // 3 MB), e l'app sta in 256 MB. Con 120 un file così si ferma a 82; una contabile vera da 20 MB passa anche con 80. Il tetto lo mette la shell, che poi diventa Typst; i suoi argomenti li scriviamo noi. 126 e 127
+ // sono la shell che non trova il programma.
+@@ -47,32 +54,35 @@
+ const CON_POCA_MEMORIA = ["-c", 'ulimit -v 122880 2>/dev/null; exec "$0" "$@"'];
+ const NON_PARTITO = [126, 127];
+ 
+-type ComeSiLancia = { inizio: (typeof INIZIO)[keyof typeof INIZIO]; sorgente?: string; tempoMassimoMs?: number | undefined; daFuori?: boolean };
++type ComeSiLancia = { inizio: (typeof INIZIO)[keyof typeof INIZIO]; sorgente?: string; tempoMassimoMs?: number | undefined; daFuori?: boolean; intero?: [string, string[]] };
+ // Fa partire Typst e ne raccoglie il file.
+-function lancia(argomenti: string[], { inizio, sorgente = "", tempoMassimoMs = TEMPO_MASSIMO_MS, daFuori = false }: ComeSiLancia) {
+-  const coda = inizio === INIZIO.pdf ? code.documenti : code.anteprime;
++function lancia(argomenti: string[], { inizio, sorgente = "", tempoMassimoMs = TEMPO_MASSIMO_MS, daFuori = false, intero }: ComeSiLancia) {
++  const posto: Posto = daFuori ? "da-fuori" : inizio === INIZIO.pdf ? "documenti" : "anteprime";
++  const libera = () => { occupati -= quanto(posto); avanti(); };
+   return new Promise<Buffer>((riuscito, fallito) => {
+     let ferma = () => {
+       // Ancora in coda: quando toccherà a lui, il posto passa al prossimo.
+-      const posto = coda.indexOf(parti);
+-      if (posto >= 0) coda.splice(posto, 1);
++      const qui = inFila.findIndex((l) => l.parti === parti);
++      if (qui >= 0) inFila.splice(qui, 1);
+     };
+-    const orologio = setTimeout(() => {
++    let orologio: NodeJS.Timeout | undefined;
++    const conta = () => { orologio = setTimeout(() => {
+       fallito(new TypstNonRiuscito("TYPST_TEMPO"));
+       ferma();
+-    }, tempoMassimoMs);
++    }, tempoMassimoMs); };
++    if (!daFuori) conta();
+     const no = (perche: Perche) => {
+       clearTimeout(orologio);
+       fallito(new TypstNonRiuscito(perche));
+     };
+ 
+     const parti = () => {
+-      accesi += 1;
++      if (daFuori) conta();
+       // Nessuna shell e nessuna variabile dell'app: a Typst non servono né il segreto né l'indirizzo del database.
+       let programma: ChildProcessByStdio<Writable, Readable, null>;
+       try {
+         const typst = process.env.CONNETTO_TYPST ?? path.resolve(TYPST.programma);
+-        const [comando, prima] = daFuori ? [SHELL, [...CON_POCA_MEMORIA, typst]] : [typst, []];
++        const [comando, prima] = intero ? [intero[0], intero[1]] : daFuori ? [SHELL, [...CON_POCA_MEMORIA, typst]] : [typst, []];
+         programma = spawn(comando, [...prima, ...argomenti], { env: {}, stdio: ["pipe", "pipe", "ignore"] });
+       } catch {
+         // Il sistema lo rifiuta subito (poca memoria, dati troppo lunghi). Chi era in coda parte da un altro programma che
+@@ -94,7 +104,7 @@
+       });
+       // Un programma che esce senza leggere chiude la strada: decide come è uscito, non questo.
+       programma.stdin.on("error", () => undefined);
+-      programma.stdin.end(sorgente);
++      if (intero?.[1].includes("foto/riscrivi.js")) { /* aperto finché l'app vive */ } else programma.stdin.end(sorgente);
+       let liberato = false;
+       const uscito = () => {
+         if (!liberato) libera();
+@@ -107,7 +117,7 @@
+       programma.once("close", (codice) => {
+         uscito();
+         const file = Buffer.concat(pezzi);
+-        if (codice !== 0 || peso > PESO_MASSIMO || file.subarray(0, inizio.length).toString("latin1") !== inizio) {
++        if (codice !== 0 || peso > PESO_MASSIMO || (!intero && file.subarray(0, inizio.length).toString("latin1") !== inizio)) {
+           no(daFuori && NON_PARTITO.includes(codice ?? 0) ? "TYPST_AVVIO" : "TYPST_USCITA");
+           return;
+         }
+@@ -115,8 +125,8 @@
+         riuscito(file);
+       });
+     };
+-    if (accesi < INSIEME) parti();
+-    else coda.push(parti);
++    inFila.push({ posto, parti });
++    avanti();
+   });
+ }
+ 
+@@ -169,3 +179,10 @@
+     throw errore;
+   }
+ }
++
++export async function riscrivi(da: string, a: string): Promise<void> {
++  await lancia([], { inizio: INIZIO.si, daFuori: true, tempoMassimoMs: 3000, intero: [SHELL, ["-c", 'echo 1000 > /proc/self/oom_score_adj; exec "$0" "$@"', process.execPath, "--max-old-space-size=32", "--max-semi-space-size=1", "foto/riscrivi.js", da, a]] });
++}
++export async function unisci(cartella: string, quante: number, fuori: string): Promise<void> {
++  await lancia([], { inizio: INIZIO.si, daFuori: true, tempoMassimoMs: 3000, intero: [SHELL, [...CON_POCA_MEMORIA, path.resolve(TYPST.programma), "compile", "--root", cartella, "--ignore-system-fonts", "--ignore-embedded-fonts", "--jobs", "1", "--input", `pagine=${String(quante)}`, `${cartella}/pagine.typ`, fuori]] });
++}
