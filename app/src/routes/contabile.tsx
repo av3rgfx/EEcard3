@@ -105,8 +105,8 @@ const Titolo = ({ titolo, sotto }: { titolo: string; sotto: string }) => (
 // della pagina che lo mostra si scarica solo allora (sessione 7k).
 type Scelto = { stato: "nessuno" } | { stato: "buono"; file: File; url: string } | { stato: "apro" } | { stato: "foto"; fogli: Fogli; Controlla: typeof ControllaIlFoglio } | { stato: "rifiutato"; testo: string; nome?: string | null };
 const inParole = (no: Rifiuto | "non-si-legge") => (no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no));
-// «ferma»: una foto non è arrivata; quale, lo si guarda ogni volta, perché le pagine si spostano. «vedi»: il perché è già sotto il pulsante.
-type Esito = { esito: "incerto" | "no"; testo: string } | { esito: "ferma" | "vedi" };
+// «ferma»: una foto non è arrivata; quale, lo si guarda ogni volta, perché le pagine si spostano.
+type Esito = { esito: "incerto" | "no"; testo: string } | { esito: "ferma" };
 const inMegabyte = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const pesoDi = (byte: number) => (byte < 100_000 ? `${String(Math.max(1, Math.round(byte / 1000)))} KB` : `${inMegabyte.format(byte / 1_000_000)} MB`);
 const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.";
@@ -263,8 +263,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       const unite = await mostrato.fogli.unisci((numeri) => spedito(null, `${strada}&foto=${numeri.join(",")}`, parte.signal, () => undefined), parte.signal);
       if (!eAncoraQui()) return;
       if (unite === "ferma") {
-        // Il perché è accanto alla foto, che può essere molto più su.
-        finito({ esito: mostrato.fogli.perche() ? "vedi" : "ferma" });
+        // Il perché è accanto alla foto, che può essere molto più su. Se la foto non va, è già sotto il pulsante.
+        finito({ esito: "ferma" });
         return;
       }
       arrivata = unite;
@@ -296,10 +296,6 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const errore = inCorso ? null : esito && "testo" in esito && (controllo === "non-registrato" || esito.esito === "no") ? esito.testo : nonPartita;
   // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
   const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
-  // Il pulsante era spento, e il fuoco si era perso.
-  useEffect(() => {
-    if (esito?.esito === "vedi") corpo.current?.querySelector<HTMLElement>("button[type=submit]")?.focus();
-  }, [esito, corpo]);
   // La pagina si è riletta da sola, e non c'è più niente da mandare: chi non guarda lo schermo deve sentirlo.
   const niente = useRef<HTMLParagraphElement>(null);
   const cEraDaMandare = useRef(scelte.length > 0);
