@@ -29,7 +29,7 @@ const [ID_MARTA, ID_LUCA] = [idDi("proprietario"), idDi("inquilino")];
 // Un altro operatore della stessa agenzia.
 const ID_BRUNO = "00000000-0000-4000-8000-0000000003b1";
 const NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
-type Dati = LeCaseInPagina & { id?: string; esito?: string; perche?: string; rifiuto?: string; headers?: Headers };
+type Dati = LeCaseInPagina & { id?: string; esito?: string; perche?: string; rifiuto?: string; riprova?: boolean; headers?: Headers };
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
 let sara: Operatore;
@@ -52,7 +52,7 @@ const VUOTO = new Uint8Array();
 type Invio = { casaId?: string; peso?: number | null; rotto?: boolean; origine?: string; flusso?: ReadableStream<Uint8Array> };
 const mandaUnaFoto = async (email: string, foto: Uint8Array, { casaId = ID_TIGLI, peso = foto.length, rotto = false, origine, flusso }: Invio = {}) => {
   const { stato, dati, cache, testo } = await (await telefono(email))(`/casa/${casaId}/contabile/foto`, { file: flusso ?? aPezzi(foto, { rotto }), peso, ...(origine && { origine }) });
-  return { stato, id: dati.id, rifiuto: dati.rifiuto, cache, testo };
+  return { stato, id: dati.id, rifiuto: dati.rifiuto, riprova: dati.riprova, cache, testo };
 };
 const pronta = async (email: string, foto: Uint8Array) => {
   const { id, stato, rifiuto } = await mandaUnaFoto(email, foto);
@@ -269,7 +269,7 @@ describe("i file finti, rotti, enormi", () => {
     ];
     for (const [nome, file, dice] of casi) {
       const no = await mandaUnaFoto(LUCA, file);
-      if (dice) expect([no.stato, no.rifiuto], nome).toEqual([422, dice]);
+      if (dice) expect([no.stato, no.rifiuto, no.riprova], nome).toEqual([422, dice, false]);
       // Dice 64 × 64: chi apre legge solo quelli, e il resto non esiste. Non prende memoria, e non è un modo di passare.
       else expect((await sharp((await inAttesa())[0]?.contenuto).metadata().catch(() => ({ width: 64 }))).width, nome).toBe(64);
       await righe("delete from pagina_fotografata");
@@ -288,7 +288,7 @@ describe("i file finti, rotti, enormi", () => {
     for (const [peso, alMassimo] of [[21 * MB, 0], [null, 25], [1000, 25]] as const) {
       let letti = 0;
       const flusso = new ReadableStream<Uint8Array>({ pull: (strada) => { letti += 1; if (letti > 60) strada.close(); else strada.enqueue(letti === 1 ? new Uint8Array(foglio) : new Uint8Array(MB)); } }, { highWaterMark: 0 });
-      expect(await mandaUnaFoto(LUCA, foglio, { flusso, peso }), String(peso)).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO["foto-troppo-grande"] });
+      expect(await mandaUnaFoto(LUCA, foglio, { flusso, peso }), String(peso)).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO["foto-troppo-grande"], riprova: false });
       expect(letti, String(peso)).toBeLessThanOrEqual(alMassimo);
     }
     await niente();
@@ -402,7 +402,8 @@ describe("quando tutti mandano insieme", () => {
     await vi.waitFor(() => { expect(inSospeso()).toHaveLength(5); });
     let letti = 0;
     const sesta = await mandaUnaFoto(LUCA, foglio, { flusso: new ReadableStream({ pull: () => { letti += 1; } }, { highWaterMark: 0 }) });
-    expect([sesta.stato, sesta.rifiuto, letti]).toEqual([422, DELLA_FILA["troppi-insieme"], 0]);
+    // «riprova»: la pagina sa che la foto è buona senza leggere la frase, e la rimanda da sola.
+    expect([sesta.stato, sesta.rifiuto, sesta.riprova, letti]).toEqual([422, DELLA_FILA["troppi-insieme"], true, 0]);
     const q = new URLSearchParams({ modulo: randomUUID(), per: "", a: ID_MARTA, mesi: MARZO });
     const pdf = await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile/file?${q.toString()}`, { file: aPezzi(unPdf()), peso: 100 });
     expect([pdf.stato, pdf.dati.rifiuto]).toEqual([422, DELLA_FILA["troppi-insieme"]]);
@@ -414,7 +415,7 @@ describe("quando tutti mandano insieme", () => {
 
   test("in un giorno ha un massimo, che il giorno dopo riparte; il lavoro notturno le toglie tutte", async () => {
     await righe(`insert into pagina_fotografata (casa_id, agenzia_id, persona_id, contenuto, impronta, inviata_il) select $1, $2, $3, 'x', 'x', '2027-03-03 08:00+01' from generate_series(1, $4::int)`, [ID_TIGLI, ID_AGENZIA, ID_LUCA, FOTO_AL_GIORNO.cliente]);
-    expect(await mandaUnaFoto(LUCA, foglio)).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO["troppe-oggi"] });
+    expect(await mandaUnaFoto(LUCA, foglio)).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO["troppe-oggi"], riprova: false });
     expect((await mandaUnaFoto(ANNA, foglio)).stato).toBe(200);
     il("2027-03-04", "00:05");
     const dopo = await mandaUnaFoto(LUCA, foglio);

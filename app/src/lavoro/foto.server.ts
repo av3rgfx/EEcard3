@@ -82,13 +82,14 @@ export async function riceviUnaFoto(db: Database, di: DiChi, casaId: string, { c
   );
 }
 
-// La risposta a chi la manda: il numero, o che cosa non va.
+// La risposta a chi la manda: il numero, o che cosa non va. «riprova»: la foto è buona e mancava solo il posto, quindi la pagina la rimanda da
+// sola; se no è questa foto a non andare, o per oggi sono finite. La frase è per chi legge, e la pagina non ci guarda dentro (sessione 7k).
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export async function rispostaPerUnaFoto(richiesta: Request, ricevi: (corpo: Request["body"], dichiarati: number | null) => Promise<EsitoDellaFoto>): Promise<Response> {
   try {
     const esito = await ricevi(richiesta.body, pesoDichiarato(richiesta));
     if (esito.esito === "non-trovata") return nonTrovata();
-    if (esito.esito === "rifiutata") return Response.json({ rifiuto: { ...DELLE_FOTO, ...DELLA_FILA }[esito.perche] }, { status: 422, headers: NIENTE_CACHE });
+    if (esito.esito === "rifiutata") return Response.json({ rifiuto: { ...DELLE_FOTO, ...DELLA_FILA }[esito.perche], riprova: esito.perche in DELLA_FILA }, { status: 422, headers: NIENTE_CACHE });
     return Response.json({ id: esito.id }, { headers: NIENTE_CACHE });
   } catch (errore) {
     if (errore instanceof Response) throw errore;
