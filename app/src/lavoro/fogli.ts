@@ -69,8 +69,8 @@ export class Fogli {
   // nuove, quando si sceglie un altro file mentre una si prepara.
   static #lavori: Promise<void> = Promise.resolve();
   static #alMassimo = (lavoro: Promise<unknown>) => Promise.race([lavoro.then(() => undefined), new Promise<void>((r) => setTimeout(r, UN_LAVORO_LASCIATO_MS))]);
-  // Quello che si sta facendo adesso, se è di queste pagine, e come lasciarlo a metà.
-  #alLavoro: { chiave: number; lascia: () => void } | undefined;
+  // Come lasciare a metà ciò che si sta facendo di una pagina.
+  readonly #aMeta = new Map<number, () => void>();
   #chiuso = false;
   #corsa: Promise<void> | undefined;
   #inViaggio: { chiave: number; ferma: AbortController } | undefined;
@@ -134,8 +134,6 @@ export class Fogli {
   }
   togli(chiave: number) {
     const n = this.#posto(chiave);
-    // Se si preparava proprio lei, magari il suo file non arriva mai: le altre lo aspettano solo un po'.
-    if (this.#alLavoro?.chiave === chiave) setTimeout(this.#alLavoro.lascia, UN_LAVORO_LASCIATO_MS);
     this.#via(chiave);
     this.#dici({ avviso: null, annuncio: `Pagina ${String(n + 1)} tolta.` });
     // Se era quella ferma, le altre aspettavano lei.
@@ -236,7 +234,6 @@ export class Fogli {
   chiudi() {
     if (this.#chiuso) return;
     this.#chiuso = true;
-    Fogli.#lavori = Fogli.#alMassimo(Fogli.#lavori);
     clearTimeout(this.#sveglia);
     for (const { chiave } of this.#stato.pagine) this.#via(chiave);
     this.#chiAscolta.clear();
@@ -255,17 +252,20 @@ export class Fogli {
     this.#dici({ pagine: this.#stato.pagine.map((p) => (p.chiave === chiave ? { ...p, ...come(p) } : p)), ...(annuncio !== undefined && { annuncio }) });
   }
   #via(chiave: number) {
-    this.#fermaIlViaggio(chiave);
+    this.#lascia(chiave);
     const url = this.#questa(chiave)?.vista?.url;
     if (url) URL.revokeObjectURL(url);
     this.#dici({ pagine: this.#stato.pagine.filter((p) => p.chiave !== chiave) });
   }
-  #fermaIlViaggio(chiave: number) {
+  // Ciò che si faceva di questa pagina non serve più: il viaggio si ferma, e il lavoro si aspetta solo un po', perché può non finire mai.
+  #lascia(chiave: number) {
     if (this.#inViaggio?.chiave === chiave) this.#inViaggio.ferma.abort();
+    const aMeta = this.#aMeta.get(chiave);
+    if (aMeta) setTimeout(aMeta, UN_LAVORO_LASCIATO_MS);
   }
   // Ciò che era partito era un'altra immagine: il suo numero non vale più.
   #daRifare(p: Pagina): Partial<Pagina> {
-    this.#fermaIlViaggio(p.chiave);
+    this.#lascia(p.chiave);
     return { versione: p.versione + 1, preparo: true, invio: { stato: "attesa" } };
   }
   #inFila(chiave: number, lavoro: (p: Pagina) => Promise<void>) {
@@ -274,7 +274,7 @@ export class Fogli {
       const p = this.#questa(chiave);
       if (p?.versione !== versione || !p) return;
       try {
-        await Promise.race([lavoro(p), new Promise<void>((lascia) => { this.#alLavoro = { chiave, lascia }; })]);
+        await Promise.race([lavoro(p), new Promise<void>((lascia) => void this.#aMeta.set(chiave, lascia))]);
       } catch (errore) {
         // Tolta intanto, o già cambiata di nuovo: non c'è niente da dire.
         const adesso = this.#questa(chiave);
@@ -313,6 +313,7 @@ export class Fogli {
   async #prepara(p: Pagina) {
     const { intera, angoli, strumento } = await this.#strumenti.prepara(p.file);
     const doppia = await this.#giaQui(p.chiave, intera.jpeg);
+    if (!this.#questa(p.chiave)) return;
     if (doppia !== null) {
       this.#via(p.chiave);
       this.#nonVa(`Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, p.file.name);

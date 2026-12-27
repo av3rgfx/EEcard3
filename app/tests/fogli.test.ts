@@ -301,6 +301,39 @@ test("tolta una pagina che non arriva mai, partono quelle già in fila e quelle 
   await passano(1_000 + 2 * UN_MOMENTO + 400);
   expect(b.testi()).toEqual(["a", "b", "c"]);
 });
+test("una che non arriva mai, e intanto se ne scelgono altre e se ne aggiungono: tolta lei, partono tutte", async () => {
+  const b = banco(numerata);
+  b.fogli.aggiungi([foto("mai"), foto("a")]);
+  await passano(500);
+  const altre = b.fogli.nessunaVa([foto("heic")]);
+  await passano(UN_LAVORO_LASCIATO_MS + 100);
+  expect(await altre).toMatch(/iPhone/);
+  b.fogli.aggiungi([foto("b")]);
+  await passano(500);
+  b.fogli.togli(b.chiave(0));
+  await passano(UN_LAVORO_LASCIATO_MS + 2 * UN_MOMENTO + 400);
+  expect(b.testi().sort()).toEqual(["a", "b"]);
+  expect(b.fogli.perche()).toBeNull();
+});
+test("raddrizzarla non finisce mai: se si cambia idea parte com'è", async () => {
+  const b = banco(numerata, { raddrizza: 1e9 });
+  b.fogli.aggiungi([foto("foglio")]);
+  await passano(500);
+  b.fogli.raddrizza(b.chiave(0), ANGOLI);
+  await passano(UN_LAVORO_LASCIATO_MS);
+  expect(b.fogli.perche()).toBe("Aspetta che la foto sia pronta.");
+  b.fogli.usaComE(b.chiave(0));
+  await passano(UN_LAVORO_LASCIATO_MS + UN_MOMENTO + 100);
+  expect(b.testi()).toEqual(["foglio"]);
+});
+test("la stessa foto due volte, e la seconda si toglie mentre si prepara: non si dice niente", async () => {
+  const b = banco(numerata);
+  b.fogli.aggiungi([foto("a"), foto("a")]);
+  await passano(150);
+  b.fogli.togli(b.chiave(1));
+  await passano(500);
+  expect(b.fogli.adesso()).toMatchObject({ avviso: null, annuncio: "Pagina 2 tolta." });
+});
 test("tolta quella ferma, le altre ripartono da sole", async () => {
   let senzaRete = true;
   const b = banco((testo) => (senzaRete ? "caduta" : numerata(testo)));

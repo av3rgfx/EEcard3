@@ -88,7 +88,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
       <ol className="flex min-w-0 flex-col gap-8">
         {pagine.map((p, n) => (
           <li key={p.chiave} onFocus={() => { guardata.current = p.chiave; }} onPointerDown={() => { guardata.current = p.chiave; }} className="flex min-w-0 flex-col gap-3">
-            <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} aspetta={fogli.ferma() >= 0} altra={quante === 1 ? altra : null} />
+            <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} aspetta={fogli.ferma() >= 0} altra={quante === 1 ? altra : null} sopra={`${String(quante)} ${pagine.slice(0, n + 1).map((q) => `${String(q.chiave)} ${String(q.versione)} ${String(q.preparo)}`).join()}`} />
           </li>
         ))}
       </ol>
@@ -97,8 +97,9 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   );
 }
 
-// «aspetta»: un'altra foto si è fermata, e questa non parte finché non riparte quella.
-function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli: Fogli; pagina: Pagina; n: number; quante: number; fermo: boolean; aspetta: boolean; altra: ReactNode }) {
+// «aspetta»: un'altra foto si è fermata, e questa non parte finché non riparte quella. «sopra»: com'è ciò che sta fino a qui; quando cambia, ciò che c'è
+// sotto il dito si sposta.
+function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra, sopra }: { fogli: Fogli; pagina: Pagina; n: number; quante: number; fermo: boolean; aspetta: boolean; altra: ReactNode; sopra: string }) {
   const { chiave, vista, preparo, correggi, come, strumento, invio } = pagina;
   const quale = quante > 1 ? ` la pagina ${String(n)}` : "";
   const esito = useRef<HTMLParagraphElement>(null);
@@ -110,7 +111,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
     correggeva.current = correggi;
   }, [correggi]);
   // I pulsanti cambiano di posto: il secondo di due tocchi veloci toglierebbe un'altra pagina.
-  const troppoPresto = useIlTempoDiVederla(`${String(correggi)} ${come} ${String(quante)} ${String(n)} ${vista?.url ?? ""}`);
+  const troppoPresto = useIlTempoDiVederla(sopra);
   const premi = (fai: () => void) => (evento: { timeStamp: number }) => {
     if (!troppoPresto(evento)) fai();
   };
@@ -119,8 +120,9 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
       Pagina {String(n)} di {String(quante)}
     </h3>
   );
+  // Con lo stesso nome dappertutto resta lo stesso pulsante, e non perde il fuoco quando la foto è pronta.
   const togli = quante > 1 && (
-    <button type="button" disabled={fermo} onClick={premi(() => { fogli.togli(chiave); })} className={pulsante}>
+    <button key="togli" type="button" disabled={fermo} onClick={premi(() => { fogli.togli(chiave); })} className={pulsante}>
       <span>Togli<Nascosto testo={quale} /></span>
     </button>
   );
@@ -132,7 +134,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
           <Rotella className="text-rame" />
           Preparo la foto…
         </div>
-        {togli && <div className="flex">{togli}</div>}
+        {togli && <div key="pulsanti" className="flex">{togli}</div>}
       </>
     );
   }
@@ -141,8 +143,8 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
     return (
       <>
         {testata}
-        <GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} numero={quante > 1 ? n : null} url={vista.url} rapporto={vista.rapporto} fermo={fermo} />
-        {togli && <div className="flex">{togli}</div>}
+        <GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} numero={quante > 1 ? n : null} url={vista.url} rapporto={vista.rapporto} fermo={fermo} sopra={sopra} />
+        {togli && <div key="pulsanti" className="flex">{togli}</div>}
       </>
     );
   }
@@ -178,7 +180,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div key="pulsanti" className="flex flex-wrap gap-3">
         <a href={vista.url} target="_blank" rel="noopener" onClick={(evento) => { if (troppoPresto(evento)) evento.preventDefault(); }} className={`${pulsante} ${comeCollegamento}`}>
           <span>Guarda in grande<Nascosto testo={quale} /></span>
         </a>
@@ -232,7 +234,7 @@ const dentro = (v: number) => Math.min(1, Math.max(0, v));
 const UN_TOCCO_SI_MUOVE = 6;
 
 // «numero»: quale pagina, se sono più di una.
-function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo }: { fogli: Fogli; pagina: Pagina; numero: number | null; url: string; rapporto: number; fermo: boolean }) {
+function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, sopra }: { fogli: Fogli; pagina: Pagina; numero: number | null; url: string; rapporto: number; fermo: boolean; sopra: string }) {
   const [angoli, setAngoli] = useState<Angoli>(pagina.angoli ?? TUTTA_LA_FOTO);
   const [scelto, setScelto] = useState(0);
   // Toccato apposta: il prossimo tocco sulla foto è suo.
@@ -244,7 +246,7 @@ function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo }: { fogli: Fog
   const id = useId();
   const diQuale = numero === null ? "" : ` pagina ${String(numero)}`;
   // I pulsanti di prima erano qui: il secondo di due tocchi veloci sposterebbe un angolo, o lascerebbe la foto com'è.
-  const troppoPresto = useIlTempoDiVederla();
+  const troppoPresto = useIlTempoDiVederla(sopra);
   // Aperti da un pulsante, che non c'è più: il fuoco va al primo angolo. Se si aprono da soli, con la foto appena arrivata, il fuoco resta dov'è:
   // magari si guarda un'altra pagina.
   useEffect(() => {

@@ -314,7 +314,11 @@ test.describe("Controlla il foglio", () => {
     await guarda(pagina, "p7-7k-preparo");
     await premi(pagina, "Togli la pagina 1");
     await expect(pagina.getByRole("heading", { name: "Pagina 1 di 2" })).toBeFocused();
+    // Chi con la tastiera è su un pulsante che c'è ancora ci resta, quando la foto è pronta.
+    const togli = pagina.getByRole("button", { name: "Togli la pagina 2" });
+    await togli.focus();
     await expect(pagina.getByText("Pronta da inviare.")).toHaveCount(2, { timeout: 25_000 });
+    await expect(togli).toBeFocused();
     await pagina.reload();
     await siFermaAllaLettura(1);
     await scegli(pagina, jpeg(una));
@@ -1062,6 +1066,15 @@ test.describe("Controlla il foglio", () => {
     expect(await doveSono(pagina)).toEqual(partono);
     await expect(pagina.getByText("Angolo scelto: in alto a sinistra")).toBeVisible();
     await expect(angoli.first()).toHaveAttribute("aria-pressed", "true");
+    // Quando cambia o se ne va la pagina sopra, questa sale sotto il dito.
+    await premi(pagina, "Raddrizza il foglio pagina 1");
+    await expect(gliAngoli(pagina)).toHaveCount(8);
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await premiDueVolte("Usa così com'è pagina 1", 'img[alt^="Il foglio fotografato, pagina 1"]', ["la foto", "Togli la pagina 2"]);
+    expect(await doveSono(pagina)).toEqual(partono);
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await premiDueVolte("Togli la pagina 1", '[aria-label="Angoli del foglio"]', ["la foto"]);
+    expect(await doveSono(pagina)).toEqual(partono);
     await pagina.context().close();
   });
 

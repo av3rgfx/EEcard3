@@ -765,6 +765,22 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
     expect(await manda(LUCA, { file, modulo: prima.id })).toMatchObject(MANDATA);
     expect(await risposte()).toEqual([{ id: prima.id, risposta: "di-meno" }]);
   });
+  test("due schede, e in mezzo Marta vende senza rispondere: alla seconda non si dice che ha risposto", async () => {
+    const CHIARA = "chiara.tre@esempio.it";
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario" });
+    await aMano(`insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${casaN(43)}', '${idDi("coproprietario")}', '${ID_AGENZIA}', '2020-01-01')`);
+    await conAccount(personaN(43), CHIARA);
+    await notte(MARZO);
+    il("2027-03-03");
+    const prima = await manda(CHIARA, { casaId: casaN(43) });
+    expect(prima).toMatchObject(MANDATA);
+    await cambiaDovePaga(prova.pool, 43, "bonifico-proprietario", "2027-03-10", idDi("coproprietario"));
+    await aMano(`update proprieta set al = '2027-03-10' where casa_id = '${casaN(43)}' and persona_id = '${ID_MARTA}'`);
+    il("2027-03-12");
+    const seconda = await manda(CHIARA, { casaId: casaN(43), a: idDi("coproprietario"), modulo: prima.id });
+    expect(seconda).toMatchObject({ stato: 409, perche: expect.stringContaining("è cambiato qualcosa per marzo") as string });
+    expect(await salvate()).toBe(1);
+  });
 
   test("cinque passi in fila: carica, cambia, «di meno», contabile per il resto, «Ricevuto»", async () => {
     il("2027-03-02");
