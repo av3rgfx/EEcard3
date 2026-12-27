@@ -504,6 +504,50 @@ test.describe("Controlla il foglio", () => {
     await pagina.context().close();
   });
 
+  test("la schermata di un'app resta intera, anche se ha un riquadro bianco che sembra un foglio; e chi tocca «Invia» mentre la foto cambia non la manda", async ({ browser }) => {
+    const { pagina, unioni } = await entra(browser);
+    const riga = (y: number, scritto: string) => `<text x="150" y="${String(y)}" font-size="44" font-family="sans-serif" fill="#222">${scritto}</text>`;
+    const schermata = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="2532"><rect width="100%" height="100%" fill="#44546a"/><rect x="90" y="420" width="990" height="1500" fill="#fff"/>
+      ${["Banca di Prova", "Bonifico eseguito", "a MARTA FERRI", "1.275,00 EUR", "3 marzo 2027"].map((r, n) => riga(560 + n * 190, r)).join("")}</svg>`)).png().toBuffer();
+    await scegli(pagina, { name: "schermata.png", mimeType: "image/png", buffer: schermata });
+    await expect(pagina.getByText("La foto resta com'è: controlla che si legga tutto.")).toBeVisible(PREPARATA);
+    await pronte(pagina, 1);
+    const [partita = Buffer.alloc(0)] = await partite(pagina);
+    const { width, height, format } = await sharp(partita).metadata();
+    expect([width, height, format]).toEqual([924, 2000, "jpeg"]);
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Ruota" }).click();
+    const invio = pagina.getByRole("button", { name: "Invia a Marta Ferri" });
+    for (let n = 0; n < 15; n += 1) {
+      await invio.dispatchEvent("click");
+      await pagina.waitForTimeout(100);
+    }
+    expect(unioni()).toEqual([]);
+    await pronte(pagina, 1);
+    await invia(pagina);
+    await inviata(pagina);
+    await pagina.context().close();
+  });
+
+  test("un pezzo della pagina che non arriva, o la memoria che non basta: si dice, e non parte un foglio bianco", async ({ browser }) => {
+    const { pagina, foto } = await entra(browser);
+    const avviso = pagina.getByRole("alert");
+    await pagina.route(/controlla-il-foglio/, (r) => r.abort());
+    await scegli(pagina, jpeg(foglio));
+    await expect(avviso).toHaveText("Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.");
+    await expect(avviso).toBeFocused();
+    await pagina.unroute(/controlla-il-foglio/);
+    // Certi telefoni, senza memoria, non danno un errore: la foto disegnata resta vuota.
+    await pagina.addInitScript(() => {
+      CanvasRenderingContext2D.prototype.drawImage = () => undefined;
+    });
+    await pagina.reload();
+    await scegli(pagina, jpeg(foglio));
+    await expect(avviso).toHaveText("Non riusciamo a preparare questa foto. Rifalla, manda il PDF della banca o prova da un altro telefono.", PREPARATA);
+    expect(foto()).toEqual([]);
+    await pagina.context().close();
+  });
+
   test("un browser che nasconde i punti delle immagini: si dice, e non parte una foto illeggibile", async ({ browser }) => {
     const { pagina, foto } = await entra(browser);
     // Come Firefox quando gli si chiede di non farsi riconoscere: al posto dei punti, punti a caso.
