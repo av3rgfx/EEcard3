@@ -40,12 +40,11 @@ const siApre = (c: ContabileDelCliente): c is Aperta => c.siApre !== null;
 // Le sue che aspettano ancora, e quella del mese di oggi: è il fatto del mese. Se dopo l'invio ne è arrivata una parte, il fatto torna a
 // essere quanto manca (PRODUCT.md §12, 26/12/2026): chi l'ha mandata deve ancora pagare il resto. Se era già arrivata prima, la contabile è del resto.
 const sueInAttesa = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.sua && c.aspettano.length > 0);
-export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(casa).find((c) => c.aspettano.includes(delMeseDi(oggi)) && !unaParteDopo(casa, c.siApre.inviata)) ?? null;
-function unaParteDopo(casa: CasaDelCliente, inviata: string): boolean {
+export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(casa).find((c) => c.aspettano.includes(delMeseDi(oggi)) && !unaParteDopo(casa, c.siApre.istante)) ?? null;
+// Conta l'istante in cui i soldi sono stati scritti in Connetto. Il giorno non basta, perché il resto si può pagare lo stesso giorno.
+function unaParteDopo(casa: CasaDelCliente, inviata: number): boolean {
   const { pagamenti, arrivi } = casa.affitto?.mese ?? { pagamenti: [], arrivi: [] };
-  // Di un mese si sa il giorno, non l'ora: nello stesso giorno, i soldi che hanno chiuso una sua contabile di prima sono arrivati prima di questa.
-  const diPrima = new Set(casa.contabili.filter((c) => c.sua).map((c) => c.siApre?.arrivoId));
-  return pagamenti.some((p) => p.giorno >= inviata) || arrivi.some((a) => a.giorno >= inviata && !diPrima.has(a.id));
+  return [...pagamenti, ...arrivi].some((soldi) => soldi.istante > inviata);
 }
 // Quelle che deve confermare chi guarda.
 export const daConfermareLui = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.aLui && c.aspettano.length > 0);

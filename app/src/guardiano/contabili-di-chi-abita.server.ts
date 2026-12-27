@@ -21,6 +21,7 @@ export type ContabileLetta = {
   aId: string;
   a: string;
   inviata: string;
+  istante: number;
   sostituisce: string | null;
   sostituita: boolean;
   abitaAncora: boolean;
@@ -42,7 +43,7 @@ export const ENTRA_DA_SOLO = (persona: SQL, societa: SQL, oggi: string) => sql`e
 // crescono ogni mese.
 export const LE_CONTABILI = (quali: SQL, oggi: string) => sql`(select coalesce(json_agg(json_build_object('id', b.id, 'agenziaId', b.agenzia_id, 'casaId', affitto.casa_id, 'locazioneId', b.locazione_id,
     'diId', coalesce(b.persona_id, b.societa_id), 'di', ${nomeDi(sql`b.persona_id`, sql`b.societa_id`)}, 'aId', coalesce(b.a_persona_id, b.a_societa_id), 'a', ${nomeDi(sql`b.a_persona_id`, sql`b.a_societa_id`)},
-    'inviata', ${A_ROMA(sql`b.inviata_il`)}, 'sostituisce', b.sostituisce_id, 'sostituita', exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id),
+    'inviata', ${A_ROMA(sql`b.inviata_il`)}, 'istante', extract(epoch from b.inviata_il), 'sostituisce', b.sostituisce_id, 'sostituita', exists (select from contabile_di_chi_abita z where z.sostituisce_id = b.id),
     'abitaAncora', exists (select from inquilino q where q.locazione_id = b.locazione_id and (q.persona_id = b.persona_id or q.societa_id = b.societa_id) and q.dal <= ${oggi}::date and (q.al is null or q.al >= ${oggi}::date)),
     'risposta', r.risposta, 'risposto', ${A_ROMA(sql`r.il`)}, 'arrivoId', r.arrivo_id, 'mesi', n.mesi, 'aperti', n.aperti,
     'daSolo', ${ENTRA_DA_SOLO(sql`b.a_persona_id`, sql`b.a_societa_id`, oggi)}
@@ -69,7 +70,7 @@ export const mesiCheAspettano = (c: Pick<ContabileLetta, "sostituita" | "rispost
 
 export type ContabileDelCliente = {
   // Solo se la può aprire: il numero, il giorno, e la risposta con i soldi.
-  siApre: { id: string; aId: string; inviata: string; sostituisce: string | null; risposta: RispostaAllaContabile | null; risposto: string | null; arrivoId: string | null } | null;
+  siApre: { id: string; aId: string; inviata: string; istante: number; sostituisce: string | null; risposta: RispostaAllaContabile | null; risposto: string | null; arrivoId: string | null } | null;
   locazioneId: string;
   di: string;
   sua: boolean;
@@ -89,10 +90,10 @@ export function contabiliDelCliente(lette: readonly ContabileLetta[], fonti: Fon
     const suoi = (mesi: readonly string[]) => mesi.filter((m) => leggeIlMese(fonti, m, oggi));
     const aspettano = suoi(mesiCheAspettano(c));
     if (!apre && aspettano.length === 0) return [];
-    const { id, aId, inviata, sostituisce, risposta, risposto, arrivoId } = c;
+    const { id, aId, inviata, istante, sostituisce, risposta, risposto, arrivoId } = c;
     return [
       {
-        siApre: apre ? { id, aId, inviata, sostituisce, risposta, risposto, arrivoId } : null,
+        siApre: apre ? { id, aId, inviata, istante, sostituisce, risposta, risposto, arrivoId } : null,
         locazioneId: c.locazioneId,
         di: c.di,
         sua: c.diId === chi,

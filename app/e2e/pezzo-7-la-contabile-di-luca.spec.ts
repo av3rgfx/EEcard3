@@ -1,4 +1,5 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { request as chiedi } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
@@ -553,6 +554,12 @@ test.describe("la contabile di Luca", () => {
       const r = await luca.request.get(come);
       expect(r.status(), come).toBe(404);
       expect((await r.body()).length, come).toBeLessThan(200);
+    }
+    // Scritti a mano, come un browser non li manderebbe: chi li legge li mette in ordine, e il risultato è lo stesso file.
+    const cookie = (await luca.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+    for (const come of ["/./_.data", "/%2e/_.data", "\\_.data", "/x/../_.data"]) {
+      const stato = await new Promise((detto, no) => chiedi(APP, { path: suo + come, headers: { cookie } }, (r) => { r.resume(); detto(r.statusCode); }).on("error", no).end());
+      expect(stato, come).toBe(404);
     }
     // Le pagine dell'app li chiedono ancora.
     expect(await apre(luca, `${LA_CASA}.data`)).toBe(200);

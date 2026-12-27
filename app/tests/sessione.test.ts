@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { paginaDellaRichiesta, percorsoSicuro, stessaOrigine } from "../src/accesso/sessione.server";
+import { eUnFile, paginaDellaRichiesta, percorsoSicuro, stessaOrigine } from "../src/accesso/sessione.server";
 
 // Dove si torna dopo l'accesso e da dove si accettano i moduli (src/accesso/sessione.server.ts).
 describe("il ritorno dopo l'accesso", () => {
@@ -41,6 +41,12 @@ describe("il ritorno dopo l'accesso", () => {
 
   test("una pagina che comincia come «entra» ma è un'altra resta valida", () => {
     expect(percorsoSicuro("/entrate")).toBe("/entrate");
+  });
+
+  // Un file lo apre il browser: come pagina dell'app si leggerebbe che non c'è.
+  test("si riconosce un file, comunque sia scritto il suo indirizzo; una pagina no", () => {
+    for (const file of ["/contabili/1/contabile.pdf", "/contabili/1/contabile.pdf?da=email", "/contabili/1/contabile.pdf#page=2", "/contabili/1/contabile.pdf/", "/contabili/1/contabile.PDF", "/tessera/qr.png"]) expect(eUnFile(file), file).toBe(true);
+    for (const pagina of ["/casa", "/casa?file=contabile.pdf", "/ricevute#contabile.pdf", "/contabile.pdf/altro"]) expect(eUnFile(pagina), pagina).toBe(false);
   });
 });
 

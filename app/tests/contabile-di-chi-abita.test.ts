@@ -105,8 +105,9 @@ const eGiaConfermato = async (email: string, contabile: string, visti: string[],
   const { stato, dati } = await (await telefono(email))(`/casa/${casaId}`, { invia: { intento: "gia-confermato", affitto: ID_LOCAZIONE_IN_CORSO, per, contabile, visti: visti.join(",") } });
   return { stato, esito: dati.esito, perche: dati.perche };
 };
-const daSara = (mese: string, visto: number, importo?: string, visti: string[] = []) =>
-  registraLArrivo(prova.db, { operatore: sara, verifica: { base: "detto", come: "telefono", accreditato: "" } }, { locazioneId: ID_LOCAZIONE_IN_CORSO, aChiId: ID_MARTA, modulo: randomUUID() }, { mesi: [`${mese}/${String(visto)}`], visti, incarico: "1", ...(importo !== undefined && { importo }) }, new Date());
+const daSara = (mese: string, visto: number, importo?: string, visti: string[] = []) => daSaraPer([[mese, visto]], importo, visti);
+const daSaraPer = (mesi: [mese: string, visto: number][], importo?: string, visti: string[] = []) =>
+  registraLArrivo(prova.db, { operatore: sara, verifica: { base: "detto", come: "telefono", accreditato: "" } }, { locazioneId: ID_LOCAZIONE_IN_CORSO, aChiId: ID_MARTA, modulo: randomUUID() }, { mesi: mesi.map(([m, visto]) => `${m}/${String(visto)}`), visti, incarico: "1", ...(importo !== undefined && { importo }) }, new Date());
 const soldi = async () => (await righe<{ arrivi: number; totale: number }>("select count(*)::int as arrivi, coalesce(sum(importo), 0)::int as totale from arrivo"))[0];
 const risposte = async () => righe<{ id: string; risposta: string }>("select contabile_id as id, risposta from risposta_alla_contabile order by il, contabile_id");
 const salvate = async () => (await righe<{ n: number }>("select count(*)::int as n from contabile_di_chi_abita"))[0]?.n;
@@ -848,6 +849,48 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     il(giorno, "18:00");
     expect(await manda(LUCA)).toMatchObject(MANDATA);
     expect(await laCasa(LUCA)).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", totale: null, dove: null });
+  });
+
+  // Conta l'ora, non il giorno: chi paga il resto lo stesso giorno non deve rileggerlo da pagare.
+  test.each([
+    ["confermata da Marta", async () => preme(MARTA, await daPremere(MARTA), { importo: "600" }), { stato: 200 }],
+    ["scritta da ƎE", () => daSara(MARZO, 127_500, "600"), { esito: "registrato" }],
+  ])("lo stesso giorno: una parte la mattina, %s, senza nessuna contabile; la sera la contabile è del resto", async (_, arriva, esito) => {
+    il("2027-03-03", "09:00");
+    expect(await arriva()).toMatchObject(esito);
+    expect(await laCasa(LUCA)).toMatchObject(IL_RESTO);
+    il("2027-03-03", "18:00");
+    expect(await manda(LUCA)).toMatchObject(MANDATA);
+    for (const giorno of ["2027-03-03", "2027-03-10"]) {
+      il(giorno, "19:00");
+      expect(await laCasa(LUCA), giorno).toMatchObject({ titolo: "Marzo: contabile inviata a Marta Ferri", totale: null, dove: null });
+    }
+  });
+
+  test("la mattina in contanti a ƎE, la sera la contabile del resto a chi riceve adesso: lo stesso", async () => {
+    await creaCasa(prova.pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO, dovePaga: "agenzia" });
+    await conAccount(personaN(43), "chiara.monti@esempio.it");
+    await notte(MARZO);
+    il("2027-03-04", "09:00");
+    await incassaIn(prova.pool, 43, { giorno: "2027-03-04", parti: [[MARZO, 50_000]] });
+    await cambiaDovePaga(prova.pool, 43, "bonifico-proprietario", "2027-03-04");
+    il("2027-03-04", "18:00");
+    const casaId = casaN(43);
+    expect(await manda("chiara.monti@esempio.it", { casaId })).toMatchObject(MANDATA);
+    expect(await laCasa("chiara.monti@esempio.it", casaId)).toMatchObject({ titolo: expect.stringMatching(/^Marzo: contabile inviata/) as string, totale: null });
+  });
+
+  test("un bonifico solo chiude marzo e dà una parte ad aprile, dopo le due contabili di Luca: per aprile torna quanto manca", async () => {
+    il("2027-03-28");
+    expect(await manda(LUCA)).toMatchObject(MANDATA);
+    await notte(APRILE);
+    il("2027-04-02");
+    const aprile = await manda(LUCA, { mesi: [APRILE] });
+    il("2027-04-08");
+    expect(await daSaraPer([[MARZO, 127_500], [APRILE, 127_500]], "1500")).toMatchObject({ esito: "registrato" });
+    const RESTA = { titolo: "Aprile: manca ancora una parte", totale: "1.050,00 €" };
+    expect(await laCasa(LUCA)).toMatchObject({ ...RESTA, contabili: { daConfermare: [{ id: aprile.id }] } });
+    expect(await laCasa(ANNA)).toMatchObject(RESTA);
   });
 });
 

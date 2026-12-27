@@ -41,17 +41,17 @@ app.use((richiesta, risposta, avanti) => {
   risposta.status(senzaPeso ? 411 : 413).set("Connection", "close").end();
 });
 // Un file lo apre il browser, con il suo indirizzo. Con «.data» in fondo, come l'app chiede i dati di una pagina, React Router lo terrebbe tutto in
-// memoria e lo darebbe senza «no-store»: per i file quella strada non c'è. Si guarda l'indirizzo decodificato, come fa lui.
+// memoria e lo darebbe senza «no-store»: per i file quella strada non c'è. Si guarda l'indirizzo messo in ordine e decodificato, come fa lui.
 const I_DATI_DI_UN_FILE = /\.pdf(?:\/+_?)?\.data$/i;
-const inChiaro = (percorso) => {
+const inChiaro = (richiesta) => {
   try {
-    return decodeURIComponent(percorso);
+    return decodeURIComponent(new URL(`http://connetto${richiesta.originalUrl}`).pathname);
   } catch {
-    return percorso;
+    return richiesta.path;
   }
 };
 app.use((richiesta, risposta, avanti) => {
-  if (!I_DATI_DI_UN_FILE.test(inChiaro(richiesta.path))) return avanti();
+  if (!I_DATI_DI_UN_FILE.test(inChiaro(richiesta))) return avanti();
   risposta.status(404).set("Cache-Control", "no-store").end();
 });
 app.all("/{*tutto}", createRequestHandler({ build, mode: process.env.NODE_ENV }));

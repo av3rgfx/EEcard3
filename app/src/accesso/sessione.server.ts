@@ -67,7 +67,7 @@ export function percorsoSicuro(torna: string | null | undefined, altrimenti = "/
 
 // Dopo l'entrata si torna dove si voleva andare. Un file (la contabile, una ricevuta) non è una pagina dell'app: lo apre il browser, e senza
 // ricaricare resterebbe una pagina vuota. Le pagine invece si aprono senza ricaricare, come sempre.
-export const eUnFile = (torna: string) => /\.(?:pdf|png)$/.test(torna);
+export const eUnFile = (torna: string) => /^[^?#]*\.(?:pdf|png)\/?(?:[?#]|$)/i.test(torna);
 export const tornaA = (torna: string, init?: ResponseInit) => (eUnFile(torna) ? redirectDocument : redirect)(torna, init);
 
 // Un modulo che arriva da un'altra origine non si accetta (la protezione dei cookie SameSite=Lax non basta da sola).

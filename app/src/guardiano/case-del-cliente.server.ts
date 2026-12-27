@@ -34,7 +34,8 @@ type MeseLetto = { mese: string; aggiunto: string | null; manca: number; version
 // I soldi di quel mese arrivati a chi possiede (sessione 7e). «personaId»: chi l'ha confermato; per una società, chi la rappresentava.
 // Il suo nome la richiesta non lo legge: a un altro cliente si dice la società. Se l'ha scritto ƎE, su che cosa si è basata (sessione 7f):
 // chi di ƎE l'ha scritto non si legge.
-type ArrivoLetto = { id: string; aChiId: string; aChi: string; personaId: string | null; giorno: string; importo: number; daEE: boolean } & Pick<SoldiLetti, "base" | "fonte" | "accreditato">;
+// «istante»: quando è stato scritto, in secondi, per dire che cosa è arrivato prima e che cosa dopo.
+type ArrivoLetto = { id: string; aChiId: string; aChi: string; personaId: string | null; giorno: string; istante: number; importo: number; daEE: boolean } & Pick<SoldiLetti, "base" | "fonte" | "accreditato">;
 type IncassoLetto = NumeroDellaRicevuta & {
   id: string;
   ricevutaId: string;
@@ -42,6 +43,7 @@ type IncassoLetto = NumeroDellaRicevuta & {
   societaId: string | null;
   chi: string;
   giorno: string;
+  istante: number;
   mezzo: MezzoDellIncasso;
   // Quanto è andato a questo mese, e tutti i mesi della ricevuta.
   importo: number;
@@ -188,7 +190,7 @@ const CHI_PUO_CONFERMARE = (mese: SQL, oggi: string) => sql`case when d.diretto 
   where puo_ricevere_il_canone(c.id, ${mese}, x.persona, x.societa, ${oggi}::date)) else '[]'::json end`;
 const GLI_ARRIVI = sql`case when d.diretto then (select coalesce(json_agg(json_build_object('id', a.id, 'aChiId', coalesce(a.persona_id, a.societa_id), 'aChi', ${nomeDi(sql`a.persona_id`, sql`a.societa_id`)},
     'personaId', coalesce(a.persona_id, (select rp.persona_id from rappresentante rp where rp.id = a.rappresentante_id)),
-    'giorno', (a.registrato_il at time zone 'Europe/Rome')::date, 'importo', p.importo, 'daEE', a.da_lavoro_id is not null, 'base', a.base, 'fonte', a.fonte, 'accreditato', a.accreditato_il) order by a.registrato_il), '[]')
+    'giorno', (a.registrato_il at time zone 'Europe/Rome')::date, 'istante', extract(epoch from a.registrato_il), 'importo', p.importo, 'daEE', a.da_lavoro_id is not null, 'base', a.base, 'fonte', a.fonte, 'accreditato', a.accreditato_il) order by a.registrato_il), '[]')
   from parte_dell_incasso p join arrivo a on a.id = p.arrivo_id where p.canone_del_mese_id = k.id) else '[]'::json end`;
 
 const meseDiOggi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
@@ -223,7 +225,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
                     'scadenza', v.scadenza, 'canone', v.canone, 'oneri', v.oneri) order by v.posto) from versioni_del_mese(k.id) v),
                   'incassi', (select coalesce(json_agg(json_build_object('id', i.id, 'ricevutaId', r.id, 'numero', r.numero, 'anno', r.anno, 'carta', r.carta, 'blocchetto', r.blocchetto,
                       'personaId', i.persona_id, 'societaId', i.societa_id, 'chi', ${nomeDi(sql`i.persona_id`, sql`i.societa_id`)},
-                      'giorno', i.giorno, 'mezzo', i.mezzo, 'importo', p.importo,
+                      'giorno', i.giorno, 'istante', extract(epoch from i.registrato_il), 'mezzo', i.mezzo, 'importo', p.importo,
                       'mesi', (select json_agg(km.mese order by km.mese) from parte_dell_incasso pm join canone_del_mese km on km.id = pm.canone_del_mese_id
                         where pm.incasso_id = i.id),
                       'consegna', (select json_build_object('id', u.id, 'giorno', u.giorno, 'mezzo', u.mezzo, 'importo', u.importo, 'aChiId', coalesce(u.persona_id, u.societa_id), 'personaId', ${CHI_RICEVE},
@@ -264,7 +266,7 @@ type CifreDelMese = { scadenza: string; canone: number; oneri: number };
 // bonifico sul conto di ƎE: allora «giorno» è quello in cui è arrivato (sessione 7b). I soldi arrivati a chi possiede stanno in «arrivi». «lui»: ha pagato chi guarda, o la società per cui guarda. La ricevuta
 // può mancare: dice anche mesi che chi guarda non può leggere (leggeLaRicevuta, nella tabella).
 // «consegna»: quando chi possiede ha avuto quei soldi, e da chi; vuota se aspettano ancora, e sempre per chi abita la casa.
-export type PagamentoDelMese = NumeroDellaRicevuta & { id: string; chi: string; lui: boolean; giorno: string; mezzo: MezzoDellIncasso; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
+export type PagamentoDelMese = NumeroDellaRicevuta & { id: string; chi: string; lui: boolean; giorno: string; istante: number; mezzo: MezzoDellIncasso; importo: number; ricevutaId: string | null; consegna: ConsegnaDelMese | null };
 // «tu»: chi l'ha ritirata, o ha dato la delega, è la persona che guarda. Di un bonifico (sessione 6e): «aspetta», può ancora
 // essere confermato, perché chi l'ha avuto possiede ancora la casa; «tocca», lo può fare chi guarda; «contabile», la può aprire.
 // «chi» e «conferma.da» sono vuoti quando i soldi sono di una società che non è di chi guarda: il nome di chi la rappresenta lo legge
