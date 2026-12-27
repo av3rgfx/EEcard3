@@ -8,6 +8,7 @@ import { avvisaChiPuo, chiRappresenta, recapitoInJson, type Recapito } from "./a
 import { UUID, type Esecutore } from "./case.server.ts";
 import type { Rifiuto } from "./contabile.ts";
 import { CONTABILI_AL_GIORNO, type PercheNonSiSalva } from "./contabile-di-chi-abita.ts";
+import { daLePagine, riceviUnaFoto, type EsitoDellaFoto } from "./foto.server.ts";
 import { chiLiHaPagati } from "./incasso.server.ts";
 import { conIlPdf, IL_CONTENUTO } from "./pdf-da-fuori.server.ts";
 import { mentreSiRegistra, registratoAdesso, unaVoltaSola } from "./una-volta-sola.server.ts";
@@ -19,7 +20,8 @@ import { mentreSiRegistra, registratoAdesso, unaVoltaSola } from "./una-volta-so
 
 // «per»: la società per cui guarda, se è sua. «aId»: chi riceve quei soldi, e «mesi», com'erano nella pagina. «modulo»: il numero nato con
 // la pagina, che è anche quello della contabile: lo stesso file mandato due volte si salva una volta sola.
-export type ContabileMandata = { casaId: string; per: string; modulo: string; aId: string; mesi: string[]; sostituisce: string | null };
+// «foto»: le pagine già mandate, al posto del file.
+export type ContabileMandata = { casaId: string; per: string; modulo: string; aId: string; mesi: string[]; sostituisce: string | null; foto: string[] | null };
 export type EsitoDellInvio = { esito: "registrato" } | { esito: "non-trovata" } | { esito: "rifiutata"; perche: Rifiuto } | PercheNonSiSalva;
 
 type SiManda = { locazioneId: string; aId: string; mesi: string[] };
@@ -90,16 +92,16 @@ export async function riceviLaContabileDiChiAbita(
   }
 
   const esito = await mentreSiRegistra(modulo, () =>
-    conIlPdf(corpo, dichiarati, ({ aPezzi }) =>
+    conIlPdf<EsitoDellInvio>({ chi: personaId, corpo, dichiarati, daFoto: daLePagine(db, { personaId }, casaId, mandata.foto) }, ({ impronta, aPezzi }) =>
       unaVoltaSola<EsitoDellInvio>(db, {
         async blocca(tx) {
           await aPezzi(tx);
           return (await tx.execute(sql`select 1 from casa where id = ${casaId} for no key update`)).rows.length > 0;
         },
         giaArrivato: async (esecutore) => {
-          // Fuori dalla transazione i pezzi non ci sono più: il numero era di un'altra cosa.
+          // Fuori dalla transazione il numero era di un'altra cosa.
           if (esecutore === db) return false;
-          return (await esecutore.execute(sql`select 1 from contabile_di_chi_abita b where b.id = ${modulo} and b.caricata_da = ${personaId} and b.impronta = encode(sha256(${IL_CONTENUTO}), 'hex')`)).rows.length > 0;
+          return (await esecutore.execute(sql`select 1 from contabile_di_chi_abita b where b.id = ${modulo} and b.caricata_da = ${personaId} and b.impronta = ${impronta}`)).rows.length > 0;
         },
         async registra(tx) {
           const ora = await rilette(tx, personaId, oggi);
@@ -110,9 +112,9 @@ export async function riceviLaContabileDiChiAbita(
           const { locazioneId, mesi } = siManda;
           const il = sql`${adesso.toISOString()}::timestamptz`;
           await tx.execute(sql`
-            insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, sostituisce_id, contenuto, inviata_il)
+            insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, sostituisce_id, contenuto, impronta, inviata_il)
             select ${modulo}, l.id, l.agenzia_id, ${per ? null : personaId}::uuid, ${per || null}::uuid, ${personaId}, ${per ? sql`(select r.id from rappresentante r where r.societa_id = ${per} and r.persona_id = ${personaId} and r.dal <= ${oggi}::date and (r.al is null or r.al >= ${oggi}::date) limit 1)` : sql`null::uuid`},
-              (select p.id from persona p where p.id = ${siManda.aId}), (select s.id from societa s where s.id = ${siManda.aId}), ${sostituisce}::uuid, ${IL_CONTENUTO}, ${il}
+              (select p.id from persona p where p.id = ${siManda.aId}), (select s.id from societa s where s.id = ${siManda.aId}), ${sostituisce}::uuid, ${IL_CONTENUTO}, ${impronta}, ${il}
             from locazione l where l.id = ${locazioneId}`);
           await tx.execute(sql`insert into mese_della_contabile (contabile_id, mese) values ${sql.join(mesi.map((mese) => sql`(${modulo}, ${mese}::date)`), sql`, `)}`);
           return { esito: "registrato" };
@@ -123,6 +125,13 @@ export async function riceviLaContabileDiChiAbita(
   // Una che ne sostituisce un'altra non manda niente: chi conferma ha già il suo messaggio.
   if (registratoAdesso(esito) && sostituisce === null) await avvisaDellaContabile(db, modulo, oggi);
   return esito;
+}
+
+// Una foto della contabile, che aspetta le altre. Solo da chi abita e ha una contabile da mandare, o una già mandata da sostituire. Se quei mesi
+// intanto sono pagati si dice quando le foto diventano una contabile, con chi l'ha scritto.
+export async function riceviLaFotoDiChiAbita(db: Database, personaId: string, viste: LeCaseDelCliente, casaId: string, corpo: ReadableStream<Uint8Array> | null, dichiarati: number | null): Promise<EsitoDellaFoto> {
+  if (!viste.case.some((c) => c.casaId === casaId && c.ruolo === "inquilino" && (c.daMandare.length > 0 || c.contabili.some((b) => b.sua)))) return { esito: "non-trovata" };
+  return riceviUnaFoto(db, { personaId }, casaId, { corpo, dichiarati });
 }
 
 // «Una contabile da confermare» (scelta L; PRODUCT.md §10.5): solo a chi riceve quei soldi, o a chi rappresenta oggi la società. Senza

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { inParole, type DatiDellaRicevuta } from "../src/lavoro/ricevuta";
-import { comeImmagine, componi, INSIEME, TypstNonRiuscito } from "../src/typst.server";
+import { INSIEME } from "../src/programmi.server";
+import { comeImmagine, componi, TypstNonRiuscito } from "../src/typst.server";
 
 // Typst dietro un punto solo del codice (pezzo 5, sessione 5c; ARCHITECTURE.md, «Esiti della sessione 5c»): un tempo massimo,
 // pochi programmi insieme, nessun segreto dell'app al programma. Il programma vero è quello di «npm run typst».

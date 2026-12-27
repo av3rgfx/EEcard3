@@ -1,12 +1,13 @@
 // La contabile di chi abita (pezzo 7, sessione 7h): ciò che serve sia al server sia alla pagina.
 import type { Rifiuto } from "./contabile.ts";
+import { DELLE_FOTO } from "./foto.ts";
 
 // «Non è arrivato» arriva con il pezzo 9, «arrivato a ƎE» con il 17-bis.
 export const RISPOSTE_ALLA_CONTABILE = ["arrivato", "di-meno", "gia-confermato"] as const;
 export type RispostaAllaContabile = (typeof RISPOSTE_ALLA_CONTABILE)[number];
 
-// Le stesse regole della contabile di ƎE (contabile.ts), dette a chi ha fatto il bonifico: che cosa non va e che cosa fare. Le foto arrivano
-// con le sessioni 7j–7l.
+// Le stesse regole della contabile di ƎE (contabile.ts), dette a chi ha fatto il bonifico: che cosa non va e che cosa fare. Il server prende già
+// le foto (sessione 7j); la pagina le chiede dalla 7k, e fino ad allora dice di no.
 export function rifiutoPerChiAbita(perche: Rifiuto): string {
   switch (perche) {
     case "non-pdf":
@@ -17,6 +18,8 @@ export function rifiutoPerChiAbita(perche: Rifiuto): string {
       return "Questo file è troppo grande: al massimo 20 MB. Serve solo la contabile di questo bonifico.";
     case "troppe-pagine":
       return "Questo file è troppo lungo: al massimo 20 pagine. Serve solo la contabile di questo bonifico.";
+    default:
+      return DELLE_FOTO[perche];
   }
 }
 

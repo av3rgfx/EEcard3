@@ -1199,9 +1199,9 @@ export const contabileDellaConsegna = pgTable(
     caricataIl: creatoIl("caricata_il"),
     consegnaId: uuid("consegna_id").references(() => consegna.id),
     contenuto: file("contenuto").notNull(),
-    impronta: text("impronta")
-      .notNull()
-      .generatedAlwaysAs(sql`encode(sha256(contenuto), 'hex')`),
+    // Del file com'è arrivato (sessione 7j, scelta J): di una contabile fotografata, delle foto prima di riscriverle (foto.server.ts). La scrive chi
+    // salva; se manca, il database la calcola da «contenuto», ed è la stessa cosa per un PDF (migrazione 0039).
+    impronta: text("impronta").notNull(),
   },
   (t) => [
     foreignKey({ name: "contabile_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
@@ -1212,6 +1212,32 @@ export const contabileDellaConsegna = pgTable(
     index("contabile_della_consegna_impronta_indice").on(t.agenziaId, t.impronta),
     // 20 MB (src/lavoro/contabile.ts).
     check("contabile_peso", sql`octet_length(${t.contenuto}) between 1 and 20971520`),
+  ],
+);
+
+// Le foto di un foglio che aspettano di diventare un PDF solo (pezzo 7, sessione 7j; foto.server.ts): ciascuna già riscritta, quindi senza il
+// luogo, l'ora e il telefono. È di chi l'ha mandata e di quella casa, e nessun altro la apre o la unisce. Unita resta fino al lavoro
+// notturno, che le toglie tutte: così lo stesso invio, ripetuto dopo una rete caduta, dà lo stesso file. «impronta»: della foto com'è arrivata.
+export const paginaFotografata = pgTable(
+  "pagina_fotografata",
+  {
+    id: id(),
+    casaId: uuid("casa_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    personaId: uuid("persona_id"),
+    daLavoroId: uuid("da_lavoro_id").references(() => accountDiLavoro.id),
+    inviataIl: creatoIl("inviata_il"),
+    contenuto: file("contenuto").notNull(),
+    impronta: text("impronta").notNull(),
+  },
+  (t) => [
+    check("pagina_fotografata_di_uno_solo", sql`(${t.personaId} is null) <> (${t.daLavoroId} is null)`),
+    foreignKey({ name: "pagina_fotografata_casa_della_stessa_agenzia", columns: [t.casaId, t.agenziaId], foreignColumns: [casa.id, casa.agenziaId] }),
+    foreignKey({ name: "pagina_fotografata_persona_della_stessa_agenzia", columns: [t.personaId, t.agenziaId], foreignColumns: [persona.id, persona.agenziaId] }),
+    index("pagina_fotografata_casa_id_indice").on(t.casaId, t.agenziaId),
+    index("pagina_fotografata_persona_id_indice").on(t.personaId, t.agenziaId),
+    indice("pagina_fotografata", t.daLavoroId),
+    check("pagina_fotografata_peso", sql`octet_length(${t.contenuto}) between 1 and 20971520`),
   ],
 );
 
@@ -1260,9 +1286,8 @@ export const contabileDiChiAbita = pgTable(
     inviataIl: creatoIl("inviata_il"),
     sostituisceId: uuid("sostituisce_id"),
     contenuto: file("contenuto").notNull(),
-    impronta: text("impronta")
-      .notNull()
-      .generatedAlwaysAs(sql`encode(sha256(contenuto), 'hex')`),
+    // Come per quella di ƎE, qui sopra.
+    impronta: text("impronta").notNull(),
   },
   (t) => [
     diUnaPersonaODiUnaSocieta("contabile_di_chi_abita_di_una_persona_o_di_una_societa", t),

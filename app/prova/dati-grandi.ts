@@ -689,6 +689,8 @@ async function aBlocchi<T>(righe: T[], inserisci: (blocco: T[]) => Promise<unkno
   for (let i = 0; i < righe.length; i += 1000) await inserisci(righe.slice(i, i + 1000));
 }
 
+// Ogni contabile di questi dati ha lo stesso contenuto finto. Si scrive qui perché le regole del database, mentre si caricano, sono spente.
+const IMPRONTA = sql`encode(sha256('%PDF-finto'), 'hex')`;
 // Carica i dati grandi in un database di prova vuoto, al posto di quelli che c'erano.
 export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
   await svuota(db);
@@ -852,11 +854,11 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
           left join lateral (select r.id, r.persona_id from rappresentante r where r.societa_id = q.societa_id and r.dal <= k.mese and (r.al is null or r.al > k.mese + 31) limit 1) r on true
         where abs(hashtext(k.id::text)) % 4 > 0 and k.mese >= c.attiva_dal and (t.pagato < t.dovuto or x.id is not null) and (q.societa_id is null or r.id is not null)
       ), cambiate as (
-        insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, inviata_il, contenuto)
-        select prima_id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, il - interval '1 hour', '%PDF-finto' from mandate where caso % 10 = 1
+        insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, inviata_il, contenuto, impronta)
+        select prima_id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, il - interval '1 hour', '%PDF-finto', ${IMPRONTA} from mandate where caso % 10 = 1
       ), buone as (
-        insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, inviata_il, contenuto, sostituisce_id)
-        select id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, il, '%PDF-finto', case when caso % 10 = 1 then prima_id end from mandate
+        insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, inviata_il, contenuto, impronta, sostituisce_id)
+        select id, locazione_id, agenzia_id, persona_id, societa_id, caricata_da, rappresentante_id, a_persona_id, a_societa_id, il, '%PDF-finto', ${IMPRONTA}, case when caso % 10 = 1 then prima_id end from mandate
       ), mesi as (
         insert into mese_della_contabile (contabile_id, mese) select id, mese from mandate union all select prima_id, mese from mandate where caso % 10 = 1
       )
@@ -893,8 +895,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
           case when caso % 3 = 0 then '{}'::jsonb end
         from contate returning agenzia_id, anno, numero
       ), contabili as (
-        insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, caricata_il, consegna_id, contenuto)
-        select casa_id, agenzia_id, da_lavoro_id, giorno + interval '10 hours', consegna_id, '%PDF-finto' from contate where caso % 3 = 0
+        insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, caricata_il, consegna_id, contenuto, impronta)
+        select casa_id, agenzia_id, da_lavoro_id, giorno + interval '10 hours', consegna_id, '%PDF-finto', ${IMPRONTA} from contate where caso % 3 = 0
       ), serie as (
         insert into serie_delle_ricevute (agenzia_id, di, anno, ultimo) select agenzia_id, 'consegna', anno, max(numero) from numerate group by agenzia_id, anno
       ), fatti as (

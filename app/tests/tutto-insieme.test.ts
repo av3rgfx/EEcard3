@@ -66,7 +66,7 @@ const contanti = (casa: number, modulo = randomUUID()) => () =>
 const contabile = (casa: number, { modulo = randomUUID(), sostituisce = null, file = unPdf({ testo: `Bonifico ${modulo}` }) }: { modulo?: string; sostituisce?: string | null; file?: Buffer } = {}) => async () => {
   const [letta] = (await prova.db.execute<{ lette: Parameters<typeof leCaseDelCliente>[0] }>(sql`select ${leCaseInSql(OGGI)} as lette from persona where id = ${personaN(1)}`)).rows;
   if (!letta) throw new Error("manca chi abita");
-  const mandata = { casaId: casaN(casa), per: "", modulo, aId: casa === 3 ? GLICINI : MARTA, mesi: [MARZO], sostituisce };
+  const mandata = { casaId: casaN(casa), per: "", modulo, aId: casa === 3 ? GLICINI : MARTA, mesi: [MARZO], sostituisce, foto: null };
   const { esito } = await riceviLaContabileDiChiAbita(prova.db, personaN(1), leCaseDelCliente(letta.lette, personaN(1), OGGI), mandata, new Blob([new Uint8Array(file)]).stream(), file.length, ADESSO);
   return { esito: `contabile: ${esito}` };
 };

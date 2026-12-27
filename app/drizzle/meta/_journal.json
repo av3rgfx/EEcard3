@@ -274,6 +274,13 @@
       "when": 1798311134826,
       "tag": "0038_contabile_di_chi_abita",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798343937099,
+      "tag": "0039_foto_del_foglio",
+      "breakpoints": true
     }
   ]
 }
