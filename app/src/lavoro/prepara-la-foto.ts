@@ -201,10 +201,13 @@ async function raddrizzata({ extractDocument }: Strumento, foto: HTMLCanvasEleme
   const { output } = await extractDocument(foto, { topLeft, topRight, bottomRight, bottomLeft }, { output: "canvas" });
   if (!(output instanceof HTMLCanvasElement)) return null;
   const foglio = ridotta(output, LATO);
-  schiarisci(foglio);
-  const immagine = await inJpeg(foglio.tela);
-  svuota(output, foglio.tela);
-  return immagine;
+  svuota(output);
+  try {
+    schiarisci(foglio);
+    return await inJpeg(foglio.tela);
+  } finally {
+    svuota(foglio.tela);
+  }
 }
 
 // La luce cambia da un lato all'altro del foglio: la si stima dal punto più chiaro di ogni quadretto, che è la carta, la si ammorbidisce e si divide.
@@ -267,11 +270,12 @@ export async function preparaLaFoto(file: File): Promise<Preparata> {
     svuota(foto);
   }
 }
-// Con gli angoli scelti da chi guarda, dalla foto di partenza e non da quella già ridotta. Null: non ci si riesce, e resta com'è.
-export async function raddrizzaLaFoto(file: File, angoli: Angoli): Promise<Immagine | null> {
+// Con gli angoli scelti da chi guarda, dalla foto di partenza e non da quella già ridotta, «intera»; se intanto è sparita dal telefono, da questa.
+// Null: non ci si riesce, e resta com'è.
+export async function raddrizzaLaFoto(file: File, intera: Blob, angoli: Angoli): Promise<Immagine | null> {
   const strumento = await loStrumento();
   if (!strumento) return null;
-  const foto = await apri(file);
+  const foto = await apri(file).catch(() => apri(intera));
   try {
     return await raddrizzata(strumento, foto, angoli);
   } catch {

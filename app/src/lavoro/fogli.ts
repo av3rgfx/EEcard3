@@ -34,7 +34,7 @@ export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: 
 export type Risposta = { id: string } | { rifiuto: string; riprova: boolean } | "caduta" | "sito" | "altro";
 export type Strumenti = {
   prepara: (file: File) => Promise<Preparata>;
-  raddrizza: (file: File, angoli: Angoli) => Promise<Immagine | null>;
+  raddrizza: (file: File, intera: Blob, angoli: Angoli) => Promise<Immagine | null>;
   gira: (jpeg: Blob, giri: number) => Promise<Immagine>;
   manda: (jpeg: Blob, segnale: AbortSignal, partito: (percento: number) => void) => Promise<Risposta>;
 };
@@ -124,7 +124,8 @@ export class Fogli {
   raddrizza(chiave: number, angoli: Angoli) {
     this.#cambia(chiave, (p) => ({ ...this.#daRifare(p), angoli, correggi: false }));
     this.#inFila(chiave, async (p) => {
-      const dritta = await this.#strumenti.raddrizza(p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
+      if (!p.intera) return;
+      const dritta = await this.#strumenti.raddrizza(p.file, p.intera.jpeg, sullaFotoDiPartenza(angoli, p.giri.intera));
       if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
       else {
         this.avvisa("Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");

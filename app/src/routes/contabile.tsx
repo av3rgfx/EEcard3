@@ -306,7 +306,18 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     <>
       <Titolo titolo={sostituisce !== null ? `Sostituisci la contabile ${primo.di}` : soloUna ? `Contabile ${primo.di}` : "Contabile del bonifico"} sotto={[pagina.indirizzo, soloUna ? primo.cifra : null].filter(Boolean).join(" · ")} />
       <div ref={corpo} className={cartaDelModulo}>
-        <form onSubmit={(evento) => void manda(evento)} className="flex min-w-0 flex-col gap-6">
+        <form
+          onSubmit={(evento) => void manda(evento)}
+          // Al computer un file si può anche trascinare. Se non lo si ferma, il browser lo apre al posto della pagina, e le foto si perdono.
+          onDragOver={(evento) => {
+            evento.preventDefault();
+          }}
+          onDrop={(evento) => {
+            evento.preventDefault();
+            const file = [...evento.dataTransfer.files];
+            if (!inCorso) void (mostrato.stato === "foto" ? aggiungi(file) : scegli(file));
+          }}
+          className="flex min-w-0 flex-col gap-6">
           <p className="text-base wrap-anywhere">
             {sostituisce !== null
               ? `Quella nuova prende il posto di quella inviata ${pagina.inviataPrima ?? ""}: ${chiLaApre} vede solo quella nuova, senza un altro messaggio. Quella di prima la apri solo tu, e ƎE.`
@@ -421,7 +432,7 @@ function IlFile({ scelto, campo, scegli, fermo }: { scelto: Scelto; campo: React
         />
       </div>
       <p id="file-aiuto" className={`text-secondario text-testo-secondario ${buono ? "sr-only" : ""}`}>
-        Un PDF fino a 20 pagine e 20&nbsp;MB, oppure fino a 5 foto.
+        Un PDF fino a 20 pagine e 20&nbsp;MB, oppure fino a 5 foto. <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">Puoi anche trascinare qui il file.</span>
       </p>
     </div>
   );

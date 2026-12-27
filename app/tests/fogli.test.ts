@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { spedito } from "../src/lavoro/carica-la-contabile.tsx";
 import { Fogli, PRIMA_DI_MANDARLA_MS, PRIMA_DI_RIPROVARE_MS, PRIMA_DI_RIUNIRE_MS, type Risposta, type Strumenti } from "../src/lavoro/fogli.ts";
 import { FotoNonVa, giraGliAngoli, sonoUnFoglio, sullaFotoDiPartenza, type Angoli, type Preparata } from "../src/lavoro/prepara-la-foto.ts";
 
@@ -27,7 +28,7 @@ function banco(sempre?: (testo: string, volta: number) => Risposta) {
       const trovato = testo.startsWith("foglio");
       return { intera: jpeg(testo), angoli: trovato || testo.startsWith("forse") ? ANGOLI : null, dritta: trovato ? jpeg(`${testo} dritto`) : null, strumento: !testo.startsWith("senza") };
     },
-    async raddrizza(file, angoli) {
+    async raddrizza(file, _, angoli) {
       angoliUsati.push(angoli);
       return (await file.text()).startsWith("storto") ? null : jpeg(`${await file.text()} a mano`);
     },
@@ -351,4 +352,8 @@ describe("il foglio", () => {
     expect(sonoUnFoglio(ANGOLI)).toBe(true);
     for (const no of [[b, a, c, d], [a, a, c, d], [a, b, { x: 0.3, y: 0.3 }, d], [a, d, c, b]] as const) expect(sonoUnFoglio(no)).toBe(false);
   });
+});
+
+test("chi ha già fermato l'invio non resta ad aspettare una risposta che non arriva", async () => {
+  expect(await spedito(new Blob(["foto"]), "/mai", AbortSignal.abort(), () => undefined)).toBeNull();
 });

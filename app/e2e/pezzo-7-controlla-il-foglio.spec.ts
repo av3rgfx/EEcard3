@@ -1,4 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { type Browser, expect, type Page, type Request, test } from "@playwright/test";
 import sharp from "sharp";
 import { fotoDelFoglio, SEGRETI, SUL_TAVOLO, unaFoto } from "../prova/foto-finte.ts";
@@ -430,6 +433,46 @@ test.describe("Controlla il foglio", () => {
     await pagina.getByRole("button", { name: "Sostituisci la contabile" }).click();
     await expect(pagina.getByText("Contabile sostituita. Quella di prima la apri solo tu, e ƎE.")).toBeVisible(PREPARATA);
     expect(await contabili()).toHaveLength(2);
+    await pagina.context().close();
+  });
+
+  test("la foto sparisce dal telefono dopo averla scelta: la pagina resta, e si raddrizza ancora", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    const cartella = await mkdtemp(path.join(tmpdir(), "connetto-prova-"));
+    const file = path.join(cartella, "scatto.jpg");
+    await writeFile(file, foglio);
+    await pagina.locator("input[type=file]").first().setInputFiles(file);
+    await pronte(pagina, 1);
+    await rm(cartella, { recursive: true });
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Usa così com'è" }).click();
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Raddrizza il foglio" }).click();
+    await pagina.getByRole("button", { name: "Raddrizza il foglio" }).click();
+    await expect(pagina.getByText("Foglio raddrizzato: controlla che ci sia tutto.")).toBeVisible(PREPARATA);
+    await pronte(pagina, 1);
+    await expect(pagina.getByRole("alert")).toHaveCount(0);
+    await pagina.context().close();
+  });
+
+  test("al computer una foto si può trascinare nel riquadro, e poi un'altra: la pagina non se ne va", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    await pagina.setViewportSize(COMPUTER);
+    await expect(pagina.getByText("Puoi anche trascinare qui il file.")).toBeVisible();
+    const lascia = async (dove: string, buffer: Buffer, nome: string) => {
+      const dati = await pagina.evaluateHandle(({ base64, nome }) => {
+        const d = new DataTransfer();
+        d.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], nome, { type: "image/jpeg" }));
+        return d;
+      }, { base64: buffer.toString("base64"), nome });
+      const fermati = await pagina.getByText(dove).evaluate((punto, dataTransfer) => ["dragover", "drop"].map((tipo) => !punto.dispatchEvent(new DragEvent(tipo, { bubbles: true, cancelable: true, dataTransfer }))), dati);
+      // Fermato: se no il browser aprirebbe il file al posto della pagina.
+      expect(fermati).toEqual([true, true]);
+    };
+    await lascia("Puoi anche trascinare qui il file.", foglio, "a.jpg");
+    await pronte(pagina, 1);
+    await lascia("Pronta da inviare.", seconda, "b.jpg");
+    await pronte(pagina, 2);
     await pagina.context().close();
   });
 

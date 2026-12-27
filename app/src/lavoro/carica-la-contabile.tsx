@@ -106,16 +106,18 @@ export function spedisci(invio: XMLHttpRequest, file: Blob | null, dove: string,
 // Lo stesso, per chi aspetta la risposta. Fermato da chi l'ha chiesto, è come se fosse caduto: chi chiede non ascolta più.
 export const spedito = (file: Blob | null, dove: string, segnale: AbortSignal, partito: (percento: number) => void, tipo?: string): Promise<{ testo: string; stato: number } | null> =>
   new Promise((fatto) => {
-    const invio = new XMLHttpRequest();
     const caduta = () => {
       fatto(null);
     };
-    invio.onabort = caduta;
+    if (segnale.aborted) {
+      caduta();
+      return;
+    }
+    const invio = new XMLHttpRequest();
     segnale.addEventListener("abort", () => {
       invio.abort();
       caduta();
     });
-    if (segnale.aborted) return;
     spedisci(invio, file, dove, { partito, caduta, risposta: (testo, stato) => { fatto({ testo, stato }); } }, tipo);
   });
 
