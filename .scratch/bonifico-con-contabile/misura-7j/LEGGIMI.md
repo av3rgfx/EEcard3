@@ -157,24 +157,25 @@ Corretto il programma: una pagina riscritta ha al massimo 3 milioni di punti e 8
 | adesso, il massimo: 3 milioni di punti, 800 KB l'una | **113 MB** | 72 MB |
 | la foto del telefono, 1414×2000, 317 KB l'una | 101 MB | 63 MB |
 
-Corretta anche la misura: cinque foto diverse per tipo, e la peggiore è la grana. Gli otto giri, stesso ordine e stesse regole di prima, sul codice corretto:
+Corretta anche la misura: cinque foto diverse per tipo, e la peggiore è la grana da 12,9 MB. Gli otto giri, stesso ordine e stesse regole di prima, sul codice corretto:
 
-| Giro | Picco | `docker stats` | App | Foto | Ricevuta più lenta |
+| Giro | Picco | `docker stats` | App | L'altro programma | Ricevuta più lenta |
 |---|---|---|---|---|---|
-| misto 1 | 161 | 172 | 107 | 46 | 1,3 s |
-| peggiori 1 | 168 | 180 | 112 | 49 | 2,3 s |
-| misto 2 | 166 | 251 | 109 | 50 | 1,4 s |
-| peggiori 2 | **174** | 202 | 118 | 48 | 2,5 s |
-| misto 3 | 165 | 182 | 110 | 47 | 1,2 s |
-| peggiori 3 | 170 | 181 | 109 | 53 | 2,5 s |
-| tetto vero 210, misto | 163 | 184 | 111 | 46 | 1,3 s |
-| tetto vero 210, peggiori | 167 | 183 | 108 | 53 | 2,3 s |
+| misto 1 | 168 | 180 | 109 | 52 | 1,4 s |
+| peggiori 1 | 174 | 186 | 120 | 47 | 2,6 s |
+| misto 2 | 166 | 178 | 110 | 48 | 1,2 s |
+| peggiori 2 | 174 | 187 | 113 | 53 | 2,8 s |
+| misto 3 | 163 | 214 | 103 | 53 | 1,3 s |
+| peggiori 3 | 166 | 179 | 112 | 47 | 2,6 s |
+| tetto vero 210, misto | 164 | 205 | 104 | 54 | 1,7 s |
+| tetto vero 210, peggiori | 175 | 203 | 115 | 54 | 1,5 s |
+| peggiori, 120 secondi | **179** | 191 | 116 | 56 | 2,7 s |
 
-**Passano,** con il limite di prima: nessun programma chiuso, nessun lavoro perso, 19–23 foto salvate a giro. Con le peggiori le ricevute aspettano di più, perché una foto tutta grana
-si riscrive tre volte prima di starci (0,8 s invece di 0,3).
+**Passano,** con il limite di prima: nessun programma chiuso, nessun lavoro perso, 16–23 foto salvate a giro. Con le peggiori le ricevute aspettano di più, perché una foto tutta grana
+si riscrive tre volte prima di starci (0,8 s invece di 0,3). *Il giro da 120 secondi* c'è perché in 45 le cinque foto più pesanti non arrivano a unirsi: lì le unioni riuscite sono 8 su 8.
+*Prima di questi* ne avevo fatti dieci con una grana meno pesante (11,7 MB e non 12,9, trovato alla seconda rilettura): da 161 a 175 MB, tutti passati.
 
-*Nei giri «peggiori» da 45 secondi le cinque foto non arrivano a unirsi.* Perciò due giri da 120 secondi (`--quali=peggiore --secondi=120`), con 7 e 8 unioni riuscite: **174** e **175** MB
-(`docker stats` 185 e 228). E il carico del lettore, rifatto uguale: **162, 170 e 165** MB dove prima dava 216 e 208, con 24 unioni riuscite su 24; con anche i PDF da 20 MB, **179** MB (prima 190) e 6 unioni su 6. Rifatto da lui sullo stesso codice: 160 MB, e 173 con i PDF. In tutti, nessun programma chiuso e nessuna cartella rimasta.
+E il carico del lettore, rifatto uguale: **162, 170 e 165** MB dove prima dava 216 e 208, con 24 unioni riuscite su 24; con anche i PDF da 20 MB, **179** MB (prima 190) e 6 unioni su 6. Rifatto da lui sullo stesso codice: 160 MB, e 173 con i PDF. In tutti, nessun programma chiuso e nessuna cartella rimasta.
 
 ### Chi apre un file da solo
 Quaranta aperture del file piccolo e venti del grande, tre volte prima e tre dopo, alternate; mediane in ms. «Prima»: pezzi da 1 MB e nessuna variabile.
