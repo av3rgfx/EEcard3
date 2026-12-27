@@ -397,6 +397,7 @@ describe("quando tutti mandano insieme", () => {
 
   test("la stessa persona ne manda al massimo cinque insieme, fra foto e PDF: la sesta si rifiuta senza leggerla, e gli altri mandano le loro", async () => {
     const lascia: (() => void)[] = [];
+    const sua = await pronta(LUCA, foglio);
     const appesa = () => new ReadableStream<Uint8Array>({ start: (strada) => { strada.enqueue(new Uint8Array(foglio)); lascia.push(() => { strada.close(); }); } });
     const cinque = Array.from({ length: 5 }, () => mandaUnaFoto(LUCA, foglio, { flusso: appesa() }));
     await vi.waitFor(() => { expect(inSospeso()).toHaveLength(5); });
@@ -407,6 +408,9 @@ describe("quando tutti mandano insieme", () => {
     const q = new URLSearchParams({ modulo: randomUUID(), per: "", a: ID_MARTA, mesi: MARZO });
     const pdf = await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile/file?${q.toString()}`, { file: aPezzi(unPdf()), peso: 100 });
     expect([pdf.stato, pdf.dati.rifiuto]).toEqual([422, DELLA_FILA["troppi-insieme"]]);
+    // Unendo le foto si dice la stessa cosa di una foto: sono ancora nella pagina, e non c'è un file da scegliere di nuovo.
+    const unita = await unisce(LUCA, [sua]);
+    expect([unita.stato, unita.rifiuto]).toEqual([422, DELLA_FILA_CON_LE_FOTO["troppi-insieme"]]);
     expect((await mandaUnaFoto(ANNA, foglio)).stato).toBe(200);
     for (const via of lascia) via();
     expect((await Promise.all(cinque)).map((f) => f.stato)).toEqual([200, 200, 200, 200, 200]);

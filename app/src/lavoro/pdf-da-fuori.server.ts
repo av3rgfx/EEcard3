@@ -167,7 +167,11 @@ async function rifiutoDaDentro(file: string, arrivato: boolean): Promise<Rifiuto
     if (!(await haLaPagina(file, 1))) return "non-si-apre";
     return (await haLaPagina(file, PAGINE_DELLA_CONTABILE + 1)) ? "troppe-pagine" : null;
   } catch (errore) {
-    if (arrivato && errore instanceof TypstNonRiuscito && errore.code === "TYPST_TEMPO") return "ci-mette-troppo";
+    if (arrivato && errore instanceof TypstNonRiuscito && errore.code === "TYPST_TEMPO") {
+      // Chi l'ha mandato lo legge, ma se rallenta il server si deve vedere anche nei registri.
+      console.error(`Un PDF arrivato da fuori non si è aperto in tempo: codice=${errore.code}`);
+      return "ci-mette-troppo";
+    }
     throw errore;
   }
 }

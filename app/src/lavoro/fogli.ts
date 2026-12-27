@@ -30,11 +30,14 @@ export type Pagina = {
   invio: Invio;
 };
 // «rileggi»: cresce quando il server risponde altro, e la pagina va riletta. I mesi, intanto, possono essere stati pagati, o l'ingresso scaduto.
-// «leggo»: quante scelte si stanno ancora leggendo, prima di sapere se sono foto.
-export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: string | null } | null; annuncio: string; rileggi: number; leggo: number };
+// «leggo»: quante scelte si stanno ancora leggendo, prima di sapere se sono foto. Dell'avviso, «di»: la pagina che non si è riusciti a cambiare, e
+// quando ci si riesce non è più vero; «subito»: risponde a chi ha appena scelto un file, e non arriva mentre si fa altro.
+type Avviso = { testo: string; nome: string | null; di: number | null; subito: boolean };
+export type Stato = { pagine: readonly Pagina[]; avviso: Avviso | null; annuncio: string; rileggi: number; leggo: number };
 
 export type Risposta = { id: string } | { rifiuto: string; riprova: boolean } | "caduta" | "sito" | "altro";
 export type Strumenti = {
+  percheNonVa: (file: File) => Promise<PercheNonVa | null>;
   prepara: (file: File) => Promise<Preparata>;
   raddrizza: (file: File, intera: Blob, angoli: Angoli) => Promise<Immagine | null>;
   gira: (jpeg: Blob, giri: number) => Promise<Immagine>;
@@ -65,6 +68,7 @@ export class Fogli {
   // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono. Anche fra le pagine di prima e quelle
   // nuove, quando si sceglie un altro file mentre una si prepara.
   static #lavori: Promise<void> = Promise.resolve();
+  static #alMassimo = (lavoro: Promise<unknown>) => Promise.race([lavoro.then(() => undefined), new Promise<void>((r) => setTimeout(r, UN_LAVORO_LASCIATO_MS))]);
   #chiuso = false;
   #corsa: Promise<void> | undefined;
   #inViaggio: { chiave: number; ferma: AbortController } | undefined;
@@ -108,10 +112,28 @@ export class Fogli {
   }
   // Ciò che si è scelto non va, e le pagine che ci sono restano. Si legge finché non cambiano le pagine o si invia: dopo potrebbe non essere più vero.
   avvisa(testo: string, nome: string | null = null) {
-    this.#dici({ avviso: { testo, nome } });
+    this.#dici({ avviso: { testo, nome, di: null, subito: true } });
+  }
+  // Prima di metterne altre al posto di queste: se non ne va nessuna, dice perché. Una per volta e in fila con gli altri lavori, fino alla prima che va.
+  // Anche qui un lavoro che non finisce si aspetta solo un po': può essere proprio la foto che si vuole cambiare.
+  nessunaVa(altre: readonly File[]): Promise<string | null> {
+    const prima = Fogli.#alMassimo(Fogli.#lavori);
+    const esito = prima.then(async () => {
+      const perche = new Set<string>();
+      for (const file of altre) {
+        const no = await this.#strumenti.percheNonVa(file);
+        if (!no) return null;
+        perche.add(NON_VA[no]);
+      }
+      return [...perche].join(" ");
+    });
+    Fogli.#lavori = prima.then(() => Fogli.#alMassimo(esito));
+    return esito;
   }
   togli(chiave: number) {
     const n = this.#posto(chiave);
+    // Se si preparava ancora, magari il suo file non arriva mai: le altre, e quelle che si aggiungono, lo aspettano solo un po'.
+    if (this.#questa(chiave)?.preparo) Fogli.#lavori = Fogli.#alMassimo(Fogli.#lavori);
     this.#via(chiave);
     this.#dici({ avviso: null, annuncio: `Pagina ${String(n + 1)} tolta.` });
     // Se era quella ferma, le altre aspettavano lei.
@@ -145,7 +167,7 @@ export class Fogli {
       const dritta = await this.#strumenti.raddrizza(p.file, p.intera?.jpeg ?? p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
       if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
       else if (this.#questa(chiave)?.versione === p.versione) {
-        this.avvisa("Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");
+        this.#nonCambia(chiave, "Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");
         this.#cambia(chiave, () => ({ preparo: false, strumento: false }));
         this.#fraPoco();
       }
@@ -168,7 +190,9 @@ export class Fogli {
     const rotta = pagine.findIndex(({ invio }) => invio.stato === "ferma" && !invio.siRiprova);
     if (rotta >= 0) return pagine.length > 1 ? `La pagina ${String(rotta + 1)} non si può mandare: toglila.` : "Questa foto non si può mandare: scegli un altro file.";
     if (leggo > 0 || pagine.some((p) => p.preparo)) return "Aspetta che la foto sia pronta.";
-    return pagine.some((p) => p.correggi) ? "Prima raddrizza il foglio, o usa la foto così com'è." : null;
+    const aperta = pagine.findIndex((p) => p.correggi);
+    if (aperta < 0) return null;
+    return pagine.length > 1 ? `Prima raddrizza la pagina ${String(aperta + 1)}, o usala così com'è.` : "Prima raddrizza il foglio, o usa la foto così com'è.";
   }
   // I numeri in ordine, quando ci sono tutti; null: una pagina non è arrivata, e lo dice lei.
   async numeri(): Promise<string[] | null> {
@@ -206,7 +230,7 @@ export class Fogli {
   chiudi() {
     if (this.#chiuso) return;
     this.#chiuso = true;
-    Fogli.#lavori = Promise.race([Fogli.#lavori, new Promise<void>((r) => setTimeout(r, UN_LAVORO_LASCIATO_MS))]);
+    Fogli.#lavori = Fogli.#alMassimo(Fogli.#lavori);
     clearTimeout(this.#sveglia);
     for (const { chiave } of this.#stato.pagine) this.#via(chiave);
     this.#chiAscolta.clear();
@@ -253,7 +277,7 @@ export class Fogli {
         if (adesso.vista) {
           const { comEra } = adesso.vista;
           this.#cambia(chiave, () => ({ ...comEra, correggi: false, preparo: false }));
-          this.avvisa("Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.");
+          this.#nonCambia(chiave, "Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.");
           this.#fraPoco();
           return;
         }
@@ -265,8 +289,10 @@ export class Fogli {
   // Scelte insieme possono non andare in più d'una: di ognuna si dice il nome, e ogni perché una volta sola.
   #nonVa(testo: string, nome: string) {
     const { avviso } = this.#stato;
-    if (!avviso) this.avvisa(testo, nome);
-    else this.avvisa(avviso.testo.includes(testo) ? avviso.testo : `${avviso.testo} ${testo}`, avviso.nome ? `${avviso.nome}, ${nome}` : nome);
+    this.#dici({ avviso: { testo: !avviso ? testo : avviso.testo.includes(testo) ? avviso.testo : `${avviso.testo} ${testo}`, nome: avviso?.nome ? `${avviso.nome}, ${nome}` : nome, di: null, subito: false } });
+  }
+  #nonCambia(chiave: number, testo: string) {
+    this.#dici({ avviso: { testo, nome: null, di: chiave, subito: false } });
   }
   #mostra({ chiave, versione }: Pagina, immagine: Immagine, altro: Partial<Pagina>, annuncio: string) {
     const prima = this.#questa(chiave);
@@ -274,6 +300,7 @@ export class Fogli {
     if (prima.vista) URL.revokeObjectURL(prima.vista.url);
     const { come, giri, angoli, correggi, trovato } = { ...prima, ...altro };
     const vista = { ...immagine, url: URL.createObjectURL(immagine.jpeg), comEra: { come, giri, angoli, correggi, trovato } };
+    if (this.#stato.avviso?.di === chiave) this.#dici({ avviso: null });
     this.#cambia(chiave, () => ({ ...altro, preparo: false, vista, daQuando: performance.now() }), annuncio);
     this.#fraPoco();
   }
@@ -288,7 +315,8 @@ export class Fogli {
     const trovato = dritta ? "da-solo" : angoli ? "incerto" : "no";
     const n = this.#posto(p.chiave);
     const comE = { "da-solo": "Foglio trovato.", incerto: "Non siamo sicuri di dove finisce il foglio.", "a-mano": "", no: "La foto resta com'è." }[trovato];
-    this.#mostra(p, dritta ?? intera, { intera, dritta, angoli, strumento, trovato, come: dritta ? "dritta" : "intera", correggi: trovato === "incerto" }, n > 0 ? `Pagina ${String(n + 1)} di ${String(this.#stato.pagine.length)} aggiunta. ${comE}` : comE);
+    const quante = this.#stato.pagine.length;
+    this.#mostra(p, dritta ?? intera, { intera, dritta, angoli, strumento, trovato, come: dritta ? "dritta" : "intera", correggi: trovato === "incerto" }, quante > 1 ? `Pagina ${String(n + 1)} di ${String(quante)}${n > 0 ? " aggiunta" : ""}. ${comE}` : comE);
   }
   // La stessa foto scelta due volte dà lo stesso JPEG, byte per byte.
   async #giaQui(chiave: number, jpeg: Blob): Promise<number | null> {

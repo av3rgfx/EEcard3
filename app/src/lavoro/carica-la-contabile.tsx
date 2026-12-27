@@ -97,7 +97,8 @@ export function spedisci(invio: XMLHttpRequest, file: Blob | null, dove: string,
   invio.onload = () => {
     quando.risposta(invio.responseText, invio.status);
   };
-  invio.onerror = invio.ontimeout = quando.caduta;
+  // «onabort»: anche il browser la può fermare, se chi guarda ferma una pagina che si ricarica piano.
+  invio.onerror = invio.ontimeout = invio.onabort = quando.caduta;
   invio.open("POST", dove);
   invio.timeout = ATTESA_MASSIMA_MS;
   invio.setRequestHeader("Content-Type", tipo);

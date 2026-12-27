@@ -9,6 +9,8 @@ import { cheImmagine, INIZIO_DELLA_FOTO, rifiutoDaVedere } from "./foto.ts";
 export type Punto = { x: number; y: number };
 // Da 0 a 1 sulla foto, mai sul riquadro che la mostra: in alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra.
 export type Angoli = readonly [Punto, Punto, Punto, Punto];
+// Da dove si parte se il foglio non si trova: raddrizzata così, la foto resta intera.
+export const TUTTA_LA_FOTO: Angoli = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
 export const NOMI_DEGLI_ANGOLI = ["in alto a sinistra", "in alto a destra", "in basso a destra", "in basso a sinistra"] as const;
 
 // «browser»: nasconde i punti delle immagini alle pagine, e al loro posto dà puntini a caso (Firefox, se gli si chiede di non farsi riconoscere).
@@ -85,6 +87,15 @@ async function apri(file: Blob): Promise<HTMLCanvasElement> {
     URL.revokeObjectURL(indirizzo);
   }
 }
+// Solo per sapere se va. Null: va.
+export const percheNonVa = (file: Blob): Promise<PercheNonVa | null> =>
+  apri(file).then(
+    (tela) => {
+      svuota(tela);
+      return null;
+    },
+    (errore: unknown) => (errore instanceof FotoNonVa ? errore.perche : "non-si-apre"),
+  );
 function tuttaUguale(tela: HTMLCanvasElement): boolean {
   const piccola = ridotta(tela, 100);
   const punti = piccola.penna.getImageData(0, 0, piccola.tela.width, piccola.tela.height).data;
@@ -149,11 +160,11 @@ async function loStrumento(): Promise<Strumento | null> {
 const OCCHIATE = [1000, 800, 600, 900, 700, 500];
 const FIDUCIA = 0.75;
 const LO_STESSO_PUNTO = 0.015;
-const TUTTA_LA_FOTO = 0.9;
+const QUASI_TUTTA = 0.9;
 const [BASTANO, SE_NE_CE_UNO_PIU_GRANDE] = [3, 5];
 async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Promise<{ angoli: Angoli; sicuro: boolean } | null> {
   if (eUnaSchermata(foto)) return null;
-  const { tela } = ridotta(foto, Math.max(...OCCHIATE));
+  const { tela, penna } = ridotta(foto, Math.max(...OCCHIATE));
   const { width: larga, height: alta } = tela;
   const uguali = (a: Angoli, b: Angoli) => a.every((p, n) => Math.hypot((p.x - (b[n]?.x ?? 0)) * larga, (p.y - (b[n]?.y ?? 0)) * alta) <= LO_STESSO_PUNTO * Math.hypot(larga, alta));
   // Dal più grande.
@@ -164,17 +175,66 @@ async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Prom
       const { corners, isValid, confidence } = await scanDocument(tela, { mode: "detect", maxProcessingDimension });
       if (!corners || !isValid || (confidence ?? 0) < FIDUCIA) continue;
       const visto = daiLoro(corners, larga, alta);
-      if (quantoGrande(visto) > TUTTA_LA_FOTO) continue;
+      if (quantoGrande(visto) > QUASI_TUTTA) continue;
       visti = [...visti, visto].sort((a, b) => quantoGrande(b) - quantoGrande(a));
       const sicuro = visti.find((questo, n) => quante(questo) >= (n === 0 ? BASTANO : SE_NE_CE_UNO_PIU_GRANDE));
-      if (sicuro) return { angoli: sicuro, sicuro: true };
+      if (sicuro) return vaAvanti({ tela, penna }, sicuro) ? { angoli: TUTTA_LA_FOTO, sicuro: false } : { angoli: sicuro, sicuro: true };
     }
     // Non basta per fidarsi, ma chi mette gli angoli parte dal foglio visto più volte: spesso è già quello giusto.
     const [questo] = visti.toSorted((a, b) => quante(b) - quante(a));
-    return questo ? { angoli: questo, sicuro: false } : null;
+    return questo ? { angoli: vaAvanti({ tela, penna }, questo) ? TUTTA_LA_FOTO : questo, sicuro: false } : null;
   } finally {
     svuota(tela);
   }
+}
+// Il bordo di un riquadro stampato o di una fascia colorata lo vedono tutte le occhiate allo stesso modo, ma lì il foglio non finisce. Va avanti se
+// appena fuori da un lato c'è qualcosa di chiaro come la carta, o se non finiscono lì nemmeno i due bordi che ci arrivano: dove il foglio finisce
+// davvero, di qua e di là del loro prolungamento c'è lo stesso tavolo. Le misure sono in parti del foglio trovato; i colori vanno da 0 a 255.
+const [FUORI_DA, FUORI_FINO_A] = [0.03, 0.16];
+const COME_LA_CARTA = 0.85;
+const NE_BASTANO = 0.004;
+const UN_ALTRO_COLORE = 15;
+function vaAvanti({ tela: { width: larga, height: alta }, penna }: Tela, [a, b, c, d]: Angoli): boolean {
+  const { data } = penna.getImageData(0, 0, larga, alta);
+  // «u» va da sinistra a destra del foglio trovato, «v» dall'alto in basso: sotto 0 e oltre 1 si è fuori. Null: lì la foto è finita.
+  const punto = (u: number, v: number): Colore | null => {
+    const x = Math.round(((a.x * (1 - u) + b.x * u) * (1 - v) + (d.x * (1 - u) + c.x * u) * v) * larga);
+    const y = Math.round(((a.y * (1 - u) + b.y * u) * (1 - v) + (d.y * (1 - u) + c.y * u) * v) * alta);
+    const n = (y * larga + x) * 4;
+    return x < 0 || y < 0 || x >= larga || y >= alta ? null : [data[n] ?? 0, data[n + 1] ?? 0, data[n + 2] ?? 0];
+  };
+  // Un lato per volta: «t» va lungo il lato, «s» dal lato verso l'interno.
+  const lati = [punto, (t: number, s: number) => punto(t, 1 - s), (t: number, s: number) => punto(s, t), (t: number, s: number) => punto(1 - s, t)];
+  return lati.some((lato) => cECartaFuori(lato) || !(ilBordoFinisce(lato, 0) || ilBordoFinisce(lato, 1)));
+}
+type Colore = readonly [number, number, number];
+type Lato = (t: number, s: number) => Colore | null;
+const luceDi = ([r, g, b]: Colore) => (r * 77 + g * 150 + b * 29) / 256;
+function cECartaFuori(lato: Lato): boolean {
+  let [chiari, quanti] = [0, 0];
+  for (let t = 0.01; t < 1; t += 0.01) {
+    let carta = 0;
+    for (let s = 0.02; s < 0.07; s += 0.005) carta = Math.max(carta, luceDi(lato(t, s) ?? [0, 0, 0]));
+    for (let s = FUORI_DA; s < FUORI_FINO_A; s += 0.005) {
+      const fuori = lato(t, -s);
+      if (!fuori) continue;
+      quanti += 1;
+      if (luceDi(fuori) > COME_LA_CARTA * carta) chiari += 1;
+    }
+  }
+  return chiari > NE_BASTANO * quanti;
+}
+// Se di fianco la foto è già finita non c'è niente con cui confrontare, e da quell'angolo non si sa: decide l'altro, e se non lo dice nessuno dei due si chiede.
+function ilBordoFinisce(lato: Lato, angolo: 0 | 1): boolean {
+  const verso = angolo === 0 ? 1 : -1;
+  let [r, g, b, quanti, soli] = [0, 0, 0, 0, 0];
+  for (let s = FUORI_DA; s < 2 * FUORI_DA; s += 0.002)
+    for (const t of [0.02, 0.03, 0.04]) {
+      const [di, la] = [lato(angolo + verso * t, -s), lato(angolo - verso * t, -s)];
+      if (di && la) [r, g, b, quanti] = [r + di[0] - la[0], g + di[1] - la[1], b + di[2] - la[2], quanti + 1];
+      else if (di) soli += 1;
+    }
+  return quanti > 0 ? Math.max(Math.abs(r), Math.abs(g), Math.abs(b)) <= UN_ALTRO_COLORE * quanti : soli === 0;
 }
 // Quanta parte della foto, da 0 a 1.
 const quantoGrande = (angoli: Angoli) => Math.abs(angoli.reduce((somma, a, n) => somma + a.x * (angoli[(n + 1) % 4]?.y ?? 0) - (angoli[(n + 1) % 4]?.x ?? 0) * a.y, 0)) / 2;

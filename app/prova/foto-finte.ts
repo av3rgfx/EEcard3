@@ -34,16 +34,17 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
 
 // Lo stesso foglio fotografato davvero (sessione 7k): su un tavolo, storto, di traverso e con un'ombra. «angoli»: dove sta, da 0 a 1 sulla foto, in
 // alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra. Il marchio rosso della banca inventata è in alto a sinistra: si vede se
-// il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo.
+// il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo. «stampa»: che cos'altro c'è sul foglio.
 type Quattro = readonly [number, number][];
+type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; tavolo?: readonly [number, number, number] };
 export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
-export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1 }: { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number } = {}): Promise<Buffer> {
+export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", tavolo = confuso ? [226, 221, 212] : [104, 74, 50] }: SulTavolo = {}): Promise<Buffer> {
   const [w, h] = [1000, 1414];
   const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
   const righe = pagina === 1 ? ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA BENASSI", "Beneficiario|MARTA FERRI", "IBAN del beneficiario|IT60 X054 2811 1010 0000 0123 456", "Causale|Affitto marzo 2027", "Importo|1.275,00 EUR", "Numero operazione|0000 1234 5678 PROVA"] : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}"><rect width="100%" height="100%" fill="#f7f5f0"/><rect x="90" y="80" width="120" height="70" rx="10" fill="#c81e1e"/>
     ${riga(215, 40, "Banca di Prova")}${riga(262, 25, `${testo}, pagina ${String(pagina)}`, "#6b645d")}<rect x="90" y="295" width="820" height="2" fill="#ccc6bd"/>
-    ${righe.map((r, n) => riga(365 + n * 118, 23, r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, 34, r.split("|")[1] ?? "")).join("")}</svg>`;
+    ${righe.map((r, n) => riga(365 + n * 118, 23, r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, 34, r.split("|")[1] ?? "")).join("")}${stampa}</svg>`;
   const foglio = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
   // Dal punto della foto a quello del foglio: il quadrato visto in prospettiva (Heckbert), al contrario.
   const [a, b, c, d] = angoli.map(([x, y]) => [x * larga, y * alta] as const) as [Punto, Punto, Punto, Punto];
@@ -56,7 +57,6 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
   const punti = Buffer.alloc(larga * alta * 3);
   // La grana di una foto, sempre la stessa: lo strumento che cerca il foglio deve rispondere sempre uguale.
   let seme = grana;
-  const tavolo = confuso ? [226, 221, 212] : [104, 74, 50];
   for (let y = 0; y < alta; y += 1)
     for (let x = 0; x < larga; x += 1) {
       const p = y * larga + x;
@@ -75,6 +75,17 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
   return sharp(punti, { raw: { width: larga, height: alta, channels: 3 } }).blur(0.6).jpeg({ quality: 90 }).toBuffer();
 }
 type Punto = readonly [number, number];
+// Fogli in cui lo strumento prende per bordo una cosa stampata, sempre nello stesso modo: un riquadro, con la cima del foglio fuori dalla foto; una
+// fascia colorata con le scritte bianche; una a mezza tinta con le scritte scure, e la stessa con un lato del foglio sul bordo della foto. Fuori da
+// quel bordo ci sono la banca, la data o il totale.
+const inFondo = `<text x="560" y="1330" font-size="44" font-family="sans-serif" fill="#26221f">TOTALE 1.275,00</text>`;
+const fascia = (y: number, colore: string, scritto: string, chiaro: string) => `<rect x="0" y="${String(y)}" width="1000" height="220" fill="${colore}"/><text x="80" y="${String(y + 130)}" font-size="44" font-family="sans-serif" fill="${chiaro}">${scritto}</text>`;
+export const INGANNANO: Record<"riquadro" | "fascia" | "mezza tinta" | "sul bordo", SulTavolo> = {
+  riquadro: { angoli: [[0.173, -0.076], [0.798, -0.083], [0.868, 0.848], [0.059, 0.936]], stampa: `<rect x="60" y="184" width="880" height="608" fill="none" stroke="#111" stroke-width="5"/>${inFondo}` },
+  fascia: { angoli: [[0.121, 0.093], [0.841, 0.103], [0.899, 0.878], [0.158, 0.889]], stampa: fascia(0, "#0b57d0", "BANCA DI PROVA, 3 marzo", "#fff") },
+  "mezza tinta": { angoli: [[0.098, 0.115], [0.878, 0.139], [0.82, 0.947], [0.02, 0.921]], tavolo: [120, 132, 96], stampa: fascia(1194, "#a7c4a0", "TOTALE 1.275,00 EUR", "#111") },
+  "sul bordo": { angoli: [[0.163, 0.152], [0.998, 0.115], [0.998, 0.869], [0.171, 0.849]], tavolo: [150, 110, 80], stampa: fascia(1194, "#b8b8b8", "TOTALE 1.275,00 EUR", "#111") },
+};
 
 // La foto più pesante che il server accetta: ogni colore di ogni punto è acceso o spento a caso, ogni volta diversa. 2000 × 2000 pesa 12,9 MB.
 // Con «grigia» i punti sono bianchi o neri: arriva più leggera, ma riscritta pesa di più.

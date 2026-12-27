@@ -23,7 +23,7 @@ updates:
     # (ARCHITECTURE.md, «Esiti della sessione 1.2»). Si tolgono quando cambiano Node o typescript-eslint.
     # @simplewebauthn/browser resta alla versione che chiede @better-auth/passkey (la 13 il 19/12/2026): si toglie
     # quando la libreria delle passkey passa alla 14 (ARCHITECTURE.md, «Esiti dell'accensione su Scalingo»).
-    # scanic, che trova il foglio nella foto, resta alla 1.8.0: la 2.0.0 ha un altro rilevatore, e le misure degli angoli («Esiti della
+    # scanic, che trova il foglio nella foto, resta alla 1: la 2.0.0 ha un altro rilevatore, e le misure degli angoli («Esiti della
     # sessione 7k») vanno rifatte. Si toglie quando si rifanno.
     ignore:
       - dependency-name: "@types/node"
@@ -33,6 +33,7 @@ updates:
       - dependency-name: "@simplewebauthn/browser"
         update-types: ["version-update:semver-major"]
       - dependency-name: scanic
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

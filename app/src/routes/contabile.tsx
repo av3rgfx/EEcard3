@@ -5,7 +5,7 @@ import { ConIlNumero } from "../clienti/chiama.tsx";
 import { comeDi, daSostituire, lePossibili, mandata, paginaDellaContabile, type SceltaDeiMesi } from "../clienti/contabile.ts";
 import { conIlPunto } from "../clienti/giorni.ts";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
-import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, pallino, principaleNelFoglio, PulsanteConPerche, Riquadro, Rotella, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
+import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, principaleNelFoglio, PulsanteConPerche, Riquadro, Rotella, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
 import { clienteConLeCase, nonTrovata } from "../guardiano/guardiano.server.ts";
 import { Icona } from "../icone.tsx";
 import { cheCosE, cheNonVa, NON_SI_LEGGE, QuantoEPartito, rispostaDi, ScegliIFile, spedito } from "../lavoro/carica-la-contabile.tsx";
@@ -68,17 +68,24 @@ export default function Contabile() {
     <TelaioDeiClienti chi={pagina.telaio} sezione="casa">
       <TornaIndietro a={pagina.torna} testo="La casa" />
       {/* «key»: un'altra contabile comincia da capo. */}
-      {pagina.inviata ? <Inviata pagina={pagina} inviata={pagina.inviata} /> : <DaMandare key={pagina.modulo} pagina={pagina} />}
+      <UnaContabile key={pagina.modulo} pagina={pagina} />
     </TelaioDeiClienti>
   );
 }
+// «nonPartita»: perché l'ultimo invio di questa pagina non è partito. La stessa contabile può averla già mandata un'altra scheda, con altre foto:
+// quella che si legge è inviata, ma non è questa.
+function UnaContabile({ pagina }: { pagina: Pagina }) {
+  const [nonPartita, setNonPartita] = useState<string | null>(null);
+  return pagina.inviata ? <Inviata pagina={pagina} inviata={pagina.inviata} nonPartita={nonPartita} /> : <DaMandare pagina={pagina} seNonParte={setNonPartita} />;
+}
 
-function Inviata({ pagina, inviata }: { pagina: Pagina; inviata: NonNullable<Pagina["inviata"]> }) {
+function Inviata({ pagina, inviata, nonPartita }: { pagina: Pagina; inviata: NonNullable<Pagina["inviata"]>; nonPartita: string | null }) {
+  const corpo = useFuocoSullErrore<HTMLDivElement>(nonPartita);
   return (
     <>
       <Titolo titolo={inviata.titolo} sotto={pagina.indirizzo} />
-      <div className={cartaDelModulo}>
-        <Conferma testo={inviata.testo} />
+      <div ref={corpo} className={cartaDelModulo}>
+        {nonPartita ? <NonPartita testo={nonPartita} telefono={pagina.telefono} /> : <Conferma testo={inviata.testo} />}
         <p className="text-base wrap-anywhere">
           <ConIlNumero testo={unita(inviata.poi)} telefono={pagina.telefono} />
         </p>
@@ -94,6 +101,11 @@ function Inviata({ pagina, inviata }: { pagina: Pagina; inviata: NonNullable<Pag
     </>
   );
 }
+const NonPartita = ({ testo, telefono }: { testo: string; telefono: string | null }) => (
+  <p id="invio-esito" role="alert" tabIndex={-1} data-fuoco-errore="" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
+    <ConIlNumero testo={unita(testo)} telefono={telefono} />
+  </p>
+);
 const Titolo = ({ titolo, sotto }: { titolo: string; sotto: string }) => (
   <div className="flex flex-col gap-1">
     <h1 className="text-titolo wrap-anywhere">{titolo}</h1>
@@ -120,7 +132,7 @@ const SENZA_FOTO: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0, 
 const nessunoAscolta = () => () => undefined;
 const senzaFoto = () => SENZA_FOTO;
 
-function DaMandare({ pagina }: { pagina: Pagina }) {
+function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche: string | null) => void }) {
   const { scelte, sostituisce } = pagina;
   const [scelto, setScelto] = useState<Scelto>({ stato: "nessuno" });
   const [percento, setPercento] = useState<number | null>(null);
@@ -162,6 +174,9 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
         if (questo === ultimo.current) setLeggo("da-un-po");
       }, UN_ATTIMO_MS);
       const cosa = await Promise.all(file.map(cheCosE));
+      // Le foto che ci sono già restano: rifarle costa. Prima di lasciarle si guarda se di quelle nuove ne va almeno una.
+      const quiCiSono = fogli !== null && fogli.adesso().pagine.length > 0;
+      const nessuna = quiCiSono && cosa.every((c) => c === "foto") && file.length <= FOTO_DI_UN_DOCUMENTO ? await fogli.nessunaVa(file) : null;
       clearTimeout(sveglia);
       if (questo !== ultimo.current) return;
       setLeggo("no");
@@ -169,11 +184,10 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       const pdf = cosa.filter((c) => c === "pdf").length;
       const no = cosa.findIndex((c) => c !== "foto" && c !== "pdf");
       const perche =
-        no >= 0 ? inParole(cosa[no] as Rifiuto | "non-si-legge") : foto > 0 && pdf > 0 ? DELLE_FOTO.mescolati : pdf > 1 ? UN_PDF_SOLO : foto > FOTO_DI_UN_DOCUMENTO ? DELLE_FOTO["troppe-foto"] : null;
+        no >= 0 ? inParole(cosa[no] as Rifiuto | "non-si-legge") : foto > 0 && pdf > 0 ? DELLE_FOTO.mescolati : pdf > 1 ? UN_PDF_SOLO : foto > FOTO_DI_UN_DOCUMENTO ? DELLE_FOTO["troppe-foto"] : nessuna;
       setEsito(null);
       if (perche) {
-        // Le foto che ci sono già restano: rifarle costa.
-        if (fogli && fogli.adesso().pagine.length > 0) fogli.avvisa(perche, file[no]?.name);
+        if (quiCiSono) fogli.avvisa(perche, nessuna ? file.map((f) => f.name).join(", ") : file[no]?.name);
         else setScelto({ stato: "rifiutato", testo: perche });
         return;
       }
@@ -182,7 +196,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
         setScelto({ stato: "buono", file: primo, url: URL.createObjectURL(new Blob([primo], { type: "application/pdf" })) });
         return;
       }
-      // Quelle di prima si lasciano adesso: quelle nuove non devono aspettare i loro lavori.
+      // Quelle di prima si lasciano adesso: di quelle nuove si è già visto che ne va almeno una, e i lavori di prima si aspettano solo un po'.
       fogli?.chiudi();
       setScelto({ stato: "apro" });
       try {
@@ -231,6 +245,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     daCapo();
     setEsito(null);
+    seNonParte(null);
     const parte = new AbortController();
     invio.current = parte;
     // Intanto ha lasciato la pagina: non parte più niente.
@@ -283,6 +298,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       return;
     }
     // La conferma la dà la pagina riletta, dal database: fino ad allora il pulsante resta spento.
+    if (perche) seNonParte(perche);
     if (arrivata.stato === 200 || arrivata.stato === 404 || perche) await revalidate();
     finito(arrivata.stato === 200 ? null : { esito: "no", testo: perche ?? NON_RIUSCITA });
   };
@@ -298,7 +314,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
   // Il pulsante, spento durante l'invio, aveva perso il fuoco.
   useEffect(() => {
-    if (esito?.esito === "vedi") corpo.current?.querySelector<HTMLElement>("button[type=submit]")?.focus();
+    const invia = esito?.esito === "vedi" ? corpo.current?.querySelector<HTMLElement>("button[type=submit]") : null;
+    if (invia && fuocoLibero(invia)) invia.focus();
   }, [esito, corpo]);
   // La pagina si è riletta da sola, e non c'è più niente da mandare: chi non guarda lo schermo deve sentirlo.
   const niente = useRef<HTMLParagraphElement>(null);
@@ -307,11 +324,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     if (cEraDaMandare.current && scelte.length === 0) niente.current?.focus();
     cEraDaMandare.current = scelte.length > 0;
   }, [scelte.length]);
-  const riquadro = errore && (
-    <p id="invio-esito" role="alert" tabIndex={-1} data-fuoco-errore="" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
-      <ConIlNumero testo={unita(errore)} telefono={pagina.telefono} />
-    </p>
-  );
+  const riquadro = errore && <NonPartita testo={errore} telefono={pagina.telefono} />;
   const primo = scelte[0];
   if (!primo) {
     return (
@@ -330,7 +343,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const pulsante = sostituisce !== null ? "Sostituisci la contabile" : a && (mesi ?? primo).daSolo ? `Invia a ${a}` : "Invia la contabile";
   const soloUna = scelte.length === 1;
   const daFoto = mostrato.stato === "foto";
-  const siPuoInviare = mostrato.stato === "buono" || (daFoto && !fotografate.pagine.some((p) => p.correggi));
+  const siPuoInviare = mostrato.stato === "buono" || daFoto;
   const perche = !siPuoInviare ? null : !mesi ? "Scegli per quale canone è il bonifico." : leggo === "da-un-po" ? "Aspetta che il file sia pronto." : (fogli?.perche() ?? null);
   const chiLaApre = a ?? "chi riceve il bonifico";
   return (
@@ -373,7 +386,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
               {controllo === "controllo" ? (
                 <Controllo cosa="la contabile è arrivata" />
               ) : (
-                <div className={filaDelFoglio}>
+                <div className={`${filaDelFoglio} laterale:items-start`}>
                   <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso} />
                   {daFoto && <ScegliIFile id="altro-file" testo="Scegli un altro file" accetta={PDF_O_FOTO} piu fermo={inCorso} scegli={scegli} aspetto={`${secondarioNelFoglio} ${comeCollegamento}`} />}
                 </div>

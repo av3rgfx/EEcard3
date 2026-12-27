@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { fuocoLibero, principaleNelFoglio, pulsanteSulFondo, Riquadro, Rotella, secondarioNelFoglio, filaDelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
+import { comeCollegamento, fuocoLibero, principaleNelFoglio, pulsanteSulFondo, Riquadro, Rotella, secondarioNelFoglio, filaDelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { rispostaDi, ScegliIFile, spedito } from "./carica-la-contabile.tsx";
 import { Fogli, type Invio, type Pagina, type Stato } from "./fogli.ts";
 import { FOTO_DI_UN_DOCUMENTO } from "./foto.ts";
-import { giraLaFoto, NOMI_DEGLI_ANGOLI, preparaLaFoto, raddrizzaLaFoto, sonoUnFoglio, type Angoli, type Punto } from "./prepara-la-foto.ts";
+import { giraLaFoto, NOMI_DEGLI_ANGOLI, percheNonVa, preparaLaFoto, raddrizzaLaFoto, sonoUnFoglio, TUTTA_LA_FOTO, type Angoli, type Punto } from "./prepara-la-foto.ts";
 
 // «Controlla il foglio» (pezzo 7, sessione 7k; DESIGN.md, «Caricare documenti e contabili (percorso 1)»; disegni 03 e 04 di
 // docs/schermate/7-revisione/): le foto del foglio come arriveranno a chi le apre, prima di inviarle. Questo pezzo della pagina si scarica solo
@@ -12,6 +12,7 @@ import { giraLaFoto, NOMI_DEGLI_ANGOLI, preparaLaFoto, raddrizzaLaFoto, sonoUnFo
 
 export const nuoviFogli = (dove: string) =>
   new Fogli({
+    percheNonVa,
     prepara: preparaLaFoto,
     raddrizza: raddrizzaLaFoto,
     gira: giraLaFoto,
@@ -35,20 +36,34 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   // posto di quella tolta. Senza, il foglio da guardare resterebbe mezzo nascosto.
   const ordine = pagine.map((p) => p.chiave).join();
   const primaErano = useRef("");
+  // La pagina toccata per ultima: se se ne va perché non si apre, chi la guardava deve trovare il perché.
+  const guardata = useRef(0);
+  const seNEAndata = useRef(false);
   useEffect(() => {
     const [erano, sono] = [primaErano.current.split(","), ordine.split(",")];
     primaErano.current = ordine;
     if (ordine === erano.join()) return;
     const tolta = erano.findIndex((c) => !sono.includes(c));
     const nuova = sono.findIndex((c) => !erano.includes(c));
+    // Se n'è andata da sola: dove andare lo decide il suo avviso.
+    if (tolta >= 0 && avviso) {
+      seNEAndata.current = erano[tolta] === String(guardata.current);
+      return;
+    }
     const quale = erano[0] === "" ? -1 : nuova >= 0 ? nuova : tolta >= 0 ? Math.min(tolta, sono.length - 1) : sono.findIndex((c, n) => erano.indexOf(c) > n);
     const dove = tutto.current?.querySelectorAll<HTMLElement>("[data-pagina]")[quale] ?? titolo.current;
     dove?.focus({ preventScroll: true });
     dove?.scrollIntoView({ block: "start" });
   }, [ordine]);
-  // Ciò che non va si legge subito, e il fuoco va lì.
+  // Ciò che non va si legge subito, e il fuoco va lì, anche quando è la risposta a chi ha appena premuto su quella foto. Se arriva da solo mentre si
+  // fa altro, o si mettono gli angoli di un'altra, si annuncia e lo schermo resta dov'è.
+  const angoliAperti = pagine.some((p) => p.correggi && !p.preparo);
   useEffect(() => {
-    if (avviso) tutto.current?.querySelector<HTMLElement>("[data-fuoco-errore]")?.focus();
+    const riquadro = tutto.current?.querySelector<HTMLElement>("#foto-avviso");
+    const libero = fuocoLibero(riquadro ?? null);
+    const suQuella = avviso?.di === guardata.current && (libero || tutto.current?.contains(document.activeElement));
+    if (avviso && (avviso.subito || seNEAndata.current || suQuella || (!angoliAperti && libero))) riquadro?.focus();
+    seNEAndata.current = false;
   }, [avviso]);
   const altra =
     quante < FOTO_DI_UN_DOCUMENTO ? (
@@ -72,7 +87,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
       )}
       <ol className="flex min-w-0 flex-col gap-8">
         {pagine.map((p, n) => (
-          <li key={p.chiave} className="flex min-w-0 flex-col gap-3">
+          <li key={p.chiave} onFocus={() => { guardata.current = p.chiave; }} onPointerDown={() => { guardata.current = p.chiave; }} className="flex min-w-0 flex-col gap-3">
             <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} aspetta={fogli.ferma() >= 0} altra={quante === 1 ? altra : null} />
           </li>
         ))}
@@ -95,7 +110,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
     correggeva.current = correggi;
   }, [correggi]);
   // I pulsanti cambiano di posto: il secondo di due tocchi veloci toglierebbe un'altra pagina.
-  const troppoPresto = useIlTempoDiVederla(`${String(correggi)} ${come} ${String(quante)} ${String(n)}`);
+  const troppoPresto = useIlTempoDiVederla(`${String(correggi)} ${come} ${String(quante)} ${String(n)} ${vista?.url ?? ""}`);
   const premi = (fai: () => void) => (evento: { timeStamp: number }) => {
     if (!troppoPresto(evento)) fai();
   };
@@ -116,7 +131,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
     );
   }
   const raddrizzo = preparo && vista.comEra.correggi;
-  if (correggi && !preparo) return <>{testata}<GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} url={vista.url} rapporto={vista.rapporto} fermo={fermo} incerto={trovato === "incerto"} /></>;
+  if (correggi && !preparo) return <>{testata}<GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} numero={quante > 1 ? n : null} url={vista.url} rapporto={vista.rapporto} fermo={fermo} incerto={trovato === "incerto"} /></>;
   return (
     <>
       {testata}
@@ -150,6 +165,9 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
         </div>
       )}
       <div className="flex flex-wrap gap-3">
+        <a href={vista.url} target="_blank" rel="noopener" onClick={(evento) => { if (troppoPresto(evento)) evento.preventDefault(); }} className={`${pulsante} ${comeCollegamento}`}>
+          <span>Guarda in grande<Nascosto testo={quale} /></span>
+        </a>
         <button type="button" disabled={fermo} onClick={() => { fogli.ruota(chiave); }} className={pulsante}>
           <span>Ruota<Nascosto testo={quale} /></span>
         </button>
@@ -160,7 +178,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
         ) : (
           strumento && (
             <button type="button" disabled={fermo} onClick={premi(() => { fogli.apriGliAngoli(chiave); })} className={pulsante}>
-              <span>Raddrizza il foglio<Nascosto testo={quale && `, pagina ${String(n)}`} /></span>
+              <span>Raddrizza il foglio<Nascosto testo={quale && ` pagina ${String(n)}`} /></span>
             </button>
           )
         )}
@@ -195,20 +213,28 @@ function Arrivo({ invio, aspetta }: { invio: Invio; aspetta: boolean }) {
 }
 
 // Gli angoli del foglio, legati alla foto e non al riquadro che la contiene. Si tocca un angolo e poi il punto dove va; oppure si trascina, o si
-// sposta con i pulsanti o con le frecce della tastiera: ogni strada basta da sola.
-const DA_CAPO: Angoli = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
+// sposta con i pulsanti o con le frecce della tastiera: ogni strada basta da sola. Se non se ne è toccato uno, un tocco sulla foto porta lì il più vicino.
 const UN_PASSO = 0.01;
 const PASSI = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as const;
 const DIREZIONI = [["Su", "ArrowUp"], ["Giù", "ArrowDown"], ["Sinistra", "ArrowLeft"], ["Destra", "ArrowRight"]] as const;
 const dentro = (v: number) => Math.min(1, Math.max(0, v));
 
-function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fogli; pagina: Pagina; url: string; rapporto: number; fermo: boolean; incerto: boolean }) {
-  const [angoli, setAngoli] = useState<Angoli>(pagina.angoli ?? DA_CAPO);
+const UN_TOCCO_SI_MUOVE = 6;
+
+// «numero»: quale pagina, se sono più di una.
+function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, incerto }: { fogli: Fogli; pagina: Pagina; numero: number | null; url: string; rapporto: number; fermo: boolean; incerto: boolean }) {
+  const [angoli, setAngoli] = useState<Angoli>(pagina.angoli ?? TUTTA_LA_FOTO);
   const [scelto, setScelto] = useState(0);
+  // Toccato apposta: il prossimo tocco sulla foto è suo.
+  const [toccato, setToccato] = useState(false);
+  const preso = useRef<{ x: number; y: number; trascinato: boolean } | null>(null);
   const [storti, setStorti] = useState(false);
   const foto = useRef<HTMLDivElement>(null);
   const punti = useRef<HTMLDivElement>(null);
   const id = useId();
+  const diQuale = numero === null ? "" : ` pagina ${String(numero)}`;
+  // I pulsanti di prima erano qui: il secondo di due tocchi veloci sposterebbe un angolo, o lascerebbe la foto com'è.
+  const troppoPresto = useIlTempoDiVederla();
   // Aperti da un pulsante, che non c'è più: il fuoco va al primo angolo. Se si aprono da soli il fuoco resta dov'è: magari si guarda un'altra pagina.
   useEffect(() => {
     if (incerto) return;
@@ -235,8 +261,18 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
     evento.preventDefault();
     diUnPasso(quale, evento.key as keyof typeof PASSI);
   };
+  // Un dito che tocca si muove sempre un po': fino a lì è un tocco.
   const trascina = (quale: number) => (evento: PointerEvent<HTMLButtonElement>) => {
-    if (evento.currentTarget.hasPointerCapture(evento.pointerId)) alPunto(quale, evento);
+    const da = preso.current;
+    if (!da || !evento.currentTarget.hasPointerCapture(evento.pointerId)) return;
+    da.trascinato ||= Math.hypot(evento.clientX - da.x, evento.clientY - da.y) > UN_TOCCO_SI_MUOVE;
+    if (da.trascinato) alPunto(quale, evento);
+  };
+  const ilPiuVicino = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
+    const dove = foto.current?.getBoundingClientRect();
+    if (!dove) return scelto;
+    const lontano = angoli.map((p) => Math.hypot(dove.left + p.x * dove.width - clientX, dove.top + p.y * dove.height - clientY));
+    return lontano.indexOf(Math.min(...lontano));
   };
   const qui = angoli[scelto] ?? angoli[0];
   const contorno = angoli.map((p) => `${String(p.x)},${String(p.y)}`).join(" ");
@@ -250,7 +286,11 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
         <div
           ref={foto}
           onClick={(evento) => {
-            if (!fermo) alPunto(scelto, evento);
+            if (fermo || troppoPresto(evento)) return;
+            const quale = toccato ? scelto : ilPiuVicino(evento);
+            setScelto(quale);
+            setToccato(false);
+            alPunto(quale, evento);
           }}
           style={{ aspectRatio: rapporto, width: `min(100%, 60svh * ${String(rapporto)})` }}
           className="relative cursor-crosshair select-none"
@@ -260,13 +300,13 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
             <polygon points={contorno} vectorEffect="non-scaling-stroke" className="stroke-su-principale stroke-[5]" />
             <polygon points={contorno} vectorEffect="non-scaling-stroke" className="stroke-principale stroke-[2.5]" />
           </svg>
-          <div ref={punti} role="group" aria-label="Angoli del foglio">
+          <div ref={punti} role="group" aria-label={`Angoli del foglio${diQuale}`}>
             {angoli.map((p, n) => (
               <button
                 key={NOMI_DEGLI_ANGOLI[n]}
                 type="button"
                 disabled={fermo}
-                aria-label={`Angolo ${NOMI_DEGLI_ANGOLI[n] ?? ""}`}
+                aria-label={`Angolo ${NOMI_DEGLI_ANGOLI[n] ?? ""}${diQuale}`}
                 aria-pressed={n === scelto}
                 aria-describedby={`${id}-frecce`}
                 style={{ left: `${String(p.x * 100)}%`, top: `${String(p.y * 100)}%` }}
@@ -276,12 +316,15 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
                 onKeyDown={conLeFrecce(n)}
                 onPointerDown={(evento) => {
                   setScelto(n);
+                  preso.current = { x: evento.clientX, y: evento.clientY, trascinato: false };
                   evento.currentTarget.setPointerCapture(evento.pointerId);
                 }}
                 onPointerMove={trascina(n)}
                 onClick={(evento) => {
                   evento.stopPropagation();
                   setScelto(n);
+                  setToccato(!preso.current?.trascinato);
+                  preso.current = null;
                 }}
                 className="absolute flex size-11 -translate-1/2 touch-none items-center justify-center rounded-full"
               >
@@ -297,17 +340,18 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
       <p role="status" className="text-base font-forte">
         Angolo scelto: {NOMI_DEGLI_ANGOLI[scelto]}
         <span className="sr-only">
+          {diQuale}
           , a {suCento(qui.x)} su 100 da sinistra e a {suCento(qui.y)} su 100 dall&apos;alto
         </span>
       </p>
       <div className="flex flex-wrap gap-3">
         {DIREZIONI.map(([nome, tasto]) => (
-          <button key={nome} type="button" disabled={fermo} onClick={() => { diUnPasso(scelto, tasto); }} className={pulsante}>
-            {nome}
+          <button key={nome} type="button" disabled={fermo} onClick={(evento) => { if (!troppoPresto(evento)) diUnPasso(scelto, tasto); }} className={pulsante}>
+            <span>{nome}<Nascosto testo={diQuale} /></span>
           </button>
         ))}
-        <button type="button" disabled={fermo} onClick={() => { setScelto((scelto + 1) % 4); }} className={pulsante}>
-          Angolo dopo
+        <button type="button" disabled={fermo} onClick={(evento) => { if (troppoPresto(evento)) return; setScelto((scelto + 1) % 4); setToccato(true); }} className={pulsante}>
+          <span>Angolo dopo<Nascosto testo={diQuale} /></span>
         </button>
       </div>
       {storti && <Riquadro id={`${id}-storti`} testo="Così il foglio uscirebbe storto: ogni angolo va al suo posto, e nessuno sopra un altro." />}
@@ -315,16 +359,17 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
         <button
           type="button"
           disabled={fermo}
-          onClick={() => {
+          onClick={(evento) => {
+            if (troppoPresto(evento)) return;
             if (sonoUnFoglio(angoli)) fogli.raddrizza(pagina.chiave, angoli);
             else setStorti(true);
           }}
           className={principaleNelFoglio}
         >
-          Raddrizza il foglio
+          <span>Raddrizza il foglio<Nascosto testo={diQuale} /></span>
         </button>
-        <button type="button" disabled={fermo} onClick={() => { fogli.usaComE(pagina.chiave); }} className={secondarioNelFoglio}>
-          Usa così com&apos;è
+        <button type="button" disabled={fermo} onClick={(evento) => { if (!troppoPresto(evento)) fogli.usaComE(pagina.chiave); }} className={secondarioNelFoglio}>
+          <span>Usa così com&apos;è<Nascosto testo={diQuale} /></span>
         </button>
       </div>
     </>

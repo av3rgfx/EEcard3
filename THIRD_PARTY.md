@@ -32,3 +32,5 @@ Le regole Apple del template sono una sintesi originale con collegamenti alle fo
 Le licenze delle librerie dentro i file che il browser scarica stanno in un file fatto dalla costruzione, `/licenze.md` (`build.license` in `app/vite.config.ts`): si aggiorna da solo.
 - scanic 1.8.0, MIT, versione fissa (27/12/2026): trova e raddrizza il foglio fotografato. Il suo rilevatore «intelligente», che scaricherebbe un modello da un altro sito, resta fuori dalla costruzione (`app/src/lavoro/scanic-senza-rilevatore.ts`).
   https://github.com/marquaye/scanic
+  Nel suo WebAssembly ci sono tre librerie Rust, tutte con licenza a scelta MIT o Apache-2.0 (lette su crates.io il 27/12/2026):
+  dlmalloc 0.2.10, once_cell 1.21.3 e wasm-bindgen 0.2.100.

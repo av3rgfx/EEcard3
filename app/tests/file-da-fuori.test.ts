@@ -295,6 +295,7 @@ describe("chi manda un file", () => {
     writeFileSync(dove, `#!/bin/sh\nread -r riga\ngrep -q lento "$3/contabile.pdf" && /bin/sleep 4.7\ncase "$riga" in *"page: 21"*) exit 1;; esac\nprintf 1\n`);
     chmodSync(dove, 0o755);
     process.env.CONNETTO_TYPST = dove;
+    const scritto = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const lenti = Array.from({ length: FILE_INSIEME }, () => manda(cliente(1), salvata, corpo({ testo: "lento" }).flusso).catch((e: unknown) => (e as { code?: string }).code));
     await inAttesa(FILE_INSIEME);
     await new Promise((dopo) => setTimeout(dopo, 300));
@@ -305,8 +306,10 @@ describe("chi manda un file", () => {
     };
     const [luca, ...sara] = await Promise.all([entro(cliente(2)), entro(SARA), entro(SARA)]);
     expect({ luca: luca < 3000, sara: Math.max(...sara) < 6000 }, `${String(luca)} e ${sara.join()} ms`).toEqual({ luca: true, sara: true });
-    // E chi manda quelli lenti legge che è il PDF, non la rete: non si salva niente.
+    // E chi manda quelli lenti legge che è il PDF, non la rete: non si salva niente. Nei registri resta una riga per ognuno, senza dati.
     expect(await Promise.all(lenti)).toEqual(lenti.map(() => ({ esito: "rifiutata", perche: "ci-mette-troppo" })));
+    expect(scritto.mock.calls).toEqual(lenti.map(() => ["Un PDF arrivato da fuori non si è aperto in tempo: codice=TYPST_TEMPO"]));
+    scritto.mockRestore();
     expect(inSospeso()).toEqual([]);
   }, 70_000);
 

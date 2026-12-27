@@ -18,7 +18,14 @@ function banco(sempre?: (testo: string, volta: number) => Risposta, lento: { rad
   let girate = 0;
   let insieme = 0;
   let massimo = 0;
+  const guardate: string[] = [];
   const strumenti: Strumenti = {
+    async percheNonVa(file) {
+      const testo = await file.text();
+      guardate.push(testo);
+      if (testo === "mai") await new Promise(() => undefined);
+      return testo === "heic" || testo === "non-si-apre" ? testo : null;
+    },
     async prepara(file): Promise<Preparata> {
       massimo = Math.max(massimo, (insieme += 1));
       await new Promise((r) => setTimeout(r, 100));
@@ -50,7 +57,7 @@ function banco(sempre?: (testo: string, volta: number) => Risposta, lento: { rad
   };
   const fogli = new Fogli(strumenti);
   return {
-    fogli, partite, angoliUsati, girate: () => girate, massimo: () => massimo,
+    fogli, partite, angoliUsati, guardate, girate: () => girate, massimo: () => massimo,
     testi: () => partite.map((p) => p.testo),
     invii: () => fogli.adesso().pagine.map((p) => (p.invio.stato === "arrivata" ? p.invio.numero : p.invio.stato)),
     chiave: (n: number) => fogli.adesso().pagine[n]?.chiave ?? -1,
@@ -283,6 +290,15 @@ test("una foto che non finisce mai di aprirsi non ferma quelle scelte dopo", asy
   await passano(UN_LAVORO_LASCIATO_MS + UN_MOMENTO + 200);
   expect(dopo.testi()).toEqual(["c"]);
 });
+test("tolta una pagina che non arriva mai, quella aggiunta dopo parte lo stesso", async () => {
+  const b = banco(numerata);
+  b.fogli.aggiungi([foto("a"), foto("mai")]);
+  await passano(500);
+  b.fogli.togli(b.chiave(1));
+  b.fogli.aggiungi([foto("c")]);
+  await passano(UN_LAVORO_LASCIATO_MS + UN_MOMENTO + 200);
+  expect(b.testi()).toEqual(["a", "c"]);
+});
 test("tolta quella ferma, le altre ripartono da sole", async () => {
   let senzaRete = true;
   const b = banco((testo) => (senzaRete ? "caduta" : numerata(testo)));
@@ -320,7 +336,7 @@ describe("quante e quali", () => {
     b.fogli.aggiungi([foto("a"), foto("b"), foto("copia di b", "b")]);
     await passano(5_000);
     expect(b.testi()).toEqual(["a", "b"]);
-    expect(b.fogli.adesso().avviso).toEqual({ testo: "Questa foto c'è già: è la pagina 2.", nome: "copia di b.jpg" });
+    expect(b.fogli.adesso().avviso).toMatchObject({ testo: "Questa foto c'è già: è la pagina 2.", nome: "copia di b.jpg" });
   });
   test("ciò che non andava si legge finché serve: togliendo, spostando o inviando se ne va", async () => {
     const b = banco(numerata);
@@ -360,6 +376,29 @@ describe("quante e quali", () => {
     await passano(5_000);
     expect(b.fogli.adesso().avviso).toMatchObject({ nome: "IMG_4.jpg, ancora.jpg", testo: expect.stringMatching(/iPhone.*Questa foto c'è già: è la pagina 1\.$/) as string });
   });
+  test("prima di metterne altre al posto di queste: solo se non ne va nessuna dice perché, e appena una va non guarda le altre", async () => {
+    const b = banco(numerata);
+    expect(await b.fogli.nessunaVa([foto("1", "heic"), foto("2", "non-si-apre"), foto("3", "heic")])).toMatch(/^Questa foto è in un formato dell'iPhone(?!.*formato dell'iPhone).*Questa foto non si apre/);
+    expect(await b.fogli.nessunaVa([foto("4", "heic"), foto("buona"), foto("5", "heic")])).toBeNull();
+    expect(b.guardate).toEqual(["heic", "non-si-apre", "heic", "heic", "buona"]);
+    // Una foto per volta anche qui: aspetta quella che si prepara. E se una non arriva mai, quelle dopo la aspettano solo un po'.
+    b.fogli.aggiungi([foto("a")]);
+    void b.fogli.nessunaVa([foto("6", "mai")]);
+    await passano(50);
+    expect(b.guardate).toHaveLength(5);
+    await passano(100);
+    expect(b.guardate.at(-1)).toBe("mai");
+    b.fogli.aggiungi([foto("b")]);
+    await passano(UN_LAVORO_LASCIATO_MS - 1_000);
+    expect(b.testi()).toEqual(["a"]);
+    await passano(1_000 + UN_MOMENTO + 200);
+    expect(b.testi()).toEqual(["a", "b"]);
+    // Al contrario: quella che non arriva mai è quella che si vuole cambiare.
+    b.fogli.aggiungi([foto("c", "mai")]);
+    const altra = b.fogli.nessunaVa([foto("7", "heic")]);
+    await passano(UN_LAVORO_LASCIATO_MS + 50);
+    expect(await Promise.race([altra, Promise.resolve("ancora niente")])).toMatch(/iPhone/);
+  });
 });
 
 describe("il foglio", () => {
@@ -380,8 +419,19 @@ describe("il foglio", () => {
     await passano(10_000);
     expect(b.partite).toEqual([]);
     expect(b.fogli.adesso()).toMatchObject({ annuncio: "Non siamo sicuri di dove finisce il foglio.", pagine: [{ correggi: true }] });
-    expect(b.fogli.perche()).toMatch(/raddrizza/);
+    expect(b.fogli.perche()).toBe("Prima raddrizza il foglio, o usa la foto così com'è.");
     expect(await b.fogli.numeri()).toBeNull();
+    // Con più pagine dice quale: può essere molto più su del pulsante.
+    b.fogli.aggiungi([foto("forse due")]);
+    b.fogli.spostaPrima(b.chiave(1));
+    b.fogli.usaComE(b.chiave(0));
+    await passano(1_000);
+    expect(b.fogli.adesso().annuncio).toBe("Pagina 1 di 2. Non siamo sicuri di dove finisce il foglio.");
+    b.fogli.usaComE(b.chiave(0));
+    expect(b.fogli.perche()).toBe("Aspetta che la foto sia pronta.");
+    await passano(100);
+    expect(b.fogli.perche()).toBe("Prima raddrizza la pagina 2, o usala così com'è.");
+    b.fogli.togli(b.chiave(0));
     b.fogli.raddrizza(b.chiave(0), ANGOLI);
     await passano(3_000);
     expect(b.testi()).toEqual(["forse a mano"]);
@@ -395,6 +445,17 @@ describe("il foglio", () => {
     await passano(3_000);
     expect(b.fogli.adesso().avviso?.testo).toMatch(/resta com'è/);
     expect(b.testi()).toEqual(["storto", "storto"]);
+    // Se poi un cambio riesce, non è più vero; se riesce quello di un'altra foto, sì.
+    b.fogli.aggiungi([foto("b")]);
+    await passano(3_000);
+    b.fogli.raddrizza(b.chiave(0), ANGOLI);
+    await passano(100);
+    b.fogli.ruota(b.chiave(1));
+    await passano(100);
+    expect(b.fogli.adesso().avviso?.testo).toMatch(/^Non riusciamo a raddrizzare/);
+    b.fogli.ruota(b.chiave(0));
+    await passano(100);
+    expect(b.fogli.adesso().avviso).toBeNull();
   });
   test("raddrizzarla non riesce, e intanto è stata girata o tolta: parte solo quella girata, e di quella tolta non si dice niente", async () => {
     // L'altra foto finisce di partire proprio mentre questa si gira: se passasse per pronta, partirebbe quella che non si vede più.
@@ -431,15 +492,20 @@ describe("il foglio", () => {
     expect([b.fogli.perche(), b.testi()]).toEqual([null, ["forse"]]);
   });
   test("girarla non riesce: resta quella che si vedeva, lo si dice, e parte lei", async () => {
-    const b = banco(numerata, { giraRotta: true });
+    const come = { giraRotta: true };
+    const b = banco(numerata, come);
     b.fogli.aggiungi([foto("foglio"), foto("b")]);
     await passano(4_000);
     b.fogli.ruota(b.chiave(0));
     await passano(UN_MOMENTO + 100);
-    expect(b.fogli.adesso().avviso).toEqual({ testo: "Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.", nome: null });
+    expect(b.fogli.adesso().avviso).toMatchObject({ testo: "Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.", nome: null });
     expect(b.fogli.adesso().pagine[0]).toMatchObject({ come: "dritta", giri: { intera: 0, dritta: 0 }, preparo: false });
     expect(b.testi()).toEqual(["foglio dritto", "b", "foglio dritto"]);
     expect(await b.fogli.numeri()).toEqual(["n-foglio dritto", "n-b"]);
+    come.giraRotta = false;
+    b.fogli.ruota(b.chiave(0));
+    await passano(100);
+    expect(b.fogli.adesso()).toMatchObject({ avviso: null, pagine: [{ giri: { dritta: 1 } }, {}] });
   });
   test("girata e poi raddrizzata a mano: gli angoli sono quelli della foto di partenza", async () => {
     const b = banco(numerata);
