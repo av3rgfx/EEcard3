@@ -245,6 +245,47 @@ test.describe("Controlla il foglio", () => {
     await pagina.context().close();
   });
 
+  test("cambiare idea mentre un file arriva piano: conta solo l'ultimo, e finché non è arrivato non parte quello di prima", async ({ browser }) => {
+    const { pagina, unioni } = await entra(browser);
+    const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: unPdf() });
+    // Quanto si aspetta ogni lettura, in ordine; null: non finisce mai.
+    const letture = (attese: (number | null)[]) =>
+      pagina.evaluate((attese) => {
+        const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+        Blob.prototype.arrayBuffer = async function () {
+          const attesa = attese.shift();
+          await new Promise((r) => attesa !== null && setTimeout(r, attesa ?? 0));
+          return leggi.call(this);
+        };
+      }, attese);
+    const campo = pagina.locator("input[type=file]");
+    const apro = pagina.getByText("Apro il file…");
+    await campo.setInputFiles([pdf("primo.pdf")]);
+    await expect(pagina.getByText("primo.pdf")).toBeVisible();
+    await letture([1_200, 4_000]);
+    await campo.setInputFiles([jpeg(foglio)]);
+    await campo.setInputFiles([pdf("terzo.pdf")]);
+    await pagina.waitForTimeout(2_000);
+    await expect(apro).toBeVisible();
+    await expect(pagina.getByRole("button", { name: "Invia a Marta Ferri" })).toHaveAccessibleDescription("Aspetta che il file sia pronto.");
+    await pagina.locator("form").evaluate((f: HTMLFormElement) => {
+      f.requestSubmit();
+    });
+    await expect(pagina.getByText("terzo.pdf")).toBeVisible(PREPARATA);
+    await expect(apro).toHaveCount(0);
+    expect(unioni()).toEqual([]);
+    // Lasciato subito, prima ancora di dire che si aspetta.
+    await letture([null]);
+    await campo.setInputFiles([jpeg(foglio)]);
+    await campo.setInputFiles([pdf("quarto.pdf")]);
+    await expect(pagina.getByText("quarto.pdf")).toBeVisible();
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await expect(apro).toHaveCount(0);
+    await invia(pagina);
+    await inviata(pagina);
+    await pagina.context().close();
+  });
+
   test("non è sicuro del foglio: gli angoli si mettono con un tocco o con la tastiera, e restano sulla foto anche al computer", async ({ browser }) => {
     const { pagina, foto } = await entra(browser);
     await scegli(pagina, jpeg(await fotoDelFoglio({ confuso: true })));
