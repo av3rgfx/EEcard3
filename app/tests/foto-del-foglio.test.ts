@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { ANGOLI, conMisure, SEGRETI, unaFoto } from "../prova/foto-finte";
+import { ANGOLI, conMisure, SEGRETI, soloGrana, unaFoto } from "../prova/foto-finte";
 import { unPdf } from "../prova/pdf-finti";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_SAN_VITALE, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
@@ -186,6 +186,18 @@ describe("le foto diventano un PDF", () => {
     expect(inSospeso()).toEqual([]);
   });
 
+  // Diverse: la stessa foto cinque volte Typst la tiene in memoria una volta sola, e la prova non proverebbe niente.
+  test("cinque foto accettate si uniscono sempre, anche se sono le più grandi e pesanti che il server prende", async () => {
+    for (const misure of [{ larga: 2000, alta: 2000 }, { larga: 1500, alta: 2000 }]) {
+      const id: string[] = [];
+      for (let n = 0; n < 5; n += 1) id.push(await pronta(LUCA, await soloGrana(misure)));
+      expect(await unisce(LUCA, id), JSON.stringify(misure)).toMatchObject({ stato: 200, esito: "registrato" });
+      const [c] = await contabili();
+      expect(leFotoDi(c?.contenuto ?? Buffer.alloc(0)).length).toBe(5);
+      await aMano("truncate pagina_fotografata, mese_della_contabile, contabile_di_chi_abita cascade");
+    }
+  }, 60_000);
+
   test("lo stesso invio ripetuto dopo una rete caduta è una contabile sola, e gli stessi byte", async () => {
     const [prima, seconda] = [await pronta(LUCA, foglio), await pronta(LUCA, await unaFoto({ larga: 500, alta: 700 }))];
     const modulo = randomUUID();
@@ -205,6 +217,11 @@ describe("le foto diventano un PDF", () => {
     const id = await pronta(LUCA, foglio);
     const pdf = unPdf();
     for (const peso of [pdf.length, null]) expect(await unisce(LUCA, [id], { corpo: pdf, peso })).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO.mescolati });
+    expect(await contabili()).toEqual([]);
+    // Una richiesta senza corpo può non dire quanto pesa: non per questo c'è anche un PDF.
+    const senzaPeso = new URLSearchParams({ modulo: randomUUID(), per: "", a: ID_MARTA, mesi: MARZO, foto: id });
+    expect((await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile/file?${senzaPeso.toString()}`, { file: aPezzi(VUOTO) })).dati.esito).toBe("registrato");
+    await aMano("truncate mese_della_contabile, contabile_di_chi_abita cascade");
     expect(await mandaUnaFoto(LUCA, pdf)).toMatchObject({ stato: 422, rifiuto: DELLE_FOTO["non-foto"] });
     const q = new URLSearchParams({ modulo: randomUUID(), per: "", a: ID_MARTA, mesi: MARZO });
     const no = await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile/file?${q.toString()}`, { file: aPezzi(foglio), peso: foglio.length });
@@ -423,7 +440,7 @@ describe("di chi sono", () => {
     for (const pagine of [[id], [await pronta(ANNA, foglio), id]]) expect(await unisce(ANNA, pagine)).toMatchObject({ stato: 404, testo: nessuna.testo });
     for (const email of [MARTA, PAOLO, GIORGIO, MARCO]) expect(await unisce(email, [id]), email).toMatchObject({ stato: 404, testo: nessuna.testo });
     // Numeri scritti a mano.
-    for (const pagine of [[""], ["1 or 1=1"], [ID_LUCA], [id, id, NON_ESISTE], [id, "%00"]]) expect((await unisce(LUCA, pagine)).stato, pagine.join()).toBe(404);
+    for (const pagine of [[""], [id, "", id], ["1 or 1=1"], [ID_LUCA], [id, id, NON_ESISTE], [id, "%00"]]) expect((await unisce(LUCA, pagine)).stato, pagine.join()).toBe(404);
     // La stessa persona, da un'altra casa in cui abita: la foto è di quella per cui l'ha mandata.
     await aMano(`update pagina_fotografata set casa_id = '${ID_SAN_VITALE}' where id = '${id}'`);
     expect((await unisce(LUCA, [id])).stato).toBe(404);

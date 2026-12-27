@@ -11,7 +11,7 @@ import { PAGINE_FOTOGRAFATE, unisciLeFoto } from "../typst.server.ts";
 import { UUID } from "./case.server.ts";
 import { DELLA_FILA, PESO_DELLA_CONTABILE, type Rifiuto } from "./contabile.ts";
 import { DELLE_FOTO, FOTO_AL_GIORNO, FOTO_DI_UN_DOCUMENTO, INIZIO_DELLA_FOTO, rifiutoDaVedere, type RifiutoDellaFoto } from "./foto.ts";
-import { inUnaCartella, pezzoDi, scrivi, seCeNePosto, unaPerVolta, type Arriva, type Chi, type Scritto } from "./pdf-da-fuori.server.ts";
+import { inUnaCartella, pesoDichiarato, pezzoDi, scrivi, seCeNePosto, unaPerVolta, type Arriva, type Chi, type Scritto } from "./pdf-da-fuori.server.ts";
 
 // Una contabile fotografata (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»). Le foto arrivano una alla volta: ciascuna si
 // riscrive subito, in un programma a parte che si apre e si chiude, e aspetta le altre. Poi diventano un PDF solo, che da lì in avanti è un PDF
@@ -85,9 +85,8 @@ export async function riceviUnaFoto(db: Database, di: DiChi, casaId: string, { c
 // La risposta a chi la manda: il numero, o che cosa non va.
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export async function rispostaPerUnaFoto(richiesta: Request, ricevi: (corpo: Request["body"], dichiarati: number | null) => Promise<EsitoDellaFoto>): Promise<Response> {
-  const peso = richiesta.headers.get("content-length");
   try {
-    const esito = await ricevi(richiesta.body, peso === null ? null : Number(peso));
+    const esito = await ricevi(richiesta.body, pesoDichiarato(richiesta));
     if (esito.esito === "non-trovata") return nonTrovata();
     if (esito.esito === "rifiutata") return Response.json({ rifiuto: { ...DELLE_FOTO, ...DELLA_FILA }[esito.perche] }, { status: 422, headers: NIENTE_CACHE });
     return Response.json({ id: esito.id }, { headers: NIENTE_CACHE });
@@ -105,7 +104,7 @@ export const daLePagine = (db: Database, di: DiChi, casaId: string, pagine: stri
   pagine &&
   (async (cartella: string, file: string): Promise<Scritto | Rifiuto | null> => {
     if (pagine.length > FOTO_DI_UN_DOCUMENTO) return "troppe-foto";
-    if (pagine.length === 0 || !pagine.every((id) => UUID.test(id))) return null;
+    if (!pagine.every((id) => UUID.test(id))) return null;
     const impronte: string[] = [];
     for (const [n, id] of pagine.entries()) {
       const { rows } = await db.execute<{ contenuto: Buffer; impronta: string }>(sql`select g.contenuto, g.impronta from pagina_fotografata g where g.id = ${id} and g.casa_id = ${casaId} and ${SUE(di)}`);

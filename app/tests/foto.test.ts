@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { conMisure, conPezzo, doveComincia, unaFoto } from "../prova/foto-finte";
+import { conMisure, conPezzo, doveComincia, soloGrana, unaFoto } from "../prova/foto-finte";
 import { unPdf } from "../prova/pdf-finti";
 import { DELLE_FOTO, FOTO_DI_UN_DOCUMENTO, INIZIO_DELLA_FOTO, PUNTI_DELLA_FOTO, rifiutoDaVedere } from "../src/lavoro/foto";
 import { INSIEME, lancia, type Finito } from "../src/programmi.server";
@@ -157,6 +157,27 @@ describe("il programma che la riscrive", () => {
     expect(await sharp(scritta).metadata()).toMatchObject({ width: 500, height: 2000 });
   }, 60_000);
 
+  // Quanto basta perché cinque pagine si possano sempre unire (typst.server.ts): l'unione le tiene aperte tutte insieme.
+  test("una foto normale di telefono non cambia misura; una quadrata scende a 3 milioni di punti; nessuna pesa più di 800 KB", async () => {
+    const scritta = path.join(cartella, "pagina.jpg");
+    for (const [nome, foto, larga, alta] of [
+      ["telefono", await unaFoto({ larga: 1500, alta: 2000, rumore: 80 }), 1500, 2000],
+      ["sdraiata", await unaFoto({ larga: 2000, alta: 1500 }), 2000, 1500],
+      ["quadrata", await unaFoto({ larga: 2000, alta: 2000 }), 1732, 1732],
+      ["pesante", await soloGrana(), 1732, 1732],
+      ["pesante e già rovinata", await soloGrana({ larga: 1500, come: { quality: 26 } }), 1500, 2000],
+      ["pesante e girata", await soloGrana({ larga: 2000, alta: 1500, girata: true }), 1500, 2000],
+    ] as const) {
+      expect(await riscrivi(inUnFile(`${nome}.jpg`, foto), scritta), nome).toBe(0);
+      expect(await sharp(scritta).metadata(), nome).toMatchObject({ width: larga, height: alta });
+      expect(statSync(scritta).size, nome).toBeLessThanOrEqual(800_000);
+    }
+  }, 60_000);
+
+  test("se è il disco a mancare non dice che la foto non si apre", async () => {
+    expect(await riscrivi(inUnFile("intera.jpg", await unaFoto({ larga: 300, alta: 400 })), path.join(cartella, "non-esiste", "scritta.jpg"))).toBe(1);
+  });
+
   test("se l'app si spegne, si spegne anche lui", async () => {
     expect(await riscrivi(inUnFile("sola.jpg", await unaFoto({ larga: 2000, alta: 2000 })), path.join(cartella, "sola-scritta.jpg"), { chiudi: true })).toBe(4);
   });
@@ -208,6 +229,31 @@ describe("la fila sola, con il banco davanti", () => {
     expect(await ricevuta()).toBe("riuscita");
     expect((await daFuori(conProgramma("bene", "exit 0"))).esito).toBe("uscito");
   }, 15_000);
+
+  // Con troppi collegamenti aperti il sistema non dà più file: il programma non parte, e l'app deve restare accesa.
+  test("se all'app non restano file da aprire, risponde che non è partito e non si spegne", async () => {
+    const prova = `
+      import { openSync } from "node:fs";
+      const { lancia } = await import(${JSON.stringify(path.resolve("src/programmi.server.ts"))});
+      const uno = () => lancia({ comando: "/bin/true", argomenti: [], sorgente: null, posto: "foto" });
+      const prima = (await uno()).esito;
+      const aperti = [];
+      try { for (;;) aperti.push(openSync("/dev/null", "r")); } catch {}
+      const senza = (await uno()).esito;
+      await new Promise((fatto) => setTimeout(fatto, 50));
+      const { closeSync } = await import("node:fs");
+      aperti.forEach((n) => closeSync(n));
+      process.stdout.write([prima, senza, (await uno()).esito].join(" "));`;
+    const detto = await new Promise<string>((finito) => {
+      const app = spawn("/bin/sh", ["-c", 'ulimit -n 100; exec "$0" --no-warnings --input-type=module -e "$1"', process.execPath, prova], { stdio: ["ignore", "pipe", "ignore"] });
+      let scritto = "";
+      app.stdout.on("data", (pezzo: Buffer) => (scritto += pezzo.toString()));
+      app.once("close", (codice) => {
+        finito(`${scritto} ${String(codice)}`);
+      });
+    });
+    expect(detto).toBe("uscito non-partito uscito 0");
+  });
 
   test("non riceve niente dell'ambiente dell'app, se non ciò che gli si dà", async () => {
     expect(process.env.BETTER_AUTH_SECRET).toBeTruthy();

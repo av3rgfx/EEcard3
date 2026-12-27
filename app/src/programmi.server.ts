@@ -86,34 +86,35 @@ export function lancia({ comando, argomenti, ambiente = {}, sorgente, posto, tem
         occupati -= quanti(posto);
         avanti();
       };
+      const nonPartito = () => {
+        libera();
+        dice({ esito: "non-partito" });
+      };
+      const pezzi: Buffer[] = [];
+      let peso = 0;
       let programma: ChildProcessByStdio<Writable, Readable, null>;
       try {
         programma = spawn(comando, argomenti, { env: ambiente, stdio: ["pipe", "pipe", "ignore"] });
+        // Prima di tutto: se all'app non restano file da aprire, il programma non ha le sue strade, la riga dopo si rompe e questo lo dice poi.
+        programma.once("error", nonPartito);
+        programma.stdout.on("data", (pezzo: Buffer) => {
+          peso += pezzo.length;
+          if (peso > PESO_MASSIMO) ferma();
+          else pezzi.push(pezzo);
+        });
       } catch {
-        // Il sistema lo rifiuta subito (poca memoria, dati troppo lunghi). Chi era in coda parte da un altro programma che
+        // Il sistema lo rifiuta subito (poca memoria, dati troppo lunghi, troppi file aperti). Chi era in coda parte da un altro programma che
         // finisce: qui un errore non preso spegnerebbe l'app.
-        libera();
-        dice({ esito: "non-partito" });
+        nonPartito();
         return;
       }
-      const pezzi: Buffer[] = [];
-      let peso = 0;
       ferma = () => {
         programma.kill("SIGKILL");
         programma.stdout.destroy();
       };
-      programma.stdout.on("data", (pezzo: Buffer) => {
-        peso += pezzo.length;
-        if (peso > PESO_MASSIMO) ferma();
-        else pezzi.push(pezzo);
-      });
       // Un programma che esce senza leggere chiude la strada: decide come è uscito, non questo.
       programma.stdin.on("error", () => undefined);
       if (sorgente !== null) programma.stdin.end(sorgente);
-      programma.once("error", () => {
-        libera();
-        dice({ esito: "non-partito" });
-      });
       programma.once("close", (codice) => {
         libera();
         dice({ esito: "uscito", codice: peso > PESO_MASSIMO ? null : codice, scritto: Buffer.concat(pezzi) });

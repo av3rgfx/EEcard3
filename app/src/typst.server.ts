@@ -26,8 +26,8 @@ export class TypstNonRiuscito extends Error {
 const INIZIO = { pdf: "%PDF-", png: "\x89PNG", si: "1" } as const;
 
 // Con un file che arriva da fuori, anche un tetto alla memoria: un PDF fatto apposta la prenderebbe tutta (provato: 3 GB da un file di
-// 3 MB), e l'app sta in 256 MB. Con 120 un file così si ferma a 82; una contabile vera da 20 MB passa anche con 80, e cinque foto unite
-// arrivano a 56. Il tetto lo mette la shell, che poi diventa Typst.
+// 3 MB), e l'app sta in 256 MB. Con 120 un file così si ferma a 82; una contabile vera da 20 MB passa anche con 80. Cinque foto
+// diverse, delle più grandi e pesanti che foto/riscrivi.js lascia uscire, ne vogliono 113. Il tetto lo mette la shell, che poi diventa Typst.
 const CON_POCA_MEMORIA = ["-c", `${PRIMA_LUI} ulimit -v 122880 2>/dev/null; exec "$0" "$@"`];
 
 type ComeSiLancia = { inizio: (typeof INIZIO)[keyof typeof INIZIO] | ""; posto: Posto; sorgente?: string; tempoMassimoMs?: number | undefined };

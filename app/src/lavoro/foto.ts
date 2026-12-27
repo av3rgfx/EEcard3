@@ -43,8 +43,9 @@ const LA_PASSATA = 0xda;
 // Le tabelle e i commenti. Da 0xe0 a 0xef c'è ciò che aggiungono i telefoni, miniatura compresa: si salta intero, e le sue misure non contano.
 const SENZA_PUNTI = new Set([0xc4, 0xdb, 0xdd, 0xfe]);
 
-// Le foto scritte nell'indirizzo, nel loro ordine; null: il documento è un PDF.
-export const lePagine = (scritte: string | null): string[] | null => (scritte === null ? null : scritte.split(",").filter(Boolean));
+// Le foto scritte nell'indirizzo, nel loro ordine; null: il documento è un PDF. Un posto vuoto resta, e fa dire di no: è una pagina persa per strada,
+// e la contabile senza una pagina non si salva in silenzio.
+export const lePagine = (scritte: string | null): string[] | null => (scritte === null ? null : scritte.split(","));
 
 // Che cosa non va e che cosa fare, a chi abita e a chi lavora in agenzia.
 export const DELLE_FOTO: Record<Exclude<RifiutoDellaFoto, RifiutoDellaFila> | RifiutoDelleFoto, string> = {

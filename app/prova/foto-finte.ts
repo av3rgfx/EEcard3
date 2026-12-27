@@ -1,3 +1,4 @@
+import { randomFillSync } from "node:crypto";
 import sharp, { type JpegOptions } from "sharp";
 
 // Foto inventate di un foglio inventato (pezzo 7, sessione 7j), fatte al momento. Ogni angolo ha il suo colore, per vedere se la foto è dritta:
@@ -29,6 +30,12 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
   const jpeg = await foto.jpeg(come).toBuffer();
   // La miniatura, come la tengono i telefoni, e un commento.
   return segreti ? conPezzo(conPezzo(jpeg, 0xe2, await sharp(foglio(160, 226, testo)).flatten().jpeg().toBuffer()), 0xfe, Buffer.from(SEGRETI.nota)) : jpeg;
+}
+
+// La foto più pesante che esista: ogni punto a caso, ogni volta diversa. Nessun foglio è così, ma il server la accetta.
+export async function soloGrana({ larga = 2000, alta = 2000, come = { quality: 100, chromaSubsampling: "4:4:4" }, girata = false }: Pick<Foto, "larga" | "alta" | "come" | "girata"> = {}): Promise<Buffer> {
+  const grana = sharp(randomFillSync(Buffer.alloc(larga * alta * 3)), { raw: { width: larga, height: alta, channels: 3 } });
+  return (girata ? grana.withMetadata({ orientation: 6 }) : grana).jpeg(come).toBuffer();
 }
 
 // Un pezzo in più all'inizio del file, subito dopo i primi due byte.

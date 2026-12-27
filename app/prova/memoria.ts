@@ -19,7 +19,7 @@ import { DELLA_FILA } from "../src/lavoro/contabile.ts";
 import { messaggiFinti } from "../src/messaggi.server.ts";
 import { AMBIENTE_DELLA_PROVA } from "./ambiente-app.ts";
 import { creaAutenticatore } from "./autenticatore.ts";
-import { unaFoto } from "./foto-finte.ts";
+import { soloGrana, unaFoto } from "./foto-finte.ts";
 import { unPdf } from "./pdf-finti.ts";
 
 const opzione = (nome: string, se: string) => process.argv.find((a) => a.startsWith(`--${nome}=`))?.split("=")[1] ?? se;
@@ -217,17 +217,18 @@ const lavori: Promise<unknown>[] = [
     await aMano("update contabile_di_chi_abita set inviata_il = inviata_il - interval '2 days' where id = $1", [a.contabile]);
   })),
 ];
-// Tre che si accettano: quella che manda il telefono, la più grande, e la peggiore ancora ammessa (colore pieno, file pesante). Vanno tutte girate.
+// Tre tipi che si accettano: quella che manda il telefono, la più grande, e la più pesante che esista (solo grana, colore pieno). Vanno tutte
+// girate. Cinque diverse per tipo: la stessa foto ripetuta Typst la tiene in memoria una volta sola, e l'unione sembrava pesare la metà.
 const PIENO = { chromaSubsampling: "4:4:4" };
 const FOTO = {
-  telefono: () => unaFoto({ girata: true, rumore: 80 }),
-  grande: () => unaFoto({ larga: 2000, girata: true, rumore: 60, come: { quality: 92 } }),
-  peggiore: () => unaFoto({ larga: 2000, girata: true, rumore: 130, come: { quality: 100, ...PIENO } }),
+  telefono: (n: number) => unaFoto({ girata: true, rumore: 80, testo: `Foglio ${String(n)}` }),
+  grande: (n: number) => unaFoto({ larga: 2000, girata: true, rumore: 60, testo: `Foglio ${String(n)}`, come: { quality: 92 } }),
+  peggiore: () => soloGrana({ girata: true }),
 };
 const buone: Buffer[] = [];
 const rifiutate: Buffer[] = [];
 if (CON_LE_FOTO) {
-  for (const quale of opzione("quali", "telefono,grande,peggiore").split(",")) buone.push(await FOTO[quale as keyof typeof FOTO]());
+  for (let n = 1; n <= 5; n += 1) for (const quale of opzione("quali", "telefono,grande,peggiore").split(",")) buone.push(await FOTO[quale as keyof typeof FOTO](n));
   // Tre che si rifiutano, ma arrivano lo stesso: 8 milioni di punti, 8 e 48 «progressive».
   rifiutate.push(await unaFoto({ larga: 2448, alta: 3264, rumore: 14, come: { quality: 92 } }), await unaFoto({ larga: 2448, alta: 3264, rumore: 14, come: { quality: 98, progressive: true, ...PIENO } }), await unaFoto({ larga: 6000, alta: 8000, come: { quality: 80, progressive: true } }));
 }

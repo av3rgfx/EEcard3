@@ -4,6 +4,7 @@ import { cliente, clienteConLeCase, nonTrovata } from "../guardiano/guardiano.se
 import { rifiutoPerChiAbita } from "../lavoro/contabile-di-chi-abita.ts";
 import { riceviLaContabileDiChiAbita } from "../lavoro/contabile-di-chi-abita.server.ts";
 import { lePagine } from "../lavoro/foto.ts";
+import { pesoDichiarato } from "../lavoro/pdf-da-fuori.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
 import type { Route } from "./+types/contabile-che-parte";
 
@@ -17,9 +18,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   const { chi, accesso, viste, oggi } = await clienteConLeCase(request);
   const q = new URL(request.url).searchParams;
   const mandata = { casaId: params.casa, per: q.get("per") ?? "", modulo: q.get("modulo") ?? "", aId: q.get("a") ?? "", mesi: (q.get("mesi") ?? "").split(",").filter(Boolean), sostituisce: q.get("sostituisce"), foto: lePagine(q.get("foto")) };
-  const peso = request.headers.get("content-length");
   try {
-    const esito = await riceviLaContabileDiChiAbita(accesso.db, chi.personaId, viste, mandata, request.body, peso === null ? null : Number(peso));
+    const esito = await riceviLaContabileDiChiAbita(accesso.db, chi.personaId, viste, mandata, request.body, pesoDichiarato(request));
     switch (esito.esito) {
       case "registrato":
         return Response.json({ esito: esito.esito }, { headers: NIENTE_CACHE });

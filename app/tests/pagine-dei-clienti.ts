@@ -62,7 +62,7 @@ export async function iDispositivi<Dati>({ db, pool }: { db: Database; pool: pg.
         if (!fai) throw new Error(`${indirizzo} non riceve moduli`);
         const modulo = { method: "POST", headers: { cookie, origin: origine } };
         const domandaDellaPagina = file
-          ? { ...modulo, headers: { ...modulo.headers, "content-type": "application/pdf", ...(typeof peso === "number" && { "content-length": String(peso) }) }, body: file, duplex: "half" }
+          ? { ...modulo, headers: { ...modulo.headers, "content-type": "application/pdf", ...(typeof peso === "number" && { "content-length": String(peso) }), ...(peso === null && { "transfer-encoding": "chunked" }) }, body: file, duplex: "half" }
           : invia
             ? { ...modulo, body: new URLSearchParams(invia) }
             : { method: metodo ?? "GET", headers: { cookie } };

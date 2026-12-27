@@ -1,5 +1,61 @@
 # Stato del progetto
 
+## Punto di ripresa (27 dicembre 2026, costruzione: sessione 7j)
+Fatta **per intero** la **sessione 7j «Le foto sul server»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e motivi in ARCHITECTURE.md, «Esiti della sessione 7j»; frasi in DESIGN.md, «Testi dell'agente nella sessione 7j»; tutte le misure in [misura-7j](.scratch/bonifico-con-contabile/misura-7j/LEGGIMI.md). **A che pezzo siamo:** pezzo 7, sette sessioni di dieci; la prossima è la **7k «Controlla il foglio»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7h ([#174](https://github.com/av3rgfx/EEcard3/pull/174), `016ffbe`) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 27/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **il server prende le foto di un foglio,** una alla volta e al massimo cinque, e ne fa un PDF: da lì è una contabile come le altre. Vale per chi abita e per la contabile di ƎE. **Nessuna pagina le manda ancora** (è la 7k): per questo Luca e Sara leggono ancora che una foto non va bene;
+- **dalla foto spariscono** luogo, ora, telefono, miniatura e note, e si raddrizza se il telefono era girato. Come arriva e come esce, con una foto inventata: [docs/schermate/7j/](docs/schermate/7j/). Una pagina pesa 92 KB, cinque 387 KB;
+- **una foto troppo grande non si apre:** si leggono le misure all'inizio del file. Si prendono solo JPEG normali fino a 4 milioni di punti; tutto il resto riceve una frase chiara, e non si salva niente;
+- **la foto si apre in un programma a parte,** che si chiude subito dopo. Se si blocca o finisce la memoria, si chiude lui e non l'app: chi aspetta riceve una risposta e la fila va avanti;
+- **il banco passa davanti.** Una ricevuta aspetta al massimo la foto in corso, dentro i suoi 5 secondi di sempre;
+- **le foto lasciate a metà** le toglie il lavoro della notte. Il numero di una foto, in mano a un altro, è «non c'è»;
+- **un «no» detto presto adesso arriva.** Prima, se il server rifiutava subito un PDF grande, il telefono restava fermo a metà. Succedeva già con la 7h;
+- **l'app parte più leggera:** npm non resta più acceso accanto.
+
+**Pagine.** Nessuna toccata: `ui-ux-breccia` qui non serve.
+
+**La memoria, con le misure che non passano.** Limite del contenitore 256 MB. Accanto, il conto di `docker stats`, che comprende anche i file letti da poco:
+
+| Misura | Chi | Picco (MB) | `docker stats` | Esito |
+|---|---|---|---|---|
+| 1ª, programma di prova, foto fino a 8 milioni di punti; limite 230 | questa sessione | 243, 247, 244 | 243, 247, 253 | **non passa** |
+| 2ª, fino a 4 milioni, programma più magro; limite 230 | questa sessione | da 212 a 229 | da 234 a 250 | passa di 1 |
+| la stessa, su un'altra macchina | orchestratrice | da 212 a **235** | — | **non passa** |
+| 3ª, codice vero con le correzioni; limite più severo, **210** | questa sessione | da 158 a **170** | da 163 a 244 | **passa** |
+| la stessa, su un'altra macchina | orchestratrice | @@ORCH@@ | | |
+
+La causa era l'app, non le foto: pezzi di file in viaggio e memoria già libera che il sistema non riaveva. Nell'ultima misura nessun programma chiuso, nessun lavoro perso, ricevute in 1,3 s al massimo. *Con mezzo processore* la risposta di un incasso arriva fino a 6,5 s (3,8 senza foto), ma nessuna ricevuta si perde. *Chi apre una contabile da solo:* 26 ms prima e dopo per una normale; una da 20 MB costa 0,15 s in più al server, che su una rete da 50 megabit non si vedono. Si rifà con `npm run memoria`.
+
+**Difetti trovati lungo la strada, corretti con la loro prova:** il «no» che non arrivava (sopra); con le anteprime sempre davanti un PDF poteva non partire mai (dalla 7h); con cinque file dell'agenzia sempre in arrivo le foto dei clienti non partivano mai; un foglio fotografato si metteva in fila due volte; npm teneva 23 MB che nessuna misura contava; con i pezzi più piccoli una contabile vicina a 1 MB chiedeva quattro letture invece di una, e il controllo della velocità era rosso.
+
+**Prove viste rosse.** *Non del tutto come chiede la regola:* rosse prima della correzione sono state viste quelle della fila (le foto dei clienti ferme, il foglio in fila due volte); per i file finti, rotti ed enormi il rosso si è visto alla fine. **93 difese tolte una per volta** in una copia dell'app: 74 facevano già arrossire una prova, 18 no: scritte o rese più severe le prove che mancavano, adesso arrossiscono anche quelle. L'ultima era un controllo di troppo, tolto.
+
+**Controlli.** @@CONTROLLI@@
+
+**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda; due voci nuove, per le due strade delle foto. Tre giri interi a macchina ferma: 61 controlli su 61 in due; nel terzo la casa di chi riceve, che questa sessione non tocca, segna 36,0 ms su 36. In sei coppie alternate è uguale nel ramo principale e qui: 35,8 e 35,4 ms (fra 35,1 e 36,6 prima, fra 33,7 e 36,3 dopo). Mediane prima e dopo: coda 23,5 e 23,5 su 30, chi abita 32,1 e 32,2 su 36, «Ricevute» 33,4 e 33,2 su 42, scheda della casa 29,3 e 28,1 su 39. **Aprire una contabile è più veloce:** 21,7 e 18,7. Mandare una foto, risposta senza foto: 4,8 e 5,7. @@GITHUB-VELOCITA@@
+
+**Revisioni.** OCR in delega: 31 file rivedibili su 31 letti; un difetto medio (la fila due volte), corretto, e due commenti. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. @@LETTORE@@
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7j». **Le più importanti:**
+1. **solo foto normali fino a 4 milioni di punti,** e non 8. Con 8 la memoria non bastava. Al telefono basta, perché la 7k le riduce prima di mandarle. *Alternative:* solo il PDF; o il contenitore più grande, a 14,40 € invece di 7,20 € ogni 30 giorni, IVA esclusa;
+2. **al massimo cinque file insieme per persona e venti fra tutti i clienti;** chi aspetta più di 40 secondi legge di riprovare. *Alternativa:* altri numeri, ma il disco è di tutti e Scalingo chiude una richiesta dopo un minuto.
+
+*Le altre:* dopo ogni file del banco passano tre clienti; 40 foto al giorno per chi abita e 200 per l'agenzia; le foto restano fino alla seconda notte; il segno di riconoscimento di più foto; le otto frasi.
+
+**Rimandato, con il suo posto in docs/PIANO.md:** le sette cose per la 7k; la partenza da `Procfile` da provare alla prossima accensione su Scalingo.
+
+*Non provato:* Scalingo; il JPEG di Safari e di Firefox; una foto vera; persone.
+
+*Proposta:* [#175](https://github.com/av3rgfx/EEcard3/pull/175), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+
+*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
+
+*Prossimo passo:* la **sessione 7k «Controlla il foglio»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7h)
 Fatta la **sessione 7h «La contabile di Luca»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)), **tranne una parte:** Luca che mostra la contabile a un altro inquilino, e la toglie, è passata al pezzo 12, **obbligatoria prima dei clienti veri**. Era l'ultima da fare, solo se la sessione non era piena. Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7h»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7h». **A che pezzo siamo:** pezzo 7, sei sessioni di dieci; la prossima è la **7j «Le foto sul server»** (messaggio in START_HERE.md).
 

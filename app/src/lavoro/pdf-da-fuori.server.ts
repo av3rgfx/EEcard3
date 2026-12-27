@@ -67,6 +67,12 @@ export const IL_CONTENUTO = sql`(select string_agg(contenuto, ''::bytea order by
 
 // Quanto pesa ciò che è sul disco, e l'impronta di ciò che è arrivato.
 export type Scritto = { peso: number; impronta: string };
+// Il peso scritto nella richiesta; null: arriva a pezzi, e si saprà alla fine. Se non c'è né l'uno né l'altro, non c'è neanche un corpo.
+export function pesoDichiarato(richiesta: Request): number | null {
+  const peso = richiesta.headers.get("content-length");
+  return peso === null && richiesta.headers.has("transfer-encoding") ? null : Number(peso);
+}
+
 // Ciò che arriva. «dichiarati»: il peso scritto nella richiesta, che può mancare o essere falso. Con «daFoto» il file si fa dalle foto già
 // mandate, e il corpo non c'è; null: non sono sue, o non ci sono più.
 export type Arriva = { chi: Chi; corpo: ReadableStream<Uint8Array> | null; dichiarati: number | null; daFoto: ((cartella: string, file: string) => Promise<Scritto | Rifiuto | null>) | null };

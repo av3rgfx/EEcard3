@@ -136,6 +136,9 @@ Sul commit `0f81af6`, a macchina ferma, uno alla volta e nell'ordine scritto sop
 Nessun programma chiuso, nessun lavoro perso, in ogni giro venti foto salvate. **Il 244** di `docker stats` è di un giro in cui il picco vero era 161: la differenza sono
 file che il sistema può buttare via, e con il tetto a 210 non succede niente. Nei due giri con il tetto vero le ricevute escono in 1,2 s.
 
+*Un file fino a 1 MB* adesso dà i suoi pezzi con una richiesta sola al database (con una per pezzo superava il tetto delle richieste). Perciò due giri in più con contabili
+aperte da 1 MB invece che da 20 (`--aperta=1`): **164** MB misto e **170** con le peggiori (`docker stats` 172 e 176), nessun programma chiuso, nessun lavoro perso, ricevute in 1,4 s al massimo. Per quelle da 20 MB, che sono il carico di questa misura, non cambia niente.
+
 *Le foto con la grana di questi giri* erano sbagliate nel disegno: un errore del programma che fa le foto finte ne mescolava i punti, e il foglio non si leggeva. Punti e peso
 erano quelli giusti (377 KB, 802 KB e 7,15 MB). Corretto il disegno e rimessi gli stessi pesi, il programma che riscrive una foto occupa e dura lo stesso, misurato una foto alla
 volta: i giri valgono.
