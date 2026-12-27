@@ -60,12 +60,16 @@ const salvata = () => Promise.resolve({ esito: "salvata" as const });
 const CODA = { esito: "rifiutata", perche: "troppa-coda" };
 
 describe("la fila", () => {
-  test("uno per volta, nell'ordine in cui arrivano; chi sta davanti passa prima di chi aspetta, mai prima di chi lavora", async () => {
+  test("uno per volta, nell'ordine in cui arrivano; chi sta davanti passa prima di chi aspetta, ma dopo ognuno dei suoi ne passano tre degli altri", async () => {
     const una = fila(1);
     const ordine: string[] = [];
     const lavora = (chi: string, davanti = false) => una(() => new Promise<void>((fatto) => { ordine.push(chi); setTimeout(fatto, 5); }), { davanti });
-    await Promise.all([lavora("a"), lavora("b"), lavora("c"), lavora("sara", true), lavora("sara di nuovo", true), lavora("d")]);
-    expect(ordine).toEqual(["a", "sara", "sara di nuovo", "b", "c", "d"]);
+    await Promise.all([lavora("a"), lavora("b"), lavora("c"), lavora("sara", true), lavora("sara di nuovo", true), lavora("e poi ancora", true), lavora("d"), lavora("e")]);
+    expect(ordine).toEqual(["a", "sara", "b", "c", "d", "sara di nuovo", "e", "e poi ancora"]);
+    // Vuotata la fila si ricomincia: chi sta davanti non paga quelli di prima.
+    ordine.length = 0;
+    await Promise.all([lavora("f"), lavora("g"), lavora("h"), lavora("sara", true)]);
+    expect(ordine).toEqual(["f", "sara", "g", "h"]);
   });
   test("chi aspetta oltre il suo massimo se ne va, e il posto resta agli altri", async () => {
     const una = fila(1);
@@ -157,7 +161,7 @@ describe("chi manda un file", () => {
     expect(inSospeso()).toEqual([]);
   });
 
-  test("dopo venti secondi in fila si smette di aspettare: si dice, non si salva niente e il file si toglie dal disco", async () => {
+  test("dopo quaranta secondi in fila si smette di aspettare: si dice, non si salva niente e il file si toglie dal disco", async () => {
     conTypstLento("0");
     const { suo, finisci } = await chiLaOccupa();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -180,7 +184,23 @@ describe("chi manda un file", () => {
     // La fila è libera: quello dopo passa subito.
     expect(await manda(cliente(1), salvata)).toEqual({ esito: "salvata" });
     // Scalingo chiude una richiesta dopo un minuto: prima deve essere arrivata la nostra frase.
-    expect(ATTESA_MASSIMA_MS).toBeLessThanOrEqual(20_000);
+    expect(ATTESA_MASSIMA_MS).toBe(40_000);
+  });
+
+  // Trovato dalla misura della memoria: con cinque file dell'agenzia sempre in arrivo, le foto dei clienti non partivano mai.
+  test("se chi lavora in agenzia ne carica uno dietro l'altro, i clienti passano lo stesso", async () => {
+    conTypstLento("0");
+    const { suo, finisci } = await chiLaOccupa();
+    let ancora = true;
+    const senzaFine = Array.from({ length: 3 }, async () => {
+      while (ancora) await manda(SARA, salvata);
+    });
+    const clienti = [1, 2, 3, 4].map((n) => manda(cliente(n), salvata));
+    await inAttesa(8);
+    finisci();
+    expect(await Promise.all(clienti)).toEqual(clienti.map(() => ({ esito: "salvata" })));
+    ancora = false;
+    await Promise.all([suo, ...senzaFine]);
   });
 
   test("una persona ne manda al massimo cinque insieme: il sesto si rifiuta senza leggerlo, anche per chi lavora in agenzia", async () => {

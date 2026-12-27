@@ -101,3 +101,20 @@ NODE_ENV=production node prova/memoria.ts --tetto=230                  # il tett
 NODE_ENV=production node prova/memoria.ts --senza-foto
 ```
 La prova crea una copia dei dati (`eecard_memoria`) e un contenitore (`eecard3-memoria`), e alla fine li toglie.
+
+## La stessa misura su un'altra macchina: non passa
+L'orchestratrice ha rifatto gli otto giri con questo prototipo: miste 212, 221, 216; peggiori 223, **235**, 228; con il tetto vero a 230 MB 218 e 225, nessun
+programma chiuso. Vale il numero più alto dei suoi e dei miei, **235: sopra il limite**. Al picco l'app pesava 177 MB e le foto 52: a muoversi è l'app.
+
+## La causa, e la misura che decide (scritta prima di farla)
+Dei circa 175 MB dell'app solo 57 sono la memoria di JavaScript. Il resto sono pezzi di file in viaggio e memoria già libera che la libreria di sistema non
+restituisce: succede già con i PDF, senza foto. Due correzioni, trovate e provate dall'orchestratrice: chi apre un PDF lo legge a pezzi da 256 KB invece che da
+1 MB, e l'app parte con tre variabili (`app/avvio.sh`). Una terza cosa è di questa sessione: npm restava acceso accanto all'app, 23 MB che **nessuna di queste
+misure contava**; con `app/Procfile` parte solo node.
+
+Si misura sul codice vero con `npm run memoria`, che prende il posto del prototipo: tre giri misti, tre con le peggiori ammesse (`--quali=peggiore`), due con il
+tetto vero a **210 MB** (`--tetto=210`), uno per tipo. Vale il numero più alto, dei miei e di quelli dell'orchestratrice. **Passa se è sotto 210 MB,** nessun
+programma si chiude, nessun lavoro si perde e ogni ricevuta arriva in 5 secondi. Se non passa resta solo il PDF, senza altri tentativi. Tre differenze dal
+prototipo: ogni persona manda al massimo cinque file insieme, quindi le venti foto arrivano da quattro clienti e non da due; chi trova la fila piena legge di
+riprovare, e riprova; le cinque foto unite si salvano davvero. *Due giri corti di prova del programma (12 e 25 secondi) non contano:* nel primo le foto non
+partivano mai, perché l'agenzia passava sempre davanti; è un difetto della fila, corretto.
