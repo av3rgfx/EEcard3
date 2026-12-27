@@ -182,6 +182,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
         setScelto({ stato: "buono", file: primo, url: URL.createObjectURL(new Blob([primo], { type: "application/pdf" })) });
         return;
       }
+      // Quelle di prima si lasciano adesso: quelle nuove non devono aspettare i loro lavori.
+      fogli?.chiudi();
       setScelto({ stato: "apro" });
       try {
         const { ControllaIlFoglio: Controlla, nuoviFogli } = await import("../lavoro/controlla-il-foglio.tsx");
@@ -285,14 +287,12 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     finito(arrivata.stato === 200 ? null : { esito: "no", testo: perche ?? NON_RIUSCITA });
   };
 
-  // Il numero è di adesso: se intanto è arrivata, o la si è tolta, non si dice più.
+  // Il numero è di adesso. Se intanto è arrivata, o si torna a lavorare sulle pagine, non si dice più: il perché resta accanto alla foto.
   const ferma = fogli?.ferma() ?? -1;
   const siEFermata = esito?.esito === "ferma";
-  useEffect(() => {
-    if (siEFermata && ferma < 0) setEsito(null);
-  }, [siEFermata, ferma]);
+  if (siEFermata && (ferma < 0 || fogli?.perche())) setEsito(null);
   const tante = fotografate.pagine.length > 1;
-  const nonPartita = siEFermata && ferma >= 0 && !fogli?.perche() ? `${tante ? `La pagina ${String(ferma + 1)}` : "La foto"} non è arrivata, e la contabile non è partita. ${tante ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` : null;
+  const nonPartita = siEFermata ? `${tante ? `La pagina ${String(ferma + 1)}` : "La foto"} non è arrivata, e la contabile non è partita. ${tante ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` : null;
   const errore = inCorso ? null : esito && "testo" in esito && (controllo === "non-registrato" || esito.esito === "no") ? esito.testo : nonPartita;
   // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
   const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));

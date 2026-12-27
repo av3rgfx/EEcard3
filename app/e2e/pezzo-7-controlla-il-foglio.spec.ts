@@ -190,6 +190,7 @@ test.describe("Controlla il foglio", () => {
   });
 
   test("rete debole e file lontani: lo strumento si aspetta una volta sola, e finché un file si legge non si invia senza di lui", async ({ browser }) => {
+    test.setTimeout(150_000);
     const { pagina, unioni } = await entra(browser);
     // Il collegamento resta appeso: né sì né no.
     await pagina.route(/scanic/, () => undefined);
@@ -215,16 +216,25 @@ test.describe("Controlla il foglio", () => {
     });
     await expect(pagina.getByRole("heading", { name: "Pagina 4 di 4" })).toBeVisible(PREPARATA);
     expect(unioni()).toEqual([]);
-    // Uno arriva piano, e intanto se ne sceglie un altro: quello lasciato non conta più.
+    // Uno arriva piano, e intanto se ne sceglie un altro: quello lasciato non conta più. Prima si ferma mentre si apre, poi mentre si guarda che cos'è.
+    const siFermaAllaLettura = (quale: number) =>
+      pagina.evaluate((quale) => {
+        const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+        let volte = 0;
+        Blob.prototype.arrayBuffer = async function () {
+          if ((volte += 1) === quale) await new Promise(() => undefined);
+          return leggi.call(this);
+        };
+      }, quale);
+    await pagina.unroute(/scanic/);
     await pagina.reload();
-    await pagina.evaluate(() => {
-      const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
-      let volte = 0;
-      Blob.prototype.arrayBuffer = async function () {
-        if ((volte += 1) === 1) await new Promise(() => undefined);
-        return leggi.call(this);
-      };
-    });
+    await siFermaAllaLettura(2);
+    await scegli(pagina, jpeg(foglio));
+    await expect(pagina.getByText("Preparo la foto…")).toBeVisible();
+    await pagina.getByLabel("Scegli un altro file").setInputFiles([jpeg(seconda)]);
+    await pronte(pagina, 1);
+    await pagina.reload();
+    await siFermaAllaLettura(1);
     await scegli(pagina, jpeg(foglio));
     await expect(pagina.getByText("Apro il file…")).toBeVisible();
     await scegli(pagina, { name: "banca.pdf", mimeType: "application/pdf", buffer: unPdf() });
@@ -361,6 +371,7 @@ test.describe("Controlla il foglio", () => {
   });
 
   test("senza rete «Invia» dice accanto al pulsante quale foto manca, quelle dopo non fingono di partire, e «Riprova» non perde il fuoco", async ({ browser }) => {
+    test.setTimeout(150_000);
     const { pagina, foto } = await entra(browser);
     await pagina.route("**/contabile/foto", (r) => r.abort("internetdisconnected"));
     await scegli(pagina, jpeg(foglio), jpeg(seconda, "b.jpg"));
@@ -373,17 +384,28 @@ test.describe("Controlla il foglio", () => {
     await expect(pagina.getByText("Non è ancora partita.")).toHaveCount(1);
     await expect(pagina.getByText("La carico intanto che guardi…")).toHaveCount(0);
     await guarda(pagina, "p7-7k-senza-rete");
+    // Chi torna a lavorare su un'altra pagina resta lì: il riquadro se ne va, e quando la foto è pronta non torna a prendersi lo schermo.
+    const ruota = pagina.getByRole("button", { name: "Ruota la pagina 2" });
+    await ruota.click();
+    await expect(pagina.getByRole("status").filter({ hasText: "Foto girata." })).toBeAttached(PREPARATA);
+    await expect(accanto).toHaveCount(0);
+    await expect(ruota).toBeFocused();
+    await invia(pagina);
+    await expect(accanto).toBeFocused({ timeout: 40_000 });
     const provate = foto().length;
     await pagina.unroute("**/contabile/foto");
     await pagina.getByRole("button", { name: "Riprova" }).press("Enter");
-    await expect(pagina.getByText("Foglio trovato e raddrizzato: controlla che ci sia tutto.").first()).toBeFocused();
+    await expect(pagina.locator(":focus")).toHaveText("Foglio trovato e raddrizzato: controlla che ci sia tutto.");
     await pronte(pagina, 2);
     expect(foto()).toHaveLength(provate + 2);
     // Non è più vero, e non si legge più; e il fuoco resta dov'è.
     await expect(accanto).toHaveCount(0);
-    await expect(pagina.getByText("Foglio trovato e raddrizzato: controlla che ci sia tutto.").first()).toBeFocused();
+    await expect(pagina.locator(":focus")).toHaveText("Foglio trovato e raddrizzato: controlla che ci sia tutto.");
     // Se la foto non va, il perché è già sotto il pulsante: il fuoco va lì.
-    await pagina.route("**/contabile/foto", (r) => r.fulfill({ status: 422, json: { rifiuto: "Questa foto non va: prova della prova.", riprova: false } }));
+    await pagina.route("**/contabile/foto", async (r) => {
+      await new Promise((fatto) => setTimeout(fatto, 2_000));
+      await r.fulfill({ status: 422, json: { rifiuto: "Questa foto non va: prova della prova.", riprova: false } });
+    });
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await pagina.getByRole("button", { name: "Ruota la pagina 2" }).click();
     await expect(pagina.getByText("Pronta da inviare.")).toHaveCount(1);

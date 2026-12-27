@@ -204,6 +204,7 @@ export class Fogli {
     }
   }
   chiudi() {
+    if (this.#chiuso) return;
     this.#chiuso = true;
     Fogli.#lavori = Promise.race([Fogli.#lavori, new Promise<void>((r) => setTimeout(r, UN_LAVORO_LASCIATO_MS))]);
     clearTimeout(this.#sveglia);
@@ -257,12 +258,15 @@ export class Fogli {
           return;
         }
         this.#via(chiave);
-        const testo = NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"];
-        // Scelte insieme possono non andare in più d'una: di ognuna si dice.
-        const prima = this.#stato.avviso?.nome ? this.#stato.avviso : null;
-        this.avvisa(!prima ? testo : prima.testo.includes(testo) ? prima.testo : `${prima.testo} ${testo}`, prima ? `${prima.nome ?? ""}, ${p.file.name}` : p.file.name);
+        this.#nonVa(NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], p.file.name);
       }
     });
+  }
+  // Scelte insieme possono non andare in più d'una: di ognuna si dice il nome, e ogni perché una volta sola.
+  #nonVa(testo: string, nome: string) {
+    const { avviso } = this.#stato;
+    if (!avviso?.nome) this.avvisa(testo, nome);
+    else this.avvisa(avviso.testo.includes(testo) ? avviso.testo : `${avviso.testo} ${testo}`, `${avviso.nome}, ${nome}`);
   }
   #mostra({ chiave, versione }: Pagina, immagine: Immagine, altro: Partial<Pagina>, annuncio: string) {
     const prima = this.#questa(chiave);
@@ -278,7 +282,7 @@ export class Fogli {
     const doppia = await this.#giaQui(p.chiave, intera.jpeg);
     if (doppia !== null) {
       this.#via(p.chiave);
-      this.avvisa(`Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, p.file.name);
+      this.#nonVa(`Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, p.file.name);
       return;
     }
     const trovato = dritta ? "da-solo" : angoli ? "incerto" : "no";
