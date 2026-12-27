@@ -33,7 +33,7 @@ try {
   // Dritta, e senza ciò che la foto porta con sé (luogo, ora, telefono, miniatura): sharp lo toglie se non gli si chiede di tenerlo.
   const con = (quality) => apri().resize({ width: lato, height: lato, fit: "inside", withoutEnlargement: true }).jpeg({ quality }).toBuffer();
   pagina = await con(82);
-  // Un foglio pesa meno. Una foto tutta grana si rifà con meno qualità, finché ci sta: alla peggiore bastano due giri in più.
+  // Un foglio pesa meno. Una foto tutta grana si rifà con meno qualità, finché ci sta: alla peggiore, punti bianchi o neri a caso, servono tutti e tre i giri in più.
   for (const quality of [50, 25, 10]) if (pagina.length > PESO) pagina = await con(quality);
 } catch {
   process.exit(3);

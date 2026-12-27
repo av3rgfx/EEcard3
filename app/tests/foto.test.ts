@@ -166,6 +166,7 @@ describe("il programma che la riscrive", () => {
       ["quadrata", await unaFoto({ larga: 2000, alta: 2000 }), 1732, 1732],
       ["pesante", await soloGrana(), 1732, 1732],
       ["pesante e già rovinata", await soloGrana({ larga: 1500, come: { quality: 26 } }), 1500, 2000],
+      ["pesante, bianca e nera", await soloGrana({ grigia: true }), 1732, 1732],
       ["pesante e girata", await soloGrana({ larga: 2000, alta: 1500, girata: true }), 1500, 2000],
     ] as const) {
       expect(await riscrivi(inUnFile(`${nome}.jpg`, foto), scritta), nome).toBe(0);

@@ -217,7 +217,7 @@ const lavori: Promise<unknown>[] = [
     await aMano("update contabile_di_chi_abita set inviata_il = inviata_il - interval '2 days' where id = $1", [a.contabile]);
   })),
 ];
-// Tre tipi che si accettano: quella che manda il telefono, la più grande, e la più pesante che esista (solo grana, colore pieno). Vanno tutte
+// Tre tipi che si accettano: quella che manda il telefono, la più grande, e la più pesante (solo grana, colore pieno, 12,9 MB). Vanno tutte
 // girate. Cinque diverse per tipo: la stessa foto ripetuta Typst la tiene in memoria una volta sola, e l'unione sembrava pesare la metà.
 const PIENO = { chromaSubsampling: "4:4:4" };
 const FOTO = {

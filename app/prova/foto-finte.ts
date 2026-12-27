@@ -32,9 +32,12 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
   return segreti ? conPezzo(conPezzo(jpeg, 0xe2, await sharp(foglio(160, 226, testo)).flatten().jpeg().toBuffer()), 0xfe, Buffer.from(SEGRETI.nota)) : jpeg;
 }
 
-// La foto più pesante che esista: ogni punto a caso, ogni volta diversa. Nessun foglio è così, ma il server la accetta.
-export async function soloGrana({ larga = 2000, alta = 2000, come = { quality: 100, chromaSubsampling: "4:4:4" }, girata = false }: Pick<Foto, "larga" | "alta" | "come" | "girata"> = {}): Promise<Buffer> {
-  const grana = sharp(randomFillSync(Buffer.alloc(larga * alta * 3)), { raw: { width: larga, height: alta, channels: 3 } });
+// La foto più pesante che il server accetta: ogni colore di ogni punto è acceso o spento a caso, ogni volta diversa. 2000 × 2000 pesa 12,9 MB.
+// Con «grigia» i punti sono bianchi o neri: arriva più leggera, ma riscritta pesa di più.
+export async function soloGrana({ larga = 2000, alta = 2000, come = { quality: 100, chromaSubsampling: "4:4:4" }, girata = false, grigia = false }: Pick<Foto, "larga" | "alta" | "come" | "girata"> & { grigia?: boolean } = {}): Promise<Buffer> {
+  const colori = grigia ? 1 : 3;
+  const punti = randomFillSync(Buffer.alloc(larga * alta * colori)).map((v) => (v < 128 ? 0 : 255));
+  const grana = sharp(punti, { raw: { width: larga, height: alta, channels: colori } }).toColourspace("srgb");
   return (girata ? grana.withMetadata({ orientation: 6 }) : grana).jpeg(come).toBuffer();
 }
 

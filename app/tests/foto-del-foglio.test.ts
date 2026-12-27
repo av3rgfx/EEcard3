@@ -188,7 +188,7 @@ describe("le foto diventano un PDF", () => {
 
   // Diverse: la stessa foto cinque volte Typst la tiene in memoria una volta sola, e la prova non proverebbe niente.
   test("cinque foto accettate si uniscono sempre, anche se sono le più grandi e pesanti che il server prende", async () => {
-    for (const misure of [{ larga: 2000, alta: 2000 }, { larga: 1500, alta: 2000 }]) {
+    for (const misure of [{ larga: 2000, alta: 2000 }, { larga: 1500, alta: 2000 }, { grigia: true }]) {
       const id: string[] = [];
       for (let n = 0; n < 5; n += 1) id.push(await pronta(LUCA, await soloGrana(misure)));
       expect(await unisce(LUCA, id), JSON.stringify(misure)).toMatchObject({ stato: 200, esito: "registrato" });
