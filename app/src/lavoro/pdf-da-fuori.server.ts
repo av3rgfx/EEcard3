@@ -24,15 +24,15 @@ export type Chi = { id: string; banco: boolean };
 // una richiesta dopo un minuto: chi ha aspettato troppo legge prima la nostra frase, e a chi passa restano venti secondi per un lavoro di pochi.
 export const ATTESA_MASSIMA_MS = 40_000;
 const laFila = fila(1);
-export const unaPerVolta = <Esito>(chi: Chi, lavoro: () => Promise<Esito>) => laFila(lavoro, { davanti: chi.banco, alMassimoMs: ATTESA_MASSIMA_MS });
+export const unaPerVolta = <Esito>(chi: Chi, lavoro: () => Promise<Esito>) => laFila(lavoro, { davanti: chi.banco, di: chi.id, alMassimoMs: ATTESA_MASSIMA_MS });
 // Il file non sta mai intero in memoria, né arrivando né uscendo: la strada verso il database ne fa più copie, e con cinque da
 // 20 MB caricate e dieci aperte insieme l'app si fermava (fine del pezzo 6).
 const UN_PEZZO = 256 * 1024;
 // La rete che cambia a metà (dal Wi-Fi al cellulare) qui sembra ancora aperta: senza un limite si aspettano minuti byte che non arrivano, e
 // chi ha mandato il file legge «Controllo se è arrivata…» senza poter premere di nuovo. Lenta non è muta: a ogni pezzo si ricomincia.
 const SILENZIO_MS = 15_000;
-// Quanti file stanno insieme sul disco, che è temporaneo e di tutti: cinque per persona, così una sola non fa aspettare le altre, e venti fra
-// tutti i clienti, cioè 400 MB. Chi lavora in agenzia ha solo il suo limite: i clienti non gli tolgono il posto. Oltre, si dice di no prima di
+// Quanti file stanno insieme sul disco, che è temporaneo e di tutti: cinque per persona, così una sola non lo riempie, e venti fra tutti i
+// clienti, cioè 400 MB. Che una sola non faccia aspettare le altre lo fa la fila, che passa a turno. Chi lavora in agenzia ha solo il suo limite: i clienti non gli tolgono il posto. Oltre, si dice di no prima di
 // leggere un byte (sessione 7j).
 export const FILE_INSIEME = 5;
 export const FILE_DEI_CLIENTI = 20;

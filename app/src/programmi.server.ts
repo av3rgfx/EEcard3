@@ -11,11 +11,15 @@ export const INSIEME = 2;
 // fuori potrebbe non partire mai.
 export type Posto = "documenti" | "anteprime" | "pdf-da-fuori" | "foto";
 const quanti = (posto: Posto) => (posto === "foto" ? INSIEME : 1);
+const quantoTempo = (posto: Posto) => (posto === "foto" ? TEMPO_DI_UNA_FOTO_MS : posto === "pdf-da-fuori" ? TEMPO_DI_UN_PDF_MS : TEMPO_MASSIMO_MS);
 
 // Per una ricevuta il tempo conta anche la coda, perché chi aspetta tiene ferma la sua transazione. Per un file da fuori comincia quando tocca
-// a lui; per una foto è più corto, perché intanto le ricevute aspettano. In coda un file da fuori aspetta al massimo dieci secondi.
+// a lui; per una foto, da riscrivere o da unire alle altre, è più corto, perché intanto le ricevute aspettano. Per aprire un PDF è il più corto:
+// uno vero e pesante ci mette meno di mezzo secondo con mezzo processore, uno fatto apposta quasi cinque, e intanto aspettano i file di tutti.
+// In coda un file da fuori aspetta al massimo dieci secondi.
 export const TEMPO_MASSIMO_MS = 5_000;
 export const TEMPO_DI_UNA_FOTO_MS = 3_000;
+export const TEMPO_DI_UN_PDF_MS = 1_500;
 const IN_CODA_DA_FUORI_MS = 10_000;
 // Oltre, non è una ricevuta: un file di testo è di qualche decina di KB.
 const PESO_MASSIMO = 5_000_000;
@@ -27,12 +31,25 @@ export const PRIMA_LUI = "{ echo 1000 > /proc/self/oom_score_adj; } 2>/dev/null;
 export const NON_PARTITO = [126, 127];
 
 let occupati = 0;
+// Quanti, al banco, stanno registrando dei soldi. Si aspettano fra loro per il numero, e chi aspetta non ha ancora chiesto i suoi fogli: la coda
+// sembrava senza ricevute, partiva una foto, e ogni ricevuta ne aspettava una sua. Finché ce n'è uno, le foto lasciano passare gli altri.
+let alBanco = 0;
+export async function mentreIlBancoRegistra<Esito>(registra: () => Promise<Esito>): Promise<Esito> {
+  alBanco += 1;
+  try {
+    return await registra();
+  } finally {
+    alBanco -= 1;
+    // Una foto ferma per questo parte adesso: può non esserci nessun programma che finisce dopo.
+    avanti();
+  }
+}
 type InCoda = { posto: Posto; parti: () => void };
 const coda: InCoda[] = [];
 // Parte il primo della coda, se ci sta: chi viene dopo non gli passa davanti, neanche se gli basta un posto solo.
 const avanti = () => {
   for (;;) {
-    const primo = coda.find((c) => c.posto === "documenti") ?? coda[0];
+    const primo = coda.find((c) => c.posto === "documenti") ?? coda.find((c) => c.posto !== "foto" || alBanco === 0);
     if (!primo || occupati + quanti(primo.posto) > INSIEME) return;
     coda.splice(coda.indexOf(primo), 1);
     occupati += quanti(primo.posto);
@@ -56,7 +73,7 @@ export type Finito = { esito: "uscito"; codice: number | null; scritto: Buffer }
 // Fa partire un programma quando tocca a lui, e ne raccoglie ciò che scrive. Non fallisce mai: dice com'è finito.
 export function lancia({ comando, argomenti, ambiente = {}, sorgente, posto, tempoMassimoMs }: Programma): Promise<Finito> {
   const daFuori = posto === "pdf-da-fuori" || posto === "foto";
-  const tempo = tempoMassimoMs ?? (posto === "foto" ? TEMPO_DI_UNA_FOTO_MS : TEMPO_MASSIMO_MS);
+  const tempo = tempoMassimoMs ?? quantoTempo(posto);
   return new Promise<Finito>((finito) => {
     let ferma = () => {
       // Ancora in coda: il posto passa al prossimo.

@@ -79,7 +79,7 @@ export function comeImmagine(pdf: Buffer, ppi = 90): Promise<Buffer> {
 }
 
 // Se un PDF che arriva da fuori (la contabile, sessione 6e) si apre davvero e ha quella pagina. La pagina non si disegna: basta
-// aprirlo, e un file fatto apposta non prende né tempo né memoria. Un file rovinato, travestito o con una password dà «no»; se
+// aprirlo. Un file fatto apposta può prendere tempo e memoria lo stesso: per tutti e due c'è un massimo. Un file rovinato, travestito o con una password dà «no»; se
 // il controllo non si può fare, l'errore passa a chi chiama: non è colpa del file.
 export async function haLaPagina(file: string, pagina: number): Promise<boolean> {
   const sorgente = `#image(${JSON.stringify(`/${path.basename(file)}`)}, format: "pdf", page: ${String(pagina)}, width: 1pt)`;

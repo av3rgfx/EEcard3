@@ -33,13 +33,33 @@ app.use(morgan(":method :percorso :status :res[content-length] - :response-time 
 // (pdf-da-fuori.server.ts). Il peso dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive
 // si rifiuta.
 const PESO_DI_UN_MODULO = 100 * 1024;
+// Quanto si legge ancora, per buttarlo, dopo un «no»: un file appena oltre i 20 MB arriva in fondo, e chi l'ha mandato legge la sua frase. Uno
+// senza fine, che può mandare anche chi non è entrato, terrebbe occupato il processore di tutti: a quel punto si chiude il collegamento.
+const DA_BUTTARE = 25 * 1024 * 1024;
+const DA_BUTTARE_MS = 60_000;
+const buttaIlResto = (richiesta) => {
+  richiesta.removeAllListeners("data");
+  if (richiesta.complete) return richiesta.resume();
+  const chiudi = () => richiesta.destroy();
+  const orologio = setTimeout(chiudi, DA_BUTTARE_MS);
+  let buttati = 0;
+  richiesta
+    .on("data", (pezzo) => {
+      buttati += pezzo.length;
+      if (buttati > DA_BUTTARE) chiudi();
+    })
+    .once("close", () => {
+      clearTimeout(orologio);
+    })
+    .resume();
+};
 const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data|\/foto)?|casa\/[^/]+\/contabile\/(?:file|foto))\/?$/;
 app.use((richiesta, risposta, avanti) => {
   if (LA_CONTABILE.test(richiesta.path)) {
     // Se l'app dice di no prima di leggere tutto il file, il resto si legge e si butta: il browser guarda la risposta solo quando ha finito di
     // mandare, e restava fermo a metà finché il collegamento non cadeva.
     risposta.once("finish", () => {
-      richiesta.removeAllListeners("data").resume();
+      buttaIlResto(richiesta);
     });
     return avanti();
   }
