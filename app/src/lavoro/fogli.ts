@@ -1,5 +1,5 @@
 import { DELLE_FOTO, FOTO_DI_UN_DOCUMENTO } from "./foto.ts";
-import { FotoNonVa, giraGliAngoli, sullaFotoDiPartenza, type Angoli, type Immagine, type PercheNonVa, type Preparata } from "./prepara-la-foto.ts";
+import { FotoNonVa, giraGliAngoli, sullaFotoDiPartenza, TUTTA_LA_FOTO, type Angoli, type Immagine, type PercheNonVa, type Preparata } from "./prepara-la-foto.ts";
 
 // Le pagine fotografate di un documento, finché la pagina è aperta (pezzo 7, sessione 7k; ARCHITECTURE.md, «Esiti della sessione 7k»). Una foto per
 // volta si prepara, e una per volta parte, mentre si guarda: ognuna tiene il numero che le dà il server, e alla fine i numeri si uniscono in
@@ -18,13 +18,13 @@ export type Pagina = {
   come: "intera" | "dritta";
   // Di quanti quarti è girata, verso destra: la foto intera, e il foglio raddrizzato.
   giri: { intera: number; dritta: number };
-  // Sulla foto intera com'è girata adesso.
+  // Dove sembra essere il foglio, o dove l'ha messo chi guarda; null: non si vede. Sulla foto intera com'è girata adesso.
   angoli: Angoli | null;
-  trovato: "da-solo" | "a-mano" | "incerto" | "no";
   strumento: boolean;
+  // Le linee sul foglio sono da guardare: finché non si raddrizza, o si lascia la foto com'è, non parte.
   correggi: boolean;
   // «com'era»: ciò che la pagina sapeva quando questa immagine è comparsa. Se cambiarla non riesce, si torna lì.
-  vista: (Immagine & { url: string; comEra: Pick<Pagina, "come" | "giri" | "angoli" | "correggi" | "trovato"> }) | null;
+  vista: (Immagine & { url: string; comEra: Pick<Pagina, "come" | "giri" | "angoli" | "correggi"> }) | null;
   // Da quando si vede: chi gira una foto tre volte ne manda una sola.
   daQuando: number;
   invio: Invio;
@@ -69,6 +69,8 @@ export class Fogli {
   // nuove, quando si sceglie un altro file mentre una si prepara.
   static #lavori: Promise<void> = Promise.resolve();
   static #alMassimo = (lavoro: Promise<unknown>) => Promise.race([lavoro.then(() => undefined), new Promise<void>((r) => setTimeout(r, UN_LAVORO_LASCIATO_MS))]);
+  // Quello che si sta facendo adesso, se è di queste pagine, e come lasciarlo a metà.
+  #alLavoro: { chiave: number; lascia: () => void } | undefined;
   #chiuso = false;
   #corsa: Promise<void> | undefined;
   #inViaggio: { chiave: number; ferma: AbortController } | undefined;
@@ -95,7 +97,7 @@ export class Fogli {
     }
     const nuove = file.map((f): Pagina => ({
       chiave: this.#prossimaChiave++, file: f, versione: 0, preparo: true, intera: null, dritta: null, come: "intera", giri: { intera: 0, dritta: 0 },
-      angoli: null, trovato: "no", strumento: false, correggi: false, vista: null, daQuando: 0, invio: { stato: "attesa" },
+      angoli: null, strumento: false, correggi: false, vista: null, daQuando: 0, invio: { stato: "attesa" },
     }));
     this.#dici({ pagine: [...pagine, ...nuove], avviso: null });
     for (const { chiave } of nuove) this.#inFila(chiave, (p) => this.#prepara(p));
@@ -111,8 +113,8 @@ export class Fogli {
     }
   }
   // Ciò che si è scelto non va, e le pagine che ci sono restano. Si legge finché non cambiano le pagine o si invia: dopo potrebbe non essere più vero.
-  avvisa(testo: string, nome: string | null = null) {
-    this.#dici({ avviso: { testo, nome, di: null, subito: true } });
+  avvisa(testo: string, nome: string | null = null, subito = true) {
+    this.#dici({ avviso: { testo, nome, di: null, subito } });
   }
   // Prima di metterne altre al posto di queste: se non ne va nessuna, dice perché. Una per volta e in fila con gli altri lavori, fino alla prima che va.
   // Anche qui un lavoro che non finisce si aspetta solo un po': può essere proprio la foto che si vuole cambiare.
@@ -132,8 +134,8 @@ export class Fogli {
   }
   togli(chiave: number) {
     const n = this.#posto(chiave);
-    // Se si preparava ancora, magari il suo file non arriva mai: le altre, e quelle che si aggiungono, lo aspettano solo un po'.
-    if (this.#questa(chiave)?.preparo) Fogli.#lavori = Fogli.#alMassimo(Fogli.#lavori);
+    // Se si preparava proprio lei, magari il suo file non arriva mai: le altre lo aspettano solo un po'.
+    if (this.#alLavoro?.chiave === chiave) setTimeout(this.#alLavoro.lascia, UN_LAVORO_LASCIATO_MS);
     this.#via(chiave);
     this.#dici({ avviso: null, annuncio: `Pagina ${String(n + 1)} tolta.` });
     // Se era quella ferma, le altre aspettavano lei.
@@ -158,14 +160,18 @@ export class Fogli {
     this.#cambiaCiòCheSiVede(chiave, () => ({ come: "intera", correggi: false }), "La foto resta com'è.");
   }
   apriGliAngoli(chiave: number) {
-    this.#cambiaCiòCheSiVede(chiave, () => ({ come: "intera", correggi: true, trovato: "a-mano" }), "");
+    this.#cambiaCiòCheSiVede(chiave, () => ({ come: "intera", correggi: true }), "");
   }
-  // «angoli»: sulla foto com'è girata adesso.
+  // «angoli»: sulla foto com'è girata adesso. Rimasti ai bordi della foto, un foglio da raddrizzare non c'è.
   raddrizza(chiave: number, angoli: Angoli) {
+    if (angoli.every(({ x, y }, n) => x === TUTTA_LA_FOTO[n]?.x && y === TUTTA_LA_FOTO[n].y)) {
+      this.usaComE(chiave);
+      return;
+    }
     this.#cambia(chiave, (p) => ({ ...this.#daRifare(p), angoli, correggi: false }));
     this.#inFila(chiave, async (p) => {
       const dritta = await this.#strumenti.raddrizza(p.file, p.intera?.jpeg ?? p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
-      if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
+      if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
       else if (this.#questa(chiave)?.versione === p.versione) {
         this.#nonCambia(chiave, "Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");
         this.#cambia(chiave, () => ({ preparo: false, strumento: false }));
@@ -268,7 +274,7 @@ export class Fogli {
       const p = this.#questa(chiave);
       if (p?.versione !== versione || !p) return;
       try {
-        await lavoro(p);
+        await Promise.race([lavoro(p), new Promise<void>((lascia) => { this.#alLavoro = { chiave, lascia }; })]);
       } catch (errore) {
         // Tolta intanto, o già cambiata di nuovo: non c'è niente da dire.
         const adesso = this.#questa(chiave);
@@ -298,25 +304,24 @@ export class Fogli {
     const prima = this.#questa(chiave);
     if (prima?.versione !== versione) return;
     if (prima.vista) URL.revokeObjectURL(prima.vista.url);
-    const { come, giri, angoli, correggi, trovato } = { ...prima, ...altro };
-    const vista = { ...immagine, url: URL.createObjectURL(immagine.jpeg), comEra: { come, giri, angoli, correggi, trovato } };
+    const { come, giri, angoli, correggi } = { ...prima, ...altro };
+    const vista = { ...immagine, url: URL.createObjectURL(immagine.jpeg), comEra: { come, giri, angoli, correggi } };
     if (this.#stato.avviso?.di === chiave) this.#dici({ avviso: null });
     this.#cambia(chiave, () => ({ ...altro, preparo: false, vista, daQuando: performance.now() }), annuncio);
     this.#fraPoco();
   }
   async #prepara(p: Pagina) {
-    const { intera, dritta, angoli, strumento } = await this.#strumenti.prepara(p.file);
+    const { intera, angoli, strumento } = await this.#strumenti.prepara(p.file);
     const doppia = await this.#giaQui(p.chiave, intera.jpeg);
     if (doppia !== null) {
       this.#via(p.chiave);
       this.#nonVa(`Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, p.file.name);
       return;
     }
-    const trovato = dritta ? "da-solo" : angoli ? "incerto" : "no";
     const n = this.#posto(p.chiave);
-    const comE = { "da-solo": "Foglio trovato.", incerto: "Non siamo sicuri di dove finisce il foglio.", "a-mano": "", no: "La foto resta com'è." }[trovato];
+    const comE = angoli ? "Foglio trovato: controlla le linee." : "La foto resta com'è.";
     const quante = this.#stato.pagine.length;
-    this.#mostra(p, dritta ?? intera, { intera, dritta, angoli, strumento, trovato, come: dritta ? "dritta" : "intera", correggi: trovato === "incerto" }, quante > 1 ? `Pagina ${String(n + 1)} di ${String(quante)}${n > 0 ? " aggiunta" : ""}. ${comE}` : comE);
+    this.#mostra(p, intera, { intera, angoli, strumento, correggi: angoli !== null }, quante > 1 ? `Pagina ${String(n + 1)} di ${String(quante)}${n > 0 ? " aggiunta" : ""}. ${comE}` : comE);
   }
   // La stessa foto scelta due volte dà lo stesso JPEG, byte per byte.
   async #giaQui(chiave: number, jpeg: Blob): Promise<number | null> {

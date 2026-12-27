@@ -147,6 +147,8 @@ export function ScegliIFile({ id, testo, accetta, piu = false, fermo, scegli, as
           evento.currentTarget.value = "";
         }}
         onChange={(evento) => {
+          // In Safari un tocco non glielo dà: così si sa se chi ha scelto è ancora qui, quando arriva la risposta.
+          evento.target.focus({ preventScroll: true });
           void scegli([...(evento.target.files ?? [])]);
         }}
         className="peer sr-only"

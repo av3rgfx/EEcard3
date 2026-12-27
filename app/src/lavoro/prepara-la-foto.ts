@@ -2,14 +2,14 @@ import type { CornerPoints } from "scanic";
 import { cheImmagine, INIZIO_DELLA_FOTO, rifiutoDaVedere } from "./foto.ts";
 
 // Una foto del foglio preparata dentro il telefono, prima di mandarla (pezzo 7, sessione 7k; ARCHITECTURE.md, «Esiti della sessione 7k»):
-// aperta, ridotta, e se si trova un foglio raddrizzata e schiarita. Per ridurla basta il browser: lo strumento che trova il foglio può non
-// partire, e la foto si manda lo stesso. Esce sempre un JPEG che il server prende, controllato qui con la sua stessa regola, e quel file è
-// anche ciò che si vede nella pagina.
+// aperta e ridotta; se c'è un foglio si dice dove, e si raddrizza solo quando chi guarda lo chiede. Per ridurla basta il browser: lo strumento che
+// trova il foglio può non partire, e la foto si manda lo stesso. Esce sempre un JPEG che il server prende, controllato qui con la sua stessa
+// regola, e quel file è anche ciò che si vede nella pagina.
 
 export type Punto = { x: number; y: number };
 // Da 0 a 1 sulla foto, mai sul riquadro che la mostra: in alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra.
 export type Angoli = readonly [Punto, Punto, Punto, Punto];
-// Da dove si parte se il foglio non si trova: raddrizzata così, la foto resta intera.
+// Da dove si parte se il foglio non si trova, e chi guarda vuole raddrizzarlo lo stesso.
 export const TUTTA_LA_FOTO: Angoli = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
 export const NOMI_DEGLI_ANGOLI = ["in alto a sinistra", "in alto a destra", "in basso a destra", "in basso a sinistra"] as const;
 
@@ -23,10 +23,10 @@ export class FotoNonVa extends Error {
   }
 }
 
-// «angoli»: dove potrebbe essere il foglio. «dritta»: la foto raddrizzata, solo se lo strumento è sicuro. Se mancano tutti e due un foglio non c'è,
-// come nella schermata di un'app. «strumento»: falso se non è partito, e raddrizzare non si può nemmeno a mano.
+// «angoli»: dove sembra essere il foglio. Null: non si vede, come nella schermata di un'app. «strumento»: falso se non è partito, e raddrizzare non si
+// può nemmeno a mano.
 export type Immagine = { jpeg: Blob; rapporto: number };
-export type Preparata = { intera: Immagine; angoli: Angoli | null; dritta: Immagine | null; strumento: boolean };
+export type Preparata = { intera: Immagine; angoli: Angoli | null; strumento: boolean };
 
 // Il lato lungo di ciò che parte, e quello su cui si lavora: ritagliando un foglio più piccolo della foto ne restano abbastanza. Una foto intera da
 // 48 milioni di punti non si tiene mai aperta: su iPhone una tela ha un massimo (WebKit, «CanvasBase.cpp»), e la memoria di tutte insieme anche.
@@ -154,54 +154,40 @@ async function loStrumento(): Promise<Strumento | null> {
   }
 }
 
-// Una sola occhiata non basta: lo strumento spesso si dice sicuro anche quando prende per bordo una riga stampata, e la cima del foglio resterebbe
-// fuori; o quando prende per foglio tutta la foto. Si guarda la stessa foto a più misure, e ci si fida solo se più occhiate dicono lo stesso: tre
-// se è il foglio più grande che si è visto, cinque se ce n'era uno più grande. Misure su foto finte in ARCHITECTURE.md, «Esiti della sessione 7k».
+// Dove sembra essere il foglio: da lì partono le linee, e chi guarda dice se vanno bene. Una sola occhiata non basta: lo strumento spesso prende per
+// bordo una riga stampata, o per foglio tutta la foto. Si guarda la stessa foto a più misure, e vale il foglio più grande fra quelli visti almeno due
+// volte. Perché non si raddrizza mai da soli, con le misure: ARCHITECTURE.md, «Esiti della sessione 7k».
 const OCCHIATE = [1000, 800, 600, 900, 700, 500];
 const FIDUCIA = 0.75;
 const LO_STESSO_PUNTO = 0.015;
 const QUASI_TUTTA = 0.9;
-const [BASTANO, SE_NE_CE_UNO_PIU_GRANDE] = [3, 5];
-async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Promise<{ angoli: Angoli; sicuro: boolean } | null> {
+async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Promise<Angoli | null> {
   if (eUnaSchermata(foto)) return null;
   const { tela, penna } = ridotta(foto, Math.max(...OCCHIATE));
   const { width: larga, height: alta } = tela;
   const uguali = (a: Angoli, b: Angoli) => a.every((p, n) => Math.hypot((p.x - (b[n]?.x ?? 0)) * larga, (p.y - (b[n]?.y ?? 0)) * alta) <= LO_STESSO_PUNTO * Math.hypot(larga, alta));
-  // Ci si fida solo se il foglio finisce lì da ogni parte. Se c'è un dubbio si chiede: gli angoli partono dal foglio trovato e, se di sicuro va avanti,
-  // da tutta la foto.
-  const conLaFine = (angoli: Angoli, visto: boolean) => {
-    const fine = doveFinisce({ tela, penna }, angoli);
-    return { angoli: fine === "oltre" ? TUTTA_LA_FOTO : angoli, sicuro: visto && fine === "qui" };
-  };
-  // Dal più grande.
-  let visti: Angoli[] = [];
-  const quante = (questo: Angoli) => visti.filter((v) => uguali(v, questo)).length;
   try {
+    const visti: Angoli[] = [];
     for (const maxProcessingDimension of OCCHIATE) {
       const { corners, isValid, confidence } = await scanDocument(tela, { mode: "detect", maxProcessingDimension });
       if (!corners || !isValid || (confidence ?? 0) < FIDUCIA) continue;
       const visto = daiLoro(corners, larga, alta);
-      if (quantoGrande(visto) > QUASI_TUTTA) continue;
-      visti = [...visti, visto].sort((a, b) => quantoGrande(b) - quantoGrande(a));
-      const sicuro = visti.find((questo, n) => quante(questo) >= (n === 0 ? BASTANO : SE_NE_CE_UNO_PIU_GRANDE));
-      if (sicuro) return conLaFine(sicuro, true);
+      if (quantoGrande(visto) <= QUASI_TUTTA) visti.push(visto);
     }
-    // Non basta per fidarsi, ma chi mette gli angoli parte dal foglio visto più volte: spesso è già quello giusto.
-    const [questo] = visti.toSorted((a, b) => quante(b) - quante(a));
-    return questo ? conLaFine(questo, false) : null;
+    const [questo] = visti.filter((a) => visti.filter((b) => uguali(a, b)).length > 1).sort((a, b) => quantoGrande(b) - quantoGrande(a));
+    return questo && finisceQui({ tela, penna }, questo) ? questo : null;
   } finally {
     svuota(tela);
   }
 }
-// Il bordo di un riquadro stampato o di una fascia colorata lo vedono tutte le occhiate allo stesso modo, ma lì il foglio non finisce. Va avanti («oltre») se
-// appena fuori da un lato c'è qualcosa di chiaro come la carta, o se non finiscono lì nemmeno i due bordi che ci arrivano: dove il foglio finisce
-// davvero, di qua e di là del loro prolungamento c'è lo stesso tavolo. Se è così da una parte sola c'è un dubbio («forse»): può essere un'ombra, o una
-// striscia dello stesso colore del tavolo. Le misure sono in parti del foglio trovato; i colori vanno da 0 a 255.
+// Il bordo di un riquadro stampato o di una fascia colorata si vede bene, ma lì il foglio non finisce. Va avanti se appena fuori da un lato c'è
+// qualcosa di chiaro come la carta, o se non finiscono lì nemmeno i due bordi che ci arrivano: dove il foglio finisce davvero, di qua e di là del loro
+// prolungamento c'è lo stesso tavolo. Le misure sono in parti del foglio trovato; i colori vanno da 0 a 255.
 const [FUORI_DA, FUORI_FINO_A] = [0.03, 0.16];
 const COME_LA_CARTA = 0.85;
 const NE_BASTANO = 0.004;
 const UN_ALTRO_COLORE = 15;
-function doveFinisce({ tela: { width: larga, height: alta }, penna }: Tela, [a, b, c, d]: Angoli): "qui" | "forse" | "oltre" {
+function finisceQui({ tela: { width: larga, height: alta }, penna }: Tela, [a, b, c, d]: Angoli): boolean {
   const { data } = penna.getImageData(0, 0, larga, alta);
   // «u» va da sinistra a destra del foglio trovato, «v» dall'alto in basso: sotto 0 e oltre 1 si è fuori. Null: lì la foto è finita.
   const punto = (u: number, v: number): Colore | null => {
@@ -212,8 +198,7 @@ function doveFinisce({ tela: { width: larga, height: alta }, penna }: Tela, [a, 
   };
   // Un lato per volta: «t» va lungo il lato, «s» dal lato verso l'interno.
   const lati = [punto, (t: number, s: number) => punto(t, 1 - s), (t: number, s: number) => punto(s, t), (t: number, s: number) => punto(1 - s, t)];
-  const bordi = lati.map((lato) => (cECartaFuori(lato) ? [] : [ilBordoFinisce(lato, 0), ilBordoFinisce(lato, 1)]));
-  return bordi.some((due) => !due.includes(true)) ? "oltre" : bordi.some((due) => due.includes(false)) ? "forse" : "qui";
+  return lati.every((lato) => !cECartaFuori(lato) && (ilBordoFinisce(lato, 0) || ilBordoFinisce(lato, 1)));
 }
 type Colore = readonly [number, number, number];
 type Lato = (t: number, s: number) => Colore | null;
@@ -232,8 +217,8 @@ function cECartaFuori(lato: Lato): boolean {
   }
   return chiari > NE_BASTANO * quanti;
 }
-// Null: la foto è già finita, non c'è niente da confrontare, e da quell'angolo non si sa. Decide l'altro; se non lo dice nessuno dei due, si chiede.
-function ilBordoFinisce(lato: Lato, angolo: 0 | 1): boolean | null {
+// Se vicino a quell'angolo la foto è già finita non c'è niente da confrontare: lo dice l'altro.
+function ilBordoFinisce(lato: Lato, angolo: 0 | 1): boolean {
   const verso = angolo === 0 ? 1 : -1;
   let [r, g, b, quanti] = [0, 0, 0, 0];
   for (let s = FUORI_DA; s < 2 * FUORI_DA; s += 0.002)
@@ -241,7 +226,7 @@ function ilBordoFinisce(lato: Lato, angolo: 0 | 1): boolean | null {
       const [di, la] = [lato(angolo + verso * t, -s), lato(angolo - verso * t, -s)];
       if (di && la) [r, g, b, quanti] = [r + di[0] - la[0], g + di[1] - la[1], b + di[2] - la[2], quanti + 1];
     }
-  return quanti > 0 ? Math.max(Math.abs(r), Math.abs(g), Math.abs(b)) <= UN_ALTRO_COLORE * quanti : null;
+  return quanti > 0 && Math.max(Math.abs(r), Math.abs(g), Math.abs(b)) <= UN_ALTRO_COLORE * quanti;
 }
 // Quanta parte della foto, da 0 a 1.
 const quantoGrande = (angoli: Angoli) => Math.abs(angoli.reduce((somma, a, n) => somma + a.x * (angoli[(n + 1) % 4]?.y ?? 0) - (angoli[(n + 1) % 4]?.x ?? 0) * a.y, 0)) / 2;
@@ -263,60 +248,18 @@ function eUnaSchermata(foto: HTMLCanvasElement): boolean {
   return uguali / punti.length > PIATTA;
 }
 
+// Raddrizzata e basta. Schiarire la carta cancellava le scritte chiare: un timbro sbiadito, il bianco su una fascia grigia (ARCHITECTURE.md, «Esiti
+// della sessione 7k»).
 async function raddrizzata({ extractDocument }: Strumento, foto: HTMLCanvasElement, angoli: Angoli): Promise<Immagine | null> {
   const punto = ({ x, y }: Punto) => ({ x: x * foto.width, y: y * foto.height });
   const [topLeft, topRight, bottomRight, bottomLeft] = [punto(angoli[0]), punto(angoli[1]), punto(angoli[2]), punto(angoli[3])];
   const { output } = await extractDocument(foto, { topLeft, topRight, bottomRight, bottomLeft }, { output: "canvas" });
   if (!(output instanceof HTMLCanvasElement)) return null;
-  const foglio = ridotta(output, LATO);
-  svuota(output);
   try {
-    schiarisci(foglio);
-    return await inJpeg(foglio.tela);
+    return await inJpeg(output);
   } finally {
-    svuota(foglio.tela);
+    svuota(output);
   }
-}
-
-// La luce cambia da un lato all'altro del foglio: la si stima dal punto più chiaro di ogni quadretto, che è la carta, la si ammorbidisce e si divide.
-// Un quadretto molto più scuro del resto è un colore del foglio, non un'ombra: resta com'è.
-const QUADRETTO = 16;
-const INTORNO = 3;
-const CARTA = 0.92;
-const NON_E_UN_OMBRA = 0.4;
-function schiarisci({ tela, penna }: Tela) {
-  const { width: larga, height: alta } = tela;
-  const immagine = penna.getImageData(0, 0, larga, alta);
-  const punti = immagine.data;
-  const [colonne, righe] = [Math.ceil(larga / QUADRETTO), Math.ceil(alta / QUADRETTO)];
-  const chiari = new Float32Array(colonne * righe);
-  for (let y = 0; y < alta; y += 1)
-    for (let x = 0; x < larga; x += 1) {
-      const n = (y * larga + x) * 4;
-      const q = ((y / QUADRETTO) | 0) * colonne + ((x / QUADRETTO) | 0);
-      chiari[q] = Math.max(chiari[q] ?? 0, ((punti[n] ?? 0) * 77 + (punti[n + 1] ?? 0) * 150 + (punti[n + 2] ?? 0) * 29) / 256);
-    }
-  const minimo = NON_E_UN_OMBRA * chiari.reduce((a, b) => Math.max(a, b), 1);
-  const luce = chiari.map((_, q) => {
-    const [cx, cy] = [q % colonne, (q / colonne) | 0];
-    let [somma, quanti] = [0, 0];
-    for (let y = Math.max(0, cy - INTORNO); y <= Math.min(righe - 1, cy + INTORNO); y += 1)
-      for (let x = Math.max(0, cx - INTORNO); x <= Math.min(colonne - 1, cx + INTORNO); x += 1) {
-        somma += chiari[y * colonne + x] ?? 0;
-        quanti += 1;
-      }
-    return Math.max(minimo, somma / quanti);
-  });
-  for (let y = 0; y < alta; y += 1)
-    for (let x = 0; x < larga; x += 1) {
-      const n = (y * larga + x) * 4;
-      const qui = luce[((y / QUADRETTO) | 0) * colonne + ((x / QUADRETTO) | 0)] ?? 255;
-      for (let c = n; c < n + 3; c += 1) {
-        const v = (punti[c] ?? 0) / qui;
-        punti[c] = v > CARTA ? 255 : 255 * (v / CARTA) ** 1.6;
-      }
-    }
-  penna.putImageData(immagine, 0, 0);
 }
 
 // --- Ciò che usa la pagina. Una foto per volta: chi chiama aspetta la prima.
@@ -328,11 +271,10 @@ export async function preparaLaFoto(file: File): Promise<Preparata> {
     const intera = await inJpeg(foto);
     const strumento = await loStrumento();
     try {
-      const trovato = strumento && (await cerca(strumento, foto));
-      return { intera, angoli: trovato?.angoli ?? null, dritta: strumento && trovato?.sicuro ? await raddrizzata(strumento, foto, trovato.angoli) : null, strumento: strumento !== null };
+      return { intera, angoli: strumento && (await cerca(strumento, foto)), strumento: strumento !== null };
     } catch {
       // Lo strumento si è rotto su questa foto: la foto c'è lo stesso.
-      return { intera, angoli: null, dritta: null, strumento: false };
+      return { intera, angoli: null, strumento: false };
     }
   } finally {
     svuota(foto);

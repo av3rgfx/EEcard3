@@ -751,6 +751,21 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
     for (const c of [prima, seconda]) expect(await chiLaApre(c.id)).toEqual([MARTA, LUCA]);
   });
 
+  // La stessa pagina aperta in due schede ha lo stesso numero: la seconda manda un altro file, quando quello della prima ha già avuto risposta.
+  test("due schede, e in mezzo la risposta di Marta: la seconda legge che non è partita, e perché", async () => {
+    il("2027-03-02");
+    const file = unFile();
+    const prima = await manda(LUCA, { file });
+    expect(prima).toMatchObject(MANDATA);
+    il("2027-03-04");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "500,00", contabili: [prima.id] })).toMatchObject({ stato: 200 });
+    const seconda = await manda(LUCA, { modulo: prima.id });
+    expect(seconda).toMatchObject({ stato: 409, perche: expect.stringContaining("Questa contabile non è partita: Marta Ferri ha già risposto") as string });
+    // Lo stesso file mandato di nuovo, dopo una rete caduta, invece è già arrivato.
+    expect(await manda(LUCA, { file, modulo: prima.id })).toMatchObject(MANDATA);
+    expect(await risposte()).toEqual([{ id: prima.id, risposta: "di-meno" }]);
+  });
+
   test("cinque passi in fila: carica, cambia, «di meno», contabile per il resto, «Ricevuto»", async () => {
     il("2027-03-02");
     const a = await manda(LUCA);

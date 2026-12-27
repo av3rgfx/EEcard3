@@ -160,7 +160,7 @@ Chiusa la mappa [Costruzione del percorso 1: il piano](.scratch/costruzione-perc
 
 ## Costruzione: sessione 7l «È il file giusto?»
 
-**Prossima sessione.** Il 27/12/2026 è fatta la **7k «Controlla il foglio»**: chi abita manda la contabile anche con una foto del foglio o una schermata, fino a cinque; Connetto trova il foglio, lo raddrizza e lo fa vedere prima dell'invio; se non è sicuro chiede di mettere gli angoli (STATUS.md, sezione della 7k). Per la contabile di ƎE la foto non si può ancora mandare: è la **7l**, con la cifra letta prima dell'invio. **Finito il pezzo 7 ci si ferma e si aspetta l'utente.**
+**Prossima sessione.** Il 27/12/2026 è fatta la **7k «Controlla il foglio»**: chi abita manda la contabile anche con una foto del foglio o una schermata, fino a cinque; Connetto trova il foglio e mostra le linee sui bordi; si raddrizza con un tocco, mai da solo, e si vede prima dell'invio (STATUS.md, sezione della 7k). Per la contabile di ƎE la foto non si può ancora mandare: è la **7l**, con la cifra letta prima dell'invio. **Finito il pezzo 7 ci si ferma e si aspetta l'utente.**
 
 **A cura dell'utente:**
 - aprire la sessione sull'ambiente «EECard3» con il messaggio qui sotto;

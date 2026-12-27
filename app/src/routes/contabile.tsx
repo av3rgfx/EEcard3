@@ -126,6 +126,7 @@ const NON_ARRIVATE = "La contabile non è arrivata: la rete si è interrotta. Le
 const NON_UNITE = "Non riusciamo a unire queste foto. Prova con meno foto, o manda il PDF della banca.";
 const NON_RIUSCITA = "La contabile non è partita. Ricarica la pagina e riprova; puoi anche farne a meno.";
 const UN_ATTIMO_MS = 400;
+const ALTRO_FILE = "altro-file";
 const UN_PDF_SOLO = "Un PDF alla volta: scegli solo quello di questo bonifico.";
 const PAGINA_A_META = "Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.";
 const SENZA_FOTO: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0, leggo: 0 };
@@ -187,7 +188,8 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
         no >= 0 ? inParole(cosa[no] as Rifiuto | "non-si-legge") : foto > 0 && pdf > 0 ? DELLE_FOTO.mescolati : pdf > 1 ? UN_PDF_SOLO : foto > FOTO_DI_UN_DOCUMENTO ? DELLE_FOTO["troppe-foto"] : nessuna;
       setEsito(null);
       if (perche) {
-        if (quiCiSono) fogli.avvisa(perche, nessuna ? file.map((f) => f.name).join(", ") : file[no]?.name);
+        // Guardare le foto nuove può durare: se intanto si fa altro si annuncia, e lo schermo resta dov'è.
+        if (quiCiSono) fogli.avvisa(perche, nessuna ? file.map((f) => f.name).join(", ") : file[no]?.name, !nessuna || document.activeElement?.id === ALTRO_FILE);
         else setScelto({ stato: "rifiutato", testo: perche });
         return;
       }
@@ -388,7 +390,7 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
               ) : (
                 <div className={`${filaDelFoglio} laterale:items-start`}>
                   <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso} />
-                  {daFoto && <ScegliIFile id="altro-file" testo="Scegli un altro file" accetta={PDF_O_FOTO} piu fermo={inCorso} scegli={scegli} aspetto={`${secondarioNelFoglio} ${comeCollegamento}`} />}
+                  {daFoto && <ScegliIFile id={ALTRO_FILE} testo="Scegli un altro file" accetta={PDF_O_FOTO} piu fermo={inCorso} scegli={scegli} aspetto={`${secondarioNelFoglio} ${comeCollegamento}`} />}
                 </div>
               )}
             </div>

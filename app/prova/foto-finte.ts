@@ -35,7 +35,7 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
 // Lo stesso foglio fotografato davvero (sessione 7k): su un tavolo, storto, di traverso e con un'ombra. «angoli»: dove sta, da 0 a 1 sulla foto, in
 // alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra. Il marchio rosso della banca inventata è in alto a sinistra: si vede se
 // il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo. «stampa»: che cos'altro c'è sul foglio. «ombra»: a che
-// altezza entra, da sinistra, quella di chi fotografa. Se passa proprio da un angolo, c'è un dubbio che il foglio finisca lì.
+// altezza entra, da sinistra, quella di chi fotografa.
 type Quattro = readonly [number, number][];
 type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; tavolo?: readonly [number, number, number]; ombra?: number };
 export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
@@ -77,19 +77,20 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
 }
 type Punto = readonly [number, number];
 // Fogli in cui lo strumento prende per bordo una cosa stampata, sempre nello stesso modo: un riquadro, con la cima del foglio fuori dalla foto; una
-// fascia colorata con le scritte bianche; una a mezza tinta con le scritte scure, e la stessa con un lato del foglio sul bordo della foto. Fuori da
-// quel bordo ci sono la banca, la data o il totale.
-const inFondo = `<text x="560" y="1330" font-size="44" font-family="sans-serif" fill="#26221f">TOTALE 1.275,00</text>`;
-const fascia = (y: number, colore: string, scritto: string, chiaro: string) => `<rect x="0" y="${String(y)}" width="1000" height="220" fill="${colore}"/><text x="80" y="${String(y + 130)}" font-size="44" font-family="sans-serif" fill="${chiaro}">${scritto}</text>`;
-export const INGANNANO: Record<"riquadro" | "fascia" | "mezza tinta" | "sul bordo", SulTavolo> = {
-  riquadro: { angoli: [[0.173, -0.076], [0.798, -0.083], [0.868, 0.848], [0.059, 0.936]], stampa: `<rect x="60" y="184" width="880" height="608" fill="none" stroke="#111" stroke-width="5"/>${inFondo}` },
+// fascia colorata con le scritte bianche; una a mezza tinta con le scritte scure, e la stessa con un lato del foglio sul bordo della foto; una
+// striscia sottile; un riquadro bianco su un foglio celeste. Fuori da quel bordo ci sono la banca, la data o il totale.
+const scritta = (x: number, y: number, corpo: number, colore: string, testo: string) => `<text x="${String(x)}" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${testo}</text>`;
+const fascia = (y: number, colore: string, scritto: string, chiaro: string) => `<rect x="0" y="${String(y)}" width="1000" height="220" fill="${colore}"/>${scritta(80, y + 130, 44, chiaro, scritto)}`;
+export const INGANNANO: Record<string, SulTavolo> = {
+  riquadro: { angoli: [[0.173, -0.076], [0.798, -0.083], [0.868, 0.848], [0.059, 0.936]], stampa: `<rect x="60" y="184" width="880" height="608" fill="none" stroke="#111" stroke-width="5"/>${scritta(560, 1330, 44, "#26221f", "TOTALE 1.275,00")}` },
   fascia: { angoli: [[0.121, 0.093], [0.841, 0.103], [0.899, 0.878], [0.158, 0.889]], stampa: fascia(0, "#0b57d0", "BANCA DI PROVA, 3 marzo", "#fff") },
   "mezza tinta": { angoli: [[0.098, 0.115], [0.878, 0.139], [0.82, 0.947], [0.02, 0.921]], tavolo: [120, 132, 96], stampa: fascia(1194, "#a7c4a0", "TOTALE 1.275,00 EUR", "#111") },
   "sul bordo": { angoli: [[0.163, 0.152], [0.998, 0.115], [0.998, 0.869], [0.171, 0.849]], tavolo: [150, 110, 80], stampa: fascia(1194, "#b8b8b8", "TOTALE 1.275,00 EUR", "#111") },
+  "striscia sottile": { angoli: [[0.164, 0.087], [0.817, 0.131], [0.884, 0.916], [0.156, 0.83]], tavolo: [150, 110, 80], ombra: 1.5, stampa: `<rect x="0" y="0" width="1000" height="36" fill="#0b57d0"/>${scritta(80, 26, 22, "#fff", "BANCA DI PROVA, 3 marzo 2027")}` },
+  "riquadro bianco": { angoli: [[0.172, 0.084], [0.789, 0.146], [0.877, 0.88], [0.159, 0.87]], tavolo: [192, 192, 190], ombra: 1.5, stampa: `<rect width="1000" height="1414" fill="#a8c4dc"/><rect x="70" y="250" width="860" height="800" fill="#fff"/>${scritta(80, 140, 44, "#111", "BANCA DI PROVA, 3 marzo 2027")}${scritta(110, 420, 40, "#111", "Bonifico a MARTA FERRI")}${scritta(110, 560, 40, "#111", "Causale: affitto marzo 2027")}${scritta(80, 1180, 44, "#111", "TOTALE 1.275,00 EUR")}` },
 };
-
-// Trovato giusto, ma un'ombra passa vicino a un angolo: potrebbe anche essere una striscia stampata.
-export const IN_DUBBIO: SulTavolo & { angoli: Quattro } = { angoli: [[0.112, 0.094], [0.804, 0.115], [0.88, 0.842], [0.089, 0.851]], ombra: 0.84 };
+// Un totale scritto in bianco su una fascia grigia: schiarendo la carta spariva.
+export const BIANCO_SU_GRIGIO: SulTavolo & { angoli: Quattro } = { angoli: [[0.134, 0.148], [0.83, 0.097], [0.868, 0.838], [0.091, 0.878]], tavolo: [44, 62, 104], ombra: 1.5, stampa: `<rect x="120" y="1100" width="760" height="124" fill="#8c8c8c"/>${scritta(300, 1170, 21, "#fff", "TOTALE 1.275,00 EUR")}` };
 
 // La foto più pesante che il server accetta: ogni colore di ogni punto è acceso o spento a caso, ogni volta diversa. 2000 × 2000 pesa 12,9 MB.
 // Con «grigia» i punti sono bianchi o neri: arriva più leggera, ma riscritta pesa di più.

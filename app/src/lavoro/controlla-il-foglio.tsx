@@ -99,7 +99,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
 
 // «aspetta»: un'altra foto si è fermata, e questa non parte finché non riparte quella.
 function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli: Fogli; pagina: Pagina; n: number; quante: number; fermo: boolean; aspetta: boolean; altra: ReactNode }) {
-  const { chiave, vista, preparo, correggi, come, trovato, strumento, invio } = pagina;
+  const { chiave, vista, preparo, correggi, come, strumento, invio } = pagina;
   const quale = quante > 1 ? ` la pagina ${String(n)}` : "";
   const esito = useRef<HTMLParagraphElement>(null);
   // Dopo gli angoli il pulsante premuto non c'è più: si riparte da com'è venuta. Solo dopo gli angoli: una foto che finisce di prepararsi da sola
@@ -119,6 +119,11 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
       Pagina {String(n)} di {String(quante)}
     </h3>
   );
+  const togli = quante > 1 && (
+    <button type="button" disabled={fermo} onClick={premi(() => { fogli.togli(chiave); })} className={pulsante}>
+      <span>Togli<Nascosto testo={quale} /></span>
+    </button>
+  );
   if (!vista) {
     return (
       <>
@@ -127,11 +132,20 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
           <Rotella className="text-rame" />
           Preparo la foto…
         </div>
+        {togli && <div className="flex">{togli}</div>}
       </>
     );
   }
   const raddrizzo = preparo && vista.comEra.correggi;
-  if (correggi && !preparo) return <>{testata}<GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} numero={quante > 1 ? n : null} url={vista.url} rapporto={vista.rapporto} fermo={fermo} incerto={trovato === "incerto"} /></>;
+  if (correggi && !preparo) {
+    return (
+      <>
+        {testata}
+        <GliAngoli key={pagina.versione} fogli={fogli} pagina={pagina} numero={quante > 1 ? n : null} url={vista.url} rapporto={vista.rapporto} fermo={fermo} />
+        {togli && <div className="flex">{togli}</div>}
+      </>
+    );
+  }
   return (
     <>
       {testata}
@@ -147,7 +161,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <p ref={esito} tabIndex={-1} className="text-base outline-offset-2 wrap-anywhere">
-          {raddrizzo ? "Preparo la foto…" : come === "intera" ? "La foto resta com'è: controlla che si legga tutto." : `${trovato === "da-solo" ? "Foglio trovato e raddrizzato" : "Foglio raddrizzato"}: controlla che ci sia tutto.`}
+          {raddrizzo ? "Preparo la foto…" : come === "intera" ? "La foto resta com'è: controlla che si legga tutto." : "Foglio raddrizzato: controlla che ci sia tutto."}
         </p>
         {!raddrizzo && <Arrivo invio={invio} aspetta={aspetta} />}
       </div>
@@ -187,11 +201,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra }: { fogli:
             <span>Sposta prima<Nascosto testo={quale} /></span>
           </button>
         )}
-        {quante > 1 && (
-          <button type="button" disabled={fermo} onClick={premi(() => { fogli.togli(chiave); })} className={pulsante}>
-            <span>Togli<Nascosto testo={quale} /></span>
-          </button>
-        )}
+        {togli}
         {altra}
       </div>
     </>
@@ -222,7 +232,7 @@ const dentro = (v: number) => Math.min(1, Math.max(0, v));
 const UN_TOCCO_SI_MUOVE = 6;
 
 // «numero»: quale pagina, se sono più di una.
-function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, incerto }: { fogli: Fogli; pagina: Pagina; numero: number | null; url: string; rapporto: number; fermo: boolean; incerto: boolean }) {
+function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo }: { fogli: Fogli; pagina: Pagina; numero: number | null; url: string; rapporto: number; fermo: boolean }) {
   const [angoli, setAngoli] = useState<Angoli>(pagina.angoli ?? TUTTA_LA_FOTO);
   const [scelto, setScelto] = useState(0);
   // Toccato apposta: il prossimo tocco sulla foto è suo.
@@ -235,9 +245,10 @@ function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, incerto }: { f
   const diQuale = numero === null ? "" : ` pagina ${String(numero)}`;
   // I pulsanti di prima erano qui: il secondo di due tocchi veloci sposterebbe un angolo, o lascerebbe la foto com'è.
   const troppoPresto = useIlTempoDiVederla();
-  // Aperti da un pulsante, che non c'è più: il fuoco va al primo angolo. Se si aprono da soli il fuoco resta dov'è: magari si guarda un'altra pagina.
+  // Aperti da un pulsante, che non c'è più: il fuoco va al primo angolo. Se si aprono da soli, con la foto appena arrivata, il fuoco resta dov'è:
+  // magari si guarda un'altra pagina.
   useEffect(() => {
-    if (incerto) return;
+    if (pagina.versione === 0) return;
     const primo = punti.current?.querySelector("button") ?? null;
     if (fuocoLibero(primo)) primo?.focus();
   }, []);
@@ -266,7 +277,10 @@ function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, incerto }: { f
     const da = preso.current;
     if (!da || !evento.currentTarget.hasPointerCapture(evento.pointerId)) return;
     da.trascinato ||= Math.hypot(evento.clientX - da.x, evento.clientY - da.y) > UN_TOCCO_SI_MUOVE;
-    if (da.trascinato) alPunto(quale, evento);
+    if (!da.trascinato) return;
+    // Con il dito, dopo aver trascinato, il «click» non arriva: l'angolo è già al suo posto, e il prossimo tocco non è suo.
+    setToccato(false);
+    alPunto(quale, evento);
   };
   const ilPiuVicino = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
     const dove = foto.current?.getBoundingClientRect();
@@ -280,7 +294,7 @@ function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, incerto }: { f
   return (
     <>
       <p className="text-base">
-        {incerto ? "Non siamo sicuri di dove finisce il foglio. Se un angolo è fuori posto toccalo, poi tocca il punto dove va." : "Tocca un angolo, poi il punto dove va."}
+        {pagina.angoli ? "Le linee sono sui bordi del foglio? Allora premi «Raddrizza il foglio». Se un angolo è fuori posto toccalo, poi tocca il punto dove va." : "Tocca un angolo, poi il punto dove va."}
       </p>
       <div className="flex min-w-0 justify-center rounded-interno bg-tenue p-6">
         <div
@@ -328,7 +342,7 @@ function GliAngoli({ fogli, pagina, numero, url, rapporto, fermo, incerto }: { f
                 }}
                 className="absolute flex size-11 -translate-1/2 touch-none items-center justify-center rounded-full"
               >
-                <span className={`rounded-full border-2 border-su-principale shadow-carta ${n === scelto ? "size-7 bg-principale outline-2 outline-principale" : "size-5 bg-inciso"}`} />
+                <span className={`rounded-full border-2 shadow-carta ${n === scelto ? "size-7 border-su-principale bg-principale outline-2 outline-principale" : "size-5 border-carta bg-testo"}`} />
               </button>
             ))}
           </div>
