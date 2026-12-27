@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, expect, type Page, type Request, type Route, test } from "@playwright/test";
 import sharp from "sharp";
-import { fotoDelFoglio, INGANNANO, SEGRETI, SUL_TAVOLO, unaFoto } from "../prova/foto-finte.ts";
+import { fotoDelFoglio, IN_DUBBIO, INGANNANO, SEGRETI, SUL_TAVOLO, unaFoto } from "../prova/foto-finte.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
@@ -42,7 +42,7 @@ test.describe("Controlla il foglio", () => {
     await pool.query(`begin; set local session_replication_role = replica; truncate canone_del_mese cascade; update casa set attiva_dal = '${MARZO}';
       update incarico set dove_paga = 'bonifico-proprietario', numero_visibile = false, termine_giorni = null, compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null; commit`);
     await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
-    [foglio, seconda] = await Promise.all([fotoDelFoglio(), fotoDelFoglio({ pagina: 2, angoli: [[0.14, 0.1], [0.84, 0.12], [0.9, 0.9], [0.09, 0.88]] })]);
+    [foglio, seconda] = await Promise.all([fotoDelFoglio({ ombra: 0.96 }), fotoDelFoglio({ ombra: 0.96, pagina: 2, angoli: [[0.13, 0.087], [0.834, 0.083], [0.872, 0.832], [0.148, 0.842]] })]);
     spegni = await accendiAllOra("2027-03-03T10:00:00+01:00", 3135);
   });
   test.beforeEach(() =>
@@ -153,7 +153,7 @@ test.describe("Controlla il foglio", () => {
     expect(marchio?.x).toBeCloseTo(0.15, 1);
     expect(marchio?.y).toBeCloseTo(0.081, 1);
     expect(Math.max(marchio?.larga ?? 0, marchio?.alta ?? 0)).toBeLessThanOrEqual(2000);
-    // Schiarito: la luce veniva da destra, con un'ombra in basso, e adesso la carta è bianca dappertutto.
+    // Schiarito: la luce veniva da destra, e adesso la carta è bianca dappertutto.
     const cento40 = await sharp(partita).greyscale().resize(10, 14, { fit: "fill", kernel: "nearest" }).raw().toBuffer();
     expect(cento40.filter((v) => v > 250).length).toBeGreaterThan(120);
     // Da vicino, per leggere anche ciò che è scritto in piccolo: lo stesso file, in un'altra scheda.
@@ -417,7 +417,7 @@ test.describe("Controlla il foglio", () => {
     await pagina.context().close();
   });
 
-  test("il bordo di un riquadro stampato o di una fascia colorata non passa per il foglio: si chiede, e premendo subito non si perde niente", async ({ browser }) => {
+  test("il bordo di un riquadro stampato o di una fascia colorata non passa per il foglio: si chiede, e premendo subito non si perde niente; se c'è solo un dubbio, basta un tocco", async ({ browser }) => {
     const { pagina } = await entra(browser);
     for (const [come, foto] of Object.entries(INGANNANO)) {
       await pagina.reload();
@@ -433,6 +433,18 @@ test.describe("Controlla il foglio", () => {
       await expect(pagina.getByText("Foglio raddrizzato: controlla che ci sia tutto.")).toBeVisible(PREPARATA);
       expect(await sharp(await cheSiVede(pagina)).metadata()).toMatchObject({ width, height });
     }
+    // Se c'è solo un dubbio si chiede lo stesso, ma gli angoli sono già sul foglio trovato: basta un tocco.
+    await pagina.reload();
+    await scegli(pagina, jpeg(await fotoDelFoglio(IN_DUBBIO)));
+    const angoli = pagina.getByRole("group", { name: "Angoli del foglio" }).getByRole("button");
+    await expect(angoli).toHaveCount(4, PREPARATA);
+    for (const [n, dove] of (await angoli.evaluateAll((a) => a.map((b) => [parseFloat(b.style.left) / 100, parseFloat(b.style.top) / 100]))).entries()) for (const [asse, v] of dove.entries()) expect(Math.abs(v - (IN_DUBBIO.angoli[n]?.[asse] ?? 9))).toBeLessThan(0.01);
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Raddrizza il foglio" }).click();
+    await expect(pagina.getByText("Foglio raddrizzato: controlla che ci sia tutto.")).toBeVisible(PREPARATA);
+    const marchio = await doveIlMarchio(await cheSiVede(pagina));
+    expect(marchio?.x).toBeLessThan(0.25);
+    expect(marchio?.y).toBeLessThan(0.15);
     await pagina.context().close();
   });
 

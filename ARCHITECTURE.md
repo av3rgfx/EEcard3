@@ -1609,24 +1609,26 @@ Le foto di un foglio sul server: arrivano una alla volta, si riscrivono in un pr
 
 **Trovare il foglio.** Con un'occhiata sola a 1000 punti e la soglia 0,75, com'era deciso, scanic si dice sicuro anche quando prende per bordo una riga stampata, e la cima del foglio resta fuori. Adesso la foto passa da due controlli, e se uno dei due non torna si aprono gli angoli:
 - **tre occhiate uguali.** La stessa foto si guarda fino a sei volte, a misure diverse, e ne servono tre che dicono lo stesso (cinque, se ce n'era uno più grande);
-- **il foglio non va avanti fuori dal bordo trovato** (`vaAvanti`). *Aggiunto dopo la rilettura dell'orchestratrice:* il bordo di un riquadro stampato o di una fascia colorata lo vedono tutte le occhiate allo stesso modo, e le tre uguali non bastavano. Si guarda appena fuori da ogni lato: se c'è qualcosa di chiaro come la carta, anche solo le lettere bianche di una fascia (lo 0,4% dei punti), il foglio continua. E si guarda oltre i due angoli del lato: dove il foglio finisce davvero, di qua e di là del prolungamento dei bordi c'è lo stesso tavolo; se i colori sono diversi, i bordi continuano. Se di fianco la foto è già finita, da quell'angolo non si sa: decide l'altro, e se non lo dice nessuno dei due si chiede. Il primo controllo da solo lasciava passare le fasce a mezza tinta con le scritte scure; senza la regola su dove la foto finisce passavano le stesse fasce con un lato del foglio accanto al bordo della foto (le ha trovate un lettore indipendente).
+- **il foglio finisce davvero lì, da ogni parte** (`doveFinisce`). *Aggiunto dopo la rilettura dell'orchestratrice:* il bordo di un riquadro stampato o di una fascia colorata lo vedono tutte le occhiate allo stesso modo, e le tre uguali non bastavano. Si guarda appena fuori da ogni lato: se c'è qualcosa di chiaro come la carta, anche solo le lettere bianche di una fascia (lo 0,4% dei punti), il foglio continua. E si guarda oltre i due angoli del lato: dove il foglio finisce, di qua e di là del prolungamento dei bordi c'è lo stesso tavolo. Se i colori sono diversi a tutti e due gli angoli il foglio continua; se lo sono a uno solo c'è un dubbio, e si chiede lo stesso. Se vicino a un angolo la foto è già finita non c'è niente da confrontare: decide l'altro, e se non lo dice nessuno dei due si chiede.
 
-Se il foglio va avanti, il riquadro trovato non si propone neanche come partenza: **gli angoli partono dai quattro angoli della foto,** e chi preme subito «Raddrizza il foglio» non perde niente. Una schermata dell'app della banca si riconosce dai colori pieni e resta intera.
+**Da dove partono gli angoli.** Se il foglio sembra continuare, il riquadro trovato non si propone: si parte dai quattro angoli della foto, e chi preme subito «Raddrizza il foglio» non perde niente. Se c'è solo un dubbio si parte dal foglio trovato: di solito è giusto, e basta un tocco. Una schermata dell'app della banca si riconosce dai colori pieni e resta intera.
 
 *Misure su foto disegnate* (tavolo, ombra, prospettiva, grana; nessuna foto vera). «Tagliato»: manca più del 2,5% del lato lungo, e la pagina dice che il foglio è trovato.
 
-| Gruppo di foto | Solo tre occhiate: si fida, di cui tagliate | Con tutti e due i controlli: si fida, di cui tagliate |
+| Gruppo di foto | Solo tre occhiate: si fida, di cui tagliate | Adesso: si fida, di cui tagliate |
 |---|---|---|
-| 248, servite per la soglia del primo controllo | 139, **79** (fino al 49,5%) | 54, 1 (2,9%, solo margine bianco) |
-| 380, servite per la soglia del secondo | 137, **56** (fino al 63,7%) | 74, nessuna |
-| 420, mai usate per scegliere le soglie | 118, **61** (fino al 66,6%) | 47, nessuna (la peggiore 2,3%) |
-| **580, disegnate dopo aver chiuso le regole,** con i lati del foglio accanto al bordo della foto | 121, **44** (fino al 61,6%) | **58, 2** (vedi sotto) |
+| 248, servite per scegliere le regole | 139, **79** (fino al 49,5%) | 21, nessuna |
+| 380, servite per scegliere le regole | 137, **56** (fino al 63,7%) | 40, nessuna |
+| 420, servite per confrontarle | 118, **61** (fino al 66,6%) | 21, nessuna |
+| 580, servite per scegliere quanto fidarsi | 121, **44** (fino al 61,6%) | 20, nessuna |
+| 580, servite per il lato sul bordo della foto | 149, **54** (fino al 70,9%) | 37, nessuna |
+| **580, disegnate dopo, mai usate per scegliere** | 133, **55** (fino al 55,9%) | **26, nessuna** (la peggiore 1,7%) |
 
 I gruppi sono fatti apposta di casi difficili: riquadri, fasce in cima, in fondo e di fianco, un lato fuori dalla foto o accanto al bordo, due fogli vicini. *Che cosa dicono e che cosa no:*
-- **qualche taglio resta.** Dei due dell'ultimo gruppo, in uno manca il 2,6% di margine bianco; nell'altro una striscia laterale scura con scritte piccole (il 6,4%), su un tavolo scuro e in ombra: lì i due colori si confondono. È il limite per costruzione: una fascia quasi dello stesso colore del tavolo non si distingue dal tavolo;
-- **ci si fida molto meno.** Nell'ultimo gruppo si chiedono gli angoli in 483 foto su 580, e quasi sempre se il foglio ha una fascia o un lato fuori. Dei fogli senza niente di strano se ne trovano da soli 25 su 80 (33 con le sole tre occhiate); 12 su 60 con un lato accanto al bordo, 2 su 40 se il foglio riempie la foto; su un tavolo chiaro si chiede sempre;
-- **premendo subito «Raddrizza»** si perde qualcosa in 5 foto su 580; prima in 232;
-- **più severi di così costa troppo:** chiedendo anche quando un angolo solo dà il dubbio la striscia scura si salva, ma i fogli normali trovati da soli scendono da 25 a 14 su 80;
+- **nessun taglio su 26 non vuol dire mai:** con così poche foto potrebbero ancora essere fino a 1 su 9. *Il caso più difficile:* una fascia quasi dello stesso colore del tavolo, in ombra e senza scritte chiare;
+- **si chiede quasi sempre.** Dei 240 fogli senza niente di strano degli ultimi tre gruppi, 54 si trovano da soli (103 con le sole tre occhiate); in 79 gli angoli sono già giusti e basta un tocco; negli altri 107 si mettono a mano, o la foto resta com'è. Con una fascia, un lato vicino al bordo della foto o un tavolo chiaro si chiede quasi sempre. Per un dubbio bastano un'ombra che passa da un angolo o, a volte, le venature del tavolo;
+- **premendo subito «Raddrizza»** si perde qualcosa in 1 foto su 580; prima in 237;
+- **meno severi di così si taglia ancora:** chiedendo solo quando tutti e due gli angoli di un lato danno il dubbio, nel quarto gruppo i fogli normali trovati da soli erano 25 su 80 invece di 14, ma una striscia scura con le sue scritte spariva (6,4%). E dando per buono un lato che sta proprio sul bordo della foto, dove non c'è niente da confrontare, nel quinto se ne andava un pezzo di lettera (2,5%);
 - il tempo è lo stesso: circa 0,7 secondi a foto su questa macchina.
 
 *Foto vere: nessuna.* Le soglie si ritarano con le prove sui telefoni, prima del pilota. Il programma delle misure non è nel repository: per rifarle, foglio, tavolo, ombra e prospettiva li disegna `prova/foto-finte.ts`.
@@ -1643,12 +1645,12 @@ I gruppi sono fatti apposta di casi difficili: riquadri, fasce in cima, in fondo
 
 **Da confermare,** con motivo e alternativa:
 - **la regola del browser su tutte le pagine.** *Motivo:* una sola riga, e protegge anche il resto. *Alternativa:* solo la pagina della contabile;
-- **tre occhiate uguali su sei, e niente foglio fuori dal bordo.** *Motivo:* un foglio tagliato male che sembra giusto è peggio di un controllo in più. *Alternative:* soglie più larghe, con meno tocchi e qualche fascia tagliata in più; o più severe, con quasi la metà dei fogli normali trovati da soli (misure qui sopra);
-- **se non ci si fida gli angoli partono dai bordi della foto,** quando il foglio trovato è quello sbagliato. *Motivo:* premendo subito non si perde niente. *Alternativa:* partire dal riquadro trovato: meno da spostare quando era quasi giusto, un foglio tagliato quando non lo era;
+- **tre occhiate uguali su sei, e niente foglio fuori dal bordo.** *Motivo:* un foglio tagliato male che sembra giusto è peggio di un controllo in più. Quanto essere severi l'ha indicato l'orchestratrice: meglio fidarsi di molti meno fogli. *Alternative:* fidarsi di più, con meno tocchi e qualche fascia tagliata (misure qui sopra); o non fidarsi mai, e far confermare sempre con un tocco le linee del foglio trovato;
+- **se il foglio sembra continuare gli angoli partono dai bordi della foto.** *Motivo:* premendo subito non si perde niente. *Alternativa:* partire dal riquadro trovato: meno da spostare quando era quasi giusto, un foglio tagliato quando non lo era;
 - **niente `object-src 'none'`.** *Motivo:* i plugin che fermava non esistono più, e in Safari può fermare i PDF. *Alternativa:* rimetterlo dopo averlo provato su un iPhone e un Mac;
 - **le foto partono mentre si guarda,** prima di «Invia». *Motivo:* l'attesa alla fine è più corta. Nessuno le vede finché non si preme, e il lavoro della notte le toglie. *Alternativa:* mandarle tutte alla fine;
 - **senza scanic la foto parte lo stesso,** ridotta e com'è. *Motivo:* la contabile è una prova facoltativa. *Alternativa:* chiedere di riprovare;
-- **scanic resta alla 1** (oggi la 1.8.0), con la riga in Dependabot. *Motivo:* la 2.0.0 trova gli angoli in un altro modo e le misure vanno rifatte. *Alternativa:* passare alla 2.0.0 rifacendole. Una 1.x nuova, invece, entra da sola se i controlli sono verdi, perché può portare una correzione di sicurezza: fra i controlli ci sono i quattro fogli che ingannano, non le misure larghe, che vanno rifatte dopo.
+- **scanic resta alla 1** (oggi la 1.8.0), con la riga in Dependabot. *Motivo:* la 2.0.0 trova gli angoli in un altro modo e le misure vanno rifatte. *Alternativa:* passare alla 2.0.0 rifacendole. Una 1.x nuova, invece, entra da sola se i controlli sono verdi, perché può portare una correzione di sicurezza: fra i controlli ci sono i quattro fogli che ingannano e quello in dubbio, non le misure larghe, che vanno rifatte dopo.
 
 *Non fatto, ed è scritto in docs/PIANO.md (7m):* contare nei registri quante volte un HEIC non si apre («Documenti, foto e ricevute», 2/11/2026).
 
