@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, expect, type Page, type Request, type Route, test } from "@playwright/test";
 import sharp from "sharp";
-import { BIANCO_SU_GRIGIO, fotoDelFoglio, INGANNANO, SEGRETI, SUL_TAVOLO, unaFoto } from "../prova/foto-finte.ts";
+import { BIANCO_SU_GRIGIO, fotoDelFoglio, INGANNANO, SEGRETI, SUL_TAVOLO, sullaFoto, unaFoto } from "../prova/foto-finte.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
@@ -215,8 +215,7 @@ test.describe("Controlla il foglio", () => {
       punti.sort((a, b) => a - b);
       return (punti[Math.floor(punti.length * 0.99)] ?? 0) - (punti[Math.floor(punti.length * 0.3)] ?? 0);
     };
-    const fra = (u: number, v: number) => [0, 1].map((asse) => [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v].reduce((somma, peso, n) => somma + peso * (BIANCO_SU_GRIGIO.angoli[n]?.[asse] ?? 0), 0));
-    const [prima, dopo] = [await quantoStacca(scatto, fra), await quantoStacca(await cheSiVede(pagina), (u, v) => [u, v])];
+    const [prima, dopo] = [await quantoStacca(scatto, (u, v) => [...sullaFoto(BIANCO_SU_GRIGIO.angoli, u, v)]), await quantoStacca(await cheSiVede(pagina), (u, v) => [u, v])];
     expect(prima).toBeGreaterThan(50);
     expect(dopo).toBeGreaterThan(prima * 0.9);
     await pagina.context().close();
@@ -230,6 +229,20 @@ test.describe("Controlla il foglio", () => {
     await inviata(pagina);
     expect(richieste.map((r) => r.url()).filter((u) => /scanic|controlla-il-foglio/.test(u))).toEqual([]);
     expect(foto()).toEqual([]);
+    await pagina.context().close();
+  });
+
+  test("con le foto già pronte si sceglie un PDF: prende il loro posto, e arriva solo quello", async ({ browser }) => {
+    const { pagina, unioni } = await entra(browser);
+    await scegli(pagina, jpeg(una), jpeg(due, "b.jpg"));
+    await pronte(pagina, 2);
+    await pagina.getByLabel("Scegli un altro file").setInputFiles([{ name: "bonifico.pdf", mimeType: "application/pdf", buffer: unPdf() }]);
+    await expect(pagina.getByRole("link", { name: "Guarda il file" })).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: /^Pagina / })).toHaveCount(0);
+    await invia(pagina);
+    await inviata(pagina);
+    expect(unioni().map((r) => r.headers()["content-type"])).toEqual(["application/pdf"]);
+    expect(await contabili()).toHaveLength(1);
     await pagina.context().close();
   });
 
@@ -444,6 +457,10 @@ test.describe("Controlla il foglio", () => {
     expect(vicini(await dove("in alto a sinistra"), [0.5, 0.4])).toBe(true);
     await laFoto.click({ position: { x: 0.3 * f.width, y: 0.6 * f.height }, force: true });
     expect([vicini(await dove("in alto a sinistra"), [0.3, 0.6]), vicini(await dove("in basso a sinistra"), [0.2, 0.7])]).toEqual([true, true]);
+    // «Angolo dopo» ne sceglie uno, e il tocco è suo.
+    await premi(pagina, "Angolo dopo");
+    await laFoto.click({ position: { x: 0.8 * f.width, y: 0.6 * f.height }, force: true });
+    expect([vicini(await dove("in alto a destra"), [0.8, 0.6]), vicini(await dove("in basso a destra"), [0.9, 0.65])]).toEqual([true, true]);
     // Gli altri si toccano, poi si tocca il punto.
     for (const [n, nome] of nomi.entries()) {
       const [x = 0, y = 0] = SUL_TAVOLO[n] ?? [];
@@ -535,7 +552,7 @@ test.describe("Controlla il foglio", () => {
       await comando.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await pagina.waitForTimeout(400);
     };
-    const [altoSinistra = [0, 0] as const] = SUL_TAVOLO;
+    const [altoSinistra] = SUL_TAVOLO;
     await dito(altoSinistra);
     await expect(pagina.getByText("Angolo scelto: in alto a sinistra")).toBeVisible();
     await dito(altoSinistra, [0.25, 0.2], [0.3, 0.3]);

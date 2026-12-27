@@ -35,9 +35,23 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
 // Lo stesso foglio fotografato davvero (sessione 7k): su un tavolo, storto e di traverso. «angoli»: dove sta, da 0 a 1 sulla foto, in
 // alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra. Il marchio rosso della banca inventata è in alto a sinistra: si vede se
 // il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo. «stampa»: che cos'altro c'è sul foglio.
-type Quattro = readonly [number, number][];
+type Punto = readonly [number, number];
+type Quattro = readonly [Punto, Punto, Punto, Punto];
 type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; tavolo?: readonly [number, number, number] };
 export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
+// Dal foglio, con i lati da 0 a 1, alla foto: il quadrato visto in prospettiva (Heckbert).
+function inProspettiva([a, b, c, d]: Quattro) {
+  const [sx, sy] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
+  const [d1x, d1y, d2x, d2y] = [b[0] - c[0], b[1] - c[1], d[0] - c[0], d[1] - c[1]];
+  const sotto = d1x * d2y - d2x * d1y;
+  const [g, k] = [(sx * d2y - d2x * sy) / sotto, (d1x * sy - sx * d1y) / sotto];
+  return [b[0] - a[0] + g * b[0], d[0] - a[0] + k * d[0], a[0], b[1] - a[1] + g * b[1], d[1] - a[1] + k * d[1], a[1], g, k] as const;
+}
+export function sullaFoto(angoli: Quattro, u: number, v: number): Punto {
+  const [m0, m1, m2, m3, m4, m5, g, k] = inProspettiva(angoli);
+  const z = g * u + k * v + 1;
+  return [(m0 * u + m1 * v + m2) / z, (m3 * u + m4 * v + m5) / z];
+}
 export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", tavolo = confuso ? [226, 221, 212] : [104, 74, 50] }: SulTavolo = {}): Promise<Buffer> {
   const [w, h] = [1000, 1414];
   const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
@@ -46,13 +60,8 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
     ${riga(215, 40, "Banca di Prova")}${riga(262, 25, `${testo}, pagina ${String(pagina)}`, "#6b645d")}<rect x="90" y="295" width="820" height="2" fill="#ccc6bd"/>
     ${righe.map((r, n) => riga(365 + n * 118, 23, r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, 34, r.split("|")[1] ?? "")).join("")}${stampa}</svg>`;
   const foglio = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
-  // Dal punto della foto a quello del foglio: il quadrato visto in prospettiva (Heckbert), al contrario.
-  const [a, b, c, d] = angoli.map(([x, y]) => [x * larga, y * alta] as const) as [Punto, Punto, Punto, Punto];
-  const [sx, sy] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
-  const [d1x, d1y, d2x, d2y] = [b[0] - c[0], b[1] - c[1], d[0] - c[0], d[1] - c[1]];
-  const sotto = d1x * d2y - d2x * d1y;
-  const [g, k] = [(sx * d2y - d2x * sy) / sotto, (d1x * sy - sx * d1y) / sotto];
-  const [m0, m1, m2, m3, m4, m5] = [b[0] - a[0] + g * b[0], d[0] - a[0] + k * d[0], a[0], b[1] - a[1] + g * b[1], d[1] - a[1] + k * d[1], a[1]];
+  // Dal punto della foto a quello del foglio: al contrario.
+  const [m0, m1, m2, m3, m4, m5, g, k] = inProspettiva(angoli.map(([x, y]) => [x * larga, y * alta] as const) as unknown as Quattro);
   const inversa = [m4 - m5 * k, m2 * k - m1, m1 * m5 - m2 * m4, m5 * g - m3, m0 - m2 * g, m2 * m3 - m0 * m5, m3 * k - m4 * g, m1 * g - m0 * k, m0 * m4 - m1 * m3] as const;
   const punti = Buffer.alloc(larga * alta * 3);
   // La grana di una foto, sempre la stessa: lo strumento che cerca il foglio deve rispondere sempre uguale.
@@ -73,7 +82,6 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
     }
   return sharp(punti, { raw: { width: larga, height: alta, channels: 3 } }).blur(0.6).jpeg({ quality: 90 }).toBuffer();
 }
-type Punto = readonly [number, number];
 // Fogli in cui lo strumento prende per bordo una cosa stampata, sempre nello stesso modo: un riquadro, con la cima del foglio fuori dalla foto; una
 // fascia dello stesso colore del tavolo, con le scritte bianche; una a mezza tinta con le scritte scure, e una che arriva al bordo della foto; una
 // striscia sottile; un riquadro bianco su un foglio celeste. Fuori da quel bordo ci sono la banca, la data o il totale.
@@ -87,8 +95,9 @@ export const INGANNANO: Record<string, SulTavolo> = {
   "striscia sottile": { angoli: [[0.164, 0.087], [0.817, 0.131], [0.884, 0.916], [0.156, 0.83]], tavolo: [150, 110, 80], stampa: `<rect x="0" y="0" width="1000" height="36" fill="#0b57d0"/>${scritta(80, 26, 22, "#fff", "BANCA DI PROVA, 3 marzo 2027")}` },
   "riquadro bianco": { angoli: [[0.172, 0.084], [0.789, 0.146], [0.877, 0.88], [0.159, 0.87]], tavolo: [192, 192, 190], stampa: `<rect width="1000" height="1414" fill="#a8c4dc"/><rect x="70" y="250" width="860" height="800" fill="#fff"/>${scritta(80, 140, 44, "#111", "BANCA DI PROVA, 3 marzo 2027")}${scritta(110, 420, 40, "#111", "Bonifico a MARTA FERRI")}${scritta(110, 560, 40, "#111", "Causale: affitto marzo 2027")}${scritta(80, 1180, 44, "#111", "TOTALE 1.275,00 EUR")}` },
 };
-// Un totale scritto in bianco su una fascia grigia: schiarendo la carta spariva.
-export const BIANCO_SU_GRIGIO: SulTavolo & { angoli: Quattro } = { angoli: [[0.134, 0.148], [0.83, 0.097], [0.868, 0.838], [0.091, 0.878]], tavolo: [44, 62, 104], stampa: `<rect x="120" y="1100" width="760" height="124" fill="#8c8c8c"/>${scritta(300, 1170, 21, "#fff", "TOTALE 1.275,00 EUR")}` };
+// Un totale scritto in bianco su una fascia grigia: schiarendo la carta spariva. Questo foglio si trova solo se vale il più grande visto almeno due
+// volte. Le linee devono comparire anche se cambia di poco come il browser riduce le foto: con sei grane questa si trova 6 volte, quella di sopra 5.
+export const BIANCO_SU_GRIGIO: SulTavolo & { angoli: Quattro } = { angoli: [[0.162, 0.133], [0.804, 0.131], [0.832, 0.896], [0.05, 0.858]], tavolo: [44, 62, 104], stampa: `<rect x="120" y="1100" width="760" height="124" fill="#8c8c8c"/>${scritta(300, 1170, 21, "#fff", "TOTALE 1.275,00 EUR")}` };
 
 // La foto più pesante che il server accetta: ogni colore di ogni punto è acceso o spento a caso, ogni volta diversa. 2000 × 2000 pesa 12,9 MB.
 // Con «grigia» i punti sono bianchi o neri: arriva più leggera, ma riscritta pesa di più.
