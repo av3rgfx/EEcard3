@@ -360,7 +360,9 @@ describe("quando tutti mandano insieme", () => {
     const altra = { ...sara, accountDiLavoroId: ID_BRUNO };
     const daSara = (chi: Operatore) => riceviLaFotoDellaContabile(prova.db, chi, ID_TIGLI, aPezzi(pesante), pesante.length).then((e) => e.esito);
     const daUnTelefono = (email: string) => mandaUnaFoto(email, pesante).then((e) => (e.stato === 200 ? "pronta" : String(e.stato)));
-    await Promise.all([telefono(LUCA), telefono(ANNA)]);
+    // Entrano uno alla volta: il codice si legge dall'ultimo messaggio.
+    await telefono(LUCA);
+    await telefono(ANNA);
     let finite = 0;
     const foto = Array.from({ length: 5 }, () => [daUnTelefono(LUCA), daUnTelefono(ANNA), daSara(sara), daSara(altra)]).flat().map((f) => f.finally(() => { finite += 1; }));
     await vi.waitFor(() => { expect(finite).toBeGreaterThan(0); }, { timeout: 10_000, interval: 20 });
