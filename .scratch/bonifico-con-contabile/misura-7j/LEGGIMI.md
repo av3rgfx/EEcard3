@@ -1,7 +1,7 @@
 # La memoria con le foto (sessione 7j, 27/12/2026)
 
-**Esito: non sta sotto 230 MB.** Il picco è 243, 247 e 244 MB in tre prove. La 7j si è fermata qui, come da consegna, e aspetta la scelta:
-resta solo il PDF (la riserva della scelta I), oppure si rifiutano più foto prima di aprirle.
+**Prima misura: non sta sotto 230 MB.** Il picco è 243, 247 e 244 MB in tre prove. Resta scritto così: finché una misura nuova non passa, vale la
+riserva della scelta I, «solo PDF». L'orchestratrice ha dato **un secondo tentativo, l'ultimo**, con più foto rifiutate prima di aprirle: è più sotto.
 
 `prototipo.patch` è codice **usa e getta**: serve solo a rifare la misura, non va unito all'app.
 
@@ -13,7 +13,9 @@ e si chiude. La memoria è quella di **tutto** ciò che gira nel contenitore, le
 - **ferma:** quella che il sistema non può riprendersi. È il conto della 6f, che dava 176;
 - **docker stats:** comprende una parte dei file letti da poco, che il sistema può riprendersi.
 
-## I numeri
+## I numeri della prima misura
+Il programma con cui sono stati presi è nel commit `fe7f025`.
+
 In tutte le prove l'app è rimasta accesa e nessun programma è stato chiuso per memoria finita.
 
 | Carico | Durata | Ferma | docker stats |
@@ -32,6 +34,33 @@ In tutte le prove l'app è rimasta accesa e nessun programma è stato chiuso per
 *Da sapere:* il computer della prova ha 4 processori; il contenitore piccolo di Scalingo ne ha meno e con priorità bassa. Le prove da 30 s con un solo tipo
 di foto sono una o due: dicono l'ordine di grandezza, non il numero esatto.
 
+**La fila di questa prova.** I programmi (Typst per le ricevute e le anteprime, il controllo dei PDF che arrivano, le foto e la loro unione) stavano **già in
+una fila sola**, con il banco davanti: una foto partiva solo quando nessun altro programma era acceso. Quindi i numeri misurano quel progetto, e il picco non
+è la somma di più programmi: è l'app (155–158 MB sotto carico) più il solo programma delle foto (84). I quattro posti «al banco» di `ricevuta.server.ts`
+sono un'altra cosa: quante registrazioni insieme tengono occupato il database. Fuori dalla fila resta solo il salvataggio di un PDF da 20 MB, uno per volta
+e mai insieme a una foto: dentro, una ricevuta lo aspetterebbe.
+
+## Che JPEG fa il browser
+Provato con Chromium 159 (`canvas.toBlob` e `OffscreenCanvas.convertToBlob`, tre misure, cinque qualità): sempre **normale** (SOF0), a 3 colori, **in una
+passata sola**. Il colore è ridotto (4:2:0), tranne a qualità 1 e con `OffscreenCanvas` senza qualità, dove è pieno (4:4:4). La foto più grande, 2000×2000 a
+qualità 1, pesa circa 2 MB. **Safari e Firefox non sono provati:** si guardano nella 7k.
+
+## Secondo tentativo: il progetto, scritto prima di misurarlo
+Da qui in poi non cambia più. Se una prova non passa, si va alla riserva.
+- **Una fila sola** per Typst, PDF che arrivano e foto, con il banco davanti: come nella prima prova. Due posti; ciò che arriva da fuori li prende tutti e due.
+- **Si accetta solo il JPEG normale** (SOF0), a 8 bit, con 1 o 3 colori, tutti nella prima passata, fino a **4 milioni di punti compresi** (2000×2000 passa).
+  Si guarda nei primi 256 KB, senza aprire la foto. Si rifiuta tutto il resto: progressivi, aritmetici, senza perdita, a 4 colori, in più passate, con due misure
+  nello stesso file, con un inizio rovinato.
+- **Il programma delle foto è più magro:** un filo solo (`--single-threaded`, `--v8-pool-size=0`, `UV_THREADPOOL_SIZE=1`) e nessuna memoria di riserva
+  (`MALLOC_ARENA_MAX=1`, niente cache di sharp). Riceve solo queste due variabili.
+
+**Le prove:** tre giri con le foto miste (un terzo del telefono, un terzo 2000×2000 normali, un terzo le peggiori), tre con solo **le peggiori ancora ammesse**
+(2000×2000, colore pieno, 9 MB, da girare di 90 gradi), poi due con il tetto vero a **230 MB**, uno per tipo. Il carico non è alleggerito: le foto buone sono ancora
+venti per volta, e in più ne arrivano sei da rifiutare (8 milioni di punti normale, 8 progressiva, 48 progressiva).
+
+**Passa solo se, in tutti i giri:** il picco «ferma» è sotto 230 MB, l'app resta accesa, il sistema non chiude nessun programma per memoria finita, nessun
+lavoro si perde, ogni ricevuta arriva entro i 5 secondi di oggi, attesa compresa.
+
 ## Come si rifà
 Serve Docker. A macchina ferma, una prova per volta, circa un minuto l'una.
 
@@ -41,8 +70,9 @@ cp -r app /tmp/misura-7j && cd /tmp/misura-7j
 npm install --no-save sharp@0.35.6
 patch -p1 < <cartella del repository>/.scratch/bonifico-con-contabile/misura-7j/prototipo.patch
 npm run build
-NODE_ENV=production node prova/memoria.ts --secondi=45                      # foto miste
-NODE_ENV=production node prova/memoria.ts --secondi=30 --senza-foto
-NODE_ENV=production node prova/memoria.ts --secondi=30 --quali=progressiva  # oppure base, telefono
+NODE_ENV=production node prova/memoria.ts                              # foto miste, 45 s
+NODE_ENV=production node prova/memoria.ts --quali=peggiore             # le peggiori ancora ammesse
+NODE_ENV=production node prova/memoria.ts --tetto=230                  # il tetto vero
+NODE_ENV=production node prova/memoria.ts --senza-foto
 ```
 La prova crea una copia dei dati (`eecard_memoria`) e un contenitore (`eecard3-memoria`), e alla fine li toglie.
