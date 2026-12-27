@@ -119,7 +119,7 @@ test.describe("Fine del pezzo 5", () => {
     await clienteEntra(telefono, CHI_PAGA);
     await expect(telefono).toHaveURL(/\/casa$/);
     await telefono.goto(`/ricevute?anno=${ANNO_SCORSO}`);
-    const mesi = telefono.getByRole("navigation", { name: "Mesi con una ricevuta" });
+    const mesi = telefono.getByRole("navigation", { name: "Mesi con un pagamento" });
     await expect(mesi.getByRole("link")).toHaveCount(12);
     expect(await mesi.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     await nonEsceDiLato(telefono);

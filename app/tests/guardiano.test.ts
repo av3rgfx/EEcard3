@@ -28,7 +28,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { persona as tabellaDellePersone } from "../src/db/schema";
 import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
 import { permesso, type Chi } from "../src/guardiano/guardiano.server";
-import { leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Voce } from "../src/guardiano/tabella";
+import { apreLaContabileDiChiAbita, leggeIlMese, leggeLaContabile, leggeLaRicevuta, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Voce } from "../src/guardiano/tabella";
 import { databaseVuoto } from "./aiuto";
 
 // La tabella di PRODUCT.md §10.7 per le 7 persone di Via dei Tigli 14 (ARCHITECTURE.md, «Dati e permessi», «Chi vede
@@ -294,6 +294,45 @@ describe("la contabile: chi ha ricevuto quei soldi, finché possiede la casa", (
     ["nessuno", con({}), false, false],
   ])("%s", (_chi, fonti, haRicevuto, attesa) => {
     expect(leggeLaContabile(fonti, haRicevuto, OGGI)).toBe(attesa);
+  });
+});
+
+// La contabile di chi abita (pezzo 7, sessione 7h; PRODUCT.md §12, decisione dell'utente del 26/12/2026, 3.4): chi l'ha caricata, chi riceveva
+// quei soldi e chi lavora in ƎE. Una regola sola per la pagina, il file e «Ricevute». Le risposte sono scritte a mano.
+describe("la contabile di chi abita: chi l'ha caricata, chi riceve quei soldi e ƎE", () => {
+  const con = (altre: Partial<Fonti>): Fonti => ({ ...NESSUNA_FONTE, casaAttiva: true, ...altre });
+  const DA_SEMPRE = { dal: "2016-03-01", al: null };
+  const [LUCA_ID, MARTA_ID, GLICINI_ID] = ["luca", "marta", "glicini"];
+  const DI_LUCA = { diId: LUCA_ID, aId: MARTA_ID, sostituita: false, abitaAncora: true, mesiAperti: false };
+  const inAffitto = con({ inquilino: [{ dal: "2024-01-01", al: null }] });
+  const possiede = con({ proprieta: [DA_SEMPRE] });
+  const rappresenta = (al: string | null, che: "proprieta" | "inquilino") => con({ perLeSocieta: [{ rappresentanza: { dal: "2020-01-01", al }, proprieta: [], inquilino: [], [che]: [DA_SEMPRE] }] });
+  test.each<[string, Fonti, string, Partial<typeof DI_LUCA>, boolean]>([
+    ["chi l'ha caricata", inAffitto, LUCA_ID, {}, true],
+    ["chi l'ha caricata, anche quella che ha sostituito", inAffitto, LUCA_ID, { sostituita: true }, true],
+    ["chi abita con lui", inAffitto, "anna", {}, false],
+    ["chi abitava lì prima di lui", con({ inquilino: [{ dal: "2019-02-01", al: "2023-12-31" }] }), "marco", {}, false],
+    ["chi l'ha caricata e non abita più lì, per 5 anni", con({ inquilino: [{ dal: "2019-02-01", al: "2023-12-31" }] }), LUCA_ID, { abitaAncora: false }, true],
+    ["chi l'ha caricata, 5 anni dopo l'uscita", con({ inquilino: [{ dal: "2019-02-01", al: "2021-12-14" }] }), LUCA_ID, { abitaAncora: false }, false],
+    ["chi riceve quei soldi", possiede, MARTA_ID, {}, true],
+    ["chi riceve quei soldi, una sostituita", possiede, MARTA_ID, { sostituita: true }, false],
+    ["chi possiede la casa con chi li riceve", possiede, "paolo", {}, false],
+    ["chi li riceveva e ha venduto", con({ proprieta: [{ dal: "2016-03-01", al: "2026-12-14" }] }), MARTA_ID, {}, false],
+    ["chi ha comprato dopo", con({ proprieta: [{ dal: "2026-12-15", al: null }] }), "nuovo", {}, false],
+    ["chi riceve quei soldi, uscito chi l'ha caricata, mese chiuso", possiede, MARTA_ID, { abitaAncora: false }, false],
+    ["chi riceve quei soldi, uscito chi l'ha caricata, mese ancora aperto", possiede, MARTA_ID, { abitaAncora: false, mesiAperti: true }, true],
+    ["chi rappresenta oggi la società che li riceve", rappresenta(null, "proprieta"), GLICINI_ID, { aId: GLICINI_ID }, true],
+    ["chi la rappresentava e non più", rappresenta("2026-12-14", "proprieta"), GLICINI_ID, { aId: GLICINI_ID }, false],
+    ["chi rappresenta oggi la società che abita", rappresenta(null, "inquilino"), GLICINI_ID, { diId: GLICINI_ID }, true],
+    ["chi rappresentava la società che abita", rappresenta("2026-12-14", "inquilino"), GLICINI_ID, { diId: GLICINI_ID }, false],
+    // Avere quel nome non basta: serve il rapporto giusto con la casa.
+    ["il codice di chi l'ha caricata, senza abitare lì", possiede, LUCA_ID, {}, false],
+    ["il codice di chi riceve, senza possedere la casa", inAffitto, MARTA_ID, {}, false],
+    ["una casa non più attiva", { ...inAffitto, casaAttiva: false }, LUCA_ID, {}, false],
+    ["chi lavora nella sua agenzia, anche una sostituita", { ...NESSUNA_FONTE, stessaAgenzia: true }, "sara", { sostituita: true, abitaAncora: false }, true],
+    ["nessuno", con({}), LUCA_ID, {}, false],
+  ])("%s", (_chi, fonti, chi, altro, attesa) => {
+    expect(apreLaContabileDiChiAbita(fonti, chi, { ...DI_LUCA, ...altro }, OGGI)).toBe(attesa);
   });
 });
 

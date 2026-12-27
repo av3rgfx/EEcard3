@@ -1,5 +1,65 @@
 # Stato del progetto
 
+## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7h)
+Fatta la **sessione 7h «La contabile di Luca»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)), **tranne una parte:** Luca che mostra la contabile a un altro inquilino, e la toglie, è passata al pezzo 12, **obbligatoria prima dei clienti veri**. Era l'ultima da fare, solo se la sessione non era piena. Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7h»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7h». **A che pezzo siamo:** pezzo 7, sei sessioni di dieci; la prossima è la **7j «Le foto sul server»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7f ([#173](https://github.com/av3rgfx/EEcard3/pull/173)) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **Luca può mandare la contabile,** in PDF, a chi riceve i soldi: per il mese più vecchio, o per più mesi di fila fino a quello che viene. È facoltativa: se non la manda non cambia niente, e nessuna pagina dice che manca. Sceglie il file, lo guarda, e parte solo quando preme «Invia a Marta Ferri»;
+- **è una prova, non un pagamento:** il mese resta da pagare finché chi riceve non conferma. Sara la può aprire per aiutare chi chiama, ma non è una base per scrivere «Soldi arrivati»;
+- **la può cambiare** finché Marta non ha risposto. A Marta non arriva un secondo messaggio e vede solo quella nuova; quella di prima la aprono solo Luca e ƎE. Se intanto il mese è stato pagato il file non si salva, e Luca legge chi l'ha confermato, quando e quanto;
+- **quanto manca resta in vista:** se dopo la contabile ne arriva solo una parte, Luca rilegge quanto manca e dove pagare;
+- **chi la apre:** chi l'ha mandata, chi riceve quei soldi, ƎE. Anna e Paolo leggono solo che c'è. Il permesso si guarda ogni volta che si apre il file;
+- **Marta** trova «Vedi la contabile» accanto a «Ricevuto», riceve un messaggio senza cifre, e se sono due vede di chi sono. Con «È arrivato di meno» dice di chi sono i soldi arrivati, anche con una contabile sola se in casa sono in due: possono essere di Anna. Se non entra in Connetto, Luca legge «Lo conferma Marta Ferri tramite ƎE»;
+- **«È quello che ho già confermato»:** se Marta ha già confermato dei soldi e poi arriva la contabile, quella risposta la chiude e non aggiunge soldi;
+- **si chiude da sola** quando i suoi mesi sono pagati, per qualunque strada. Se ne copre due e uno solo è pagato, resta per l'altro;
+- **in «Ricevute»** ci sono anche i soldi arrivati a chi possiede: chi l'ha confermato e quando, con la contabile. Dove si è sempre pagato a chi possiede non si parla più di ricevute di carta date da ƎE; chi ha anche una casa pagata in agenzia le legge ancora (7m, voce 46);
+- **un file che non va** (una foto, un PDF rovinato, con password, a metà, troppo grande o troppo lungo) riceve una frase chiara, e non si salva niente. *Cambia anche per Sara:* un PDF scaricato a metà adesso si rifiuta anche come contabile di ƎE; prima passava.
+
+**Pagine.** Una nuova, «Contabile di marzo»; cambiano la casa di Luca, di Anna, di Paolo e di Marta, «Ricevute» e la scheda della casa di Sara. Prima e dopo, telefono e computer, in [docs/schermate/7h/](docs/schermate/7h/).
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere, chiaro e scuro, anche con il testo al 200%. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Luca, dal telefono, appena fatto il bonifico; Marta, che apre Connetto dopo il messaggio e guarda il suo conto. **Primi 5 secondi:** per Luca quanto e dove pagare, e poi che è tutto inviato; per Marta la domanda «Vedi 1.275,00 € sul tuo conto?».
+
+| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
+|---|---|---|---|---|---|
+| 1 | Media | casa di Marta, mentre si chiude la contabile | il titolo chiedeva ancora «Vedi … sul tuo conto?» durante gli 8 secondi di «Annulla» | «Luca Benassi ha mandato una contabile il 3 marzo» | P30 (M) |
+| 2 | Media | «È quello che ho già confermato», con due contabili | il pulsante, già lungo, ripeteva anche il giorno, scritto poco sopra | il giorno solo se due persone hanno lo stesso nome | P19 (P) |
+| 3 | Bassa | testo al 200% | «confermare» si spezza nel titolo; la cifra nel campo di «È arrivato di meno» si vede a metà | tenuto: il campo è della 7e, nella 7m | P21 (M) |
+| 4 | Bassa | scheda della casa, telefono | poco spazio fra il testo e «Vedi la contabile» | tenuto: nella 7m | P20 (M) |
+
+*Da conservare:* «Se vuoi» accanto al pulsante, che è secondario; la cifra e il giorno prima di «È quello che ho già confermato»; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader, il PDF aperto in Safari.
+
+**Prove viste rosse.** *Non come chiede la regola:* prima del codice sono state scritte solo le prove di chi apre il file; le altre dei permessi e dei soldi sono nate subito dopo, e nessuna è stata vista fallire prima. Il rosso si è visto alla fine: **99 difese tolte una per volta** in una copia dell'app: 38 non facevano arrossire nessuna prova; scritte quelle che mancavano, adesso ne arrossisce almeno una per 98. L'ultima è doppia per scelta (ARCHITECTURE.md). Rosse prima della correzione, invece, quelle dei quattro difetti medi trovati dal lettore.
+
+**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, **2.358 prove su 2.358** in 80 file, i 43 PDF come attesi, costruzione, **199 prove nel browser su 199**, con axe in chiaro e in scuro. La velocità qui è uscita rossa sulla casa di chi riceve (sotto): decide il controllo di GitHub. I controlli di GitHub si leggono nella proposta.
+
+**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda. Tre giri interi a macchina ferma, 59 controlli su 59 ogni volta. In ms: la casa di chi abita 23,4–24,3 su 36, **la casa di chi riceve 25,8–30,2 su 36** (prima 20,1–22,7: è quella con meno margine), «Ricevute» 30,9–35,0 su 42 (prima 24,2), la scheda della casa 20,8–24,6 su 39, coda 17,5–18,9 su 30. Sono le misure del commit `dab9f65`. **Dopo il secondo giro, qui, tre giri su tre rossi:** la casa di chi riceve 31,4–39,4 su 36 (58, 57 e 58 controlli su 59); chi abita 32,7–35,0. La macchina era più lenta di prima: in otto coppie alternate è rosso anche `dab9f65`, già verde su GitHub. Mediane prima e dopo: chi riceve 38,6 e 39,8, da «Le mie case» 41,5 e 41,4; chi abita 31,4 e 34,0; «Ricevute» di chi riceve 24,1 e 24,5. La correzione può costare 1–3 ms, dentro il rumore. I numeri di GitHub sono nella proposta; se la casa di chi riceve o di chi abita lì supera 32 ms, prima di unire si toglie lavoro a quella lettura. Tabella in ARCHITECTURE.md.
+
+**Revisioni.** OCR in delega: tutti i file rivedibili letti (42, e di nuovo i 15 cambiati dopo le due riletture); nessun difetto critico, alto o medio, due bassi: un commento fuori posto, corretto, e il massimo di 20 al giorno che si può superare di poco con invii nello stesso istante per case diverse, tenuto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Il lettore indipendente,** in due giri: nessun difetto critico o alto, **quattro medi, corretti:** (1) Marta riceveva il messaggio per la contabile di aprile e nella sua casa non la trovava, se marzo in Connetto non c'era; (2) il primo del mese, prima del lavoro della notte, a Luca si proponeva il mese sbagliato; (3) senza JavaScript la domanda sui soldi già confermati tornava in tondo; (4) la pagina di una contabile cambiata diceva di chiamare ƎE. Il resto è nel piano: 7m (voci 39–44), 17 e 17-bis.
+
+**Rilettura della sessione orchestratrice:** un difetto alto e cinque medi, corretti, ognuno con la sua prova vista rossa. **Alto:** a Luca spariva quanto manca se dopo la contabile ne arrivava solo una parte. **Medi:** (1) «È arrivato di meno» chiudeva la contabile di Luca anche se i soldi erano di Anna; (2) due tocchi veloci su una casa in «Le mie case» premevano anche «Ricevuto»; (3) in «Ricevute» i soldi di una società risultavano «arrivati a te»; (4) con la sessione scaduta la contabile, dopo l'entrata, non si apriva; (5) chi cambiava rete a metà invio restava ad aspettare per minuti, senza poter premere di nuovo. Corretti anche tre bassi. **Il lettore indipendente, sulle sole correzioni,** ne ha trovati altri due medi, corretti insieme: chi pagava il resto la sera stessa lo rileggeva da pagare, e un bonifico solo per marzo e una parte di aprile nascondeva quanto mancava per aprile. **Secondo giro dell'orchestratrice:** nessun difetto critico o alto; un medio, corretto: con una contabile di due mesi e i soldi arrivati solo sul più vecchio, quanto manca per l'altro restava nascosto. Gli altri bassi sono nel piano (7m, voci 45–56, e 17-bis). *Schermate riviste con la procedura A:* la casa di Luca con una parte arrivata, «Di chi sono i soldi arrivati?» e il file che non si legge: reggono, nessun problema nuovo.
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7h»; i testi in DESIGN.md. **Le più importanti:**
+1. **la contabile di un mese la apre e la conferma chi riceveva quel mese,** anche se poi si paga in agenzia. *Alternativa:* chi riceve adesso;
+2. **chi vende la casa non apre più le contabili di prima,** e chi compra nemmeno. *Alternativa:* lasciare a chi ha venduto quelle del suo periodo;
+3. **Luca apre le sue per 5 anni dopo che è uscito,** come il canone. *Alternativa:* solo finché abita lì;
+4. **«È quello che ho già confermato» non si toglie,** a parte gli 8 secondi di «Annulla»; Luca ne può mandare un'altra. *Alternativa:* poterla togliere: arriva con il pezzo 8;
+5. **«Carica la contabile» è un pulsante secondario,** diverso dal disegno, perché è facoltativa. *Alternativa:* arancione, come nel disegno.
+
+*Le altre:* cambiarla cambia solo il file e non i mesi; al massimo 20 al giorno per persona; un PDF con un programma o un allegato si accetta e uno con la password no; per mandarla serve JavaScript; Sara le apre dalla scheda della casa e non da «Soldi arrivati a…».
+
+**Rimandato, con il suo posto in docs/PIANO.md:** la contabile mostrata a un altro inquilino (12, obbligatoria prima dei clienti veri); togliere un «già confermato» sbagliato (8). *Già rimandati prima:* le foto (7j–7l), «Non è arrivato» e «Contabili da confermare» in «Oggi» (9), il file sbagliato da nascondere (8), le contabili di chi non abita più lì (17), «arrivato a ƎE» (17-bis), l'avviso sullo stesso file (12).
+
+*Non provato:* Scalingo; persone; una contabile vera di una banca; un telefono vero.
+
+*Proposta:* [#174](https://github.com/av3rgfx/EEcard3/pull/174), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+
+*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
+
+*Prossimo passo:* la **sessione 7j «Le foto sul server»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7f)
 Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7f»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7f». **A che pezzo siamo:** pezzo 7, cinque sessioni di dieci; la prossima è la **7h «La contabile di Luca»** (messaggio in START_HERE.md).
 
@@ -13,7 +73,7 @@ Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «
 - **una società** che oggi nessuno rappresenta: resta solo l'estratto conto, e la pagina dice perché;
 - **gli stessi soldi una volta sola,** con le difese della 7e; chi arriva secondo legge chi, quando e quanto. «Questi soldi sono già scritti?» guarda anche i giorni della banca, quando si sanno, e le altre case con lo stesso inquilino e lo stesso proprietario;
 - **quanto manca si legge nella scheda della casa** anche dove si paga a chi possiede, con l'ultimo arrivo scritto; perciò dopo il «Ricevuto» di Marta è tornato «Lo vede anche ƎE.»;
-- **chi paga prima che l'affitto cominci:** Sara lo può scrivere, Marta dal primo giorno d'affitto. Se l'affitto comincia dopo il giorno in cui si paga, il mese offerto è quello dopo;
+- **chi paga prima che l'affitto cominci:** Sara lo può scrivere, Marta quando l'affitto è cominciato. Se l'affitto comincia dopo il giorno in cui si paga (dal 15, canone entro il 5), il primo mese è quello dopo: Sara lo può scrivere subito, a Marta il pulsante compare dal 1° di quel mese;
 - **nel riquadro dell'attivazione:** «Nessun inquilino ancora: senza, non si registrano gli incassi»;
 - **un arrivo solo per due mesi:** chi abita la casa li legge tutti e due, anche quello già finito;
 - **tre tocchi veloci** su «Ricevuto» rispondevano da soli «Sì, sono altri» (basso della rilettura finale della 7e): corretto lì e in tutte le pagine con la stessa domanda.
@@ -104,7 +164,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». 
 
 *Le altre:* chi ha avuto i soldi si dice sempre per nome; se il canone adesso va altrove il mese in corso si può confermare ma non è in «Da fare»; chi ha comprato la casa legge i mesi di prima e non li conferma; il messaggio arriva anche a chi ha appena premuto.
 
-**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma dal primo giorno d'affitto (7f); **un inquilino con due case della stessa persona e un bonifico solo:** Marta può confermarlo in tutte e due, e niente l'avvisa (7m).
+**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma quando l'affitto è cominciato (7f); **un inquilino con due case della stessa persona e un bonifico solo:** Marta può confermarlo in tutte e due, e niente l'avvisa (7m).
 
 *Non provato:* Scalingo; persone; una banca vera.
 

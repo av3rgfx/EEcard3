@@ -317,6 +317,20 @@ export function leggeIlMese(fonti: Fonti, mese: string, oggi: string): boolean {
 // Chi li ha ricevuti e poi ha venduto non la apre più, fino al pezzo 17-bis.
 export const leggeLaContabile = (fonti: Fonti, haRicevuto: boolean, oggi: string) => decidi("consegna", fonti, oggi) !== null && (fonti.stessaAgenzia || haRicevuto);
 
+// La contabile di chi abita (pezzo 7, sessione 7h; decisione dell'utente del 26/12/2026: chi l'ha caricata, il destinatario del pagamento e
+// chi lavora in ƎE). Una regola sola: la usano la casa, «Ricevute», la scheda di ƎE e il file, che la chiede ogni volta che si apre.
+// «chi»: la persona che guarda, o la società per cui guarda; «fonti»: i suoi rapporti per quella, mai mischiati con altri.
+// «diId»: chi l'ha caricata, o la società che abita; la apre anche se sostituita, e per 5 anni dopo l'uscita, come il canone.
+// «aId»: chi riceveva quei soldi quando è partita, non chi li riceve oggi. La apre finché possiede la casa e solo l'ultima; quando chi l'ha
+// caricata non abita più lì, solo se un suo mese non è ancora tutto pagato («mesiAperti»).
+export type DiChiELaContabile = { diId: string; aId: string; sostituita: boolean; abitaAncora: boolean; mesiAperti: boolean };
+export function apreLaContabileDiChiAbita(fonti: Fonti, chi: string, c: DiChiELaContabile, oggi: string): boolean {
+  const rapporti = rapportiDi(fonti, TABELLA.canone.contenitore, oggi).map((r) => r.rapporto);
+  if (rapporti.includes("operatore")) return true;
+  if (c.diId === chi && (rapporti.includes("inquilino") || rapporti.includes("ex-inquilino"))) return true;
+  return c.aId === chi && rapporti.includes("proprietario") && !c.sostituita && (c.abitaAncora || c.mesiAperti);
+}
+
 // L'IBAN sta dentro «luogo del pagamento» (sessione 7d; decisione dell'utente del 26/12/2026: solo i soggetti autorizzati). Lo legge chi
 // abita oggi, per pagare; chi possiede solo se è il suo, o della società che rappresenta oggi («eSuo»): gli altri proprietari leggono
 // il nome. Chi abitava prima, chi rappresentava prima e chi possiede un'altra casa non lo trovano. L'operatore lo legge dalle sue pagine.

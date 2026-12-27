@@ -23,6 +23,7 @@ import tetti from "./tetti-velocita.json" with { type: "json" };
 // «conArrivi»: chi riceve il canone sul suo conto (sessione 7e), con anni di soldi arrivati e dei mesi da confermare: il cliente
 // delle altre pagine non ne ha nessuno, e il controllo sarebbe verde senza guardare niente. Con «lavoro» la casa che ne ha di più
 // (sessione 7f): quella delle altre pagine è di un cliente qualunque, e può pagare in agenzia.
+// «conContabili»: chi abita e ha mandato più contabili (sessione 7h), con una che aspetta. Il file che apre pesa 1 MB, come sopra.
 export type Tetto = {
   richieste: number;
   riferimentoMs: number;
@@ -36,6 +37,7 @@ export type Tetto = {
   delModulo?: boolean;
   conBonifico?: boolean;
   conArrivi?: boolean;
+  conContabili?: boolean;
 };
 export const TETTI: Readonly<Record<string, Tetto>> = tetti;
 

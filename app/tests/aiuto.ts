@@ -1,4 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import pg from "pg";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
 import { creaDatabase, type Database } from "../src/db.server";
@@ -8,6 +11,21 @@ import { creaDatabase, type Database } from "../src/db.server";
 // quello della firma.
 const OGGI_A_ROMA = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
 export const ANNO = String(Number(OGGI_A_ROMA.slice(0, 4)) + (OGGI_A_ROMA.slice(5) > "01-14" ? 1 : 0));
+
+// Dove l'app posa per un momento le contabili che arrivano. Ogni file di prove ha la sua cartella: quelle di un altro, che gira nello stesso
+// momento, non sono «lasciate in sospeso» (sessione 7h). Da chiamare all'inizio del file; «via» alla fine.
+export function contabiliInArrivo() {
+  const [prima, cartella] = [process.env.TMPDIR, mkdtempSync(join(tmpdir(), "eecard3-in-arrivo-"))];
+  process.env.TMPDIR = cartella;
+  return {
+    inSospeso: () => readdirSync(cartella).filter((nome) => nome.startsWith("connetto-contabile-")),
+    via: () => {
+      if (prima === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = prima;
+      rmSync(cartella, { recursive: true, force: true });
+    },
+  };
+}
 
 // Un database nuovo e vuoto per ogni file di prove, cancellato alla fine: le prove non si pestano i piedi.
 export async function databaseVuoto() {

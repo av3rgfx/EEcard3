@@ -140,7 +140,7 @@ test.describe("Pezzo 6, «Marta lo sa» con i dati difficili", () => {
     await expect(main.getByText("Passa quando vuoi")).toHaveCount(1);
     await guardaBene(pagina, "p6-difficile-mese-passato");
     await pagina.goto(`/ricevute?casa=${casaN(2)}`);
-    const mesi = pagina.getByRole("navigation", { name: "Mesi con una ricevuta" }).getByRole("link");
+    const mesi = pagina.getByRole("navigation", { name: "Mesi con un pagamento" }).getByRole("link");
     await expect(mesi).toHaveCount(Number(PRIMO.slice(5, 7)));
     await guardaBene(pagina, "p6-difficile-centinaia");
     await pagina.getByLabel("Anno").selectOption(String(Number(ANNO) - 3));

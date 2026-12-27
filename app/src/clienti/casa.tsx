@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import { Conferma, Importo, pulsantePrincipale, pulsanteSecondario } from "../componenti.tsx";
+import { Conferma, Importo, pulsantePrincipale, pulsanteSecondario, pulsanteSulFondo } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { DisegnoDellaCasa } from "../lavoro/disegno-della-casa.tsx";
 import { unita } from "../lavoro/importi.ts";
@@ -73,6 +73,7 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
           {/* Subito sotto le cifre che ha cambiato (sessione 5a). */}
           {casa.corretto && <p className="text-base wrap-anywhere">{casa.corretto}</p>}
           {casa.nota && <p className="text-secondario text-testo-secondario">{casa.nota}</p>}
+          <Contabili quali={casa.contabili} telefono={telefono} />
           {/* Dove il canone va a chi possiede (sessione 7e): chi ha confermato, quando e quanto. Ciò che si è appena confermato lo dice già
               la conferma. */}
           {(casa.confermati.length > 0 || casa.ricevutaFirmata) && (
@@ -144,8 +145,10 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
                 </>
               )}
               {casa.dove.ricevuta && <p className="text-base">{casa.dove.ricevuta}</p>}
+              {casa.contabili.carica?.insieme && <CaricaLaContabile {...casa.contabili.carica} />}
             </section>
           )}
+          {casa.contabili.carica && !(casa.dove && casa.contabili.carica.insieme) && <CaricaLaContabile {...casa.contabili.carica} />}
           {casa.giaPagato && (
             <section aria-labelledby="gia-pagato" className="flex flex-col gap-1">
               <h2 id="gia-pagato" className="text-base font-forte">
@@ -180,6 +183,68 @@ export function LaCasa({ casa, telefono, conLaTessera }: { casa: CasaInPagina; t
     </>
   );
 }
+
+// La contabile di chi abita (sessione 7h; disegno 07 di docs/schermate/7-revisione/): per chi l'ha mandata, a che punto è, chi la conferma e
+// come la rivede o la cambia; per gli altri, che c'è.
+function Contabili({ quali: { daConfermare, risposte, degliAltri }, telefono }: { quali: CasaInPagina["contabili"]; telefono: string | null }) {
+  return (
+    <>
+      {daConfermare.map((c) => (
+        <div key={c.id} className="flex flex-col gap-3">
+          <p className="flex gap-3 text-base">
+            <Icona nome="orologio" className="mt-0.5 size-5 shrink-0 text-testo-secondario" />
+            <span className="min-w-0 wrap-anywhere">
+              <span className="font-forte">Contabile da confermare</span>, {unita(c.quando)}
+            </span>
+          </p>
+          <p className="text-base wrap-anywhere">
+            <ConIlNumero testo={unita(c.poi)} telefono={telefono} />
+          </p>
+          <div className="flex flex-col">
+            <VediLaContabile href={c.vedi} testo="Vedi la contabile" />
+            <Link to={c.sostituisci} className={collegamento}>
+              Sostituisci la contabile
+            </Link>
+            {c.prima && <VediLaContabile href={c.prima} testo="Vedi quella di prima" />}
+          </div>
+        </div>
+      ))}
+      {risposte.map((c) => (
+        <div key={c.id} className="flex flex-col">
+          <p className="text-base wrap-anywhere">
+            <ConIlNumero testo={unita(c.testo)} telefono={telefono} />
+          </p>
+          <VediLaContabile href={c.vedi} testo="Vedi la contabile" />
+        </div>
+      ))}
+      {degliAltri.map((testo, n) => (
+        <p key={`${String(n)}-${testo}`} className="flex gap-3 text-base">
+          <Icona nome="orologio" className="mt-0.5 size-5 shrink-0 text-testo-secondario" />
+          <span className="min-w-0 wrap-anywhere">{unita(testo)}</span>
+        </p>
+      ))}
+    </>
+  );
+}
+export const VediLaContabile = ({ href, testo }: { href: string; testo: string }) => (
+  <a href={href} target="_blank" rel="noopener" className={collegamento}>
+    {testo}
+  </a>
+);
+// Facoltativa: un pulsante quieto dopo i dati del bonifico, che sono ciò che serve; per il mese che viene, un collegamento e basta.
+const CaricaLaContabile = ({ href, testo, perche }: NonNullable<CasaInPagina["contabili"]["carica"]>) =>
+  perche ? (
+    <div className="flex flex-col gap-3">
+      <p className="text-base wrap-anywhere">{perche}</p>
+      <Link to={href} className={`${pulsanteSulFondo} laterale:self-start laterale:px-8`}>
+        {testo}
+      </Link>
+    </div>
+  ) : (
+    <Link to={href} className={collegamento}>
+      {testo}
+    </Link>
+  );
 
 // Quanto riceve chi possiede e, sotto, da dove viene la cifra (sessione 6a).
 // La cifra che riceve è ciò per cui chi possiede apre la pagina: nella frase è l'unica cosa in evidenza.

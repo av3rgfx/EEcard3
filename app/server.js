@@ -29,16 +29,30 @@ app.use(express.static("public", { maxAge: "1h" }));
 morgan.token("percorso", (richiesta) => (richiesta.originalUrl ?? richiesta.url ?? "").split("?")[0]);
 app.use(morgan(":method :percorso :status :res[content-length] - :response-time ms"));
 // Un modulo sta in pochi KB, e l'app lo legge tutto in memoria prima di guardarlo: senza un massimo, uno enorme mandato apposta
-// la fermerebbe (ha 256 MB). Solo la contabile è un file: la legge a pezzi e la conta lei (contabile.server.ts). Il peso
+// la fermerebbe (ha 256 MB). Solo la contabile, di ƎE o di chi abita, è un file: la legge a pezzi e la conta l'app (contabile.server.ts). Il peso
 // dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive si rifiuta.
 const PESO_DI_UN_MODULO = 100 * 1024;
-const LA_CONTABILE = /^\/lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data)?\/?$/;
+const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data)?|casa\/[^/]+\/contabile\/file)\/?$/;
 app.use((richiesta, risposta, avanti) => {
   if (LA_CONTABILE.test(richiesta.path)) return avanti();
   const senzaPeso = richiesta.headers["transfer-encoding"] !== undefined;
   if (!senzaPeso && Number(richiesta.headers["content-length"] ?? 0) <= PESO_DI_UN_MODULO) return avanti();
   // Il corpo non si legge: il collegamento si chiude.
   risposta.status(senzaPeso ? 411 : 413).set("Connection", "close").end();
+});
+// Un file lo apre il browser, con il suo indirizzo. Con «.data» in fondo, come l'app chiede i dati di una pagina, React Router lo terrebbe tutto in
+// memoria e lo darebbe senza «no-store»: per i file quella strada non c'è. Si guarda l'indirizzo messo in ordine e decodificato, come fa lui.
+const I_DATI_DI_UN_FILE = /\.(?:pdf|png)(?:\/+_?)?\.data$/i;
+const inChiaro = (richiesta) => {
+  try {
+    return decodeURIComponent(new URL(`http://connetto${richiesta.originalUrl}`).pathname);
+  } catch {
+    return richiesta.path;
+  }
+};
+app.use((richiesta, risposta, avanti) => {
+  if (!I_DATI_DI_UN_FILE.test(inChiaro(richiesta))) return avanti();
+  risposta.status(404).set("Cache-Control", "no-store").end();
 });
 app.all("/{*tutto}", createRequestHandler({ build, mode: process.env.NODE_ENV }));
 

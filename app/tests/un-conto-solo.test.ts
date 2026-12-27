@@ -123,16 +123,18 @@ describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
     const alBanco = (await schedaDiAccesso(prova.db, sara, personaN(1), { oggi: OGGI }))?.perIncassare;
     expect(alBanco?.map((c) => c.mese?.manca ?? 0)).toEqual(adesso === "agenzia" ? [manca] : []);
 
-    // «Ricevute»: il mese c'è se ƎE ne ha dato una; anche lì il conto è quello, e ƎE dice solo ciò che è arrivato a ƎE.
-    const { rows } = await prova.pool.query<{ aEE: number }>(`select coalesce(sum(importo), 0)::int as "aEE" from incasso`);
-    const aEE = rows[0]?.aEE ?? 0;
+    // «Ricevute»: il mese c'è se dei soldi sono arrivati, a ƎE o a chi possiede (sessione 7h); anche lì il conto è quello, e ognuno ha i suoi.
+    const { rows } = await prova.pool.query<{ aEE: number; volte: number }>(`select (select coalesce(sum(importo), 0)::int from incasso) as "aEE", (select count(*)::int from arrivo) as volte`);
+    const { aEE = 0, volte = 0 } = rows[0] ?? {};
     for (const chi of [CHIARA, MARTA]) {
       const { dati } = await (await dispositivo(chi))("/ricevute");
-      expect(dati.mesi.map((m) => m.stato)).toEqual(aEE === 0 ? [] : [manca === 0 ? "pagato" : "in-parte"]);
+      expect(dati.mesi.map((m) => m.stato)).toEqual(arrivati === 0 ? [] : [manca === 0 ? "pagato" : "in-parte"]);
       const fatti = new Map(dati.mese?.fatti.map((f) => [f.nome, f.valore]));
-      expect(fatti.get("Mancano")).toBe(aEE === 0 || manca === 0 ? undefined : euro(manca));
-      if (aEE > 0 && aEE < DOVUTO) expect(fatti.get("Arrivati a ƎE")).toBe(euro(aEE));
-      expect(fatti.get("Arrivati a Marta Ferri")).toBe(aEE > 0 && arrivati > aEE ? euro(arrivati - aEE) : undefined);
+      expect(fatti.get("Mancano")).toBe(arrivati === 0 || manca === 0 ? undefined : euro(manca));
+      expect(fatti.get("Arrivati a ƎE")).toBe(aEE > 0 && aEE < DOVUTO ? euro(aEE) : undefined);
+      // Arrivati una volta sola, e niente a ƎE: la cifra la dice già la riga di chi li ha confermati.
+      expect(fatti.get("Arrivati a Marta Ferri")).toBe(volte > 1 || (volte > 0 && aEE > 0) ? euro(arrivati - aEE) : undefined);
+      expect(dati.arrivati?.righe.length ?? 0).toBe(volte);
     }
   });
 });

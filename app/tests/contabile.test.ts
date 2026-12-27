@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
@@ -10,7 +8,7 @@ import { applicaMigrazioni } from "../src/db.server";
 import { giaInParole, PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, rifiutoInParole, rifiutoSubito } from "../src/lavoro/contabile";
 import { riceviLaContabile, rispostaConLaContabile } from "../src/lavoro/contabile.server";
 import { contabiliMaiUsate } from "../src/notte/contabili.server";
-import { databaseVuoto } from "./aiuto";
+import { contabiliInArrivo, databaseVuoto } from "./aiuto";
 import { casaN, creaCasa } from "./incassi";
 
 // La contabile del bonifico di ƎE, il primo file che entra in Connetto da fuori (pezzo 6, sessione 6e; ARCHITECTURE.md,
@@ -44,7 +42,7 @@ const aPezzi = (file: Buffer, pezzo = 64 * 1024) =>
 const carica = (file: Buffer, { da = sara, casa = casaN(1), dichiarati = file.length }: { da?: typeof sara; casa?: string; dichiarati?: number | null } = {}) => riceviLaContabile(prova.db, da, casa, aPezzi(file), dichiarati);
 const salvate = async () => (await prova.pool.query<{ casa: string; da: string; peso: number; consegna: string | null }>(
   "select casa_id as casa, da_lavoro_id as da, octet_length(contenuto) as peso, consegna_id as consegna from contabile_della_consegna order by caricata_il")).rows;
-const inSospeso = () => readdirSync(tmpdir()).filter((nome) => nome.startsWith("connetto-contabile-"));
+const { inSospeso, via } = contabiliInArrivo();
 
 beforeAll(async () => {
   prova = await databaseVuoto();
@@ -69,6 +67,7 @@ afterEach(() => {
 });
 afterAll(async () => {
   await prova.chiudi();
+  via();
 });
 
 describe("che cosa si accetta", () => {
@@ -129,9 +128,14 @@ describe("che cosa si accetta", () => {
     expect(await riceviLaContabile(prova.db, sara, casaN(1), null, null)).toEqual({ esito: "rifiutata", perche: "non-pdf" });
     expect(await carica(UNA_PAGINA_WEB)).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
     expect(await carica(unPdf().subarray(0, 300))).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
+    // Scaricato a metà: la prima pagina c'è, e chi lo apre lo ripara; la fine del file no.
+    const intero = unPdf({ pagine: 3 });
+    expect(await carica(intero.subarray(0, Math.floor(intero.length * 0.7)))).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
     expect(await carica(unPdf({ protetto: true }))).toEqual({ esito: "rifiutata", perche: "non-si-apre" });
     expect(await salvate()).toEqual([]);
     expect(inSospeso()).toEqual([]);
+    // Qualche byte dopo la fine lo lasciano alcuni programmi: va bene.
+    expect(await carica(Buffer.concat([intero, Buffer.alloc(900, "\n")]))).toMatchObject({ esito: "caricata" });
   });
 
   test("un PDF fatto apposta per riempire la memoria si ferma prima di togliere posto all'app", async () => {

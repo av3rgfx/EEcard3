@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { MOTIVI_DEL_FERMO } from "../accesso/motivi.ts";
 import { COME_SI_CALCOLA, IVA_DEL_COMPENSO } from "../lavoro/compenso.ts";
+import { RISPOSTE_ALLA_CONTABILE } from "../lavoro/contabile-di-chi-abita.ts";
 import { COME_ARRIVA_IL_FOGLIO, COME_ARRIVA_L_INFORMATIVA, CON_CHE_COSA_SI_VERIFICA } from "../lavoro/conto.ts";
 import { TIPI_DI_FILE } from "../lavoro/ricevuta.ts";
 import {
@@ -1231,6 +1232,98 @@ export const confermaDellaConsegna = pgTable(
     confermataIl: creatoIl("confermata_il"),
   },
   (t) => [indice("conferma_della_consegna", t.personaId), indice("conferma_della_consegna", t.rappresentanteId)],
+);
+
+// La contabile di chi abita (pezzo 7, sessione 7h; ARCHITECTURE.md, «Esiti della sessione 7h»): il PDF della banca che dice che il suo
+// bonifico è partito. È una prova e non un incasso: non è una parte del canone, non cambia quanto manca e non è mai la base di una
+// conferma di ƎE. Facoltativa: nessun passaggio la aspetta. L'id è il numero del modulo, come per l'incasso e l'arrivo.
+// «Di chi è» (persona_id o societa_id: chi abita) e «chi l'ha caricata» (caricata_da, con la rappresentanza per una società) si salvano
+// separati. «a_persona_id» o «a_societa_id»: chi riceveva quel canone quando è partita, scelto da chi la manda; decide chi la apre, e non
+// cambia se poi cambia l'incarico. «sostituisce_id»: quella di prima, che resta e la aprono solo chi l'ha caricata e ƎE. Non cambia e non si
+// cancella. Il nome del file non si salva. «impronta»: del file com'è arrivato, per riconoscere lo stesso file (scelta J; l'avviso è del
+// pezzo 12). «Da confermare» non è scritto: è una contabile non sostituita, senza risposta e con almeno un mese non tutto pagato.
+export const contabileDiChiAbita = pgTable(
+  "contabile_di_chi_abita",
+  {
+    // Senza valore di partenza: lo porta il modulo.
+    id: uuid("id").primaryKey(),
+    locazioneId: uuid("locazione_id").notNull(),
+    agenziaId: agenziaDelRapporto(),
+    personaId: uuid("persona_id"),
+    societaId: uuid("societa_id"),
+    caricataDa: uuid("caricata_da")
+      .notNull()
+      .references(() => persona.id),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    aPersonaId: uuid("a_persona_id"),
+    aSocietaId: uuid("a_societa_id"),
+    inviataIl: creatoIl("inviata_il"),
+    sostituisceId: uuid("sostituisce_id"),
+    contenuto: file("contenuto").notNull(),
+    impronta: text("impronta")
+      .notNull()
+      .generatedAlwaysAs(sql`encode(sha256(contenuto), 'hex')`),
+  },
+  (t) => [
+    diUnaPersonaODiUnaSocieta("contabile_di_chi_abita_di_una_persona_o_di_una_societa", t),
+    check("contabile_di_chi_abita_a_una_persona_o_a_una_societa", sql`(${t.aPersonaId} is null) <> (${t.aSocietaId} is null)`),
+    // Una persona carica solo la sua; per una società la carica chi la rappresenta.
+    check("contabile_di_chi_abita_chi_la_carica", sql`case when ${t.societaId} is null then ${t.caricataDa} = ${t.personaId} and ${t.rappresentanteId} is null else ${t.rappresentanteId} is not null end`),
+    foreignKey({ name: "contabile_di_chi_abita_locazione_della_stessa_agenzia", columns: [t.locazioneId, t.agenziaId], foreignColumns: [locazione.id, locazione.agenziaId] }),
+    foreignKey({ name: "contabile_di_chi_abita_persona_della_stessa_agenzia", columns: [t.personaId, t.agenziaId], foreignColumns: [persona.id, persona.agenziaId] }),
+    foreignKey({ name: "contabile_di_chi_abita_societa_della_stessa_agenzia", columns: [t.societaId, t.agenziaId], foreignColumns: [societa.id, societa.agenziaId] }),
+    foreignKey({ name: "contabile_di_chi_abita_a_persona_della_stessa_agenzia", columns: [t.aPersonaId, t.agenziaId], foreignColumns: [persona.id, persona.agenziaId] }),
+    foreignKey({ name: "contabile_di_chi_abita_a_societa_della_stessa_agenzia", columns: [t.aSocietaId, t.agenziaId], foreignColumns: [societa.id, societa.agenziaId] }),
+    foreignKey({ name: "contabile_di_chi_abita_al_posto_di", columns: [t.sostituisceId], foreignColumns: [t.id] }),
+    index("contabile_di_chi_abita_locazione_id_indice").on(t.locazioneId, t.agenziaId),
+    index("contabile_di_chi_abita_persona_id_indice").on(t.personaId, t.agenziaId),
+    index("contabile_di_chi_abita_societa_id_indice").on(t.societaId, t.agenziaId),
+    index("contabile_di_chi_abita_a_persona_id_indice").on(t.aPersonaId, t.agenziaId),
+    index("contabile_di_chi_abita_a_societa_id_indice").on(t.aSocietaId, t.agenziaId),
+    indice("contabile_di_chi_abita", t.caricataDa),
+    indice("contabile_di_chi_abita", t.rappresentanteId),
+    // Una contabile si sostituisce una volta sola: due telefoni insieme non ne lasciano due.
+    uniqueIndex("contabile_di_chi_abita_sostituita_una_volta").on(t.sostituisceId),
+    index("contabile_di_chi_abita_impronta_indice").on(t.agenziaId, t.impronta),
+    check("contabile_di_chi_abita_peso", sql`octet_length(${t.contenuto}) between 1 and 20971520`),
+  ],
+);
+
+// I mesi di una contabile di chi abita: il primo giorno del mese, e non la riga del canone, perché il mese che viene può non essere ancora
+// nato e una contabile non apre un mese. Al massimo una in attesa per persona e per mese (trigger mese_della_contabile_valido, 0038).
+export const meseDellaContabile = pgTable(
+  "mese_della_contabile",
+  {
+    id: id(),
+    contabileId: uuid("contabile_id")
+      .notNull()
+      .references(() => contabileDiChiAbita.id),
+    mese: date("mese", { mode: "string" }).notNull(),
+  },
+  (t) => [uniqueIndex("mese_della_contabile_una_volta").on(t.contabileId, t.mese), check("mese_della_contabile_primo_giorno", sql`extract(day from ${t.mese}) = 1`)],
+);
+
+// La risposta a una contabile di chi abita, una volta sola (scelta N): «arrivato» e «di-meno» nascono con l'arrivo che le chiude;
+// «gia-confermato» la dà chi riceve i soldi, e non ne aggiunge: «arrivo_id» è quello che aveva già confermato, se è uno solo. Chi ha risposto
+// lo dice l'arrivo o, per «gia-confermato», persona_id. «Non è arrivato» (pezzo 9) e «arrivato a ƎE» (17-bis) si aggiungono qui.
+export const rispostaAllaContabile = pgTable(
+  "risposta_alla_contabile",
+  {
+    contabileId: uuid("contabile_id").primaryKey(),
+    risposta: text("risposta", { enum: RISPOSTE_ALLA_CONTABILE }).notNull(),
+    arrivoId: uuid("arrivo_id").references(() => arrivo.id),
+    personaId: uuid("persona_id").references(() => persona.id),
+    rappresentanteId: uuid("rappresentante_id").references(() => rappresentante.id),
+    il: creatoIl("il"),
+  },
+  (t) => [
+    foreignKey({ name: "risposta_alla_contabile_di_chi_abita", columns: [t.contabileId], foreignColumns: [contabileDiChiAbita.id] }),
+    indice("risposta_alla_contabile", t.arrivoId),
+    indice("risposta_alla_contabile", t.personaId),
+    indice("risposta_alla_contabile", t.rappresentanteId),
+    check("risposta_alla_contabile_quale", sql`${t.risposta} in ('arrivato', 'di-meno', 'gia-confermato')`),
+    check("risposta_alla_contabile_chi", sql`case when ${t.risposta} = 'gia-confermato' then ${t.personaId} is not null else ${t.arrivoId} is not null and ${t.personaId} is null and ${t.rappresentanteId} is null end`),
+  ],
 );
 
 // Un giro del lavoro notturno, con l'esito di ogni compito. «finito_il» vuoto: il giro si è fermato a metà, e per la pagina

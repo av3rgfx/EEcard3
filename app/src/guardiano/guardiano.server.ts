@@ -3,12 +3,12 @@ import type { Accesso } from "../accesso/auth.server.ts";
 import { lavoroEntrato, richiediLavoro } from "../accesso/lavoro.server.ts";
 import { richiediCliente, type ClienteLetto } from "../accesso/sessione.server.ts";
 import { siApre, type RicevutaCheSiApre } from "../clienti/ricevute.ts";
-import type { InizioDelleRicevute } from "../clienti/tessera.server.ts";
 import { inPagina, type Forma, type Tessera, type TesseraLetta } from "../clienti/tessera.ts";
 import type { Database } from "../db.server.ts";
 import { account, persona, societa } from "../db/schema.ts";
 import { accesso } from "../servizi.server.ts";
 import { leCaseDelCliente, leCaseInSql, type LeCaseDelCliente, type LeCaseLette } from "./case-del-cliente.server.ts";
+import { laContabileDelCliente, laContabilePerEE, unaContabileInSql, unaContabilePerEE, type ContabileDaAprire, type UnaContabile } from "./contabili-di-chi-abita.server.ts";
 import {
   leAperte,
   lElencoDelCliente,
@@ -16,7 +16,6 @@ import {
   leRicevuteDelCliente,
   unaRicevutaInSql,
   type ElencoDelCliente,
-  type RicevutaDelCliente,
   type VoceDelCliente,
 } from "./ricevute-del-cliente.server.ts";
 import { decidi, NESSUNA_FONTE, TABELLA, VOCI, type Fonti, type Periodo, type PerLaSocieta, type Rapporto, type Voce } from "./tabella.ts";
@@ -86,12 +85,12 @@ export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): 
 export async function clienteConLeRicevute(
   richiesta: Request,
   quali: (elenco: ElencoDelCliente) => readonly VoceDelCliente[],
-): Promise<ClienteDentro & { elenco: ElencoDelCliente; ricevute: RicevutaDelCliente[]; inizio: InizioDelleRicevute }> {
+): Promise<ClienteDentro & { oggi: string; elenco: ElencoDelCliente } & Awaited<ReturnType<typeof leAperte>>> {
   const oggi = oggiARoma();
   const letto = await richiediCliente(richiesta, lElencoInSql(oggi));
   const chi = dentro(letto, oggi);
   const elenco = lElencoDelCliente(letto.inPiu, letto.personaId, oggi);
-  return { ...chi, elenco, ...(await leAperte(chi.accesso.db, quali(elenco), letto.inPiu.rapporti, letto.personaId, oggi)) };
+  return { ...chi, oggi, elenco, ...(await leAperte(chi.accesso.db, quali(elenco), letto.inPiu.rapporti, letto.personaId, oggi)) };
 }
 
 // Con una ricevuta sola, per la sua pagina e per il suo PDF: null se non c'è, o se oggi non la legge.
@@ -99,6 +98,20 @@ export async function clienteConLaRicevuta(richiesta: Request, id: string): Prom
   const oggi = oggiARoma();
   const letto = await richiediCliente(richiesta, unaRicevutaInSql(oggi, UUID.test(id) ? id : null));
   return { ...dentro(letto, oggi), ricevuta: leRicevuteDelCliente(letto.inPiu, letto.personaId, oggi).find(siApre) ?? null };
+}
+
+// Con una contabile di chi abita (sessione 7h), per il suo file: null se non c'è, o se oggi non la può aprire. Si guarda ogni volta.
+export async function clienteConLaContabile(richiesta: Request, id: string): Promise<ClienteDentro & { contabile: ContabileDaAprire | null }> {
+  const oggi = oggiARoma();
+  const letto = await richiediCliente(richiesta, unaContabileInSql(oggi, UUID.test(id) ? id : null));
+  return { ...dentro(letto, oggi), contabile: laContabileDelCliente(letto.inPiu, letto.personaId, oggi) };
+}
+// Lo stesso per chi lavora in agenzia.
+export async function contabilePerEE(db: Database, chi: Pick<ChiLavoro, "agenziaId">, id: string): Promise<ContabileDaAprire | null> {
+  if (!UUID.test(id)) return null;
+  const oggi = oggiARoma();
+  const [letta] = (await db.execute<UnaContabile>(unaContabilePerEE(oggi, id))).rows;
+  return letta ? laContabilePerEE(letta, chi.agenziaId, oggi) : null;
 }
 
 // Con il suo profilo (sessione 4d): come entra, l'informativa e per quante case vale ogni adesione che vede oggi. Anche

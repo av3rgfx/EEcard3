@@ -266,7 +266,7 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
     }
 
     // «Ricevute»: i mesi pagati, il più recente aperto.
-    await expect(luca.getByRole("navigation", { name: "Mesi con una ricevuta" }).getByRole("link", { name: new RegExp(`^${MESE} ?, pagato$`) })).toHaveAttribute("aria-current", "true");
+    await expect(luca.getByRole("navigation", { name: "Mesi con un pagamento" }).getByRole("link", { name: new RegExp(`^${MESE} ?, pagato$`) })).toHaveAttribute("aria-current", "true");
     await guarda(luca, "p5-s1-4-ricevute");
     await ancheA(luca, "p5-s1-4-ricevute");
     await luca.context().close();
