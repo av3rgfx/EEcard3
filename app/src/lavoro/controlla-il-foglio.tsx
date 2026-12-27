@@ -88,7 +88,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
       <ol className="flex min-w-0 flex-col gap-8">
         {pagine.map((p, n) => (
           <li key={p.chiave} onFocus={() => { guardata.current = p.chiave; }} onPointerDown={() => { guardata.current = p.chiave; }} className="flex min-w-0 flex-col gap-3">
-            <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} aspetta={fogli.ferma() >= 0} altra={quante === 1 ? altra : null} sopra={`${String(quante)} ${pagine.slice(0, n + 1).map((q) => `${String(q.chiave)} ${String(q.versione)} ${String(q.preparo)}`).join()}`} />
+            <UnaPagina fogli={fogli} pagina={p} n={n + 1} quante={quante} fermo={fermo} aspetta={fogli.ferma() >= 0} altra={quante === 1 ? altra : null} sopra={`${String(quante)} ${pagine.slice(0, n + 1).map((q) => `${String(q.chiave)} ${String(q.versione)}`).join()} ${String(p.preparo)}`} />
           </li>
         ))}
       </ol>
@@ -98,7 +98,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
 }
 
 // «aspetta»: un'altra foto si è fermata, e questa non parte finché non riparte quella. «sopra»: com'è ciò che sta fino a qui; quando cambia, ciò che c'è
-// sotto il dito si sposta.
+// sotto il dito si sposta. Quando finisce di prepararsi una pagina sopra no: qui un tocco conta.
 function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra, sopra }: { fogli: Fogli; pagina: Pagina; n: number; quante: number; fermo: boolean; aspetta: boolean; altra: ReactNode; sopra: string }) {
   const { chiave, vista, preparo, correggi, come, strumento, invio } = pagina;
   const quale = quante > 1 ? ` la pagina ${String(n)}` : "";

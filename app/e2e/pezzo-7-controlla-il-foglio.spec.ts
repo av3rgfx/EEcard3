@@ -496,22 +496,15 @@ test.describe("Controlla il foglio", () => {
 
   test("nessuna foto si ritaglia da sola, nemmeno quando una cosa stampata sembra il bordo del foglio; e con gli angoli ai bordi della foto «Raddrizza» la lascia com'è", async ({ browser }) => {
     test.setTimeout(150_000);
-    const { pagina, foto } = await entra(browser);
+    const { pagina } = await entra(browser);
     for (const [come, quale] of Object.entries(INGANNANO)) {
       await pagina.reload();
-      const [scatto, prima] = [await fotoDelFoglio(quale), foto().length];
+      const scatto = await fotoDelFoglio(quale);
       await scegli(pagina, jpeg(scatto));
-      // Fuori da ciò che si è trovato il foglio continua, e le linee non si propongono. Una striscia di pochi millimetri invece non si vede: le linee
-      // partono sotto, e a dire se vanno bene è chi guarda.
-      const linee = come === "striscia sottile";
-      await expect(pagina.getByText(linee ? LINEE : RESTA), come).toBeVisible(PREPARATA);
-      // La foto intera, con le linee o senza. Con le linee non è ancora partita.
-      expect(await quantoCambia(await cheSiVede(pagina, 0, /quattro angoli|foglio fotografato/), scatto), come).toBeLessThan(12);
+      // Fuori da ciò che si è trovato il foglio continua, e le linee non si propongono.
+      await expect(pagina.getByText(RESTA), come).toBeVisible(PREPARATA);
+      expect(await quantoCambia(await cheSiVede(pagina), scatto), come).toBeLessThan(12);
       await guarda(pagina, `p7-7k-inganna-${come.replace(" ", "-")}`);
-      if (linee) {
-        expect(foto(), come).toHaveLength(prima);
-        await premi(pagina, "Usa così com'è");
-      }
       await pronte(pagina, 1);
       expect(await quantoCambia((await partite(pagina)).at(-1) ?? Buffer.alloc(0), scatto), come).toBeLessThan(12);
     }
@@ -735,8 +728,8 @@ test.describe("Controlla il foglio", () => {
     for (const n of [3, 4]) for (const nome of ["Raddrizza il foglio", "Usa così com'è", "Su", "Angolo dopo", "Angolo in alto a destra"]) await expect(pagina.getByRole("button", { name: `${nome} pagina ${String(n)}`, exact: true })).toBeVisible(PREPARATA);
     await expect(pagina.getByRole("button", { name: "Invia a Marta Ferri" })).toHaveAccessibleDescription("Prima raddrizza la pagina 3, o usala così com'è.");
     await senzaErroriDiAccessibilita(pagina);
-    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
-    for (const n of [3, 4]) await pagina.getByRole("button", { name: `Usa così com'è pagina ${String(n)}`, exact: true }).click();
+    // Chiusi gli angoli della terza, la quarta sale: prima di premere lì una persona la ritrova.
+    for (const n of [3, 4]) await premi(pagina, `Usa così com'è pagina ${String(n)}`);
     await pronte(pagina, 4);
     // Un avviso di prima non copre il perché dell'invio che non riesce.
     await aggiungi(pagina, { name: "banca.pdf", mimeType: "application/pdf", buffer: unPdf() });
@@ -1066,7 +1059,24 @@ test.describe("Controlla il foglio", () => {
     expect(await doveSono(pagina)).toEqual(partono);
     await expect(pagina.getByText("Angolo scelto: in alto a sinistra")).toBeVisible();
     await expect(angoli.first()).toHaveAttribute("aria-pressed", "true");
+    // Mentre finisce la pagina sopra, che non si sposta, qui un tocco conta: con cinque fogli si va avanti così.
+    await premi(pagina, "Raddrizza il foglio pagina 1");
+    await expect(gliAngoli(pagina)).toHaveCount(8);
+    await premi(pagina, "Giù pagina 1");
+    await pagina.evaluate(() => {
+      const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+      Blob.prototype.arrayBuffer = async function () {
+        Blob.prototype.arrayBuffer = leggi;
+        await new Promise((r) => setTimeout(r, 1_500));
+        return leggi.call(this);
+      };
+    });
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    const storta = (await pagina.getByRole("img", { name: /quattro angoli/ }).first().getAttribute("src")) ?? "";
+    await premiDueVolte("Raddrizza il foglio pagina 1", `img[alt*="pagina 1"]:not([src="${storta}"])`, ["Angolo dopo pagina 2"]);
+    await expect(pagina.getByText("Angolo scelto: in alto a destra")).toBeVisible();
     // Quando cambia o se ne va la pagina sopra, questa sale sotto il dito.
+    await premi(pagina, "Usa così com'è la pagina 1");
     await premi(pagina, "Raddrizza il foglio pagina 1");
     await expect(gliAngoli(pagina)).toHaveCount(8);
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);

@@ -181,12 +181,15 @@ async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Prom
   }
 }
 // Il bordo di un riquadro stampato o di una fascia colorata si vede bene, ma lì il foglio non finisce. Va avanti se appena fuori da un lato c'è
-// qualcosa di chiaro come la carta, o se non finiscono lì nemmeno i due bordi che ci arrivano: dove il foglio finisce davvero, di qua e di là del loro
-// prolungamento c'è lo stesso tavolo. Le misure sono in parti del foglio trovato; i colori vanno da 0 a 255.
+// qualcosa di chiaro come la carta, se più in là il colore cambia di colpo lungo tutto il lato (è un altro bordo), o se non finiscono lì nemmeno i
+// due bordi che ci arrivano: dove il foglio finisce davvero, di qua e di là del loro prolungamento c'è lo stesso tavolo. Le misure sono in parti del
+// foglio trovato; i colori vanno da 0 a 255.
 const [FUORI_DA, FUORI_FINO_A] = [0.03, 0.16];
 const COME_LA_CARTA = 0.85;
 const NE_BASTANO = 0.004;
 const UN_ALTRO_COLORE = 15;
+// Quanto cambia, rispetto alla luce della carta, e da dove si comincia a guardare.
+const [UN_ALTRO_BORDO, SUBITO_FUORI] = [0.1, 0.012];
 function finisceQui({ tela: { width: larga, height: alta }, penna }: Tela, [a, b, c, d]: Angoli): boolean {
   const { data } = penna.getImageData(0, 0, larga, alta);
   // «u» va da sinistra a destra del foglio trovato, «v» dall'alto in basso: sotto 0 e oltre 1 si è fuori. Null: lì la foto è finita.
@@ -198,7 +201,9 @@ function finisceQui({ tela: { width: larga, height: alta }, penna }: Tela, [a, b
   };
   // Un lato per volta: «t» va lungo il lato, «s» dal lato verso l'interno.
   const lati = [punto, (t: number, s: number) => punto(t, 1 - s), (t: number, s: number) => punto(s, t), (t: number, s: number) => punto(1 - s, t)];
-  return lati.every((lato) => !cECartaFuori(lato) && (ilBordoFinisce(lato, 0) || ilBordoFinisce(lato, 1)));
+  const dentro = Array.from({ length: 19 * 19 }, (_, n) => luceDi(punto(((n % 19) + 1) / 20, (Math.floor(n / 19) + 1) / 20) ?? [0, 0, 0])).sort((x, y) => x - y);
+  const cambia = UN_ALTRO_BORDO * (dentro[Math.floor(dentro.length * 0.8)] ?? 0);
+  return lati.every((lato) => !cECartaFuori(lato) && !cEUnAltroBordo(lato, cambia) && (ilBordoFinisce(lato, 0) || ilBordoFinisce(lato, 1)));
 }
 type Colore = readonly [number, number, number];
 type Lato = (t: number, s: number) => Colore | null;
@@ -216,6 +221,23 @@ function cECartaFuori(lato: Lato): boolean {
     }
   }
   return chiari > NE_BASTANO * quanti;
+}
+// Il colore di mezzo, riga per riga, dal lato verso fuori: una riga di scritte o la vena del legno non lo spostano. Si smette dove la foto finisce.
+function cEUnAltroBordo(lato: Lato, cambia: number): boolean {
+  const righe: number[][] = [];
+  for (let s = SUBITO_FUORI; s < 1.2; s += 0.004) {
+    const riga: Colore[] = [];
+    for (let t = 0.03; t < 0.98; t += 0.02) {
+      const fuori = lato(t, -s);
+      if (fuori) riga.push(fuori);
+    }
+    if (riga.length < 30) break;
+    const qui = ([0, 1, 2] as const).map((c) => riga.map((p) => p[c]).sort((x, y) => x - y)[riga.length >> 1] ?? 0);
+    const prima = righe.at(-3);
+    if (prima && qui.some((v, c) => Math.abs(v - (prima[c] ?? 0)) > cambia)) return true;
+    righe.push(qui);
+  }
+  return false;
 }
 // Se vicino a quell'angolo la foto è già finita non c'è niente da confrontare: lo dice l'altro.
 function ilBordoFinisce(lato: Lato, angolo: 0 | 1): boolean {
