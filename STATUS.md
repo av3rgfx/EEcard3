@@ -58,7 +58,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7j». 
 
 *Non provato:* Scalingo; il JPEG di Safari e di Firefox; una foto vera; persone.
 
-*Proposta:* [#175](https://github.com/av3rgfx/EEcard3/pull/175), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
+*Proposta:* [#175](https://github.com/av3rgfx/EEcard3/pull/175), **unita** il 27/12/2026, con tutti i controlli di GitHub verdi e dopo la rilettura della sessione orchestratrice.
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
 
