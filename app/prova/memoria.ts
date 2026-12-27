@@ -2,6 +2,7 @@
 //   npm run memoria                        il carico della fine del pezzo 6, più venti foto alla volta da quattro clienti
 //   npm run memoria -- --quali=peggiore    solo le peggiori ancora ammesse, invece di un terzo per tipo
 //   npm run memoria -- --senza-foto        lo stesso carico senza le foto
+//   npm run memoria -- --aperta=1          le contabili aperte pesano 1 MB invece di 20: fin lì i pezzi si leggono con una richiesta sola
 //   altre opzioni: --tetto=210 --secondi=45 --cpu=0.5
 // Serve «npm run ambiente -- --senza-app» e «npm run build». Una prova alla volta, a macchina ferma. L'app gira in un contenitore con quel tetto e
 // senza swap, su una copia dei dati grandi; il carico parte da qui, fuori dal contenitore. Solo dati inventati. Passa se il picco sta sotto il
@@ -27,6 +28,7 @@ const TETTO = Number(opzione("tetto", "256"));
 const MASSIMO = 210;
 const SECONDI = Number(opzione("secondi", "45"));
 const CPU = opzione("cpu", "");
+const APERTA = Number(opzione("aperta", "20"));
 const CON_LE_FOTO = !process.argv.includes("--senza-foto");
 const IMMAGINE = "mirror.gcr.io/library/node:22-slim";
 const CONTENITORE = "eecard3-memoria";
@@ -111,7 +113,7 @@ const aMano = async (testo: string, valori: unknown[]) => {
     c.release();
   }
 };
-await aMano("update contabile_della_consegna set contenuto = $1 where consegna_id = $2", [PDF_GRANDE, bonifico?.consegna]);
+await aMano("update contabile_della_consegna set contenuto = $1 where consegna_id = $2", [unPdf({ pagine: 3, peso: APERTA * MB }), bonifico?.consegna]);
 // Chi paga in agenzia, con il suo mese più vecchio ancora da pagare.
 const daIncassare = await righe<{ persona: string; casa: string; mese: string; manca: number }>(
   `select distinct on (l.casa_id) x.persona_id as persona, l.casa_id as casa, k.mese::text as mese, (t.dovuto - t.pagato)::int as manca
@@ -189,7 +191,7 @@ const scelto = <T>(da: readonly T[], n: number) => da[n % da.length] as T;
 const pdf = { method: "POST", headers: { "content-type": "application/pdf" }, body: new Uint8Array(PDF_GRANDE) };
 const lavori: Promise<unknown>[] = [
   ...Array.from({ length: 5 }, (_, i) => sempre(() => chiedi("contabile di ƎE, 20 MB, caricata", `/lavoro/case/${bonifico?.casa ?? ""}/consegna/contabile`, scelto(operatori, i), pdf))),
-  ...Array.from({ length: 10 }, (_, i) => sempre(() => chiedi("contabile di 20 MB, aperta", `/lavoro/ricevute/${bonifico?.ricevuta ?? ""}/contabile.pdf`, scelto(operatori, i)))),
+  ...Array.from({ length: 10 }, (_, i) => sempre(() => chiedi(`contabile di ${String(APERTA)} MB, aperta`, `/lavoro/ricevute/${bonifico?.ricevuta ?? ""}/contabile.pdf`, scelto(operatori, i)))),
   ...clienti.map((cookie) => sempre((n) => chiedi("pagina di un cliente", scelto(["/casa", "/ricevute", "/profilo", "/tessera"], n), cookie))),
   ...Array.from({ length: 4 }, (_, i) => sempre((n) => chiedi("pagina di lavoro", scelto(["/lavoro/coda", "/lavoro", `/lavoro/case/${scelto(caseDiLavoro, n)}`, `/lavoro/case/${bonifico?.casa ?? ""}/consegna?modulo=${crypto.randomUUID()}`], n + i), scelto(operatori, i)))),
   ...Array.from({ length: 2 }, (_, i) => sempre(async (n) => {

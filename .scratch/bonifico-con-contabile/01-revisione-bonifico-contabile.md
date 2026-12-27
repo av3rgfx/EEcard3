@@ -263,7 +263,7 @@ Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro
 
 La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **quando** si fa. *Motivo:* dopo la revisione tre lettori indipendenti (ciò che è approvato, le dipendenze nel codice, la vita in agenzia) hanno riletto la divisione: molte righe sono casi rari che la revisione ha aggiunto di suo e che l'utente non ha ancora confermato. Il nucleo si finisce prima, e il resto va nel pezzo che riapre già quelle pagine. *Alternativa:* le quattordici sessioni, come sopra; se l'utente lo dice prima della fine della 7b si torna indietro senza rifare niente. I nomi delle sessioni non cambiano.
 
-**L'ordine:** 7a e 7b (fatte il 25/12/2026), 7d, 7e, 7f e 7h (fatte il 26/12/2026), 7j, 7k, 7l, 7m con dentro il resoconto della 7n.
+**L'ordine:** 7a e 7b (fatte il 25/12/2026), 7d, 7e, 7f e 7h (fatte il 26/12/2026), 7j (fatta il 27/12/2026), 7k, 7l, 7m con dentro il resoconto della 7n.
 
 | Sessione | Che cosa cambia |
 |---|---|

@@ -162,17 +162,23 @@ async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
 
 // --- Un PDF salvato, per chi lo può aprire. Si legge a pezzi, uno per volta, e due alla volta fra tutti quelli che aprono: dieci aperture
 // insieme non tengono in memoria né dieci file da 20 MB né le copie di dieci pezzi. Un pezzo è grande come quelli che arrivano: con 1 MB le sue
-// copie in viaggio pesavano fino a 40 MB in più (sessione 7j).
+// copie in viaggio pesavano fino a 40 MB in più (sessione 7j). Un file fino a 1 MB, cioè quasi tutti, i suoi pezzi li ha con una richiesta sola.
 const dueAllaVolta = fila(2);
+const IN_UNA_VOLTA = 1024 * 1024;
 // «nome»: lo sceglie Connetto, mai chi ha caricato il file.
 export function rispostaConIlPdf(db: Database, { tabella, id, peso, nome }: { tabella: "contabile_della_consegna" | "contabile_di_chi_abita"; id: string; peso: number; nome: string }): Response {
   let da = 1;
+  const passo = peso <= IN_UNA_VOLTA ? IN_UNA_VOLTA : UN_PEZZO;
   const corpo = new ReadableStream<Uint8Array>(
     {
       async pull(strada) {
-        const { rows } = await dueAllaVolta(() => db.execute<{ pezzo: Buffer }>(sql`select substring(contenuto from ${da}::integer for ${UN_PEZZO}::integer) as pezzo from ${sql.identifier(tabella)} where id = ${id}`));
-        if (rows[0]) strada.enqueue(new Uint8Array(rows[0].pezzo));
-        da += UN_PEZZO;
+        const { rows } = await dueAllaVolta(() =>
+          db.execute<{ pezzo: Buffer }>(sql`
+            select substring(contenuto from qui for ${UN_PEZZO}::integer) as pezzo
+            from ${sql.identifier(tabella)} cross join generate_series(${da}::integer, ${Math.min(da + passo - 1, peso)}::integer, ${UN_PEZZO}::integer) qui where id = ${id} order by qui`),
+        );
+        for (const { pezzo } of rows) strada.enqueue(new Uint8Array(pezzo));
+        da += passo;
         if (da > peso) strada.close();
       },
     },

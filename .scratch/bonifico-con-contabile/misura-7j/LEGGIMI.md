@@ -136,6 +136,10 @@ Sul commit `0f81af6`, a macchina ferma, uno alla volta e nell'ordine scritto sop
 Nessun programma chiuso, nessun lavoro perso, in ogni giro venti foto salvate. **Il 244** di `docker stats` è di un giro in cui il picco vero era 161: la differenza sono
 file che il sistema può buttare via, e con il tetto a 210 non succede niente. Nei due giri con il tetto vero le ricevute escono in 1,2 s.
 
+*Le foto con la grana di questi giri* erano sbagliate nel disegno: un errore del programma che fa le foto finte ne mescolava i punti, e il foglio non si leggeva. Punti e peso
+erano quelli giusti (377 KB, 802 KB e 7,15 MB). Corretto il disegno e rimessi gli stessi pesi, il programma che riscrive una foto occupa e dura lo stesso, misurato una foto alla
+volta: i giri valgono.
+
 ### Chi apre un file da solo
 Quaranta aperture del file piccolo e venti del grande, tre volte prima e tre dopo, alternate; mediane in ms. «Prima»: pezzi da 1 MB e nessuna variabile.
 
