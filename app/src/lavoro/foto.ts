@@ -43,6 +43,13 @@ const LA_PASSATA = 0xda;
 // Le tabelle e i commenti. Da 0xe0 a 0xef c'è ciò che aggiungono i telefoni, miniatura compresa: si salta intero, e le sue misure non contano.
 const SENZA_PUNTI = new Set([0xc4, 0xdb, 0xdd, 0xfe]);
 
+// Dai primi byte: un'immagine che il browser poi apre, o no. «heic»: il formato delle foto dell'iPhone, che fuori da Safari quasi nessuno apre.
+export function cheImmagine(inizio: Uint8Array): "heic" | "altra" | null {
+  const testo = String.fromCharCode(...inizio.subarray(0, 12));
+  if (/^.{4}ftyp(hei|hev|mif1|msf1)/s.test(testo)) return "heic";
+  return /^(\xff\xd8\xff|\x89PNG|GIF8|BM|RIFF.{4}WEBP|.{4}ftypavi)/s.test(testo) ? "altra" : null;
+}
+
 // Le foto scritte nell'indirizzo, nel loro ordine; null: il documento è un PDF. Un posto vuoto resta, e fa dire di no: è una pagina persa per strada,
 // e la contabile senza una pagina non si salva in silenzio.
 export const lePagine = (scritte: string | null): string[] | null => (scritte === null ? null : scritte.split(","));

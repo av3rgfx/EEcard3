@@ -1,0 +1,313 @@
+import { DELLE_FOTO, FOTO_DI_UN_DOCUMENTO } from "./foto.ts";
+import { FotoNonVa, giraGliAngoli, sullaFotoDiPartenza, type Angoli, type Immagine, type PercheNonVa, type Preparata } from "./prepara-la-foto.ts";
+
+// Le pagine fotografate di un documento, finché la pagina è aperta (pezzo 7, sessione 7k; ARCHITECTURE.md, «Esiti della sessione 7k»). Una foto per
+// volta si prepara, e una per volta parte, mentre si guarda: ognuna tiene il numero che le dà il server, e alla fine i numeri si uniscono in
+// ordine. Ciò che si vede è lo stesso file che parte. Niente resta nella memoria del browser: chi ricarica la pagina ricomincia.
+
+// «attesa»: deve ancora partire. «riprovo»: non è arrivata, e riparte da sola fra poco. «ferma»: non ci riprova più da sola.
+export type Invio = { stato: "attesa" | "riprovo" } | { stato: "parte"; percento: number } | { stato: "arrivata"; numero: string } | { stato: "ferma"; testo: string; siRiprova: boolean };
+export type Pagina = {
+  chiave: number;
+  file: File;
+  // Cambia ogni volta che cambia ciò che si vede: ciò che arriva per una di prima non conta più.
+  versione: number;
+  preparo: boolean;
+  intera: Immagine | null;
+  dritta: Immagine | null;
+  come: "intera" | "dritta";
+  // Di quanti quarti è girata, verso destra: la foto intera, e il foglio raddrizzato.
+  giri: { intera: number; dritta: number };
+  // Sulla foto intera com'è girata adesso.
+  angoli: Angoli | null;
+  trovato: "da-solo" | "a-mano" | "incerto" | "no";
+  strumento: boolean;
+  correggi: boolean;
+  vista: (Immagine & { url: string }) | null;
+  // Da quando si vede: chi gira una foto tre volte ne manda una sola.
+  daQuando: number;
+  invio: Invio;
+};
+// «rileggi»: il server risponde altro, e la pagina va riletta. I mesi, intanto, possono essere stati pagati, o l'ingresso scaduto.
+export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: string | null } | null; annuncio: string; rileggi: boolean };
+
+export type Risposta = { id: string } | { rifiuto: string; riprova: boolean } | "caduta" | "sito" | "altro";
+export type Strumenti = {
+  prepara: (file: File) => Promise<Preparata>;
+  raddrizza: (file: File, angoli: Angoli) => Promise<Immagine | null>;
+  gira: (jpeg: Blob, giri: number) => Promise<Immagine>;
+  manda: (jpeg: Blob, segnale: AbortSignal, partito: (percento: number) => void) => Promise<Risposta>;
+};
+
+// Quanto si aspetta prima di mandarla, e prima di ogni nuova prova. Finite queste si ferma e lo dice: con il disco del server pieno il
+// collegamento cade ogni volta, e riprovare per sempre consumerebbe la rete di chi manda.
+export const PRIMA_DI_MANDARLA_MS = 1_200;
+export const PRIMA_DI_RIPROVARE_MS = [2_000, 5_000, 12_000] as const;
+
+const NON_VA: Record<PercheNonVa, string> = {
+  "non-si-legge": "Questa foto non si legge più. Sceglila di nuovo.",
+  heic: "Questa foto è in un formato dell'iPhone che questo browser non sa aprire. Caricala dall'iPhone, oppure salvala come JPEG e riprova.",
+  "non-si-apre": "Questa foto non si apre: è rovinata, o in un formato che questo browser non conosce. Rifalla, o manda il PDF della banca.",
+  "non-si-prepara": DELLE_FOTO["non-si-prepara"],
+  browser: "Questo browser nasconde le immagini alle pagine, e la foto arriverebbe illeggibile. Manda il PDF della banca, o prova con un altro browser.",
+};
+
+export class Fogli {
+  readonly #strumenti: Strumenti;
+  readonly #chiAscolta = new Set<() => void>();
+  #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: false };
+  #prossimaChiave = 1;
+  // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono.
+  #lavori: Promise<void> = Promise.resolve();
+  #corsa: Promise<void> | undefined;
+  #inViaggio: { chiave: number; ferma: AbortController } | undefined;
+  #fretta = false;
+  #sveglia: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(strumenti: Strumenti) {
+    this.#strumenti = strumenti;
+  }
+
+  readonly ascolta = (chi: () => void) => {
+    this.#chiAscolta.add(chi);
+    return () => this.#chiAscolta.delete(chi);
+  };
+  readonly adesso = () => this.#stato;
+
+  // Tutte o nessuna: se sono troppe non se ne prende una parte, perché mancherebbe una pagina senza dirlo.
+  aggiungi(file: readonly File[]) {
+    const { pagine } = this.#stato;
+    if (pagine.length + file.length > FOTO_DI_UN_DOCUMENTO) {
+      this.#dici({ avviso: { testo: DELLE_FOTO["troppe-foto"], nome: null } });
+      return;
+    }
+    const nuove = file.map((f): Pagina => ({
+      chiave: this.#prossimaChiave++, file: f, versione: 0, preparo: true, intera: null, dritta: null, come: "intera", giri: { intera: 0, dritta: 0 },
+      angoli: null, trovato: "no", strumento: false, correggi: false, vista: null, daQuando: 0, invio: { stato: "attesa" },
+    }));
+    this.#dici({ pagine: [...pagine, ...nuove], avviso: null });
+    for (const { chiave } of nuove) this.#inFila(chiave, (p) => this.#prepara(p));
+  }
+
+  togli(chiave: number) {
+    const n = this.#posto(chiave);
+    this.#via(chiave);
+    this.#dici({ annuncio: `Pagina ${String(n + 1)} tolta.` });
+  }
+  // Una pagina si scambia con quella prima.
+  spostaPrima(chiave: number) {
+    const n = this.#posto(chiave);
+    const pagine = [...this.#stato.pagine];
+    const [prima, questa] = [pagine[n - 1], pagine[n]];
+    if (!prima || !questa) return;
+    pagine.splice(n - 1, 2, questa, prima);
+    this.#dici({ pagine, annuncio: `Adesso è la pagina ${String(n)}.` });
+  }
+  ruota(chiave: number) {
+    this.#cambiaCiòCheSiVede(chiave, (p) => ({
+      giri: { ...p.giri, [p.come]: (p.giri[p.come] + 1) % 4 },
+      ...(p.come === "intera" && p.angoli && { angoli: giraGliAngoli(p.angoli) }),
+    }), "Foto girata.");
+  }
+  usaComE(chiave: number) {
+    this.#cambiaCiòCheSiVede(chiave, () => ({ come: "intera", correggi: false }), "La foto resta com'è.");
+  }
+  apriGliAngoli(chiave: number) {
+    this.#cambiaCiòCheSiVede(chiave, () => ({ come: "intera", correggi: true, trovato: "a-mano" }), "");
+  }
+  // «angoli»: sulla foto com'è girata adesso.
+  raddrizza(chiave: number, angoli: Angoli) {
+    this.#cambia(chiave, (p) => ({ ...this.#daRifare(p), angoli, correggi: false }));
+    this.#inFila(chiave, async (p) => {
+      const dritta = await this.#strumenti.raddrizza(p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
+      if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
+      else {
+        this.#dici({ avviso: { testo: "Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.", nome: null } });
+        this.#cambia(p.chiave, () => ({ preparo: false, strumento: false }));
+        this.#fraPoco();
+      }
+    });
+  }
+  // Quelle che si erano fermate per la rete o per la fila ripartono, dalla prima.
+  riprova() {
+    this.#dici({ pagine: this.#stato.pagine.map((p) => (p.invio.stato === "ferma" && p.invio.siRiprova ? { ...p, invio: { stato: "attesa" }, daQuando: -Infinity } : p)) });
+    void this.#manda();
+  }
+  // Una foto non c'è più sul server, e non si sa quale: ripartono tutte, le stesse.
+  dimenticaINumeri() {
+    this.#dici({ pagine: this.#stato.pagine.map((p) => (p.invio.stato === "arrivata" ? { ...p, invio: { stato: "attesa" } } : p)) });
+  }
+  // Perché non si può ancora inviare. Ciò che non è ancora partito, o è caduto, non ferma: «Invia» lo manda.
+  perche(): string | null {
+    const { pagine } = this.#stato;
+    const rotta = pagine.findIndex(({ invio }) => invio.stato === "ferma" && !invio.siRiprova);
+    if (rotta >= 0) return pagine.length > 1 ? `La pagina ${String(rotta + 1)} non si può mandare: toglila.` : "Questa foto non si può mandare: scegli un altro file.";
+    if (pagine.some((p) => p.preparo)) return "Aspetta che la foto sia pronta.";
+    return pagine.some((p) => p.correggi) ? "Prima raddrizza il foglio, o usa la foto così com'è." : null;
+  }
+  // I numeri in ordine, quando ci sono tutti; null: una pagina non è arrivata, e lo dice lei.
+  async numeri(): Promise<string[] | null> {
+    this.#fretta = true;
+    try {
+      this.riprova();
+      do await this.#manda();
+      while (!this.#eFerma() && this.#daMandare());
+    } finally {
+      this.#fretta = false;
+    }
+    const numeri = this.#stato.pagine.map(({ invio }) => (invio.stato === "arrivata" ? invio.numero : ""));
+    return numeri.length > 0 && numeri.every(Boolean) ? numeri : null;
+  }
+  chiudi() {
+    clearTimeout(this.#sveglia);
+    for (const { chiave } of this.#stato.pagine) this.#via(chiave);
+    this.#chiAscolta.clear();
+  }
+
+  // --- Dentro.
+  #dici(nuovo: Partial<Stato>) {
+    this.#stato = { ...this.#stato, ...nuovo };
+    for (const chi of this.#chiAscolta) chi();
+  }
+  readonly #posto = (chiave: number) => this.#stato.pagine.findIndex((p) => p.chiave === chiave);
+  readonly #questa = (chiave: number) => this.#stato.pagine.find((p) => p.chiave === chiave);
+  #cambia(chiave: number, come: (p: Pagina) => Partial<Pagina>, annuncio?: string) {
+    this.#dici({ pagine: this.#stato.pagine.map((p) => (p.chiave === chiave ? { ...p, ...come(p) } : p)), ...(annuncio !== undefined && { annuncio }) });
+  }
+  #via(chiave: number) {
+    this.#fermaIlViaggio(chiave);
+    const url = this.#questa(chiave)?.vista?.url;
+    if (url) URL.revokeObjectURL(url);
+    this.#dici({ pagine: this.#stato.pagine.filter((p) => p.chiave !== chiave) });
+  }
+  #fermaIlViaggio(chiave: number) {
+    if (this.#inViaggio?.chiave === chiave) this.#inViaggio.ferma.abort();
+  }
+  // Ciò che era partito era un'altra immagine: il suo numero non vale più.
+  #daRifare(p: Pagina): Partial<Pagina> {
+    this.#fermaIlViaggio(p.chiave);
+    return { versione: p.versione + 1, preparo: true, invio: { stato: "attesa" } };
+  }
+  #inFila(chiave: number, lavoro: (p: Pagina) => Promise<void>) {
+    const versione = this.#questa(chiave)?.versione;
+    this.#lavori = this.#lavori.then(async () => {
+      const p = this.#questa(chiave);
+      if (p?.versione !== versione || !p) return;
+      try {
+        await lavoro(p);
+      } catch (errore) {
+        // Tolta intanto, o già cambiata di nuovo: non c'è niente da dire.
+        if (this.#questa(chiave)?.versione !== versione) return;
+        this.#via(chiave);
+        this.#dici({ avviso: { testo: NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], nome: p.file.name } });
+      }
+    });
+  }
+  #mostra({ chiave, versione }: Pagina, immagine: Immagine, altro: Partial<Pagina>, annuncio: string) {
+    const prima = this.#questa(chiave);
+    if (prima?.versione !== versione) return;
+    if (prima.vista) URL.revokeObjectURL(prima.vista.url);
+    this.#cambia(chiave, () => ({ ...altro, preparo: false, vista: { ...immagine, url: URL.createObjectURL(immagine.jpeg) }, daQuando: performance.now() }), annuncio);
+    this.#fraPoco();
+  }
+  async #prepara(p: Pagina) {
+    const { intera, dritta, angoli, strumento } = await this.#strumenti.prepara(p.file);
+    const doppia = await this.#giaQui(p.chiave, intera.jpeg);
+    if (doppia !== null) {
+      this.#via(p.chiave);
+      this.#dici({ avviso: { testo: `Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, nome: p.file.name } });
+      return;
+    }
+    const trovato = dritta ? "da-solo" : angoli ? "incerto" : "no";
+    const n = this.#posto(p.chiave);
+    const comE = { "da-solo": "Foglio trovato.", incerto: "Non siamo sicuri di dove finisce il foglio.", "a-mano": "", no: "La foto resta com'è." }[trovato];
+    this.#mostra(p, dritta ?? intera, { intera, dritta, angoli, strumento, trovato, come: dritta ? "dritta" : "intera", correggi: trovato === "incerto" }, n > 0 ? `Pagina ${String(n + 1)} di ${String(this.#stato.pagine.length)} aggiunta. ${comE}` : comE);
+  }
+  // La stessa foto scelta due volte dà lo stesso JPEG, byte per byte.
+  async #giaQui(chiave: number, jpeg: Blob): Promise<number | null> {
+    for (const [n, p] of this.#stato.pagine.entries()) {
+      if (p.chiave === chiave || p.intera?.jpeg.size !== jpeg.size) continue;
+      const [a, b] = [new Uint8Array(await p.intera.jpeg.arrayBuffer()), new Uint8Array(await jpeg.arrayBuffer())];
+      if (a.every((v, i) => v === b[i])) return n;
+    }
+    return null;
+  }
+  #cambiaCiòCheSiVede(chiave: number, come: (p: Pagina) => Partial<Pagina>, annuncio: string) {
+    this.#cambia(chiave, (p) => ({ ...this.#daRifare(p), ...come(p) }));
+    this.#inFila(chiave, async (p) => {
+      const base = p[p.come];
+      if (!base) return;
+      const giri = p.giri[p.come];
+      this.#mostra(p, giri ? await this.#strumenti.gira(base.jpeg, giri) : base, {}, annuncio);
+    });
+  }
+
+  #fraPoco() {
+    clearTimeout(this.#sveglia);
+    this.#sveglia = setTimeout(() => void this.#manda(), PRIMA_DI_MANDARLA_MS);
+  }
+  readonly #eFerma = () => this.#stato.pagine.some((p) => p.invio.stato === "ferma");
+  readonly #daMandare = () =>
+    this.#stato.pagine.find((p) => p.invio.stato === "attesa" && p.vista && !p.preparo && !p.correggi && (this.#fretta || performance.now() - p.daQuando >= PRIMA_DI_MANDARLA_MS));
+  // Una corsa sola: chi arriva mentre le foto partono aspetta quella.
+  #manda(): Promise<void> {
+    this.#corsa ??= (async () => {
+      for (let p = this.#daMandare(); p; p = this.#daMandare()) {
+        await this.#mandaUna(p);
+        // Senza rete non arriverebbero nemmeno le altre.
+        const invio = this.#questa(p.chiave)?.invio;
+        if (invio?.stato === "ferma" && invio.siRiprova) break;
+      }
+    })().finally(() => {
+      this.#corsa = undefined;
+    });
+    return this.#corsa;
+  }
+  async #mandaUna({ chiave, versione, vista }: Pagina) {
+    if (!vista) return;
+    const ferma = new AbortController();
+    this.#inViaggio = { chiave, ferma };
+    const eAncoraLei = () => !ferma.signal.aborted && this.#questa(chiave)?.versione === versione;
+    const ora = (invio: Invio) => {
+      if (eAncoraLei()) this.#cambia(chiave, () => ({ invio }));
+    };
+    for (let volta = 0; eAncoraLei(); volta += 1) {
+      ora({ stato: "parte", percento: 0 });
+      const risposta = await this.#strumenti.manda(vista.jpeg, ferma.signal, (percento) => {
+        ora({ stato: "parte", percento });
+      });
+      if (typeof risposta === "object" && "id" in risposta) {
+        ora({ stato: "arrivata", numero: risposta.id });
+        return;
+      }
+      const siRiprova = risposta === "caduta" || risposta === "sito" || (typeof risposta === "object" && risposta.riprova);
+      const pausa = PRIMA_DI_RIPROVARE_MS[volta];
+      if (!siRiprova || pausa === undefined) {
+        ora({ stato: "ferma", testo: this.#perche(chiave, risposta), siRiprova });
+        if (risposta === "altro" && eAncoraLei()) this.#dici({ rileggi: true });
+        return;
+      }
+      ora({ stato: "riprovo" });
+      await new Promise<void>((basta) => {
+        const sveglia = setTimeout(basta, pausa);
+        ferma.signal.addEventListener("abort", () => {
+          clearTimeout(sveglia);
+          basta();
+        }, { once: true });
+      });
+    }
+  }
+  // «La rete si è interrotta» solo se è la rete.
+  #perche(chiave: number, risposta: Exclude<Risposta, { id: string }>): string {
+    if (typeof risposta === "object") return risposta.rifiuto;
+    const quale = this.#stato.pagine.length > 1 ? `La pagina ${String(this.#posto(chiave) + 1)}` : "La foto";
+    switch (risposta) {
+      case "caduta":
+        return `${quale} non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.`;
+      case "sito":
+        return `${quale} non è arrivata: in questo momento non riusciamo a prenderla. È ancora qui: riprova tra qualche minuto, o manda il PDF della banca.`;
+      default:
+        return `${quale} non è arrivata. Ricarica la pagina e riprova; puoi anche farne a meno.`;
+    }
+  }
+}
