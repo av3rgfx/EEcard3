@@ -187,6 +187,30 @@ describe("chi manda un file", () => {
     expect(ATTESA_MASSIMA_MS).toBe(40_000);
   });
 
+  // Con due turni, uno per unire le foto e uno per salvare, aspettava fino al doppio del massimo: più di quanto Scalingo tiene aperta una richiesta.
+  test("un foglio fotografato aspetta una volta sola: le sue foto si uniscono e si salvano nello stesso turno", async () => {
+    conTypstLento("0");
+    const { suo, finisci } = await chiLaOccupa();
+    const ordine: string[] = [];
+    const segna = (nome: string) => () => { ordine.push(nome); return salvata(); };
+    const daFoto = async (_: string, file: string) => {
+      ordine.push("foto unite");
+      const pdf = unPdf();
+      writeFileSync(file, pdf);
+      return Promise.resolve({ peso: pdf.length, impronta: "" });
+    };
+    const fotografato = conIlPdf({ chi: cliente(1), corpo: null, dichiarati: 0, daFoto }, segna("foto salvate"));
+    await inAttesa(2);
+    await new Promise((dopo) => setTimeout(dopo, 100));
+    const altro = manda(cliente(2), segna("un altro"));
+    await inAttesa(3);
+    await new Promise((dopo) => setTimeout(dopo, 100));
+    expect(ordine).toEqual([]);
+    finisci();
+    await Promise.all([suo, fotografato, altro]);
+    expect(ordine).toEqual(["foto unite", "foto salvate", "un altro"]);
+  });
+
   // Trovato dalla misura della memoria: con cinque file dell'agenzia sempre in arrivo, le foto dei clienti non partivano mai.
   test("se chi lavora in agenzia ne carica uno dietro l'altro, i clienti passano lo stesso", async () => {
     conTypstLento("0");

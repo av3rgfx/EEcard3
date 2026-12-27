@@ -21,7 +21,7 @@ import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito
 // Chi lo manda. «banco»: chi lavora in agenzia, che nella fila passa davanti ai clienti (fila.ts).
 export type Chi = { id: string; banco: boolean };
 // Un file da controllare, riscrivere o salvare per volta, PDF o foto: l'app sta in 256 MB. Chi aspetta ha già il suo sul disco. Scalingo chiude
-// una richiesta dopo un minuto: chi aspetta di più legge la nostra frase prima di quella.
+// una richiesta dopo un minuto: chi ha aspettato troppo legge prima la nostra frase, e a chi passa restano venti secondi per un lavoro di pochi.
 export const ATTESA_MASSIMA_MS = 40_000;
 const laFila = fila(1);
 export const unaPerVolta = <Esito>(chi: Chi, lavoro: () => Promise<Esito>) => laFila(lavoro, { davanti: chi.banco, alMassimoMs: ATTESA_MASSIMA_MS });
@@ -67,8 +67,8 @@ export const IL_CONTENUTO = sql`(select string_agg(contenuto, ''::bytea order by
 
 // Quanto pesa ciò che è sul disco, e l'impronta di ciò che è arrivato.
 export type Scritto = { peso: number; impronta: string };
-// Ciò che arriva. «dichiarati»: il peso scritto nella richiesta, che può mancare o essere
-// falso. Con «daFoto» il file si fa dalle foto già mandate, e il corpo non c'è; null: non sono sue, o non ci sono più.
+// Ciò che arriva. «dichiarati»: il peso scritto nella richiesta, che può mancare o essere falso. Con «daFoto» il file si fa dalle foto già
+// mandate, e il corpo non c'è; null: non sono sue, o non ci sono più.
 export type Arriva = { chi: Chi; corpo: ReadableStream<Uint8Array> | null; dichiarati: number | null; daFoto: ((cartella: string, file: string) => Promise<Scritto | Rifiuto | null>) | null };
 
 type NonSalvata = { esito: "rifiutata"; perche: Rifiuto } | { esito: "non-trovata" };
@@ -79,25 +79,27 @@ export async function conIlPdf<Esito>({ chi, corpo, dichiarati, daFoto }: Arriva
   return seCeNePosto(chi, () =>
     inUnaCartella<Esito | NonSalvata>(async (cartella) => {
       const file = path.join(cartella, "contabile.pdf");
-      const scritto = daFoto ? await daFoto(cartella, file) : corpo && (await scrivi(corpo, file));
-      if (!scritto) return { esito: "non-trovata" };
-      if (typeof scritto === "string") return { esito: "rifiutata", perche: scritto };
-      const { peso, impronta } = scritto;
-      const perche = rifiutoSubito(peso, await pezzoDi(file, 0)) ?? ((await finisce(file, peso)) ? null : "non-si-apre");
-      if (perche) return { esito: "rifiutata", perche };
       const aPezzi = async (tx: Esecutore) => {
         await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
         let n = 0;
         for await (const pezzo of createReadStream(file, { highWaterMark: UN_PEZZO })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
       };
-      // Un turno solo: chi ha aspettato per il controllo non torna in fondo alla fila per salvare.
+      const arrivato = !daFoto && corpo ? await scrivi(corpo, file) : null;
+      const daFuori = arrivato && (await rifiutoDaVedere(file, arrivato.peso));
+      if (daFuori) return { esito: "rifiutata", perche: daFuori };
+      // Un turno solo, anche per unire le foto: chi ha aspettato non torna in fondo alla fila per salvare.
       return unaPerVolta(chi, async () => {
-        const daDentro = await rifiutoDaDentro(file);
-        return daDentro ? { esito: "rifiutata", perche: daDentro } : salva({ impronta, aPezzi });
+        const scritto = arrivato ?? (daFoto && (await daFoto(cartella, file)));
+        if (!scritto) return { esito: "non-trovata" };
+        if (typeof scritto === "string") return { esito: "rifiutata", perche: scritto };
+        const perche = (arrivato ? null : await rifiutoDaVedere(file, scritto.peso)) ?? (await rifiutoDaDentro(file));
+        return perche ? { esito: "rifiutata", perche } : salva({ impronta: scritto.impronta, aPezzi });
       });
     }),
   );
 }
+// Senza aprirlo: il peso, come comincia e come finisce.
+const rifiutoDaVedere = async (file: string, peso: number): Promise<Rifiuto | null> => rifiutoSubito(peso, await pezzoDi(file, 0)) ?? ((await finisce(file, peso)) ? null : "non-si-apre");
 
 // Quanti byte sono arrivati davvero, e la loro impronta. Il corpo si scrive sul disco man mano, contando: oltre il massimo, o se non arriva
 // più niente, si smette di leggere.

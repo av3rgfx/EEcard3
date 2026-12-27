@@ -106,17 +106,15 @@ export const daLePagine = (db: Database, di: DiChi, casaId: string, pagine: stri
   (async (cartella: string, file: string): Promise<Scritto | Rifiuto | null> => {
     if (pagine.length > FOTO_DI_UN_DOCUMENTO) return "troppe-foto";
     if (pagine.length === 0 || !pagine.every((id) => UUID.test(id))) return null;
-    return unaPerVolta(chiE(di), async () => {
-      const impronte: string[] = [];
-      for (const [n, id] of pagine.entries()) {
-        const { rows } = await db.execute<{ contenuto: Buffer; impronta: string }>(sql`select g.contenuto, g.impronta from pagina_fotografata g where g.id = ${id} and g.casa_id = ${casaId} and ${SUE(di)}`);
-        if (!rows[0]) return null;
-        impronte.push(rows[0].impronta);
-        await writeFile(path.join(cartella, `${String(n + 1)}.jpg`), rows[0].contenuto, { mode: 0o600 });
-      }
-      await copyFile(PAGINE_FOTOGRAFATE, path.join(cartella, path.basename(PAGINE_FOTOGRAFATE)));
-      await unisciLeFoto(cartella, pagine.length, file);
-      const impronta = impronte.length === 1 && impronte[0] ? impronte[0] : createHash("sha256").update(impronte.join("\n")).digest("hex");
-      return { peso: (await stat(file)).size, impronta };
-    });
+    const impronte: string[] = [];
+    for (const [n, id] of pagine.entries()) {
+      const { rows } = await db.execute<{ contenuto: Buffer; impronta: string }>(sql`select g.contenuto, g.impronta from pagina_fotografata g where g.id = ${id} and g.casa_id = ${casaId} and ${SUE(di)}`);
+      if (!rows[0]) return null;
+      impronte.push(rows[0].impronta);
+      await writeFile(path.join(cartella, `${String(n + 1)}.jpg`), rows[0].contenuto, { mode: 0o600 });
+    }
+    await copyFile(PAGINE_FOTOGRAFATE, path.join(cartella, path.basename(PAGINE_FOTOGRAFATE)));
+    await unisciLeFoto(cartella, pagine.length, file);
+    const impronta = impronte.length === 1 && impronte[0] ? impronte[0] : createHash("sha256").update(impronte.join("\n")).digest("hex");
+    return { peso: (await stat(file)).size, impronta };
   });
