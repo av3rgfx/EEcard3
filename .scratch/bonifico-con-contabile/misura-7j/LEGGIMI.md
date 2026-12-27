@@ -61,6 +61,31 @@ venti per volta, e in più ne arrivano sei da rifiutare (8 milioni di punti norm
 **Passa solo se, in tutti i giri:** il picco «ferma» è sotto 230 MB, l'app resta accesa, il sistema non chiude nessun programma per memoria finita, nessun
 lavoro si perde, ogni ricevuta arriva entro i 5 secondi di oggi, attesa compresa.
 
+## Secondo tentativo: i numeri (27/12/2026)
+**Passa.** Il numero più alto dei sei giri è **229 MB**, e con il tetto vero a 230 MB il sistema non ha chiuso nessun programma. Il margine è quasi zero: chi
+aggiunge memoria all'app sotto carico deve rifare la misura.
+
+| Giro | Ferma | docker stats | L'app | Le foto | Ricevuta più lenta |
+|---|---|---|---|---|---|
+| Miste 1 | 212 MB | 234 MB | 153 MB | 53 MB | 1,6 s |
+| Miste 2 | 225 MB | 250 MB | 166 MB | 53 MB | 1,6 s |
+| Miste 3 | 213 MB | 235 MB | 154 MB | 53 MB | 2,2 s |
+| Peggiori 1 | **229 MB** | 245 MB | 170 MB | 53 MB | 2,2 s |
+| Peggiori 2 | 225 MB | 248 MB | 166 MB | 53 MB | 1,9 s |
+| Peggiori 3 | 220 MB | 236 MB | 162 MB | 52 MB | 1,3 s |
+| Tetto a 230, miste | 212 MB | 223 MB | 155 MB | 52 MB | 2,4 s |
+| Tetto a 230, peggiori | 221 MB | 224 MB | 163 MB | 53 MB | 1,3 s |
+| Controllo senza foto | 182 MB | 240 MB | 156 MB | nessuna (Typst 22) | 1,3 s |
+
+- **La differenza fra un giro e l'altro la fa l'app** (153–170 MB), non il programma delle foto, che è fermo a 52–53.
+- **I tempi:** incasso con ricevuta mediana 0,9–1,0 s (0,8 senza foto); una foto mediana 10–15 s, al massimo 22,5, perché ne arrivano ventisei insieme e aspettano anche
+  il salvataggio dei PDF da 20 MB; un rifiuto 6–8 s, quasi tutto per far arrivare il file.
+- **Una correzione fatta dopo aver visto i numeri, da sapere.** Negli otto giri il programma ha scritto «NON PASSA: nessun lavoro perso NO», per 11 o 12 anteprime con
+  risposta 404. Sono le case dove il canone non si incassa in agenzia: lì l'anteprima non c'è, e l'incasso della stessa casa risponde «qui non si incassa» (409), nello
+  stesso numero in ogni giro. Succede uguale senza foto: nel giro di controllo il programma, corretto, le conta una per una (12 su 12). Era sbagliata la mia regola, non l'app.
+- **I JPEG normali in più passate** costano come i progressivi. Il programma da solo, sulla stessa foto 2000×2000: una passata 96–97 MB, tre passate 121, progressiva 120; se
+  la foto è da girare 98–99, 108 e 107. Qui il conto comprende anche i file di Node in comune: vale la differenza, non il totale. Quindi rifiutarli è giusto.
+
 ## Come si rifà
 Serve Docker. A macchina ferma, una prova per volta, circa un minuto l'una.
 

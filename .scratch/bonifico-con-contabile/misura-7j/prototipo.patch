@@ -65,7 +65,7 @@ diff -ruN a/prova/foto-finte.ts b/prova/foto-finte.ts
 diff -ruN a/prova/memoria.ts b/prova/memoria.ts
 --- a/prova/memoria.ts
 +++ b/prova/memoria.ts
-@@ -0,0 +1,246 @@
+@@ -0,0 +1,249 @@
 +// Quanta memoria prende Connetto con tutto insieme (pezzo 7, sessione 7j; LEGGIMI.md accanto a questa modifica):
 +//   NODE_ENV=production node prova/memoria.ts                    il carico della fine del pezzo 6, più venti foto alla volta da due clienti
 +//   NODE_ENV=production node prova/memoria.ts --senza-foto       lo stesso carico senza le foto
@@ -221,15 +221,16 @@ diff -ruN a/prova/memoria.ts b/prova/memoria.ts
 +const tempi = new Map<string, number[]>();
 +const esiti = new Map<string, number>();
 +let acceso = true;
-+const motivi = new Set<string>();
++let nonSiIncassa = 0;
 +async function chiedi(nome: string, indirizzo: string, cookie: string, opzioni: RequestInit = {}) {
 +  const inizio = performance.now();
 +  let stato: string;
 +  let testo = "";
++  let motivo = "";
 +  try {
 +    const r = await fetch(`${QUI}${indirizzo}`, { redirect: "manual", ...opzioni, headers: { cookie, origin: QUI, ...(opzioni.headers as Record<string, string> | undefined) } });
 +    const corpo = await r.arrayBuffer();
-+    if (r.status === 409) motivi.add(/(gia-pagato|carta-gia-registrata|cambiato|non-attiva|[a-z]+(?:-[a-z]+)+)(?=\\?",\\?"carta)/.exec(Buffer.from(corpo).toString())?.[1] ?? "?");
++    if (r.status === 409) motivo = /(gia-pagato|carta-gia-registrata|cambiato|non-attiva|[a-z]+(?:-[a-z]+)+)(?=\\?",\\?"carta)/.exec(Buffer.from(corpo).toString())?.[1] ?? "?";
 +    if (r.headers.get("content-type")?.includes("json")) testo = Buffer.from(corpo).toString();
 +    stato = String(r.status);
 +  } catch (e) {
@@ -240,7 +241,7 @@ diff -ruN a/prova/memoria.ts b/prova/memoria.ts
 +    tempi.set(nome, [...(tempi.get(nome) ?? []), performance.now() - inizio]);
 +    esiti.set(`${nome} ${stato}`, (esiti.get(`${nome} ${stato}`) ?? 0) + 1);
 +  }
-+  return { stato, dati: testo ? (JSON.parse(testo) as Record<string, string>) : {} };
++  return { stato, motivo, dati: testo ? (JSON.parse(testo) as Record<string, string>) : {} };
 +}
 +const sempre = async (fai: (n: number) => Promise<unknown>) => {
 +  for (let n = 0; acceso; n += 1) await fai(n);
@@ -258,8 +259,10 @@ diff -ruN a/prova/memoria.ts b/prova/memoria.ts
 +    const importo = (di.manca / 100).toFixed(2).replace(".", ",");
 +    const indirizzo = `/lavoro/persone/${di.persona}/incasso`;
 +    const campi = new URLSearchParams({ mesi: `${di.mese}/${String(di.manca)}`, importo });
-+    await chiedi("anteprima della ricevuta", `${indirizzo}/anteprima?casa=${di.casa}&${campi.toString()}`, scelto(operatori, i));
-+    await chiedi("incasso, con la ricevuta", `${indirizzo}?casa=${di.casa}&modulo=${crypto.randomUUID()}`, scelto(operatori, i), { method: "POST", body: campi });
++    const anteprima = await chiedi("anteprima della ricevuta", `${indirizzo}/anteprima?casa=${di.casa}&${campi.toString()}`, scelto(operatori, i));
++    const incasso = await chiedi("incasso, con la ricevuta", `${indirizzo}?casa=${di.casa}&modulo=${crypto.randomUUID()}`, scelto(operatori, i), { method: "POST", body: campi });
++    // Dove il canone non si incassa in agenzia l'anteprima non c'è (404) e l'incasso dice perché (409): è una risposta giusta, non un lavoro perso.
++    if (acceso && anteprima.stato === "404" && incasso.stato === "409" && incasso.motivo === "non-si-incassa") nonSiIncassa += 1;
 +    await aspetta(200);
 +  })),
 +  ...abitanti.slice(0, 2).map((a) => sempre(async () => {
@@ -302,12 +305,12 @@ diff -ruN a/prova/memoria.ts b/prova/memoria.ts
 +  const quanti = [...esiti].filter(([n]) => n.startsWith(`${nome} `)).map(([n, q]) => `${n.slice(nome.length + 1)} × ${String(q)}`).join(", ");
 +  console.log(`${nome.padEnd(36)} mediana ${(o[Math.floor(o.length / 2)] ?? 0).toFixed(0).padStart(6)} ms, al massimo ${(o.at(-1) ?? 0).toFixed(0).padStart(6)} ms   ${quanti}`);
 +}
-+if (motivi.size) console.log(`I 409: ${[...motivi].join(", ")}`);
++console.log(`Case dove non si incassa, con la risposta giusta: ${String(nonSiIncassa)}.`);
 +await chiudi();
 +await capo.query("drop database eecard_memoria with (force)");
 +await capo.end();
-+// Lavori persi: risposte che non sono né «fatto» né un rifiuto previsto. 409 è un mese già a posto, e capita anche senza foto.
-+const persi = [...esiti].filter(([n]) => !/ (200|302|409)$/.test(n) && !/^foto da rifiutare 400$/.test(n));
++// Lavori persi: risposte che non sono né «fatto» né un rifiuto previsto.
++const persi = [...esiti].filter(([n, quanti]) => !/ (200|302|409)$/.test(n) && !/^foto da rifiutare 400$/.test(n) && !(n === "anteprima della ricevuta 404" && quanti === nonSiIncassa));
 +const ricevute = Math.max(...(tempi.get("incasso, con la ricevuta") ?? [Infinity]));
 +const passa = { acceso: stato.Running, "nessuno chiuso": chiusi === 0, "nessun lavoro perso": persi.length === 0, "ricevute entro 5 s": ricevute <= 5_000, "sotto 230 MB": alPicco.ferma < 230 * MB };
 +console.log(`\nESITO ${Object.values(passa).every(Boolean) ? "PASSA" : "NON PASSA"}: ${Object.entries(passa).map(([k, v]) => `${k} ${v ? "sì" : "NO"}`).join(", ")}${persi.length ? ` (${JSON.stringify(persi)})` : ""}`);
