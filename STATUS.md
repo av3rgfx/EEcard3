@@ -32,7 +32,7 @@ Fatta **per intero** la **sessione 7k «Controlla il foglio»** del pezzo 7 «Il
 
 **Prove viste rosse.** Ogni prova nuova è rossa sul codice di prima. Poi ho tolto le difese **una per volta,** più di cinquanta: nove volte nessuna prova se n'è accorta, e ho reso più severe le prove finché non sono diventate rosse. *Una l'avevo tolta credendola inutile, e serviva:* la prova premeva «Invia» troppo presto e non controllava niente; l'ha fatta riguardare un dubbio del lettore. *Una sola resta senza prova rossa:* le foto di prima si lasciano subito quando se ne sceglie un'altra; senza, in Chromium va bene lo stesso, ma l'ordine non è garantito.
 
-**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, 2463 prove su 2463 con il database vero, le 39 prove nel browser delle due pagine della contabile. @@GITHUB@@
+**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, 2463 prove su 2463 con il database vero, le 39 prove nel browser delle due pagine della contabile. Tutte le altre prove nel browser, che servono perché la regola sugli altri siti vale su ogni pagina, le fanno i controlli di GitHub: l'esito è nella proposta.
 
 **Memoria,** rifatta perché cambiano la risposta della strada delle foto e il «no» di un PDF lento: **passa, da 157 a 169 MB in quattro giri** (due misti e due con le foto peggiori), con il limite a 210; `docker stats` da 170 a 184. Il ramo principale, sulla stessa macchina, 164 e 172. *Due giri prima di questi non sono passati:* la memoria era sotto il limite, ma cinque e otto foto risultavano perse. La colpa era della prova: riconosceva «la fila è piena, riprova» dalla frase, che qui è cambiata. Corretta, e il lettore ha controllato che non nasconda niente di più.
 
@@ -51,7 +51,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7k». 
 
 *Non provato:* **Safari e un iPhone vero** (il JPEG che fa, la memoria, la regola che vieta gli altri siti con i PDF aperti); una foto vera; uno screen reader; persone. Le foto delle prove sono disegnate, con tavolo, ombra e prospettiva.
 
-*Proposta:* @@PR@@
+*Proposta:* [#176](https://github.com/av3rgfx/EEcard3/pull/176). Si unisce solo con tutti i controlli verdi e dopo la rilettura dell'orchestratrice.
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
 
