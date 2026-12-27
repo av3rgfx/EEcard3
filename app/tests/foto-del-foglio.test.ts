@@ -12,7 +12,7 @@ import type { LeCaseInPagina } from "../src/clienti/casa";
 import { applicaMigrazioni } from "../src/db.server";
 import { riceviLaContabile, riceviLaFotoDellaContabile } from "../src/lavoro/contabile.server";
 import { DELLA_FILA } from "../src/lavoro/contabile";
-import { DELLE_FOTO, FOTO_AL_GIORNO } from "../src/lavoro/foto";
+import { DELLA_FILA_CON_LE_FOTO, DELLE_FOTO, FOTO_AL_GIORNO } from "../src/lavoro/foto";
 import { canoniDelMese } from "../src/notte/canoni.server";
 import { fotoDeiFogli } from "../src/notte/contabili.server";
 import { componi } from "../src/typst.server";
@@ -403,7 +403,7 @@ describe("quando tutti mandano insieme", () => {
     let letti = 0;
     const sesta = await mandaUnaFoto(LUCA, foglio, { flusso: new ReadableStream({ pull: () => { letti += 1; } }, { highWaterMark: 0 }) });
     // «riprova»: la pagina sa che la foto è buona senza leggere la frase, e la rimanda da sola.
-    expect([sesta.stato, sesta.rifiuto, sesta.riprova, letti]).toEqual([422, DELLA_FILA["troppi-insieme"], true, 0]);
+    expect([sesta.stato, sesta.rifiuto, sesta.riprova, letti]).toEqual([422, DELLA_FILA_CON_LE_FOTO["troppi-insieme"], true, 0]);
     const q = new URLSearchParams({ modulo: randomUUID(), per: "", a: ID_MARTA, mesi: MARZO });
     const pdf = await (await telefono(LUCA))(`/casa/${ID_TIGLI}/contabile/file?${q.toString()}`, { file: aPezzi(unPdf()), peso: 100 });
     expect([pdf.stato, pdf.dati.rifiuto]).toEqual([422, DELLA_FILA["troppi-insieme"]]);

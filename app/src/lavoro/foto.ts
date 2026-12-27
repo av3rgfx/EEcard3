@@ -63,3 +63,8 @@ export const DELLE_FOTO: Record<Exclude<RifiutoDellaFoto, RifiutoDellaFila> | Ri
   "troppe-foto": `Al massimo ${String(FOTO_DI_UN_DOCUMENTO)} foto. Se il documento è più lungo, manda il PDF della banca.`,
   mescolati: "Un PDF e delle foto non si possono unire. Manda solo il PDF, o solo le foto.",
 };
+// La fila piena, quando a mandare è una pagina che le foto le tiene: non si rifanno e non si scelgono di nuovo.
+export const DELLA_FILA_CON_LE_FOTO: Record<RifiutoDellaFila, string> = {
+  "troppi-insieme": "Stai già mandando altri file. Le foto sono ancora qui: aspetta che gli altri finiscano, poi riprova.",
+  "troppa-coda": "In questo momento arrivano molti file. Le foto sono ancora qui: riprova tra qualche minuto.",
+};

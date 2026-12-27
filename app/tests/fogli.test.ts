@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { Fogli, PRIMA_DI_MANDARLA_MS, PRIMA_DI_RIPROVARE_MS, type Risposta, type Strumenti } from "../src/lavoro/fogli.ts";
+import { Fogli, PRIMA_DI_MANDARLA_MS, PRIMA_DI_RIPROVARE_MS, PRIMA_DI_RIUNIRE_MS, type Risposta, type Strumenti } from "../src/lavoro/fogli.ts";
 import { FotoNonVa, giraGliAngoli, sonoUnFoglio, sullaFotoDiPartenza, type Angoli, type Preparata } from "../src/lavoro/prepara-la-foto.ts";
 
 // Le pagine fotografate mentre la pagina è aperta (pezzo 7, sessione 7k): nessuna persa, nessuna doppia, sempre nell'ordine che si vede. Senza
@@ -121,7 +121,7 @@ describe("le foto partono mentre si guarda", () => {
     const b = banco(() => "altro");
     b.fogli.aggiungi([foto("a")]);
     await passano(TUTTE_LE_PAUSE);
-    expect([b.partite.length, b.fogli.adesso().rileggi]).toEqual([1, true]);
+    expect([b.partite.length, b.fogli.adesso().rileggi]).toEqual([1, 1]);
   });
 });
 
@@ -196,13 +196,44 @@ describe("ciò che cambia mentre parte", () => {
     expect(await numeri).toEqual(["n-a"]);
     expect(b.partite).toHaveLength(1);
   });
-  test("il server non le ha più: ripartono tutte, le stesse, e i numeri sono nuovi", async () => {
+  test("il server non le ha più: ripartono tutte, le stesse, una volta sola", async () => {
     const b = banco((testo, volta) => ({ id: `${testo}${String(volta)}` }));
     b.fogli.aggiungi([foto("a"), foto("b")]);
     await passano(3_000);
-    expect(await b.fogli.numeri()).toEqual(["a1", "b1"]);
-    b.fogli.dimenticaINumeri();
-    expect(await b.fogli.numeri()).toEqual(["a2", "b2"]);
+    const unioni: string[][] = [];
+    const unisci = (stati: number[]) => b.fogli.unisci((numeri) => { unioni.push(numeri); return Promise.resolve({ testo: "", stato: stati.shift() ?? 0 }); }, new AbortController().signal);
+    expect(await unisci([404, 200])).toMatchObject({ stato: 200 });
+    expect(unioni).toEqual([["a1", "b1"], ["a2", "b2"]]);
+    expect(b.testi()).toEqual(["a", "b", "a", "b"]);
+    expect(await unisci([404, 404, 200])).toMatchObject({ stato: 404 });
+    expect(unioni).toHaveLength(4);
+  });
+  test("unire non riesce: si riprova una volta, con gli stessi numeri; se cade la rete no, prima si chiede com'è andata", async () => {
+    const b = banco(numerata);
+    b.fogli.aggiungi([foto("a")]);
+    await passano(3_000);
+    let volte = 0;
+    const unisci = (stati: (number | null)[]) => b.fogli.unisci((numeri) => { volte += 1; expect(numeri).toEqual(["n-a"]); const stato = stati.shift(); return Promise.resolve(stato ? { testo: "", stato } : null); }, new AbortController().signal);
+    const prima = unisci([503, 200]);
+    await passano(PRIMA_DI_RIUNIRE_MS + 50);
+    expect(await prima).toMatchObject({ stato: 200 });
+    const seconda = unisci([503, 503, 200]);
+    await passano(PRIMA_DI_RIUNIRE_MS + 50);
+    expect(await seconda).toMatchObject({ stato: 503 });
+    expect(await unisci([null, 200])).toBeNull();
+    expect([volte, b.partite.length]).toEqual([5, 1]);
+  });
+  test("una non arriva: non si unisce niente", async () => {
+    const b = banco((testo) => (testo === "b" ? "caduta" : numerata(testo)));
+    b.fogli.aggiungi([foto("a"), foto("b"), foto("c")]);
+    let unite = 0;
+    const fine = b.fogli.unisci(() => { unite += 1; return Promise.resolve(null); }, new AbortController().signal);
+    await passano(TUTTE_LE_PAUSE + 1_000);
+    // Mentre si preparavano non c'era niente da mandare: chi preme trova il pulsante spento.
+    expect([await fine, unite]).toEqual(["ferma", 0]);
+    const dopo = b.fogli.unisci(() => { unite += 1; return Promise.resolve(null); }, new AbortController().signal);
+    await passano(TUTTE_LE_PAUSE + 1_000);
+    expect([await dopo, unite]).toEqual(["ferma", 0]);
   });
   test("chiusa la pagina, ciò che viaggia si ferma e non parte altro", async () => {
     const b = banco();

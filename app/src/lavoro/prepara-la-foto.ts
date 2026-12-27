@@ -142,26 +142,38 @@ async function loStrumento(): Promise<Strumento | null> {
   }
 }
 
-// Una sola occhiata non basta: lo strumento a volte si dice sicuro con un angolo a metà foglio, e la cifra resterebbe fuori. Si guarda la stessa
-// foto a tre misure, e ci si fida solo se è sicuro ogni volta e gli angoli sono gli stessi (misure in ARCHITECTURE.md).
-const OCCHIATE = [1000, 800, 600];
+// Una sola occhiata non basta: lo strumento spesso si dice sicuro anche quando prende per bordo una riga stampata, e la cima del foglio resterebbe
+// fuori; o quando prende per foglio tutta la foto. Si guarda la stessa foto a più misure, e ci si fida solo se più occhiate dicono lo stesso: tre
+// se è il foglio più grande che si è visto, cinque se ce n'era uno più grande. Misure su foto finte in ARCHITECTURE.md, «Esiti della sessione 7k».
+const OCCHIATE = [1000, 800, 600, 900, 700, 500];
 const FIDUCIA = 0.75;
-const LO_STESSO_PUNTO = 0.02;
+const LO_STESSO_PUNTO = 0.015;
+const TUTTA_LA_FOTO = 0.9;
+const [BASTANO, SE_NE_CE_UNO_PIU_GRANDE] = [3, 5];
 async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Promise<{ angoli: Angoli; sicuro: boolean } | null> {
   if (eUnaSchermata(foto)) return null;
   const { tela } = ridotta(foto, Math.max(...OCCHIATE));
   const { width: larga, height: alta } = tela;
-  const visti: { angoli: Angoli; fiducia: number }[] = [];
-  for (const maxProcessingDimension of OCCHIATE) {
-    const { corners, isValid, confidence } = await scanDocument(tela, { mode: "detect", maxProcessingDimension });
-    if (corners && isValid) visti.push({ angoli: daiLoro(corners, larga, alta), fiducia: confidence ?? 0 });
-  }
-  svuota(tela);
-  const [primo] = visti;
-  if (!primo) return null;
   const uguali = (a: Angoli, b: Angoli) => a.every((p, n) => Math.hypot((p.x - (b[n]?.x ?? 0)) * larga, (p.y - (b[n]?.y ?? 0)) * alta) <= LO_STESSO_PUNTO * Math.hypot(larga, alta));
-  return { angoli: primo.angoli, sicuro: visti.length === OCCHIATE.length && visti.every((v) => v.fiducia >= FIDUCIA && uguali(v.angoli, primo.angoli)) };
+  // Dal più grande.
+  let visti: Angoli[] = [];
+  try {
+    for (const maxProcessingDimension of OCCHIATE) {
+      const { corners, isValid, confidence } = await scanDocument(tela, { mode: "detect", maxProcessingDimension });
+      if (!corners || !isValid || (confidence ?? 0) < FIDUCIA) continue;
+      const visto = daiLoro(corners, larga, alta);
+      if (quantoGrande(visto) > TUTTA_LA_FOTO) continue;
+      visti = [...visti, visto].sort((a, b) => quantoGrande(b) - quantoGrande(a));
+      const sicuro = visti.find((questo, n) => visti.filter((v) => uguali(v, questo)).length >= (n === 0 ? BASTANO : SE_NE_CE_UNO_PIU_GRANDE));
+      if (sicuro) return { angoli: sicuro, sicuro: true };
+    }
+    return visti[0] ? { angoli: visti[0], sicuro: false } : null;
+  } finally {
+    svuota(tela);
+  }
 }
+// Quanta parte della foto, da 0 a 1.
+const quantoGrande = (angoli: Angoli) => Math.abs(angoli.reduce((somma, a, n) => somma + a.x * (angoli[(n + 1) % 4]?.y ?? 0) - (angoli[(n + 1) % 4]?.x ?? 0) * a.y, 0)) / 2;
 const fraZeroEUno = (v: number) => Math.min(1, Math.max(0, v));
 const daiLoro = ({ topLeft, topRight, bottomRight, bottomLeft }: CornerPoints, larga: number, alta: number): Angoli => {
   const punto = ({ x, y }: Punto): Punto => ({ x: fraZeroEUno(x / larga), y: fraZeroEUno(y / alta) });

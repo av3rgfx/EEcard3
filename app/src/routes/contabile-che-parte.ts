@@ -26,7 +26,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "non-trovata":
         return nonTrovata();
       case "rifiutata":
-        return Response.json({ rifiuto: rifiutoPerChiAbita(esito.perche) }, { status: 422, headers: NIENTE_CACHE });
+        return Response.json({ rifiuto: rifiutoPerChiAbita(esito.perche, mandata.foto !== null) }, { status: 422, headers: NIENTE_CACHE });
       default:
         return Response.json({ perche: percheNonSiSalva(esito, { oggi, io: `${chi.nome} ${chi.cognome}` }) }, { status: 409, headers: NIENTE_CACHE });
     }

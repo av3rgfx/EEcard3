@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icona } from "../icone.tsx";
+import { cheImmagine } from "./foto.ts";
 import { doveSiCarica, PRIMI_BYTE, rifiutoInParole, rifiutoSubito, type Rifiuto } from "./contabile.ts";
 
 // Il caricamento della contabile in «Registra la consegna» (pezzo 6, sessione 6e; DESIGN.md, «Testi e forme dell'agente nella
@@ -79,8 +80,17 @@ export async function cheNonVa(file: File): Promise<Rifiuto | "non-si-legge" | n
     return "non-si-legge";
   }
 }
+// Che cos'è ciò che si è scelto, dove vanno bene anche le foto (sessione 7k). Una foto pesante qui si prende: la pagina la riduce prima di mandarla.
+export async function cheCosE(file: File): Promise<"pdf" | "foto" | Rifiuto | "non-si-legge"> {
+  try {
+    if (cheImmagine(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) return "foto";
+  } catch {
+    return "non-si-legge";
+  }
+  return (await cheNonVa(file)) ?? "pdf";
+}
 // Il file com'è, senza il suo nome.
-export function spedisci(invio: XMLHttpRequest, file: File, dove: string, quando: { partito: (percento: number) => void; risposta: (testo: string, stato: number) => void; caduta: () => void }) {
+export function spedisci(invio: XMLHttpRequest, file: Blob | null, dove: string, quando: { partito: (percento: number) => void; risposta: (testo: string, stato: number) => void; caduta: () => void }, tipo = "application/pdf") {
   invio.upload.onprogress = ({ loaded, total }) => {
     quando.partito(total > 0 ? Math.floor((loaded / total) * 100) : 0);
   };
@@ -90,9 +100,24 @@ export function spedisci(invio: XMLHttpRequest, file: File, dove: string, quando
   invio.onerror = invio.ontimeout = quando.caduta;
   invio.open("POST", dove);
   invio.timeout = ATTESA_MASSIMA_MS;
-  invio.setRequestHeader("Content-Type", "application/pdf");
+  invio.setRequestHeader("Content-Type", tipo);
   invio.send(file);
 }
+// Lo stesso, per chi aspetta la risposta. Fermato da chi l'ha chiesto, è come se fosse caduto: chi chiede non ascolta più.
+export const spedito = (file: Blob | null, dove: string, segnale: AbortSignal, partito: (percento: number) => void, tipo?: string): Promise<{ testo: string; stato: number } | null> =>
+  new Promise((fatto) => {
+    const invio = new XMLHttpRequest();
+    const caduta = () => {
+      fatto(null);
+    };
+    invio.onabort = caduta;
+    segnale.addEventListener("abort", () => {
+      invio.abort();
+      caduta();
+    });
+    if (segnale.aborted) return;
+    spedisci(invio, file, dove, { partito, caduta, risposta: (testo, stato) => { fatto({ testo, stato }); } }, tipo);
+  });
 
 export const QuantoEPartito = ({ percento }: { percento: number }) => (
   <div className="flex items-center gap-3">
@@ -100,6 +125,35 @@ export const QuantoEPartito = ({ percento }: { percento: number }) => (
     <span className="text-secondario whitespace-nowrap text-testo-secondario tabular-nums">{percento < 100 ? `${String(percento)}%` : "La controllo…"}</span>
   </div>
 );
+
+// Il pulsante che apre la scelta dei file: il campo vero resta quello del browser, con la sua tastiera, e si vede solo il pulsante. «piu»: anche
+// più di uno insieme.
+export function ScegliIFile({ id, testo, accetta, piu = false, fermo, scegli, aspetto, descritto, campo }: { id: string; testo: string; accetta: string; piu?: boolean; fermo: boolean; scegli: (file: File[]) => unknown; aspetto: string; descritto?: string; campo?: React.RefObject<HTMLInputElement | null> }) {
+  return (
+    <div className="contents">
+      <input
+        ref={campo}
+        id={id}
+        type="file"
+        accept={accetta}
+        multiple={piu}
+        disabled={fermo}
+        aria-describedby={descritto}
+        // Si può riscegliere lo stesso file: se il campo lo tiene ancora, il browser non dice niente.
+        onClick={(evento) => {
+          evento.currentTarget.value = "";
+        }}
+        onChange={(evento) => {
+          void scegli([...(evento.target.files ?? [])]);
+        }}
+        className="peer sr-only"
+      />
+      <label htmlFor={id} className={`${aspetto} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-default peer-disabled:opacity-60`}>
+        {testo}
+      </label>
+    </div>
+  );
+}
 
 // Il campo del browser, com'è: dice da sé il nome del file scelto, e accetta anche un file trascinato sopra.
 export function CampoDellaContabile({

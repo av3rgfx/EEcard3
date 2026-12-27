@@ -32,6 +32,50 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
   return segreti ? conPezzo(conPezzo(jpeg, 0xe2, await sharp(foglio(160, 226, testo)).flatten().jpeg().toBuffer()), 0xfe, Buffer.from(SEGRETI.nota)) : jpeg;
 }
 
+// Lo stesso foglio fotografato davvero (sessione 7k): su un tavolo, storto, di traverso e con un'ombra. «angoli»: dove sta, da 0 a 1 sulla foto, in
+// alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra. Il marchio rosso della banca inventata è in alto a sinistra: si vede se
+// il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo.
+type Quattro = readonly [number, number][];
+export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
+export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1 }: { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number } = {}): Promise<Buffer> {
+  const [w, h] = [1000, 1414];
+  const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
+  const righe = pagina === 1 ? ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA BENASSI", "Beneficiario|MARTA FERRI", "IBAN del beneficiario|IT60 X054 2811 1010 0000 0123 456", "Causale|Affitto marzo 2027", "Importo|1.275,00 EUR", "Numero operazione|0000 1234 5678 PROVA"] : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}"><rect width="100%" height="100%" fill="#f7f5f0"/><rect x="90" y="80" width="120" height="70" rx="10" fill="#c81e1e"/>
+    ${riga(215, 40, "Banca di Prova")}${riga(262, 25, `${testo}, pagina ${String(pagina)}`, "#6b645d")}<rect x="90" y="295" width="820" height="2" fill="#ccc6bd"/>
+    ${righe.map((r, n) => riga(365 + n * 118, 23, r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, 34, r.split("|")[1] ?? "")).join("")}</svg>`;
+  const foglio = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
+  // Dal punto della foto a quello del foglio: il quadrato visto in prospettiva (Heckbert), al contrario.
+  const [a, b, c, d] = angoli.map(([x, y]) => [x * larga, y * alta] as const) as [Punto, Punto, Punto, Punto];
+  const [sx, sy] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
+  const [d1x, d1y, d2x, d2y] = [b[0] - c[0], b[1] - c[1], d[0] - c[0], d[1] - c[1]];
+  const sotto = d1x * d2y - d2x * d1y;
+  const [g, k] = [(sx * d2y - d2x * sy) / sotto, (d1x * sy - sx * d1y) / sotto];
+  const [m0, m1, m2, m3, m4, m5] = [b[0] - a[0] + g * b[0], d[0] - a[0] + k * d[0], a[0], b[1] - a[1] + g * b[1], d[1] - a[1] + k * d[1], a[1]];
+  const inversa = [m4 - m5 * k, m2 * k - m1, m1 * m5 - m2 * m4, m5 * g - m3, m0 - m2 * g, m2 * m3 - m0 * m5, m3 * k - m4 * g, m1 * g - m0 * k, m0 * m4 - m1 * m3] as const;
+  const punti = Buffer.alloc(larga * alta * 3);
+  // La grana di una foto, sempre la stessa: lo strumento che cerca il foglio deve rispondere sempre uguale.
+  let seme = grana;
+  const tavolo = confuso ? [226, 221, 212] : [104, 74, 50];
+  for (let y = 0; y < alta; y += 1)
+    for (let x = 0; x < larga; x += 1) {
+      const p = y * larga + x;
+      const z = inversa[6] * x + inversa[7] * y + inversa[8];
+      const [u, v] = [(inversa[0] * x + inversa[1] * y + inversa[2]) / z, (inversa[3] * x + inversa[4] * y + inversa[5]) / z];
+      const sulFoglio = u >= 0 && u < 1 && v >= 0 && v < 1;
+      const q = sulFoglio ? (Math.floor(v * h) * w + Math.floor(u * w)) * 3 : 0;
+      const vena = sulFoglio ? 0 : 9 * Math.sin(x / 23 + 3 * Math.sin(y / 310)) + 5 * Math.sin(x / 7);
+      // La luce viene da destra; l'ombra di chi fotografa entra dal basso.
+      const ombra = confuso ? (x + y < 0.5 * larga ? 0.55 : 1) : y - x * 0.35 > 0.86 * alta ? 0.7 : 1;
+      const luce = (0.72 + (0.28 * x) / larga) * ombra;
+      seme = (seme * 1_103_515_245 + 12_345) % 2_147_483_648;
+      const scarto = (seme / 2_147_483_648 - 0.5) * 9;
+      for (let colore = 0; colore < 3; colore += 1) punti[p * 3 + colore] = Math.max(0, Math.min(255, ((sulFoglio ? (foglio[q + colore] ?? 0) : (tavolo[colore] ?? 0) + vena) * luce + scarto)));
+    }
+  return sharp(punti, { raw: { width: larga, height: alta, channels: 3 } }).blur(0.6).jpeg({ quality: 90 }).toBuffer();
+}
+type Punto = readonly [number, number];
+
 // La foto più pesante che il server accetta: ogni colore di ogni punto è acceso o spento a caso, ogni volta diversa. 2000 × 2000 pesa 12,9 MB.
 // Con «grigia» i punti sono bianchi o neri: arriva più leggera, ma riscritta pesa di più.
 export async function soloGrana({ larga = 2000, alta = 2000, come = { quality: 100, chromaSubsampling: "4:4:4" }, girata = false, grigia = false }: Pick<Foto, "larga" | "alta" | "come" | "girata"> & { grigia?: boolean } = {}): Promise<Buffer> {

@@ -5,7 +5,7 @@ import { rispostaPerUnaFoto } from "../lavoro/foto.server.ts";
 import type { Route } from "./+types/contabile-foto";
 
 // Una foto della contabile di chi abita (pezzo 7, sessione 7j): il corpo della richiesta è la foto, senza il suo nome. La risposta è il numero
-// con cui poi si uniscono (contabile-che-parte.ts), o che cosa non va. La pagina che le manda arriva con la sessione 7k.
+// con cui poi si uniscono (contabile-che-parte.ts), o che cosa non va. Le manda lavoro/controlla-il-foglio.tsx.
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
   const { chi, accesso, viste } = await clienteConLeCase(request);

@@ -28,8 +28,8 @@ export type Pagina = {
   daQuando: number;
   invio: Invio;
 };
-// «rileggi»: il server risponde altro, e la pagina va riletta. I mesi, intanto, possono essere stati pagati, o l'ingresso scaduto.
-export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: string | null } | null; annuncio: string; rileggi: boolean };
+// «rileggi»: cresce quando il server risponde altro, e la pagina va riletta. I mesi, intanto, possono essere stati pagati, o l'ingresso scaduto.
+export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: string | null } | null; annuncio: string; rileggi: number };
 
 export type Risposta = { id: string } | { rifiuto: string; riprova: boolean } | "caduta" | "sito" | "altro";
 export type Strumenti = {
@@ -43,6 +43,7 @@ export type Strumenti = {
 // collegamento cade ogni volta, e riprovare per sempre consumerebbe la rete di chi manda.
 export const PRIMA_DI_MANDARLA_MS = 1_200;
 export const PRIMA_DI_RIPROVARE_MS = [2_000, 5_000, 12_000] as const;
+export const PRIMA_DI_RIUNIRE_MS = 3_000;
 
 const NON_VA: Record<PercheNonVa, string> = {
   "non-si-legge": "Questa foto non si legge più. Sceglila di nuovo.",
@@ -55,7 +56,7 @@ const NON_VA: Record<PercheNonVa, string> = {
 export class Fogli {
   readonly #strumenti: Strumenti;
   readonly #chiAscolta = new Set<() => void>();
-  #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: false };
+  #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0 };
   #prossimaChiave = 1;
   // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono.
   #lavori: Promise<void> = Promise.resolve();
@@ -78,7 +79,7 @@ export class Fogli {
   aggiungi(file: readonly File[]) {
     const { pagine } = this.#stato;
     if (pagine.length + file.length > FOTO_DI_UN_DOCUMENTO) {
-      this.#dici({ avviso: { testo: DELLE_FOTO["troppe-foto"], nome: null } });
+      this.avvisa(DELLE_FOTO["troppe-foto"]);
       return;
     }
     const nuove = file.map((f): Pagina => ({
@@ -89,6 +90,10 @@ export class Fogli {
     for (const { chiave } of nuove) this.#inFila(chiave, (p) => this.#prepara(p));
   }
 
+  // Ciò che si è scelto non va, e le pagine che ci sono restano.
+  avvisa(testo: string, nome: string | null = null) {
+    this.#dici({ avviso: { testo, nome } });
+  }
   togli(chiave: number) {
     const n = this.#posto(chiave);
     this.#via(chiave);
@@ -122,7 +127,7 @@ export class Fogli {
       const dritta = await this.#strumenti.raddrizza(p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
       if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
       else {
-        this.#dici({ avviso: { testo: "Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.", nome: null } });
+        this.avvisa("Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");
         this.#cambia(p.chiave, () => ({ preparo: false, strumento: false }));
         this.#fraPoco();
       }
@@ -158,6 +163,25 @@ export class Fogli {
     const numeri = this.#stato.pagine.map(({ invio }) => (invio.stato === "arrivata" ? invio.numero : ""));
     return numeri.length > 0 && numeri.every(Boolean) ? numeri : null;
   }
+  // Le unisce, con ciò che manda la pagina. «ferma»: una foto non è arrivata, e lo dice lei; o intanto la pagina si è chiusa.
+  async unisci(manda: (numeri: string[]) => Promise<{ testo: string; stato: number } | null>, segnale: AbortSignal) {
+    let [sparite, rotta] = [false, false];
+    for (;;) {
+      // Quelle che mancano partono adesso.
+      const numeri = await this.numeri();
+      if (!numeri || segnale.aborted) return "ferma";
+      const arrivata = await manda(numeri);
+      if (arrivata?.stato === 404 && !sparite) {
+        // Una foto non c'è più sul server, e non si sa quale: si rimandano tutte, che sono ancora qui. Una volta sola.
+        sparite = true;
+        this.dimenticaINumeri();
+      } else if (arrivata && arrivata.stato >= 500 && !rotta) {
+        // Con lo stesso numero del modulo: se la prima volta era riuscita, non se ne salva un'altra.
+        rotta = true;
+        await new Promise((r) => setTimeout(r, PRIMA_DI_RIUNIRE_MS));
+      } else return arrivata;
+    }
+  }
   chiudi() {
     clearTimeout(this.#sveglia);
     for (const { chiave } of this.#stato.pagine) this.#via(chiave);
@@ -166,7 +190,9 @@ export class Fogli {
 
   // --- Dentro.
   #dici(nuovo: Partial<Stato>) {
-    this.#stato = { ...this.#stato, ...nuovo };
+    // Lo stesso annuncio due volte di fila non si sentirebbe: uno spazio in più, e per il lettore di schermo è un altro.
+    const ripetuto = Boolean(nuovo.annuncio) && nuovo.annuncio === this.#stato.annuncio;
+    this.#stato = { ...this.#stato, ...nuovo, ...(ripetuto && { annuncio: `${nuovo.annuncio ?? ""}\u00a0` }) };
     for (const chi of this.#chiAscolta) chi();
   }
   readonly #posto = (chiave: number) => this.#stato.pagine.findIndex((p) => p.chiave === chiave);
@@ -199,7 +225,7 @@ export class Fogli {
         // Tolta intanto, o già cambiata di nuovo: non c'è niente da dire.
         if (this.#questa(chiave)?.versione !== versione) return;
         this.#via(chiave);
-        this.#dici({ avviso: { testo: NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], nome: p.file.name } });
+        this.avvisa(NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], p.file.name);
       }
     });
   }
@@ -215,7 +241,7 @@ export class Fogli {
     const doppia = await this.#giaQui(p.chiave, intera.jpeg);
     if (doppia !== null) {
       this.#via(p.chiave);
-      this.#dici({ avviso: { testo: `Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, nome: p.file.name } });
+      this.avvisa(`Questa foto c'è già: è la pagina ${String(doppia + 1)}.`, p.file.name);
       return;
     }
     const trovato = dritta ? "da-solo" : angoli ? "incerto" : "no";
@@ -233,6 +259,8 @@ export class Fogli {
     return null;
   }
   #cambiaCiòCheSiVede(chiave: number, come: (p: Pagina) => Partial<Pagina>, annuncio: string) {
+    // Finché si prepara per la prima volta non c'è niente da girare.
+    if (!this.#questa(chiave)?.intera) return;
     this.#cambia(chiave, (p) => ({ ...this.#daRifare(p), ...come(p) }));
     this.#inFila(chiave, async (p) => {
       const base = p[p.come];
@@ -284,7 +312,7 @@ export class Fogli {
       const pausa = PRIMA_DI_RIPROVARE_MS[volta];
       if (!siRiprova || pausa === undefined) {
         ora({ stato: "ferma", testo: this.#perche(chiave, risposta), siRiprova });
-        if (risposta === "altro" && eAncoraLei()) this.#dici({ rileggi: true });
+        if (risposta === "altro" && eAncoraLei()) this.#dici({ rileggi: this.#stato.rileggi + 1 });
         return;
       }
       ora({ stato: "riprovo" });

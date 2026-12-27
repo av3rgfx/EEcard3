@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { data, Link, redirect, useLoaderData, useRevalidator } from "react-router";
 import { TornaIndietro } from "../clienti/casa.tsx";
 import { ConIlNumero } from "../clienti/chiama.tsx";
 import { comeDi, daSostituire, lePossibili, mandata, paginaDellaContabile, type SceltaDeiMesi } from "../clienti/contabile.ts";
 import { conIlPunto } from "../clienti/giorni.ts";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
-import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, pallino, principaleNelFoglio, PulsanteConPerche, Riquadro, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
+import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, pallino, principaleNelFoglio, PulsanteConPerche, Riquadro, Rotella, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
 import { clienteConLeCase, nonTrovata } from "../guardiano/guardiano.server.ts";
 import { Icona } from "../icone.tsx";
-import { cheNonVa, NON_SI_LEGGE, QuantoEPartito, rispostaDi, spedisci } from "../lavoro/carica-la-contabile.tsx";
+import { cheCosE, cheNonVa, NON_SI_LEGGE, QuantoEPartito, rispostaDi, ScegliIFile, spedito } from "../lavoro/carica-la-contabile.tsx";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import type { Rifiuto } from "../lavoro/contabile.ts";
 import { rifiutoPerChiAbita } from "../lavoro/contabile-di-chi-abita.ts";
+import type { ControllaIlFoglio } from "../lavoro/controlla-il-foglio.tsx";
+import type { Fogli, Stato } from "../lavoro/fogli.ts";
+import { DELLE_FOTO, FOTO_DI_UN_DOCUMENTO } from "../lavoro/foto.ts";
 import { unita } from "../lavoro/importi.ts";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import type { Route } from "./+types/contabile";
 
 // Mandare la contabile del bonifico (pezzo 7, sessione 7h; disegno 02 di docs/schermate/7-revisione/; DESIGN.md, «Testi e forme dell'agente
-// nella sessione 7h»): si sceglie il file, si guarda, e parte solo con «Invia». Facoltativa: chi non lo fa mai non perde niente. Il numero
+// nella sessione 7h» e «7k»): si sceglie il file o si fotografa il foglio, si guarda, e parte solo con «Invia». Facoltativa: chi non lo fa mai non perde niente. Il numero
 // sta nell'indirizzo, come per il denaro: lo stesso indirizzo dopo l'invio dice com'è andata, e un secondo invio non ne salva due.
 
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
@@ -98,19 +101,28 @@ const Titolo = ({ titolo, sotto }: { titolo: string; sotto: string }) => (
   </div>
 );
 
-// «buono»: quello che si guarda e che parte. L'indirizzo per guardarlo vale solo in questa pagina.
-type Scelto = { stato: "nessuno" } | { stato: "buono"; file: File; url: string } | { stato: "rifiutato"; testo: string };
-const rifiutato = (no: Rifiuto | "non-si-legge"): Scelto => ({ stato: "rifiutato", testo: no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no) });
-type Esito = { esito: "incerto" } | { esito: "no"; testo: string };
+// «buono»: quello che si guarda e che parte. L'indirizzo per guardarlo vale solo in questa pagina. «foto»: il foglio è fotografato, e la parte
+// della pagina che lo mostra si scarica solo allora (sessione 7k).
+type Scelto = { stato: "nessuno" } | { stato: "buono"; file: File; url: string } | { stato: "apro" } | { stato: "foto"; fogli: Fogli; Controlla: typeof ControllaIlFoglio } | { stato: "rifiutato"; testo: string; nome?: string | null };
+const inParole = (no: Rifiuto | "non-si-legge") => (no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no));
+type Esito = { esito: "incerto"; testo: string } | { esito: "no"; testo: string };
 const inMegabyte = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const pesoDi = (byte: number) => (byte < 100_000 ? `${String(Math.max(1, Math.round(byte / 1000)))} KB` : `${inMegabyte.format(byte / 1_000_000)} MB`);
 const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.";
+const NON_ARRIVATE = "La contabile non è arrivata: la rete si è interrotta. Le foto sono ancora qui: premi di nuovo.";
+const NON_UNITE = "Non riusciamo a unire queste foto. Prova con meno foto, o manda il PDF della banca.";
 const NON_RIUSCITA = "La contabile non è partita. Ricarica la pagina e riprova; puoi anche farne a meno.";
+const UN_PDF_SOLO = "Un PDF alla volta: scegli solo quello di questo bonifico.";
+const PAGINA_A_META = "Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.";
+const SENZA_FOTO: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0 };
+const nessunoAscolta = () => () => undefined;
+const senzaFoto = () => SENZA_FOTO;
 
 function DaMandare({ pagina }: { pagina: Pagina }) {
   const { scelte, sostituisce } = pagina;
   const [scelto, setScelto] = useState<Scelto>({ stato: "nessuno" });
   const [percento, setPercento] = useState<number | null>(null);
+  const [unisco, setUnisco] = useState(false);
   const [esito, setEsito] = useState<Esito | null>(null);
   const [controllo, daCapo] = useControllo(esito);
   const { revalidate } = useRevalidator();
@@ -120,84 +132,150 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const mesi = scelte.find((s) => s.valore === quale) ?? (unoSolo ? scelte[0] : undefined);
   const conJavaScript = useConJavaScript();
 
-  const invio = useRef<XMLHttpRequest>(null);
+  const fogli = scelto.stato === "foto" ? scelto.fogli : null;
+  const fotografate = useSyncExternalStore(fogli?.ascolta ?? nessunoAscolta, fogli?.adesso ?? senzaFoto, senzaFoto);
+  useEffect(() => () => fogli?.chiudi(), [fogli]);
+  // Il server dice che qui non c'è più niente da mandare: la pagina riletta dice com'è adesso.
+  const { rileggi } = fotografate;
+  useEffect(() => {
+    if (rileggi > 0) void revalidate();
+  }, [rileggi, revalidate]);
+  // Le foto non andavano, e non ne è rimasta nessuna: si ricomincia da qui.
+  const { avviso } = fotografate;
+  const mostrato: Scelto = fogli && fotografate.pagine.length === 0 ? { stato: "rifiutato", testo: avviso?.testo ?? "", nome: avviso?.nome ?? null } : scelto;
+
+  const invio = useRef<AbortController>(null);
   const campo = useRef<HTMLInputElement>(null);
   const ultimo = useRef(0);
-  const scegli = useCallback(async (file: File | undefined) => {
-    // Chi chiude la finestra senza scegliere tiene quello di prima.
-    if (!file) return;
-    const questo = ++ultimo.current;
-    const no = await cheNonVa(file);
-    if (questo !== ultimo.current) return;
-    setEsito(null);
-    // Si guarda come PDF, qualunque cosa dica il file di sé.
-    setScelto(no ? rifiutato(no) : { stato: "buono", file, url: URL.createObjectURL(new Blob([file], { type: "application/pdf" })) });
-  }, []);
+  const scegli = useCallback(
+    async (file: File[]) => {
+      // Chi chiude la finestra senza scegliere tiene quello di prima.
+      const [primo] = file;
+      if (!primo) return;
+      const questo = ++ultimo.current;
+      const cosa = await Promise.all(file.map(cheCosE));
+      if (questo !== ultimo.current) return;
+      const foto = cosa.filter((c) => c === "foto").length;
+      const pdf = cosa.filter((c) => c === "pdf").length;
+      const no = cosa.findIndex((c) => c !== "foto" && c !== "pdf");
+      const perche =
+        no >= 0 ? inParole(cosa[no] as Rifiuto | "non-si-legge") : foto > 0 && pdf > 0 ? DELLE_FOTO.mescolati : pdf > 1 ? UN_PDF_SOLO : foto > FOTO_DI_UN_DOCUMENTO ? DELLE_FOTO["troppe-foto"] : null;
+      setEsito(null);
+      if (perche) {
+        // Le foto che ci sono già restano: rifarle costa.
+        if (fogli && fogli.adesso().pagine.length > 0) fogli.avvisa(perche, file[no]?.name);
+        else setScelto({ stato: "rifiutato", testo: perche });
+        return;
+      }
+      if (foto === 0) {
+        // Si guarda come PDF, qualunque cosa dica il file di sé.
+        setScelto({ stato: "buono", file: primo, url: URL.createObjectURL(new Blob([primo], { type: "application/pdf" })) });
+        return;
+      }
+      setScelto({ stato: "apro" });
+      try {
+        const { ControllaIlFoglio: Controlla, nuoviFogli } = await import("../lavoro/controlla-il-foglio.tsx");
+        if (questo !== ultimo.current) return;
+        const nuovi = nuoviFogli(`/casa/${pagina.casaId}/contabile/foto`);
+        nuovi.aggiungi(file);
+        setScelto({ stato: "foto", fogli: nuovi, Controlla });
+      } catch {
+        if (questo === ultimo.current) setScelto({ stato: "rifiutato", testo: PAGINA_A_META });
+      }
+    },
+    [fogli, pagina.casaId],
+  );
+  const aggiungi = async (file: File[]) => {
+    if (!fogli || file.length === 0) return;
+    const cosa = await Promise.all(file.map(cheCosE));
+    const no = cosa.findIndex((c) => c !== "foto");
+    const perche = cosa[no];
+    if (!perche || perche === "foto") fogli.aggiungi(file);
+    else fogli.avvisa(perche === "pdf" ? DELLE_FOTO.mescolati : inParole(perche), file[no]?.name);
+  };
   useEffect(() => {
     // Scelto prima che la pagina avesse JavaScript.
-    void scegli(campo.current?.files?.[0]);
-    return () => {
+    void scegli([...(campo.current?.files ?? [])]);
+  }, []);
+  useEffect(
+    () => () => {
+      ultimo.current = -1;
       invio.current?.abort();
       invio.current = null;
-    };
-  }, [scegli]);
+    },
+    [],
+  );
   const url = scelto.stato === "buono" ? scelto.url : null;
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
   }, [url]);
 
-  const inCorso = percento !== null || controllo === "controllo";
-  const troppoPresto = useIlTempoDiVederla(scelto);
+  const inCorso = percento !== null || unisco || controllo === "controllo";
+  // Ciò che si vede cambia anche mentre le foto si preparano o si correggono.
+  const troppoPresto = useIlTempoDiVederla(fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : scelto);
   const manda = async (evento: { preventDefault: () => void; timeStamp: number }) => {
     evento.preventDefault();
-    if (scelto.stato !== "buono" || !mesi || inCorso || invio.current || troppoPresto(evento)) return;
+    if (!mesi || inCorso || invio.current || troppoPresto(evento)) return;
+    if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     daCapo();
     setEsito(null);
-    setPercento(0);
-    const parte = new XMLHttpRequest();
+    const parte = new AbortController();
     invio.current = parte;
-    const { file } = scelto;
+    // Intanto ha lasciato la pagina: non parte più niente.
+    const eAncoraQui = () => invio.current === parte;
     const finito = (nuovo: Esito | null) => {
       invio.current = null;
       setPercento(null);
+      setUnisco(false);
       setEsito(nuovo);
     };
-    // Dopo averlo scelto può essere stato cancellato o cambiato: spedito così sembrerebbe la rete, e premere di nuovo non servirebbe mai.
-    const no = await cheNonVa(file);
-    // Intanto ha lasciato la pagina: non parte più niente.
-    if (invio.current !== parte) return;
-    if (no) {
-      finito(null);
-      setScelto(rifiutato(no));
+    const dove = new URLSearchParams({ modulo: pagina.modulo, per: pagina.per, a: mesi.aId, mesi: mesi.mesi.join(","), ...(sostituisce !== null && { sostituisce }) });
+    const strada = `/casa/${pagina.casaId}/contabile/file?${dove.toString()}`;
+    let arrivata: { testo: string; stato: number } | null;
+    let nelDubbio = NON_ARRIVATA;
+    if (mostrato.stato === "buono") {
+      setPercento(0);
+      const { file } = mostrato;
+      // Dopo averlo scelto può essere stato cancellato o cambiato: spedito così sembrerebbe la rete, e premere di nuovo non servirebbe mai.
+      const no = await cheNonVa(file);
+      if (!eAncoraQui()) return;
+      if (no) {
+        finito(null);
+        setScelto({ stato: "rifiutato", testo: inParole(no) });
+        return;
+      }
+      arrivata = await spedito(file, strada, parte.signal, setPercento);
+    } else {
+      setUnisco(true);
+      nelDubbio = NON_ARRIVATE;
+      const unite = await mostrato.fogli.unisci((numeri) => spedito(null, `${strada}&foto=${numeri.join(",")}`, parte.signal, () => undefined), parte.signal);
+      if (!eAncoraQui()) return;
+      if (unite === "ferma") {
+        finito(null);
+        return;
+      }
+      arrivata = unite;
+      if (arrivata && arrivata.stato >= 500) nelDubbio = NON_UNITE;
+    }
+    if (!eAncoraQui()) return;
+    if (!arrivata || arrivata.stato >= 500) {
+      finito({ esito: "incerto", testo: nelDubbio });
       return;
     }
-    const dove = new URLSearchParams({ modulo: pagina.modulo, per: pagina.per, a: mesi.aId, mesi: mesi.mesi.join(","), ...(sostituisce !== null && { sostituisce }) });
-    spedisci(parte, file, `/casa/${pagina.casaId}/contabile/file?${dove.toString()}`, {
-      partito: setPercento,
-      caduta() {
-        finito({ esito: "incerto" });
-      },
-      risposta(testo, stato) {
-        const { rifiuto, perche } = rispostaDi<{ rifiuto: string; perche: string }>(testo);
-        if (rifiuto) {
-          finito(null);
-          setScelto({ stato: "rifiutato", testo: rifiuto });
-          return;
-        }
-        // La conferma la dà la pagina riletta, dal database: fino ad allora il pulsante resta spento.
-        if (stato === 200 || perche) {
-          void revalidate().then(() => {
-            finito(perche ? { esito: "no", testo: perche } : null);
-          });
-          return;
-        }
-        finito(stato >= 500 ? { esito: "incerto" } : { esito: "no", testo: NON_RIUSCITA });
-      },
-    });
+    const { rifiuto, perche } = rispostaDi<{ rifiuto: string; perche: string }>(arrivata.testo);
+    if (rifiuto) {
+      // Le foto restano: rifarle costa.
+      finito(mostrato.stato === "foto" ? { esito: "no", testo: rifiuto } : null);
+      if (mostrato.stato === "buono") setScelto({ stato: "rifiutato", testo: rifiuto });
+      return;
+    }
+    // La conferma la dà la pagina riletta, dal database: fino ad allora il pulsante resta spento.
+    if (arrivata.stato === 200 || arrivata.stato === 404 || perche) await revalidate();
+    finito(arrivata.stato === 200 ? null : { esito: "no", testo: perche ?? NON_RIUSCITA });
   };
 
-  const errore = inCorso ? null : controllo === "non-registrato" ? NON_ARRIVATA : esito?.esito === "no" ? esito.testo : null;
-  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ?? (scelto.stato === "rifiutato" ? scelto : null));
+  const errore = inCorso ? null : controllo === "non-registrato" || esito?.esito === "no" ? (esito?.testo ?? null) : null;
+  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ?? (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
   const riquadro = errore && (
     <p id="invio-esito" role="alert" tabIndex={-1} data-fuoco-errore="" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
       <ConIlNumero testo={unita(errore)} telefono={pagina.telefono} />
@@ -220,7 +298,9 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const a = mesi?.a ?? (unoSolo ? primo.a : null);
   const pulsante = sostituisce !== null ? "Sostituisci la contabile" : a && (mesi ?? primo).daSolo ? `Invia a ${a}` : "Invia la contabile";
   const soloUna = scelte.length === 1;
-  const perche = scelto.stato !== "buono" ? null : mesi ? null : "Scegli per quale canone è il bonifico.";
+  const daFoto = mostrato.stato === "foto";
+  const siPuoInviare = mostrato.stato === "buono" || (daFoto && !fotografate.pagine.some((p) => p.correggi));
+  const perche = !siPuoInviare ? null : !mesi ? "Scegli per quale canone è il bonifico." : (fogli?.perche() ?? null);
   const chiLaApre = a ?? "chi riceve il bonifico";
   return (
     <>
@@ -231,21 +311,28 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
             {sostituisce !== null
               ? `Quella nuova prende il posto di quella inviata ${pagina.inviataPrima ?? ""}: ${chiLaApre} vede solo quella nuova, senza un altro messaggio. Quella di prima la apri solo tu, e ƎE.`
               : `${conIlPunto(`È il documento con cui la banca dice che hai fatto il bonifico${a ? ` a ${a}` : ""}`)} Se vuoi mandarla, aiuta a riconoscere i soldi quando arrivano.`}
+            {mostrato.stato !== "buono" && !daFoto && " Va bene il PDF della banca, una schermata dell'app o una foto del foglio."}
           </p>
           {!soloUna && <PerQualeCanone scelte={scelte} scelta={mesi} scegli={setQuale} fermo={inCorso} conIlNome={!unoSolo} />}
-          <IlFile scelto={scelto} campo={campo} scegli={scegli} fermo={inCorso} />
-          <p className="text-secondario text-testo-secondario wrap-anywhere">
-            {scelto.stato !== "buono" && `Non parte niente finché non premi «${pulsante}». `}
+          {mostrato.stato === "foto" ? <mostrato.Controlla fogli={mostrato.fogli} stato={fotografate} fermo={inCorso} aggiungi={aggiungi} /> : <IlFile scelto={mostrato} campo={campo} scegli={scegli} fermo={inCorso} />}
+          <p className="text-secondario text-testo-secondario first-letter:uppercase wrap-anywhere">
+            {daFoto ? `${chiLaApre} non vede niente finché non premi «${pulsante}». ` : mostrato.stato !== "buono" && `Non parte niente finché non premi «${pulsante}». `}
             {`La possono aprire solo ${chiLaApre}, ƎE e tu. Chi abita con te e gli altri proprietari leggono solo che l'hai mandata.`}
           </p>
-          {scelto.stato === "buono" && (
+          {siPuoInviare && (
             <div className="flex flex-col gap-3">
               {percento !== null && <QuantoEPartito percento={percento} />}
+              {unisco && (
+                <p role="status" className="text-secondario text-testo-secondario">
+                  Aspetto le foto e preparo la contabile…
+                </p>
+              )}
               {controllo === "controllo" ? (
                 <Controllo cosa="la contabile è arrivata" />
               ) : (
                 <div className={filaDelFoglio}>
                   <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso} />
+                  {daFoto && <ScegliIFile id="altro-file" testo="Scegli un altro file" accetta={PDF_O_FOTO} piu fermo={inCorso} scegli={scegli} aspetto={`${secondarioNelFoglio} ${comeCollegamento}`} />}
                 </div>
               )}
             </div>
@@ -287,9 +374,9 @@ function PerQualeCanone({ scelte, scelta: questa, scegli, fermo, conIlNome }: { 
   );
 }
 
-// Il campo vero resta quello del browser, con la sua tastiera: si vede il suo pulsante. Un file scelto si può guardare prima che parta: è
-// facile prendere quello sbagliato (DESIGN.md, «Organizzazione»).
-function IlFile({ scelto, campo, scegli, fermo }: { scelto: Scelto; campo: React.RefObject<HTMLInputElement | null>; scegli: (file: File | undefined) => unknown; fermo: boolean }) {
+const PDF_O_FOTO = "application/pdf,.pdf,image/*";
+// Un file scelto si può guardare prima che parta: è facile prendere quello sbagliato (DESIGN.md, «Organizzazione»).
+function IlFile({ scelto, campo, scegli, fermo }: { scelto: Scelto; campo: React.RefObject<HTMLInputElement | null>; scegli: (file: File[]) => unknown; fermo: boolean }) {
   const buono = scelto.stato === "buono";
   return (
     <div className={`flex min-w-0 flex-col gap-3 rounded-interno bg-tenue p-4 ${buono ? "border border-linea" : "items-center border border-dashed border-contorno py-8 text-center"}`}>
@@ -302,38 +389,38 @@ function IlFile({ scelto, campo, scegli, fermo }: { scelto: Scelto; campo: React
           </p>
         </div>
       )}
-      {scelto.stato === "rifiutato" && <Riquadro id="file-esito" testo={scelto.testo} />}
+      {scelto.stato === "rifiutato" && (
+        <>
+          <Riquadro id="file-esito" testo={scelto.testo} />
+          {scelto.nome && <p className="text-secondario text-testo-secondario wrap-anywhere">{scelto.nome}</p>}
+        </>
+      )}
+      {scelto.stato === "apro" && (
+        <p role="status" className="flex items-center gap-3 text-base">
+          <Rotella className="text-rame" />
+          Apro la foto…
+        </p>
+      )}
       <div className={buono ? filaDelFoglio : "flex w-full max-w-xs flex-col"}>
         {buono && (
           <a href={scelto.url} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento}`}>
             Guarda il file
           </a>
         )}
-        <input
-          ref={campo}
+        <ScegliIFile
           id="file"
-          type="file"
-          accept="application/pdf,.pdf"
-          disabled={fermo}
-          aria-describedby={scelto.stato === "rifiutato" ? "file-esito file-aiuto" : "file-aiuto"}
-          // Si può riscegliere lo stesso file: se il campo lo tiene ancora, il browser non dice niente.
-          onClick={(evento) => {
-            evento.currentTarget.value = "";
-          }}
-          onChange={(evento) => {
-            void scegli(evento.target.files?.[0]);
-          }}
-          className="peer sr-only"
+          campo={campo}
+          testo={buono ? "Cambia file" : scelto.stato === "rifiutato" ? "Scegli un altro file" : "Scegli il file o fai una foto"}
+          accetta={PDF_O_FOTO}
+          piu
+          fermo={fermo}
+          scegli={scegli}
+          aspetto={`${buono ? secondarioNelFoglio : principaleNelFoglio} ${comeCollegamento}`}
+          descritto={scelto.stato === "rifiutato" ? "file-esito file-aiuto" : "file-aiuto"}
         />
-        <label
-          htmlFor="file"
-          className={`${buono ? secondarioNelFoglio : principaleNelFoglio} ${comeCollegamento} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-default peer-disabled:opacity-60`}
-        >
-          {buono ? "Cambia file" : scelto.stato === "rifiutato" ? "Scegli un altro file" : "Scegli il file"}
-        </label>
       </div>
       <p id="file-aiuto" className={`text-secondario text-testo-secondario ${buono ? "sr-only" : ""}`}>
-        Un PDF fino a 20 pagine. Al massimo 20&nbsp;MB.
+        Un PDF fino a 20 pagine e 20&nbsp;MB, oppure fino a 5 foto.
       </p>
     </div>
   );
