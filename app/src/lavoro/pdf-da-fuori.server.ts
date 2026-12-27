@@ -8,38 +8,46 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as FlussoDiNode } from "node:stream/web";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
-import { fila } from "../fila.ts";
+import { fila, TroppaAttesa } from "../fila.ts";
 import { haLaPagina } from "../typst.server.ts";
 import type { Esecutore } from "./case.server.ts";
-import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type Rifiuto } from "./contabile.ts";
+import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type Rifiuto, type RifiutoDellaFila } from "./contabile.ts";
 
 // Un PDF che arriva da fuori: come si riceve, si controlla, si salva e si apre (pezzo 6, sessione 6e; ARCHITECTURE.md, «Esiti della sessione
 // 6e»). Una lavorazione sola per tutte e due le contabili, quella di ƎE (contabile.server.ts) e quella di chi abita (sessione 7h,
 // contabile-di-chi-abita.server.ts). Chi può caricarlo e chi può aprirlo lo decide chi chiama, prima. Una contabile fotografata passa di qui
 // dopo che le sue foto sono diventate un PDF (sessione 7j, foto.server.ts).
 
-// Un file da controllare, riscrivere o salvare per volta, PDF o foto: l'app sta in 256 MB. Chi aspetta ha già il suo sul disco.
-export const unaPerVolta = fila(1);
+// Chi lo manda. «banco»: chi lavora in agenzia, che passa davanti ai clienti in attesa.
+export type Chi = { id: string; banco: boolean };
+// Un file da controllare, riscrivere o salvare per volta, PDF o foto: l'app sta in 256 MB. Chi aspetta ha già il suo sul disco. Scalingo chiude
+// una richiesta dopo un minuto: con questa attesa e i tempi di Typst (programmi.server.ts) la risposta arriva prima.
+export const ATTESA_MASSIMA_MS = 20_000;
+const laFila = fila(1);
+export const unaPerVolta = <Esito>(chi: Chi, lavoro: () => Promise<Esito>) => laFila(lavoro, { davanti: chi.banco, alMassimoMs: ATTESA_MASSIMA_MS });
 // Il file non sta mai intero in memoria, né arrivando né uscendo: la strada verso il database ne fa più copie, e con cinque da
 // 20 MB caricate e dieci aperte insieme l'app si fermava (fine del pezzo 6).
 const PEZZO_CHE_ARRIVA = 256 * 1024;
 // La rete che cambia a metà (dal Wi-Fi al cellulare) qui sembra ancora aperta: senza un limite si aspettano minuti byte che non arrivano, e
 // chi ha mandato il file legge «Controllo se è arrivata…» senza poter premere di nuovo. Lenta non è muta: a ogni pezzo si ricomincia.
 const SILENZIO_MS = 15_000;
-// Quanti file manda insieme una persona, fra PDF e foto: quante sono le foto di un foglio. Di più, una sola potrebbe riempire il disco e far
-// aspettare tutti (sessione 7j): si dice di no prima di leggerne un byte.
+// Quanti file stanno insieme sul disco, che è temporaneo e di tutti: cinque per persona, così una sola non fa aspettare le altre, e venti fra
+// tutti i clienti, cioè 400 MB. Chi lavora in agenzia ha solo il suo limite: i clienti non gli tolgono il posto. Oltre, si dice di no prima di
+// leggere un byte (sessione 7j).
 export const FILE_INSIEME = 5;
-const inArrivo = new Map<string, number>();
-export async function seCeNePosto<Esito>(chi: string, ricevi: () => Promise<Esito>): Promise<Esito | { esito: "rifiutata"; perche: "troppi-insieme" }> {
-  const suoi = inArrivo.get(chi) ?? 0;
-  if (suoi >= FILE_INSIEME) return { esito: "rifiutata", perche: "troppi-insieme" };
-  inArrivo.set(chi, suoi + 1);
+export const FILE_DEI_CLIENTI = 20;
+const inArrivo: Chi[] = [];
+export async function seCeNePosto<Esito>(chi: Chi, ricevi: () => Promise<Esito>): Promise<Esito | { esito: "rifiutata"; perche: RifiutoDellaFila }> {
+  if (inArrivo.filter((c) => c.id === chi.id).length >= FILE_INSIEME) return { esito: "rifiutata", perche: "troppi-insieme" };
+  if (!chi.banco && inArrivo.filter((c) => !c.banco).length >= FILE_DEI_CLIENTI) return { esito: "rifiutata", perche: "troppa-coda" };
+  inArrivo.push(chi);
   try {
     return await ricevi();
+  } catch (errore) {
+    if (errore instanceof TroppaAttesa) return { esito: "rifiutata", perche: "troppa-coda" };
+    throw errore;
   } finally {
-    const restano = (inArrivo.get(chi) ?? 1) - 1;
-    if (restano > 0) inArrivo.set(chi, restano);
-    else inArrivo.delete(chi);
+    inArrivo.splice(inArrivo.indexOf(chi), 1);
   }
 }
 // Una cartella che apre solo l'app, tolta sempre.
@@ -59,9 +67,9 @@ export const IL_CONTENUTO = sql`(select string_agg(contenuto, ''::bytea order by
 
 // Quanto pesa ciò che è sul disco, e l'impronta di ciò che è arrivato.
 export type Scritto = { peso: number; impronta: string };
-// Ciò che arriva. «chi»: la persona o l'account di lavoro che lo manda. «dichiarati»: il peso scritto nella richiesta, che può mancare o essere
+// Ciò che arriva. «dichiarati»: il peso scritto nella richiesta, che può mancare o essere
 // falso. Con «daFoto» il file si fa dalle foto già mandate, e il corpo non c'è; null: non sono sue, o non ci sono più.
-export type Arriva = { chi: string; corpo: ReadableStream<Uint8Array> | null; dichiarati: number | null; daFoto: ((cartella: string, file: string) => Promise<Scritto | Rifiuto | null>) | null };
+export type Arriva = { chi: Chi; corpo: ReadableStream<Uint8Array> | null; dichiarati: number | null; daFoto: ((cartella: string, file: string) => Promise<Scritto | Rifiuto | null>) | null };
 
 type NonSalvata = { esito: "rifiutata"; perche: Rifiuto } | { esito: "non-trovata" };
 export async function conIlPdf<Esito>({ chi, corpo, dichiarati, daFoto }: Arriva, salva: (pdf: PdfDaSalvare) => Promise<Esito>): Promise<Esito | NonSalvata> {
@@ -75,14 +83,18 @@ export async function conIlPdf<Esito>({ chi, corpo, dichiarati, daFoto }: Arriva
       if (!scritto) return { esito: "non-trovata" };
       if (typeof scritto === "string") return { esito: "rifiutata", perche: scritto };
       const { peso, impronta } = scritto;
-      const perche = rifiutoSubito(peso, await pezzoDi(file, 0)) ?? ((await finisce(file, peso)) ? null : "non-si-apre") ?? (await unaPerVolta(() => rifiutoDaDentro(file)));
+      const perche = rifiutoSubito(peso, await pezzoDi(file, 0)) ?? ((await finisce(file, peso)) ? null : "non-si-apre");
       if (perche) return { esito: "rifiutata", perche };
       const aPezzi = async (tx: Esecutore) => {
         await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
         let n = 0;
         for await (const pezzo of createReadStream(file, { highWaterMark: PEZZO_CHE_ARRIVA })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
       };
-      return unaPerVolta(() => salva({ impronta, aPezzi }));
+      // Un turno solo: chi ha aspettato per il controllo non torna in fondo alla fila per salvare.
+      return unaPerVolta(chi, async () => {
+        const daDentro = await rifiutoDaDentro(file);
+        return daDentro ? { esito: "rifiutata", perche: daDentro } : salva({ impronta, aPezzi });
+      });
     }),
   );
 }

@@ -1,5 +1,5 @@
 // La contabile di chi abita (pezzo 7, sessione 7h): ciò che serve sia al server sia alla pagina.
-import type { Rifiuto } from "./contabile.ts";
+import { DELLA_FILA, type Rifiuto } from "./contabile.ts";
 import { DELLE_FOTO } from "./foto.ts";
 
 // «Non è arrivato» arriva con il pezzo 9, «arrivato a ƎE» con il 17-bis.
@@ -18,6 +18,9 @@ export function rifiutoPerChiAbita(perche: Rifiuto): string {
       return "Questo file è troppo grande: al massimo 20 MB. Serve solo la contabile di questo bonifico.";
     case "troppe-pagine":
       return "Questo file è troppo lungo: al massimo 20 pagine. Serve solo la contabile di questo bonifico.";
+    case "troppi-insieme":
+    case "troppa-coda":
+      return DELLA_FILA[perche];
     default:
       return DELLE_FOTO[perche];
   }

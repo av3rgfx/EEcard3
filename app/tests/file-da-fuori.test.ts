@@ -1,0 +1,224 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
+import { unPdf } from "../prova/pdf-finti";
+import { fila, TroppaAttesa } from "../src/fila";
+import { rifiutoInParole } from "../src/lavoro/contabile";
+import { rifiutoPerChiAbita } from "../src/lavoro/contabile-di-chi-abita";
+import { ATTESA_MASSIMA_MS, conIlPdf, FILE_DEI_CLIENTI, FILE_INSIEME, type Chi } from "../src/lavoro/pdf-da-fuori.server";
+import { componi, haLaPagina } from "../src/typst.server";
+import { contabiliInArrivo } from "./aiuto";
+
+// Chi aspetta e chi passa, con i file che arrivano da fuori (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»): il banco
+// davanti, nessuno che aspetta senza fine, nessuno che riempie da solo la fila e il disco. Il database qui non serve.
+
+const cartella = mkdtempSync(path.join(tmpdir(), "connetto-fila-"));
+const typst = process.env.CONNETTO_TYPST;
+const { inSospeso, via } = contabiliInArrivo();
+afterEach(() => {
+  vi.useRealTimers();
+  if (typst === undefined) delete process.env.CONNETTO_TYPST;
+  else process.env.CONNETTO_TYPST = typst;
+});
+afterAll(() => {
+  rmSync(cartella, { recursive: true });
+  via();
+});
+// Al posto di Typst: ci mette quanto diciamo. Di un PDF dice che si apre, e che la pagina 21 non c'è.
+const conTypstLento = (secondi: string) => {
+  const dove = path.join(cartella, `lento-${secondi}`);
+  writeFileSync(dove, `#!/bin/sh\n/bin/sleep ${secondi}\ncase "$*" in *"--format png"*) printf '\\211PNG';; *query*) read -r riga; case "$riga" in *"page: 21"*) exit 1;; esac; printf 1;; *) printf '%%PDF-';; esac\n`);
+  chmodSync(dove, 0o755);
+  process.env.CONNETTO_TYPST = dove;
+};
+const anteprima = () => componi({ modello: "ricevuta.typ", dati: {}, immagine: { ppi: 90 } });
+const ricevuta = () => componi({ modello: "ricevuta.typ", dati: {} });
+
+const cliente = (n: number): Chi => ({ id: `cliente-${String(n)}`, banco: false });
+const SARA: Chi = { id: "sara", banco: true };
+// Un corpo da leggere, che conta se qualcuno l'ha letto. Con «maiFinito» arriva un pezzo e poi più niente, finché non si chiude.
+function corpo({ maiFinito = false } = {}) {
+  let letti = 0;
+  let chiudi = () => undefined as unknown;
+  const flusso = new ReadableStream<Uint8Array>(
+    {
+      pull(strada) {
+        letti += 1;
+        if (letti === 1) strada.enqueue(new Uint8Array(unPdf()));
+        if (!maiFinito) strada.close();
+        else if (letti === 1) chiudi = () => { strada.close(); };
+        else return new Promise(() => undefined);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { flusso, letti: () => letti, chiudi: () => chiudi() };
+}
+const manda = <E>(chi: Chi, salva: () => Promise<E>, flusso = corpo().flusso) => conIlPdf({ chi, corpo: flusso, dichiarati: null, daFoto: null }, salva);
+const salvata = () => Promise.resolve({ esito: "salvata" as const });
+const CODA = { esito: "rifiutata", perche: "troppa-coda" };
+
+describe("la fila", () => {
+  test("uno per volta, nell'ordine in cui arrivano; chi sta davanti passa prima di chi aspetta, mai prima di chi lavora", async () => {
+    const una = fila(1);
+    const ordine: string[] = [];
+    const lavora = (chi: string, davanti = false) => una(() => new Promise<void>((fatto) => { ordine.push(chi); setTimeout(fatto, 5); }), { davanti });
+    await Promise.all([lavora("a"), lavora("b"), lavora("c"), lavora("sara", true), lavora("sara di nuovo", true), lavora("d")]);
+    expect(ordine).toEqual(["a", "sara", "sara di nuovo", "b", "c", "d"]);
+  });
+  test("chi aspetta oltre il suo massimo se ne va, e il posto resta agli altri", async () => {
+    const una = fila(1);
+    let finisci = () => undefined as unknown;
+    const primo = una(() => new Promise<void>((fatto) => { finisci = fatto; }));
+    const partito = vi.fn(() => Promise.resolve());
+    const [stanco, paziente] = [una(partito, { alMassimoMs: 20 }), una(() => Promise.resolve("fatto"))];
+    await expect(stanco).rejects.toBeInstanceOf(TroppaAttesa);
+    finisci();
+    await primo;
+    expect(await paziente).toBe("fatto");
+    expect(partito).not.toHaveBeenCalled();
+    // E dopo la fila è libera davvero.
+    expect(await una(() => Promise.resolve("ancora"), { alMassimoMs: 20 })).toBe("ancora");
+  });
+});
+
+describe("i programmi: il banco davanti, e nessuno che non parte mai", () => {
+  test("con anteprime una dietro l'altra, un PDF da fuori ha il suo turno", async () => {
+    conTypstLento("0.1");
+    let ancora = true;
+    // Sei persone che aprono un'anteprima dopo l'altra: in coda ce n'è sempre qualcuna.
+    const senzaFine = Array.from({ length: 6 }, async () => {
+      while (ancora) await anteprima().catch(() => undefined);
+    });
+    await new Promise((dopo) => setTimeout(dopo, 150));
+    const inizio = performance.now();
+    const pagina = await haLaPagina(path.join(cartella, "contabile.pdf"), 1).finally(() => { ancora = false; });
+    expect(pagina).toBe(true);
+    // Chi era già in coda, al massimo quattro, e poi lui.
+    expect(performance.now() - inizio).toBeLessThan(1500);
+    await Promise.all(senzaFine);
+  });
+  test("una ricevuta passa davanti ai PDF da fuori in coda, e una lavora accanto a un PDF che si controlla", async () => {
+    conTypstLento("0.3");
+    const finiti: string[] = [];
+    const segna = (chi: string, che: Promise<unknown>) => che.then(() => finiti.push(chi));
+    const pdf = (n: number) => segna(`pdf ${String(n)}`, haLaPagina(path.join(cartella, "contabile.pdf"), 1));
+    await Promise.all([pdf(1), pdf(2), pdf(3), pdf(4), segna("ricevuta", ricevuta())]);
+    expect(finiti.indexOf("ricevuta")).toBeLessThan(4);
+    expect(finiti.slice(2, 4)).toContain("ricevuta");
+    // Come prima della 7j: un PDF che si controlla lascia lavorare il banco.
+    const inizio = performance.now();
+    await Promise.all([pdf(5), ricevuta()]);
+    expect(performance.now() - inizio).toBeLessThan(550);
+  });
+  test("se il banco non smette mai, un PDF da fuori aspetta al massimo dieci secondi, e lo si dice", async () => {
+    conTypstLento("0.4");
+    let ancora = true;
+    const senzaFine = Array.from({ length: 6 }, async () => {
+      while (ancora) await ricevuta().catch(() => undefined);
+    });
+    await new Promise((dopo) => setTimeout(dopo, 100));
+    const inizio = performance.now();
+    const esito = await manda(cliente(1), salvata).finally(() => { ancora = false; });
+    expect(esito).toEqual(CODA);
+    expect(performance.now() - inizio).toBeLessThan(12_000);
+    expect(inSospeso()).toEqual([]);
+    await Promise.all(senzaFine);
+  }, 20_000);
+});
+
+describe("chi manda un file", () => {
+  // Occupa la fila finché non si chiama «finisci».
+  const chiLaOccupa = async () => {
+    let finisci = () => undefined as unknown;
+    const comincia = Promise.withResolvers<undefined>();
+    const suo = manda(cliente(0), () => new Promise<{ esito: "salvata" }>((fatto) => { finisci = () => { fatto({ esito: "salvata" }); }; comincia.resolve(undefined); }));
+    await comincia.promise;
+    return { suo, finisci: () => finisci() };
+  };
+  // Finché quei file sono arrivati e aspettano.
+  const inAttesa = (quanti: number) => vi.waitFor(() => { expect(inSospeso()).toHaveLength(quanti); });
+
+  test("il PDF che carica chi lavora in agenzia passa davanti a quelli dei clienti che aspettano", async () => {
+    conTypstLento("0");
+    const { suo, finisci } = await chiLaOccupa();
+    const ordine: string[] = [];
+    const segna = (nome: string) => () => { ordine.push(nome); return salvata(); };
+    const clienti = [1, 2, 3].map((n) => manda(cliente(n), segna(`cliente ${String(n)}`)));
+    await inAttesa(4);
+    await new Promise((dopo) => setTimeout(dopo, 100));
+    const sara = manda(SARA, segna("sara"));
+    await inAttesa(5);
+    await new Promise((dopo) => setTimeout(dopo, 100));
+    finisci();
+    expect(await Promise.all([suo, sara, ...clienti])).toEqual(Array.from({ length: 5 }, () => ({ esito: "salvata" })));
+    expect(ordine[0]).toBe("sara");
+    expect(inSospeso()).toEqual([]);
+  });
+
+  test("dopo venti secondi in fila si smette di aspettare: si dice, non si salva niente e il file si toglie dal disco", async () => {
+    conTypstLento("0");
+    const { suo, finisci } = await chiLaOccupa();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const salva = vi.fn(salvata);
+    const stanco = manda(cliente(1), salva);
+    // Il file intero è sul disco, e adesso aspetta. Il tempo vero qui lo dà setInterval, che non è finto.
+    await new Promise<void>((dopo) => {
+      const giro = setInterval(() => {
+        clearInterval(giro);
+        dopo();
+      }, 200);
+    });
+    vi.advanceTimersByTime(ATTESA_MASSIMA_MS);
+    expect(await stanco).toEqual(CODA);
+    expect(salva).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    finisci();
+    await suo;
+    expect(inSospeso()).toEqual([]);
+    // La fila è libera: quello dopo passa subito.
+    expect(await manda(cliente(1), salvata)).toEqual({ esito: "salvata" });
+    // Scalingo chiude una richiesta dopo un minuto: prima deve essere arrivata la nostra frase.
+    expect(ATTESA_MASSIMA_MS).toBeLessThanOrEqual(20_000);
+  });
+
+  test("una persona ne manda al massimo cinque insieme: il sesto si rifiuta senza leggerlo, anche per chi lavora in agenzia", async () => {
+    conTypstLento("0");
+    for (const chi of [cliente(1), SARA]) {
+      const aperti = Array.from({ length: FILE_INSIEME }, () => corpo({ maiFinito: true }));
+      const suoi = aperti.map((c) => manda(chi, salvata, c.flusso));
+      await inAttesa(FILE_INSIEME);
+      const sesto = corpo();
+      expect(await manda(chi, salvata, sesto.flusso)).toEqual({ esito: "rifiutata", perche: "troppi-insieme" });
+      expect(sesto.letti()).toBe(0);
+      // Un'altra persona manda il suo.
+      expect(await manda(cliente(2), salvata)).toEqual({ esito: "salvata" });
+      for (const c of aperti) c.chiudi();
+      expect(await Promise.all(suoi)).toEqual(suoi.map(() => ({ esito: "salvata" })));
+      expect(await manda(chi, salvata)).toEqual({ esito: "salvata" });
+    }
+  });
+
+  test("tutti i clienti insieme ne tengono sul disco al massimo venti: il ventunesimo si rifiuta senza leggerlo, e Sara carica lo stesso", async () => {
+    conTypstLento("0");
+    const aperti = Array.from({ length: FILE_DEI_CLIENTI }, () => corpo({ maiFinito: true }));
+    const loro = aperti.map((c, n) => manda(cliente(Math.floor(n / FILE_INSIEME) + 1), salvata, c.flusso));
+    await inAttesa(FILE_DEI_CLIENTI);
+    const [altro, sara] = [corpo(), corpo()];
+    expect(await manda(cliente(99), salvata, altro.flusso)).toEqual(CODA);
+    expect(altro.letti()).toBe(0);
+    expect(await manda(SARA, salvata, sara.flusso)).toEqual({ esito: "salvata" });
+    for (const c of aperti) c.chiudi();
+    await Promise.all(loro);
+    expect(inSospeso()).toEqual([]);
+    expect(await manda(cliente(99), salvata)).toEqual({ esito: "salvata" });
+  });
+
+  test("le due frasi, per chi abita e per chi lavora in agenzia", () => {
+    for (const frase of [rifiutoPerChiAbita, rifiutoInParole]) {
+      expect(frase("troppa-coda")).toBe("In questo momento arrivano molti file, e questo non è stato salvato. Sceglilo di nuovo tra qualche minuto.");
+      expect(frase("troppi-insieme")).toBe("Stai già mandando altri file. Aspetta che finiscano, poi scegli di nuovo questo.");
+    }
+  });
+});

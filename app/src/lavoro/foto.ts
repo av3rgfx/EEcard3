@@ -1,5 +1,6 @@
 // Una pagina fotografata (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»): che cosa si accetta e come si dice di no. Le stesse
 // regole sul server, che decide (foto.server.ts), e per la pagina che le manderà (sessione 7k).
+import type { RifiutoDellaFila } from "./contabile.ts";
 
 // Un documento è di al massimo 5 foto: una contabile è un foglio o due. Un PDF della banca arriva a 20 pagine, e non si mescola con le foto.
 export const FOTO_DI_UN_DOCUMENTO = 5;
@@ -11,8 +12,8 @@ export const INIZIO_DELLA_FOTO = 256 * 1024;
 export const FOTO_AL_GIORNO = { cliente: 40, lavoro: 200 } as const;
 
 // Di una foto sola, e di un documento fatto con le foto.
-export type RifiutoDellaFoto = "non-foto" | "non-si-prepara" | "foto-troppo-grande" | "troppe-oggi" | "troppi-insieme";
-export type RifiutoDelleFoto = "troppe-foto" | "mescolati" | "troppi-insieme";
+export type RifiutoDellaFoto = "non-foto" | "non-si-prepara" | "foto-troppo-grande" | "troppe-oggi" | RifiutoDellaFila;
+export type RifiutoDelleFoto = "troppe-foto" | "mescolati";
 
 // Dal contenuto, mai dal nome, e PRIMA di aprirla. Si accetta solo il JPEG che fa un browser: normale, a 8 bit, con uno o tre colori, tutti nella
 // prima passata, fino a 4 milioni di punti. I progressivi e quelli in più passate chiedono in memoria la foto intera. Si legge un pezzo dopo
@@ -46,12 +47,11 @@ const SENZA_PUNTI = new Set([0xc4, 0xdb, 0xdd, 0xfe]);
 export const lePagine = (scritte: string | null): string[] | null => (scritte === null ? null : scritte.split(",").filter(Boolean));
 
 // Che cosa non va e che cosa fare, a chi abita e a chi lavora in agenzia.
-export const DELLE_FOTO: Record<RifiutoDellaFoto | RifiutoDelleFoto, string> = {
+export const DELLE_FOTO: Record<Exclude<RifiutoDellaFoto, RifiutoDellaFila> | RifiutoDelleFoto, string> = {
   "non-foto": "Questa non è una foto che possiamo usare. Fotografa il foglio, o manda da solo il PDF della banca.",
   "non-si-prepara": "Non riusciamo a preparare questa foto. Rifalla, manda il PDF della banca o prova da un altro telefono.",
   "foto-troppo-grande": "Questa foto è troppo grande: al massimo 20 MB. Rifalla, o manda il PDF della banca.",
   "troppe-oggi": "Per oggi hai già mandato troppe foto. Manda il PDF della banca, o riprova domani.",
-  "troppi-insieme": "Stai già mandando altri file. Aspetta che finiscano, poi riprova.",
   "troppe-foto": `Al massimo ${String(FOTO_DI_UN_DOCUMENTO)} foto. Se il documento è più lungo, manda il PDF della banca.`,
   mescolati: "Un PDF e delle foto non si possono unire. Manda solo il PDF, o solo le foto.",
 };

@@ -92,7 +92,7 @@ export async function riceviLaContabileDiChiAbita(
   }
 
   const esito = await mentreSiRegistra(modulo, () =>
-    conIlPdf<EsitoDellInvio>({ chi: personaId, corpo, dichiarati, daFoto: daLePagine(db, { personaId }, casaId, mandata.foto) }, ({ impronta, aPezzi }) =>
+    conIlPdf<EsitoDellInvio>({ chi: { id: personaId, banco: false }, corpo, dichiarati, daFoto: daLePagine(db, { personaId }, casaId, mandata.foto) }, ({ impronta, aPezzi }) =>
       unaVoltaSola<EsitoDellInvio>(db, {
         async blocca(tx) {
           await aPezzi(tx);

@@ -150,7 +150,7 @@ describe("la fila sola, con il banco davanti", () => {
     chmodSync(file, 0o755);
     return file;
   };
-  const daFuori = (comando: string, tempoMassimoMs?: number) => lancia({ comando, argomenti: [], sorgente: null, posto: "da-fuori", tempoMassimoMs });
+  const daFuori = (comando: string, tempoMassimoMs?: number) => lancia({ comando, argomenti: [], sorgente: null, posto: "foto", tempoMassimoMs });
   const ricevuta = (tempoMassimoMs?: number) => componi({ modello: "ricevuta.typ", dati: {}, ...(tempoMassimoMs !== undefined && { tempoMassimoMs }) }).then(() => "riuscita", (e: unknown) => (e as { code?: string }).code ?? String(e));
 
   test("una foto lavora da sola; le ricevute chieste intanto passano davanti alle altre foto", async () => {
@@ -192,7 +192,7 @@ describe("la fila sola, con il banco davanti", () => {
 
   test("non riceve niente dell'ambiente dell'app, se non ciò che gli si dà", async () => {
     expect(process.env.BETTER_AUTH_SECRET).toBeTruthy();
-    const finito = await lancia({ comando: "/usr/bin/env", argomenti: [], ambiente: { UNA: "sola" }, sorgente: null, posto: "da-fuori" });
+    const finito = await lancia({ comando: "/usr/bin/env", argomenti: [], ambiente: { UNA: "sola" }, sorgente: null, posto: "foto" });
     expect(finito.esito === "uscito" && finito.scritto.toString()).toBe("UNA=sola\n");
     expect(INSIEME).toBe(2);
   });

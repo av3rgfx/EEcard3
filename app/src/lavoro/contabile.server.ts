@@ -27,7 +27,7 @@ export async function riceviLaContabile(
 ): Promise<EsitoDellaContabile> {
   if (!(await eDellAgenzia(db, operatore, casaId))) return { esito: "non-trovata" };
   const chi = operatore.accountDiLavoroId;
-  return conIlPdf({ chi, corpo, dichiarati, daFoto: daLePagine(db, { daLavoroId: chi }, casaId, foto) }, async ({ impronta, aPezzi }) => {
+  return conIlPdf({ chi: { id: chi, banco: true }, corpo, dichiarati, daFoto: daLePagine(db, { daLavoroId: chi }, casaId, foto) }, async ({ impronta, aPezzi }) => {
     const id = crypto.randomUUID();
     await db.transaction(async (tx) => {
       await aPezzi(tx);

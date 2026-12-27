@@ -1,4 +1,5 @@
 import path from "node:path";
+import { TroppaAttesa } from "./fila.ts";
 import { lancia, NON_PARTITO, PRIMA_LUI, SHELL, type Posto } from "./programmi.server.ts";
 
 // Typst, che fa i documenti in PDF (ARCHITECTURE.md, «Documenti, foto e ricevute» e «Esiti della sessione 5c»), sta dietro
@@ -33,8 +34,9 @@ type ComeSiLancia = { inizio: (typeof INIZIO)[keyof typeof INIZIO] | ""; posto: 
 // Fa partire Typst e ne raccoglie il file.
 async function typst(argomenti: string[], { inizio, posto, sorgente = "", tempoMassimoMs }: ComeSiLancia): Promise<Buffer> {
   const programma = process.env.CONNETTO_TYPST ?? path.resolve(TYPST.programma);
-  const daFuori = posto === "da-fuori";
+  const daFuori = posto === "pdf-da-fuori" || posto === "foto";
   const finito = await lancia({ ...(daFuori ? { comando: SHELL, argomenti: [...CON_POCA_MEMORIA, programma, ...argomenti] } : { comando: programma, argomenti }), sorgente, posto, tempoMassimoMs });
+  if (finito.esito === "mai-partito") throw new TroppaAttesa();
   if (finito.esito === "tempo") throw new TypstNonRiuscito("TYPST_TEMPO");
   if (finito.esito === "non-partito" || (daFuori && NON_PARTITO.includes(finito.codice ?? 0))) throw new TypstNonRiuscito("TYPST_AVVIO");
   if (finito.codice !== 0 || finito.scritto.subarray(0, inizio.length).toString("latin1") !== inizio) throw new TypstNonRiuscito("TYPST_USCITA");
@@ -83,7 +85,7 @@ export async function haLaPagina(file: string, pagina: number): Promise<boolean>
   const sorgente = `#image(${JSON.stringify(`/${path.basename(file)}`)}, format: "pdf", page: ${String(pagina)}, width: 1pt)`;
   const argomenti = ["eval", "--root", path.dirname(file), "--ignore-system-fonts", "--ignore-embedded-fonts", "--jobs", "1", "query(image).len()", "--in", "-"];
   try {
-    await typst(argomenti, { inizio: INIZIO.si, posto: "da-fuori", sorgente });
+    await typst(argomenti, { inizio: INIZIO.si, posto: "pdf-da-fuori", sorgente });
     return true;
   } catch (errore) {
     if (errore instanceof TypstNonRiuscito && errore.code === "TYPST_USCITA") return false;
@@ -96,5 +98,5 @@ export async function haLaPagina(file: string, pagina: number): Promise<boolean>
 export const PAGINE_FOTOGRAFATE = `${MODELLI}/pagine.typ`;
 export async function unisciLeFoto(cartella: string, quante: number, pdf: string): Promise<void> {
   const argomenti = ["compile", "--root", cartella, "--ignore-system-fonts", "--ignore-embedded-fonts", "--jobs", "1", "--input", `pagine=${String(quante)}`, path.join(cartella, "pagine.typ"), pdf];
-  await typst(argomenti, { inizio: "", posto: "da-fuori" });
+  await typst(argomenti, { inizio: "", posto: "foto" });
 }

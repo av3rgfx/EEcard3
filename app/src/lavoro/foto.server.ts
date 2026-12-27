@@ -3,14 +3,15 @@ import { copyFile, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { sql, type SQL } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
+import { TroppaAttesa } from "../fila.ts";
 import { nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { lancia, NON_PARTITO, PRIMA_LUI, SHELL } from "../programmi.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
 import { PAGINE_FOTOGRAFATE, unisciLeFoto } from "../typst.server.ts";
 import { UUID } from "./case.server.ts";
-import { PESO_DELLA_CONTABILE, type Rifiuto } from "./contabile.ts";
+import { DELLA_FILA, PESO_DELLA_CONTABILE, type Rifiuto } from "./contabile.ts";
 import { DELLE_FOTO, FOTO_AL_GIORNO, FOTO_DI_UN_DOCUMENTO, INIZIO_DELLA_FOTO, rifiutoDaVedere, type RifiutoDellaFoto } from "./foto.ts";
-import { inUnaCartella, pezzoDi, scrivi, seCeNePosto, unaPerVolta, type Arriva, type Scritto } from "./pdf-da-fuori.server.ts";
+import { inUnaCartella, pezzoDi, scrivi, seCeNePosto, unaPerVolta, type Arriva, type Chi, type Scritto } from "./pdf-da-fuori.server.ts";
 
 // Una contabile fotografata (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»). Le foto arrivano una alla volta: ciascuna si
 // riscrive subito, in un programma a parte che si apre e si chiude, e aspetta le altre. Poi diventano un PDF solo, che da lì in avanti è un PDF
@@ -18,7 +19,7 @@ import { inUnaCartella, pezzoDi, scrivi, seCeNePosto, unaPerVolta, type Arriva, 
 
 // Di chi sono: di chi abita, o di chi lavora in agenzia. Solo lui le unisce.
 export type DiChi = { personaId: string } | { daLavoroId: string };
-const chiE = (di: DiChi) => ("personaId" in di ? di.personaId : di.daLavoroId);
+const chiE = (di: DiChi): Chi => ("personaId" in di ? { id: di.personaId, banco: false } : { id: di.daLavoroId, banco: true });
 const SUE = (di: DiChi): SQL => ("personaId" in di ? sql`g.persona_id = ${di.personaId}` : sql`g.da_lavoro_id = ${di.daLavoroId}`);
 
 // Nei registri va solo il codice, come per Typst.
@@ -43,8 +44,9 @@ async function riscrivi(arrivata: string, scritta: string): Promise<boolean> {
     argomenti: ["-c", `${PRIMA_LUI} exec "$0" "$@"`, process.execPath, ...MAGRO, programma, arrivata, scritta],
     ambiente: UN_FILO_SOLO,
     sorgente: null,
-    posto: "da-fuori",
+    posto: "foto",
   });
+  if (finito.esito === "mai-partito") throw new TroppaAttesa();
   if (finito.esito === "tempo") throw new FotoNonRiscritta("FOTO_TEMPO");
   if (finito.esito === "non-partito" || NON_PARTITO.includes(finito.codice ?? 0)) throw new FotoNonRiscritta("FOTO_AVVIO");
   if (finito.codice === NON_SI_APRE) return false;
@@ -67,7 +69,7 @@ export async function riceviUnaFoto(db: Database, di: DiChi, casaId: string, { c
       if (peso > PESO_DELLA_CONTABILE) return { esito: "rifiutata", perche: "foto-troppo-grande" };
       const perche = rifiutoDaVedere(await pezzoDi(arrivata, 0, INIZIO_DELLA_FOTO));
       if (perche) return { esito: "rifiutata", perche };
-      return unaPerVolta(async () => {
+      return unaPerVolta(chiE(di), async () => {
         if (!(await riscrivi(arrivata, scritta))) return { esito: "rifiutata", perche: "non-si-prepara" };
         const id = crypto.randomUUID();
         const [persona, lavoro] = "personaId" in di ? [di.personaId, null] : [null, di.daLavoroId];
@@ -87,7 +89,7 @@ export async function rispostaPerUnaFoto(richiesta: Request, ricevi: (corpo: Req
   try {
     const esito = await ricevi(richiesta.body, peso === null ? null : Number(peso));
     if (esito.esito === "non-trovata") return nonTrovata();
-    if (esito.esito === "rifiutata") return Response.json({ rifiuto: DELLE_FOTO[esito.perche] }, { status: 422, headers: NIENTE_CACHE });
+    if (esito.esito === "rifiutata") return Response.json({ rifiuto: { ...DELLE_FOTO, ...DELLA_FILA }[esito.perche] }, { status: 422, headers: NIENTE_CACHE });
     return Response.json({ id: esito.id }, { headers: NIENTE_CACHE });
   } catch (errore) {
     if (errore instanceof Response) throw errore;
@@ -104,7 +106,7 @@ export const daLePagine = (db: Database, di: DiChi, casaId: string, pagine: stri
   (async (cartella: string, file: string): Promise<Scritto | Rifiuto | null> => {
     if (pagine.length > FOTO_DI_UN_DOCUMENTO) return "troppe-foto";
     if (pagine.length === 0 || !pagine.every((id) => UUID.test(id))) return null;
-    return unaPerVolta(async () => {
+    return unaPerVolta(chiE(di), async () => {
       const impronte: string[] = [];
       for (const [n, id] of pagine.entries()) {
         const { rows } = await db.execute<{ contenuto: Buffer; impronta: string }>(sql`select g.contenuto, g.impronta from pagina_fotografata g where g.id = ${id} and g.casa_id = ${casaId} and ${SUE(di)}`);

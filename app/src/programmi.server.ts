@@ -4,19 +4,19 @@ import type { Readable, Writable } from "node:stream";
 // I programmi a parte che l'app fa partire: Typst (typst.server.ts) e quello che riscrive una foto (foto.server.ts). Stanno in una fila sola,
 // con il banco davanti, perché l'app ha 256 MB per tutti (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»: la misura).
 
-// Ogni programma pesa circa 22 MB: pochi insieme, gli altri in coda. Due, come i file di una ricevuta. Uno che apre un file arrivato da
-// fuori ne può prendere molti di più: occupa tutti e due i posti, quindi lavora da solo.
+// Ogni programma pesa circa 22 MB: pochi insieme, gli altri in coda. Due, come i file di una ricevuta. Uno che lavora le foto ne può prendere
+// molti di più: occupa tutti e due i posti, quindi lavora da solo.
 export const INSIEME = 2;
-// L'ordine di chi aspetta: chi registra passa davanti alle anteprime, che sono un di più, e tutti passano davanti ai file da fuori.
-const ORDINE = ["documenti", "anteprime", "da-fuori"] as const;
-export type Posto = (typeof ORDINE)[number];
-const quanti = (posto: Posto) => (posto === "da-fuori" ? INSIEME : 1);
+// Chi registra («documenti») passa davanti a tutti. Gli altri partono nell'ordine in cui arrivano: con le anteprime sempre davanti, un file da
+// fuori potrebbe non partire mai.
+export type Posto = "documenti" | "anteprime" | "pdf-da-fuori" | "foto";
+const quanti = (posto: Posto) => (posto === "foto" ? INSIEME : 1);
 
 // Per una ricevuta il tempo conta anche la coda, perché chi aspetta tiene ferma la sua transazione. Per un file da fuori comincia quando tocca
-// a lui, ed è più corto: intanto le ricevute aspettano. In coda aspetta al massimo un minuto.
+// a lui; per una foto è più corto, perché intanto le ricevute aspettano. In coda un file da fuori aspetta al massimo dieci secondi.
 export const TEMPO_MASSIMO_MS = 5_000;
-export const TEMPO_DI_UN_FILE_DA_FUORI_MS = 3_000;
-const IN_CODA_DA_FUORI_MS = 60_000;
+export const TEMPO_DI_UNA_FOTO_MS = 3_000;
+const IN_CODA_DA_FUORI_MS = 10_000;
 // Oltre, non è una ricevuta: un file di testo è di qualche decina di KB.
 const PESO_MASSIMO = 5_000_000;
 
@@ -32,7 +32,7 @@ const coda: InCoda[] = [];
 // Parte il primo della coda, se ci sta: chi viene dopo non gli passa davanti, neanche se gli basta un posto solo.
 const avanti = () => {
   for (;;) {
-    const primo = ORDINE.map((posto) => coda.find((c) => c.posto === posto)).find((c) => c);
+    const primo = coda.find((c) => c.posto === "documenti") ?? coda[0];
     if (!primo || occupati + quanti(primo.posto) > INSIEME) return;
     coda.splice(coda.indexOf(primo), 1);
     occupati += quanti(primo.posto);
@@ -50,24 +50,25 @@ export type Programma = {
   posto: Posto;
   tempoMassimoMs?: number | undefined;
 };
-// «codice»: null se l'ha chiuso il sistema, o noi perché scriveva troppo.
-export type Finito = { esito: "uscito"; codice: number | null; scritto: Buffer } | { esito: "tempo" } | { esito: "non-partito" };
+// «codice»: null se l'ha chiuso il sistema, o noi perché scriveva troppo. «mai-partito»: un file da fuori che ha aspettato troppo in coda.
+export type Finito = { esito: "uscito"; codice: number | null; scritto: Buffer } | { esito: "tempo" } | { esito: "non-partito" } | { esito: "mai-partito" };
 
 // Fa partire un programma quando tocca a lui, e ne raccoglie ciò che scrive. Non fallisce mai: dice com'è finito.
 export function lancia({ comando, argomenti, ambiente = {}, sorgente, posto, tempoMassimoMs }: Programma): Promise<Finito> {
-  const daFuori = posto === "da-fuori";
+  const daFuori = posto === "pdf-da-fuori" || posto === "foto";
+  const tempo = tempoMassimoMs ?? (posto === "foto" ? TEMPO_DI_UNA_FOTO_MS : TEMPO_MASSIMO_MS);
   return new Promise<Finito>((finito) => {
     let ferma = () => {
       // Ancora in coda: il posto passa al prossimo.
       const qui = coda.findIndex((c) => c.parti === parti);
       if (qui >= 0) coda.splice(qui, 1);
     };
-    const entro = (ms: number) =>
+    const entro = (ms: number, esito: "tempo" | "mai-partito") =>
       setTimeout(() => {
-        finito({ esito: "tempo" });
+        finito({ esito });
         ferma();
       }, ms);
-    let orologio = entro(daFuori ? IN_CODA_DA_FUORI_MS : (tempoMassimoMs ?? TEMPO_MASSIMO_MS));
+    let orologio = daFuori ? entro(IN_CODA_DA_FUORI_MS, "mai-partito") : entro(tempo, "tempo");
     const dice = (come: Finito) => {
       clearTimeout(orologio);
       finito(come);
@@ -76,7 +77,7 @@ export function lancia({ comando, argomenti, ambiente = {}, sorgente, posto, tem
     const parti = () => {
       if (daFuori) {
         clearTimeout(orologio);
-        orologio = entro(tempoMassimoMs ?? TEMPO_DI_UN_FILE_DA_FUORI_MS);
+        orologio = entro(tempo, "tempo");
       }
       let liberato = false;
       const libera = () => {
