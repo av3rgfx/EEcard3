@@ -6,11 +6,12 @@ import { type Browser, expect, type Page, type Request, test } from "@playwright
 import sharp from "sharp";
 import { fotoDelFoglio, SEGRETI, SUL_TAVOLO, unaFoto } from "../prova/foto-finte.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { rifiutoDaVedere } from "../src/lavoro/foto.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
+import { arrivaIn } from "../tests/incassi.ts";
 import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
 
 // «Controlla il foglio» (pezzo 7, sessione 7k; docs/storie-di-prova.md, «Pezzo 7», storia 2): Luca fotografa il foglio della banca, lo guarda e lo
@@ -434,6 +435,33 @@ test.describe("Controlla il foglio", () => {
     await expect(pagina.getByText("Contabile sostituita. Quella di prima la apri solo tu, e ƎE.")).toBeVisible(PREPARATA);
     expect(await contabili()).toHaveLength(2);
     await pagina.context().close();
+  });
+
+  test("Marta conferma i soldi mentre Luca ha le foto davanti: la pagina lo dice com'è adesso, e non parte niente", async ({ browser }) => {
+    // L'affitto finisce a marzo: pagato quello, non c'è più niente da mandare.
+    const finisce = (quando: string | null) => prova.pool.query(`begin; set local session_replication_role = replica; update locazione set al = ${quando ? `'${quando}'` : "null"} where id = '${ID_LOCAZIONE_IN_CORSO}'; commit`);
+    await finisce("2027-03-31");
+    const marzoEPagato = () => arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 127_500]], il: "2027-03-03T08:42:00Z" });
+    // Le foto sono già arrivate: lo dice «Invia».
+    const dopo = await entra(browser);
+    await scegli(dopo.pagina, jpeg(foglio), jpeg(seconda, "b.jpg"));
+    await pronte(dopo.pagina, 2);
+    // Le foto devono ancora partire: lo dice la prima.
+    const prima = await entra(browser);
+    await marzoEPagato();
+    await invia(dopo.pagina);
+    await scegli(prima.pagina, jpeg(foglio));
+    await expect(dopo.pagina.getByRole("alert")).toContainText("La contabile non è partita, e non serve più:", PREPARATA);
+    await expect(dopo.pagina.getByRole("alert")).toBeFocused();
+    await guarda(dopo.pagina, "p7-7k-pagato-intanto");
+    await expect(prima.pagina.getByRole("main")).toContainText("Adesso non c'è nessun canone per cui mandare una contabile. Non devi fare nulla.", PREPARATA);
+    for (const { pagina } of [dopo, prima]) {
+      await expect(pagina.getByRole("button", { name: /^Invia/ })).toHaveCount(0);
+      await expect(pagina.getByRole("link", { name: "Torna alla casa" })).toBeVisible();
+      await pagina.context().close();
+    }
+    expect(await contabili()).toEqual([]);
+    await finisce(null);
   });
 
   test("la foto sparisce dal telefono dopo averla scelta: la pagina resta, e si raddrizza ancora", async ({ browser }) => {

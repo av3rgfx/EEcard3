@@ -124,8 +124,7 @@ export class Fogli {
   raddrizza(chiave: number, angoli: Angoli) {
     this.#cambia(chiave, (p) => ({ ...this.#daRifare(p), angoli, correggi: false }));
     this.#inFila(chiave, async (p) => {
-      if (!p.intera) return;
-      const dritta = await this.#strumenti.raddrizza(p.file, p.intera.jpeg, sullaFotoDiPartenza(angoli, p.giri.intera));
+      const dritta = await this.#strumenti.raddrizza(p.file, p.intera?.jpeg ?? p.file, sullaFotoDiPartenza(angoli, p.giri.intera));
       if (dritta) this.#mostra(p, dritta, { dritta, come: "dritta", trovato: "a-mano", giri: { ...p.giri, dritta: 0 } }, "Foglio raddrizzato.");
       else {
         this.avvisa("Non riusciamo a raddrizzare questo foglio. La foto resta com'è: se si legge, va bene lo stesso.");

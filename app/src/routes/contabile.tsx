@@ -275,7 +275,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   };
 
   const errore = inCorso ? null : controllo === "non-registrato" || esito?.esito === "no" ? (esito?.testo ?? null) : null;
-  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ?? (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
+  // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
+  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
   const riquadro = errore && (
     <p id="invio-esito" role="alert" tabIndex={-1} data-fuoco-errore="" className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
       <ConIlNumero testo={unita(errore)} telefono={pagina.telefono} />
