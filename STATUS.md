@@ -1,5 +1,62 @@
 # Stato del progetto
 
+## Punto di ripresa (27 dicembre 2026, costruzione: sessione 7k)
+Fatta **per intero** la **sessione 7k «Controlla il foglio»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7k»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7k». **A che pezzo siamo:** pezzo 7, otto sessioni di dieci; la prossima è la **7l «È il file giusto?»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7j ([#175](https://github.com/av3rgfx/EEcard3/pull/175), `7978947`) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è di domenica 27/12: il controllo non era dovuto. *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **Luca può fotografare il foglio della banca,** o mandare una schermata dell'app. Connetto trova il foglio, lo raddrizza, lo schiarisce e glielo fa vedere: **ciò che vede è lo stesso file che arriva a Marta.** Parte solo quando preme «Invia a Marta Ferri»;
+- **se Connetto non è sicuro di dove finisce il foglio, lo dice** e fa mettere gli angoli: con un tocco, trascinando, con i pulsanti o con la tastiera. «Usa così com'è» c'è sempre. Una schermata dell'app resta intera;
+- **fino a cinque pagine:** si aggiungono, si spostano, si tolgono. Con un PDF la pagina resta quella di prima;
+- **la rete che cade non fa rifare niente:** le foto già arrivate restano, quella che manca riparte da sola tre volte, poi la pagina si ferma e lo dice. Mai due contabili, mai una a metà;
+- **se intanto Marta ha confermato,** la pagina lo dice e non parte niente;
+- **dalla foto non escono** luogo, ora, telefono né nome del file; e **nessuna pagina di Connetto può più parlare con un altro sito:** lo vieta il browser;
+- **chi manda un PDF, o niente, non scarica quasi niente in più** (3,4 KB). Senza JavaScript Luca legge ancora che può farne a meno.
+
+**Pagine.** Una, «Contabile di marzo», e lo stato nuovo «Controlla il foglio». Prima e dopo, telefono e computer, in [docs/schermate/7k/](docs/schermate/7k/).
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere, chiaro e scuro, anche con il testo al 200% e a 320 px. **Verdetto:** reggono, nessun problema bloccante o alto rimasto. **Compito assunto:** Luca, dal telefono, con il foglio sul tavolo. **Primi 5 secondi:** è il foglio giusto, si legge, e c'è un pulsante solo per inviarlo.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione |
+|---|---|---|---|---|
+| 1 | Alta | foto appena scelta, telefono | il foglio restava mezzo sotto la barra in basso: chi guarda non vedeva ciò che deve controllare | la foto va in cima allo schermo, con il fuoco |
+| 2 | Alta | angoli | partivano dal foglio più grande visto, spesso sbagliato: quattro angoli da correggere invece di uno | partono da quello visto più volte |
+| 3 | Media | durante l'invio | i pulsanti fermi sembravano accesi | più chiari finché sono fermi |
+| 4 | Media | togliendo o spostando una pagina | si perdeva il punto della pagina, e il fuoco | si va alla pagina che ha preso quel posto |
+| 5 | Bassa | attesa dell'unione | una frase ferma sembrava un blocco | la rotella accanto |
+
+*Lasciati, bassi (docs/PIANO.md, 7m):* «Raddrizza il foglio» apre gli angoli e poi li conferma, con lo stesso nome; un foglio molto inclinato può uscire un po' schiacciato.
+
+**Difetti trovati lungo la strada, corretti con la loro prova:** con un'occhiata sola lo strumento si diceva sicuro anche tagliando la cima del foglio: adesso ne servono tre uguali; l'avviso diceva «la pagina 3 non è arrivata» anche dopo averne tolta una; lo strumento portava con sé un pezzo che scarica da un altro sito: tolto dalla costruzione. *Nella revisione OCR:* se la foto spariva dal telefono la pagina la buttava via anche se era già pronta; un file lasciato cadere sulla pagina la faceva sparire, con tutte le foto (e il riquadro dove trascinarlo, già deciso, mancava). *Scrivendo le ultime prove:* se intanto i mesi erano pagati, il fuoco si perdeva e uno screen reader ripartiva dalla cima. *Nella rilettura indipendente:* se correggere una foto non riusciva, partiva quella di prima al posto di quella che si vedeva; senza rete, premuto «Invia», il perché era solo in alto, lontano dal pulsante; il fuoco e lo schermo saltavano mentre si guardava un'altra pagina. *Corretti questi, ne sono usciti altri tre medi, corretti anche loro:* un file mai arrivato teneva spento «Invia» anche dopo averne scelto un altro; il riquadro diceva «la pagina 1 non è arrivata» quando era arrivata; tornando su una foto, il riquadro ricompariva e portava in fondo alla pagina.
+
+**Prove viste rosse.** Ogni prova nuova è rossa sul codice di prima. Poi ho tolto le difese **una per volta,** più di cinquanta: nove volte nessuna prova se n'è accorta, e ho reso più severe le prove finché non sono diventate rosse. *Una l'avevo tolta credendola inutile, e serviva:* la prova premeva «Invia» troppo presto e non controllava niente; l'ha fatta riguardare un dubbio del lettore. *Una sola resta senza prova rossa:* le foto di prima si lasciano subito quando se ne sceglie un'altra; senza, in Chromium va bene lo stesso, ma l'ordine non è garantito.
+
+**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, 2463 prove su 2463 con il database vero, le 39 prove nel browser delle due pagine della contabile. @@GITHUB@@
+
+**Memoria,** rifatta perché cambiano la risposta della strada delle foto e il «no» di un PDF lento: **passa, da 157 a 169 MB in quattro giri** (due misti e due con le foto peggiori), con il limite a 210; `docker stats` da 170 a 184. Il ramo principale, sulla stessa macchina, 164 e 172. *Due giri prima di questi non sono passati:* la memoria era sotto il limite, ma cinque e otto foto risultavano perse. La colpa era della prova: riconosceva «la fila è piena, riprova» dalla frase, che qui è cambiata. Corretta, e il lettore ha controllato che non nasconda niente di più.
+
+**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più, né nella coda né altrove. *Questa macchina oggi è più lenta di quella della 7j:* fra 4 e 14 pagine su 58 superano il loro tetto **sia nel ramo principale sia qui.** In sei coppie alternate le letture sono le stesse su tutte e 58, e il tempo è uguale (rapporto mediano 1,005). La casa di chi riceve, che non ho toccato: 43,3 ms prima e 40,2 dopo, su 36. Decide il controllo di GitHub.
+
+**Revisioni.** OCR in delega: 18 file su 18, poi di nuovo i cinque cambiati dopo; tre medi e un basso, corretti; nessun critico o alto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza; una foto si unisce solo se è della stessa persona e della stessa casa. **Lettore indipendente** in quattro giri, l'ultimo sul codice quasi definitivo (dopo ci sono due correzioni piccole che ha chiesto lui e una prova in più): nessun critico o alto, dieci medi e una ventina di bassi, tutti corretti tranne due scritti nella 7m.
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7k». **Le più importanti:**
+1. **se Connetto non è sicuro del foglio, chiede di mettere gli angoli.** Capita più spesso, ma un foglio tagliato male non passa per giusto. *Alternativa:* fidarsi di più, con meno tocchi e qualche cima di foglio che sparisce;
+2. **le foto partono mentre Luca guarda,** e non alla fine. Così «Invia» aspetta meno; nessuno le vede finché non preme, e se non invia la notte si cancellano. *Alternativa:* mandarle tutte quando preme.
+
+*Le altre:* la regola che vieta gli altri siti su tutte le pagine, ma senza `object-src 'none'`, che in Safari potrebbe fermare i PDF; senza lo strumento la foto parte lo stesso, com'è; scanic fermo alla 1.8.0; i testi nuovi.
+
+**Rimandato, con il suo posto in docs/PIANO.md:** alla 7l la stessa schermata per la contabile di Sara; alla 7m contare quante volte una foto dell'iPhone non si apre, il fuoco in Safari e Firefox, un massimo per la fila piena nella misura della memoria, e i bassi qui sopra.
+
+*Non provato:* **Safari e un iPhone vero** (il JPEG che fa, la memoria, la regola che vieta gli altri siti con i PDF aperti); una foto vera; uno screen reader; persone. Le foto delle prove sono disegnate, con tavolo, ombra e prospettiva.
+
+*Proposta:* @@PR@@
+
+*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
+
+*Prossimo passo:* la **sessione 7l «È il file giusto?»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (27 dicembre 2026, costruzione: sessione 7j)
 Fatta **per intero** la **sessione 7j «Le foto sul server»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e motivi in ARCHITECTURE.md, «Esiti della sessione 7j»; frasi in DESIGN.md, «Testi dell'agente nella sessione 7j»; tutte le misure in [misura-7j](.scratch/bonifico-con-contabile/misura-7j/LEGGIMI.md). **A che pezzo siamo:** pezzo 7, sette sessioni di dieci; la prossima è la **7k «Controlla il foglio»** (messaggio in START_HERE.md).
 
