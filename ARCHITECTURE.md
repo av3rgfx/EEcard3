@@ -1536,17 +1536,17 @@ Le prove nel browser hanno trovato anche che la difesa dai tocchi veloci faceva 
 
 | Pagina | Limite | Prima (un giro) | Adesso (tre giri) |
 |---|---|---|---|
-| la casa di chi abita (`/casa/:casa`), con contabili | 36 | non misurata | 25,5–27,7 |
-| la casa di chi riceve sul suo conto | 36 | 22,7 | 28,4–32,2 |
-| la stessa, da «Le mie case» | 36 | 20,1 | 28,1–28,3 |
-| una casa qualunque / «Le mie case» | 36 | 15,1 / 17,7 | 19,9–20,5 / 20,9–22,7 |
-| «Contabile di marzo» | 36 | — | 22,2–27,2 |
-| il file: mandarlo (solo il controllo prima) | 15 | — | 3,1–3,7 |
-| il file: aprirlo, chi abita o riceve / ƎE | 36 / 24 | — | 14,9–17,9 / 13,2–15,8 |
-| «Ricevute» / la stessa, di chi riceve | 42 | 24,2 / non misurata | 30,6–33,4 / 18,2–22,3 |
-| scheda della casa / dove si paga a chi possiede | 39 | 19,3 / 20,2 | 21,1–23,9 / 23,4–26,8 |
-| «Soldi arrivati a…» | 39 | 17,8 | 18,9–25,8 |
-| coda | 30 | 18,2 | 17,2–25,9 |
+| la casa di chi abita (`/casa/:casa`), con contabili | 36 | non misurata | 23,4–24,3 |
+| la casa di chi riceve sul suo conto | 36 | 22,7 | 26,1–27,3 |
+| la stessa, da «Le mie case» | 36 | 20,1 | 25,8–30,2 |
+| una casa qualunque / «Le mie case» | 36 | 15,1 / 17,7 | 17,8–18,5 / 18,3–20,3 |
+| «Contabile di marzo» | 36 | — | 22,0–24,9 |
+| il file: mandarlo (solo il controllo prima) | 15 | — | 3,5–4,1 |
+| il file: aprirlo, chi abita o riceve / ƎE | 36 / 24 | — | 15,4–16,2 / 13,2–16,0 |
+| «Ricevute» / la stessa, di chi riceve | 42 | 24,2 / non misurata | 30,9–35,0 / 17,2–20,9 |
+| scheda della casa / dove si paga a chi possiede | 39 | 19,3 / 20,2 | 20,8–24,6 / 24,1–25,8 |
+| «Soldi arrivati a…» | 39 | 17,8 | 19,2–20,0 |
+| coda | 30 | 18,2 | 17,5–18,9 |
 
 La casa di chi riceve e «Ricevute» costano fra il 25 e il 40 per cento in più, perché leggono anche le contabili. Restano sotto il limite, ma su una macchina più lenta il margine è poco: è il primo posto da guardare se la 7j aggiunge altro.
 
