@@ -105,16 +105,18 @@ const Titolo = ({ titolo, sotto }: { titolo: string; sotto: string }) => (
 // della pagina che lo mostra si scarica solo allora (sessione 7k).
 type Scelto = { stato: "nessuno" } | { stato: "buono"; file: File; url: string } | { stato: "apro" } | { stato: "foto"; fogli: Fogli; Controlla: typeof ControllaIlFoglio } | { stato: "rifiutato"; testo: string; nome?: string | null };
 const inParole = (no: Rifiuto | "non-si-legge") => (no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no));
-type Esito = { esito: "incerto"; testo: string } | { esito: "no"; testo: string };
+// «ferma»: una foto non è arrivata; quale, lo si guarda ogni volta, perché le pagine si spostano. «vedi»: il perché è già sotto il pulsante.
+type Esito = { esito: "incerto" | "no"; testo: string } | { esito: "ferma" | "vedi" };
 const inMegabyte = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const pesoDi = (byte: number) => (byte < 100_000 ? `${String(Math.max(1, Math.round(byte / 1000)))} KB` : `${inMegabyte.format(byte / 1_000_000)} MB`);
 const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.";
 const NON_ARRIVATE = "La contabile non è arrivata: la rete si è interrotta. Le foto sono ancora qui: premi di nuovo.";
 const NON_UNITE = "Non riusciamo a unire queste foto. Prova con meno foto, o manda il PDF della banca.";
 const NON_RIUSCITA = "La contabile non è partita. Ricarica la pagina e riprova; puoi anche farne a meno.";
+const UN_ATTIMO_MS = 400;
 const UN_PDF_SOLO = "Un PDF alla volta: scegli solo quello di questo bonifico.";
 const PAGINA_A_META = "Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.";
-const SENZA_FOTO: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0 };
+const SENZA_FOTO: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0, leggo: 0 };
 const nessunoAscolta = () => () => undefined;
 const senzaFoto = () => SENZA_FOTO;
 
@@ -123,9 +125,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const [scelto, setScelto] = useState<Scelto>({ stato: "nessuno" });
   const [percento, setPercento] = useState<number | null>(null);
   const [unisco, setUnisco] = useState(false);
-  // I file appena scelti si stanno leggendo: con quelli che stanno in un altro posto, e non sul telefono, ci vuole tempo. Intanto non si invia, se no
-  // mancherebbe una pagina senza dirlo.
-  const [leggo, setLeggo] = useState(0);
+  // Il file appena scelto si sta leggendo: se sta in un altro posto, e non sul telefono, ci vuole tempo. Conta solo l'ultima scelta.
+  const [leggo, setLeggo] = useState<"no" | "appena" | "da-un-po">("no");
   const [esito, setEsito] = useState<Esito | null>(null);
   const [controllo, daCapo] = useControllo(esito);
   const { revalidate } = useRevalidator();
@@ -156,10 +157,14 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       const [primo] = file;
       if (!primo) return;
       const questo = ++ultimo.current;
-      setLeggo((n) => n + 1);
+      setLeggo("appena");
+      const sveglia = setTimeout(() => {
+        if (questo === ultimo.current) setLeggo("da-un-po");
+      }, UN_ATTIMO_MS);
       const cosa = await Promise.all(file.map(cheCosE));
-      setLeggo((n) => n - 1);
+      clearTimeout(sveglia);
       if (questo !== ultimo.current) return;
+      setLeggo("no");
       const foto = cosa.filter((c) => c === "foto").length;
       const pdf = cosa.filter((c) => c === "pdf").length;
       const no = cosa.findIndex((c) => c !== "foto" && c !== "pdf");
@@ -192,9 +197,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   );
   const aggiungi = async (file: File[]) => {
     if (!fogli || file.length === 0) return;
-    setLeggo((n) => n + 1);
-    const cosa = await Promise.all(file.map(cheCosE));
-    setLeggo((n) => n - 1);
+    const cosa = await fogli.leggendo(Promise.all(file.map(cheCosE)));
     const no = cosa.findIndex((c) => c !== "foto");
     const perche = cosa[no];
     if (!perche || perche === "foto") fogli.aggiungi(file);
@@ -222,7 +225,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const troppoPresto = useIlTempoDiVederla(fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : scelto);
   const manda = async (evento: { preventDefault: () => void; timeStamp: number }) => {
     evento.preventDefault();
-    if (!mesi || inCorso || leggo > 0 || invio.current || troppoPresto(evento)) return;
+    if (!mesi || inCorso || leggo !== "no" || invio.current || troppoPresto(evento)) return;
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     daCapo();
     setEsito(null);
@@ -258,10 +261,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
       const unite = await mostrato.fogli.unisci((numeri) => spedito(null, `${strada}&foto=${numeri.join(",")}`, parte.signal, () => undefined), parte.signal);
       if (!eAncoraQui()) return;
       if (unite === "ferma") {
-        // Il perché è accanto alla foto, che può essere molto più su: qui si dice quale, e che si può premere di nuovo.
-        const n = mostrato.fogli.ferma();
-        const quale = fotografate.pagine.length > 1 ? `La pagina ${String(n + 1)}` : "La foto";
-        finito(n < 0 ? null : { esito: "no", testo: `${quale} non è arrivata, e la contabile non è partita. ${fotografate.pagine.length > 1 ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` });
+        // Il perché è accanto alla foto, che può essere molto più su.
+        finito({ esito: mostrato.fogli.perche() ? "vedi" : "ferma" });
         return;
       }
       arrivata = unite;
@@ -284,9 +285,21 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
     finito(arrivata.stato === 200 ? null : { esito: "no", testo: perche ?? NON_RIUSCITA });
   };
 
-  const errore = inCorso ? null : controllo === "non-registrato" || esito?.esito === "no" ? (esito?.testo ?? null) : null;
+  // Il numero è di adesso: se intanto è arrivata, o la si è tolta, non si dice più.
+  const ferma = fogli?.ferma() ?? -1;
+  const siEFermata = esito?.esito === "ferma";
+  useEffect(() => {
+    if (siEFermata && ferma < 0) setEsito(null);
+  }, [siEFermata, ferma]);
+  const tante = fotografate.pagine.length > 1;
+  const nonPartita = siEFermata && ferma >= 0 && !fogli?.perche() ? `${tante ? `La pagina ${String(ferma + 1)}` : "La foto"} non è arrivata, e la contabile non è partita. ${tante ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` : null;
+  const errore = inCorso ? null : esito && "testo" in esito && (controllo === "non-registrato" || esito.esito === "no") ? esito.testo : nonPartita;
   // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
-  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
+  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${String(scelte.length)} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
+  // Il pulsante era spento, e il fuoco si era perso.
+  useEffect(() => {
+    if (esito?.esito === "vedi") corpo.current?.querySelector<HTMLElement>("button[type=submit]")?.focus();
+  }, [esito, corpo]);
   // La pagina si è riletta da sola, e non c'è più niente da mandare: chi non guarda lo schermo deve sentirlo.
   const niente = useRef<HTMLParagraphElement>(null);
   const cEraDaMandare = useRef(scelte.length > 0);
@@ -318,7 +331,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
   const soloUna = scelte.length === 1;
   const daFoto = mostrato.stato === "foto";
   const siPuoInviare = mostrato.stato === "buono" || (daFoto && !fotografate.pagine.some((p) => p.correggi));
-  const perche = !siPuoInviare ? null : !mesi ? "Scegli per quale canone è il bonifico." : leggo > 0 ? "Aspetta che la foto sia pronta." : (fogli?.perche() ?? null);
+  const perche = !siPuoInviare ? null : !mesi ? "Scegli per quale canone è il bonifico." : leggo === "da-un-po" ? "Aspetta che il file sia pronto." : (fogli?.perche() ?? null);
   const chiLaApre = a ?? "chi riceve il bonifico";
   return (
     <>
@@ -333,7 +346,7 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
           onDrop={(evento) => {
             evento.preventDefault();
             const file = [...evento.dataTransfer.files];
-            if (!inCorso && leggo === 0) void (mostrato.stato === "foto" ? aggiungi(file) : scegli(file));
+            if (!inCorso) void (mostrato.stato === "foto" ? aggiungi(file) : scegli(file));
           }}
           className="flex min-w-0 flex-col gap-6">
           <p className="text-base wrap-anywhere">
@@ -343,9 +356,9 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
             {mostrato.stato !== "buono" && !daFoto && " Va bene il PDF della banca, una schermata dell'app o una foto del foglio."}
           </p>
           {!soloUna && <PerQualeCanone scelte={scelte} scelta={mesi} scegli={setQuale} fermo={inCorso} conIlNome={!unoSolo} />}
-          {mostrato.stato === "foto" ? <mostrato.Controlla fogli={mostrato.fogli} stato={fotografate} fermo={inCorso} aggiungi={aggiungi} /> : <IlFile scelto={mostrato} campo={campo} scegli={scegli} fermo={inCorso} />}
+          {mostrato.stato === "foto" ? <mostrato.Controlla fogli={mostrato.fogli} stato={fotografate} fermo={inCorso} aggiungi={aggiungi} /> : <IlFile scelto={mostrato} leggo={leggo === "da-un-po"} campo={campo} scegli={scegli} fermo={inCorso} />}
           <p className="text-secondario text-testo-secondario first-letter:uppercase wrap-anywhere">
-            {mostrato.stato !== "buono" && `${chiLaApre} non vede niente finché non premi «${pulsante}». `}
+            {mostrato.stato !== "buono" && `${chiLaApre} non vede ${sostituisce !== null ? "quella nuova" : "niente"} finché non premi «${pulsante}». `}
             {`La possono aprire solo ${chiLaApre}, ƎE e tu. Chi abita con te e gli altri proprietari leggono solo che l'hai mandata.`}
           </p>
           {siPuoInviare && (
@@ -406,7 +419,7 @@ function PerQualeCanone({ scelte, scelta: questa, scegli, fermo, conIlNome }: { 
 
 const PDF_O_FOTO = "application/pdf,.pdf,image/*";
 // Un file scelto si può guardare prima che parta: è facile prendere quello sbagliato (DESIGN.md, «Organizzazione»).
-function IlFile({ scelto, campo, scegli, fermo }: { scelto: Scelto; campo: React.RefObject<HTMLInputElement | null>; scegli: (file: File[]) => unknown; fermo: boolean }) {
+function IlFile({ scelto, leggo, campo, scegli, fermo }: { scelto: Scelto; leggo: boolean; campo: React.RefObject<HTMLInputElement | null>; scegli: (file: File[]) => unknown; fermo: boolean }) {
   const buono = scelto.stato === "buono";
   return (
     <div className={`flex min-w-0 flex-col gap-3 rounded-interno bg-tenue p-4 ${buono ? "border border-linea" : "items-center border border-dashed border-contorno py-8 text-center"}`}>
@@ -425,10 +438,10 @@ function IlFile({ scelto, campo, scegli, fermo }: { scelto: Scelto; campo: React
           {scelto.nome && <p className="text-secondario text-testo-secondario wrap-anywhere">{scelto.nome}</p>}
         </>
       )}
-      {scelto.stato === "apro" && (
+      {(leggo || scelto.stato === "apro") && (
         <p role="status" className="flex items-center gap-3 text-base">
           <Rotella className="text-rame" />
-          Apro la foto…
+          {leggo ? "Apro il file…" : "Apro la foto…"}
         </p>
       )}
       <div className={buono ? filaDelFoglio : "flex w-full max-w-xs flex-col"}>

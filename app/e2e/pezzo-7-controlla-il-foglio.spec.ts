@@ -215,6 +215,23 @@ test.describe("Controlla il foglio", () => {
     });
     await expect(pagina.getByRole("heading", { name: "Pagina 4 di 4" })).toBeVisible(PREPARATA);
     expect(unioni()).toEqual([]);
+    // Uno arriva piano, e intanto se ne sceglie un altro: quello lasciato non conta più.
+    await pagina.reload();
+    await pagina.evaluate(() => {
+      const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+      let volte = 0;
+      Blob.prototype.arrayBuffer = async function () {
+        if ((volte += 1) === 1) await new Promise(() => undefined);
+        return leggi.call(this);
+      };
+    });
+    await scegli(pagina, jpeg(foglio));
+    await expect(pagina.getByText("Apro il file…")).toBeVisible();
+    await scegli(pagina, { name: "banca.pdf", mimeType: "application/pdf", buffer: unPdf() });
+    await expect(pagina.getByText("banca.pdf")).toBeVisible();
+    await expect(pagina.getByText("Apro il file…")).toHaveCount(0);
+    await invia(pagina);
+    await inviata(pagina);
     await pagina.context().close();
   });
 
@@ -362,6 +379,22 @@ test.describe("Controlla il foglio", () => {
     await expect(pagina.getByText("Foglio trovato e raddrizzato: controlla che ci sia tutto.").first()).toBeFocused();
     await pronte(pagina, 2);
     expect(foto()).toHaveLength(provate + 2);
+    // Non è più vero, e non si legge più; e il fuoco resta dov'è.
+    await expect(accanto).toHaveCount(0);
+    await expect(pagina.getByText("Foglio trovato e raddrizzato: controlla che ci sia tutto.").first()).toBeFocused();
+    // Se la foto non va, il perché è già sotto il pulsante: il fuoco va lì.
+    await pagina.route("**/contabile/foto", (r) => r.fulfill({ status: 422, json: { rifiuto: "Questa foto non va: prova della prova.", riprova: false } }));
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Ruota la pagina 2" }).click();
+    await expect(pagina.getByText("Pronta da inviare.")).toHaveCount(1);
+    await invia(pagina);
+    const invio = pagina.getByRole("button", { name: "Invia a Marta Ferri" });
+    await expect(invio).toHaveAccessibleDescription("La pagina 2 non si può mandare: toglila.");
+    await expect(invio).toBeFocused();
+    await expect(accanto).toHaveCount(0);
+    await pagina.unroute("**/contabile/foto");
+    await pagina.getByRole("button", { name: "Ruota la pagina 2" }).click();
+    await pronte(pagina, 2);
     await invia(pagina);
     await inviata(pagina);
     await pagina.context().close();
@@ -499,11 +532,16 @@ test.describe("Controlla il foglio", () => {
     await pagina.getByRole("link", { name: "Carica la contabile" }).click();
     await scegli(pagina, jpeg(foglio), jpeg(seconda, "b.jpg"));
     // Torna alla casa quando la prima parte: la seconda non parte più, e non si salva niente.
+    await pagina.route("**/contabile/foto", async (r) => {
+      await new Promise((fatto) => setTimeout(fatto, 2_000));
+      await r.continue().catch(() => undefined);
+    });
     await expect.poll(() => foto().length, PREPARATA).toBe(1);
     await pagina.goBack();
     await expect(pagina.getByRole("link", { name: "Carica la contabile" })).toBeVisible();
     await pagina.waitForTimeout(4_000);
     expect([foto().length, unioni().length]).toEqual([1, 0]);
+    await pagina.unroute("**/contabile/foto");
     await pagina.goForward();
     await expect(pagina.getByText("Scegli il file o fai una foto")).toBeVisible();
     await scegli(pagina, jpeg(foglio));
@@ -520,6 +558,7 @@ test.describe("Controlla il foglio", () => {
     // La sostituisce con una foto: Marta vede solo la nuova.
     await pagina.getByRole("link", { name: "Torna alla casa" }).click();
     await pagina.getByRole("link", { name: "Sostituisci" }).click();
+    await expect(pagina.getByText("Marta Ferri non vede quella nuova finché non premi «Sostituisci la contabile».")).toBeVisible();
     await scegli(pagina, jpeg(seconda));
     await pronte(pagina, 1);
     await guarda(pagina, "p7-7k-sostituisci");

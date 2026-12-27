@@ -30,7 +30,8 @@ export type Pagina = {
   invio: Invio;
 };
 // «rileggi»: cresce quando il server risponde altro, e la pagina va riletta. I mesi, intanto, possono essere stati pagati, o l'ingresso scaduto.
-export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: string | null } | null; annuncio: string; rileggi: number };
+// «leggo»: quante scelte si stanno ancora leggendo, prima di sapere se sono foto.
+export type Stato = { pagine: readonly Pagina[]; avviso: { testo: string; nome: string | null } | null; annuncio: string; rileggi: number; leggo: number };
 
 export type Risposta = { id: string } | { rifiuto: string; riprova: boolean } | "caduta" | "sito" | "altro";
 export type Strumenti = {
@@ -45,6 +46,8 @@ export type Strumenti = {
 export const PRIMA_DI_MANDARLA_MS = 1_200;
 export const PRIMA_DI_RIPROVARE_MS = [2_000, 5_000, 12_000] as const;
 export const PRIMA_DI_RIUNIRE_MS = 3_000;
+// Quanto si aspetta un lavoro lasciato a metà da chi ha cambiato idea: un file lontano può non arrivare mai.
+export const UN_LAVORO_LASCIATO_MS = 10_000;
 
 const NON_VA: Record<PercheNonVa, string> = {
   "non-si-legge": "Questa foto non si legge più. Sceglila di nuovo.",
@@ -57,7 +60,7 @@ const NON_VA: Record<PercheNonVa, string> = {
 export class Fogli {
   readonly #strumenti: Strumenti;
   readonly #chiAscolta = new Set<() => void>();
-  #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0 };
+  #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0, leggo: 0 };
   #prossimaChiave = 1;
   // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono. Anche fra le pagine di prima e quelle
   // nuove, quando si sceglie un altro file mentre una si prepara.
@@ -94,6 +97,15 @@ export class Fogli {
     for (const { chiave } of nuove) this.#inFila(chiave, (p) => this.#prepara(p));
   }
 
+  // Un file che sta in un altro posto, e non sul telefono, si legge piano: intanto non si invia, se no mancherebbe una pagina senza dirlo.
+  async leggendo<T>(lettura: Promise<T>): Promise<T> {
+    this.#dici({ leggo: this.#stato.leggo + 1 });
+    try {
+      return await lettura;
+    } finally {
+      this.#dici({ leggo: this.#stato.leggo - 1 });
+    }
+  }
   // Ciò che si è scelto non va, e le pagine che ci sono restano. Si legge finché non cambiano le pagine o si invia: dopo potrebbe non essere più vero.
   avvisa(testo: string, nome: string | null = null) {
     this.#dici({ avviso: { testo, nome } });
@@ -102,6 +114,8 @@ export class Fogli {
     const n = this.#posto(chiave);
     this.#via(chiave);
     this.#dici({ avviso: null, annuncio: `Pagina ${String(n + 1)} tolta.` });
+    // Se era quella ferma, le altre aspettavano lei.
+    this.#fraPoco();
   }
   // Una pagina si scambia con quella prima.
   spostaPrima(chiave: number) {
@@ -150,10 +164,10 @@ export class Fogli {
   ferma = (): number => this.#stato.pagine.findIndex(({ invio }) => invio.stato === "ferma" && invio.siRiprova);
   // Perché non si può ancora inviare. Ciò che non è ancora partito, o è caduto, non ferma: «Invia» lo manda.
   perche(): string | null {
-    const { pagine } = this.#stato;
+    const { pagine, leggo } = this.#stato;
     const rotta = pagine.findIndex(({ invio }) => invio.stato === "ferma" && !invio.siRiprova);
     if (rotta >= 0) return pagine.length > 1 ? `La pagina ${String(rotta + 1)} non si può mandare: toglila.` : "Questa foto non si può mandare: scegli un altro file.";
-    if (pagine.some((p) => p.preparo)) return "Aspetta che la foto sia pronta.";
+    if (leggo > 0 || pagine.some((p) => p.preparo)) return "Aspetta che la foto sia pronta.";
     return pagine.some((p) => p.correggi) ? "Prima raddrizza il foglio, o usa la foto così com'è." : null;
   }
   // I numeri in ordine, quando ci sono tutti; null: una pagina non è arrivata, e lo dice lei.
@@ -191,6 +205,7 @@ export class Fogli {
   }
   chiudi() {
     this.#chiuso = true;
+    Fogli.#lavori = Promise.race([Fogli.#lavori, new Promise<void>((r) => setTimeout(r, UN_LAVORO_LASCIATO_MS))]);
     clearTimeout(this.#sveglia);
     for (const { chiave } of this.#stato.pagine) this.#via(chiave);
     this.#chiAscolta.clear();
@@ -233,16 +248,19 @@ export class Fogli {
         // Tolta intanto, o già cambiata di nuovo: non c'è niente da dire.
         const adesso = this.#questa(chiave);
         if (!adesso || adesso.versione !== versione) return;
-        // Era già pronta, e non si riesce a cambiarla: resta quella che si vede.
+        // Era già pronta, e non si riesce a cambiarla: resta quella che si vede, e non riapre gli angoli. Se non riesce niente non se ne uscirebbe.
         if (adesso.vista) {
           const { comEra } = adesso.vista;
-          this.#cambia(chiave, () => ({ ...comEra, preparo: false }));
+          this.#cambia(chiave, () => ({ ...comEra, correggi: false, preparo: false }));
           this.avvisa("Questa foto è rimasta com'era: non riusciamo a cambiarla. Se si legge, va bene lo stesso.");
           this.#fraPoco();
           return;
         }
         this.#via(chiave);
-        this.avvisa(NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], p.file.name);
+        const testo = NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"];
+        // Scelte insieme possono non andare in più d'una: di ognuna si dice.
+        const prima = this.#stato.avviso?.nome ? this.#stato.avviso : null;
+        this.avvisa(!prima ? testo : prima.testo.includes(testo) ? prima.testo : `${prima.testo} ${testo}`, prima ? `${prima.nome ?? ""}, ${p.file.name}` : p.file.name);
       }
     });
   }
