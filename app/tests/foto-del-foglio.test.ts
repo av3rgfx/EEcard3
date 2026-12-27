@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -59,9 +59,9 @@ const pronta = async (email: string, foto: Uint8Array) => {
   if (!id) throw new Error(`la foto non è pronta: ${String(stato)} ${rifiuto ?? ""}`);
   return id;
 };
-type Unione = { modulo?: string; casaId?: string; corpo?: Uint8Array; peso?: number | null };
-const unisce = async (email: string, pagine: readonly string[], { modulo = randomUUID(), casaId = ID_TIGLI, corpo = VUOTO, peso = corpo.length }: Unione = {}) => {
-  const q = new URLSearchParams({ modulo, per: "", a: ID_MARTA, mesi: MARZO, foto: pagine.join(",") });
+type Unione = { mesi?: string; sostituisce?: string; modulo?: string; casaId?: string; corpo?: Uint8Array; peso?: number | null };
+const unisce = async (email: string, pagine: readonly string[], { mesi = MARZO, sostituisce, modulo = randomUUID(), casaId = ID_TIGLI, corpo = VUOTO, peso = corpo.length }: Unione = {}) => {
+  const q = new URLSearchParams({ modulo, per: "", a: ID_MARTA, mesi, foto: pagine.join(","), ...(sostituisce && { sostituisce }) });
   const { stato, dati, testo } = await (await telefono(email))(`/casa/${casaId}/contabile/file?${q.toString()}`, { file: aPezzi(corpo), peso });
   return { stato, id: modulo, esito: dati.esito, rifiuto: dati.rifiuto, perche: dati.perche, testo };
 };
@@ -304,6 +304,26 @@ describe("i file finti, rotti, enormi", () => {
     expect(inSospeso()).toEqual([]);
   });
 
+  test("a chi apre un file da fuori non arrivano né l'indirizzo del database né i segreti, e se la memoria finisce il sistema chiude lui e non l'app", async () => {
+    expect(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET).toBeTruthy();
+    const id = await pronta(LUCA, foglio);
+    const visto = path.join(programmi, "visto");
+    const guarda = (chi: string) => `{ echo ${chi}; cat /proc/self/oom_score_adj; env; } > '${visto}'; exit 1`;
+    conProgramma("CONNETTO_FOTO", "guarda.js", `process.getBuiltinModule("node:child_process").execFileSync("/bin/sh", ["-c", ${JSON.stringify(guarda("foto").replace("env;", 'stat -c %a "$0" "$(dirname "$0")"; env;'))}, process.argv.at(-2)]);`);
+    expect((await mandaUnaFoto(LUCA, foglio)).stato).toBe(503);
+    const dellaFoto = readFileSync(visto, "utf8");
+    // Il file arrivato e la sua cartella li legge solo l'app.
+    expect(dellaFoto.split("\n").slice(2, 4)).toEqual(["600", "700"]);
+    delete process.env.CONNETTO_FOTO;
+    conProgramma("CONNETTO_TYPST", "guarda-typst", `#!/bin/sh\n${guarda("typst")}\n`);
+    expect((await unisce(LUCA, [id])).stato).toBe(503);
+    const diTypst = readFileSync(visto, "utf8");
+    for (const [chi, letto] of [["foto", dellaFoto], ["typst", diTypst]] as const) {
+      expect(letto.split("\n").slice(0, 2), chi).toEqual([chi, "1000"]);
+      for (const nome of ["DATABASE_URL", "BETTER_AUTH_SECRET"]) expect(letto, chi).not.toContain(nome);
+    }
+  });
+
   test("se il programma si blocca, esce male o finisce la memoria: 503 e niente salvato, e la foto dopo passa", async () => {
     for (const [nome, js] of [
       ["fermo.js", "setInterval(() => {}, 1000);"],
@@ -311,6 +331,8 @@ describe("i file finti, rotti, enormi", () => {
       ["ucciso.js", "process.kill(process.pid, 'SIGKILL');"],
       // Dice di aver finito e non ha scritto niente.
       ["bugiardo.js", "process.exit(0);"],
+      // Scrive qualcosa, e poi esce male: quello che c'è non è una foto.
+      ["a-meta.js", 'process.getBuiltinModule("node:fs").writeFileSync(process.argv.at(-1), "mezza"); process.exit(9);'],
     ] as const) {
       conProgramma("CONNETTO_FOTO", nome, js);
       const inizio = performance.now();
@@ -427,15 +449,46 @@ describe("di chi sono", () => {
     await niente();
   });
 
+  test("chi le ha già mandate tutte può ancora fotografarne un'altra, per sostituirla", async () => {
+    // Marzo, e aprile che si può già pagare: dopo non resta niente da mandare.
+    const { stato, id: prima } = await unisce(LUCA, [await pronta(LUCA, foglio)], { mesi: `${MARZO},2027-04-01` });
+    expect(stato).toBe(200);
+    const { stato: poi, id: nuova } = await unisce(LUCA, [await pronta(LUCA, await unaFoto({ testo: "Quella giusta" }))], { mesi: `${MARZO},2027-04-01`, sostituisce: prima });
+    expect(poi).toBe(200);
+    expect(await righe("select sostituisce_id as di from contabile_di_chi_abita where id = $1", [nuova])).toEqual([{ di: prima }]);
+  });
+
   test("nel database: di uno solo, della sua agenzia, non cambia; l'impronta di una contabile non si riscrive", async () => {
     const id = await pronta(LUCA, foglio);
     const no = (testo: string) => prova.pool.query(testo).then(() => "sì", (e: unknown) => (e as { constraint?: string }).constraint);
     expect(await no(`update pagina_fotografata set persona_id = '${ID_MARTA}' where id = '${id}'`)).toBe("pagina_fotografata_conservata");
     expect(await no(`insert into pagina_fotografata (casa_id, agenzia_id, contenuto, impronta) values ('${ID_TIGLI}', '${ID_AGENZIA}', 'x', 'x')`)).toBe("pagina_fotografata_di_uno_solo");
     expect(await no(`insert into pagina_fotografata (casa_id, agenzia_id, persona_id, da_lavoro_id, contenuto, impronta) values ('${ID_TIGLI}', '${ID_AGENZIA}', '${ID_LUCA}', '${sara.accountDiLavoroId}', 'x', 'x')`)).toBe("pagina_fotografata_di_uno_solo");
+    const una = (quale: Partial<Record<"casa_id" | "agenzia_id" | "persona_id" | "contenuto", string>>) => {
+      const riga = Object.entries({ casa_id: `'${ID_TIGLI}'`, agenzia_id: `'${ID_AGENZIA}'`, persona_id: `'${ID_LUCA}'`, contenuto: "'x'", impronta: "'x'", ...quale });
+      return no(`insert into pagina_fotografata (${riga.map(([colonna]) => colonna).join(", ")}) values (${riga.map(([, valore]) => valore).join(", ")})`);
+    };
+    // Vuota, e un byte oltre 20 MB.
+    expect(await una({ contenuto: "''" })).toBe("pagina_fotografata_peso");
+    expect(await una({ contenuto: "decode(repeat('00', 20971521), 'hex')" })).toBe("pagina_fotografata_peso");
+    const [ALTRA, LONTANA] = ["00000000-0000-4000-8000-0000000000a2", "00000000-0000-4000-8000-0000000000a3"];
+    await aMano(`insert into agenzia (id, nome) values ('${ALTRA}', 'Altra agenzia'); insert into persona (id, agenzia_id, nome, cognome) values ('${LONTANA}', '${ALTRA}', 'Elisa', 'Moro')`);
+    expect(await una({ persona_id: `'${LONTANA}'` })).toBe("pagina_fotografata_persona_della_stessa_agenzia");
+    expect(await una({ persona_id: `'${LONTANA}'`, agenzia_id: `'${ALTRA}'` })).toBe("pagina_fotografata_casa_della_stessa_agenzia");
     await riceviLaContabile(prova.db, sara, ID_TIGLI, aPezzi(unPdf()), null);
     expect(await no("update contabile_della_consegna set impronta = 'x'")).toBe("contabile_della_consegna_conservata");
     // Un PDF ha l'impronta di sempre, anche se chi lo salva non la dice.
     expect(await righe("select impronta = encode(sha256(contenuto), 'hex') as sua from contabile_della_consegna")).toEqual([{ sua: true }]);
+    // La scrive così l'app di prima, durante l'aggiornamento; e anche con le altre regole spente, come quando si rimette una copia.
+    expect((await unisce(LUCA, [id])).stato).toBe(200);
+    const senzaDirla = [
+      "insert into contabile_della_consegna (casa_id, agenzia_id, da_lavoro_id, contenuto) select casa_id, agenzia_id, da_lavoro_id, '%PDF-a mano' from contabile_della_consegna limit 1",
+      "insert into contabile_di_chi_abita (id, locazione_id, agenzia_id, persona_id, caricata_da, a_persona_id, contenuto) select gen_random_uuid(), locazione_id, agenzia_id, persona_id, caricata_da, a_persona_id, '%PDF-a mano' from contabile_di_chi_abita limit 1",
+    ];
+    for (const [n, tabella] of ["contabile_della_consegna", "contabile_di_chi_abita"].entries()) {
+      await aMano(senzaDirla[n] ?? "");
+      expect(await righe(`select impronta = encode(sha256(contenuto), 'hex') as sua from ${tabella} where contenuto = '%PDF-a mano'`), tabella).toEqual([{ sua: true }]);
+    }
+    await prova.pool.query(senzaDirla[0] ?? "");
   });
 });

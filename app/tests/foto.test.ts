@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -73,6 +73,15 @@ describe("dall'inizio del file, prima di aprirla", () => {
     // Piccola, e subito dopo enorme: conterebbe l'ultima.
     expect(vista(Buffer.concat([buona.subarray(0, qui), pezzo, conMisure(buona, 16_000, 16_000).subarray(qui)]))).toBe("non-si-prepara");
     expect(vista(Buffer.concat([buona.subarray(0, qui), pezzo, buona.subarray(qui)]))).toBe("non-si-prepara");
+    // O la seconda è di un'altra famiglia: chi salta ciò che non conosce guarderebbe solo la prima.
+    const progressiva = conMisure(buona, 16_000, 16_000).subarray(qui, qui + pezzo.length).fill(0xc2, 1, 2);
+    expect(vista(Buffer.concat([buona.subarray(0, qui), pezzo, progressiva, buona.subarray(qui + pezzo.length)]))).toBe("non-si-prepara");
+    // O sta dentro un pezzo che non comincia come gli altri: noi lo salteremmo, chi apre la foto lo legge.
+    const nascosto = Buffer.concat([Buffer.from([0, 0xfe, 0, 2 + pezzo.length]), conMisure(buona, 16_000, 16_000).subarray(qui, qui + pezzo.length)]);
+    expect(vista(Buffer.concat([buona.subarray(0, 2), nascosto, buona.subarray(2)]))).toBe("non-foto");
+    expect(vista(Buffer.concat([buona.subarray(0, qui), nascosto, buona.subarray(qui)]))).toBe("non-si-prepara");
+    // Un pezzo delle misure troppo corto, in fondo a ciò che si legge.
+    expect(vista(Buffer.concat([buona.subarray(0, qui), Buffer.from([0xff, 0xc0, 0, 3, 8])]))).toBe("non-si-prepara");
     expect(vista(conMisure(buona, 0, 300))).toBe("non-si-prepara");
     // Zero in altezza vuol dire «lo dico dopo».
     expect(vista(conMisure(buona, 200, 0))).toBe("non-si-prepara");
@@ -91,6 +100,12 @@ describe("dall'inizio del file, prima di aprirla", () => {
     expect(vista(conPezzo(buona, 0xe1, piccola))).toBeNull();
     expect(vista(conPezzo(conMisure(buona, 16_000, 16_000), 0xe1, piccola))).toBe("non-si-prepara");
     expect(vista(conPezzo(buona, 0xe1, conMisure(piccola, 16_000, 16_000)))).toBeNull();
+  });
+
+  test("l'app non apre mai una foto da sola: la libreria che le apre sta solo nel programma a parte", () => {
+    const chi = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && /["']sharp["']/.test(readFileSync(path.join("src", file), "utf8")));
+    expect(chi).toEqual([]);
+    expect(readFileSync("foto/riscrivi.js", "utf8")).toMatch(/"sharp"/);
   });
 
   test("le frasi dicono che cosa non va e che cosa fare, senza parole tecniche", () => {
@@ -136,6 +151,10 @@ describe("il programma che la riscrive", () => {
     }
     expect(await riscrivi(inUnFile("buona.jpg", buona), scritta)).toBe(0);
     expect(await sharp(scritta).metadata()).toMatchObject({ format: "jpeg", width: 600, height: 800 });
+    expect(statSync(scritta).mode & 0o777).toBe(0o600);
+    // Stretta e lunga, dentro i 4 milioni di punti: il lato lungo scende a 2000.
+    expect(await riscrivi(inUnFile("lunga.jpg", await unaFoto({ larga: 1000, alta: 4000 })), scritta)).toBe(0);
+    expect(await sharp(scritta).metadata()).toMatchObject({ width: 500, height: 2000 });
   }, 60_000);
 
   test("se l'app si spegne, si spegne anche lui", async () => {

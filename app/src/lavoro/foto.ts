@@ -24,7 +24,7 @@ export function rifiutoDaVedere(inizio: Uint8Array): Extract<RifiutoDellaFoto, "
   let colori = 0;
   for (let qui = 2; qui + 4 <= byte.byteLength; ) {
     const lungo = byte.getUint16(qui + 2);
-    if (byte.getUint8(qui) !== 0xff || lungo < 2 || qui + 2 + lungo > byte.byteLength) return "non-si-prepara";
+    if (byte.getUint8(qui) !== 0xff || qui + 2 + lungo > byte.byteLength) return "non-si-prepara";
     const pezzo = byte.getUint8(qui + 1);
     if (pezzo === LE_MISURE) {
       if (colori > 0 || lungo < 11) return "non-si-prepara";

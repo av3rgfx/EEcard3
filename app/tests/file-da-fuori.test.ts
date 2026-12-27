@@ -1,11 +1,15 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
+import { unaFoto } from "../prova/foto-finte";
 import { unPdf } from "../prova/pdf-finti";
+import type { Database } from "../src/db.server";
 import { fila, TroppaAttesa } from "../src/fila";
 import { rifiutoInParole } from "../src/lavoro/contabile";
 import { rifiutoPerChiAbita } from "../src/lavoro/contabile-di-chi-abita";
+import { riceviUnaFoto } from "../src/lavoro/foto.server";
 import { ATTESA_MASSIMA_MS, conIlPdf, FILE_DEI_CLIENTI, FILE_INSIEME, type Chi } from "../src/lavoro/pdf-da-fuori.server";
 import { componi, haLaPagina } from "../src/typst.server";
 import { contabiliInArrivo } from "./aiuto";
@@ -66,6 +70,13 @@ describe("la fila", () => {
     const lavora = (chi: string, davanti = false) => una(() => new Promise<void>((fatto) => { ordine.push(chi); setTimeout(fatto, 5); }), { davanti });
     await Promise.all([lavora("a"), lavora("b"), lavora("c"), lavora("sara", true), lavora("sara di nuovo", true), lavora("e poi ancora", true), lavora("d"), lavora("e")]);
     expect(ordine).toEqual(["a", "sara", "b", "c", "d", "sara di nuovo", "e", "e poi ancora"]);
+    // Chi ha già cominciato non scade più: né lui, né chi aspetta dietro.
+    ordine.length = 0;
+    const [lungo, dopo] = [una(() => new Promise<string>((fatto) => setTimeout(() => { fatto("finito"); }, 120)), { alMassimoMs: 40 }), una(() => Promise.resolve("anche"), {})];
+    expect(await Promise.all([lungo, dopo])).toEqual(["finito", "anche"]);
+    const [primo, inFila, dietro] = [lavora("primo"), una(() => new Promise<void>((fatto) => { setTimeout(fatto, 120); }), { alMassimoMs: 40 }), lavora("dietro")];
+    await Promise.all([primo, inFila, dietro]);
+    expect(ordine).toEqual(["primo", "dietro"]);
     // Vuotata la fila si ricomincia: chi sta davanti non paga quelli di prima.
     ordine.length = 0;
     await Promise.all([lavora("f"), lavora("g"), lavora("h"), lavora("sara", true)]);
@@ -159,6 +170,23 @@ describe("chi manda un file", () => {
     expect(await Promise.all([suo, sara, ...clienti])).toEqual(Array.from({ length: 5 }, () => ({ esito: "salvata" })));
     expect(ordine[0]).toBe("sara");
     expect(inSospeso()).toEqual([]);
+  });
+
+  test("anche una foto aspetta il suo turno: non si riscrive mentre si salva un altro file", async () => {
+    conTypstLento("0");
+    const foto = await unaFoto({ larga: 200, alta: 300 });
+    const { suo, finisci } = await chiLaOccupa();
+    // Al posto del database: nessuna foto oggi, e ciò che si salva.
+    const execute = vi.fn(() => Promise.resolve({ rows: [{ oggi: 0 }] }));
+    const flusso = new Response(new Uint8Array(foto)).body;
+    const sua = riceviUnaFoto({ execute } as unknown as Database, { personaId: "luca" }, "una casa", { corpo: flusso, dichiarati: foto.length });
+    await inAttesa(2);
+    await new Promise((dopo) => setTimeout(dopo, 800));
+    expect(execute).toHaveBeenCalledTimes(1);
+    finisci();
+    await suo;
+    expect(await sua).toMatchObject({ esito: "pronta" });
+    expect(execute).toHaveBeenCalledTimes(2);
   });
 
   test("dopo quaranta secondi in fila si smette di aspettare: si dice, non si salva niente e il file si toglie dal disco", async () => {
@@ -257,6 +285,25 @@ describe("chi manda un file", () => {
     await Promise.all(loro);
     expect(inSospeso()).toEqual([]);
     expect(await manda(cliente(99), salvata)).toEqual({ esito: "salvata" });
+    // E i file di Sara non tolgono posto ai clienti.
+    const suoi = Array.from({ length: FILE_INSIEME }, () => corpo({ maiFinito: true }));
+    const diSara = suoi.map((c) => manda(SARA, salvata, c.flusso));
+    const ancora = Array.from({ length: FILE_DEI_CLIENTI - 1 }, () => corpo({ maiFinito: true }));
+    const deiClienti = ancora.map((c, n) => manda(cliente(Math.floor(n / FILE_INSIEME) + 1), salvata, c.flusso));
+    await inAttesa(FILE_INSIEME + FILE_DEI_CLIENTI - 1);
+    expect(await manda(cliente(99), salvata)).toEqual({ esito: "salvata" });
+    for (const c of [...suoi, ...ancora]) c.chiudi();
+    await Promise.all([...diSara, ...deiClienti]);
+  });
+
+  test("il PDF fatto con le foto passa dagli stessi controlli di uno che arriva: il peso, e che sia un PDF", async () => {
+    conTypstLento("0");
+    const fatto = (contenuto: Buffer) =>
+      conIlPdf({ chi: SARA, corpo: null, dichiarati: 0, daFoto: async (_, file) => { await writeFile(file, contenuto); return { peso: contenuto.length, impronta: "di prova" }; } }, salvata);
+    const buono = Buffer.from(unPdf());
+    expect(await fatto(buono)).toEqual({ esito: "salvata" });
+    expect(await fatto(Buffer.concat([buono.subarray(0, 9), Buffer.alloc(21 * 1024 * 1024, " "), buono.subarray(9)]))).toEqual({ esito: "rifiutata", perche: "troppo-grande" });
+    expect(await fatto(Buffer.from("non un PDF"))).toMatchObject({ esito: "rifiutata" });
   });
 
   test("le due frasi, per chi abita e per chi lavora in agenzia", () => {
