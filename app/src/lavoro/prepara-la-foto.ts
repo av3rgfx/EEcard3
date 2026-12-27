@@ -157,6 +157,7 @@ async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Prom
   const uguali = (a: Angoli, b: Angoli) => a.every((p, n) => Math.hypot((p.x - (b[n]?.x ?? 0)) * larga, (p.y - (b[n]?.y ?? 0)) * alta) <= LO_STESSO_PUNTO * Math.hypot(larga, alta));
   // Dal più grande.
   let visti: Angoli[] = [];
+  const quante = (questo: Angoli) => visti.filter((v) => uguali(v, questo)).length;
   try {
     for (const maxProcessingDimension of OCCHIATE) {
       const { corners, isValid, confidence } = await scanDocument(tela, { mode: "detect", maxProcessingDimension });
@@ -164,10 +165,12 @@ async function cerca({ scanDocument }: Strumento, foto: HTMLCanvasElement): Prom
       const visto = daiLoro(corners, larga, alta);
       if (quantoGrande(visto) > TUTTA_LA_FOTO) continue;
       visti = [...visti, visto].sort((a, b) => quantoGrande(b) - quantoGrande(a));
-      const sicuro = visti.find((questo, n) => visti.filter((v) => uguali(v, questo)).length >= (n === 0 ? BASTANO : SE_NE_CE_UNO_PIU_GRANDE));
+      const sicuro = visti.find((questo, n) => quante(questo) >= (n === 0 ? BASTANO : SE_NE_CE_UNO_PIU_GRANDE));
       if (sicuro) return { angoli: sicuro, sicuro: true };
     }
-    return visti[0] ? { angoli: visti[0], sicuro: false } : null;
+    // Non basta per fidarsi, ma chi mette gli angoli parte dal foglio visto più volte: spesso è già quello giusto.
+    const [questo] = visti.toSorted((a, b) => quante(b) - quante(a));
+    return questo ? { angoli: questo, sicuro: false } : null;
   } finally {
     svuota(tela);
   }

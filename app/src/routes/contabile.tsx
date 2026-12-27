@@ -323,7 +323,8 @@ function DaMandare({ pagina }: { pagina: Pagina }) {
             <div className="flex flex-col gap-3">
               {percento !== null && <QuantoEPartito percento={percento} />}
               {unisco && (
-                <p role="status" className="text-secondario text-testo-secondario">
+                <p role="status" className="flex items-center gap-3 text-base">
+                  <Rotella className="text-rame" />
                   Aspetto le foto e preparo la contabile…
                 </p>
               )}

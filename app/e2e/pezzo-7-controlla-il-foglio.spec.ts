@@ -37,7 +37,7 @@ test.describe("Controlla il foglio", () => {
     await pool.query(`begin; set local session_replication_role = replica; truncate canone_del_mese cascade; update casa set attiva_dal = '${MARZO}';
       update incarico set dove_paga = 'bonifico-proprietario', numero_visibile = false, termine_giorni = null, compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null; commit`);
     await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
-    [foglio, seconda] = await Promise.all([fotoDelFoglio(), fotoDelFoglio({ pagina: 2, angoli: [[0.2, 0.2], [0.85, 0.12], [0.93, 0.8], [0.14, 0.9]] })]);
+    [foglio, seconda] = await Promise.all([fotoDelFoglio(), fotoDelFoglio({ pagina: 2, angoli: [[0.135, 0.203], [0.799, 0.126], [0.957, 0.895], [0.164, 0.942]] })]);
     spegni = await accendiAllOra("2027-03-03T10:00:00+01:00", 3135);
   });
   test.beforeEach(() =>
@@ -186,7 +186,7 @@ test.describe("Controlla il foglio", () => {
   test("non è sicuro del foglio: gli angoli si mettono con un tocco o con la tastiera, e restano sulla foto anche al computer", async ({ browser }) => {
     const { pagina, foto } = await entra(browser);
     await scegli(pagina, jpeg(await fotoDelFoglio({ confuso: true })));
-    await expect(pagina.getByText("Non siamo sicuri di dove finisce il foglio. Tocca un angolo, poi il punto dove va.")).toBeVisible(PREPARATA);
+    await expect(pagina.getByText("Non siamo sicuri di dove finisce il foglio. Se un angolo è fuori posto toccalo, poi tocca il punto dove va.")).toBeVisible(PREPARATA);
     await expect(pagina.getByRole("button", { name: /^Invia/ })).toHaveCount(0);
     const laFoto = pagina.getByRole("img", { name: /quattro angoli/ });
     const angolo = (nome: string) => pagina.getByRole("button", { name: `Angolo ${nome}`, exact: true });
@@ -287,6 +287,9 @@ test.describe("Controlla il foglio", () => {
     expect(foto()).toHaveLength(7);
     await pagina.getByRole("button", { name: "Sposta prima la pagina 3" }).click();
     await expect(pagina.getByRole("status").filter({ hasText: "Adesso è la pagina 2." })).toBeAttached();
+    // Quella spostata è sotto gli occhi, e la tastiera riparte da lì.
+    await expect(pagina.getByRole("heading", { name: "Pagina 2 di 3" })).toBeFocused();
+    await expect(pagina.getByRole("heading", { name: "Pagina 2 di 3" })).toBeInViewport();
     await pagina.setViewportSize({ width: 320, height: 640 });
     await nonEsceDiLato(pagina);
     await senzaErroriDiAccessibilita(pagina);
@@ -355,9 +358,15 @@ test.describe("Controlla il foglio", () => {
     await pagina.getByRole("button", { name: "Togli la pagina 1" }).dblclick();
     await expect(pagina.getByRole("heading", { name: /^Pagina \d di 4$/ })).toHaveCount(4);
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Togli la pagina 2" }).press("Enter");
+    await expect(pagina.getByRole("heading", { name: "Pagina 2 di 3" })).toBeFocused();
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pagina.getByRole("button", { name: "Togli la pagina 3" }).press("Enter");
+    await expect(pagina.getByRole("heading", { name: "Pagina 2 di 2" })).toBeFocused();
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await pagina.getByRole("button", { name: "Togli la pagina 1" }).press("Enter");
     await expect(pagina.getByRole("heading", { name: "Controlla il foglio" })).toBeFocused();
-    await expect(pagina.getByRole("heading", { name: /^Pagina \d di 3$/ })).toHaveCount(3);
+    await expect(pagina.getByRole("heading", { name: /^Pagina/ })).toHaveCount(0);
     await pagina.context().close();
   });
 

@@ -31,13 +31,21 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   const quante = pagine.length;
   const tutto = useRef<HTMLElement>(null);
   const titolo = useRef<HTMLHeadingElement>(null);
-  // Appena si apre il fuoco va al titolo; con una pagina in più, a quella; tolta una pagina, di nuovo al titolo.
-  const prima = useRef(0);
+  // Ciò che è appena cambiato va in cima alla pagina, con il fuoco: la foto appena scelta, la pagina aggiunta o spostata, quella che ha preso il
+  // posto di quella tolta. Senza, il foglio da guardare resterebbe mezzo nascosto.
+  const ordine = pagine.map((p) => p.chiave).join();
+  const primaErano = useRef("");
   useEffect(() => {
-    const nuova = prima.current > 0 && quante > prima.current ? tutto.current?.querySelectorAll<HTMLElement>("[data-pagina]")[prima.current] : undefined;
-    if (quante !== prima.current) (nuova ?? titolo.current)?.focus();
-    prima.current = quante;
-  }, [quante]);
+    const [erano, sono] = [primaErano.current.split(","), ordine.split(",")];
+    primaErano.current = ordine;
+    if (ordine === erano.join()) return;
+    const tolta = erano.findIndex((c) => !sono.includes(c));
+    const nuova = sono.findIndex((c) => !erano.includes(c));
+    const quale = erano[0] === "" ? -1 : nuova >= 0 ? nuova : tolta >= 0 ? Math.min(tolta, sono.length - 1) : sono.findIndex((c, n) => erano.indexOf(c) > n);
+    const dove = tutto.current?.querySelectorAll<HTMLElement>("[data-pagina]")[quale] ?? titolo.current;
+    dove?.focus({ preventScroll: true });
+    dove?.scrollIntoView({ block: "start" });
+  }, [ordine]);
   // Ciò che non va si legge subito, e il fuoco va lì.
   useEffect(() => {
     if (avviso) tutto.current?.querySelector<HTMLElement>("[data-fuoco-errore]")?.focus();
@@ -50,7 +58,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
     );
   return (
     <section ref={tutto} aria-labelledby="controlla-il-foglio" className="flex min-w-0 flex-col gap-4">
-      <h2 ref={titolo} id="controlla-il-foglio" tabIndex={-1} className="text-sezione outline-offset-4">
+      <h2 ref={titolo} id="controlla-il-foglio" tabIndex={-1} className="scroll-mt-4 text-sezione outline-offset-4">
         Controlla il foglio
       </h2>
       <p role="status" className="sr-only">
@@ -88,7 +96,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
     if (!troppoPresto(evento)) fai();
   };
   const testata = quante > 1 && (
-    <h3 data-pagina="" tabIndex={-1} className="text-base font-forte outline-offset-4">
+    <h3 data-pagina="" tabIndex={-1} className="scroll-mt-4 text-base font-forte outline-offset-4">
       Pagina {String(n)} di {String(quante)}
     </h3>
   );
@@ -128,34 +136,34 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
             {invio.testo}
           </p>
           {invio.siRiprova && (
-            <button type="button" disabled={fermo} onClick={() => { fogli.riprova(); }} className={pulsanteSulFondo}>
+            <button type="button" disabled={fermo} onClick={() => { fogli.riprova(); }} className={pulsante}>
               Riprova
             </button>
           )}
         </div>
       )}
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={fermo} onClick={() => { fogli.ruota(chiave); }} className={pulsanteSulFondo}>
+        <button type="button" disabled={fermo} onClick={() => { fogli.ruota(chiave); }} className={pulsante}>
           <span>Ruota<Nascosto testo={quale} /></span>
         </button>
         {come === "dritta" ? (
-          <button type="button" disabled={fermo} onClick={premi(() => { fogli.usaComE(chiave); })} className={pulsanteSulFondo}>
+          <button type="button" disabled={fermo} onClick={premi(() => { fogli.usaComE(chiave); })} className={pulsante}>
             <span>Usa così com&apos;è<Nascosto testo={quale} /></span>
           </button>
         ) : (
           strumento && (
-            <button type="button" disabled={fermo} onClick={premi(() => { fogli.apriGliAngoli(chiave); })} className={pulsanteSulFondo}>
+            <button type="button" disabled={fermo} onClick={premi(() => { fogli.apriGliAngoli(chiave); })} className={pulsante}>
               <span>Raddrizza il foglio<Nascosto testo={quale && `, pagina ${String(n)}`} /></span>
             </button>
           )
         )}
         {n > 1 && (
-          <button type="button" disabled={fermo} onClick={premi(() => { fogli.spostaPrima(chiave); })} className={pulsanteSulFondo}>
+          <button type="button" disabled={fermo} onClick={premi(() => { fogli.spostaPrima(chiave); })} className={pulsante}>
             <span>Sposta prima<Nascosto testo={quale} /></span>
           </button>
         )}
         {quante > 1 && (
-          <button type="button" disabled={fermo} onClick={premi(() => { fogli.togli(chiave); })} className={pulsanteSulFondo}>
+          <button type="button" disabled={fermo} onClick={premi(() => { fogli.togli(chiave); })} className={pulsante}>
             <span>Togli<Nascosto testo={quale} /></span>
           </button>
         )}
@@ -164,6 +172,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, altra }: { fogli: Fogli; p
     </>
   );
 }
+const pulsante = `${pulsanteSulFondo} disabled:opacity-60`;
 const Nascosto = ({ testo }: { testo: string }) => (testo ? <span className="sr-only">{testo}</span> : null);
 
 // A che punto è, senza interrompere chi guarda: «Pronta» solo quando il server ha dato il numero.
@@ -227,7 +236,7 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
   return (
     <>
       <p className="text-base">
-        {incerto ? "Non siamo sicuri di dove finisce il foglio. " : ""}Tocca un angolo, poi il punto dove va.
+        {incerto ? "Non siamo sicuri di dove finisce il foglio. Se un angolo è fuori posto toccalo, poi tocca il punto dove va." : "Tocca un angolo, poi il punto dove va."}
       </p>
       <div className="flex min-w-0 justify-center rounded-interno bg-tenue p-6">
         <div
@@ -285,11 +294,11 @@ function GliAngoli({ fogli, pagina, url, rapporto, fermo, incerto }: { fogli: Fo
       </p>
       <div className="flex flex-wrap gap-3">
         {DIREZIONI.map(([nome, tasto]) => (
-          <button key={nome} type="button" disabled={fermo} onClick={() => { diUnPasso(scelto, tasto); }} className={pulsanteSulFondo}>
+          <button key={nome} type="button" disabled={fermo} onClick={() => { diUnPasso(scelto, tasto); }} className={pulsante}>
             {nome}
           </button>
         ))}
-        <button type="button" disabled={fermo} onClick={() => { setScelto((scelto + 1) % 4); }} className={pulsanteSulFondo}>
+        <button type="button" disabled={fermo} onClick={() => { setScelto((scelto + 1) % 4); }} className={pulsante}>
           Angolo dopo
         </button>
       </div>
