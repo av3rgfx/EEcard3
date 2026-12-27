@@ -30,12 +30,19 @@ morgan.token("percorso", (richiesta) => (richiesta.originalUrl ?? richiesta.url 
 app.use(morgan(":method :percorso :status :res[content-length] - :response-time ms"));
 // Un modulo sta in pochi KB, e l'app lo legge tutto in memoria prima di guardarlo: senza un massimo, uno enorme mandato apposta
 // la fermerebbe (ha 256 MB). Solo la contabile, di ƎE o di chi abita, è un file, e così una sua foto: li legge a pezzi e li conta l'app
-// (pdf-da-fuori.server.ts). Il peso
-// dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive si rifiuta.
+// (pdf-da-fuori.server.ts). Il peso dichiarato non può mentire, perché Node non legge oltre; i browser lo scrivono sempre, e chi non lo scrive
+// si rifiuta.
 const PESO_DI_UN_MODULO = 100 * 1024;
 const LA_CONTABILE = /^\/(?:lavoro\/case\/[^/]+\/consegna\/contabile(?:\.data|\/foto)?|casa\/[^/]+\/contabile\/(?:file|foto))\/?$/;
 app.use((richiesta, risposta, avanti) => {
-  if (LA_CONTABILE.test(richiesta.path)) return avanti();
+  if (LA_CONTABILE.test(richiesta.path)) {
+    // Se l'app dice di no prima di leggere tutto il file, il resto si legge e si butta: il browser guarda la risposta solo quando ha finito di
+    // mandare, e restava fermo a metà finché il collegamento non cadeva.
+    risposta.once("finish", () => {
+      richiesta.removeAllListeners("data").resume();
+    });
+    return avanti();
+  }
   const senzaPeso = richiesta.headers["transfer-encoding"] !== undefined;
   if (!senzaPeso && Number(richiesta.headers["content-length"] ?? 0) <= PESO_DI_UN_MODULO) return avanti();
   // Il corpo non si legge: il collegamento si chiude.

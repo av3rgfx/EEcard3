@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unPdf } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
@@ -17,6 +17,7 @@ import { accendiAllOra, chiediIlCodice, clienteEntra, guarda, saraEntra, scherma
 const APP = "http://localhost:3134";
 const [MARZO, MARTA, LUCA, ANNA, PAOLO] = ["2027-03-01", "marta.ferri@esempio.it", "luca.benassi@esempio.it", "anna.galli@esempio.it", "paolo.gentile@esempio.it"] as const;
 const LA_CASA = `/casa/${ID_TIGLI}`;
+const ID_MARTA = idDi("proprietario");
 const DOPO_GLI_8_SECONDI = { timeout: 12_000 };
 // Chi legge ci mette un momento: prima i pulsanti appena comparsi non ascoltano.
 const IL_TEMPO_DI_LEGGERE = 900;
@@ -563,6 +564,49 @@ test.describe("la contabile di Luca", () => {
     }
     // Le pagine dell'app li chiedono ancora.
     expect(await apre(luca, `${LA_CASA}.data`)).toBe(200);
+    await luca.context().close();
+  });
+
+  // Sessione 7j: il no arriva prima che il server legga il file. Chi manda deve vedere la frase, non una rete caduta, anche con un file grande.
+  test("con cinque file di Luca già in viaggio, il sesto riceve la sua frase subito; finiti quelli, lo sceglie di nuovo e parte", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    const cookie = (await luca.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+    const inViaggio = Array.from({ length: 5 }, () => {
+      const invio = chiedi(APP, { method: "POST", path: `${LA_CASA}/contabile/file?modulo=${crypto.randomUUID()}&a=${ID_MARTA}&mesi=${MARZO}`, headers: { cookie, origin: APP, "content-length": 1_000_000 } });
+      invio.on("error", () => undefined).write("%PDF-1.7\n");
+      return invio;
+    });
+    await luca.waitForTimeout(1000);
+    await luca.getByRole("link", { name: "Carica la contabile" }).click();
+    const grande = unPdf({ peso: 19 * 1024 * 1024 });
+    await scegliIlFile(luca, grande);
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).click();
+    await expect(luca.getByRole("alert").filter({ hasText: "Stai già mandando altri file. Aspetta che finiscano, poi scegli di nuovo questo." })).toBeVisible();
+    expect(await contabili()).toEqual([]);
+    for (const invio of inViaggio) invio.destroy();
+    await luca.waitForTimeout(500);
+    await scegliIlFile(luca, grande);
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).click();
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    expect(await contabili()).toEqual([null]);
+    await luca.context().close();
+  });
+
+  // Lo stesso per ogni no detto prima di leggere: una casa che non è più sua, la sessione scaduta. Prima della 7j restava fermo a metà finché il collegamento non cadeva.
+  test("un file grande per una casa che non c'è, o con la sessione scaduta: la risposta arriva, e non resta a metà", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    const spedisce = (dove: string) =>
+      luca.evaluate(async (indirizzo) => {
+        const inizio = performance.now();
+        const risposta = await fetch(indirizzo, { method: "POST", body: new Uint8Array(19 * 1024 * 1024), redirect: "manual", signal: AbortSignal.timeout(10_000) }).then((r) => r.status || r.type, String);
+        return { risposta, subito: performance.now() - inizio < 3000 };
+      }, dove);
+    const dove = (casa: string) => `/casa/${casa}/contabile/file?modulo=${crypto.randomUUID()}&a=${ID_MARTA}&mesi=${MARZO}`;
+    expect(await spedisce(dove(crypto.randomUUID()))).toEqual({ risposta: 404, subito: true });
+    await luca.context().clearCookies();
+    expect(await spedisce(dove(ID_TIGLI))).toEqual({ risposta: "opaqueredirect", subito: true });
     await luca.context().close();
   });
 });
