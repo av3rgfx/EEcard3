@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
-    "start": "node server.js ./build/server/index.js",
+    "start": "sh avvio.sh",
     "scalingo-postbuild": "npm run typst && npm run build",
     "typst": "node --disable-warning=ExperimentalWarning comandi/typst.ts",
     "pdf": "node --disable-warning=ExperimentalWarning prova/controlla-pdf.ts",
@@ -23,6 +23,7 @@
     "notte": "node --disable-warning=ExperimentalWarning comandi/notte.ts",
     "misure": "node --disable-warning=ExperimentalWarning comandi/misure.ts",
     "migrazione": "drizzle-kit generate",
+    "memoria": "NODE_ENV=production node --disable-warning=ExperimentalWarning prova/memoria.ts",
     "velocita": "vitest run --config vitest.velocita.config.ts",
     "build:prova": "CONNETTO_PROVA=1 react-router build"
   },

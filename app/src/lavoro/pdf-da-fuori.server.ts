@@ -18,16 +18,16 @@ import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito
 // contabile-di-chi-abita.server.ts). Chi può caricarlo e chi può aprirlo lo decide chi chiama, prima. Una contabile fotografata passa di qui
 // dopo che le sue foto sono diventate un PDF (sessione 7j, foto.server.ts).
 
-// Chi lo manda. «banco»: chi lavora in agenzia, che passa davanti ai clienti in attesa.
+// Chi lo manda. «banco»: chi lavora in agenzia, che nella fila passa davanti ai clienti (fila.ts).
 export type Chi = { id: string; banco: boolean };
 // Un file da controllare, riscrivere o salvare per volta, PDF o foto: l'app sta in 256 MB. Chi aspetta ha già il suo sul disco. Scalingo chiude
-// una richiesta dopo un minuto: con questa attesa e i tempi di Typst (programmi.server.ts) la risposta arriva prima.
-export const ATTESA_MASSIMA_MS = 20_000;
+// una richiesta dopo un minuto: chi aspetta di più legge la nostra frase prima di quella.
+export const ATTESA_MASSIMA_MS = 40_000;
 const laFila = fila(1);
 export const unaPerVolta = <Esito>(chi: Chi, lavoro: () => Promise<Esito>) => laFila(lavoro, { davanti: chi.banco, alMassimoMs: ATTESA_MASSIMA_MS });
 // Il file non sta mai intero in memoria, né arrivando né uscendo: la strada verso il database ne fa più copie, e con cinque da
 // 20 MB caricate e dieci aperte insieme l'app si fermava (fine del pezzo 6).
-const PEZZO_CHE_ARRIVA = 256 * 1024;
+const UN_PEZZO = 256 * 1024;
 // La rete che cambia a metà (dal Wi-Fi al cellulare) qui sembra ancora aperta: senza un limite si aspettano minuti byte che non arrivano, e
 // chi ha mandato il file legge «Controllo se è arrivata…» senza poter premere di nuovo. Lenta non è muta: a ogni pezzo si ricomincia.
 const SILENZIO_MS = 15_000;
@@ -88,7 +88,7 @@ export async function conIlPdf<Esito>({ chi, corpo, dichiarati, daFoto }: Arriva
       const aPezzi = async (tx: Esecutore) => {
         await tx.execute(sql`create temp table pezzo_della_contabile (n integer, contenuto bytea) on commit drop`);
         let n = 0;
-        for await (const pezzo of createReadStream(file, { highWaterMark: PEZZO_CHE_ARRIVA })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
+        for await (const pezzo of createReadStream(file, { highWaterMark: UN_PEZZO })) await tx.execute(sql`insert into pezzo_della_contabile values (${n++}, ${pezzo})`);
       };
       // Un turno solo: chi ha aspettato per il controllo non torna in fondo alla fila per salvare.
       return unaPerVolta(chi, async () => {
@@ -144,7 +144,7 @@ const A_VUOTO = new Set([0, 9, 10, 12, 13, 32]);
 async function finisce(file: string, peso: number): Promise<boolean> {
   let fine = peso;
   while (fine > 0) {
-    const da = Math.max(0, fine - PEZZO_CHE_ARRIVA);
+    const da = Math.max(0, fine - UN_PEZZO);
     const ultimo = (await pezzoDi(file, da, fine - da)).findLastIndex((byte) => !A_VUOTO.has(byte));
     fine = da + ultimo + 1;
     if (ultimo >= 0) break;
@@ -159,8 +159,8 @@ async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
 }
 
 // --- Un PDF salvato, per chi lo può aprire. Si legge a pezzi, uno per volta, e due alla volta fra tutti quelli che aprono: dieci aperture
-// insieme non tengono in memoria né dieci file da 20 MB né le copie di dieci pezzi.
-const PEZZO = 1024 * 1024;
+// insieme non tengono in memoria né dieci file da 20 MB né le copie di dieci pezzi. Un pezzo è grande come quelli che arrivano: con 1 MB le sue
+// copie in viaggio pesavano fino a 40 MB in più (sessione 7j).
 const dueAllaVolta = fila(2);
 // «nome»: lo sceglie Connetto, mai chi ha caricato il file.
 export function rispostaConIlPdf(db: Database, { tabella, id, peso, nome }: { tabella: "contabile_della_consegna" | "contabile_di_chi_abita"; id: string; peso: number; nome: string }): Response {
@@ -168,9 +168,9 @@ export function rispostaConIlPdf(db: Database, { tabella, id, peso, nome }: { ta
   const corpo = new ReadableStream<Uint8Array>(
     {
       async pull(strada) {
-        const { rows } = await dueAllaVolta(() => db.execute<{ pezzo: Buffer }>(sql`select substring(contenuto from ${da}::integer for ${PEZZO}::integer) as pezzo from ${sql.identifier(tabella)} where id = ${id}`));
+        const { rows } = await dueAllaVolta(() => db.execute<{ pezzo: Buffer }>(sql`select substring(contenuto from ${da}::integer for ${UN_PEZZO}::integer) as pezzo from ${sql.identifier(tabella)} where id = ${id}`));
         if (rows[0]) strada.enqueue(new Uint8Array(rows[0].pezzo));
-        da += PEZZO;
+        da += UN_PEZZO;
         if (da > peso) strada.close();
       },
     },
