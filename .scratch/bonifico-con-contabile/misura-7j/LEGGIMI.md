@@ -177,6 +177,22 @@ si riscrive tre volte prima di starci (0,8 s invece di 0,3). *Il giro da 120 sec
 
 E il carico del lettore, rifatto uguale: **162, 170 e 165** MB dove prima dava 216 e 208, con 24 unioni riuscite su 24; con anche i PDF da 20 MB, **179** MB (prima 190) e 6 unioni su 6. Rifatto da lui sullo stesso codice: 160 MB, e 173 con i PDF. In tutti, nessun programma chiuso e nessuna cartella rimasta.
 
+**Rifatta dall'orchestratrice** sulla sua macchina, commit `8c4bbec`: misti 159, 166, 163; peggiori 173, 172, 169; tetto vero 210, 169 e 177; peggiori da 120 secondi 175, con 8 unioni.
+`docker stats` da 181 a 219. Nessun programma chiuso, nessun lavoro perso, ricevute in 2,3 s al massimo. **Passa anche per lei:** il numero più alto dei due è 179.
+
+### Dopo le ultime tre correzioni
+Cambiano l'ordine della fila (passa prima chi non passa da più tempo) e le foto, che aspettano finché al banco si registra. Commit `1e9a6d4`:
+
+| Giro | Picco | `docker stats` | App | L'altro programma | Ricevuta più lenta | Foto salvate | Fogli uniti |
+|---|---|---|---|---|---|---|---|
+| misto | 156 | 169 | 106 | 42 | 1,1 s | 16 | 0 |
+| peggiori | 170 | 182 | 114 | 49 | 1,7 s | 12 | 0 |
+| peggiori, 120 secondi | **174** | 188 | 120 | 47 | 1,5 s | 30 | 4 |
+| mezzo processore, misto | 145 | 162 | 95 | 42 | 5,1 s | 5 | 0 |
+
+I tre giri con il processore intero passano. Le ricevute escono prima (1,7 s invece di 2,8) e, con due sportelli che incassano quasi senza pausa, **passano meno foto**: prima 16–23 a giro, e otto fogli uniti
+in 120 secondi. Quello con mezzo processore non passa per la risposta oltre i 5 s, come prima; nessuna ricevuta persa, e nessun PDF da 20 MB respinto per il nuovo tempo massimo di 1,5 s.
+
 ### Chi apre un file da solo
 Quaranta aperture del file piccolo e venti del grande, tre volte prima e tre dopo, alternate; mediane in ms. «Prima»: pezzi da 1 MB e nessuna variabile.
 
