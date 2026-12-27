@@ -119,7 +119,7 @@ prototipo: ogni persona manda al massimo cinque file insieme, quindi le venti fo
 riprovare, e riprova; le cinque foto unite si salvano davvero. *Due giri corti di prova del programma (12 e 25 secondi) non contano:* nel primo le foto non
 partivano mai, perché l'agenzia passava sempre davanti; è un difetto della fila, corretto.
 
-### Risultato del 27/12/2026: i miei otto giri passano
+### Risultato del 27/12/2026: i miei otto giri passano (poi rifatti, sotto)
 Sul commit `0f81af6`, a macchina ferma, uno alla volta e nell'ordine scritto sopra. In MB; accanto il conto di `docker stats`, che comprende anche i file letti da poco:
 
 | Giro | Picco | `docker stats` | App | Foto | Ricevuta più lenta |
@@ -143,6 +143,39 @@ aperte da 1 MB invece che da 20 (`--aperta=1`): **164** MB misto e **170** con l
 erano quelli giusti (377 KB, 802 KB e 7,15 MB). Corretto il disegno e rimessi gli stessi pesi, il programma che riscrive una foto occupa e dura lo stesso, misurato una foto alla
 volta: i giri valgono.
 
+### Rifatti lo stesso giorno, con foto tutte diverse
+Il lettore indipendente ha trovato che la misura univa **cinque volte le stesse foto**: Typst le tiene in memoria una volta sola, e l'unione sembrava pesare la metà. Con
+cinque foto diverse da 2000×2000 superava il suo tetto di 120 MB e falliva sempre. E «la peggiore» non lo era: il server prende anche una foto **tutta grana**, 12,9 MB.
+Con quella il suo carico (quattro persone che mandano e uniscono solo foto così, e collegamenti che cadono a metà) è arrivato a **216**, 208 e 190 MB, senza un'unione riuscita.
+
+Corretto il programma: una pagina riscritta ha al massimo 3 milioni di punti e 800 KB. Quanto chiede Typst per unirne cinque diverse, da solo:
+
+| Cinque pagine diverse | Tetto che gli serve | Memoria vera |
+|---|---|---|
+| prima: 2000×2000 tutta grana, 2,65 MB l'una | 165 MB | 113 MB |
+| prima: 2000×2000, 0,7 MB l'una | 125 MB | 85 MB |
+| adesso, il massimo: 3 milioni di punti, 800 KB l'una | **113 MB** | 72 MB |
+| la foto del telefono, 1414×2000, 317 KB l'una | 101 MB | 63 MB |
+
+Corretta anche la misura: cinque foto diverse per tipo, e la peggiore è la grana. Gli otto giri, stesso ordine e stesse regole di prima, sul codice corretto:
+
+| Giro | Picco | `docker stats` | App | Foto | Ricevuta più lenta |
+|---|---|---|---|---|---|
+| misto 1 | 161 | 172 | 107 | 46 | 1,3 s |
+| peggiori 1 | 168 | 180 | 112 | 49 | 2,3 s |
+| misto 2 | 166 | 251 | 109 | 50 | 1,4 s |
+| peggiori 2 | **174** | 202 | 118 | 48 | 2,5 s |
+| misto 3 | 165 | 182 | 110 | 47 | 1,2 s |
+| peggiori 3 | 170 | 181 | 109 | 53 | 2,5 s |
+| tetto vero 210, misto | 163 | 184 | 111 | 46 | 1,3 s |
+| tetto vero 210, peggiori | 167 | 183 | 108 | 53 | 2,3 s |
+
+**Passano,** con il limite di prima: nessun programma chiuso, nessun lavoro perso, 19–23 foto salvate a giro. Con le peggiori le ricevute aspettano di più, perché una foto tutta grana
+si riscrive tre volte prima di starci (0,8 s invece di 0,3).
+
+*Nei giri «peggiori» da 45 secondi le cinque foto non arrivano a unirsi.* Perciò due giri da 120 secondi (`--quali=peggiore --secondi=120`), con 7 e 8 unioni riuscite: **174** e **175** MB
+(`docker stats` 185 e 228). E il carico del lettore, rifatto uguale: **162, 170 e 165** MB dove prima dava 216, 208 e 190, con 24 unioni riuscite su 24; con anche i PDF da 20 MB, **179** MB (prima 182) e 6 unioni su 6. In tutti, nessun programma chiuso e nessuna cartella rimasta.
+
 ### Chi apre un file da solo
 Quaranta aperture del file piccolo e venti del grande, tre volte prima e tre dopo, alternate; mediane in ms. «Prima»: pezzi da 1 MB e nessuna variabile.
 
@@ -165,3 +198,6 @@ Mezzo processore (`--cpu=0.5`), due giri senza foto e tre con (il terzo con un c
 **Con le foto la risposta supera i 5 secondi** (6,5, 6,1 e 5,5 nei tre giri), senza no: la prova qui non passa. Il tempo massimo dentro cui una ricevuta deve
 uscire, che è di 5 s attesa compresa, invece regge: contati uno per uno, un foglio aspetta la foto in corso al massimo 2,0 s e ne impiega 0,4. Una foto dura 1,9–2,2 s sotto
 questo carico (0,6 da sola; 0,3 con un processore intero). Quindi **il tempo massimo di una foto resta 3 s**: 3 più 0,4 stanno nei 5, e con 2 s fallirebbero le foto senza salvare nessuna ricevuta.
+
+*Rifatto sul codice corretto, con foto tutte diverse (un giro per tipo):* miste, 155 MB, incasso al massimo 5,0 s, nove foto salvate, niente perso. Con le peggiori, 164 MB e incasso al
+massimo 6,4 s; quattro foto tutte grana non sono finite nei loro 3 secondi (risposta 503, «riprova»), perché si riscrivono tre volte. Nessuna ricevuta persa in nessuno dei due.
