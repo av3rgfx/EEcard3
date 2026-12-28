@@ -7,6 +7,8 @@ import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
 import { euro } from "../src/lavoro/importi";
+import { arrivoDaScrivere } from "../src/lavoro/arrivo.server";
+import { bonificoDaRegistrare } from "../src/lavoro/bonifico.server";
 import { registraLaConsegna } from "../src/lavoro/consegna.server";
 import { paginaDellIncasso } from "../src/lavoro/incasso.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
@@ -24,10 +26,10 @@ const OGGI = "2027-02-03";
 const FEBBRAIO = "2027-02-01";
 const MARZO = "2027-03-01";
 const DOVUTO = 127500;
-const ID_SARA = "00000000-0000-4000-8000-000000000307";
+const [ID_SARA, ID_MARTA] = ["00000000-0000-4000-8000-000000000307", "00000000-0000-4000-8000-000000000301"];
 const [MARTA, CHIARA] = ["marta.ferri@esempio.it", "chiara.monti@esempio.it"];
 
-type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & RicevuteInPagina;
+type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & RicevuteInPagina & { scelte?: { mesi: string[]; cifra: string | null }[] };
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
 let sara: Operatore;
 let dispositivo: (email: string) => Promise<(indirizzo: string) => Promise<RispostaDellaPagina<Dati>>>;
@@ -58,11 +60,13 @@ afterAll(async () => {
 });
 
 const inAgenzia = (importo: number, giorno = OGGI, mese = FEBBRAIO) => incassaIn(prova.pool, 1, { giorno, parti: [[mese, importo]] });
+const suEE = (importo: number, giorno = OGGI, mese = FEBBRAIO) => incassaIn(prova.pool, 1, { giorno, mezzo: "bonifico", registratoIl: "2027-02-03T08:00:00Z", parti: [[mese, importo]] });
 const aMarta = (importo: number, il = "2027-02-03T08:00:00Z", mese = FEBBRAIO) => arrivaIn(prova.pool, 1, { il, parti: [[mese, importo]] });
-const daOraInPoi = (dove: "agenzia" | "bonifico-proprietario") => cambiaDovePaga(prova.pool, 1, dove, "2027-02-02");
+type Dove = "agenzia" | "bonifico-ee" | "bonifico-proprietario";
+const daOraInPoi = (dove: Dove) => cambiaDovePaga(prova.pool, 1, dove, "2027-02-02");
 
 // Ogni modo di pagare un mese che il database ammette, con quanto manca alla fine. «adesso»: dove si paga oggi.
-const MODI: { nome: string; prima: "agenzia" | "bonifico-proprietario"; adesso?: "agenzia" | "bonifico-proprietario"; arrivati: number; fai: () => Promise<unknown> }[] = [
+const MODI: { nome: string; prima: Dove; adesso?: Dove; arrivati: number; fai: () => Promise<unknown> }[] = [
   { nome: "niente, in agenzia", prima: "agenzia", arrivati: 0, fai: () => Promise.resolve() },
   { nome: "tutto in agenzia", prima: "agenzia", arrivati: DOVUTO, fai: () => inAgenzia(DOVUTO) },
   { nome: "due acconti in agenzia", prima: "agenzia", arrivati: 80000, fai: async () => { await inAgenzia(50000, "2027-02-02"); await inAgenzia(30000); } },
@@ -72,11 +76,20 @@ const MODI: { nome: string; prima: "agenzia" | "bonifico-proprietario"; adesso?:
   { nome: "tre arrivi sul conto di Marta, fino in fondo", prima: "bonifico-proprietario", arrivati: DOVUTO, fai: async () => { await aMarta(50000); await aMarta(50000); await aMarta(27500); } },
   { nome: "una parte in agenzia e una sul conto di Marta", prima: "agenzia", adesso: "bonifico-proprietario", arrivati: 90000, fai: async () => { await inAgenzia(50000, "2027-02-01"); await daOraInPoi("bonifico-proprietario"); await aMarta(40000); } },
   { nome: "prima sul conto di Marta e il resto in agenzia", prima: "bonifico-proprietario", adesso: "agenzia", arrivati: DOVUTO, fai: async () => { await aMarta(40000, "2027-02-01T08:00:00Z"); await daOraInPoi("agenzia"); await inAgenzia(87500); } },
+  // Dalla sessione 7m: il conto di ƎE, e due inquilini che pagano metà ciascuno.
+  { nome: "niente, sul conto di ƎE", prima: "bonifico-ee", arrivati: 0, fai: () => Promise.resolve() },
+  { nome: "tutto sul conto di ƎE", prima: "bonifico-ee", arrivati: DOVUTO, fai: () => suEE(DOVUTO) },
+  { nome: "10 euro in meno sul conto di ƎE", prima: "bonifico-ee", arrivati: DOVUTO - 1000, fai: () => suEE(DOVUTO - 1000) },
+  { nome: "una metà sul conto di ƎE, l'altra manca", prima: "bonifico-ee", arrivati: 63750, fai: () => suEE(63750) },
+  { nome: "due metà uguali sul conto di ƎE", prima: "bonifico-ee", arrivati: DOVUTO, fai: async () => { await suEE(63750, "2027-02-02"); await suEE(63750); } },
+  { nome: "due metà uguali sul conto di Marta", prima: "bonifico-proprietario", arrivati: DOVUTO, fai: async () => { await aMarta(63750, "2027-02-02T08:00:00Z"); await aMarta(63750); } },
+  { nome: "prima sul conto di ƎE e il resto su quello di Marta", prima: "bonifico-ee", adesso: "bonifico-proprietario", arrivati: DOVUTO, fai: async () => { await suEE(50000, "2027-02-01"); await daOraInPoi("bonifico-proprietario"); await aMarta(77500); } },
+  { nome: "prima sul conto di Marta, e il resto manca su quello di ƎE", prima: "bonifico-proprietario", adesso: "bonifico-ee", arrivati: 40000, fai: async () => { await aMarta(40000, "2027-02-01T08:00:00Z"); await daOraInPoi("bonifico-ee"); } },
   { nome: "sul conto di Marta, e il resto manca in agenzia", prima: "bonifico-proprietario", adesso: "agenzia", arrivati: 40000, fai: async () => { await aMarta(40000, "2027-02-01T08:00:00Z"); await daOraInPoi("agenzia"); } },
 ];
 
 const apri = async (oggi: string) => { await prova.db.transaction((tx) => canoniDelMese.fai(tx, oggi)); };
-async function prepara(dove: "agenzia" | "bonifico-proprietario") {
+async function prepara(dove: Dove) {
   await creaCasa(prova.pool, 1, { canone: 120000, oneri: 7500, parziali: true, nonTrattenuto: true, dovePaga: dove });
   await prova.pool.query("insert into account (tipo, persona_id, email, email_verificata, benvenuto_visto_il) values ('cliente', $1, $2, true, now())", [personaN(1), CHIARA]);
   await apri(FEBBRAIO);
@@ -108,7 +121,7 @@ describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
     // Chi possiede.
     const diMarta = await laCasa(MARTA);
     if (arrivati === 0) expect(diMarta.titolo).toBe("Febbraio: Chiara Monti paga entro venerdì 5");
-    else if (manca === 0) expect(diMarta.titolo).toMatch(/^Febbraio è pagato$|^Febbraio: Chiara Monti ha pagato il 3 febbraio, in agenzia$/);
+    else if (manca === 0) expect(diMarta.titolo).toMatch(/^Febbraio è pagato$|^Febbraio: Chiara Monti ha pagato (il 3 febbraio, in agenzia|con bonifico, arrivato il 3 febbraio)$/);
     else {
       expect(diMarta.titolo).toBe("Febbraio: pagato in parte");
       expect(diMarta.calma).toContain(`Sono arrivati ${euro(arrivati)}, mancano ${euro(manca)}`);
@@ -123,15 +136,26 @@ describe("quanto manca a un mese è lo stesso in ogni pagina", () => {
     const alBanco = (await schedaDiAccesso(prova.db, sara, personaN(1), { oggi: OGGI }))?.perIncassare;
     expect(alBanco?.map((c) => c.mese?.manca ?? 0)).toEqual(adesso === "agenzia" ? [manca] : []);
 
+    // Le pagine del pezzo 7: «Registra il bonifico», «Soldi arrivati a Marta Ferri», le due righe della scheda della casa e «Carica la contabile».
+    const daPagareO = manca > 0 ? [[FEBBRAIO, manca]] : [];
+    const bonifico = await bonificoDaRegistrare(prova.db, sara, { personaId: personaN(1), casaId: casaN(1), locazioneId: null, societaId: null, modulo: randomUUID() }, OGGI);
+    expect(bonifico && !bonifico.registrato && bonifico.daPagare.mesi.map((m) => [m.mese, m.dovuto - m.pagato])).toEqual([...daPagareO, [MARZO, DOVUTO]]);
+    const arrivo = await arrivoDaScrivere(prova.db, sara, { casaId: casaN(1), locazioneId: locazioneN(1), aChiId: ID_MARTA, modulo: randomUUID() }, OGGI);
+    if (adesso === "bonifico-proprietario") expect(arrivo && !arrivo.registrato && arrivo.daScrivere.mesi.map((m) => [m.mese, m.dovuto - m.pagato])).toEqual([...daPagareO, [MARZO, DOVUTO]]);
+    const righe = { ee: scheda?.perIlBonifico.map((a) => a.mese?.manca ?? 0), marta: scheda?.perLArrivo.filter((a) => a.adesso).map((a) => a.mese?.manca ?? 0) };
+    expect(righe).toEqual(adesso === "bonifico-proprietario" ? { ee: [], marta: [manca] } : { ee: [manca], marta: [] });
+    const { dati: perMandarla } = await (await dispositivo(CHIARA))(`/casa/${casaN(1)}/contabile?modulo=${randomUUID()}`);
+    if (adesso === "bonifico-proprietario" && manca > 0) expect(perMandarla.scelte?.filter((p) => p.mesi.length === 1)).toEqual([expect.objectContaining({ mesi: [FEBBRAIO], cifra: euro(manca) })]);
+
     // «Ricevute»: il mese c'è se dei soldi sono arrivati, a ƎE o a chi possiede (sessione 7h); anche lì il conto è quello, e ognuno ha i suoi.
-    const { rows } = await prova.pool.query<{ aEE: number; volte: number }>(`select (select coalesce(sum(importo), 0)::int from incasso) as "aEE", (select count(*)::int from arrivo) as volte`);
-    const { aEE = 0, volte = 0 } = rows[0] ?? {};
+    const { rows } = await prova.pool.query<{ aEE: number; incassi: number; volte: number }>(`select (select coalesce(sum(importo), 0)::int from incasso) as "aEE", (select count(*)::int from incasso) as incassi, (select count(*)::int from arrivo) as volte`);
+    const { aEE = 0, incassi = 0, volte = 0 } = rows[0] ?? {};
     for (const chi of [CHIARA, MARTA]) {
       const { dati } = await (await dispositivo(chi))("/ricevute");
       expect(dati.mesi.map((m) => m.stato)).toEqual(arrivati === 0 ? [] : [manca === 0 ? "pagato" : "in-parte"]);
       const fatti = new Map(dati.mese?.fatti.map((f) => [f.nome, f.valore]));
       expect(fatti.get("Mancano")).toBe(arrivati === 0 || manca === 0 ? undefined : euro(manca));
-      expect(fatti.get("Arrivati a ƎE")).toBe(aEE > 0 && aEE < DOVUTO ? euro(aEE) : undefined);
+      expect(fatti.get("Arrivati a ƎE")).toBe(incassi > 1 || (aEE > 0 && aEE < DOVUTO) ? euro(aEE) : undefined);
       // Arrivati una volta sola, e niente a ƎE: la cifra la dice già la riga di chi li ha confermati.
       expect(fatti.get("Arrivati a Marta Ferri")).toBe(volte > 1 || (volte > 0 && aEE > 0) ? euro(arrivati - aEE) : undefined);
       expect(dati.arrivati?.righe.length ?? 0).toBe(volte);
