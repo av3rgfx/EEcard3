@@ -21,6 +21,13 @@ app.disable("x-powered-by");
 // chi chiede non passa di qui: lo legge la libreria d'accesso con CONNETTO_PROXY_FIDATI.
 app.set("trust proxy", 1);
 app.use(compression());
+// Gli strumenti che leggono un documento lavorano in un Worker, e un Worker segue la regola del suo file, non quella della pagina: possono usare il
+// WebAssembly e prendere i file di questo sito, e nient'altro (strumenti-del-telefono.ts; ARCHITECTURE.md, «Esiti della sessione 7l»).
+const REGOLA_DEGLI_STRUMENTI = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
+app.use(path.posix.join(pubblico, "assets/strumenti"), (_richiesta, risposta, avanti) => {
+  risposta.set("Content-Security-Policy", REGOLA_DEGLI_STRUMENTI);
+  avanti();
+});
 app.use(path.posix.join(pubblico, "assets"), express.static(path.join(risorse, "assets"), { immutable: true, maxAge: "1y" }));
 app.use(pubblico, express.static(risorse));
 app.use(express.static("public", { maxAge: "1h" }));
