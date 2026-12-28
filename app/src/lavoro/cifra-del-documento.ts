@@ -4,12 +4,12 @@
 
 // Le migliaia hanno sempre lo stesso segno fra un gruppo e l'altro. Una cifra comincia e finisce lì: 11.275,00 e 1.275,001 non sono 1.275,00.
 const INTERI = String.raw`(\d{1,3}(?:([.,'’ ])\d{3})(?:\2\d{3})*|\d+)`;
-const COMINCIA = String.raw`(?<![\d.,'’]|\d[.,'’] )`;
+const COMINCIA = String.raw`(?<![\d.,'’])`;
 const FINISCE = String.raw`(?!\d|[.,'’]\d)`;
 const VALUTA = String.raw`(?:€|\beuro?\b)`;
 const CON_I_CENTESIMI = new RegExp(`${COMINCIA}${INTERI}[.,](\\d{2})${FINISCE}`, "g");
 // Un numero senza centesimi è un importo solo vicino alla valuta, o dopo la parola «importo»: sulla bolletta 1.275 sono i kWh.
-const PRIMA_LA_VALUTA = new RegExp(`(?:${VALUTA} ?|\\bimporto ?:? ?)${INTERI}(?!\\d|[.,'’]\\d| \\d{3}(?!\\d))`, "gi");
+const PRIMA_LA_VALUTA = new RegExp(`(?:${VALUTA}\\)?|\\bimporto(?: totale| (?:del )?bonifico)?) ?:? ?${INTERI}(?!\\d|[.,'’]\\d| \\d{3}(?!\\d))`, "gi");
 const POI_LA_VALUTA = new RegExp(`${COMINCIA}${INTERI} ?(?:€|euro?\\b)`, "gi");
 
 const soloCifre = (interi: string) => Number(interi.replaceAll(/\D/g, ""));

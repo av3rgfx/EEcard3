@@ -39,16 +39,15 @@ export function useLaCifra(cosa: DaLeggere | null, attese: readonly number[], pa
   return { quale, stato, avviso: stato && stato !== "leggo" && stato.esito !== "trovata" ? stato.esito : null };
 }
 
-// «importo»: quale manca, in parole; «chi»: chi vedrà il documento; «foto»: quante, zero se è un PDF.
-export type InParole = { importo: string; chi: readonly string[]; foto: number };
-export function avvisoInParole(avviso: Avviso, { importo, chi, foto }: InParole): { titolo: string; testo: string } {
+// «importo»: quale manca, in parole; «chi»: chi vedrà il documento; «foto»: quante, zero se è un PDF; «partito»: è già caricato, e non si sceglie più.
+export type InParole = { importo: string; chi: readonly string[]; foto: number; partito: boolean };
+export function avvisoInParole(avviso: Avviso, { importo, chi, foto, partito }: InParole): { titolo: string; testo: string } {
   const loVede = `${chi.length > 1 ? "vedranno" : "vedrà"} ${chi.join(" e ")}.`.replace(/\.\.$/, ".");
   if (avviso === "manca") return { titolo: "Hai scelto il file giusto?", testo: `Non troviamo ${importo}. Questo documento lo ${loVede}` };
   if (avviso === "non-parte") return { titolo: "Questa volta non riusciamo a controllare l'importo.", testo: `Guarda tu che sia la contabile giusta: la ${loVede}` };
-  if (foto === 0) return { titolo: "Questo PDF non si legge bene.", testo: `Non possiamo controllare l'importo. Guarda tu che sia la contabile giusta: la ${loVede}` };
-  return foto > 1
-    ? { titolo: "Queste foto non si leggono bene.", testo: `Non possiamo controllare l'importo. Prova a rifarle con più luce, oppure caricale così: le ${loVede}` }
-    : { titolo: "Questa foto non si legge bene.", testo: `Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la ${loVede}` };
+  const titolo = foto === 0 ? "Questo PDF non si legge bene." : foto > 1 ? "Queste foto non si leggono bene." : "Questa foto non si legge bene.";
+  const poi = foto === 0 || partito ? "Guarda tu che sia la contabile giusta: la" : foto > 1 ? "Prova a rifarle con più luce, oppure caricale così: le" : "Prova a rifarla con più luce, oppure caricala così: la";
+  return { titolo, testo: `Non possiamo controllare l'importo. ${poi} ${loVede}` };
 }
 export const rifaiOScegli = (avviso: Avviso | null, foto: number) => (avviso === "non-si-legge" && foto === 1 ? "Rifai la foto" : "Scegli un altro file");
 
@@ -58,10 +57,12 @@ export const CARICATA = "contabile-caricata";
 // Dove si sceglie il file: sotto l'avviso c'è lo stesso, e quando l'avviso se ne va resta questo.
 export const IL_FILE = "file";
 // «Invia», con ciò che si sa della cifra. Chi preme mentre si legge non preme due volte: si aspetta, e poi parte o si vede l'avviso. Aspettare vale per
-// ciò che si leggeva allora: se intanto cambia il file o il mese, si preme di nuovo. «fin qui»: tutto ciò che si vede fino ai pulsanti.
-export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: string, manda: () => unknown, caricata: boolean) {
+// ciò che c'era allora: se intanto cambia qualcosa si preme di nuovo. «Che cosa»: i mesi e a chi, e le scelte del file cominciate, anche se poi si tiene
+// quello di prima. «Fin qui»: tutto ciò che si vede fino ai pulsanti.
+export function useInviaConLaCifra({ quale: delFile, stato, avviso }: LaCifra, cheCosa: string, finQui: string, manda: () => unknown, caricata: boolean) {
+  const quale = `${delFile ?? ""} ${cheCosa}`;
   const [premuto, setPremuto] = useState<string | null>(null);
-  const aspetta = premuto !== null && premuto === quale && stato === "leggo";
+  const aspetta = premuto === quale && stato === "leggo";
   const troppoPresto = useIlTempoDiVederla(`${finQui} ${avviso ?? ""}`);
   const zona = useRef<HTMLDivElement>(null);
   const guardaLAvviso = () => {

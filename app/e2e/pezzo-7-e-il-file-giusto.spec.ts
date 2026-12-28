@@ -2,11 +2,11 @@ import { type Browser, expect, type Page, type Request, test } from "@playwright
 import sharp from "sharp";
 import { DELLA_BOLLETTA, fotoDelFoglio, SUL_FOGLIO, unaFoto, unaSchermata } from "../prova/foto-finte.ts";
 import { unPdf, unPdfDiImmagini } from "../prova/pdf-finti.ts";
-import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
+import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
-import { arrivaIn } from "../tests/incassi.ts";
+import { arrivaIn, cambiaDovePaga, casaN, creaCasa, locazioneN } from "../tests/incassi.ts";
 import { accendiAllOra, clienteEntra, guarda, nonEsceDiLato, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
 
 // «È il file giusto?» (pezzo 7, sessione 7l; docs/storie-di-prova.md, «Pezzo 7», storia 1, passi 1, 2 e 4): prima di mandare la contabile il telefono
@@ -245,6 +245,63 @@ test.describe("è il file giusto?", () => {
     await pagina.context().close();
   });
 
+  test("chi preme «Invia» mentre si legge e poi apre la scelta del file ci sta ripensando: anche se la chiude, si preme di nuovo", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    let lascia = () => {};
+    const aperto = new Promise<void>((r) => (lascia = r));
+    await pagina.route("**/pdf.worker.min.mjs", async (strada) => {
+      await aperto;
+      await strada.continue();
+    });
+    await scegli(pagina, unPdf());
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await premi(pagina, INVIA);
+    await expect(pulsante(pagina, INVIA)).toBeDisabled();
+    const finestra = pagina.waitForEvent("filechooser");
+    await pagina.getByText("Cambia file", { exact: true }).click();
+    await finestra;
+    await expect(pulsante(pagina, INVIA)).toBeEnabled();
+    lascia();
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await pagina.waitForTimeout(700);
+    expect(await contabili()).toEqual([]);
+    await premi(pagina, INVIA);
+    await inviata(pagina);
+    await pagina.context().close();
+  });
+
+  test("il bonifico può essere andato a due persone, con la stessa cifra: chi preme per una e poi sceglie l'altra preme di nuovo", async ({ browser }) => {
+    // Il canone passa da Marta a Paolo il 2 marzo: quello di marzo può averlo avuto l'una o l'altro.
+    const { pool, db } = prova;
+    await creaCasa(pool, 43, { inquilino: 43, dal: MARZO, attivaDal: MARZO, canone: 127_500, oneri: 0, dovePaga: "bonifico-proprietario" });
+    await pool.query("insert into proprieta (casa_id, persona_id, agenzia_id, dal) select casa_id, $2, agenzia_id, dal from proprieta where casa_id = $1", [casaN(43), idDi("coproprietario")]);
+    await pool.query(`begin; set local session_replication_role = replica; update inquilino set persona_id = '${idDi("inquilino")}' where locazione_id = '${locazioneN(43)}'; commit`);
+    await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
+    await cambiaDovePaga(pool, 43, "bonifico-proprietario", "2027-03-02", idDi("coproprietario"));
+    const { pagina } = await entra(browser);
+    let lascia = () => {};
+    const aperto = new Promise<void>((r) => (lascia = r));
+    await pagina.route("**/pdf.worker.min.mjs", async (strada) => {
+      await aperto;
+      await strada.continue();
+    });
+    await pagina.goto(`/casa/${casaN(43)}/contabile`);
+    await pagina.getByRole("radio", { name: /^marzo · .* a Marta Ferri$/ }).check();
+    await scegli(pagina, unPdf());
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await premi(pagina, INVIA);
+    await expect(pulsante(pagina, INVIA)).toBeDisabled();
+    await pagina.getByRole("radio", { name: /^marzo · .* a Paolo Gentile$/ }).check();
+    await expect(pulsante(pagina, "Invia a Paolo Gentile")).toBeEnabled();
+    lascia();
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await pagina.waitForTimeout(700);
+    expect(await contabili()).toEqual([]);
+    await premi(pagina, "Invia a Paolo Gentile");
+    await expect(pagina.getByText("Contabile inviata a Paolo Gentile.")).toBeVisible(LETTA);
+    await pagina.context().close();
+  });
+
   test("due tocchi veloci: il secondo, caduto dove è comparso «Carica comunque», non manda niente", async ({ browser }) => {
     const { pagina } = await entra(browser);
     await scegli(pagina, BOLLETTA);
@@ -323,7 +380,7 @@ test.describe("è il file giusto?", () => {
     await pagina.context().close();
   });
 
-  test("mentre si legge una foto se ne sceglie un'altra che non va: resta quella di prima, e si ricomincia a leggerla", async ({ browser }) => {
+  test("mentre si legge una foto se ne sceglie un'altra che non va: resta quella di prima, si ricomincia a leggerla, e chi aveva premuto preme di nuovo", async ({ browser }) => {
     const { pagina } = await entra(browser);
     let lascia = () => {};
     const aperto = new Promise<void>((r) => (lascia = r));
@@ -334,6 +391,8 @@ test.describe("è il file giusto?", () => {
     await fotografa(pagina, await fotoDelFoglio({ righe: SUL_FOGLIO }));
     await comE(pagina);
     await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await premi(pagina, INVIA);
+    await expect(pulsante(pagina, INVIA)).toBeDisabled();
     await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles({ name: "spese.txt", mimeType: "text/plain", buffer: Buffer.from("Niente di utile") });
     await expect(pagina.getByText("spese.txt").first()).toBeVisible();
     // Lasciata a metà non è un controllo che non parte.
@@ -341,6 +400,9 @@ test.describe("è il file giusto?", () => {
     await expect(riquadro(pagina)).toHaveCount(0);
     lascia();
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await pagina.waitForTimeout(700);
+    expect(await contabili()).toEqual([]);
+    await expect(pulsante(pagina, INVIA)).toBeEnabled();
     await pagina.context().close();
   });
 

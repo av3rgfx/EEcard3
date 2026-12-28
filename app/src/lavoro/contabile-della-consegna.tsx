@@ -7,13 +7,15 @@ import { DoveSiPreme, type EsitoDellInvio, IlDocumento, type LaContabile, SENZA_
 
 // La contabile in «Registra la consegna» (pezzo 6, sessione 6e; pezzo 7, sessione 7l; DESIGN.md, «Testi e forme dell'agente nella sessione 7l»): lo
 // stesso pezzo di chi abita. Il documento parte prima, e il modulo manda solo il suo numero: un rifiuto si legge subito, e se la consegna non si
-// registra il file non va rimandato. Un PDF parte da solo, appena si sa se dentro c'è il netto; le foto quando sono tutte, con «Carica la contabile».
+// registra il file non va rimandato. Un PDF parte da solo, appena si vede che dentro c'è il netto; le foto quando sono tutte, e un PDF quando il netto
+// non si sa, con «Carica la contabile».
 
 const inParole = (no: Rifiuto | "non-si-legge") => (no === "non-si-legge" ? NON_SI_LEGGE : rifiutoInParole(no));
 const NON_RIUSCITA = "La contabile non si è caricata. Riprova; se non riesce ancora, ricarica la pagina.";
 
-// «prima»: il numero di quella già caricata, quando il modulo rinasce dopo un rifiuto. «netto»: quello di adesso, come sta nel modulo.
-export function useContabileDellaConsegna(casaId: string, prima: string, netto: number | null) {
+// «prima»: il numero di quella già caricata, quando il modulo rinasce dopo un rifiuto. «netto»: quello di adesso, come sta nel modulo. «fermo»: la
+// consegna è in viaggio, o si controlla se è registrata.
+export function useContabileDellaConsegna(casaId: string, prima: string, netto: number | null, fermo: boolean) {
   const [esito, setEsito] = useState<EsitoDellInvio | null>(null);
   const strada = doveSiCarica(casaId);
   return useLaContabile({
@@ -33,13 +35,14 @@ export function useContabileDellaConsegna(casaId: string, prima: string, netto: 
     },
     ridisegnata: "",
     daSolo: true,
+    fermo,
     prima,
   });
 }
 
 // «sparita»: il server non ce l'ha più. È come non averla caricata, e lo si dice finché non se ne sceglie un'altra.
-export function ContabileDellaConsegna({ contabile, netto, chi, fermo, sparita, descritto }: { contabile: LaContabile; netto: number | null; chi: string; fermo: boolean; sparita: boolean; descritto: string | null }) {
-  const questa = { ...contabile, ...(sparita && SENZA_DOCUMENTO), inCorso: contabile.inCorso || fermo, sceltaFerma: fermo };
+export function ContabileDellaConsegna({ contabile, netto, chi, sparita, descritto }: { contabile: LaContabile; netto: number | null; chi: string; sparita: boolean; descritto: string | null }) {
+  const questa = { ...contabile, ...(sparita && SENZA_DOCUMENTO), inCorso: contabile.inCorso || contabile.sceltaFerma };
   return (
     <section ref={contabile.corpo} aria-labelledby="contabile-titolo" {...contabile.trascina} className="flex min-w-0 flex-col gap-4 border-t border-linea-leggera pt-4">
       <h2 id="contabile-titolo" className="text-sezione">

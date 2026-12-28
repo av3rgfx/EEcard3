@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import {
   campoDiTesto,
@@ -157,7 +157,8 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   // Qui e non nel modulo, che riparte quando il conto cambia: la contabile resta, con il suo avviso (fine del pezzo 6).
   // Il netto lo dice il modulo, con ciò che ci si scrive: è la cifra che si cerca nella contabile.
   const [netto, setNetto] = useState<number | null>(null);
-  const contabile = useContabileDellaConsegna(casaId, inviati?.contabile ?? "", netto);
+  const inViaggio = useNavigation().state !== "idle";
+  const contabile = useContabileDellaConsegna(casaId, inviati?.contabile ?? "", netto, inViaggio || invio[0] === "controllo");
   // L'invio non è arrivato, e intanto un'altra persona ha consegnato gli stessi incassi: i soldi possono essere usciti due volte.
   const daUnAltro = invio[0] === "non-registrato" && Boolean(inviati?.incassi.some((id) => !ora.incassi.some((i) => i.id === id)));
   // Il bonifico può essere già partito su un conto che non è più il suo: si dice anche se il rifiuto è per un altro motivo, o se quei
@@ -570,7 +571,6 @@ function Modulo({
           contabile={delBonifico}
           netto={netto}
           chi={ora.chi}
-          fermo={fermo}
           sparita={sparita}
           descritto={motivo !== null && daCorreggere === "contabile" ? "perche-spento" : null}
         />

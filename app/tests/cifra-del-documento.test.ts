@@ -12,8 +12,16 @@ describe("la cifra c'è, comunque sia scritta", () => {
     "Importo 1.275,00", "Importo 1275,00", "Importo: 1.275", "Importo 1275", "1 275,00", "1\u00a0275,00", "1\u202f275,00 €", "€ 1.275", "€1.275,00", "1.275 €", "1.275,00€", "1 275 EUR", "EUR 1.275,00", "EUR 1275", "1275 euro",
     "1'275,00", "1’275,00", "1275.00", "1,275.00", "-1.275,00 EUR", "+1.275,00", "(1.275,00)", "Hai pagato 1.275,00.", "Importo:1.275,00;", "1.275 ,00", "1.275, 00", "Importo\n1.275,00\nCommissioni\n0,00", "1.275,00 / 2",
     "Importo 1275 3 marzo", "Importo 1.275,00 Commissioni 1,50 Totale addebitato 1.276,50", "3 1.275,00",
+    // Una data, un anno o un'altra cifra subito prima, o subito dopo.
+    "Bonifico eseguito il 02/03/2027, 1.275,00 EUR", "Canone di marzo 2027, 1.275,00 euro", "Canone di marzo 2027. 1.275,00", "Il 02/03/27, 1.275,00 EUR", "Importo 1.275,00, 95,00 oneri", "Importo EUR 1.275,00, 02 marzo 2027", "Hai inviato € 1.275,00. 10 marzo 2027",
+    // Senza centesimi, con altre parole fra «importo» e la cifra.
+    "Importo EUR: 1.275", "Importo (EUR) 1.275", "Importo in euro 1.275", "Importo totale 1.275", "Importo bonifico: 1.275", "Importo del bonifico 1.275",
   ])("%j", (testo) => {
     expect(ce(testo)).toBe(true);
+  });
+
+  test("con la data prima anche una cifra sotto i mille", () => {
+    expect([ce("Bonifico del 02/03/27, 850,00 EUR", 85_000), ce("Canone di marzo 2027, 850,00", 85_000), ce("Il 3, 850,00", 85_000)]).toEqual([true, true, true]);
   });
 
   test("con i centesimi, e sopra i diecimila", () => {
@@ -33,6 +41,8 @@ describe("la cifra non c'è, anche se le cifre si somigliano", () => {
   test.each([
     "11.275,00", "1.275,001", "1.275,01", "1.275,0", "21.275,00 €", "1.275,00,3", "1.275.001,00", "11275,00", "11.275", "€ 11.275", "EUR 1.2750", "0.1.275,00", "1.276,50", "127,50", "12.750,00", "Consumo 1.275 kWh", "n. 1275", "Pratica 1275/2027",
     "IBAN IT60 X054 2811 1010 0000 0127 500", "Numero 00001275", "12.75.00", "1.27 5,00", "",
+    // Senza la virgola non si sa dove cominciano i centesimi. E dopo «importo» viene il numero, non un'altra cosa che ne ha uno.
+    "1.275 00", "1.27500", "Importo della fattura 1275", "Importo fattura n. 1275", "Importo canone 2027 1275",
   ])("%j", (testo) => {
     expect(ce(testo)).toBe(false);
   });

@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { DELLA_BOLLETTA, fotoDelFoglio, SUL_FOGLIO } from "../prova/foto-finte.ts";
+import sharp from "sharp";
+import { DELLA_BOLLETTA, fotoDelFoglio, SUL_FOGLIO, unaFoto } from "../prova/foto-finte.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
@@ -34,10 +35,14 @@ test.describe("la contabile di Sara", () => {
     await pool.query("update account set benvenuto_visto_il = now()");
     // Una casa per prova. Il compenso non si trattiene: il netto è il canone. La casa 1 ha due mesi da consegnare.
     for (const n of [1, 2, 3, 4, 5]) await creaCasa(pool, n, { dal: FEBBRAIO, attivaDal: FEBBRAIO, canone: 127_500, oneri: 0, nonTrattenuto: true });
+    // Dalla 6 in poi si trattiene, e il netto è il canone meno il compenso (5%): 1.211,25 €. Nella 7 è sopra i 5.000 €, e solo con bonifico.
+    for (const n of [6, 7, 8]) await creaCasa(pool, n, { dal: FEBBRAIO, attivaDal: FEBBRAIO, canone: n === 7 ? 640_000 : 127_500, oneri: 0 });
     for (const mese of [FEBBRAIO, MARZO]) await db.transaction((tx) => canoniDelMese.fai(tx, mese));
     for (const n of [1, 2, 3, 4, 5]) await incassaIn(pool, n, { parti: [[FEBBRAIO, 127_500]], giorno: "2027-03-02" });
+    for (const n of [6, 8]) await incassaIn(pool, n, { parti: [[FEBBRAIO, 127_500]], giorno: "2027-03-02" });
+    await incassaIn(pool, 7, { parti: [[FEBBRAIO, 640_000]], giorno: "2027-03-02", mezzo: "bonifico" });
     await incassaIn(pool, 1, { parti: [[MARZO, 127_500]], giorno: "2027-03-03" });
-    await pool.query("update casa set consegna_preferita = 'bonifico'");
+    await pool.query("update casa set consegna_preferita = 'bonifico' where id <> $1", [casaN(7)]);
     spegni = await accendiAllOra("2027-03-04T10:00:00+01:00", 3137);
   });
   test.afterAll(async () => {
@@ -63,11 +68,33 @@ test.describe("la contabile di Sara", () => {
   const caricata = (page: Page) => page.getByText("La contabile è caricata.");
   const siRegistra = (page: Page) => expect(pulsante(page, REGISTRA)).not.toHaveAttribute("aria-disabled", "true");
   const nonSiRegistra = (page: Page) => expect(pulsante(page, REGISTRA)).toHaveAttribute("aria-disabled", "true");
-  const registrata = async (page: Page, casa: number) => {
-    await premi(page, REGISTRA);
+  const registrata = async (page: Page, casa: number, nome = REGISTRA) => {
+    await premi(page, nome);
     await expect(page.getByRole("heading", { level: 1, name: /^Consegna registrata/ })).toBeVisible(LETTA);
     const { rows } = await prova.pool.query<{ peso: number }>("select length(c.contenuto) as peso from contabile_della_consegna c join consegna g on g.id = c.consegna_id where g.casa_id = $1", [casaN(casa)]);
     expect(rows).toHaveLength(1);
+  };
+  // Come si fa al computer.
+  const trascina = async (page: Page, { name, mimeType, buffer }: ReturnType<typeof file>) => {
+    const dataTransfer = await page.evaluateHandle(
+      ([base64, nome, tipo]) => {
+        const dati = new DataTransfer();
+        dati.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], nome, { type: tipo }));
+        return dati;
+      },
+      [buffer.toString("base64"), name, mimeType] as const,
+    );
+    await page.getByRole("heading", { name: "Contabile del bonifico" }).evaluate((qui, dati) => qui.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dati })), dataTransfer);
+  };
+  // Ferma ciò che la pagina manda a un indirizzo, finché non si lascia andare.
+  const ferma = async (page: Page, dove: string | RegExp, quali = "POST") => {
+    const inViaggio: { lascia: () => void; cade: () => void }[] = [];
+    await page.route(dove, async (strada) => {
+      if (strada.request().method() !== quali) return strada.fallback();
+      const parte = await new Promise<boolean>((esito) => inViaggio.push({ lascia: () => { esito(true); }, cade: () => { esito(false); } }));
+      await (parte ? strada.continue() : strada.abort()).catch(() => undefined);
+    });
+    return inViaggio;
   };
   const perTutti = async (page: Page, nome: string) => {
     await guarda(page, nome);
@@ -183,32 +210,131 @@ test.describe("la contabile di Sara", () => {
     await perTutti(page, "p7-7l-sara-controllo-che-non-parte");
     await page.unroute("**/strumenti/**");
     // Mentre la prima è in viaggio se ne sceglie un'altra: conta quella.
-    const inViaggio: (() => void)[] = [];
-    await page.route("**/consegna/contabile", async (strada) => {
-      await new Promise<void>((arriva) => inViaggio.push(arriva));
-      await strada.continue().catch(() => undefined);
-    });
+    const inViaggio = await ferma(page, "**/consegna/contabile");
     await premi(page, COMUNQUE);
     await expect(pulsante(page, REGISTRA)).toHaveAccessibleDescription("La contabile si sta caricando.");
     await expect.poll(() => inViaggio.length).toBe(1);
     await expect(campoDellaContabile(page)).toBeEnabled();
-    // Trascinandolo, come si fa al computer.
-    const giusto = await page.evaluateHandle((base64) => {
-      const dati = new DataTransfer();
-      dati.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "giusto.pdf", { type: "application/pdf" }));
-      return dati;
-    }, unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello giusto" }).toString("base64"));
-    await page.getByRole("heading", { name: "Contabile del bonifico" }).evaluate((qui, dataTransfer) => qui.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer })), giusto);
+    await trascina(page, file(unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello giusto" }), "giusto.pdf"));
     await expect(page.getByText(C_E)).toBeVisible(LETTA);
     await expect.poll(() => inViaggio.length).toBe(2);
-    inViaggio[0]?.();
+    inViaggio[0]?.lascia();
     await page.waitForTimeout(500);
     await expect(caricata(page)).toHaveCount(0);
     await nonSiRegistra(page);
-    inViaggio[1]?.();
+    inViaggio[1]?.lascia();
     await expect(caricata(page)).toBeVisible(LETTA);
     await registrata(page, 5);
     const { rows } = await prova.pool.query<{ contenuto: Buffer }>("select c.contenuto from contabile_della_consegna c join consegna g on g.id = c.consegna_id where g.casa_id = $1", [casaN(5)]);
     expect(rows[0]?.contenuto.toString("latin1")).toContain("quello giusto");
+  });
+
+  test("il netto non si sa: non si controlla niente, e non parte niente da solo finché non decide Sara", async ({ page, context }) => {
+    const { mandate } = await apri(page, context, 6);
+    await page.getByLabel("Fattura del compenso").fill("12/2027");
+    await campoDellaContabile(page).setInputFiles(file(BOLLETTA, "bolletta.pdf"));
+    await expect(riquadro(page)).toHaveText(NON_C_E("1.211,25"), LETTA);
+    // Quello già segnalato resta fermo mentre il compenso si riscrive.
+    await page.getByRole("checkbox", { name: "Il compenso di febbraio in fattura è diverso" }).check();
+    const compenso = page.getByLabel("Compenso in fattura (€)");
+    await compenso.fill("");
+    await expect(page.getByText("Da calcolare")).toBeVisible();
+    await expect(riquadro(page)).toHaveCount(0);
+    await expect(pulsante(page, CARICA)).toBeEnabled();
+    await perTutti(page, "p7-7l-sara-netto-che-non-si-sa");
+    await page.waitForTimeout(700);
+    expect(mandate()).toEqual([]);
+    await compenso.fill("63,75");
+    await expect(riquadro(page)).toHaveText(NON_C_E("1.211,25"), LETTA);
+    // Uno scelto quando il netto non si sa parte appena si sa, se dentro c'è.
+    await compenso.fill("");
+    await page.getByLabel("Cambia file", { exact: true }).setInputFiles(file(unPdf({ testo: "Bonifico di 1.200,00 EUR a Marta Ferri" }), "bonifico.pdf"));
+    await expect(page.getByText("bonifico.pdf")).toBeVisible();
+    await page.waitForTimeout(700);
+    expect(mandate()).toEqual([]);
+    await compenso.fill("75,00");
+    await expect(caricata(page)).toBeVisible(LETTA);
+    await expect(page.getByText("Nel documento c'è l'importo: 1.200,00\u00a0€.")).toBeVisible();
+    expect(mandate()).toEqual(["/contabile"]);
+    // Oppure la carica lei, senza controllo.
+    await compenso.fill("");
+    await campoDellaContabile(page).setInputFiles(file(BOLLETTA, "bolletta.pdf"));
+    await premi(page, CARICA);
+    await expect(caricata(page)).toBeFocused(LETTA);
+    expect(mandate()).toEqual(["/contabile", "/contabile"]);
+    await expect(riquadro(page)).toHaveCount(0);
+  });
+
+  test("con una foto già scelta si cambia il compenso, o il mezzo: la foto resta, e chi scrive resta dov'è", async ({ page, context }) => {
+    await apri(page, context, 7);
+    await campoDellaContabile(page).setInputFiles(file(await unaFoto(), "foto.jpg"));
+    const titolo = page.getByRole("heading", { name: "Controlla il foglio" });
+    await expect(titolo).toBeFocused(LETTA);
+    await expect(page.getByText("Pronta da inviare.")).toBeVisible(LETTA);
+    await page.getByRole("checkbox", { name: "Il compenso di febbraio in fattura è diverso" }).check();
+    const compenso = page.getByLabel("Compenso in fattura (€)");
+    await compenso.fill("");
+    // Senza il netto non si sa se i contanti si possono dare, e la contabile se ne va; torna con la prima cifra.
+    await expect(titolo).toHaveCount(0);
+    await compenso.pressSequentially("310,00", { delay: 80 });
+    await expect(titolo).toBeVisible();
+    await expect(compenso).toHaveValue("310,00");
+    await expect(compenso).toBeFocused();
+
+    await page.goto(`/lavoro/case/${casaN(8)}/consegna`);
+    await campoDellaContabile(page).setInputFiles(file(await unaFoto(), "foto.jpg"));
+    await expect(page.getByText("Pronta da inviare.")).toBeVisible(LETTA);
+    // Una che non va: il suo avviso non torna a prendersi il fuoco.
+    await page.getByLabel("Aggiungi pagina").setInputFiles({ name: "spese.txt", mimeType: "text/plain", buffer: Buffer.from("Niente di utile") });
+    await expect(page.locator("#foto-avviso")).toBeFocused();
+    const [bonifico, contanti] = [page.getByRole("radio", { name: /^Bonifico/ }), page.getByRole("radio", { name: /^Contanti/ })];
+    await bonifico.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(contanti).toBeChecked();
+    await expect(titolo).toHaveCount(0);
+    await page.keyboard.press("ArrowDown");
+    await expect(bonifico).toBeChecked();
+    await expect(titolo).toBeVisible();
+    await expect(bonifico).toBeFocused();
+    await expect(bonifico).toBeInViewport();
+  });
+
+  test("mentre le foto partono, o la consegna si registra, il documento non cambia più", async ({ page, context }) => {
+    const { mandate } = await apri(page, context, 4);
+    await campoDellaContabile(page).setInputFiles(file(await sharp(await unaFoto()).rotate(90).jpeg().toBuffer(), "coricata.jpg"));
+    await expect(riquadro(page)).toHaveText("Questa foto non si legge bene. Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la vedrà Marta Ferri.", LETTA);
+    const foto = await ferma(page, /\/consegna\/contabile\?foto=/);
+    await premi(page, COMUNQUE);
+    await expect.poll(() => foto.length, LETTA).toBe(1);
+    await trascina(page, file(await unaFoto(), "un'altra.jpg"));
+    await page.waitForTimeout(700);
+    foto[0]?.lascia();
+    await expect(caricata(page)).toBeFocused(LETTA);
+    await expect(page.getByText("Contabile fotografata1 pagina")).toBeVisible();
+    // È una foto, ed è già caricata.
+    await expect(riquadro(page)).toHaveText("Questa foto non si legge bene. Non possiamo controllare l'importo. Guarda tu che sia la contabile giusta: la vedrà Marta Ferri.");
+    expect(mandate()).toHaveLength(2);
+
+    // La consegna è in viaggio, poi la rete cade e si guarda se è registrata: quella caricata resta questa.
+    const consegne = await ferma(page, /\/consegna\.data/);
+    const domande = await ferma(page, /\/consegna(\?|$)/, "HEAD");
+    const restaQuesta = async () => {
+      await expect(campoDellaContabile(page)).toBeDisabled();
+      await trascina(page, file(unPdf(), "un-altro.pdf"));
+      await page.waitForTimeout(700);
+      await expect(page.getByText("un-altro.pdf")).toHaveCount(0);
+      await expect(caricata(page)).toBeVisible();
+    };
+    await premi(page, REGISTRA);
+    await expect.poll(() => consegne.length).toBe(1);
+    await restaQuesta();
+    consegne[0]?.cade();
+    await expect(page.getByText("Controllo se la consegna è registrata…")).toBeVisible();
+    await expect.poll(() => domande.length).toBe(1);
+    await restaQuesta();
+    domande[0]?.lascia();
+    await expect(campoDellaContabile(page)).toBeEnabled(LETTA);
+    await page.unrouteAll();
+    await registrata(page, 4, "Riprova");
   });
 });

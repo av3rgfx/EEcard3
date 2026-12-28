@@ -28,7 +28,7 @@ export const nuoviFogli = (dove: string, senzaRimedio: string) =>
   });
 
 // «aggiungi»: ciò che si è scelto con «Aggiungi pagina». «fermo»: mentre si invia non cambia più niente.
-export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fogli; stato: Stato; fermo: boolean; aggiungi: (file: File[]) => unknown }) {
+export function ControllaIlFoglio({ fogli, stato, fermo, comincia, aggiungi }: { fogli: Fogli; stato: Stato; fermo: boolean; comincia: () => void; aggiungi: (file: File[]) => unknown }) {
   const { pagine, avviso, annuncio } = stato;
   const quante = pagine.length;
   const tutto = useRef<HTMLElement>(null);
@@ -36,13 +36,12 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   // Ciò che è appena cambiato va in cima alla pagina, con il fuoco: la foto appena scelta, la pagina aggiunta o spostata, quella che ha preso il
   // posto di quella tolta. Senza, il foglio da guardare resterebbe mezzo nascosto.
   const ordine = pagine.map((p) => p.chiave).join();
-  const primaErano = useRef("");
   // La pagina toccata per ultima: se se ne va perché non si apre, chi la guardava deve trovare il perché.
   const guardata = useRef(0);
   const seNEAndata = useRef(false);
   useEffect(() => {
-    const [erano, sono] = [primaErano.current.split(","), ordine.split(",")];
-    primaErano.current = ordine;
+    const [erano, sono] = [fogli.visto.ordine.split(","), ordine.split(",")];
+    fogli.visto.ordine = ordine;
     if (ordine === erano.join()) return;
     const tolta = erano.findIndex((c) => !sono.includes(c));
     const nuova = sono.findIndex((c) => !erano.includes(c));
@@ -60,6 +59,8 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   // fa altro, o si mettono gli angoli di un'altra, si annuncia e lo schermo resta dov'è.
   const angoliAperti = pagine.some((p) => p.correggi && !p.preparo);
   useEffect(() => {
+    if (avviso === fogli.visto.avviso) return;
+    fogli.visto.avviso = avviso;
     const riquadro = tutto.current?.querySelector<HTMLElement>("#foto-avviso");
     const libero = fuocoLibero(riquadro ?? null);
     const suQuella = avviso?.di === guardata.current && (libero || tutto.current?.contains(document.activeElement));
@@ -68,7 +69,7 @@ export function ControllaIlFoglio({ fogli, stato, fermo, aggiungi }: { fogli: Fo
   }, [avviso]);
   const altra =
     quante < FOTO_DI_UN_DOCUMENTO ? (
-      <ScegliIFile id="altra-pagina" testo="Aggiungi pagina" accetta="image/*" piu fermo={fermo} scegli={aggiungi} aspetto={pulsanteSulFondo} />
+      <ScegliIFile id="altra-pagina" testo="Aggiungi pagina" accetta="image/*" piu fermo={fermo} comincia={comincia} scegli={aggiungi} aspetto={pulsanteSulFondo} />
     ) : (
       <p className="text-secondario text-testo-secondario">Sono {String(FOTO_DI_UN_DOCUMENTO)} foto, il massimo.</p>
     );

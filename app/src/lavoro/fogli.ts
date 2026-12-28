@@ -84,6 +84,8 @@ export class Fogli {
     this.#strumenti = strumenti;
   }
 
+  // Ciò che si è già mostrato a chi guarda. Chi lavora può nascondere questo pezzo di pagina e farlo tornare, mentre scrive altro: il fuoco resta lì.
+  readonly visto: { ordine: string; avviso: Avviso | null } = { ordine: "", avviso: null };
   readonly ascolta = (chi: () => void) => {
     this.#chiAscolta.add(chi);
     return () => this.#chiAscolta.delete(chi);

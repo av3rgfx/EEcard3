@@ -50,15 +50,17 @@ type DaDire = {
   risposta: (arrivata: { testo: string; stato: number }) => EsitoDellInvio | Caricata | null | Promise<EsitoDellInvio | null>;
   // Cambia quando la pagina si ridisegna sotto un errore: il fuoco ci torna.
   ridisegnata: string;
-  // Un PDF parte senza premere, appena si sa che cosa c'è dentro. Se la cifra non si trova decide chi guarda. Mentre parte se ne può scegliere un altro:
+  // Un PDF parte senza premere, appena si vede che dentro c'è la cifra. Se non si trova, o non si sa quale cercare, decide chi guarda. Mentre parte se ne può scegliere un altro:
   // finché non si registra non è di nessuno.
   daSolo?: boolean;
+  // Il documento non cambia più: sta partendo il modulo che lo porta con sé.
+  fermo?: boolean;
   // Il numero di una caricata prima che la pagina si ridisegnasse.
   prima?: string;
 };
 export type LaContabile = ReturnType<typeof useLaContabile>;
 // «inParole» resta la stessa: con un'altra si ricomincerebbe.
-export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inParole, esito, setEsito, controllo, parte, risposta, ridisegnata, daSolo = false, prima = "" }: DaDire) {
+export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inParole, esito, setEsito, controllo, parte, risposta, ridisegnata, daSolo = false, fermo = false, prima = "" }: DaDire) {
   const [scelto, setScelto] = useState<Scelto>({ stato: "nessuno" });
   const [percento, setPercento] = useState<number | null>(null);
   const [unisco, setUnisco] = useState(false);
@@ -79,6 +81,11 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const { avviso } = fotografate;
   const mostrato: Scelto = fogli && fotografate.pagine.length === 0 ? { stato: "rifiutato", testo: avviso?.testo ?? "", nome: avviso?.nome ?? null } : scelto;
 
+  // Le scelte cominciate, anche solo aprendo la finestra: chi aveva premuto «Invia» ci sta ripensando.
+  const [cominciate, setCominciate] = useState(0);
+  const comincia = useCallback(() => {
+    setCominciate((n) => n + 1);
+  }, []);
   const invio = useRef<AbortController>(null);
   const campo = useRef<HTMLInputElement>(null);
   const ultimo = useRef(0);
@@ -88,6 +95,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
       const [primo] = file;
       if (!primo) return;
       const questo = ++ultimo.current;
+      comincia();
       setLeggo("appena");
       setCaricata(null);
       // Quello di prima, se è ancora in viaggio, non serve più.
@@ -137,8 +145,10 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
     },
     [fogli, doveLeFoto, senzaRimedio, inParole],
   );
+  const inCorso = percento !== null || unisco || controllo === "controllo";
   const aggiungi = async (file: File[]) => {
-    if (!fogli || file.length === 0) return;
+    // Mentre partono sono quelle: una in più non sarebbe stata né contata né letta.
+    if (!fogli || inCorso || file.length === 0) return;
     const cosa = await fogli.leggendo(Promise.all(file.map(cheCosE)));
     const no = cosa.findIndex((c) => c !== "foto");
     const perche = cosa[no];
@@ -162,7 +172,6 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
     if (url) URL.revokeObjectURL(url);
   }, [url]);
 
-  const inCorso = percento !== null || unisco || controllo === "controllo";
   // Si legge ciò che parte, quando è pronto.
   const pronte = fogli && !fogli.perche() ? fotografate.pagine.flatMap((p) => p.vista?.jpeg ?? []) : [];
   const cifra = useLaCifra(scelto.stato === "buono" ? { tipo: "pdf", file: scelto.file } : scelto.stato === "unite" ? { tipo: "foto", pagine: scelto.pagine } : pronte.length > 0 ? { tipo: "foto", pagine: pronte } : null, attese, leggo !== "no" || inCorso);
@@ -229,8 +238,8 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   };
 
   // Ciò che si vede cambia anche mentre le foto si preparano o si correggono.
-  const { premi, aspetta, zona } = useInviaConLaCifra(cifra, fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : (url ?? scelto.stato), manda, caricata !== null);
-  const parteDaSolo = daSolo && scelto.stato === "buono" && !caricata && !esito && !cifra.avviso;
+  const { premi, aspetta, zona } = useInviaConLaCifra(cifra, `${strada ?? ""} ${String(cominciate)}`, fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : (url ?? scelto.stato), manda, caricata !== null);
+  const parteDaSolo = daSolo && scelto.stato === "buono" && !caricata && !esito && cifra.stato !== null && !cifra.avviso;
   useEffect(() => {
     if (parteDaSolo && leggo === "no" && cifra.stato !== "leggo") void manda();
   }, [parteDaSolo, leggo, cifra.stato]);
@@ -249,7 +258,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
     const invia = esito?.esito === "vedi" ? zona.current?.querySelector("button") : null;
     if (invia && fuocoLibero(invia)) invia.focus();
   }, [esito, zona]);
-  const sceltaFerma = inCorso && !daSolo;
+  const sceltaFerma = fermo || (inCorso && !daSolo);
   // Al computer un file si può anche trascinare. Se non lo si ferma, il browser lo apre al posto della pagina, e le foto si perdono.
   const trascina = {
     onDragOver: (evento: React.DragEvent) => {
@@ -264,21 +273,21 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const daFoto = mostrato.stato === "foto";
   // Perché non può ancora partire, di suo: il file si sta leggendo, o c'è una foto da finire.
   const perche = leggo === "da-un-po" ? "Aspetta che il file sia pronto." : (fogli?.perche() ?? null);
-  return { mostrato, fotografate, leggo, campo, scegli, aggiungi, trascina, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, corpo, errore, perche, daFoto, siPuoInviare: mostrato.stato === "buono" || daFoto, caricata, parteDaSolo };
+  return { mostrato, fotografate, leggo, campo, scegli, comincia, aggiungi, trascina, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, corpo, errore, perche, daFoto, siPuoInviare: mostrato.stato === "buono" || daFoto, caricata, parteDaSolo };
 }
 // Come se non si fosse ancora scelto niente.
 export const SENZA_DOCUMENTO = { mostrato: { stato: "nessuno" }, siPuoInviare: false, daFoto: false, caricata: null } satisfies Partial<LaContabile>;
 
 // «campo»: ciò che chi sceglie il file deve sapere in più.
 type DelCampo = { descritto: string | null; sbagliato: boolean };
-export function IlDocumento({ contabile: { mostrato, fotografate, leggo, campo, scegli, aggiungi, inCorso, sceltaFerma, caricata }, campo: delCampo }: { contabile: LaContabile; campo?: DelCampo }) {
-  if (mostrato.stato === "foto") return <mostrato.Controlla fogli={mostrato.fogli} stato={fotografate} fermo={inCorso} aggiungi={aggiungi} />;
-  return <IlFile scelto={mostrato} leggo={leggo === "da-un-po"} campo={campo} scegli={scegli} fermo={sceltaFerma} giaCaricata={caricata !== null} {...delCampo} />;
+export function IlDocumento({ contabile: { mostrato, fotografate, leggo, campo, scegli, comincia, aggiungi, inCorso, sceltaFerma, caricata }, campo: delCampo }: { contabile: LaContabile; campo?: DelCampo }) {
+  if (mostrato.stato === "foto") return <mostrato.Controlla fogli={mostrato.fogli} stato={fotografate} fermo={inCorso} comincia={comincia} aggiungi={aggiungi} />;
+  return <IlFile scelto={mostrato} leggo={leggo === "da-un-po"} campo={campo} comincia={comincia} scegli={scegli} fermo={sceltaFerma} giaCaricata={caricata !== null} {...delCampo} />;
 }
 
 // Dove si preme: ciò che si deve sapere prima, e i pulsanti. «controlla»: al loro posto, mentre si chiede al server com'è andata.
-export function DoveSiPreme({ contabile: { fotografate, scegli, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, daFoto, caricata, parteDaSolo }, parole, pulsante, perche, controlla, fuoriDalModulo = false }: { contabile: LaContabile; parole: Omit<InParole, "foto">; pulsante: string; perche: string | null; controlla: React.ReactNode; fuoriDalModulo?: boolean }) {
-  const foto = daFoto ? fotografate.pagine.length : 0;
+export function DoveSiPreme({ contabile: { mostrato, fotografate, scegli, comincia, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, daFoto, caricata, parteDaSolo }, parole, pulsante, perche, controlla, fuoriDalModulo = false }: { contabile: LaContabile; parole: Pick<InParole, "importo" | "chi">; pulsante: string; perche: string | null; controlla: React.ReactNode; fuoriDalModulo?: boolean }) {
+  const foto = mostrato.stato === "unite" ? mostrato.pagine.length : fotografate.pagine.length;
   // Se il controllo non parte il file di solito è quello giusto: il pulsante forte lo manda. Se no, prima se ne sceglie un altro.
   const forte = cifra.avviso === "non-parte";
   const comunque = cifra.avviso && <CaricaComunque fermo={inCorso} forte={forte} premi={premi} />;
@@ -290,7 +299,7 @@ export function DoveSiPreme({ contabile: { fotografate, scegli, inCorso, sceltaF
           {fotografate.mancano.length > 1 ? "Non aggiunte" : "Non aggiunta"}: {fotografate.mancano.join(", ")}. Prima di inviare guarda se manca una pagina.
         </p>
       )}
-      <LaCifraInPagina cifra={cifra} parole={{ ...parole, foto }} />
+      <LaCifraInPagina cifra={cifra} parole={{ ...parole, foto, partito: caricata !== null }} />
       {percento !== null && <QuantoEPartito percento={percento} />}
       {unisco && (
         <p role="status" className="flex items-center gap-3 text-base">
@@ -311,7 +320,7 @@ export function DoveSiPreme({ contabile: { fotografate, scegli, inCorso, sceltaF
           {/* Con l'avviso «Invia» diventa «Carica comunque». */}
           {forte && comunque}
           {!cifra.avviso && <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso || aspetta} {...(fuoriDalModulo && { premi })} />}
-          {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, foto)} accetta={PDF_O_FOTO} piu fermo={sceltaFerma} scegli={scegli} aspetto={`${cifra.avviso && !forte ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
+          {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, foto)} accetta={PDF_O_FOTO} piu fermo={sceltaFerma} comincia={comincia} scegli={scegli} aspetto={`${cifra.avviso && !forte ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
           {!forte && comunque}
         </div>
       ))}
@@ -328,7 +337,7 @@ const Attenzione = ({ testo }: { testo: string }) => (
 
 const PDF_O_FOTO = "application/pdf,.pdf,image/*";
 // Un file scelto si può guardare prima che parta: è facile prendere quello sbagliato (DESIGN.md, «Organizzazione»).
-function IlFile({ scelto, leggo, campo, scegli, fermo, giaCaricata, descritto, sbagliato }: { scelto: Scelto; leggo: boolean; campo: React.RefObject<HTMLInputElement | null>; scegli: (file: File[]) => unknown; fermo: boolean; giaCaricata: boolean } & Partial<DelCampo>) {
+function IlFile({ scelto, leggo, campo, comincia, scegli, fermo, giaCaricata, descritto, sbagliato }: { scelto: Scelto; leggo: boolean; campo: React.RefObject<HTMLInputElement | null>; comincia: () => void; scegli: (file: File[]) => unknown; fermo: boolean; giaCaricata: boolean } & Partial<DelCampo>) {
   const buono = scelto.stato === "buono";
   const ceGia = buono || scelto.stato === "unite";
   return (
@@ -367,6 +376,7 @@ function IlFile({ scelto, leggo, campo, scegli, fermo, giaCaricata, descritto, s
           accetta={PDF_O_FOTO}
           piu
           fermo={fermo}
+          comincia={comincia}
           scegli={scegli}
           aspetto={`${ceGia || giaCaricata ? secondarioNelFoglio : principaleNelFoglio} ${comeCollegamento}`}
           sbagliato={sbagliato}

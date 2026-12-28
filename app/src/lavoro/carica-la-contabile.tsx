@@ -74,8 +74,8 @@ export const QuantoEPartito = ({ percento }: { percento: number }) => (
 );
 
 // Il pulsante che apre la scelta dei file: il campo vero resta quello del browser, con la sua tastiera, e si vede solo il pulsante. «piu»: anche
-// più di uno insieme.
-export function ScegliIFile({ id, testo, accetta, piu = false, fermo, scegli, aspetto, descritto, sbagliato, campo }: { id: string; testo: string; accetta: string; piu?: boolean; fermo: boolean; scegli: (file: File[]) => unknown; aspetto: string; descritto?: string; sbagliato?: boolean | undefined; campo?: React.RefObject<HTMLInputElement | null> }) {
+// più di uno insieme. «comincia»: si apre la finestra, e non si sa ancora se si sceglierà.
+export function ScegliIFile({ id, testo, accetta, piu = false, fermo, comincia, scegli, aspetto, descritto, sbagliato, campo }: { id: string; testo: string; accetta: string; piu?: boolean; fermo: boolean; comincia: () => void; scegli: (file: File[]) => unknown; aspetto: string; descritto?: string; sbagliato?: boolean | undefined; campo?: React.RefObject<HTMLInputElement | null> }) {
   return (
     <div className="contents">
       <input
@@ -90,6 +90,7 @@ export function ScegliIFile({ id, testo, accetta, piu = false, fermo, scegli, as
         // Si può riscegliere lo stesso file: se il campo lo tiene ancora, il browser non dice niente.
         onClick={(evento) => {
           evento.currentTarget.value = "";
+          comincia();
         }}
         onChange={(evento) => {
           // In Safari un tocco non glielo dà: così si sa se chi ha scelto è ancora qui, quando arriva la risposta.
