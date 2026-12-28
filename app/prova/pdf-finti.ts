@@ -3,7 +3,7 @@ import { deflateSync } from "node:zlib";
 // PDF piccoli e veri per le prove della contabile (sessione 6e), con dentro solo parole inventate: quante pagine si vuole, e un
 // peso preciso se serve. «protetto»: chiede una password che nessuno ha. Fatti a mano, senza una libreria: un PDF è testo, con
 // in fondo l'indice di dove comincia ogni pezzo.
-export function unPdf({ pagine = 1, testo = "Bonifico di prova", peso = 0, protetto = false }: { pagine?: number; testo?: string; peso?: number; protetto?: boolean } = {}): Buffer {
+export function unPdf({ pagine = 1, testo = "Bonifico di prova di 1.275,00 EUR a Marta Ferri, per marzo", peso = 0, protetto = false }: { pagine?: number; testo?: string; peso?: number; protetto?: boolean } = {}): Buffer {
   const numeri = Array.from({ length: pagine }, (_, n) => 4 + n * 2);
   const oggetti = [
     "<< /Type /Catalog /Pages 2 0 R >>",

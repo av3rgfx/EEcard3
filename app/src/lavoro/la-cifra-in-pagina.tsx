@@ -1,0 +1,137 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Rotella, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
+import { controllaLaCifra, type DaLeggere, type Esito, type GiaLetti } from "./controlla-la-cifra.ts";
+import { euro, unita } from "./importi.ts";
+
+// «È il file giusto?» accanto a «Invia» (pezzo 7, sessione 7l; DESIGN.md, «Testi e forme dell'agente nella sessione 7l»). Lo strumento che legge si
+// scarica da qui, solo quando c'è qualcosa da leggere.
+
+export type Avviso = Exclude<Esito["esito"], "trovata">;
+// «quale»: che cosa si guarda e con che cifre. Ciò che vale per uno non vale per un altro. Stato null: non c'è niente da controllare.
+export type LaCifra = { quale: string | null; stato: Esito | "leggo" | null; avviso: Avviso | null };
+
+const numeri = new WeakMap<Blob, number>();
+let quanti = 0;
+function numeroDi(file: Blob): number {
+  const numero = numeri.get(file) ?? ++quanti;
+  numeri.set(file, numero);
+  return numero;
+}
+
+// «pausa»: si sta facendo altro, e un telefono fa una cosa per volta. Ciò che si sa già resta.
+export function useLaCifra(cosa: DaLeggere | null, attese: readonly number[], pausa: boolean): LaCifra {
+  const [finito, setFinito] = useState<{ quale: string; esito: Esito } | null>(null);
+  const giaLetti = useRef<GiaLetti>(null);
+  const quale = cosa && attese.length > 0 ? `${(cosa.tipo === "pdf" ? [cosa.file] : cosa.pagine).map(numeroDi).join()} ${attese.join()}` : null;
+  const daFare = quale !== null && !pausa && finito?.quale !== quale;
+  useEffect(() => {
+    if (!daFare || !cosa) return;
+    const smetti = new AbortController();
+    giaLetti.current ??= new WeakMap();
+    void controllaLaCifra(cosa, attese, giaLetti.current, () => import("./leggi-il-documento.ts"), smetti.signal).then((esito) => {
+      if (!smetti.signal.aborted) setFinito({ quale, esito });
+    });
+    return () => {
+      smetti.abort();
+    };
+  }, [quale, daFare]);
+  const stato = quale === null ? null : finito?.quale === quale ? finito.esito : "leggo";
+  return { quale, stato, avviso: stato && stato !== "leggo" && stato.esito !== "trovata" ? stato.esito : null };
+}
+
+// «importo»: quale manca, in parole; «chi»: chi vedrà il documento; «foto»: quante, zero se è un PDF.
+export type InParole = { importo: string; chi: readonly string[]; foto: number };
+export function avvisoInParole(avviso: Avviso, { importo, chi, foto }: InParole): { titolo: string; testo: string } {
+  const loVede = `${chi.length > 1 ? "vedranno" : "vedrà"} ${chi.join(" e ")}`;
+  if (avviso === "manca") return { titolo: "Hai scelto il file giusto?", testo: `Non troviamo ${importo}. Questo documento lo ${loVede}.` };
+  if (avviso === "non-parte") return { titolo: "Questa volta non riusciamo a controllare l'importo.", testo: `Guarda tu che sia la contabile giusta: la ${loVede}.` };
+  if (foto === 0) return { titolo: "Questo PDF non si legge bene.", testo: `Non possiamo controllare l'importo. Guarda tu che sia la contabile giusta: la ${loVede}.` };
+  return foto > 1
+    ? { titolo: "Queste foto non si leggono bene.", testo: `Non possiamo controllare l'importo. Prova a rifarle con più luce, oppure caricale così: le ${loVede}.` }
+    : { titolo: "Questa foto non si legge bene.", testo: `Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la ${loVede}.` };
+}
+export const rifaiOScegli = (avviso: Avviso | null, foto: number) => (avviso === "non-si-legge" && foto === 1 ? "Rifai la foto" : "Scegli un altro file");
+
+const AVVISO = "cifra-avviso";
+// «Invia», con ciò che si sa della cifra. Chi preme mentre si legge non preme due volte: si aspetta, e poi parte o si vede l'avviso. Aspettare vale per
+// ciò che si leggeva allora: se intanto cambia il file o il mese, si preme di nuovo. «fin qui»: tutto ciò che si vede fino ai pulsanti.
+export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: string, manda: () => unknown) {
+  const [premuto, setPremuto] = useState<string | null>(null);
+  const aspetta = premuto !== null && premuto === quale && stato === "leggo";
+  const troppoPresto = useIlTempoDiVederla(`${finQui} ${avviso ?? ""}`);
+  const zona = useRef<HTMLDivElement>(null);
+  const guardaLAvviso = () => {
+    document.getElementById(AVVISO)?.focus({ preventScroll: true });
+    // Con i suoi pulsanti, se ci stanno.
+    zona.current?.scrollIntoView({ block: "nearest" });
+  };
+  useEffect(() => {
+    if (premuto === null || aspetta) return;
+    setPremuto(null);
+    if (premuto !== quale) return;
+    if (avviso) guardaLAvviso();
+    else void manda();
+  }, [premuto, aspetta]);
+  // L'avviso prende il posto di «Invia»: chi ci era sopra con la tastiera non riparte dalla cima della pagina.
+  const eraLi = useRef(false);
+  useLayoutEffect(() => {
+    if (avviso && eraLi.current) guardaLAvviso();
+    const segui = () => {
+      eraLi.current = document.activeElement !== null && document.activeElement === zona.current?.querySelector("button[type=submit]");
+    };
+    segui();
+    document.addEventListener("focusin", segui);
+    document.addEventListener("focusout", segui);
+    return () => {
+      document.removeEventListener("focusin", segui);
+      document.removeEventListener("focusout", segui);
+    };
+  }, [avviso]);
+  // «comunque»: vale per questa volta, e non si tiene da nessuna parte.
+  const premi = (evento: { preventDefault: () => void; timeStamp: number }, comunque = false) => {
+    evento.preventDefault();
+    if (aspetta || troppoPresto(evento)) return;
+    if (stato === "leggo") setPremuto(quale);
+    else if (avviso && !comunque) guardaLAvviso();
+    else void manda();
+  };
+  return { premi, aspetta, zona };
+}
+// Non è il pulsante del modulo: con «Invio» da tastiera, da un altro campo, non si carica niente comunque.
+export const CaricaComunque = ({ fermo, premi }: { fermo: boolean; premi: (evento: React.MouseEvent, comunque: boolean) => void }) => (
+  <button
+    type="button"
+    disabled={fermo}
+    onClick={(evento) => {
+      premi(evento, true);
+    }}
+    className={`${secondarioNelFoglio} disabled:opacity-60`}>
+    Carica comunque
+  </button>
+);
+
+// Sopra i pulsanti, dove si guarda prima di premere. Mentre legge, e se la cifra c'è, è una riga sola alta uguale: il pulsante non si sposta.
+export function LaCifraInPagina({ cifra: { stato, avviso }, parole }: { cifra: LaCifra; parole: InParole }) {
+  if (!stato) return null;
+  const detto = avviso && avvisoInParole(avviso, parole);
+  return (
+    <div role="status">
+      {detto ? (
+        <p id={AVVISO} tabIndex={-1} className="rounded-interno bg-ambra-fondo px-4 py-3 text-base text-testo outline-offset-2 wrap-anywhere">
+          <strong className="font-forte">{detto.titolo}</strong> {unita(detto.testo)}
+        </p>
+      ) : (
+        <p className="flex min-h-6 items-center gap-3 text-base wrap-anywhere">
+          {stato === "leggo" ? (
+            <>
+              <Rotella className="text-rame" />
+              Controlliamo che ci sia l'importo…
+            </>
+          ) : (
+            stato.esito === "trovata" && `Nel documento c'è l'importo: ${unita(euro(stato.cifra))}.`
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

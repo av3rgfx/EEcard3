@@ -5,7 +5,7 @@ import { ConIlNumero } from "../clienti/chiama.tsx";
 import { comeDi, daSostituire, lePossibili, mandata, paginaDellaContabile, type SceltaDeiMesi } from "../clienti/contabile.ts";
 import { conIlPunto } from "../clienti/giorni.ts";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
-import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, principaleNelFoglio, PulsanteConPerche, Riquadro, Rotella, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
+import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, principaleNelFoglio, PulsanteConPerche, Riquadro, Rotella, scelta, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
 import { clienteConLeCase, nonTrovata } from "../guardiano/guardiano.server.ts";
 import { Icona } from "../icone.tsx";
 import { cheCosE, cheNonVa, NON_SI_LEGGE, QuantoEPartito, rispostaDi, ScegliIFile, spedito } from "../lavoro/carica-la-contabile.tsx";
@@ -16,6 +16,7 @@ import type { ControllaIlFoglio } from "../lavoro/controlla-il-foglio.tsx";
 import type { Fogli, Stato } from "../lavoro/fogli.ts";
 import { DELLE_FOTO, FOTO_DI_UN_DOCUMENTO } from "../lavoro/foto.ts";
 import { unita } from "../lavoro/importi.ts";
+import { CaricaComunque, LaCifraInPagina, rifaiOScegli, useInviaConLaCifra, useLaCifra } from "../lavoro/la-cifra-in-pagina.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import type { Route } from "./+types/contabile";
@@ -239,11 +240,11 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
   }, [url]);
 
   const inCorso = percento !== null || unisco || controllo === "controllo";
-  // Ciò che si vede cambia anche mentre le foto si preparano o si correggono.
-  const troppoPresto = useIlTempoDiVederla(fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : scelto);
-  const manda = async (evento: { preventDefault: () => void; timeStamp: number }) => {
-    evento.preventDefault();
-    if (!mesi || inCorso || leggo !== "no" || invio.current || troppoPresto(evento)) return;
+  // Si legge ciò che parte, quando è pronto.
+  const pronte = fogli && !fogli.perche() ? fotografate.pagine.flatMap((p) => p.vista?.jpeg ?? []) : [];
+  const cifra = useLaCifra(scelto.stato === "buono" ? { tipo: "pdf", file: scelto.file } : pronte.length > 0 ? { tipo: "foto", pagine: pronte } : null, mesi?.bastano ?? [], leggo !== "no" || inCorso);
+  const manda = async () => {
+    if (!mesi || inCorso || leggo !== "no" || invio.current) return;
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     daCapo();
     setEsito(null);
@@ -305,6 +306,9 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
     finito(arrivata.stato === 200 ? null : { esito: "no", testo: perche ?? NON_RIUSCITA });
   };
 
+  // Ciò che si vede cambia anche mentre le foto si preparano o si correggono.
+  const { premi, aspetta, zona } = useInviaConLaCifra(cifra, fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : (url ?? scelto.stato), manda);
+
   // Il numero è di adesso. Se intanto è arrivata, o si torna a lavorare sulle pagine, non si dice più: il perché resta accanto alla foto.
   const ferma = fogli?.ferma() ?? -1;
   const siEFermata = esito?.esito === "ferma";
@@ -353,7 +357,7 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
       <Titolo titolo={sostituisce !== null ? `Sostituisci la contabile ${primo.di}` : soloUna ? `Contabile ${primo.di}` : "Contabile del bonifico"} sotto={[pagina.indirizzo, soloUna ? primo.cifra : null].filter(Boolean).join(" · ")} />
       <div ref={corpo} className={cartaDelModulo}>
         <form
-          onSubmit={(evento) => void manda(evento)}
+          onSubmit={premi}
           // Al computer un file si può anche trascinare. Se non lo si ferma, il browser lo apre al posto della pagina, e le foto si perdono.
           onDragOver={(evento) => {
             evento.preventDefault();
@@ -377,13 +381,14 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
             {`La possono aprire solo ${chiLaApre}, ƎE e tu. Chi abita con te e gli altri proprietari leggono solo che l'hai mandata.`}
           </p>
           {siPuoInviare && (
-            <div className="flex flex-col gap-3">
+            <div ref={zona} className="flex flex-col gap-3">
               {/* L'avviso di una foto che non si apre sta in alto, e può non essersi mai visto: da qui partirebbe una contabile con una pagina in meno. */}
               {daFoto && fotografate.mancano.length > 0 && (
                 <p className="text-secondario text-ambra wrap-anywhere">
                   {fotografate.mancano.length > 1 ? "Non aggiunte" : "Non aggiunta"}: {fotografate.mancano.join(", ")}. Prima di inviare guarda se manca una pagina.
                 </p>
               )}
+              <LaCifraInPagina cifra={cifra} parole={{ importo: `l'importo dell'affitto ${(mesi ?? primo).di}${mesi?.cifra ? ` (${mesi.cifra})` : ""}`, chi: [chiLaApre, "ƎE"], foto: daFoto ? fotografate.pagine.length : 0 }} />
               {percento !== null && <QuantoEPartito percento={percento} />}
               {unisco && (
                 <p role="status" className="flex items-center gap-3 text-base">
@@ -395,8 +400,10 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
                 <Controllo cosa="la contabile è arrivata" />
               ) : (
                 <div className={`${filaDelFoglio} laterale:items-start`}>
-                  <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso} />
-                  {daFoto && <ScegliIFile id={ALTRO_FILE} testo="Scegli un altro file" accetta={PDF_O_FOTO} piu fermo={inCorso} scegli={scegli} aspetto={`${secondarioNelFoglio} ${comeCollegamento}`} />}
+                  {/* Con l'avviso il primo è un altro file, e «Invia» diventa «Carica comunque». */}
+                  {!cifra.avviso && <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso || aspetta} />}
+                  {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, daFoto ? fotografate.pagine.length : 0)} accetta={PDF_O_FOTO} piu fermo={inCorso} scegli={scegli} aspetto={`${cifra.avviso ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
+                  {cifra.avviso && <CaricaComunque fermo={inCorso} premi={premi} />}
                 </div>
               )}
             </div>

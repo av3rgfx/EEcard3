@@ -35,10 +35,10 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
 // Lo stesso foglio fotografato davvero (sessione 7k): su un tavolo, storto e di traverso. «angoli»: dove sta, da 0 a 1 sulla foto, in
 // alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra. Il marchio rosso della banca inventata è in alto a sinistra: si vede se
 // il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo. «stampa»: che cos'altro c'è sul foglio.
-// «liscio»: un tavolo senza le vene del legno.
+// «liscio»: un tavolo senza le vene del legno. «righe»: che cosa dice il foglio, al posto della contabile; «luce»: quanta ce n'è, da 0 a 1.
 type Punto = readonly [number, number];
 type Quattro = readonly [Punto, Punto, Punto, Punto];
-type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; liscio?: boolean; tavolo?: readonly [number, number, number] };
+type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; liscio?: boolean; tavolo?: readonly [number, number, number]; righe?: readonly string[]; luce?: number };
 export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
 // Dal foglio, con i lati da 0 a 1, alla foto: il quadrato visto in prospettiva (Heckbert).
 function inProspettiva([a, b, c, d]: Quattro) {
@@ -53,10 +53,11 @@ export function sullaFoto(angoli: Quattro, u: number, v: number): Punto {
   const z = g * u + k * v + 1;
   return [(m0 * u + m1 * v + m2) / z, (m3 * u + m4 * v + m5) / z];
 }
-export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", liscio = false, tavolo = confuso ? [226, 221, 212] : [104, 74, 50] }: SulTavolo = {}): Promise<Buffer> {
+export const DELLA_CONTABILE = ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA BENASSI", "Beneficiario|MARTA FERRI", "IBAN del beneficiario|IT60 X054 2811 1010 0000 0123 456", "Causale|Affitto marzo 2027", "Importo|1.275,00 EUR", "Numero operazione|0000 1234 5678 PROVA"] as const;
+export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", liscio = false, tavolo = confuso ? [226, 221, 212] : [104, 74, 50], luce: quanta = 1, righe: scritte }: SulTavolo = {}): Promise<Buffer> {
   const [w, h] = [1000, 1414];
   const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
-  const righe = pagina === 1 ? ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA BENASSI", "Beneficiario|MARTA FERRI", "IBAN del beneficiario|IT60 X054 2811 1010 0000 0123 456", "Causale|Affitto marzo 2027", "Importo|1.275,00 EUR", "Numero operazione|0000 1234 5678 PROVA"] : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"];
+  const righe = scritte ?? (pagina === 1 ? DELLA_CONTABILE : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"]);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}"><rect width="100%" height="100%" fill="#f7f5f0"/><rect x="90" y="80" width="120" height="70" rx="10" fill="#c81e1e"/>
     ${riga(215, 40, "Banca di Prova")}${riga(262, 25, `${testo}, pagina ${String(pagina)}`, "#6b645d")}<rect x="90" y="295" width="820" height="2" fill="#ccc6bd"/>
     ${righe.map((r, n) => riga(365 + n * 118, 23, r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, 34, r.split("|")[1] ?? "")).join("")}${stampa}</svg>`;
@@ -76,7 +77,7 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
       const q = sulFoglio ? (Math.floor(v * h) * w + Math.floor(u * w)) * 3 : 0;
       const vena = sulFoglio || liscio ? 0 : 9 * Math.sin(x / 23 + 3 * Math.sin(y / 310)) + 5 * Math.sin(x / 7);
       // La luce viene da destra.
-      const luce = (0.72 + (0.28 * x) / larga) * (confuso && x + y < 0.5 * larga ? 0.55 : 1);
+      const luce = quanta * (0.72 + (0.28 * x) / larga) * (confuso && x + y < 0.5 * larga ? 0.55 : 1);
       seme = (seme * 1_103_515_245 + 12_345) % 2_147_483_648;
       const scarto = (seme / 2_147_483_648 - 0.5) * 9;
       for (let colore = 0; colore < 3; colore += 1) punti[p * 3 + colore] = Math.max(0, Math.min(255, ((sulFoglio ? (foglio[q + colore] ?? 0) : (tavolo[colore] ?? 0) + vena) * luce + scarto)));
@@ -128,4 +129,12 @@ export function conMisure(jpeg: Buffer, larga: number, alta: number): Buffer {
   falsa.writeUInt16BE(alta, qui + 5);
   falsa.writeUInt16BE(larga, qui + 7);
   return falsa;
+}
+
+// La schermata dell'app di una banca inventata, sul telefono (sessione 7l): colori pieni, scritte grandi e piccole, chiara o scura.
+export function unaSchermata({ cifra = "1.275,00 €", scura = false, titolo = "Bonifico eseguito", righe = ["A|Marta Ferri", "IBAN|IT60 X054 2811 1010 0000 0123 456", "Data|3 marzo 2027", "Causale|Affitto marzo 2027", "Commissioni|0,00 €"] }: { cifra?: string; scura?: boolean; titolo?: string; righe?: readonly string[] } = {}): Promise<Buffer> {
+  const [fondo, carta, scuro, grigio] = scura ? ["#0f1115", "#1b1f27", "#f2f2f2", "#9aa3b2"] : ["#eef1f5", "#ffffff", "#15181e", "#6b7280"];
+  return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2340"><rect width="1080" height="2340" fill="${fondo}"/><rect width="1080" height="560" fill="#0b57d0"/>
+    ${scritta(60, 90, 38, "#fff", "21:14")}${scritta(60, 250, 52, "#fff", titolo)}${scritta(60, 400, 96, "#fff", cifra)}<rect x="40" y="620" width="1000" height="${String(righe.length * 150 + 60)}" rx="28" fill="${carta}"/>
+    ${righe.map((r, n) => scritta(90, 710 + n * 150, 34, grigio, r.split("|")[0] ?? "") + scritta(90, 765 + n * 150, 42, scuro, r.split("|")[1] ?? "")).join("")}<rect x="60" y="2120" width="960" height="120" rx="60" fill="#0b57d0"/>${scritta(430, 2195, 42, "#fff", "Condividi")}</svg>`)).png().toBuffer();
 }

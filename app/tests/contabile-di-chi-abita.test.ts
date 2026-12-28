@@ -30,7 +30,7 @@ const [MARZO, APRILE, MAGGIO] = ["2027-03-01", "2027-04-01", "2027-05-01"] as co
 const [ID_MARTA, ID_LUCA, ID_ANNA] = [idDi("proprietario"), idDi("inquilino"), idDi("coinquilino")];
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
-type LaPagina = { scelte: { valore: string; aId: string; a: string; mesi: string[]; cifra: string | null; nome: string }[]; inviata: { titolo: string; testo: string; poi: string; vedi: string } | null; modulo: string };
+type LaPagina = { scelte: { valore: string; aId: string; a: string; mesi: string[]; cifra: string | null; nome: string; bastano: number[] }[]; inviata: { titolo: string; testo: string; poi: string; vedi: string } | null; modulo: string };
 type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & LaPagina & { esito?: string; perche?: string; rifiuto?: string; chiesti?: string[]; headers?: Headers };
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
@@ -150,6 +150,20 @@ afterAll(async () => {
 });
 
 describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () => {
+  test("le cifre che bastano perché la pagina non chieda se il file è quello giusto: dei mesi scelti, e solo a chi la manda (sessione 7l)", async () => {
+    il("2027-03-03");
+    const bastano = async (altro = "") => (await apre(LUCA, `/casa/${ID_TIGLI}/contabile?modulo=${randomUUID()}${altro}`)).dati.scelte.map((s) => s.bastano);
+    // In tutto; e di ogni mese il totale, il canone e gli oneri.
+    expect(await bastano()).toEqual([[127_500, 118_000, 9_500], [255_000, 127_500, 118_000, 9_500]]);
+    // Ne arriva una parte: basta anche ciò che manca.
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 60_000]], il: "2027-03-02T08:42:00Z" });
+    expect(await bastano()).toEqual([[67_500, 127_500, 118_000, 9_500], [195_000, 67_500, 127_500, 118_000, 9_500]]);
+    const { id } = await manda(LUCA);
+    expect(await bastano()).toEqual([[127_500, 118_000, 9_500]]);
+    expect(await bastano(`&sostituisce=${id}`)).toEqual([[67_500, 127_500, 118_000, 9_500]]);
+    for (const chi of [ID_MARTA, idDi("coproprietario")]) expect((await dalGuardiano(chi)).cheBastano).toEqual([]);
+  });
+
   test("la manda: è una prova e non un incasso, a Marta arriva un messaggio senza cifre, e ognuno legge solo ciò che gli spetta", async () => {
     il("2027-03-03");
     // Prima, niente dice che manca: è un invito, non un compito.

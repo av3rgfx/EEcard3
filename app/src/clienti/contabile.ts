@@ -121,13 +121,17 @@ export function contabiliInPagina(casa: CasaDelCliente, oggi: string): LeContabi
 }
 
 // --- La pagina per mandarla.
-export type SceltaDeiMesi = { valore: string; aId: string; a: string; daSolo: boolean; mesi: string[]; nome: string; di: string; cifra: string | null };
+// «bastano»: una di queste nel documento, e la pagina non chiede se il file è quello giusto (sessione 7l). La prima è la somma di ciò che manca, poi
+// quelle di ogni mese scelto.
+export type SceltaDeiMesi = { valore: string; aId: string; a: string; daSolo: boolean; mesi: string[]; nome: string; di: string; cifra: string | null; bastano: number[] };
+const bastano = (casa: CasaDelCliente, mesi: readonly string[], inTutto: number | null) => [...new Set([...(inTutto ? [inTutto] : []), ...mesi.flatMap((mese) => casa.cheBastano.find((m) => m.mese === mese)?.cifre ?? [])])];
 // Uno, o più di fila, dal più vecchio: «Marzo», «Marzo e aprile».
 export const lePossibili = (casa: CasaDelCliente, oggi: string): SceltaDeiMesi[] =>
   casa.daMandare.flatMap(({ aId, a, daSolo, mesi }) =>
     mesi.map((_, n) => {
-      const scelti = mesi.slice(0, n + 1);
-      return { valore: `${aId}/${String(n + 1)}`, aId, a, daSolo, mesi: scelti.map((m) => m.mese), nome: nomiDeiMesi(scelti.map((m) => m.mese), oggi), di: deiMesi(scelti.map((m) => m.mese), oggi), cifra: euro(scelti.reduce((somma, m) => somma + m.manca, 0)) };
+      const scelti = mesi.slice(0, n + 1).map((m) => m.mese);
+      const inTutto = mesi.slice(0, n + 1).reduce((somma, m) => somma + m.manca, 0);
+      return { valore: `${aId}/${String(n + 1)}`, aId, a, daSolo, mesi: scelti, nome: nomiDeiMesi(scelti, oggi), di: deiMesi(scelti, oggi), cifra: euro(inTutto), bastano: bastano(casa, scelti, inTutto) };
     }),
   );
 // Quella che prende il posto di una di prima: gli stessi mesi, quelli che aspettano ancora.
@@ -135,7 +139,7 @@ export function daSostituire(casa: CasaDelCliente, id: string, oggi: string): { 
   const c = sueInAttesa(casa).find((x) => x.siApre.id === id && !x.sostituita);
   if (!c) return null;
   const quanto = inTutto(casa, c.aspettano);
-  return { scelta: { valore: "", aId: c.siApre.aId, a: c.a, daSolo: c.daSolo, mesi: c.aspettano, nome: nomiDeiMesi(c.aspettano, oggi), di: deiMesi(c.aspettano, oggi), cifra: quanto === null ? null : euro(quanto) }, inviata: nelGiorno(c.siApre.inviata, oggi) };
+  return { scelta: { valore: "", aId: c.siApre.aId, a: c.a, daSolo: c.daSolo, mesi: c.aspettano, nome: nomiDeiMesi(c.aspettano, oggi), di: deiMesi(c.aspettano, oggi), cifra: quanto === null ? null : euro(quanto), bastano: bastano(casa, c.aspettano, quanto) }, inviata: nelGiorno(c.siApre.inviata, oggi) };
 }
 // Dopo l'invio, dal database: quella con il numero di questa pagina.
 export function mandata(casa: CasaDelCliente, modulo: string, oggi: string): { titolo: string; testo: string; poi: string; vedi: string } | null {

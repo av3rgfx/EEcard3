@@ -1,0 +1,32 @@
+// La cifra di una contabile dentro il testo del documento (pezzo 7, sessione 7l; docs/ricerca/importo-documento.md, «Trovare la cifra»). Aiuta a non
+// mandare la bolletta al posto della contabile, e basta: non conferma un pagamento, e una cifra uguale per caso in un altro foglio passa.
+// Importi in centesimi. Niente database, e niente browser: lo controlla tests/cifra-del-documento.test.ts.
+
+// Le migliaia hanno sempre lo stesso segno fra un gruppo e l'altro. Una cifra comincia e finisce lì: 11.275,00 e 1.275,001 non sono 1.275,00.
+const INTERI = String.raw`(\d{1,3}(?:([.,'’ ])\d{3})(?:\2\d{3})*|\d+)`;
+const COMINCIA = String.raw`(?<![\d.,'’]|\d[.,'’] )`;
+const FINISCE = String.raw`(?!\d|[.,'’]\d)`;
+const VALUTA = String.raw`(?:€|\beuro?\b)`;
+const CON_I_CENTESIMI = new RegExp(`${COMINCIA}${INTERI}[.,](\\d{2})${FINISCE}`, "g");
+// Un numero senza centesimi è un importo solo vicino alla valuta, o dopo la parola «importo»: sulla bolletta 1.275 sono i kWh.
+const PRIMA_LA_VALUTA = new RegExp(`(?:${VALUTA} ?|\\bimporto ?:? ?)${INTERI}(?!\\d|[.,'’]\\d| \\d{3}(?!\\d))`, "gi");
+const POI_LA_VALUTA = new RegExp(`${COMINCIA}${INTERI} ?(?:€|euro?\\b)`, "gi");
+
+const soloCifre = (interi: string) => Number(interi.replaceAll(/\D/g, ""));
+// Con lo spazio in mezzo non si sa se è una cifra sola o due colonne: «1 275,00» vale 1.275,00 e anche 275,00.
+const letture = (interi: string) => interi.split(" ").map((_, n, pezzi) => soloCifre(pezzi.slice(n).join("")));
+
+export function cifreNelTesto(testo: string, dallaFoto: boolean): Set<number> {
+  let t = testo.replaceAll(/[^\S\n]+/g, " ");
+  if (dallaFoto) {
+    // Chi legge una foto scambia lo zero con la O, l'uno con la l e il punto con i due punti, e mette spazi dove non ci sono.
+    t = t.replaceAll(/(?<=\d[Oo]*[.,]?[Oo]*)[Oo](?![A-Za-zÀ-ÿ]*[A-NP-Za-np-zÀ-ÿ])/g, "0").replaceAll(/(?<=\d[.,]?)[lI|](?=[\d.,])|(?<![A-Za-zÀ-ÿ\d])[lI|](?=[.,]\d{3})/g, "1");
+    t = t.replaceAll(/(\d) ?[.:] ?(\d{3})(?= ?[.,] ?\d{2}(?!\d))/g, "$1.$2");
+  }
+  // «1.275 ,00»: capita anche nei PDF, dove una cifra può essere scritta a pezzi.
+  t = t.replaceAll(/(\d) ?([.,]) ?(\d{2})(?!\d)/g, "$1$2$3");
+  const cifre = new Set<number>();
+  for (const [, interi = "", , centesimi = ""] of t.matchAll(CON_I_CENTESIMI)) for (const lette of letture(interi)) cifre.add(lette * 100 + Number(centesimi));
+  for (const regola of [PRIMA_LA_VALUTA, POI_LA_VALUTA]) for (const [, interi = ""] of t.matchAll(regola)) for (const lette of letture(interi)) cifre.add(lette * 100);
+  return cifre;
+}
