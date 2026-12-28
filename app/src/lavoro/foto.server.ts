@@ -9,8 +9,8 @@ import { lancia, NON_PARTITO, PRIMA_LUI, SHELL } from "../programmi.server.ts";
 import { rigaDellErrore } from "../registro.server.ts";
 import { PAGINE_FOTOGRAFATE, unisciLeFoto } from "../typst.server.ts";
 import { UUID } from "./case.server.ts";
-import { DELLA_FILA, PESO_DELLA_CONTABILE, type Rifiuto } from "./contabile.ts";
-import { DELLE_FOTO, FOTO_AL_GIORNO, FOTO_DI_UN_DOCUMENTO, INIZIO_DELLA_FOTO, rifiutoDaVedere, type RifiutoDellaFoto } from "./foto.ts";
+import { PESO_DELLA_CONTABILE, type Rifiuto } from "./contabile.ts";
+import { DELLA_FILA_CON_LE_FOTO, DELLE_FOTO, FOTO_AL_GIORNO, FOTO_DI_UN_DOCUMENTO, INIZIO_DELLA_FOTO, rifiutoDaVedere, type RifiutoDellaFoto } from "./foto.ts";
 import { inUnaCartella, pesoDichiarato, pezzoDi, scrivi, seCeNePosto, unaPerVolta, type Arriva, type Chi, type Scritto } from "./pdf-da-fuori.server.ts";
 
 // Una contabile fotografata (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»). Le foto arrivano una alla volta: ciascuna si
@@ -82,13 +82,14 @@ export async function riceviUnaFoto(db: Database, di: DiChi, casaId: string, { c
   );
 }
 
-// La risposta a chi la manda: il numero, o che cosa non va.
+// La risposta a chi la manda: il numero, o che cosa non va. «riprova»: la foto è buona e mancava solo il posto, quindi la pagina la rimanda da
+// sola; se no è questa foto a non andare, o per oggi sono finite. La frase è per chi legge, e la pagina non ci guarda dentro (sessione 7k).
 const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export async function rispostaPerUnaFoto(richiesta: Request, ricevi: (corpo: Request["body"], dichiarati: number | null) => Promise<EsitoDellaFoto>): Promise<Response> {
   try {
     const esito = await ricevi(richiesta.body, pesoDichiarato(richiesta));
     if (esito.esito === "non-trovata") return nonTrovata();
-    if (esito.esito === "rifiutata") return Response.json({ rifiuto: { ...DELLE_FOTO, ...DELLA_FILA }[esito.perche] }, { status: 422, headers: NIENTE_CACHE });
+    if (esito.esito === "rifiutata") return Response.json({ rifiuto: { ...DELLE_FOTO, ...DELLA_FILA_CON_LE_FOTO }[esito.perche], riprova: esito.perche in DELLA_FILA_CON_LE_FOTO }, { status: 422, headers: NIENTE_CACHE });
     return Response.json({ id: esito.id }, { headers: NIENTE_CACHE });
   } catch (errore) {
     if (errore instanceof Response) throw errore;

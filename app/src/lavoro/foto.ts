@@ -43,6 +43,13 @@ const LA_PASSATA = 0xda;
 // Le tabelle e i commenti. Da 0xe0 a 0xef c'è ciò che aggiungono i telefoni, miniatura compresa: si salta intero, e le sue misure non contano.
 const SENZA_PUNTI = new Set([0xc4, 0xdb, 0xdd, 0xfe]);
 
+// Dai primi byte: un'immagine che il browser poi apre, o no. «heic»: il formato delle foto dell'iPhone, che fuori da Safari quasi nessuno apre.
+export function cheImmagine(inizio: Uint8Array): "heic" | "altra" | null {
+  const testo = String.fromCharCode(...inizio.subarray(0, 12));
+  if (/^.{4}ftyp(hei|hev|mif1|msf1)/s.test(testo)) return "heic";
+  return /^(\xff\xd8\xff|\x89PNG|GIF8|BM|RIFF.{4}WEBP|.{4}ftypavi)/s.test(testo) ? "altra" : null;
+}
+
 // Le foto scritte nell'indirizzo, nel loro ordine; null: il documento è un PDF. Un posto vuoto resta, e fa dire di no: è una pagina persa per strada,
 // e la contabile senza una pagina non si salva in silenzio.
 export const lePagine = (scritte: string | null): string[] | null => (scritte === null ? null : scritte.split(","));
@@ -55,4 +62,9 @@ export const DELLE_FOTO: Record<Exclude<RifiutoDellaFoto, RifiutoDellaFila> | Ri
   "troppe-oggi": "Per oggi hai già mandato troppe foto. Manda il PDF della banca, o riprova domani.",
   "troppe-foto": `Al massimo ${String(FOTO_DI_UN_DOCUMENTO)} foto. Se il documento è più lungo, manda il PDF della banca.`,
   mescolati: "Un PDF e delle foto non si possono unire. Manda solo il PDF, o solo le foto.",
+};
+// La fila piena, quando a mandare è una pagina che le foto le tiene: non si rifanno e non si scelgono di nuovo.
+export const DELLA_FILA_CON_LE_FOTO: Record<RifiutoDellaFila, string> = {
+  "troppi-insieme": "Stai già mandando altri file. Le foto sono ancora qui: aspetta che gli altri finiscano, poi riprova.",
+  "troppa-coda": "In questo momento arrivano molti file. Le foto sono ancora qui: riprova tra qualche minuto.",
 };

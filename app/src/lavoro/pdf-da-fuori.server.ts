@@ -9,7 +9,7 @@ import type { ReadableStream as FlussoDiNode } from "node:stream/web";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db.server.ts";
 import { fila, TroppaAttesa } from "../fila.ts";
-import { haLaPagina } from "../typst.server.ts";
+import { haLaPagina, TypstNonRiuscito } from "../typst.server.ts";
 import type { Esecutore } from "./case.server.ts";
 import { PAGINE_DELLA_CONTABILE, PESO_DELLA_CONTABILE, PRIMI_BYTE, rifiutoSubito, type Rifiuto, type RifiutoDellaFila } from "./contabile.ts";
 
@@ -98,7 +98,7 @@ export async function conIlPdf<Esito>({ chi, corpo, dichiarati, daFoto }: Arriva
         const scritto = arrivato ?? (daFoto && (await daFoto(cartella, file)));
         if (!scritto) return { esito: "non-trovata" };
         if (typeof scritto === "string") return { esito: "rifiutata", perche: scritto };
-        const perche = (arrivato ? null : await rifiutoDaVedere(file, scritto.peso)) ?? (await rifiutoDaDentro(file));
+        const perche = (arrivato ? null : await rifiutoDaVedere(file, scritto.peso)) ?? (await rifiutoDaDentro(file, arrivato !== null));
         return perche ? { esito: "rifiutata", perche } : salva({ impronta: scritto.impronta, aPezzi });
       });
     }),
@@ -161,9 +161,19 @@ async function finisce(file: string, peso: number): Promise<boolean> {
   return Buffer.from(await pezzoDi(file, inizio, fine - inizio)).includes("%%EOF");
 }
 
-async function rifiutoDaDentro(file: string): Promise<Rifiuto | null> {
-  if (!(await haLaPagina(file, 1))) return "non-si-apre";
-  return (await haLaPagina(file, PAGINE_DELLA_CONTABILE + 1)) ? "troppe-pagine" : null;
+// Se il tempo finisce la colpa è del file solo quando il file è suo («arrivato»): chi ha mandato delle foto non ha un PDF da scaricare di nuovo.
+async function rifiutoDaDentro(file: string, arrivato: boolean): Promise<Rifiuto | null> {
+  try {
+    if (!(await haLaPagina(file, 1))) return "non-si-apre";
+    return (await haLaPagina(file, PAGINE_DELLA_CONTABILE + 1)) ? "troppe-pagine" : null;
+  } catch (errore) {
+    if (arrivato && errore instanceof TypstNonRiuscito && errore.code === "TYPST_TEMPO") {
+      // Chi l'ha mandato lo legge, ma se rallenta il server si deve vedere anche nei registri.
+      console.error(`Un PDF arrivato da fuori non si è aperto in tempo: codice=${errore.code}`);
+      return "ci-mette-troppo";
+    }
+    throw errore;
+  }
 }
 
 // --- Un PDF salvato, per chi lo può aprire. Si legge a pezzi, uno per volta, e due alla volta fra tutti quelli che aprono: dieci aperture

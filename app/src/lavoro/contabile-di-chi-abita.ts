@@ -1,26 +1,28 @@
 // La contabile di chi abita (pezzo 7, sessione 7h): ciò che serve sia al server sia alla pagina.
-import { DELLA_FILA, type Rifiuto } from "./contabile.ts";
-import { DELLE_FOTO } from "./foto.ts";
+import { CI_METTE_TROPPO, DELLA_FILA, type Rifiuto } from "./contabile.ts";
+import { DELLA_FILA_CON_LE_FOTO, DELLE_FOTO } from "./foto.ts";
 
 // «Non è arrivato» arriva con il pezzo 9, «arrivato a ƎE» con il 17-bis.
 export const RISPOSTE_ALLA_CONTABILE = ["arrivato", "di-meno", "gia-confermato"] as const;
 export type RispostaAllaContabile = (typeof RISPOSTE_ALLA_CONTABILE)[number];
 
-// Le stesse regole della contabile di ƎE (contabile.ts), dette a chi ha fatto il bonifico: che cosa non va e che cosa fare. Il server prende già
-// le foto (sessione 7j); la pagina le chiede dalla 7k, e fino ad allora dice di no.
-export function rifiutoPerChiAbita(perche: Rifiuto): string {
+// Le stesse regole della contabile di ƎE (contabile.ts), dette a chi ha fatto il bonifico: che cosa non va e che cosa fare. «conLeFoto»: la pagina
+// tiene le foto (sessione 7k), e quando la fila è piena basta riprovare.
+export function rifiutoPerChiAbita(perche: Rifiuto, conLeFoto = false): string {
   switch (perche) {
     case "non-pdf":
-      return "Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dall'app o dal sito della banca: una foto o una schermata per ora non vanno bene.";
+      return "Questo file non va bene. Serve il PDF della banca, una schermata dell'app o una foto del foglio.";
     case "non-si-apre":
       return "Questo file non si apre: è rovinato, o protetto da una password. Scaricalo di nuovo dalla banca.";
+    case "ci-mette-troppo":
+      return CI_METTE_TROPPO;
     case "troppo-grande":
       return "Questo file è troppo grande: al massimo 20 MB. Serve solo la contabile di questo bonifico.";
     case "troppe-pagine":
       return "Questo file è troppo lungo: al massimo 20 pagine. Serve solo la contabile di questo bonifico.";
     case "troppi-insieme":
     case "troppa-coda":
-      return DELLA_FILA[perche];
+      return (conLeFoto ? DELLA_FILA_CON_LE_FOTO : DELLA_FILA)[perche];
     default:
       return DELLE_FOTO[perche];
   }

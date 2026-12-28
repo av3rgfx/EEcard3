@@ -16,6 +16,7 @@ import { chiediCodice, entra } from "../src/accesso/entrata.server.ts";
 import { apriInvito, creaInvito, creaPasskeyConInvito } from "../src/accesso/lavoro.server.ts";
 import { creaDatabase } from "../src/db.server.ts";
 import { DELLA_FILA } from "../src/lavoro/contabile.ts";
+import { DELLA_FILA_CON_LE_FOTO } from "../src/lavoro/foto.ts";
 import { messaggiFinti } from "../src/messaggi.server.ts";
 import { AMBIENTE_DELLA_PROVA } from "./ambiente-app.ts";
 import { creaAutenticatore } from "./autenticatore.ts";
@@ -172,7 +173,8 @@ async function chiedi(nome: string, indirizzo: string, cookie: string, opzioni: 
     if (r.status === 409) motivo = /(gia-pagato|carta-gia-registrata|cambiato|non-attiva|[a-z]+(?:-[a-z]+)+)(?=\\?",\\?"carta)/.exec(Buffer.from(corpo).toString())?.[1] ?? "?";
     if (r.headers.get("content-type")?.includes("json")) testo = Buffer.from(corpo).toString();
     // I limiti della fila: chi manda legge di riprovare, e riprova.
-    stato = r.status === 422 && testo.includes(DELLA_FILA["troppa-coda"]) ? "in-coda" : String(r.status);
+    const piena = [DELLA_FILA, DELLA_FILA_CON_LE_FOTO].some((frasi) => testo.includes(frasi["troppa-coda"]));
+    stato = r.status === 422 && piena ? "in-coda" : String(r.status);
     if (stato === "in-coda") await aspetta(500);
   } catch (e) {
     stato = (e as { cause?: { code?: string } }).cause?.code ?? "caduta";

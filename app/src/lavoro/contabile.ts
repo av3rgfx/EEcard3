@@ -22,7 +22,7 @@ export const DELLA_FILA: Record<RifiutoDellaFila, string> = {
   "troppi-insieme": "Stai già mandando altri file. Aspetta che finiscano, poi scegli di nuovo questo.",
   "troppa-coda": "In questo momento arrivano molti file, e questo non è stato salvato. Sceglilo di nuovo tra qualche minuto.",
 };
-export type Rifiuto = "non-pdf" | "non-si-apre" | "troppo-grande" | "troppe-pagine" | RifiutoDellaFila | RifiutoDelleFoto;
+export type Rifiuto = "non-pdf" | "non-si-apre" | "ci-mette-troppo" | "troppo-grande" | "troppe-pagine" | RifiutoDellaFila | RifiutoDelleFoto;
 
 // Dal contenuto, mai dal nome né da ciò che dichiara il browser. Prima di «%PDF-» possono esserci solo spazi, che qualche
 // programma lascia: un file che comincia con altro potrebbe essere due cose insieme.
@@ -31,8 +31,13 @@ export function rifiutoSubito(peso: number, inizio: Uint8Array): Rifiuto | null 
   return /^\s*%PDF-\d/.test(new TextDecoder().decode(inizio)) ? null : "non-pdf";
 }
 
+// Oltre un secondo e mezzo: un PDF onesto si apre in un decimo (sessione 7j). La stessa frase per tutti e due.
+export const CI_METTE_TROPPO = "Questo PDF ci mette troppo ad aprirsi. Scaricalo di nuovo dal sito della banca.";
+
 export function rifiutoInParole(perche: Rifiuto): string {
   switch (perche) {
+    case "ci-mette-troppo":
+      return CI_METTE_TROPPO;
     case "non-pdf":
       return "Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dal sito della banca: una foto o una schermata non vanno bene.";
     case "non-si-apre":

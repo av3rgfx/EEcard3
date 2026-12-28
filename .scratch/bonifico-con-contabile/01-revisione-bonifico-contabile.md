@@ -201,7 +201,7 @@ Peso confermato: circa 42 KB lo scanner, 0,5 MB per i PDF, 3,2 MB per le foto; *
 | 6 | Media | 12 | Sara non aveva dove scrivere il giorno detto da Marta | corretto: campo facoltativo | P10 |
 | 7 | Bassa | 08 e 09 | tre strade oltre a «Ricevuto» | tenute: sono approvate; «Ricevuto» resta l'unico pulsante pieno | P02 |
 
-**Da conservare:** il conto con il nome di chi riceve sopra l'IBAN; la frase «quando risulta pagato» accanto al pulsante; la stessa forma della consegna inviata. **Non verificabile da qui:** le interazioni, il fuoco, uno screen reader, un telefono vero, persone. **Da disegnare nella sessione che le costruisce:** ciò che avanza (7c), «Bonifici attesi» e l'IBAN (7d), «Ho visto l'estratto conto» (7f), «È quello che ho già confermato» e due contabili insieme (7h), «Non è arrivato» e «Contabili da confermare» in «Oggi» (7i), la fila di più pagine e le attese (7k), il controllo che non parte (7l).
+**Da conservare:** il conto con il nome di chi riceve sopra l'IBAN; la frase «quando risulta pagato» accanto al pulsante; la stessa forma della consegna inviata. **Non verificabile da qui:** le interazioni, il fuoco, uno screen reader, un telefono vero, persone. **Da disegnare nella sessione che le costruisce:** ciò che avanza (7c), «Bonifici attesi» e l'IBAN (7d), «Ho visto l'estratto conto» (7f), «È quello che ho già confermato» e due contabili insieme (7h), «Non è arrivato» e «Contabili da confermare» in «Oggi» (7i), la fila di più pagine e le attese (7k, *fatto*), il controllo che non parte (7l).
 
 ## Prove da scrivere prima del codice (viste rosse)
 
@@ -263,7 +263,7 @@ Prima ciò che regge il resto. Tutte le sessioni dalla 7a alla 7l toccano denaro
 
 La tabella qui sopra resta, perché dice che cosa c'è in ogni parte. Cambia **quando** si fa. *Motivo:* dopo la revisione tre lettori indipendenti (ciò che è approvato, le dipendenze nel codice, la vita in agenzia) hanno riletto la divisione: molte righe sono casi rari che la revisione ha aggiunto di suo e che l'utente non ha ancora confermato. Il nucleo si finisce prima, e il resto va nel pezzo che riapre già quelle pagine. *Alternativa:* le quattordici sessioni, come sopra; se l'utente lo dice prima della fine della 7b si torna indietro senza rifare niente. I nomi delle sessioni non cambiano.
 
-**L'ordine:** 7a e 7b (fatte il 25/12/2026), 7d, 7e, 7f e 7h (fatte il 26/12/2026), 7j (fatta il 27/12/2026), 7k, 7l, 7m con dentro il resoconto della 7n.
+**L'ordine:** 7a e 7b (fatte il 25/12/2026), 7d, 7e, 7f e 7h (fatte il 26/12/2026), 7j e 7k (fatte il 27/12/2026), 7l, 7m con dentro il resoconto della 7n.
 
 | Sessione | Che cosa cambia |
 |---|---|

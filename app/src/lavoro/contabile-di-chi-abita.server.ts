@@ -40,6 +40,9 @@ function cosaSiManda(casa: CasaDelCliente, m: ContabileMandata): SiManda | Exclu
   if (sue.some((c) => c.aspettano.some((mese) => m.mesi.includes(mese)))) return { esito: "gia-mandata", mesi: m.mesi };
   const a = casa.daMandare.find((d) => d.aId === m.aId);
   if (!casa.affitto || !a || m.mesi.some((mese, n) => a.mesi[n]?.mese !== mese)) return { esito: "cambiato", mesi: m.mesi };
+  // La stessa pagina in un'altra scheda ne ha già mandata una, che non aspetta più: di solito chi riceve i soldi le ha risposto.
+  const questa = sue.find((c) => c.siApre?.id === m.modulo);
+  if (questa) return questa.siApre?.risposta ? { esito: "gia-risposta", mesi: questa.mesi, chi: questa.a } : { esito: "cambiato", mesi: questa.mesi };
   return { locazioneId: casa.affitto.locazioneId, aId: a.aId, mesi: m.mesi };
 }
 // Se intanto quei mesi sono stati pagati si dice chi l'ha confermato e quando: è la prima cosa che chi ha mandato il file vuole sapere. Solo dei

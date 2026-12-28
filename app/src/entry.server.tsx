@@ -12,6 +12,11 @@ import { rigaDellErrore } from "./registro.server.ts";
 
 export const streamTimeout = 5_000;
 
+// Una pagina chiede dati solo a Connetto: una richiesta, un worker o l'invio di un modulo verso un altro sito li ferma il browser. Non ferma ancora script,
+// immagini e stili di altri siti: quella regola è della sessione 7l (ARCHITECTURE.md, «Esiti della sessione 7k»). Vale per tutte le pagine. Mai
+// «unsafe-eval» né «blob:». Senza «object-src»: Safari, in passato, ha fermato i PDF.
+const NESSUN_SITO_ESTERNO = "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
 export const handleError: HandleErrorFunction = (error, { request }) => {
   if (request.signal.aborted) return;
   // Una pagina che non c'è o una richiesta rifiutata (4xx) non è un guasto: basta la riga di morgan (server.js).
@@ -21,6 +26,7 @@ export const handleError: HandleErrorFunction = (error, { request }) => {
 };
 
 export default function handleRequest(request: Request, responseStatusCode: number, responseHeaders: Headers, routerContext: EntryContext) {
+  responseHeaders.set("Content-Security-Policy", NESSUN_SITO_ESTERNO);
   // https://httpwg.org/specs/rfc9110.html#HEAD
   if (request.method.toUpperCase() === "HEAD") {
     return new Response(null, { status: responseStatusCode, headers: responseHeaders });

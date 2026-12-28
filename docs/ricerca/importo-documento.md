@@ -35,7 +35,7 @@ Legenda: **Fonte** = ciò che dice la fonte o ciò che la prova ha misurato; **I
 
   In tutto circa 3,2 MB, da scaricare una sola volta e solo quando serve il riconoscimento.
 - **Fonte (prova):** avvio del motore 0,3–0,5 s; riconoscimento di una schermata di telefono circa 0,5 s; di una foto da 1500 px circa 1–2 s. Misure su un computer.
-- **Inferenza.** Il testo si legge **dopo lo scanner** (ARCHITECTURE.md, «Scanner dei documenti»): foglio raddrizzato e schiarito, quindi più leggibile delle foto della prova, che erano storte e in ombra.
+- **Inferenza.** Il testo si legge **dopo lo scanner** (ARCHITECTURE.md, «Scanner dei documenti»): foglio raddrizzato e schiarito, quindi più leggibile delle foto della prova, che erano storte e in ombra. *Dal 27/12/2026, da confermare, non è più così:* il foglio si raddrizza solo con un tocco e non si schiarisce mai, quindi spesso si legge la foto com'è, storta e in ombra (ARCHITECTURE.md, «Esiti della sessione 7k»).
 - *Scartato:* Scribe.js, licenza AGPL-3.0 [12].
 
 ## 3. App iPhone e Android (dopo)
@@ -102,7 +102,7 @@ Autorizzata dall'utente il 1/11/2026. Script e numeri in [.scratch/architettura-
 - **Fonte (prova):** le due foto fallite hanno un testo alto pochi pixel, non leggibile nemmeno a occhio. Un secondo giro, con la foto ingrandita e schiarita, non le recupera.
 - **Inferenza.**
   - Conviene distinguere due avvisi: «non troviamo l'importo» quando il testo si legge, e «la foto non si legge bene, rifalla» quando il testo non si legge. Il motore restituisce anche un indice di fiducia, da provare per questo.
-  - Lo scanner prima del riconoscimento (foglio raddrizzato e schiarito) dovrebbe ridurre i casi illeggibili: da provare insieme, su foto vere.
+  - Lo scanner prima del riconoscimento (foglio raddrizzato e schiarito) dovrebbe ridurre i casi illeggibili: da provare insieme, su foto vere. *Dal 27/12/2026, da confermare:* ciò che parte può essere la foto com'è; se serve si raddrizza o si schiarisce una copia usata solo per leggere.
 - **Limiti:** documenti sintetici, puliti e con caratteri chiari; un solo modello di contabile; un computer, non un telefono. Le contabili vere delle banche italiane hanno impaginazioni diverse, da provare con documenti veri **solo** con il consenso di chi li fornisce, oppure con contabili inventate più varie.
 
 ## 7. Parere dell'agente
