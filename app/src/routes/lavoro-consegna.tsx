@@ -145,7 +145,9 @@ export default function Consegna() {
 function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: string; casa: string; oggi: string }) {
   const risposta = useActionData<typeof action>();
   const invio = useControllo(risposta);
-  const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
+  // Fino alla pagina dopo, se la consegna è registrata. Un campo spento non prende il fuoco: dopo un rifiuto si aspetta che torni acceso.
+  const inViaggio = useNavigation().state !== "idle";
+  const avviso = useFuocoSullErrore<HTMLDivElement>(inViaggio ? null : risposta);
   const gia = risposta?.esito === "gia-consegnato" ? risposta.consegne : null;
   // I campi dell'ultimo invio. Si ricordano qui, perché quando il controllo rilegge la pagina React Router butta la risposta.
   const [inviati, setInviati] = useState(risposta?.campi ?? null);
@@ -157,8 +159,6 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   // Qui e non nel modulo, che riparte quando il conto cambia: la contabile resta, con il suo avviso (fine del pezzo 6).
   // Il netto lo dice il modulo, con ciò che ci si scrive: è la cifra che si cerca nella contabile.
   const [netto, setNetto] = useState<number | null>(null);
-  // Solo finché non c'è la risposta: se è un rifiuto il fuoco va sul campo del file, e da spento non lo prende.
-  const inViaggio = useNavigation().state === "submitting";
   const contabile = useContabileDellaConsegna(casaId, inviati?.contabile ?? "", netto, inViaggio || invio[0] === "controllo");
   // L'invio non è arrivato, e intanto un'altra persona ha consegnato gli stessi incassi: i soldi possono essere usciti due volte.
   const daUnAltro = invio[0] === "non-registrato" && Boolean(inviati?.incassi.some((id) => !ora.incassi.some((i) => i.id === id)));

@@ -336,6 +336,12 @@ test.describe("la contabile di Sara", () => {
     domande[0]?.lascia();
     await expect(campoDellaContabile(page)).toBeEnabled(LETTA);
     await page.unrouteAll();
-    await registrata(page, 4, "Riprova");
+    // Registrata, ma la pagina dopo tarda: un documento scelto adesso non sarebbe di nessuna consegna.
+    const dopo = await ferma(page, /\/consegna\.data/, "GET");
+    const registra = registrata(page, 4, "Riprova");
+    await expect.poll(() => dopo.length, LETTA).toBe(1);
+    await restaQuesta();
+    dopo[0]?.lascia();
+    await registra;
   });
 });
