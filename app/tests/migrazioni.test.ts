@@ -42,11 +42,12 @@ describe("una chiave esterna composta diversa dalla descrizione", () => {
   beforeAll(async () => {
     prova = await databaseVuoto();
     await applicaMigrazioni(prova.db);
+    // Cancellando la casa cancellerebbe anche chi la possiede. Le stesse colonne in un altro ordine non bastano: drizzle-kit le legge a caso, e di
+    // rado gli sembrano già quelle giuste (la prova diventava rossa per caso).
     await prova.pool.query(`
       alter table proprieta drop constraint proprieta_casa_della_stessa_agenzia;
-      alter table casa add constraint casa_agenzia_id_unica unique (agenzia_id, id);
       alter table proprieta add constraint proprieta_casa_della_stessa_agenzia
-        foreign key (agenzia_id, casa_id) references casa (agenzia_id, id);`);
+        foreign key (casa_id, agenzia_id) references casa (id, agenzia_id) on delete cascade;`);
   });
   afterAll(() => prova.chiudi());
 

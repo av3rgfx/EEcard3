@@ -514,7 +514,9 @@ function daMandareDi(casa: CasaLetta, l: CasaLetta["locazioni"][number] | undefi
     return [{ aId: id, a: nome, daSolo, mesi: aperti.slice(primo, finoA < 0 ? undefined : finoA).map(({ mese, manca }) => ({ mese, manca })) }];
   });
 }
-// Solo dei mesi che chi guarda legge: la pagina le confronta con il documento, dentro il telefono (sessione 7l).
+// Solo dei mesi che chi guarda legge: la pagina le confronta con il documento, dentro il telefono (sessione 7l). Chi può mandare una contabile lo
+// dice «daMandareDi», e qui valgono le stesse condizioni. «puo("canone")» per chi abita è già vero: chi non ha più un rapporto non arriva fin
+// qui, e i mesi li guarda «leggeIlMese». Resta perché a dirlo è la tabella, e se un giorno cambia vale anche per queste cifre.
 function cheBastano(l: CasaLetta["locazioni"][number], sue: Fonti, prossimo: NonNullable<CasaDelCliente["affitto"]>["prossimo"], oggi: string): CifreDiUnMese[] {
   const diUno = (mese: string, manca: number, { canone, oneri }: { canone: number; oneri: number }) => ({ mese, cifre: [...new Set([manca, canone + oneri, canone, oneri])].filter((cifra) => cifra > 0) });
   const aperti = l.mesi.flatMap((m) => {

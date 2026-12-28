@@ -172,6 +172,15 @@ describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () =>
     expect(await quali(ID_LUCA)).toEqual([MAGGIO]);
   });
 
+  test("senza oneri lo zero non basta, e dove si paga in agenzia non arriva nessuna cifra (sessione 7l)", async () => {
+    il("2027-03-03");
+    for (const [n, dovePaga] of [[43, "bonifico-proprietario"], [44, "agenzia"]] as const) await creaCasa(prova.pool, n, { inquilino: n, dal: MARZO, attivaDal: MARZO, dovePaga, canone: 127_500, oneri: 0 });
+    await notte(MARZO);
+    // «Commissioni 0,00 EUR» c'è su ogni bolletta.
+    const cifre = async (n: number) => (await dalGuardiano(personaN(n), casaN(n))).cheBastano.map((m) => m.cifre);
+    expect([await cifre(43), await cifre(44)]).toEqual([[[127_500], [127_500]], []]);
+  });
+
   test("la manda: è una prova e non un incasso, a Marta arriva un messaggio senza cifre, e ognuno legge solo ciò che gli spetta", async () => {
     il("2027-03-03");
     // Prima, niente dice che manca: è un invito, non un compito.

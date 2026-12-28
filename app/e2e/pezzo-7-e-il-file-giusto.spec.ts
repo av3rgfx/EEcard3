@@ -476,6 +476,8 @@ test.describe("è il file giusto?", () => {
   test("chi legge si chiude: quando ha finito, e anche a metà, se si sceglie un altro file", async ({ browser }) => {
     const { pagina } = await entra(browser);
     const aperti = () => pagina.workers().map((w) => new URL(w.url()).pathname.split("/").at(-1)).filter((nome) => /worker/.test(nome ?? ""));
+    // Lasciata a metà: la lingua non arriva, e da sola non finirebbe prima di 25 secondi.
+    await pagina.route("**/ita.traineddata.gz", () => undefined, { times: 1 });
     await fotografa(pagina, await fotoDelFoglio({ righe: DELLA_BOLLETTA, angoli: PIENO, larga: 1414, alta: 2000 }));
     await expect.poll(aperti, LETTA).toEqual(["worker.min.js"]);
     await expect(pagina.getByText(LEGGE)).toBeVisible();
