@@ -314,6 +314,7 @@ test.describe("la contabile di Sara", () => {
     // È una foto, ed è già caricata.
     await expect(riquadro(page)).toHaveText("Questa foto non si legge bene. Non possiamo controllare l'importo. Guarda tu che sia la contabile giusta: la vedrà Marta Ferri.");
     expect(mandate()).toHaveLength(2);
+    await perTutti(page, "p7-7l-sara-foto-caricata-che-non-si-legge");
 
     // La consegna è in viaggio, poi la rete cade e si guarda se è registrata: quella caricata resta questa.
     const consegne = await ferma(page, /\/consegna\.data/);

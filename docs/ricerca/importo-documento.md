@@ -35,7 +35,7 @@ Legenda: **Fonte** = ciò che dice la fonte o ciò che la prova ha misurato; **I
 
   In tutto circa 3,2 MB, da scaricare una sola volta e solo quando serve il riconoscimento.
 - **Fonte (prova):** avvio del motore 0,3–0,5 s; riconoscimento di una schermata di telefono circa 0,5 s; di una foto da 1500 px circa 1–2 s. Misure su un computer.
-- **Inferenza.** Il testo si legge **dopo lo scanner** (ARCHITECTURE.md, «Scanner dei documenti»): foglio raddrizzato e schiarito, quindi più leggibile delle foto della prova, che erano storte e in ombra. *Dal 27/12/2026, da confermare, non è più così:* il foglio si raddrizza solo con un tocco e non si schiarisce mai, quindi spesso si legge la foto com'è, storta e in ombra (ARCHITECTURE.md, «Esiti della sessione 7k»).
+- **Inferenza.** Il testo si legge **dopo lo scanner** (ARCHITECTURE.md, «Scanner dei documenti»): foglio raddrizzato e schiarito, quindi più leggibile delle foto della prova, che erano storte e in ombra. *Dal 27/12/2026, da confermare, non è più così:* il foglio si raddrizza solo con un tocco e non si schiarisce mai, quindi spesso si legge la foto com'è, storta e in ombra (ARCHITECTURE.md, «Esiti della sessione 7k»). *Dal 28/12/2026* è costruito e misurato su 96 fogli disegnati: le foto storte e in ombra si leggono, e quelle raddrizzate un po' peggio (ARCHITECTURE.md, «Esiti della sessione 7l»).
 - *Scartato:* Scribe.js, licenza AGPL-3.0 [12].
 
 ## 3. App iPhone e Android (dopo)
