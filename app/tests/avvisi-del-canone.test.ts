@@ -627,6 +627,19 @@ describe("canone pagato, sul conto di chi possiede", () => {
     ]);
   });
 
+  // Difetto trovato dai lettori della 7m: «Il canone di febbraio è consegnato» per 410,00 € su 910,00.
+  test("e quando ƎE le consegna quella parte, il messaggio non dice che è tutto il canone", async () => {
+    await riceve({ importo: "500" });
+    await cambiaDovePaga(prova.pool, 5, "agenzia", "2027-02-02");
+    await paga({ casa: 5, mesi: [[FEBBRAIO, 41000]], importo: "410,00" });
+    il("2027-02-05");
+    svuotaMessaggiFinti();
+    expect(await consegna({ casa: 5 })).toMatchObject({ esito: "registrato" });
+    expect(arrivati().map((m) => [m.a, m.oggetto, m.testo.split("\n")[0]])).toEqual([
+      [MARTA, "Acconto consegnato", "Un acconto per il canone di febbraio di Via del Pratello 5, int. 2, è consegnato: l'hai ritirato in agenzia."],
+    ]);
+  });
+
   test("se il servizio dei messaggi non risponde il «Ricevuto» è registrato lo stesso, e nel registro non c'è chi", async () => {
     vi.stubEnv("CONNETTO_MESSAGGI", "");
     const registro = vi.spyOn(console, "error").mockImplementation(() => undefined);

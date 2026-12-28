@@ -1728,6 +1728,61 @@ Alla prima foto arrivano 3,2 MB, quasi tutti il motore e la lingua: la seconda v
 - **basta anche il solo canone, o i soli oneri.** *Motivo:* chi paga in due bonifici manda due fogli giusti. *Il prezzo:* oneri tondi e piccoli si trovano per caso in quasi ogni estratto conto (qui sopra, «Le cifre che bastano»). *Alternative:* i soli oneri non bastano se sono tondi, per esempio multipli di 10 €: è quella che chiude quasi tutto il caso, e costa un avviso in più a chi paga a parte oneri tondi; o solo la somma intera, con più avvisi per chi ha il file giusto;
 - **si legge com'è la foto che parte, anche se raddrizzata si legge un po' peggio.** *Motivo:* se il ritaglio ha tolto la riga del totale, leggere la foto di prima direbbe «c'è l'importo» di un foglio che non ce l'ha. *Alternativa:* leggere tutte e due, e accettare quel rischio.
 
+## Esiti della sessione 7m (28/12/2026, scelte dell'agente)
+I controlli di fine pezzo ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md)). Il resoconto è in STATUS.md, le voci passate ad altri pezzi in docs/PIANO.md («Voci lasciate dal pezzo 7»), testi e forme in DESIGN.md («Testi e forme dell'agente nella sessione 7m»). **Nessuna migrazione e nessuna libreria nuova.**
+
+**Le quattro storie si provano di fila** (`pezzo-7-storia-1`, `-2`, `-4` e, per la 3, `pezzo-7-bonifico-su-ee`), ognuna con un database suo e l'orologio fermato ai suoi giorni. **Il denaro sotto sforzo** ha un file suo, `tests/denaro-sotto-sforzo.test.ts`: le sei strade con cui si scrivono dei soldi, tutte nello stesso istante e a cifre diverse, da pagine aperte da un po' e con il doppio tocco; mai più del dovuto, mai un pagamento perso, e la stessa cifra in ogni pagina. I rifiuti fino al pezzo 7-bis (soldi in più, conto sbagliato) li fa anche il database, provato scrivendo senza passare dall'app.
+
+**La casa di un cliente si legge con una richiesta preparata** (`leggiIlCliente`, `src/accesso/sessione.server.ts`; nome `casa_del_cliente`). *Perché:* PostgreSQL rifaceva il piano a ogni apertura, e quello costava più della lettura: 23 ms in tutto, contro 6. *Come:* una richiesta con un nome si prepara una volta per ogni collegamento; il testo deve restare identico, e ciò che cambia con la persona o il giorno va nei valori. *Controllato* su tutti i 6.521 clienti dei dati grandi: risposta identica lettera per lettera, alla prima apertura, dalla sesta in poi con il piano unico per tutti, per chi ha più di venti case, e dopo una modifica del database con l'app accesa (`tests/richieste-preparate.test.ts`). *Che cosa costa:* circa 3,6 MB per collegamento nella memoria **del database**, non dell'app; con dieci collegamenti 36 MB. **Per questo è una sola:** preparate anche il profilo e «Ricevute», guadagnavano 1–2 ms e si è tolto.
+
+**Velocità** (ms, mediane di otto coppie alternate con il ramo principale, a macchina ferma, dati grandi fino al 28/12/2026; limiti fermi):
+
+| Pagina | Limite | Ramo principale | Adesso |
+|---|---|---|---|
+| casa di chi riceve | 36 | 38–43 | 22–23 |
+| casa di chi riceve, un'altra casa | 36 | 37–38 | 22–23 |
+| casa di chi abita | 36 | 34–37 | 20 |
+| pagina della contabile | 36 | 33–38 | 20–23 |
+| casa di chi paga in agenzia | 36 | 25 | 12 |
+| *scheda della casa, chi lavora* | 39 | 34–40 | 35 |
+| *«Ricevute»* | 42 | 39–41 | 38 |
+| *coda* | 30 | 26–28 | 23–26 |
+
+Le ultime tre non sono state toccate. Della coda metà è il piano e metà la lettura: è già a 23–28 ms su 30, e si riprende nel pezzo 9 prima di aggiungere altro.
+**I dati grandi arrivano adesso fino al mese in corso:** prima si fermavano, e la casa di chi abita non aveva mai un mese aperto da leggere. Con quelli il ramo principale sforava in quasi ogni giro.
+
+**Il secondo di due tocchi** (`useTuttoDaVedere`, `src/componenti.tsx`): ciò che prende il posto di quello che si è appena toccato non risponde per 0,7 secondi, né al dito né con Invio. Il fuoco e Tab vanno come sempre. Vale nelle risposte di chi riceve, in «Registra il bonifico», «Registra l'incasso», «Soldi arrivati a…» e nella pagina di ciò che si è registrato; non quando la pagina si apre dal suo indirizzo o da un messaggio. *Prima* due tocchi su «Annulla» confermavano i soldi, e due sul pulsante della scheda toglievano la spunta al mese. Senza JavaScript lo fa lo stile (`.fra-un-attimo`): «Sì, ricevuto» compare dopo 0,7 secondi.
+
+**Lo stesso bonifico in due case** (voce 16): la domanda «Questi soldi sono già scritti?» guarda anche i soldi arrivati alla stessa persona, o a una società che rappresenta oggi, da un'altra casa affittata allo stesso inquilino, e dice quale. *Limite:* non vede quelli mandati da ƎE per l'altra casa, né chi abita legato alle due case solo tramite una società (17-bis).
+**La causale** dice il mese che manca, e non sempre quello in corso (voce 18): una per mese, al massimo tre (i due più vecchi e l'ultimo). Un mese di cui la contabile è già partita non c'è.
+**Se la risposta si perde** (voci 3 e 69): chi salva di nuovo lo stesso conto legge che è salvato, e non «è cambiato intanto»; chi manda la contabile, quando la rete torna, legge se quella che c'è è la sua. **Il file non passa da solo al mese dopo** (voce 39): se marzo intanto è pagato, si dice che non è partito e per quale mese si può ancora mandare.
+
+**Chi resta fermo non blocca gli altri** (voci 59, 57 e 55):
+
+| | Prima | Adesso |
+|---|---|---|
+| un incasso fermo ad aspettare il database tiene ferma la fila dei file | 10–30 s | al massimo 5 s |
+| un file che arriva pochissimo per volta | senza limite | almeno 50 KB al secondo, dopo il primo minuto |
+| il file non parte più | la pagina aspetta e basta | dopo 30 s chiede com'è andata |
+| il file è partito, la risposta non arriva | lo stesso | dopo 90 s |
+
+**Memoria,** rimisurata perché è cambiato `programmi.server.ts` (`npm run memoria`, contenitore da 256 MB, 45 secondi con il lavoro del banco, venti contabili e foto insieme e dodici scaricamenti del motore delle foto):
+
+| | Picco | Come lo conta `docker stats` | Ricevuta più lenta |
+|---|---|---|---|
+| foto miste | 164 MB | 202 MB | 1,0 s |
+| solo le foto peggiori ammesse | 173 MB | 184 MB | 1,6 s |
+| foto miste, con 512 MB | 168 MB | 178 MB | 1,4 s |
+
+Sotto i 210 decisi; nessun programma chiuso, nessun lavoro perso. **Non provato:** Scalingo con molti telefoni insieme.
+
+**Da confermare,** con motivo e alternativa:
+- **la richiesta preparata.** *Motivo:* la pagina più aperta dimezza il tempo. *Alternativa:* rifare il piano ogni volta, con meno memoria nel database e un limite sempre a rischio;
+- **0,7 secondi in cui ciò che compare non risponde.** *Motivo:* chi tocca due volte per abitudine confermava dei soldi. *Alternativa:* solo dove si muovono soldi, o 0,3 secondi, che non fermano un secondo tocco lento;
+- **chi affitta due case dalla stessa persona fa rispondere a una domanda in più ogni mese,** se i due pagamenti cadono a meno di 20 giorni. *Motivo:* lo stesso bonifico scritto due volte lascia un mese pagato per finta. *Alternativa:* chiedere solo se la cifra è uguale;
+- **fino a tre causali.** *Motivo:* chi manda il resto di febbraio con la causale di marzo fa confermare il mese sbagliato. *Alternativa:* una sola, con tutti i mesi dentro;
+- **i tempi della tabella qui sopra.** *Alternativa:* altri numeri; ognuno sta in un punto solo.
+
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
 - Controlli del codice, aggiornamenti, migrazioni, lavori a orario, avvisi di guasto, piano carta e ambiente di prova: decisi il 1/11/2026 («Decisioni confermate», «Verifica operativa»).

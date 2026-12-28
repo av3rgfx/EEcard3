@@ -164,6 +164,7 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - (47) Il commento della migrazione 0038 dice che i mesi di una contabile non si aggiungono dopo, ma il database lo accetta (l'app non lo fa): una regola in più, o il commento giusto.
 - **Obbligatoria.** Lo stesso bonifico in due case con lo stesso inquilino (la 16, corretta nella 7m) non si riconosce ancora se la seconda è un bonifico mandato da ƎE, o se chi abita è legato alle due case solo tramite una società (`soldi-gia-scritti.server.ts`).
 - Il controllo di velocità di «Registra il bonifico» non misura il confronto fra due affitti della stessa casa.
+- *(dai lettori della 7m, basso)* Chi esce prima degli altri: se è già aperto un mese dopo la sua uscita, la scheda della casa e «Registra l'incasso» lo contano per lui, «Registra il bonifico» no. Oggi non può accadere, perché nessuna pagina scrive ancora il giorno d'uscita: quando nasce, una regola sola per le tre pagine (`entroLUscita`).
 
 **Dopo il percorso 3, prima del pilota**
 

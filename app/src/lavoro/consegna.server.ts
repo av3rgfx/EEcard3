@@ -312,7 +312,8 @@ export async function registraLaConsegna(db: Database, operatore: Operatore, di:
 
 // «Canone consegnato» (sessione 6d; PRODUCT.md §10.5): alla persona indicata, o a chi rappresentava la società quel giorno. Non
 // parte se ha ritirato lei, e tutto ciò che ha ritirato è stato registrato lo stesso giorno: ha già avuto «canone pagato». Di un
-// bonifico conta il giorno in cui è stato registrato, non quello in cui è arrivato (sessione 7b).
+// bonifico conta il giorno in cui è stato registrato, non quello in cui è arrivato (sessione 7b). Se una parte era già arrivata sul conto di
+// chi possiede, che non è un incasso e non si consegna, questo è un acconto e non il canone (sessione 7m).
 async function avvisaDellaConsegna(db: Database, operatore: Operatore, modulo: string, oggi: string) {
   await avvisaChiPuo("canone-consegnato", async () => {
     const [u] = (
@@ -320,7 +321,7 @@ async function avvisaDellaConsegna(db: Database, operatore: Operatore, modulo: s
         select c.via, c.civico, c.interno, u.mezzo, u.delegato is not null as "perDelega",
           not exists (select from incasso y where y.consegna_id = u.id and ${DATA_DELLA_RICEVUTA} <> u.giorno) as "stessoGiorno",
           (select json_agg(json_build_object('mese', k.mese, 'intero', conto.pagato >= conto.dovuto and not exists (
-              select from parte_dell_incasso w join incasso y on y.id = w.incasso_id where w.canone_del_mese_id = k.id and y.consegna_id is null)) order by k.mese)
+              select from parte_dell_incasso w left join incasso y on y.id = w.incasso_id where w.canone_del_mese_id = k.id and y.consegna_id is null)) order by k.mese)
             from parte_della_consegna p join canone_del_mese k on k.id = p.canone_del_mese_id cross join lateral conto_del_mese(k.id) conto
             where p.consegna_id = u.id) as mesi,
           ${recapitoInJson(sql`coalesce(u.persona_id, (select r.persona_id from rappresentante r where r.id = u.rappresentante_id))`)} as riceve
