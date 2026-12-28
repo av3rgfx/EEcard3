@@ -181,6 +181,8 @@ const FOGLIO_CON_UN_ALTRO_CONTO = (oggi: string) => sql`exists (select from inqu
 // affitto finito, e chi può confermarne uno. Quelli da prima di Connetto («aggiunto») si leggono ma non si confermano: li segue ƎE fino
 // al pezzo 9, e li scarta mesiAperti.
 const DIRETTO = sql`exists(select from incarico i where i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario')`;
+// La persona, e le società che rappresenta oggi: solo i loro soldi si leggono anche da un'altra casa dello stesso inquilino (sessione 7m).
+const PER_CHI_GUARDA = (oggi: string) => sql`select ${me} union all select rp.societa_id from rappresentante rp where rp.persona_id = ${me} and rp.dal <= ${oggi}::date and (rp.al is null or rp.al >= ${oggi}::date)`;
 const DI_PRIMA_APERTI = (mese: string, oggi: string) => sql`case when d.diretto then array(select k.id from locazione l join canone_del_mese k on k.locazione_id = l.id cross join lateral conto_del_mese(k.id) t
   where l.casa_id = c.id and (k.mese < ${mese}::date or l.al < ${oggi}::date) and t.dovuto > t.pagato) else '{}'::uuid[] end`;
 const CHI_PUO_CONFERMARE = (mese: SQL, oggi: string) => sql`case when d.diretto then (select coalesce(json_agg(coalesce(x.persona, x.societa)), '[]')
@@ -240,7 +242,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
             from locazione l where l.casa_id = c.id and (l.al is null or l.al >= ${oggi}::date or exists(select from ${DA_CONSEGNARE})
               or exists(select from canone_del_mese k where k.id = any(d.mesi || v.mesi) and k.locazione_id = l.id))),
           'attivaDal', c.attiva_dal, 'diretto', d.diretto, 'possonoPoi', ${CHI_PUO_CONFERMARE(sql`${meseDopo(oggi)}::date`, oggi)},
-          'scritti', case when d.diretto then ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi)} else '[]'::json end,
+          'scritti', case when d.diretto then ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, { diChi: PER_CHI_GUARDA(oggi) })} else '[]'::json end,
           'visti', (select coalesce(json_agg(coalesce(v.persona_id, v.societa_id)), '[]') from stato_visto v
             where v.casa_id = c.id and v.mese = ${mese}::date)) order by c.via, c.civico, c.interno, c.id), '[]')
         from casa c cross join lateral (select ${DA_CONFERMARE(oggi)} as mesi, ${DIRETTO} as diretto) d cross join lateral (select ${DI_PRIMA_APERTI(mese, oggi)} as mesi) v
@@ -491,7 +493,7 @@ function mesiAperti(casa: CasaLetta, sue: Fonti, { chi, proprietari }: ChiGuarda
 // l'ha confermato da qui, e se non gli risulta deve poterlo dire (sessione 7f).
 const confermatiPrima = (casa: CasaLetta, sue: Fonti, chi: string, { corrente, possiede, oggi }: { corrente: string | undefined; possiede: boolean; oggi: string }): CasaDelCliente["confermatiDiPrima"] =>
   casa.scritti.flatMap(({ aChiId, ...s }) =>
-    s.come === "confermati" && (s.daEE || !(possiede && aChiId === chi)) && (possiede || s.locazioneId === corrente) && s.mesi.some((m) => m < meseDiOggi(oggi) || s.locazioneId !== corrente) && s.mesi.every((m) => leggeIlMese(sue, m, oggi))
+    s.come === "confermati" && !s.altraCasa && (s.daEE || !(possiede && aChiId === chi)) && (possiede || s.locazioneId === corrente) && s.mesi.some((m) => m < meseDiOggi(oggi) || s.locazioneId !== corrente) && s.mesi.every((m) => leggeIlMese(sue, m, oggi))
       ? [{ ...s, aLui: possiede && aChiId === chi }]
       : [],
   );
@@ -589,7 +591,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
           daPrima: puo("consegna") ? letti(altriCheAspettano).sort((a, b) => a.mese.localeCompare(b.mese)) : [],
           aperti,
           versione: conferma ? (incarico?.versione ?? null) : null,
-          ricevuti: possiede ? aLui(casa.scritti.filter((s) => s.aChiId === chi), chi) : [],
+          ricevuti: possiede ? aLui(casa.scritti.filter((s) => s.aChiId === chi && !s.altraCasa), chi) : [],
           confermatiDiPrima: puo("canone") ? confermatiPrima(casa, sue, chi, { corrente: affitto?.id, possiede, oggi }) : [],
           contabili: puo("canone") ? contabiliDelCliente(locazioni.filter((l) => possiede || l.id === affitto?.id).flatMap((l) => l.contabili), sue, chi, oggi) : [],
           daMandare: !possiede && puo("canone") ? daMandareDi(casa, affitto, sue, chi, prossimo, oggi) : [],

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
@@ -6,6 +7,7 @@ import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import { GIORNI_IN_DA_FARE, type RicevutoInPagina } from "../src/clienti/arrivo";
 import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
+import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
 import { registraLArrivo } from "../src/lavoro/arrivo.server";
 import { laCoda } from "../src/lavoro/coda.server";
 import { correggiIlCanone } from "../src/lavoro/correzione.server";
@@ -221,6 +223,102 @@ describe("gli stessi soldi scritti due volte", () => {
     expect(aprile).toMatchObject({ mese: `${APRILE}/127500`, ultimo: "L'ultimo che hai confermato: 1.275,00 € per marzo, il 1° aprile.", scritti: [{ testo: "Hai già confermato 1.275,00 € per marzo, il 1° aprile." }] });
     expect(await preme(MARTA, aprile)).toMatchObject({ stato: 409, esito: "altri-soldi" });
     expect(await preme(MARTA, aprile, { visti: aprile.scritti.map((s) => s.id) })).toMatchObject(REGISTRATO);
+  });
+});
+
+// Un bonifico solo, e due case con lo stesso inquilino: senza la domanda si conferma in tutte e due (sessione 7m).
+describe("un inquilino con due case della stessa persona", () => {
+  const CHIARA = "chiara.monti@esempio.it";
+  const insieme = async (c: Parameters<typeof creaCasa>[2] = {}) => {
+    await creaCasa(prova.pool, 1, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", inquilino: 1 });
+    await creaCasa(prova.pool, 2, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", inquilino: 1, canone: 70_000, ...c });
+    await notte(MARZO);
+  };
+  const DELL_ALTRA = "Per Via del Pratello 1, int. 2, Bologna, hai già confermato 910,00 € per marzo, l'8 marzo.";
+  const conferma = async () => {
+    il("2027-03-08");
+    expect(await preme(MARTA, await daPremere(MARTA, casaN(1)), { casaId: casaN(1) })).toMatchObject(REGISTRATO);
+  };
+
+  test("confermato per una, sull'altra si chiede se sono altri soldi, e si legge di quale casa erano", async () => {
+    await insieme();
+    expect((await daPremere(MARTA, casaN(2))).scritti).toEqual([]);
+    await conferma();
+    const r = await daPremere(MARTA, casaN(2));
+    expect(r).toMatchObject({ scritti: [{ testo: DELL_ALTRA, sempre: true, confermati: false }], ultimo: null, primaChiede: false });
+    // La domanda è della pagina e del server: anche a chi preme da una pagina aperta prima.
+    const chiede = await preme(MARTA, r, { casaId: casaN(2) });
+    expect(chiede).toMatchObject({ stato: 409, esito: "altri-soldi", chiesti: r.scritti.map((s) => s.id) });
+    expect(await quanti()).toEqual({ arrivi: 1, totale: 91_000 });
+    expect(await preme(MARTA, r, { casaId: casaN(2), visti: r.scritti.map((s) => s.id) })).toMatchObject(REGISTRATO);
+    // Ogni casa dice solo i suoi.
+    const poi = await laCasa(MARTA, casaN(2));
+    expect(poi.confermati).toEqual([expect.objectContaining({ testo: expect.stringMatching(/^Hai confermato 7\d\d,00 € l'8 marzo\.$/) as string })]);
+    expect(poi.registrati).toHaveLength(1);
+  });
+
+  test("gli altri non leggono niente dell'altra casa: né chi ci abita, né l'altro proprietario; nemmeno ciò che è di un'altra persona", async () => {
+    await insieme();
+    await aMano(`insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${casaN(2)}', '${idDi("coproprietario")}', '${ID_AGENZIA}', '2020-01-01')`);
+    await conAccount(personaN(1), CHIARA);
+    await conferma();
+    for (const chi of [PAOLO, CHIARA]) {
+      const { testo, stato } = await apre(chi, `/casa/${casaN(2)}`);
+      expect(stato).toBe(200);
+      expect(testo, chi).not.toMatch(/già confermato|910,00|Pratello 1\b/);
+    }
+    // E a rovescio: i soldi che Paolo ha avuto per una casa sua, Marta non li legge nella casa che hanno insieme.
+    await creaCasa(prova.pool, 3, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", inquilino: 1, proprietario: idDi("coproprietario"), canone: 66_600, oneri: 0 });
+    await notte(MARZO);
+    expect(await preme(PAOLO, await daPremere(PAOLO, casaN(3)), { casaId: casaN(3) })).toMatchObject(REGISTRATO);
+    il("2027-04-02");
+    await notte(APRILE);
+    const { testo } = await apre(MARTA, `/casa/${casaN(2)}`);
+    expect(testo).not.toMatch(/666,00|Pratello 3/);
+    // Il server non li legge nemmeno: ci sono solo i suoi, e della sua altra casa.
+    const { rows } = await prova.db.execute<{ lette: Parameters<typeof leCaseDelCliente>[0] }>(sql`select ${leCaseInSql("2027-04-02")} as lette from persona where id = ${ID_MARTA}`);
+    expect(rows[0]?.lette.case.find((c) => c.id === casaN(2))?.scritti.map((s) => [s.aChiId, s.altraCasa?.civico])).toEqual([[ID_MARTA, "1"]]);
+  });
+
+  test("un altro inquilino, o una casa che nel frattempo ha venduto: nessuna domanda", async () => {
+    await insieme({ inquilino: 2 });
+    await conferma();
+    expect((await daPremere(MARTA, casaN(2))).scritti).toEqual([]);
+    expect(await preme(MARTA, await daPremere(MARTA, casaN(2)), { casaId: casaN(2) })).toMatchObject(REGISTRATO);
+    await creaCasa(prova.pool, 4, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", inquilino: 1 });
+    await notte(MARZO);
+    expect((await daPremere(MARTA, casaN(4))).scritti).toHaveLength(1);
+    await aMano(`update proprieta set al = '2027-03-08' where casa_id = '${casaN(1)}'`);
+    il("2027-03-09");
+    expect((await daPremere(MARTA, casaN(4))).scritti).toEqual([]);
+    expect(await preme(MARTA, await daPremere(MARTA, casaN(4)), { casaId: casaN(4) })).toMatchObject(REGISTRATO);
+  });
+
+  test("arrivati a una società: si chiede solo a chi la rappresenta, per le case della società; se l'ha scritto ƎE lo dice", async () => {
+    const DUE = { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", inquilino: 5 } as const;
+    await creaCasa(prova.pool, 5, { ...DUE, dellaSocieta: true });
+    for (const n of [6, 7]) await creaCasa(prova.pool, n, DUE);
+    await aMano(`update proprieta set persona_id = null, societa_id = '${GLICINI}', regime_fiscale = 'societa' where casa_id = '${casaN(6)}'; update incarico set indicata_persona_id = null, indicata_societa_id = '${GLICINI}' where casa_id = '${casaN(6)}'`);
+    await notte(MARZO);
+    il("2027-03-08");
+    const rappresentante = (await righe<{ id: string }>("select persona_id as id from rappresentante where societa_id = $1", [GLICINI]))[0]?.id ?? "";
+    expect(await registraLArrivo(prova.db, { operatore: sara, verifica: { base: "estratto-conto", come: "", accreditato: "2027-03-05" } }, { locazioneId: locazioneN(5), aChiId: GLICINI, modulo: randomUUID() }, { mesi: [`${MARZO}/91000`], visti: [], incarico: "1", rappresentante }, new Date())).toMatchObject({ esito: "registrato" });
+    expect((await daPremere(MARTA, casaN(6))).scritti).toMatchObject([{ testo: `Per Via del Pratello 5, int. 2, Bologna, ƎE ha già scritto che sono arrivati a ${GLICINI_SRL} 910,00 € per marzo, l'8 marzo, accredito del 5 marzo.` }]);
+    // La casa che è di Marta, e non della società: altri soldi, su un altro conto.
+    expect((await daPremere(MARTA, casaN(7))).scritti).toEqual([]);
+    // Il mese dopo si leggono fra quelli di prima solo nella loro casa.
+    il("2027-04-02");
+    await notte(APRILE);
+    expect((await laCasa(MARTA, casaN(5))).confermatiDiPrima).toHaveLength(1);
+    expect((await laCasa(MARTA, casaN(6))).confermatiDiPrima).toEqual([]);
+  });
+
+  test("il mese dopo, passati i 20 giorni, non si chiede più", async () => {
+    await insieme();
+    await conferma();
+    il("2027-04-06");
+    await notte(APRILE);
+    expect((await daPremere(MARTA, casaN(2))).scritti.filter((s) => s.sempre)).toEqual([]);
   });
 });
 

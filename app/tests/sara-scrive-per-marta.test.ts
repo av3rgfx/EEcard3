@@ -563,18 +563,17 @@ describe("gli stessi soldi, scritti due volte", () => {
       expect((await scritti()).map((a) => a.altri)).toEqual([false, false, false]);
     });
 
-    test("chi li riceve, dalla sua pagina, non legge niente dell'altra casa", async () => {
+    test("chi li riceve, dalla sua pagina, legge di quale altra casa sua sono (sessione 7m), e mai chi di ƎE li ha scritti", async () => {
       await insieme();
       expect(await scrive({ casa: 1, da: estratto() })).toEqual(REGISTRATO);
       expect(await scrive({ casa: 2, da: detto(), importo: "500", visti: (await daLeggere(2))?.map((s) => s.id) ?? [] })).toEqual(REGISTRATO);
       const chiede = await scrive({ casa: 2, da: daMarta, mesi: [[MARZO, 77_500]] });
-      expect(chiede).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: 50_000, locazioneId: locazioneN(2) }] });
-      expect(visti(chiede)).toHaveLength(1);
+      expect(chiede).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: DOVUTO, altraCasa: { civico: "1" } }, { importo: 50_000, locazioneId: locazioneN(2) }] });
       // Anche quando i soldi sono di un altro mese, e la domanda li prende da ciò che ha avuto da questa casa.
       expect(await scrive({ casa: 2, da: daMarta, mesi: [[MARZO, 77_500]], visti: visti(chiede) })).toEqual(REGISTRATO);
       const poi = await scrive({ casa: 2, da: daMarta, mesi: [[APRILE, DOVUTO]] });
-      expect(poi).toMatchObject({ esito: "altri-soldi", scritti: [{ mesi: [MARZO] }, { mesi: [MARZO] }] });
-      for (const letto of [chiede, poi]) expect(JSON.stringify(letto)).not.toMatch(/altraCasa|Pratello|Bianchi/);
+      expect(poi).toMatchObject({ esito: "altri-soldi", scritti: [{ mesi: [MARZO] }, { mesi: [MARZO] }, { mesi: [MARZO] }] });
+      for (const letto of [chiede, poi]) expect(JSON.stringify(letto)).not.toMatch(/Bianchi/);
     });
   });
 

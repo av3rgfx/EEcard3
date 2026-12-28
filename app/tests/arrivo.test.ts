@@ -429,7 +429,7 @@ describe("gli stessi soldi, a ore o a giorni di distanza", () => {
     const [febbraio = ""] = await scritti();
     expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-03-06") })).toEqual({
       esito: "altri-soldi",
-      scritti: [{ id: febbraio, come: "confermati", giorno: "2027-03-01", scritto: "2027-03-01", importo: DOVUTO, mesi: [FEBBRAIO], locazioneId: locazioneN(1), aLui: true, daEE: false, base: null, fonte: "piattaforma", accreditato: null }],
+      scritti: [{ id: febbraio, come: "confermati", giorno: "2027-03-01", scritto: "2027-03-01", importo: DOVUTO, mesi: [FEBBRAIO], locazioneId: locazioneN(1), aLui: true, daEE: false, base: null, fonte: "piattaforma", accreditato: null, altraCasa: null }],
     });
     expect(await conti()).toEqual({ "2027-02": "127500/127500", "2027-03": "0/127500" });
     // La risposta vale per i soldi che ha visto, non per altri qualunque.

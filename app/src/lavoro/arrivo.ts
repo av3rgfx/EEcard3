@@ -60,7 +60,7 @@ export type SoldiGiaScritti = {
   base: Base | null;
   fonte: FonteDellArrivo | null;
   accreditato: string | null;
-  // Chi di ƎE l'ha scritto, e quale casa è se non è questa: ci sono solo per chi lavora in agenzia.
+  // Chi di ƎE l'ha scritto: solo per chi lavora in agenzia. Quale casa è, se non è questa: anche per chi li ha avuti (sessione 7m).
   da?: string | null;
   altraCasa?: Indirizzo | null;
 };
@@ -110,6 +110,10 @@ export function verificatoInParole({ base, fonte, accreditato, scritto }: Verifi
 }
 // «Hai già confermato 1.275,00 € per marzo, il 1° aprile.» «societa»: per chi la rappresenta i soldi sono della società.
 export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
+  if (s.altraCasa) {
+    const detto = soldiGiaInParole({ ...s, altraCasa: null }, oggi, societa);
+    return `Per ${indirizzoBreve(s.altraCasa)}, ${detto.startsWith("ƎE") ? detto : detto.charAt(0).toLowerCase() + detto.slice(1)}`;
+  }
   const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}, ${nelGiorno(s.giorno, oggi)}`;
   if (s.come === "mandati") return `ƎE ${societa ? `ha mandato a ${societa}` : "ti ha mandato"} con bonifico ${quanto}.`;
   if (s.come === "a-ee") return `Sono già arrivati a ƎE ${quanto}.`;

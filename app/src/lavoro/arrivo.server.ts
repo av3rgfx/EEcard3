@@ -84,7 +84,7 @@ type Situazione = {
   // Chi rappresenta la società il giorno in cui si scrive.
   rappresentante: { id: string; nome: string } | null;
   incarico: { versione: string; dove: DovePaga | null; aChi: string | null };
-  // I soldi già andati a chi conferma, per questa casa, e quelli dei mesi che ha scelto.
+  // I soldi già andati a chi conferma, per questa casa o per un'altra dello stesso inquilino, e quelli dei mesi che ha scelto.
   suoi: SoldiLetti[];
   diQueiMesi: SoldiLetti[];
   // I mesi il cui canone può essere arrivato a questa persona, anche quelli già pagati, e quello che viene.
@@ -100,7 +100,7 @@ const situazione = (da: ChiLoDice, di: DiArrivo, scelti: string[] | SQL, oggi: s
   select c.id as "casaId", c.agenzia_id as "agenziaId", s.id is not null as "dellaSocieta",
     (select json_build_object('id', r.id, 'nome', n.nome || ' ' || n.cognome) from rappresentante r join persona n on n.id = r.persona_id where r.societa_id = s.id and ${DI_OGGI("r", oggi)} order by r.dal limit 1) as rappresentante,
     (select json_build_object('versione', i.versione::text, 'dove', i.dove_paga, 'aChi', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)}) from incarico i where i.casa_id = c.id order by i.versione desc limit 1) as incarico,
-    ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, sql`${di.aChiId}::uuid`, { perEE })} as suoi, ${SOLDI_DI_QUEI_MESI(di.locazioneId, scelti, { perEE })} as "diQueiMesi",
+    ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, { chi: sql`${di.aChiId}::uuid`, diChi: sql`select ${di.aChiId}::uuid`, perEE })} as suoi, ${SOLDI_DI_QUEI_MESI(di.locazioneId, scelti, { perEE })} as "diQueiMesi",
     (select coalesce(json_agg(m order by m.mese), '[]') from (
       select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto, k.aggiunto_il as "daPrima" from canone_del_mese k cross join lateral conto_del_mese(k.id) t
       where k.locazione_id = q.id ${perEE ? sql`` : sql`and k.aggiunto_il is null`}
