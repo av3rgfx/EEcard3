@@ -205,6 +205,18 @@ test.describe("è il file giusto?", () => {
     await expect(riquadro(pagina)).toBeInViewport({ ratio: 1 });
     await expect(pulsante(pagina, COMUNQUE)).toBeInViewport({ ratio: 1 });
     expect(await contabili()).toEqual([]);
+    // Aveva premuto per questo file: se intanto lo cambia, si preme di nuovo.
+    aperto = quando();
+    await scegli(pagina, BOLLETTA);
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await premi(pagina, INVIA);
+    await expect(pulsante(pagina, INVIA)).toBeDisabled();
+    await scegli(pagina, unPdf({ pagine: 2 }));
+    await expect(pulsante(pagina, INVIA)).toBeEnabled();
+    lascia();
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await pagina.waitForTimeout(700);
+    expect(await contabili()).toEqual([]);
     aperto = quando();
     await scegli(pagina, unPdf());
     await expect(pagina.getByText(LEGGE)).toBeVisible();
@@ -316,6 +328,21 @@ test.describe("è il file giusto?", () => {
     }
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await expect(riquadro(pagina)).toHaveCount(0);
+    await pagina.context().close();
+  });
+
+  test("chi legge si chiude: quando ha finito, e anche a metà, se si sceglie un altro file", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    const aperti = () => pagina.workers().map((w) => new URL(w.url()).pathname.split("/").at(-1)).filter((nome) => /worker/.test(nome ?? ""));
+    await fotografa(pagina, await fotoDelFoglio({ righe: DELLA_BOLLETTA, angoli: PIENO, larga: 1414, alta: 2000 }));
+    await expect.poll(aperti, LETTA).toEqual(["worker.min.js"]);
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles(pdf(unPdf()));
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await expect.poll(aperti, { timeout: 2000 }).toEqual([]);
+    await fotografa(pagina, await unaFoto());
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await expect.poll(aperti, { timeout: 2000 }).toEqual([]);
     await pagina.context().close();
   });
 

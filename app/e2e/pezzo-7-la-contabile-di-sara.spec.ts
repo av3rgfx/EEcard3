@@ -103,6 +103,14 @@ test.describe("la contabile di Sara", () => {
     await page.getByRole("checkbox", { name: /^Marzo/ }).uncheck();
     await expect(riquadro(page)).toHaveCount(0, LETTA);
     expect(mandate()).toEqual(["/contabile"]);
+    // Cambia file: quella caricata non vale più, anche se la nuova non è ancora partita.
+    await campoDellaContabile(page).setInputFiles(file(BOLLETTA, "bolletta.pdf"));
+    await expect(riquadro(page)).toHaveText(NON_C_E("1.275,00"), LETTA);
+    await expect(caricata(page)).toHaveCount(0);
+    await nonSiRegistra(page);
+    expect(mandate()).toEqual(["/contabile"]);
+    await page.getByLabel(ALTRO, { exact: true }).setInputFiles(file(unPdf(), "bonifico.pdf"));
+    await expect(caricata(page)).toBeVisible(LETTA);
     await registrata(page, 1);
   });
 
