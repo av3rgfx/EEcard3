@@ -95,40 +95,38 @@ describe("lo stesso mese, da tutte le strade nello stesso istante", () => {
     }
   });
 
-  test("a pezzi, con cifre diverse e pagine aperte da un po': mai più del dovuto, mai uno perso, e niente resta fermo", async () => {
+  // Sei giri, ognuno una prova: insieme erano al filo del tempo massimo di una prova (7m).
+  test.each([1, 2, 3, 4, 5, 6])("a pezzi, con cifre diverse e pagine aperte da un po': mai più del dovuto, mai uno perso, e niente resta fermo (%i)", async (giro) => {
     // Numeri «a caso» sempre uguali: se la prova si rompe, si rompe allo stesso modo.
-    let seme = 20_261_228;
+    let seme = 20_261_228 + giro;
     const caso = (fino: number) => {
       seme = (seme * 1_103_515_245 + 12_345) % 2_147_483_648;
       return Math.floor((seme / 2_147_483_648) * fino);
     };
-    for (let giro = 0; giro < 6; giro += 1) {
-      await prova.pool.query("truncate arrivo, incasso, serie_delle_ricevute cascade");
-      const registrati = new Map<string, number>();
-      let vecchia = await apre();
-      for (let onda = 0; onda < 5; onda += 1) {
-        const adesso = await apre();
-        if (adesso.manca === 0) break;
-        const invii = Array.from({ length: 10 }, () => {
-          const strada = TUTTE[caso(TUTTE.length)] ?? "in contanti al banco";
-          // Una su quattro parte da una pagina aperta prima.
-          const vista = caso(4) === 0 ? vecchia : adesso;
-          // Tutto il resto solo dalla terza volta: prima il mese si chiuderebbe subito.
-          const importo = [META, 40_000, 9_500, onda < 2 ? 21_300 : vista.manca][caso(4)] ?? vista.manca;
-          return { strada, vista, importo: Math.min(importo, vista.manca), modulo: randomUUID(), altri: caso(5) > 0, chi: caso(2) ? CHIARA : DAVIDE };
-        });
-        // Due su dieci premono due volte.
-        const tutti = [...invii, ...invii.slice(0, 2)];
-        const esiti = await Promise.all(tutti.map(async (i) => ({ ...i, esito: (await STRADE[i.strada](i)).esito })));
-        for (const e of esiti) if (e.esito === "registrato") registrati.set(e.modulo, e.importo);
-        expect(await pagato()).toBeLessThanOrEqual(DOVUTO);
-        vecchia = adesso;
-      }
-      const totale = [...registrati.values()].reduce((somma, i) => somma + i, 0);
-      // Chi ha letto «registrato» c'è, una volta sola, con la sua cifra; e nient'altro.
-      expect([await pagato(), (await scritte()).toSorted((a, b) => a - b)], `giro ${String(giro)}`).toEqual([totale, [...registrati.values()].toSorted((a, b) => a - b)]);
-      expect(registrati.size).toBeGreaterThan(1);
+    const registrati = new Map<string, number>();
+    let vecchia = await apre();
+    for (let onda = 0; onda < 5; onda += 1) {
+      const adesso = await apre();
+      if (adesso.manca === 0) break;
+      const invii = Array.from({ length: 10 }, () => {
+        const strada = TUTTE[caso(TUTTE.length)] ?? "in contanti al banco";
+        // Una su quattro parte da una pagina aperta prima.
+        const vista = caso(4) === 0 ? vecchia : adesso;
+        // Tutto il resto solo dalla terza volta: prima il mese si chiuderebbe subito.
+        const importo = [META, 40_000, 9_500, onda < 2 ? 21_300 : vista.manca][caso(4)] ?? vista.manca;
+        return { strada, vista, importo: Math.min(importo, vista.manca), modulo: randomUUID(), altri: caso(5) > 0, chi: caso(2) ? CHIARA : DAVIDE };
+      });
+      // Due su dieci premono due volte.
+      const tutti = [...invii, ...invii.slice(0, 2)];
+      const esiti = await Promise.all(tutti.map(async (i) => ({ ...i, esito: (await STRADE[i.strada](i)).esito })));
+      for (const e of esiti) if (e.esito === "registrato") registrati.set(e.modulo, e.importo);
+      expect(await pagato()).toBeLessThanOrEqual(DOVUTO);
+      vecchia = adesso;
     }
+    const totale = [...registrati.values()].reduce((somma, i) => somma + i, 0);
+    // Chi ha letto «registrato» c'è, una volta sola, con la sua cifra; e nient'altro.
+    expect([await pagato(), (await scritte()).toSorted((a, b) => a - b)]).toEqual([totale, [...registrati.values()].toSorted((a, b) => a - b)]);
+    expect(registrati.size).toBeGreaterThan(1);
   });
 });
 
