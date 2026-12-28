@@ -1,9 +1,69 @@
 # Stato del progetto
 
+## Punto di ripresa (28 dicembre 2026, costruzione: sessione 7l)
+Fatta **per intero** la **sessione 7l «È il file giusto?»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7l»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7l». **A che pezzo siamo:** pezzo 7, nove sessioni di dieci; la prossima, l'ultima, è la **7m «Controlli di fine pezzo»** (messaggio in START_HERE.md).
+
+*Ambiente:* la 7k ([#176](https://github.com/av3rgfx/EEcard3/pull/176), `566fe14`) è nel ramo principale, con i controlli verdi. **Dependabot:** la proposta settimanale ([#177](https://github.com/av3rgfx/EEcard3/pull/177), `6119baa`) è già unita; scanic resta alla 1.8.0 e sharp non è cambiato. *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine.
+
+**Che cosa c'è adesso:**
+- **Luca sceglie la contabile, e prima dell'invio Connetto cerca nel documento l'importo dell'affitto.** Se c'è, si legge «Nel documento c'è l'importo: 1.275,00 €.»; se non c'è, «Hai scelto il file giusto?», con i nomi di chi lo vedrà. Può sempre scegliere «Carica comunque»;
+- **vale per il PDF della banca, le schermate e le foto,** anche storte o in ombra, e per i PDF fatti di immagini;
+- **se la foto non si legge, o il controllo non parte,** lo dice e si può mandare lo stesso. Aspetta al massimo 25 secondi;
+- **se cambiano la foto o i mesi il controllo si rifà.** Avvisa anche con la contabile di marzo e aprile insieme, se intanto marzo è stato pagato. **Non distingue due mesi con lo stesso canone:** la contabile di marzo mandata per aprile passa, perché guarda solo l'importo;
+- **anche Sara può fotografare la contabile di ƎE,** con le stesse linee sul foglio. Lì si cerca il netto della consegna; se il netto è ancora «Da calcolare» non si controlla niente, e il file parte quando preme lei;
+- **niente esce dal telefono per il controllo:** si legge lì dentro, e il testo non si conserva. Gli strumenti arrivano dal nostro sito, e solo quando servono: chi non manda niente non scarica niente in più;
+- **il controllo aiuta e basta.** Non conferma un pagamento e non riconosce una contabile già usata. La contabile di Luca resta facoltativa;
+- **la storia 1 è intera,** provata nel browser dall'inizio alla fine, con la foto della bolletta scelta per sbaglio.
+
+**Quanto ci prende** (96 fogli disegnati apposta, mai usati per scegliere come leggere; misura fatta una volta sola): 24 PDF su 24, 45 foto giuste su 57, e nessuno dei 15 documenti sbagliati preso per buono. **Il punto debole:** su un foglio a pagina piena e molto nitido, o raddrizzato, a volte perde proprio la riga della cifra, e l'avviso compare anche se il file è giusto. Si riprende con foto vere, prima del pilota (docs/PIANO.md, 75).
+
+**Pagine.** Due: «Contabile di marzo» e «Registra la consegna». Prima e dopo, telefono e computer, in [docs/schermate/7l/](docs/schermate/7l/).
+
+*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere, chiaro e scuro, anche con il testo al 200% e a 320 px. **Verdetto:** reggono, nessun problema bloccante o alto. **Compito assunto:** Luca dal telefono, dopo il bonifico; Sara al computer, in agenzia. **Primi 5 secondi:** un riquadro ambra che fa una domanda, e un pulsante forte che dice che cosa fare.
+
+| # | Gravità | Dove | Problema ed effetto | Correzione |
+|---|---|---|---|---|
+| 1 | Media | Luca, con un avviso | «…non vede niente finché non premi «Invia a Marta Ferri»», ma quel pulsante in quel momento non c'è | la frase dice «Carica comunque» |
+| 2 | Media | il controllo non parte | il pulsante arancione spingeva a cambiare un file di solito giusto | arancione e per primo «Carica comunque»; con gli altri due avvisi resta «Scegli un altro file» |
+| 3 | Bassa | Sara, con un avviso | sotto «Registra la consegna» spento si leggeva «Carica la contabile…», e lei l'aveva appena scelta | «Prima scegli un altro file, o carica comunque questo.» |
+
+*Lasciati, bassi:* con l'avviso «Cambia file» e «Scegli un altro file» fanno la stessa cosa (il primo tiene il fuoco e la pagina ferma); chi preme mentre si legge vede due rotelle.
+
+**Difetti trovati lungo la strada, corretti con la loro prova:** quando un avviso compariva o spariva, chi usa la tastiera perdeva il posto; un file cambiato mentre partiva poteva ricevere l'esito di quello di prima. *Nella rilettura indipendente, sei medi:* chi premeva «Invia» mentre si leggeva e poi apriva la scelta del file lo vedeva partire lo stesso; con lo stesso importo dovuto a due persone, cambiando persona durante la lettura partiva alla seconda; con il netto da calcolare il PDF di Sara partiva da solo senza nessun controllo; una foto trascinata mentre le altre partivano restava fuori senza dirlo; riscrivendo il compenso, o passando con le frecce da «Contanti» a «Bonifico», il fuoco saltava sulla foto. *E cinque più piccoli:* una foto già caricata era chiamata «PDF»; una data subito prima dell'importo, o «Importo totale 1.275» senza centesimi, facevano dire che l'importo non c'era; una frase dei documenti diceva più del vero; il campo del file restava acceso mentre la consegna era in viaggio (c'era già prima). *Correggendo il fuoco* ne è uscito un altro, che c'era già: al computer, in fondo a una pagina che si allunga, lo schermo saltava via per colpa del menu a lato. *Nella seconda rilettura, uno medio nato da una correzione:* se la consegna veniva rifiutata perché la contabile non c'era più, chi usa la tastiera ripartiva dalla cima della pagina. *E due bassi:* una data attaccata nascondeva ancora le cifre come 95,00 o 12.750,00; con la rete lenta, a consegna registrata e prima della pagina dopo, si poteva ancora scegliere un PDF che non sarebbe stato di nessuna consegna.
+
+**Prove viste rosse.** Prima del codice; poi ho tolto le difese **una per volta,** quasi settanta: ognuna fa diventare rossa la sua prova. *Quattro all'inizio no:* per due ho reso più severa la prova; una era un doppione, e l'ho tolta dal codice; l'ultima non era una difesa. La prova che diventava rossa per caso (cercava «0,85» anche nell'ora di stampa) adesso guarda solo il testo del messaggio.
+
+**Controlli.** Tipi e scrittura puliti; 2567 prove su 2567 con il database vero e 43 PDF come attesi, prima delle ultime due correzioni. *In corso:* tutte le prove nel browser, e le prove delle ultime correzioni.
+
+**Memoria:** `npm run memoria` non rifatta, perché i programmi, la fila, le foto e i PDF sul server non sono cambiati: il lavoro in più è tutto nel telefono.
+
+**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più. In due coppie alternate con il ramo principale, 61 prove su 61 verdi in tutti i giri; su 58 pagine le letture sono le stesse, e il tempo è uguale (rapporto mediano 1,015). La casa di chi riceve, che non ho toccato: 30,7 e 32,8 ms prima, 31,5 e 33,3 dopo, su 36. Misurata prima delle ultime correzioni, che stanno solo nel telefono. Decide il controllo di GitHub.
+
+**Revisioni.** OCR in delega: 26 file su 26, poi i 9 cambiati dopo la prima rilettura e i 2 cambiati dopo la seconda; nessun difetto critico, alto o medio, e una frase di ARCHITECTURE.md corretta. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente,** da solo e senza sapere le nostre conclusioni, in tre giri: nessun critico o alto, sette medi e sette bassi, tutti corretti tranne uno lasciato per scelta: senza la virgola dei centesimi («1.275 00») l'importo non si trova. Il terzo giro ha guardato solo le ultime correzioni; quella chiesta lì (il documento resta fermo fino alla pagina dopo) è venuta dopo, con la sua prova rossa.
+
+### Da confermare (decide l'utente; fino ad allora valgono così)
+Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7l»:
+1. **il PDF di Sara parte da solo se dentro c'è il netto;** se non c'è, decide lei. *Alternativa:* un tocco anche lì;
+2. **se il netto cambia quando la contabile è già caricata** compare l'avviso, ma la consegna si registra lo stesso. *Alternativa:* chiedere di confermarla di nuovo;
+3. **basta anche il solo canone, o i soli oneri:** chi paga in due volte manda due fogli giusti. *Alternativa:* solo la somma, con più avvisi a chi ha il file giusto;
+4. **25 secondi al massimo.** *Alternativa:* 10, con più «non riusciamo a controllare» sui telefoni lenti;
+5. **si legge la foto che parte, anche se raddrizzata si legge un po' peggio.** *Alternativa:* leggere anche quella di prima, ma potrebbe dire «c'è l'importo» di un foglio a cui manca;
+6. i testi e l'ordine dei pulsanti (DESIGN.md).
+
+**Rimandato, con il suo posto in docs/PIANO.md:** tutto alla 7m, nelle «cose piccole rimandate»: la riga della cifra persa sui fogli molto nitidi, da riprendere con foto vere (75); le contabili che scrivono solo il totale con la commissione, o una parte che Connetto non conosce ancora (76); Safari e un iPhone vero (77); 3,2 MB alla prima foto, su una rete lenta (78); lo strumento dei PDF, che viaggia poco compresso (79).
+
+*Non provato:* **Safari e un iPhone vero** (la regola del browser più larga, gli strumenti di lettura, la memoria con cinque foto); una contabile vera, in PDF o in foto; una rete mobile lenta vera; uno screen reader; persone. I fogli delle prove sono disegnati.
+
+*Proposta:* non ancora aperta.
+
+*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
+
+*Prossimo passo:* la **sessione 7m «Controlli di fine pezzo»,** con il resoconto. Poi ci si ferma e si aspetta l'utente.
+
 ## Punto di ripresa (28 dicembre 2026, costruzione: sessione 7k)
 Fatta **per intero** la **sessione 7k «Controlla il foglio»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7k»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7k». **A che pezzo siamo:** pezzo 7, otto sessioni di dieci; la prossima è la **7l «È il file giusto?»** (messaggio in START_HERE.md).
 
-*Ambiente:* la 7j ([#175](https://github.com/av3rgfx/EEcard3/pull/175), `7978947`) è nel ramo principale, con i controlli verdi. **Dependabot:** lunedì 28/12, fra mezzanotte e l'una (UTC), nessuna proposta aperta: la guarda la 7l. *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine. Poi altri tre giri, chiesti dall'orchestratrice dopo le sue riletture (qui sotto).
+*Ambiente:* la 7j ([#175](https://github.com/av3rgfx/EEcard3/pull/175), `7978947`) è nel ramo principale, con i controlli verdi. **Dependabot:** lunedì 28/12, fra mezzanotte e l'una (UTC), nessuna proposta aperta; è arrivata dopo ed è già unita (sezione della 7l). *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine. Poi altri tre giri, chiesti dall'orchestratrice dopo le sue riletture (qui sotto).
 
 **Che cosa c'è adesso:**
 - **Luca può fotografare il foglio della banca,** o mandare una schermata dell'app. Vede sempre la foto intera: se Connetto trova il foglio gli mostra le linee sui bordi, e **lo raddrizza solo quando lui preme «Raddrizza il foglio».** Ciò che vede, anche in grande, è lo stesso file che arriva a Marta, e la contabile parte solo quando preme «Invia a Marta Ferri»;
@@ -86,7 +146,7 @@ Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7k». 
 
 *Non provato:* **Safari e un iPhone vero** (il JPEG che fa, la memoria, la regola che vieta gli altri siti con i PDF aperti); una foto vera; uno screen reader; persone. Le foto delle prove sono disegnate, con tavolo, ombra e prospettiva.
 
-*Proposta:* [#176](https://github.com/av3rgfx/EEcard3/pull/176). Si unisce solo con tutti i controlli verdi e dopo la rilettura dell'orchestratrice.
+*Proposta:* [#176](https://github.com/av3rgfx/EEcard3/pull/176), unita il 28/12/2026 (`566fe14`).
 
 *Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
 
