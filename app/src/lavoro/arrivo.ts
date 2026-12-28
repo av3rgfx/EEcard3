@@ -66,7 +66,7 @@ export type SoldiGiaScritti = {
 };
 
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: quel mese ne ha già, di chiunque e di qualunque
-// giorno; oppure li ha avuti chi conferma, scritti da meno di 20 giorni o, con la stessa cifra, nello stesso mese del calendario. A chi
+// giorno; oppure li ha avuti chi conferma, scritti da meno di 20 giorni o, con la stessa cifra e per la stessa casa, nello stesso mese del calendario. A chi
 // li riceve il giorno della banca non si chiede: si confrontano quelli in cui sono stati scritti (scelta C). Quando c'è, si
 // confrontano anche i giorni della banca (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, si usa il giorno in cui
 // è stato scritto; e poiché «Ricevuto» si può premere tardi, con la stessa cifra si chiede se è stato scritto nel mese dopo l'accredito: il
@@ -82,7 +82,7 @@ export const forseGiaConfermati = (
   scritti.filter(
     (s) =>
       (s.locazioneId === locazioneId && s.mesi.some((m) => mesi.includes(m))) ||
-      (s.aLui && (pochiGiorni(s.scritto, oggi) || (s.importo === importo && stessoMese(s.scritto, oggi)) || (accreditato !== null && forseLoStessoAccredito(s, importo, accreditato)))),
+      (s.aLui && (pochiGiorni(s.scritto, oggi) || (s.importo === importo && !s.altraCasa && stessoMese(s.scritto, oggi)) || (accreditato !== null && forseLoStessoAccredito(s, importo, accreditato)))),
   );
 
 const senzaAnno = (detto: string, giorno: string, oggi: string) => detto.replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");

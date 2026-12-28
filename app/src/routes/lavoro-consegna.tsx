@@ -843,7 +843,7 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
             <h2 className="text-sezione">{c.conferma ? "La contabile" : "Adesso tocca a chi riceve"}</h2>
             {!c.conferma && (
               <p className={`${aiuto} wrap-anywhere`}>
-                Niente da stampare o da far firmare: {c.rappresentante ? `chi rappresenta ${c.chi}` : c.chi} trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto.
+                Niente da stampare o da far firmare: {c.rappresentante ? `chi rappresenta ${c.chi}` : c.chi} trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto. Se non entra in Connetto, dagliele tu: la ricevuta è in «Apri la copia in PDF», qui sotto.
               </p>
             )}
             <a href={`${file}/contabile.pdf`} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento}`}>

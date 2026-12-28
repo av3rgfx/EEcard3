@@ -90,9 +90,12 @@ const MODI: { nome: string; prima: Dove; adesso?: Dove; arrivati: number; fai: (
 ];
 
 const apri = async (oggi: string) => { await prova.db.transaction((tx) => canoniDelMese.fai(tx, oggi)); };
-async function prepara(dove: Dove) {
+async function senzaMesi(dove: Dove) {
   await creaCasa(prova.pool, 1, { canone: 120000, oneri: 7500, parziali: true, nonTrattenuto: true, dovePaga: dove });
   await prova.pool.query("insert into account (tipo, persona_id, email, email_verificata, benvenuto_visto_il) values ('cliente', $1, $2, true, now())", [personaN(1), CHIARA]);
+}
+async function prepara(dove: Dove) {
+  await senzaMesi(dove);
   await apri(FEBBRAIO);
 }
 const conto = async (mese = FEBBRAIO) =>
@@ -288,5 +291,44 @@ describe("la causale di «Dove pagare»", () => {
     for (const mese of [MARZO, "2027-04-01", "2027-05-01"]) await apri(mese);
     TEMPO("2027-05-04");
     expect((await causali())?.map(([nome]) => nome)).toEqual(["Causale per febbraio", "Causale per marzo", "Causale per maggio"]);
+  });
+
+  // Un mese che in Connetto non è dovuto non ha una causale (rilettura della fine del pezzo 7): chi riceve non lo potrebbe confermare.
+  const cambia = (tabella: string, giorno: string, dove: string) => prova.pool.query(`begin; set local session_replication_role = replica; update ${tabella} set ${giorno} where ${dove}; commit`);
+  const aprile = [["Causale", `Affitto aprile 2027, ${DOVE}`]];
+
+  test.each(["bonifico-proprietario", "bonifico-ee"] as const)("casa attivata il 10 marzo con la scadenza il 5, %s: marzo in Connetto non c'è, e la causale è di aprile", async (dove) => {
+    if (dove === "bonifico-ee") await contoInventato(prova.pool, ID_AGENZIA, "ƎE", { iban: ibanInventato("EE 1"), intestatario: "ƎE Gestioni", giorno: "2027-01-20", da: ID_SARA });
+    await senzaMesi(dove);
+    await cambia("casa", "attiva_dal = '2027-03-10'", `id = '${casaN(1)}'`);
+    TEMPO("2027-03-12");
+    expect((await laCasa(CHIARA)).titolo).toBe("Marzo: nessun canone in Connetto");
+    expect(await causali()).toEqual(aprile);
+  });
+
+  test("affitto dal 15 marzo con la scadenza il 5: la causale è di aprile", async () => {
+    await senzaMesi("bonifico-proprietario");
+    await cambia("locazione", "dal = '2027-03-15'", `id = '${locazioneN(1)}'`);
+    await cambia("inquilino", "dal = '2027-03-15'", `locazione_id = '${locazioneN(1)}'`);
+    TEMPO("2027-03-16");
+    expect(await causali()).toEqual(aprile);
+  });
+
+  test("ultimo mese, affitto fino al 3 aprile: aprile non è dovuto, e non c'è una causale; se manca una parte di marzo è di marzo", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(DOVUTO);
+    await apri(MARZO);
+    await cambia("locazione", "al = '2027-04-03'", `id = '${locazioneN(1)}'`);
+    TEMPO("2027-04-02");
+    expect(await causali()).toEqual([["Causale", `Affitto marzo 2027, ${DOVE}`]]);
+    await aMarta(DOVUTO, "2027-04-02T08:00:00Z", MARZO);
+    expect(await causali()).toEqual([]);
+  });
+
+  test("il primo del mese, prima che la notte lo scriva, la causale è già del mese in corso", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(DOVUTO);
+    TEMPO("2027-03-01");
+    expect(await causali()).toEqual([["Causale", `Affitto marzo 2027, ${DOVE}`]]);
   });
 });

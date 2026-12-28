@@ -131,6 +131,7 @@ test.describe("Fine del pezzo 6", () => {
     const bonifici = page.getByRole("region", { name: "Bonifici senza «Ricevuto»" });
     await expect(bonifici.getByRole("link")).toHaveCount(1);
     await expect(bonifici.getByRole("link")).toContainText("Marta Ferri");
+    await expect(bonifici).toContainText("Li conferma chi li riceve, dalla sua casa in Connetto: se non ci entra, per ora restano qui.");
     await guarda(page, "f6-oggi");
     await page.setViewportSize(COMPUTER);
     await bonifici.getByRole("link").click();

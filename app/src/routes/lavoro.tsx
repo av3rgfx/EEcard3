@@ -95,7 +95,7 @@ export default function Oggi() {
           <h2 id="bonifici" className="text-sezione">
             Bonifici senza «Ricevuto»
           </h2>
-          <p className="text-secondario text-testo-secondario">Degli ultimi {GIORNI_DEI_BONIFICI} giorni, dal più vecchio. Li conferma chi li riceve, dalla sua casa in Connetto.</p>
+          <p className="text-secondario text-testo-secondario">Degli ultimi {GIORNI_DEI_BONIFICI} giorni, dal più vecchio. Li conferma chi li riceve, dalla sua casa in Connetto: se non ci entra, per ora restano qui.</p>
           <ul className="flex flex-col gap-2">
             {bonifici.map((b) => (
               <li key={b.a}>

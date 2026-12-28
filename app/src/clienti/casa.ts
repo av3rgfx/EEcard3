@@ -9,7 +9,7 @@ import { numeroDellaRicevuta, SOGLIA_DEI_CONTANTI } from "../lavoro/incasso.ts";
 import { causaleDi } from "../lavoro/conto.ts";
 import { aGruppi } from "../lavoro/iban.ts";
 import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
-import { arriviInParole, chiLoConferma, confermaLui, confermatiDiPrima, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, type RicevutoInPagina } from "./arrivo.ts";
+import { arriviInParole, chiLoConferma, confermaLui, confermatiDiPrima, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, tramiteEE, type RicevutoInPagina } from "./arrivo.ts";
 import { comeDi, contabiliInPagina, daConfermareLui, delMeseDi, laSuaDelMese, seLHaiFatto, sueInAttesa, type LeContabiliInPagina } from "./contabile.ts";
 import { aMezzogiorno, conArticolo, conIlMese, conIlNome, conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno, meseDi, meseEAnno, nomeDelMese, nudo } from "./giorni.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
@@ -538,7 +538,7 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
     const arrivatiFinora = sonoArrivati ? `${sonoArrivati.replace(/: $/, "")}. ` : "";
     if (confermaLui(mese)) return arrivatiFinora.trim() || null;
     if (!chi) return `${arrivatiFinora}Se vedi i soldi sul conto, chiama ƎE.`;
-    return `${arrivatiFinora}${sonoArrivati ? "Il resto lo" : "Lo"} conferma ${chi}, quando vede i soldi sul conto. Non devi fare nulla.`;
+    return `${arrivatiFinora}${sonoArrivati ? "Il resto lo" : "Lo"} conferma ${chi}${tramiteEE(mese)}, quando vede i soldi sul conto. Non devi fare nulla.`;
   }
   const entro = `${sonoArrivati ? `${sonoArrivati}erano` : "Era"} da pagare entro ${conArticolo(scadenza)}.`;
   const persone = (casa.affitto?.inquilini.length ?? 0) > 1 ? ["agli inquilini", "gli inquilini"] : ["all'inquilino", "l'inquilino"];
@@ -552,8 +552,9 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
 const loSegnaEE = (inParte: boolean) => `${seLHaiFatto(inParte)}: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.`;
 // Sul conto di chi possiede lo conferma chi lo riceve (sessione 7e): così chi ha pagato non telefona per saperlo.
 const loConferma = (casa: CasaDelCliente, inParte: boolean) => {
-  const chi = casa.affitto?.mese ? chiLoConferma(casa.affitto.mese) : casa.aChi?.nome;
-  return chi ? `${seLHaiFatto(inParte)}: ${chi} lo conferma quando vede i soldi sul conto, e lo leggi qui.` : null;
+  const daChi = casa.affitto?.mese ?? { confermano: casa.aChi ? [casa.aChi] : [] };
+  const chi = chiLoConferma(daChi);
+  return chi ? `${seLHaiFatto(inParte)}: ${chi} lo conferma${tramiteEE(daChi)} quando vede i soldi sul conto, e lo leggi qui.` : null;
 };
 const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.";
 // Per quali mesi serve un bonifico su questo conto: quelli che mancano, anche di prima, e di cui non ha già mandato la contabile (sessione 7m).
@@ -563,12 +564,13 @@ function mesiDellaCausale(casa: CasaDelCliente, oggi: string): string[] {
   // Il resto dei mesi che andavano a chi possiede non si manda sul conto di ƎE.
   // Né su quello di chi li riceve adesso, se quei mesi li conferma un altro, o nessuno: resterebbero aperti con i soldi già arrivati.
   const diPrima = casa.dove === "bonifico-proprietario" ? casa.aperti.flatMap((a) => a.diPrima.filter((m) => m.confermano.some((c) => c.nome === casa.aChi?.nome)).map((m) => m.mese)) : [];
-  // Il primo del mese, finché la notte non l'ha scritto, quello in corso manca comunque.
-  const diOggi = mese ? (mese.manca > 0 ? mese.mese : null) : casa.affitto && delMeseDi(oggi);
+  // Il primo del mese, finché la notte non l'ha scritto, quello in corso manca comunque. Se invece non è dovuto, il primo da pagare è quello dopo.
+  const nonScritto = casa.affitto?.daScrivere ? delMeseDi(oggi) : casa.affitto?.prossimo?.mese;
+  const diOggi = mese ? (mese.manca > 0 ? mese.mese : null) : nonScritto;
   const mancano = [...diPrima, ...(diOggi ? [diOggi] : [])];
   const mandate = new Set(sueInAttesa(casa).flatMap((c) => (c.siApre.unaParteDopo ? [] : c.aspettano)));
   const restano = mancano.filter((m) => !mandate.has(m));
-  const quali = restano.length > 0 ? restano : mancano.length > 0 ? mancano : [mese?.mese ?? oggi];
+  const quali = restano.length > 0 ? restano : mancano.length > 0 ? mancano : mese ? [mese.mese] : [];
   // Con quattro o più, i due più vecchi, che si pagano per primi, e l'ultimo.
   return quali.length > 3 ? [...quali.slice(0, 2), ...quali.slice(-1)] : quali;
 }

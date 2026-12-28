@@ -135,6 +135,22 @@ describe("«Ricevuto», senza che chi abita la casa abbia fatto niente", () => {
     for (const chi of [MARTA, PAOLO, LUCA, ANNA]) expect((await apre(chi, `/casa/${ID_TIGLI}`)).testo).not.toMatch(/ritardo|in arretrato|ha detto|dice che|sollecit(o|iamo)/i);
     expect(await laCasa(PAOLO)).toMatchObject({ titolo: "Marzo: non ancora confermato", calma: "Lo conferma Marta Ferri, quando vede i soldi sul conto. Non devi fare nulla." });
   });
+
+  // Rilettura della fine del pezzo 7: chi non entra in Connetto non preme «Ricevuto», e chi aspetta deve sapere che passa da ƎE.
+  test("Marta non entra in Connetto: chi aspetta legge che lo conferma tramite ƎE, anche dei mesi di prima e prima che la notte scriva il mese", async () => {
+    await righe("update account set fermato_il = now() where email = $1", [MARTA]);
+    try {
+      il("2027-03-09");
+      expect(await laCasa(PAOLO)).toMatchObject({ calma: "Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto. Non devi fare nulla." });
+      const lucaLegge = "Se hai già fatto il bonifico non devi fare altro: Marta Ferri lo conferma tramite ƎE quando vede i soldi sul conto, e lo leggi qui.";
+      expect((await laCasa(LUCA)).dove?.ricevuta).toBe(lucaLegge);
+      il(APRILE);
+      expect((await laCasa(LUCA)).dove?.ricevuta).toBe(lucaLegge);
+      expect((await laCasa(PAOLO)).mesiDiPrima).toEqual(["Marzo: 1.275,00 € da Luca Benassi e Anna Galli. Li conferma Marta Ferri tramite ƎE, quando li vede sul conto."]);
+    } finally {
+      await righe("update account set fermato_il = null where email = $1", [MARTA]);
+    }
+  });
 });
 
 describe("«È arrivato di meno»", () => {
@@ -258,6 +274,24 @@ describe("un inquilino con due case della stessa persona", () => {
     const poi = await laCasa(MARTA, casaN(2));
     expect(poi.confermati).toEqual([expect.objectContaining({ testo: expect.stringMatching(/^Hai confermato 7\d\d,00 € l'8 marzo\.$/) as string })]);
     expect(poi.registrati).toHaveLength(1);
+  });
+
+  // Due affitti uguali: fra due case contano i 20 giorni, e non il mese del calendario, come in «Registra il bonifico» (rilettura della fine del pezzo 7).
+  test.each([
+    { giorni: 19, oggi: "2027-03-21", chiede: true },
+    { giorni: 27, oggi: "2027-03-29", chiede: false },
+  ])("la stessa cifra e lo stesso mese, $giorni giorni dopo: la domanda esce? $chiede", async ({ oggi, chiede }) => {
+    await insieme({ canone: 85_000 });
+    il("2027-03-02");
+    const diUna = await daPremere(MARTA, casaN(1));
+    const dellAltra = await daPremere(MARTA, casaN(2));
+    expect(dellAltra.manca).toBe(diUna.manca);
+    expect(await preme(MARTA, diUna, { casaId: casaN(1) })).toMatchObject(REGISTRATO);
+    il(oggi);
+    const r = await daPremere(MARTA, casaN(2));
+    expect(r.scritti).toHaveLength(chiede ? 1 : 0);
+    expect(await preme(MARTA, r, { casaId: casaN(2) })).toMatchObject(chiede ? { stato: 409, esito: "altri-soldi" } : REGISTRATO);
+    expect(await quanti()).toEqual({ arrivi: chiede ? 1 : 2, totale: diUna.manca * (chiede ? 1 : 2) });
   });
 
   test("gli altri non leggono niente dell'altra casa: né chi ci abita, né l'altro proprietario; nemmeno ciò che è di un'altra persona", async () => {

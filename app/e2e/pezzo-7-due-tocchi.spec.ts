@@ -50,11 +50,12 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
     await caricaViaDeiTigli(db);
     await pool.query("update account set benvenuto_visto_il = now()");
     // Dalla 1 alla 4 si paga a Marta; la 5 e la 6 pagano a ƎE, che le ha mandato i soldi con un bonifico; la 7, la 8 e la 9 sono da registrare.
-    for (const n of [1, 2, 3, 4]) await creaCasa(pool, n, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
-    for (const n of [5, 6, 7, 8, 9]) await creaCasa(pool, n, { dovePaga: n === 8 ? "bonifico-ee" : "agenzia", dal: MARZO, attivaDal: MARZO });
+    // La 10 e l'11 sono come la 4 e la 6.
+    for (const n of [1, 2, 3, 4, 10]) await creaCasa(pool, n, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
+    for (const n of [5, 6, 7, 8, 9, 11]) await creaCasa(pool, n, { dovePaga: n === 8 ? "bonifico-ee" : "agenzia", dal: MARZO, attivaDal: MARZO });
     await db.transaction((tx) => canoniDelMese.fai(tx, MARZO));
-    for (const n of [5, 6, 9]) await incassaIn(pool, n, { parti: [[MARZO, 91_000]], giorno: "2027-03-03" });
-    await inviaDaEE(db, [5, 6]);
+    for (const n of [5, 6, 9, 11]) await incassaIn(pool, n, { parti: [[MARZO, 91_000]], giorno: "2027-03-03" });
+    await inviaDaEE(db, [5, 6, 11]);
     spegni = await accendiAllOra("2027-03-09T10:00:00+01:00", 3141);
   });
   test.beforeEach(() => prova.pool.query("begin; set local session_replication_role = replica; delete from limite_di_accesso; delete from limite_richieste; commit"));
@@ -217,6 +218,71 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
     await senza.close();
     await marta.context().close();
   });
+
+  // Il primo tocco prima che arrivi JavaScript, il secondo appena è arrivato: la domanda è comparsa da un attimo, e «Sì» registra subito (rilettura
+  // della fine del pezzo 7). L'attesa si ferma appena comincia, così non finisce mentre JavaScript arriva, anche con la macchina lenta; e si tocca
+  // a ogni fotogramma, dalla pagina, per mezzo secondo da quando React ha preso in mano il pulsante.
+  for (const [quali, casa, quante] of [["i soldi di chi abita", 10, arrivi], ["i soldi mandati da ƎE", 11, confermate]] as const)
+    test(`${quali}: il secondo tocco mentre arriva JavaScript non registra; se arriva tardi, chi ha già letto registra al primo tocco`, async ({ browser }) => {
+      const marta = await daMarta(browser, "/casa");
+      const senza = await browser.newContext({ baseURL: APP, viewport: TELEFONO, javaScriptEnabled: false, storageState: await marta.context().storageState() });
+      const prima = await senza.newPage();
+      await prima.goto(`/casa/${casaN(casa)}`);
+      await pulsante(prima, "Ricevuto").click();
+      await expect(prima).toHaveURL(/ricevuto=/);
+      const domanda = prima.url();
+      await senza.close();
+
+      const mandati: string[] = [];
+      marta.on("request", (r) => (r.method() === "POST" ? mandati.push(r.url()) : 0));
+      await marta.addInitScript(() => {
+        if (!location.search.includes("ricevuto=")) return;
+        let presoDa: number | undefined;
+        const fotogramma = () => {
+          const si = [...document.querySelectorAll("main form[method=post] button")].find((b) => b.textContent.startsWith("Sì, "));
+          for (const a of document.getAnimations()) if (a instanceof CSSAnimation && a.animationName === "non-ancora") a.pause();
+          if (si && Object.keys(si).some((k) => k.startsWith("__reactProps"))) presoDa ??= performance.now();
+          if (si && presoDa !== undefined) {
+            si.scrollIntoView({ block: "center" });
+            const { x, y, width, height } = si.getBoundingClientRect();
+            const li = document.elementFromPoint(x + width / 2, y + height - 6);
+            if (si.contains(li)) {
+              (window as { esito?: string }).esito = "ha premuto «Sì»";
+              li?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+              return;
+            }
+            if (performance.now() - presoDa > 500) {
+              (window as { esito?: string }).esito = "a vuoto";
+              return;
+            }
+          }
+          requestAnimationFrame(fotogramma);
+        };
+        requestAnimationFrame(fotogramma);
+      });
+      await marta.goto(domanda);
+      const esito = await marta.waitForFunction(() => (window as { esito?: string }).esito);
+      expect(await esito.jsonValue()).toBe("a vuoto");
+      expect([mandati, await quante(casa)]).toEqual([[], 0]);
+      await marta.context().close();
+
+      // JavaScript arriva dopo tre secondi: la domanda è già stata letta, e il primo tocco conta.
+      const tardi = await daMarta(browser, "/casa");
+      await tardi.route("**/entry.client-*.js", async (strada) => {
+        await new Promise((fatto) => setTimeout(fatto, 3_000));
+        await strada.continue();
+      });
+      await tardi.goto(domanda, { waitUntil: "commit" });
+      const si = tardi.getByRole("main").locator("form[method=post] button").filter({ hasText: /^Sì, / });
+      await si.evaluate(async (e) => {
+        while (!Object.keys(e).some((k) => k.startsWith("__reactProps"))) await new Promise((fatto) => requestAnimationFrame(fatto));
+        await new Promise((fatto) => setTimeout(fatto, 50));
+        const { x, y, width, height } = e.getBoundingClientRect();
+        document.elementFromPoint(x + width / 2, y + height - 6)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      });
+      await expect.poll(() => quante(casa)).toBe(1);
+      await tardi.context().close();
+    });
 
   // «Sì, ricevuto» registra subito, senza gli 8 secondi: il secondo di due tocchi su «Ricevuto» non deve premerlo, dovunque cada.
   test("senza JavaScript il secondo tocco non preme «Sì, ricevuto»; dopo aver letto la domanda, si preme al primo tocco", async ({ browser }) => {

@@ -186,7 +186,8 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await expect(page.getByRole("heading", { level: 1, name: `Consegna registrata · ricevuta n. 1/${ANNO}` })).toBeFocused();
     const carta = page.getByRole("region", { name: "Consegna registrata" });
     await expect(carta).toContainText("1.211,25 €con bonifico");
-    await expect(carta).toContainText("Marta Ferri trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto.");
+    await expect(carta).toContainText("Marta Ferri trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto. Se non entra in Connetto, dagliele tu: la ricevuta è in «Apri la copia in PDF», qui sotto.");
+    await expect(carta.getByRole("link", { name: "Apri la copia in PDF" })).toBeVisible();
     await expect(carta).not.toContainText("Stampa");
     laContabile = (await carta.getByRole("link", { name: "Apri la contabile" }).getAttribute("href")) ?? "";
     const aperta = await page.request.get(laContabile);
