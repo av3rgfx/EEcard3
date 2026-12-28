@@ -2,19 +2,23 @@
 // mandare la bolletta al posto della contabile, e basta: non conferma un pagamento, e una cifra uguale per caso in un altro foglio passa.
 // Importi in centesimi. Niente database, e niente browser: lo controlla tests/cifra-del-documento.test.ts.
 
-// Le migliaia hanno sempre lo stesso segno fra un gruppo e l'altro. Una cifra comincia e finisce lì: 11.275,00 e 1.275,001 non sono 1.275,00.
-const INTERI = String.raw`(\d{1,3}(?:([.,'’ ])\d{3})(?:\2\d{3})*|\d+)`;
+// Le migliaia hanno sempre lo stesso segno fra un gruppo e l'altro. Una cifra comincia e finisce lì: 11.275,00 e 1.275,001 non sono 1.275,00. Con lo
+// zero davanti non sono migliaia: «0,095».
+const INTERI = String.raw`((?!0[.,'’])\d{1,3}(?:([.,'’ ])\d{3})(?:\2\d{3})*|\d+)`;
 const COMINCIA = String.raw`(?<![\d.,'’])`;
 const FINISCE = String.raw`(?!\d|[.,'’]\d)`;
 const VALUTA = String.raw`(?:€|\beuro?\b)`;
-const CON_I_CENTESIMI = new RegExp(`${COMINCIA}${INTERI}[.,](\\d{2})${FINISCE}`, "g");
+// Un consumo, il prezzo di un'unità o una percentuale non sono un importo: «95,00 kWh», «1,275 €/Smc».
+const MISURA = String.raw`(?:%|[km]?wh?\b|s?mc\b|mq\b|m[²³])`;
+const NON_DI_UNA_MISURA = `(?! ?(?:${VALUTA} ?)?(?:(?:/|al|per) ?)?${MISURA})`;
+const CON_I_CENTESIMI = new RegExp(`${COMINCIA}${INTERI}[.,](\\d{2})${FINISCE}${NON_DI_UNA_MISURA}`, "gi");
 // Un numero senza centesimi è un importo solo vicino alla valuta, o dopo la parola «importo»: sulla bolletta 1.275 sono i kWh.
-const PRIMA_LA_VALUTA = new RegExp(`(?:${VALUTA}\\)?|\\bimporto(?: totale| (?:del )?bonifico)?) ?:? ?${INTERI}(?!\\d|[.,'’]\\d| \\d{3}(?!\\d))`, "gi");
-const POI_LA_VALUTA = new RegExp(`${COMINCIA}${INTERI} ?(?:€|euro?\\b)`, "gi");
+const PRIMA_LA_VALUTA = new RegExp(`(?:${VALUTA}\\)?|\\bimporto(?: totale| (?:del )?bonifico)?) ?:? ?${INTERI}(?!\\d|[.,'’]\\d| \\d{3}(?!\\d))${NON_DI_UNA_MISURA}`, "gi");
+const POI_LA_VALUTA = new RegExp(`${COMINCIA}${INTERI}${NON_DI_UNA_MISURA} ?(?:€|euro?\\b)`, "gi");
 
 const soloCifre = (interi: string) => Number(interi.replaceAll(/\D/g, ""));
-// Con lo spazio in mezzo non si sa se è una cifra sola o due colonne: «1 275,00» vale 1.275,00 e anche 275,00.
-const letture = (interi: string) => interi.split(" ").map((_, n, pezzi) => soloCifre(pezzi.slice(n).join("")));
+// Con lo spazio in mezzo non si sa se è una cifra sola o due colonne: «1 275,00» vale 1.275,00 e anche 275,00. Una colonna non comincia con lo zero.
+const letture = (interi: string) => interi.split(" ").flatMap((pezzo, n, pezzi) => (n > 0 && pezzo.startsWith("0") ? [] : [soloCifre(pezzi.slice(n).join(""))]));
 
 export function cifreNelTesto(testo: string, dallaFoto: boolean): Set<number> {
   let t = testo.replaceAll(/[^\S\n]+/g, " ");
