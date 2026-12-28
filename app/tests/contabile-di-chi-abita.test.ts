@@ -7,6 +7,7 @@ import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } 
 import type { Operatore } from "../src/accesso/banco.server";
 import type { RicevutoInPagina } from "../src/clienti/arrivo";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
+import { eAncoraQuello } from "../src/clienti/dati-del-bonifico";
 import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
@@ -293,10 +294,13 @@ describe("per due mesi, e intanto uno è stato pagato", () => {
     il("2027-04-02");
     const chiede = await daPremere(MARTA);
     expect(await eGiaConfermato(MARTA, prima.id, chiede.scritti.map((s) => s.id))).toMatchObject({ esito: "registrato" });
-    const dopo = await manda(LUCA, { sostituisce: prima.id, mesi: [MARZO, APRILE] });
-    expect(dopo.stato).toBe(409);
-    expect(dopo.perche).toMatch(/^La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato/);
-    expect(dopo.perche).not.toContain("scegli il canone");
+    // Lo stesso con il numero di quella, da un'altra scheda aperta da prima: lì la pagina dice già «Inviata», e da scegliere non c'è niente.
+    for (const come of [{ sostituisce: prima.id }, { modulo: prima.id, file: unFile() }]) {
+      const dopo = await manda(LUCA, { ...come, mesi: [MARZO, APRILE] });
+      expect(dopo.stato).toBe(409);
+      expect(dopo.perche).toMatch(/^La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato/);
+      expect(dopo.perche).not.toContain("scegli il canone");
+    }
   });
 });
 
@@ -1067,11 +1071,20 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
       const causali = async () => (await laCasa(LUCA)).dove?.conto?.voci.slice(2).map((v) => v.nome.replace("Causale per ", "") + ": " + v.copia.replace(/,.*/, ""));
       il("2027-03-03");
       await manda(LUCA);
+      // Il primo del mese, prima della notte, il canone di aprile non c'è ancora: ma chi paga adesso paga quello.
+      il("2027-04-01");
+      expect(await causali()).toEqual(["Causale: Affitto aprile 2027"]);
       il("2027-04-02");
       await notte(APRILE);
       expect(await causali()).toEqual(["Causale: Affitto aprile 2027"]);
       await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 60_000]], il: "2027-04-02T08:00:00Z" });
       expect(await causali()).toEqual(["marzo: Affitto marzo 2027", "aprile: Affitto aprile 2027"]);
+      // Copiata «Causale per aprile», e intanto marzo si chiude: si chiama «Causale» e basta, ma il testo è quello, e non si dice di ricopiarlo.
+      const conto = (await laCasa(LUCA)).dove?.conto;
+      const copiata = conto?.voci.at(-1)?.copia ?? "";
+      if (!conto) throw new Error("manca il conto");
+      expect(eAncoraQuello({ ...conto, voci: conto.voci.toSpliced(2, 1).map((v) => ({ ...v, nome: v.nome.replace(" per aprile", "") })) }, copiata)).toBe(true);
+      expect(eAncoraQuello({ ...conto, voci: conto.voci.slice(0, 3) }, copiata)).toBe(false);
     } finally {
       await prova.pool.query("truncate conto_bancario cascade");
     }

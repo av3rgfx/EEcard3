@@ -4,7 +4,7 @@ import { giaScrittoInParole, nelGiorno, nomiDeiMesi } from "../lavoro/arrivo.ts"
 import { CONTABILI_AL_GIORNO, fileDellaContabile, type PercheNonSiSalva } from "../lavoro/contabile-di-chi-abita.ts";
 import { perIMesi } from "../lavoro/correzione.ts";
 import { euro } from "../lavoro/importi.ts";
-import { conIlPunto, meseDi } from "./giorni.ts";
+import { conIlPunto, maiuscola, meseDi } from "./giorni.ts";
 
 // La contabile di chi abita, in parole (pezzo 7, sessione 7h; DESIGN.md, «Testi e forme dell'agente nella sessione 7h»): chi l'ha mandata,
 // chi la conferma e gli altri che leggono quel mese. È facoltativa: da nessuna parte si dice che manca. Niente database qui.
@@ -15,7 +15,7 @@ export const deiMesi = (mesi: readonly string[], oggi: string) => {
   return nomi.startsWith("da ") ? `dei mesi ${nomi}` : `di ${nomi}`;
 };
 export const perI = (mesi: readonly string[], oggi: string) => `per ${perIMesi(nomiDeiMesi(mesi, oggi))}`;
-const delMeseDi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
+export const delMeseDi = (oggi: string) => `${oggi.slice(0, 7)}-01`;
 
 // Come in «Le mie case»: la stessa casa vista in due modi ha due indirizzi.
 export const comeDi = (casa: Pick<CasaDelCliente, "ruolo" | "perLa">) => (casa.perLa ? `${casa.ruolo}-${casa.perLa.id}` : casa.ruolo);
@@ -178,7 +178,6 @@ export function mandata(casa: CasaDelCliente, modulo: string, oggi: string): { t
   };
 }
 
-const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
 // La rete è caduta due volte, e di questi mesi una contabile c'è: può averla mandata un'altra scheda (sessione 7m).
 export const nonSiSaSeEQuesta = (titolo: string) => `C'è una ${titolo.charAt(0).toLowerCase()}${titolo.slice(1)} già inviata, ma non sappiamo se è quella che hai scelto adesso. Guardala: se non è quella, dalla casa la puoi sostituire.`;
 // Il file è buono, ma intanto è cambiato qualcosa: che cosa, e che non è partito niente.

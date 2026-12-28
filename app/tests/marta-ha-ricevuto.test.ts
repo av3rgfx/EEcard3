@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
@@ -714,5 +715,15 @@ describe("nessun mese aperto sparisce", () => {
     expect(giorgio.mesiDiPrima).toEqual(["Marzo: non risultano 910,00 €. Per questo mese chiama ƎE."]);
     expect((await preme(GIORGIO, { affitto: locazioneN(4), per: "", mese: `${MARZO}/91000`, incarico: "1", modulo: randomUUID() } as RicevutoInPagina, { casaId: casaN(4) })).stato).toBe(404);
     expect((await apre(MARTA, `/casa/${casaN(4)}`)).stato).toBe(404);
+    // Chi abita lì legge lo stesso, e non trova la causale di marzo da copiare: quei soldi andrebbero a chi non li può confermare (sessione 7m).
+    const idDiGiorgio = idDi("proprietario di un'altra casa");
+    await aMano(`update incarico set indicata_persona_id = '${idDiGiorgio}' where casa_id = '${casaN(4)}'`);
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: idDiGiorgio }, { iban: ibanInventato("GIORGIO 1"), intestatario: "Giorgio Neri", giorno: APRILE, da: idDi("operatore") });
+    await conAccount(personaN(4), "chi.abita.quattro@esempio.it");
+    const inquilino = await laCasa("chi.abita.quattro@esempio.it", casaN(4));
+    await righe("delete from account where email = 'chi.abita.quattro@esempio.it'");
+    await prova.pool.query("truncate conto_bancario cascade");
+    expect(inquilino.mesiDiPrima).toEqual(["Marzo: non risultano 910,00 €. Per questo mese chiama ƎE."]);
+    expect(inquilino.dove?.conto?.voci.slice(2).map((v) => v.copia.replace(/,.*/, ""))).toEqual(["Affitto aprile 2027"]);
   });
 });

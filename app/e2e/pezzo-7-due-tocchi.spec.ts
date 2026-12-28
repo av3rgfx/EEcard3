@@ -198,6 +198,24 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
     await marta.context().close();
   });
 
+  // Chi ha toccato «Ricevuto» prima che arrivasse JavaScript trova la domanda, e JavaScript intanto c'è: se la rete cade, il fuoco torna lì.
+  test("la domanda con JavaScript: se la rete cade il fuoco torna su «Sì, ricevuto»", async ({ browser }) => {
+    const marta = await daMarta(browser, "/casa");
+    const senza = await browser.newContext({ baseURL: APP, viewport: TELEFONO, javaScriptEnabled: false, storageState: await marta.context().storageState() });
+    const pagina = await senza.newPage();
+    await pagina.goto(`/casa/${casaN(6)}`);
+    await pulsante(pagina, "Ricevuto").click();
+    await expect(pagina).toHaveURL(/ricevuto=/);
+    await marta.goto(pagina.url());
+    await marta.route("**/casa/**", (strada) => (strada.request().method() === "POST" ? strada.abort("internetdisconnected") : strada.continue()));
+    await pulsante(marta, "Sì, ricevuto").click();
+    await expect(marta.getByRole("alert").filter({ hasText: "Il «Ricevuto» non è partito" })).toBeVisible({ timeout: 20_000 });
+    await expect(pulsante(marta, "Sì, ricevuto")).toBeFocused();
+    expect(await confermate(6)).toBe(0);
+    await senza.close();
+    await marta.context().close();
+  });
+
   // «Sì, ricevuto» registra subito, senza gli 8 secondi: il secondo di due tocchi su «Ricevuto» non deve premerlo, dovunque cada.
   test("senza JavaScript il secondo tocco non preme «Sì, ricevuto»; dopo aver letto la domanda, si preme al primo tocco", async ({ browser }) => {
     const marta = await daMarta(browser, "/casa");
@@ -229,18 +247,19 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
     await marta.context().close();
   });
 
-  for (const [quale, indirizzo, apre] of [
-    ["Soldi arrivati a…", `/lavoro/case/${casaN(3)}`, "Soldi arrivati a Marta Ferri"],
-    ["Registra il bonifico", `/lavoro/case/${casaN(8)}`, "Registra il bonifico"],
-    ["Registra l'incasso", `/lavoro/persone/${personaN(7)}`, /^Registra l'incasso/],
+  for (const [quale, indirizzo, apre, casella] of [
+    ["Soldi arrivati a…", `/lavoro/case/${casaN(3)}`, "Soldi arrivati a Marta Ferri", "mesi"],
+    ["Registra il bonifico", `/lavoro/case/${casaN(8)}`, "Registra il bonifico", "mesi"],
+    ["Registra l'incasso", `/lavoro/persone/${personaN(7)}`, /^Registra l'incasso/, "mesi"],
+    ["Registra la consegna", `/lavoro/case/${casaN(9)}`, "Registra la consegna", "incassi"],
   ] as const) {
-    test(`Sara, «${quale}»: il secondo tocco sul pulsante della scheda non cambia il mese già spuntato`, async ({ page, context }) => {
+    test(`Sara, «${quale}»: il secondo tocco sul pulsante della scheda non cambia ciò che è già spuntato`, async ({ page, context }) => {
       await saraEntra(page, context);
       await page.goto(indirizzo);
-      await toccaAppenaCompare(page, "input[name=mesi]");
+      await toccaAppenaCompare(page, `input[name=${casella}]`);
       await page.getByRole("main").getByRole("link", { name: apre }).first().click();
       await toccato(page);
-      const mese = page.locator("input[name=mesi]").first();
+      const mese = page.locator(`input[name=${casella}]`).first();
       await expect(mese).toBeChecked();
       await page.waitForTimeout(IL_TEMPO_DI_LEGGERE);
       await expect(mese).toBeChecked();

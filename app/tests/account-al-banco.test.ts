@@ -206,6 +206,7 @@ describe("Chiara al banco dopo l'attivazione (storia 1, passi 8–9)", () => {
       esito: "foglio",
       agenzia: "ƎE",
       indirizzoDellAgenzia: "Via dell'Indipendenza 21, Bologna",
+      telefonoDellAgenzia: null,
       casa: "Via del Pratello 12, int. 2, Bologna",
       proprieta: ["Marta Ferri", "Paolo Gentile"],
       inquilino: "Chiara Monti",

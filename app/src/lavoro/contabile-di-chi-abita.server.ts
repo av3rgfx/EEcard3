@@ -47,7 +47,7 @@ function cosaSiManda(casa: CasaDelCliente, m: ContabileMandata): SiManda | Exclu
 }
 // Se intanto quei mesi sono stati pagati si dice chi l'ha confermato e quando: è la prima cosa che chi ha mandato il file vuole sapere. Solo dei
 // mesi che legge: li dice l'indirizzo, e uno di prima che entrasse è di altri.
-async function perchePagato(db: Esecutore, casa: CasaDelCliente, { sostituisce }: ContabileMandata, no: Exclude<PercheNonSiSalva, { esito: "gia-pagato" }>): Promise<PercheNonSiSalva> {
+async function perchePagato(db: Esecutore, casa: CasaDelCliente, { sostituisce, modulo }: ContabileMandata, no: Exclude<PercheNonSiSalva, { esito: "gia-pagato" }>): Promise<PercheNonSiSalva> {
   const locazioneId = casa.affitto?.locazioneId;
   if (!locazioneId || no.esito === "gia-mandata") return no;
   const { rows } = await db.execute<{ mese: string }>(sql`
@@ -55,7 +55,9 @@ async function perchePagato(db: Esecutore, casa: CasaDelCliente, { sostituisce }
     where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(no.mesi.filter(casa.leggeIlMese))}::text[]) and t.pagato >= t.dovuto`);
   if (rows.length === 0) return no;
   const [g] = await chiLiHaPagati(db, locazioneId, rows.map((r) => r.mese));
-  const daMandare = new Set(sostituisce === null ? casa.daMandare.flatMap((d) => d.mesi.map((m) => m.mese)) : []);
+  // Dove la pagina dice già «Inviata», o sostituisce, non c'è un canone da scegliere.
+  const siSceglie = sostituisce === null && !casa.contabili.some((c) => c.siApre?.id === modulo);
+  const daMandare = new Set(siSceglie ? casa.daMandare.flatMap((d) => d.mesi.map((m) => m.mese)) : []);
   // A un cliente chi lavora in agenzia è «ƎE».
   return g ? { esito: "gia-pagato", mesi: [g.mese], restano: no.mesi.filter((mese) => daMandare.has(mese)), scritto: { il: g.il, importo: g.importo, aChi: g.aChi ?? null, chi: g.chi ? "ƎE" : null } } : no;
 }

@@ -65,6 +65,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 }
 
+// Un bonifico automatico scrive la stessa causale ogni mese: con «marzo» chi riceve confermerebbe il mese sbagliato.
+const SE_PARTE_DA_SOLO = "Se hai un bonifico che parte da solo ogni mese, in banca ferma quello vecchio e fanne uno nuovo con questi dati. Nella causale di quello non scrivere il mese.";
+
 export default function FoglioDoveSiPaga() {
   const pagina = useLoaderData<typeof loader>();
   if (pagina.esito === "non-si-stampa")
@@ -128,6 +131,7 @@ export default function FoglioDoveSiPaga() {
             </div>
           )}
         </dl>
+        {pagina.ibanAMano && <p className="text-base font-forte">{SE_PARTE_DA_SOLO}</p>}
         <p className="text-secondario text-testo-secondario">Dall&apos;incarico di gestione, versione {pagina.versione}.</p>
       </section>
 
@@ -150,7 +154,7 @@ export default function FoglioDoveSiPaga() {
               <dd className="text-sezione wrap-anywhere">{pagina.conto.causale}</dd>
             </div>
           </dl>
-          <p className="text-base font-forte">Se hai un bonifico che parte da solo ogni mese, in banca ferma quello vecchio e fanne uno nuovo con questi dati.</p>
+          <p className="text-base font-forte">{SE_PARTE_DA_SOLO}</p>
           <p className="text-base">
             Conto scritto in Connetto il {pagina.conto.dal}: questo foglio sostituisce quelli di prima. {pagina.agenzia} non ti chiede mai per email o SMS di pagare su un altro
             conto: se ti arriva un messaggio così, non pagare e chiama {pagina.chiama}.

@@ -10,7 +10,7 @@ import { causaleDi } from "../lavoro/conto.ts";
 import { aGruppi } from "../lavoro/iban.ts";
 import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
 import { arriviInParole, chiLoConferma, confermaLui, confermatiDiPrima, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, type RicevutoInPagina } from "./arrivo.ts";
-import { comeDi, contabiliInPagina, daConfermareLui, laSuaDelMese, seLHaiFatto, sueInAttesa, type LeContabiliInPagina } from "./contabile.ts";
+import { comeDi, contabiliInPagina, daConfermareLui, delMeseDi, laSuaDelMese, seLHaiFatto, sueInAttesa, type LeContabiliInPagina } from "./contabile.ts";
 import { aMezzogiorno, conArticolo, conIlMese, conIlNome, conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno, meseDi, meseEAnno, nomeDelMese, nudo } from "./giorni.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
 import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
@@ -561,8 +561,11 @@ const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e l
 function mesiDellaCausale(casa: CasaDelCliente, oggi: string): string[] {
   const mese = casa.affitto?.mese;
   // Il resto dei mesi che andavano a chi possiede non si manda sul conto di ƎE.
-  const diPrima = casa.dove === "bonifico-proprietario" ? casa.aperti.flatMap((a) => a.diPrima.map((m) => m.mese)) : [];
-  const mancano = [...diPrima, ...(mese && mese.manca > 0 ? [mese.mese] : [])];
+  // Né su quello di chi adesso possiede, se non può confermarli: per quei mesi c'è scritto di chiamare ƎE.
+  const diPrima = casa.dove === "bonifico-proprietario" ? casa.aperti.flatMap((a) => a.diPrima.filter((m) => m.confermano.length > 0).map((m) => m.mese)) : [];
+  // Il primo del mese, finché la notte non l'ha scritto, quello in corso manca comunque.
+  const diOggi = mese ? (mese.manca > 0 ? mese.mese : null) : casa.affitto && delMeseDi(oggi);
+  const mancano = [...diPrima, ...(diOggi ? [diOggi] : [])];
   const mandate = new Set(sueInAttesa(casa).flatMap((c) => (c.siApre.unaParteDopo ? [] : c.aspettano)));
   const restano = mancano.filter((m) => !mandate.has(m));
   const quali = restano.length > 0 ? restano : mancano.length > 0 ? mancano : [mese?.mese ?? oggi];

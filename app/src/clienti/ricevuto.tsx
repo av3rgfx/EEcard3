@@ -157,13 +157,15 @@ function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: Re
   const [parametri] = useSearchParams();
   const senzaLaDomanda = new URLSearchParams(parametri);
   senzaLaDomanda.delete("ricevuto");
+  // Con JavaScript la stessa attesa è in useTuttoDaVedere: un pulsante nascosto non prende il fuoco.
+  const conJavaScript = useConJavaScript();
   return (
     <Modulo method="post" onSubmit={premuto} className="flex flex-col gap-3">
       <p className="text-base font-forte">Hai visto i soldi sul conto?</p>
       <input type="hidden" name="intento" value="ricevuto" />
       <input type="hidden" name="consegna" value={consegna} />
       <div className={filaDelFoglio}>
-        <div className="fra-un-attimo flex flex-col laterale:flex-1">
+        <div className={`${conJavaScript ? "" : "fra-un-attimo"} flex flex-col laterale:flex-1`}>
           <PulsanteConPerche id={`domanda-${consegna}`} testo="Sì, ricevuto" perche={null} occupato={occupato} />
         </div>
         <Link to={{ pathname, search: senzaLaDomanda.toString() }} replace className={`${secondarioNelFoglio} ${comeCollegamento}`}>

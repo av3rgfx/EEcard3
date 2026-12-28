@@ -404,6 +404,8 @@ function Modulo({
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
+  // Il secondo di due tocchi su «Registra la consegna» toglierebbe la spunta a un incasso.
+  const appenaAperta = useTuttoDaVedere(undefined, useDaUnaPagina());
   // Quando la contabile arriva, i pulsanti che l'hanno mandata spariscono e questi salgono dov'erano: il secondo di due tocchi registrerebbe la
   // consegna. Se è partita da sola nessuno stava premendo, e il primo tocco conta subito.
   const troppoPresto = useIlTempoDiVederla(delBonifico.caricata?.premuta ? delBonifico.caricata.id : null, false);
@@ -452,7 +454,7 @@ function Modulo({
   }, [daVedere, ridisegna, fermo]);
 
   return (
-    <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
+    <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onClickCapture={appenaAperta} onSubmit={onSubmit}>
       <input type="hidden" name="visto" value={visto} />
       <input type="hidden" name="preferenza" value={adesso.preferenza} />
       <input type="hidden" name="conto" value={adesso.conto} />

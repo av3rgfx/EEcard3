@@ -588,6 +588,8 @@ function DiMeno({ r, scritta, scrivi, occupato, inRete, principale, diChi, scegl
 
 // Prima che la pagina abbia JavaScript, al posto degli 8 secondi: una domanda sola, con ciò che potrebbe essere già scritto.
 function SenzaJavaScript({ r, arrivo, modulo, importo, scritti, testo, children }: { r: RicevutoInPagina; arrivo: Arrivo; modulo: string; importo: string | null; scritti: RicevutoInPagina["scritti"]; testo: string; children: ReactNode }) {
+  // Con JavaScript la stessa attesa è in useTuttoDaVedere: un pulsante nascosto non prende il fuoco.
+  const conJavaScript = useConJavaScript();
   const indietro = useIndirizzo();
   const nascosti = { intento: "arrivato", affitto: r.affitto, per: r.per, mese: r.mese, incarico: r.incarico, modulo, visti: scritti.map((s) => s.id).join(","), contabili: importo !== null && r.seDiAltri === null ? r.contabili.map((c) => c.id).join(",") : "", ...(importo !== null && { importo }) };
   return (
@@ -611,7 +613,7 @@ function SenzaJavaScript({ r, arrivo, modulo, importo, scritti, testo, children 
         </div>
       )}
       <div className={filaDelFoglio}>
-        <div className="fra-un-attimo flex flex-col laterale:flex-1">
+        <div className={`${conJavaScript ? "" : "fra-un-attimo"} flex flex-col laterale:flex-1`}>
           <PulsanteConPerche id={`domanda-${r.affitto}`} testo={scritti.length > 0 ? "Sì, sono altri soldi" : testo} perche={null} occupato={arrivo.occupato} />
         </div>
         <Link to={indietro} replace className={`${secondarioNelFoglio} ${comeCollegamento}`}>
