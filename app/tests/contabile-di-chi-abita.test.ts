@@ -137,7 +137,7 @@ beforeEach(async () => {
     delete from incarico where versione > 1; delete from firma_dell_incarico where incarico_id::text like '%dddd%'; delete from incarico where casa_id::text like '%aaaa%';
     delete from account where persona_id::text like '%cccc%'; delete from casa where via = 'Via del Pratello'; delete from proprieta where casa_id::text like '%aaaa%'; delete from inquilino where locazione_id::text like '%bbbb%';
     delete from locazione where id::text like '%bbbb%'; delete from rappresentante where societa_id = '${GLICINI}'; delete from societa where id = '${GLICINI}';
-    update casa set attiva_dal = '${MARZO}' where id = '${ID_TIGLI}'; update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update account set fermato_il = null`);
+    update casa set attiva_dal = '${MARZO}' where id = '${ID_TIGLI}'; update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update inquilino set dal = '2025-09-01' where persona_id = '${ID_ANNA}'; update account set fermato_il = null`);
   il(MARZO);
   await notte(MARZO);
   svuotaMessaggiFinti();
@@ -162,6 +162,14 @@ describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () =>
     expect(await bastano()).toEqual([[127_500, 118_000, 9_500]]);
     expect(await bastano(`&sostituisce=${id}`)).toEqual([[67_500, 127_500, 118_000, 9_500]]);
     for (const chi of [ID_MARTA, idDi("coproprietario")]) expect((await dalGuardiano(chi)).cheBastano).toEqual([]);
+    // Alle pagine non arrivano altre cifre: né di un mese già pagato, né di uno di prima che chi guarda ci abitasse.
+    il("2027-04-02");
+    await notte(APRILE);
+    const quali = async (chi: string) => (await dalGuardiano(chi)).cheBastano.map((m) => m.mese);
+    await aMano(`update inquilino set dal = '${APRILE}' where persona_id = '${ID_ANNA}'`);
+    expect([await quali(ID_LUCA), await quali(ID_ANNA)]).toEqual([[MARZO, APRILE, MAGGIO], [APRILE, MAGGIO]]);
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 67_500], [APRILE, 127_500]], il: "2027-04-01T08:42:00Z" });
+    expect(await quali(ID_LUCA)).toEqual([MAGGIO]);
   });
 
   test("la manda: è una prova e non un incasso, a Marta arriva un messaggio senza cifre, e ognuno legge solo ciò che gli spetta", async () => {

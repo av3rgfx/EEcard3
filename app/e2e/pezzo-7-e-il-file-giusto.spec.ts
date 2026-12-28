@@ -171,6 +171,22 @@ test.describe("è il file giusto?", () => {
     await expect(riquadro(pagina)).toHaveCount(0);
     await pagina.getByRole("radio", { name: /^marzo · 1\.275,00/ }).check();
     await avvisa(pagina, NON_C_E);
+    // Mentre si legge si cambia mese, e poi si torna indietro: la lettura lasciata a metà non dice niente.
+    let lascia = () => {};
+    const aperto = new Promise<void>((r) => (lascia = r));
+    await pagina.route("**/pdf.worker.min.mjs", async (strada) => {
+      await aperto;
+      await strada.continue().catch(() => undefined);
+    });
+    await scegli(pagina, unPdf());
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await pagina.getByRole("radio", { name: /^marzo e aprile · 2\.550,00/ }).check();
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await pagina.getByRole("radio", { name: /^marzo · 1\.275,00/ }).check();
+    await pagina.waitForTimeout(300);
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    lascia();
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await pagina.context().close();
   });
 
