@@ -210,7 +210,8 @@ type Lato = (t: number, s: number) => Colore | null;
 const luceDi = ([r, g, b]: Colore) => (r * 77 + g * 150 + b * 29) / 256;
 function cECartaFuori(lato: Lato): boolean {
   let [chiari, quanti] = [0, 0];
-  for (let t = 0.01; t < 1; t += 0.01) {
+  // Non fino agli angoli: con linee appena più larghe del foglio lì anche «dentro» c'è il tavolo, e il tavolo fuori sembrerebbe carta.
+  for (let t = 0.03; t < 0.98; t += 0.01) {
     let carta = 0;
     for (let s = 0.02; s < 0.07; s += 0.005) carta = Math.max(carta, luceDi(lato(t, s) ?? [0, 0, 0]));
     for (let s = FUORI_DA; s < FUORI_FINO_A; s += 0.005) {

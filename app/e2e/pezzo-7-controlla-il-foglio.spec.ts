@@ -562,6 +562,39 @@ test.describe("Controlla il foglio", () => {
     await pagina.context().close();
   });
 
+  test("una foto che non si apre si legge anche accanto a «Invia»: chi guarda un'altra pagina non manda una contabile con una pagina in meno", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    await scegli(pagina, jpeg(una));
+    await pronte(pagina, 1);
+    await aggiungi(pagina, jpeg(foglio, "b.jpg"), HEIC);
+    // Lo schermo è sulla pagina nuova, e l'avviso resta sopra.
+    const avviso = pagina.getByRole("alert");
+    await expect(avviso).toHaveText(/formato dell'iPhone/, PREPARATA);
+    await premi(pagina, "Raddrizza il foglio pagina 2");
+    await pronte(pagina, 2);
+    await expect(avviso).not.toBeInViewport();
+    const manca = pagina.getByText("Non aggiunta: IMG_0007.HEIC. Prima di inviare guarda se manca una pagina.");
+    const invio = pagina.getByRole("button", { name: "Invia a Marta Ferri" });
+    const primaDiInviare = async () => {
+      await invio.scrollIntoViewIfNeeded();
+      await expect(invio).toBeInViewport({ ratio: 1 });
+      await expect(manca).toBeInViewport({ ratio: 1 });
+    };
+    await primaDiInviare();
+    await guarda(pagina, "p7-7k-non-aggiunta");
+    await senzaErroriDiAccessibilita(pagina);
+    await premi(pagina, "Sposta prima la pagina 2");
+    await expect(avviso).toHaveCount(0);
+    await primaDiInviare();
+    // La stessa, che adesso si apre: non manca più.
+    await aggiungi(pagina, jpeg(due, HEIC.name));
+    await pronte(pagina, 3);
+    await expect(manca).toHaveCount(0);
+    await invia(pagina);
+    await inviata(pagina);
+    await pagina.context().close();
+  });
+
   test("la rete cade alla terza foto: le prime due non ripartono; si riordinano, e la contabile ha le tre pagine in quell'ordine", async ({ browser }) => {
     const { pagina, foto, unioni } = await entra(browser);
     let cadute = 0;
@@ -1012,8 +1045,9 @@ test.describe("Controlla il foglio", () => {
     await expect(avviso).toBeFocused();
     await expect(avviso).toBeInViewport();
     await riesce();
-    // Tolta apposta una pagina, e aperti gli angoli di un'altra: il perché di una terza non porta via lo schermo.
-    await aggiungi(pagina, jpeg(await fotoDelFoglio({ grana: 7 }), "d.jpg"));
+    // Tolta apposta una pagina, e aperti gli angoli di un'altra: il perché di una terza non porta via lo schermo. Il foglio è su un tavolo liscio, dove
+    // le linee vengono un po' più larghe: il tavolo non si prende per carta.
+    await aggiungi(pagina, jpeg(await fotoDelFoglio({ liscio: true }), "d.jpg"));
     await expect(angolo).toBeVisible(PREPARATA);
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await pagina.getByRole("button", { name: "Togli la pagina 2" }).click();
@@ -1028,7 +1062,7 @@ test.describe("Controlla il foglio", () => {
     await pagina.context().close();
   });
 
-  test("due tocchi veloci: il secondo non cade su un pulsante che ha preso il posto di quello di prima", async ({ browser }) => {
+  test("due tocchi veloci: il secondo non cade su ciò che ha preso il posto di quello di prima, e non annulla un foglio che si sta raddrizzando", async ({ browser }) => {
     const { pagina } = await entra(browser);
     await pagina.setViewportSize({ width: 320, height: 640 });
     await scegli(pagina, jpeg(una), jpeg(foglio, "b.jpg"));
@@ -1080,14 +1114,16 @@ test.describe("Controlla il foglio", () => {
     await premi(pagina, "Raddrizza il foglio pagina 1");
     await expect(gliAngoli(pagina)).toHaveCount(8);
     await premi(pagina, "Giù pagina 1");
-    await pagina.evaluate(() => {
-      const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
-      Blob.prototype.arrayBuffer = async function () {
-        Blob.prototype.arrayBuffer = leggi;
-        await new Promise((r) => setTimeout(r, 1_500));
-        return leggi.call(this);
-      };
-    });
+    const laProssimaPiano = () =>
+      pagina.evaluate(() => {
+        const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+        Blob.prototype.arrayBuffer = async function () {
+          Blob.prototype.arrayBuffer = leggi;
+          await new Promise((r) => setTimeout(r, 1_500));
+          return leggi.call(this);
+        };
+      });
+    await laProssimaPiano();
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     const storta = (await pagina.getByRole("img", { name: /quattro angoli/ }).first().getAttribute("src")) ?? "";
     await premiDueVolte("Raddrizza il foglio pagina 1", `img[alt*="pagina 1"]:not([src="${storta}"])`, ["Angolo dopo pagina 2"]);
@@ -1101,6 +1137,24 @@ test.describe("Controlla il foglio", () => {
     expect(await doveSono(pagina)).toEqual(partono);
     await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await premiDueVolte("Togli la pagina 1", '[aria-label="Angoli del foglio"]', ["la foto"]);
+    expect(await doveSono(pagina)).toEqual(partono);
+    // Mentre il foglio si raddrizza un tocco in più non lo annulla.
+    await laProssimaPiano();
+    await premi(pagina, "Raddrizza il foglio");
+    await expect(pagina.getByText("Preparo la foto…")).toBeVisible();
+    await expect(pagina.getByRole("button", { name: "Ruota" })).toBeDisabled();
+    // Subito, senza aspettare: a foglio raddrizzato il pulsante non c'è comunque.
+    expect(await pagina.getByRole("button", { name: "Raddrizza il foglio" }).count()).toBe(0);
+    await expect(pagina.getByText(RADDRIZZATO)).toBeVisible(PREPARATA);
+    await expect(pagina.getByRole("button", { name: "Ruota" })).toBeEnabled();
+    // Tolta quella dopo resta una pagina sola, e questa si sposta: il secondo tocco cade sulla foto.
+    await aggiungi(pagina, jpeg(due, "c.jpg"));
+    await pronte(pagina, 2);
+    await premi(pagina, "Usa così com'è la pagina 1");
+    await premi(pagina, "Raddrizza il foglio pagina 1");
+    await expect(gliAngoli(pagina)).toHaveCount(4);
+    await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await premiDueVolte("Togli la pagina 2", '[aria-label="Angoli del foglio"]', ["la foto"]);
     expect(await doveSono(pagina)).toEqual(partono);
     await pagina.context().close();
   });

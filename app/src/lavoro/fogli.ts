@@ -33,7 +33,8 @@ export type Pagina = {
 // «leggo»: quante scelte si stanno ancora leggendo, prima di sapere se sono foto. Dell'avviso, «di»: la pagina che non si è riusciti a cambiare, e
 // quando ci si riesce non è più vero; «subito»: risponde a chi ha appena scelto un file, e non arriva mentre si fa altro.
 type Avviso = { testo: string; nome: string | null; di: number | null; subito: boolean };
-export type Stato = { pagine: readonly Pagina[]; avviso: Avviso | null; annuncio: string; rileggi: number; leggo: number };
+// «mancano»: i nomi delle foto scelte che non si sono aperte. L'avviso può restare fuori dallo schermo, e se ne va; questi restano fino all'invio.
+export type Stato = { pagine: readonly Pagina[]; avviso: Avviso | null; mancano: readonly string[]; annuncio: string; rileggi: number; leggo: number };
 
 export type Risposta = { id: string } | { rifiuto: string; riprova: boolean } | "caduta" | "sito" | "altro";
 export type Strumenti = {
@@ -63,7 +64,7 @@ const NON_VA: Record<PercheNonVa, string> = {
 export class Fogli {
   readonly #strumenti: Strumenti;
   readonly #chiAscolta = new Set<() => void>();
-  #stato: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0, leggo: 0 };
+  #stato: Stato = { pagine: [], avviso: null, mancano: [], annuncio: "", rileggi: 0, leggo: 0 };
   #prossimaChiave = 1;
   // I lavori sulle foto, uno dopo l'altro: due foto aperte insieme possono finire la memoria di un telefono. Anche fra le pagine di prima e quelle
   // nuove, quando si sceglie un altro file mentre una si prepara.
@@ -90,7 +91,7 @@ export class Fogli {
   // Tutte o nessuna: se sono troppe non se ne prende una parte, perché mancherebbe una pagina senza dirlo.
   aggiungi(file: readonly File[]) {
     if (this.#chiuso) return;
-    const { pagine } = this.#stato;
+    const { pagine, mancano } = this.#stato;
     if (pagine.length + file.length > FOTO_DI_UN_DOCUMENTO) {
       this.avvisa(DELLE_FOTO["troppe-foto"]);
       return;
@@ -99,7 +100,8 @@ export class Fogli {
       chiave: this.#prossimaChiave++, file: f, versione: 0, preparo: true, intera: null, dritta: null, come: "intera", giri: { intera: 0, dritta: 0 },
       angoli: null, strumento: false, correggi: false, vista: null, daQuando: 0, invio: { stato: "attesa" },
     }));
-    this.#dici({ pagine: [...pagine, ...nuove], avviso: null });
+    // Una che mancava, scelta di nuovo, non manca più: se nemmeno adesso si apre, il suo nome torna.
+    this.#dici({ pagine: [...pagine, ...nuove], avviso: null, mancano: mancano.filter((nome) => !file.some((f) => f.name === nome)) });
     for (const { chiave } of nuove) this.#inFila(chiave, (p) => this.#prepara(p));
   }
 
@@ -288,6 +290,7 @@ export class Fogli {
           return;
         }
         this.#via(chiave);
+        this.#dici({ mancano: [...this.#stato.mancano, p.file.name] });
         this.#nonVa(NON_VA[errore instanceof FotoNonVa ? errore.perche : "non-si-prepara"], p.file.name);
       }
     });

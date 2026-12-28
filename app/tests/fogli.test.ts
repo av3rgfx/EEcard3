@@ -372,6 +372,8 @@ describe("quante e quali", () => {
     await passano(5_000);
     expect(b.testi()).toEqual(["a", "b"]);
     expect(b.fogli.adesso().avviso).toMatchObject({ testo: "Questa foto c'è già: è la pagina 2.", nome: "copia di b.jpg" });
+    // C'è: non manca niente.
+    expect(b.fogli.adesso().mancano).toEqual([]);
   });
   test("ciò che non andava si legge finché serve: togliendo, spostando o inviando se ne va", async () => {
     const b = banco(numerata);
@@ -410,6 +412,24 @@ describe("quante e quali", () => {
     b.fogli.aggiungi([foto("IMG_4", "heic"), foto("ancora", "a")]);
     await passano(5_000);
     expect(b.fogli.adesso().avviso).toMatchObject({ nome: "IMG_4.jpg, ancora.jpg", testo: expect.stringMatching(/iPhone.*Questa foto c'è già: è la pagina 1\.$/) as string });
+  });
+  test("il nome di una che non si apre resta fino all'invio, finché quella foto non si sceglie di nuovo", async () => {
+    const b = banco(numerata);
+    b.fogli.aggiungi([foto("a"), foto("IMG_1", "heic"), foto("b"), foto("rotta", "non-si-apre")]);
+    await passano(5_000);
+    const mancano = () => b.fogli.adesso().mancano;
+    expect(mancano()).toEqual(["IMG_1.jpg", "rotta.jpg"]);
+    // Ciò che fa sparire l'avviso, qui no: può non averlo visto nessuno.
+    b.fogli.spostaPrima(b.chiave(1));
+    b.fogli.togli(b.chiave(1));
+    b.fogli.aggiungi([foto("c")]);
+    await passano(5_000);
+    await b.fogli.unisci(() => Promise.resolve({ testo: "", stato: 409 }), new AbortController().signal);
+    expect([b.fogli.adesso().avviso, mancano()]).toEqual([null, ["IMG_1.jpg", "rotta.jpg"]]);
+    b.fogli.aggiungi([foto("IMG_1", "adesso si apre"), foto("rotta", "non-si-apre")]);
+    expect(mancano()).toEqual([]);
+    await passano(5_000);
+    expect([b.invii(), mancano()]).toEqual([["n-b", "n-c", "n-adesso si apre"], ["rotta.jpg"]]);
   });
   test("prima di metterne altre al posto di queste: solo se non ne va nessuna dice perché, e appena una va non guarda le altre", async () => {
     const b = banco(numerata);

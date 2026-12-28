@@ -129,7 +129,7 @@ const UN_ATTIMO_MS = 400;
 const ALTRO_FILE = "altro-file";
 const UN_PDF_SOLO = "Un PDF alla volta: scegli solo quello di questo bonifico.";
 const PAGINA_A_META = "Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.";
-const SENZA_FOTO: Stato = { pagine: [], avviso: null, annuncio: "", rileggi: 0, leggo: 0 };
+const SENZA_FOTO: Stato = { pagine: [], avviso: null, mancano: [], annuncio: "", rileggi: 0, leggo: 0 };
 const nessunoAscolta = () => () => undefined;
 const senzaFoto = () => SENZA_FOTO;
 
@@ -378,6 +378,12 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
           </p>
           {siPuoInviare && (
             <div className="flex flex-col gap-3">
+              {/* L'avviso di una foto che non si apre sta in alto, e può non essersi mai visto: da qui partirebbe una contabile con una pagina in meno. */}
+              {daFoto && fotografate.mancano.length > 0 && (
+                <p className="text-secondario text-ambra wrap-anywhere">
+                  {fotografate.mancano.length > 1 ? "Non aggiunte" : "Non aggiunta"}: {fotografate.mancano.join(", ")}. Prima di inviare guarda se manca una pagina.
+                </p>
+              )}
               {percento !== null && <QuantoEPartito percento={percento} />}
               {unisco && (
                 <p role="status" className="flex items-center gap-3 text-base">

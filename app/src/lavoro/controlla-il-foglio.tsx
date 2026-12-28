@@ -184,7 +184,8 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra, sopra }: {
         <a href={vista.url} target="_blank" rel="noopener" onClick={(evento) => { if (troppoPresto(evento)) evento.preventDefault(); }} className={`${pulsante} ${comeCollegamento}`}>
           <span>Guarda in grande<Nascosto testo={quale} /></span>
         </a>
-        <button type="button" disabled={fermo} onClick={() => { fogli.ruota(chiave); }} className={pulsante}>
+        {/* Mentre un foglio si raddrizza, girarlo o riaprire gli angoli butterebbe via il lavoro senza dirlo. */}
+        <button type="button" disabled={fermo || raddrizzo} onClick={() => { fogli.ruota(chiave); }} className={pulsante}>
           <span>Ruota<Nascosto testo={quale} /></span>
         </button>
         {come === "dritta" ? (
@@ -192,7 +193,7 @@ function UnaPagina({ fogli, pagina, n, quante, fermo, aspetta, altra, sopra }: {
             <span>Usa così com&apos;è<Nascosto testo={quale} /></span>
           </button>
         ) : (
-          strumento && (
+          strumento && !raddrizzo && (
             <button type="button" disabled={fermo} onClick={premi(() => { fogli.apriGliAngoli(chiave); })} className={pulsante}>
               <span>Raddrizza il foglio<Nascosto testo={quale && ` pagina ${String(n)}`} /></span>
             </button>

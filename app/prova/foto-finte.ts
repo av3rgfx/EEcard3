@@ -35,9 +35,10 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
 // Lo stesso foglio fotografato davvero (sessione 7k): su un tavolo, storto e di traverso. «angoli»: dove sta, da 0 a 1 sulla foto, in
 // alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra. Il marchio rosso della banca inventata è in alto a sinistra: si vede se
 // il foglio è dritto. «confuso»: un foglio chiaro su un tavolo chiaro, con un'ombra che taglia un angolo. «stampa»: che cos'altro c'è sul foglio.
+// «liscio»: un tavolo senza le vene del legno.
 type Punto = readonly [number, number];
 type Quattro = readonly [Punto, Punto, Punto, Punto];
-type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; tavolo?: readonly [number, number, number] };
+type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; liscio?: boolean; tavolo?: readonly [number, number, number] };
 export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
 // Dal foglio, con i lati da 0 a 1, alla foto: il quadrato visto in prospettiva (Heckbert).
 function inProspettiva([a, b, c, d]: Quattro) {
@@ -52,7 +53,7 @@ export function sullaFoto(angoli: Quattro, u: number, v: number): Punto {
   const z = g * u + k * v + 1;
   return [(m0 * u + m1 * v + m2) / z, (m3 * u + m4 * v + m5) / z];
 }
-export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", tavolo = confuso ? [226, 221, 212] : [104, 74, 50] }: SulTavolo = {}): Promise<Buffer> {
+export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", liscio = false, tavolo = confuso ? [226, 221, 212] : [104, 74, 50] }: SulTavolo = {}): Promise<Buffer> {
   const [w, h] = [1000, 1414];
   const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
   const righe = pagina === 1 ? ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA BENASSI", "Beneficiario|MARTA FERRI", "IBAN del beneficiario|IT60 X054 2811 1010 0000 0123 456", "Causale|Affitto marzo 2027", "Importo|1.275,00 EUR", "Numero operazione|0000 1234 5678 PROVA"] : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"];
@@ -73,7 +74,7 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
       const [u, v] = [(inversa[0] * x + inversa[1] * y + inversa[2]) / z, (inversa[3] * x + inversa[4] * y + inversa[5]) / z];
       const sulFoglio = u >= 0 && u < 1 && v >= 0 && v < 1;
       const q = sulFoglio ? (Math.floor(v * h) * w + Math.floor(u * w)) * 3 : 0;
-      const vena = sulFoglio ? 0 : 9 * Math.sin(x / 23 + 3 * Math.sin(y / 310)) + 5 * Math.sin(x / 7);
+      const vena = sulFoglio || liscio ? 0 : 9 * Math.sin(x / 23 + 3 * Math.sin(y / 310)) + 5 * Math.sin(x / 7);
       // La luce viene da destra.
       const luce = (0.72 + (0.28 * x) / larga) * (confuso && x + y < 0.5 * larga ? 0.55 : 1);
       seme = (seme * 1_103_515_245 + 12_345) % 2_147_483_648;
