@@ -2,13 +2,15 @@
 //   npm run memoria                        il carico della fine del pezzo 6, più venti foto alla volta da quattro clienti
 //   npm run memoria -- --quali=peggiore    solo le peggiori ancora ammesse, invece di un terzo per tipo
 //   npm run memoria -- --senza-foto        lo stesso carico senza le foto
+//   npm run memoria -- --motori=0          senza chi scarica il motore che legge le foto; di solito sono dodici insieme, su una rete lenta
 //   npm run memoria -- --aperta=1          le contabili aperte pesano 1 MB invece di 20: fin lì i pezzi si leggono con una richiesta sola
 //   altre opzioni: --tetto=210 --secondi=45 --cpu=0.5
 // Serve «npm run ambiente -- --senza-app» e «npm run build». Una prova alla volta, a macchina ferma. L'app gira in un contenitore con quel tetto e
 // senza swap, su una copia dei dati grandi; il carico parte da qui, fuori dal contenitore. Solo dati inventati. Passa se il picco sta sotto il
 // massimo, nessun programma si chiude per memoria finita, nessun lavoro si perde e ogni ricevuta arriva in 5 secondi.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { get } from "node:http";
 import { setTimeout as aspetta } from "node:timers/promises";
 import pg from "pg";
 import { creaAccesso } from "../src/accesso/auth.server.ts";
@@ -30,6 +32,7 @@ const MASSIMO = 210;
 const SECONDI = Number(opzione("secondi", "45"));
 const CPU = opzione("cpu", "");
 const APERTA = Number(opzione("aperta", "20"));
+const MOTORI = Number(opzione("motori", "12"));
 const CON_LE_FOTO = !process.argv.includes("--senza-foto");
 const IMMAGINE = "mirror.gcr.io/library/node:22-slim";
 const CONTENITORE = "eecard3-memoria";
@@ -256,12 +259,36 @@ if (CON_LE_FOTO) for (const a of abitanti.slice(2, 6)) lavori.push(sempre(async 
   await aMano("update pagina_fotografata set inviata_il = inviata_il - interval '2 days' where casa_id = $1", [a.casa]);
 }));
 
+// Chi sceglie la prima foto scarica il motore che la legge, 4 MB: su una rete lenta l'app tiene aperta per tutto quel tempo la sua compressione.
+// Come un browser di oggi, che sa leggere anche il brotli; e senza entrare, perché non serve.
+const STRUMENTI = "build/client/assets/strumenti";
+const cartella = readdirSync(STRUMENTI).find((nome) => nome.startsWith("tesseract.js-core")) ?? "";
+const motore = `/assets/strumenti/${cartella}/${readdirSync(`${STRUMENTI}/${cartella}`).find((nome) => nome.endsWith("-simd-lstm.wasm.js")) ?? ""}`;
+let motoriArrivati = 0;
+const scarica = () =>
+  new Promise<void>((fatto) => {
+    const domanda = get(`${QUI}${motore}`, { headers: { "accept-encoding": "gzip, deflate, br" }, agent: false }, (r) => {
+      if (r.statusCode !== 200 && acceso) esiti.set(`motore delle foto ${String(r.statusCode)}`, 1);
+      // Circa 200 KB al secondo.
+      r.on("data", (pezzo: Buffer) => {
+        r.pause();
+        setTimeout(() => { if (acceso) r.resume(); else domanda.destroy(); }, pezzo.length / 200);
+      });
+      r.on("end", () => { motoriArrivati += 1; });
+      r.on("close", fatto);
+    });
+    domanda.on("error", () => { if (acceso) esiti.set("motore delle foto caduto", (esiti.get("motore delle foto caduto") ?? 0) + 1); setTimeout(fatto, 200); });
+  });
+for (let n = 0; n < MOTORI; n += 1) lavori.push(sempre(scarica));
+
 await aspetta(SECONDI * 1000);
 const alPicco = await memoria();
 acceso = false;
 // Quanti programmi ha chiuso il sistema per memoria finita, uno qualsiasi e non solo l'app.
-const chiusi = Number(/oom_kill (\d+)/.exec(readFileSync(existsSync(v1) ? `${v1}/memory.oom_control` : `${V2}/memory.events`, "utf8"))?.[1] ?? "NaN");
+const conto = [`${v1}/memory.oom_control`, `${V2}/memory.events`].find((c) => existsSync(c));
 const { State: stato } = (JSON.parse(docker("inspect", CONTENITORE)) as [{ State: { OOMKilled: boolean; Running: boolean } }])[0];
+// Se l'app è caduta il suo conto sparisce con lei.
+const chiusi = conto ? Number(/oom_kill (\d+)/.exec(readFileSync(conto, "utf8"))?.[1] ?? "NaN") : Number(stato.OOMKilled);
 docker("rm", "--force", CONTENITORE);
 contatore.kill();
 await Promise.allSettled(lavori);
@@ -273,6 +300,7 @@ for (const [nome, t] of tempi) {
   const quanti = [...esiti].filter(([n]) => n.startsWith(`${nome} `)).map(([n, q]) => `${n.slice(nome.length + 1)} × ${String(q)}`).join(", ");
   console.log(`${nome.padEnd(36)} mediana ${(o[Math.floor(o.length / 2)] ?? 0).toFixed(0).padStart(6)} ms, al massimo ${(o.at(-1) ?? 0).toFixed(0).padStart(6)} ms   ${quanti}`);
 }
+console.log(`Motore delle foto: ${String(MOTORI)} insieme, ${String(motoriArrivati)} arrivati in fondo.`);
 console.log(`Case dove non si incassa, con la risposta giusta: ${String(nonSiIncassa)}.`);
 await chiudi();
 await capo.query("drop database eecard_memoria with (force)");

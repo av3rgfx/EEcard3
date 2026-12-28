@@ -20,6 +20,12 @@ app.disable("x-powered-by");
 // Un solo proxy davanti all'app: si crede a quello che dice dell'ultimo passaggio (protocollo e nome). L'indirizzo di
 // chi chiede non passa di qui: lo legge la libreria d'accesso con CONNETTO_PROXY_FIDATI.
 app.set("trust proxy", 1);
+// Si comprime solo in gzip. In brotli ogni scaricamento tiene per sé una dozzina di MB finché non è finito: diciassette telefoni insieme che prendono
+// il motore delle foto spegnevano l'app, e per chiederlo non serve entrare (prova/memoria.ts, tests/server.test.ts).
+app.use((richiesta, _risposta, avanti) => {
+  richiesta.headers["accept-encoding"] = richiesta.acceptsEncodings("gzip", "identity") || "identity";
+  avanti();
+});
 app.use(compression());
 // Gli strumenti che leggono un documento lavorano in un Worker, e un Worker segue la regola del suo file, non quella della pagina: possono usare il
 // WebAssembly e prendere i file di questo sito, e nient'altro (strumenti-del-telefono.ts; ARCHITECTURE.md, «Esiti della sessione 7l»).
