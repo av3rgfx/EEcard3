@@ -156,7 +156,8 @@ describe("Sara scrive l'IBAN di Marta, con lei davanti", () => {
     const [fatto, ...altri] = await quaderno();
     expect(altri).toEqual([]);
     expect(fatto).toMatchObject({ voce: "adesione-e-documento", tipo: "conto-scritto", fonte: "banco", da_lavoro_id: ID_SARA, persona_id: MARTA, prima: null, dopo: null, nota: null });
-    expect(JSON.stringify(fatto)).not.toMatch(/IT\d\d|9999/);
+    // Senza gli identificativi, che sono a caso: «9999» può esserci da sé.
+    expect(JSON.stringify(fatto).replaceAll(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "")).not.toMatch(/IT\d\d|9999/);
   });
 
   test("con una cifra sbagliata non si salva, e si dice che cosa non va", async () => {

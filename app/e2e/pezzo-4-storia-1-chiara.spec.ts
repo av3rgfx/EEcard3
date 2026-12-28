@@ -3,10 +3,12 @@ import {
   clienteEntra,
   database,
   guarda,
+  laPaginaIntera,
   nonEsceDiLato,
   saraEntra,
   schermata,
   senzaErroriDiAccessibilita,
+  senzaNumeriACaso,
   ultimoCodice,
   ultimoMessaggio,
 } from "./aiuto.ts";
@@ -186,7 +188,9 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     expect(sms).toContain(`da ${meseEAnno(OGGI)} la tua adesione a ƎE è attiva`);
     const collegamento = /http\S+\/passo#[\w-]{22}/.exec(sms)?.[0] ?? "";
     expect(new URL(collegamento).hash).not.toBe("");
-    expect(collegamento).not.toMatch(/chiara|monti|347|0182/i);
+    // Il codice, a caso, può avere «347» da sé: lì si guarda il numero intero.
+    expect(collegamento).not.toMatch(/chiara|monti|3475550182/i);
+    expect(collegamento.split("#")[0]).not.toMatch(/347|0182/);
     const contesto = await browser.newContext({ baseURL: "http://localhost:3100", viewport: { width: 390, height: 844 }, hasTouch: true });
     const telefono = await contesto.newPage();
     const chieste: string[] = [];
@@ -197,12 +201,12 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     expect(telefono.url()).toBe("http://localhost:3100/entra");
     for (const url of chieste) expect(url).not.toContain(new URL(collegamento).hash.slice(1));
     await expect(telefono.getByText("Il codice parte verso 347 •••• 182")).toBeVisible();
-    expect(await telefono.content()).not.toMatch(/Monti|555|0182/);
+    expect(senzaNumeriACaso(await laPaginaIntera(telefono))).not.toMatch(/Monti|555|0182/);
     await senzaErroriDiAccessibilita(telefono);
     await schermata(telefono, "p4-s1-1-manca-un-passo");
     await telefono.getByRole("button", { name: "Chiedi il codice" }).click();
     await expect(telefono.getByLabel("Codice di 6 cifre")).toBeFocused();
-    expect(await telefono.content()).not.toMatch(/Monti|555|0182/);
+    expect(senzaNumeriACaso(await laPaginaIntera(telefono))).not.toMatch(/Monti|555|0182/);
     await telefono.getByLabel("Codice di 6 cifre").fill(await ultimoCodice(posta, IN_RUBRICA));
     await telefono.getByRole("button", { name: "Entra" }).click();
 
@@ -223,7 +227,9 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     // 3. In cima, la casa che ancora non vede e il giorno; di quella casa nient'altro, nemmeno nel codice della pagina.
     const daVedere = `Via del Pratello 12 la vedrai dal ${inLettere(PRIMO)}, il primo giorno del tuo affitto.`;
     await expect(telefono.getByText(daVedere, { exact: true })).toBeVisible();
-    expect((await telefono.content()).replaceAll(daVedere, "")).not.toMatch(new RegExp(`Pratello|int\\. 2|850|Marta|Paolo|Gentile|${CASA}|${LOCAZIONE}`));
+    expect((await telefono.content()).replaceAll(daVedere, "")).not.toMatch(new RegExp(`Pratello|int\\. 2|Marta|Paolo|Gentile|${CASA}|${LOCAZIONE}`));
+    // Il canone, 850 €: anche il codice della tessera è a caso.
+    expect(senzaNumeriACaso(await laPaginaIntera(telefono)).replaceAll(codice, "")).not.toContain("850");
     // Una volta sola: la riga della schermata Home. Porta alla guida nel profilo.
     const home = telefono.getByRole("link", { name: "Metti Connetto sulla schermata Home" });
     await expect(home).toBeVisible();
@@ -279,7 +285,7 @@ test.describe("Pezzo 4, storia 1. Chiara entra prima del 1° febbraio, e il 1° 
     await telefono.goto(collegamento);
     await expect(telefono.getByRole("heading", { level: 1, name: "La tua casa, a portata di mano" })).toBeVisible();
     await expect(telefono.getByLabel("Email o numero di cellulare")).toHaveValue("");
-    expect(await telefono.content()).not.toMatch(/Chiara|Monti|347/);
+    expect(senzaNumeriACaso(await laPaginaIntera(telefono))).not.toMatch(/Chiara|Monti|347/);
     await clienteEntra(telefono, CELLULARE, IN_RUBRICA);
     await expect(telefono).toHaveURL(/\/casa$/);
     await expect(telefono.getByRole("heading", { level: 1, name: "Ciao Chiara" })).toBeVisible();
