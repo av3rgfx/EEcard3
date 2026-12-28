@@ -38,7 +38,7 @@ export async function unaFoto({ larga = 1414, alta = 2000, come = { quality: 85 
 // «liscio»: un tavolo senza le vene del legno. «righe»: che cosa dice il foglio, al posto della contabile; «luce»: quanta ce n'è, da 0 a 1.
 type Punto = readonly [number, number];
 type Quattro = readonly [Punto, Punto, Punto, Punto];
-type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; liscio?: boolean; tavolo?: readonly [number, number, number]; righe?: readonly string[]; luce?: number };
+type SulTavolo = { larga?: number; alta?: number; angoli?: Quattro; confuso?: boolean; testo?: string; pagina?: number; grana?: number; stampa?: string; liscio?: boolean; tavolo?: readonly [number, number, number]; righe?: readonly string[]; luce?: number; corpo?: number; fitto?: number };
 export const SUL_TAVOLO: Quattro = [[0.17, 0.13], [0.8, 0.09], [0.88, 0.87], [0.11, 0.91]];
 // Dal foglio, con i lati da 0 a 1, alla foto: il quadrato visto in prospettiva (Heckbert).
 function inProspettiva([a, b, c, d]: Quattro) {
@@ -54,13 +54,14 @@ export function sullaFoto(angoli: Quattro, u: number, v: number): Punto {
   return [(m0 * u + m1 * v + m2) / z, (m3 * u + m4 * v + m5) / z];
 }
 export const DELLA_CONTABILE = ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA BENASSI", "Beneficiario|MARTA FERRI", "IBAN del beneficiario|IT60 X054 2811 1010 0000 0123 456", "Causale|Affitto marzo 2027", "Importo|1.275,00 EUR", "Numero operazione|0000 1234 5678 PROVA"] as const;
-export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", liscio = false, tavolo = confuso ? [226, 221, 212] : [104, 74, 50], luce: quanta = 1, righe: scritte }: SulTavolo = {}): Promise<Buffer> {
-  const [w, h] = [1000, 1414];
+export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", liscio = false, tavolo = confuso ? [226, 221, 212] : [104, 74, 50], corpo = 34, fitto = 1, luce: quanta = 1, righe: scritte }: SulTavolo = {}): Promise<Buffer> {
+  // «fitto»: con quanti punti si disegna il foglio, prima di fotografarlo.
+  const [w, h] = [1000 * fitto, 1414 * fitto];
   const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
   const righe = scritte ?? (pagina === 1 ? DELLA_CONTABILE : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"]);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}"><rect width="100%" height="100%" fill="#f7f5f0"/><rect x="90" y="80" width="120" height="70" rx="10" fill="#c81e1e"/>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}" viewBox="0 0 1000 1414"><rect width="100%" height="100%" fill="#f7f5f0"/><rect x="90" y="80" width="120" height="70" rx="10" fill="#c81e1e"/>
     ${riga(215, 40, "Banca di Prova")}${riga(262, 25, `${testo}, pagina ${String(pagina)}`, "#6b645d")}<rect x="90" y="295" width="820" height="2" fill="#ccc6bd"/>
-    ${righe.map((r, n) => riga(365 + n * 118, 23, r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, 34, r.split("|")[1] ?? "")).join("")}${stampa}</svg>`;
+    ${righe.map((r, n) => riga(365 + n * 118, Math.round(corpo * 0.68), r.split("|")[0] ?? "", "#6b645d") + riga(405 + n * 118, corpo, r.split("|")[1] ?? "")).join("")}${stampa}</svg>`;
   const foglio = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
   // Dal punto della foto a quello del foglio: al contrario.
   const [m0, m1, m2, m3, m4, m5, g, k] = inProspettiva(angoli.map(([x, y]) => [x * larga, y * alta] as const) as unknown as Quattro);
