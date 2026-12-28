@@ -112,7 +112,8 @@ export function verificatoInParole({ base, fonte, accreditato, scritto }: Verifi
 export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
   if (s.altraCasa) {
     const detto = soldiGiaInParole({ ...s, altraCasa: null }, oggi, societa);
-    return `Per ${indirizzoBreve(s.altraCasa)}, ${detto.startsWith("ƎE") ? detto : detto.charAt(0).toLowerCase() + detto.slice(1)}`;
+    // Con un bonifico solo per due case «sono gli stessi» sembra la risposta giusta, e la seconda casa resterebbe da pagare (sessione 7m).
+    return `Per ${indirizzoBreve(s.altraCasa)}, ${detto.startsWith("ƎE") ? detto : detto.charAt(0).toLowerCase() + detto.slice(1)} Se era un bonifico solo per tutte e due le case, rispondi che sono altri soldi.`;
   }
   const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}, ${nelGiorno(s.giorno, oggi)}`;
   if (s.come === "mandati") return `ƎE ${societa ? `ha mandato a ${societa}` : "ti ha mandato"} con bonifico ${quanto}.`;

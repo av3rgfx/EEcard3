@@ -234,7 +234,9 @@ describe("un inquilino con due case della stessa persona", () => {
     await creaCasa(prova.pool, 2, { dal: MARZO, attivaDal: MARZO, dovePaga: "bonifico-proprietario", inquilino: 1, canone: 70_000, ...c });
     await notte(MARZO);
   };
-  const DELL_ALTRA = "Per Via del Pratello 1, int. 2, Bologna, hai già confermato 910,00 € per marzo, l'8 marzo.";
+  // Un bonifico solo per due case: senza dirlo, «No, sono gli stessi» sembra la risposta giusta, e la seconda casa resta da pagare (sessione 7m).
+  const DI_UN_BONIFICO_SOLO = "Se era un bonifico solo per tutte e due le case, rispondi che sono altri soldi.";
+  const DELL_ALTRA = `Per Via del Pratello 1, int. 2, Bologna, hai già confermato 910,00 € per marzo, l'8 marzo. ${DI_UN_BONIFICO_SOLO}`;
   const conferma = async () => {
     il("2027-03-08");
     expect(await preme(MARTA, await daPremere(MARTA, casaN(1)), { casaId: casaN(1) })).toMatchObject(REGISTRATO);
@@ -303,7 +305,7 @@ describe("un inquilino con due case della stessa persona", () => {
     il("2027-03-08");
     const rappresentante = (await righe<{ id: string }>("select persona_id as id from rappresentante where societa_id = $1", [GLICINI]))[0]?.id ?? "";
     expect(await registraLArrivo(prova.db, { operatore: sara, verifica: { base: "estratto-conto", come: "", accreditato: "2027-03-05" } }, { locazioneId: locazioneN(5), aChiId: GLICINI, modulo: randomUUID() }, { mesi: [`${MARZO}/91000`], visti: [], incarico: "1", rappresentante }, new Date())).toMatchObject({ esito: "registrato" });
-    expect((await daPremere(MARTA, casaN(6))).scritti).toMatchObject([{ testo: `Per Via del Pratello 5, int. 2, Bologna, ƎE ha già scritto che sono arrivati a ${GLICINI_SRL} 910,00 € per marzo, l'8 marzo, accredito del 5 marzo.` }]);
+    expect((await daPremere(MARTA, casaN(6))).scritti).toMatchObject([{ testo: `Per Via del Pratello 5, int. 2, Bologna, ƎE ha già scritto che sono arrivati a ${GLICINI_SRL} 910,00 € per marzo, l'8 marzo, accredito del 5 marzo. ${DI_UN_BONIFICO_SOLO}` }]);
     // La casa che è di Marta, e non della società: altri soldi, su un altro conto.
     expect((await daPremere(MARTA, casaN(7))).scritti).toEqual([]);
     // Il mese dopo si leggono fra quelli di prima solo nella loro casa.
@@ -507,11 +509,11 @@ describe("nessun mese aperto sparisce", () => {
     expect(await insieme).toEqual({ esito: "registrato" });
     const come = "confermato da ƎE, visto l'estratto conto, accredito del 2 aprile, scritto il 3 aprile.";
     for (const chi of [LUCA, ANNA, PAOLO])
-      expect(await laCasa(chi), chi).toMatchObject({ confermati: [{ testo: `725,00 € arrivati a Marta Ferri: ${come}` }], confermatiDiPrima: [{ testo: `2.000,00 € per marzo e aprile arrivati a Marta Ferri: ${come}` }] });
-    expect(await laCasa(MARTA)).toMatchObject({ confermati: [{ testo: `725,00 € arrivati a te: ${come} Se non ti risulta, chiama ƎE.` }], confermatiDiPrima: [{ testo: `2.000,00 € per marzo e aprile arrivati a te: ${come} Se non ti risulta, chiama ƎE.` }] });
+      expect(await laCasa(chi), chi).toMatchObject({ confermati: [{ testo: `725,00 € arrivati a Marta Ferri: ${come}` }], confermatiDiPrima: [{ testo: `2.000,00 € per marzo e aprile arrivati a Marta Ferri: ${come} Dentro ci sono i 725,00 € di aprile.` }] });
+    expect(await laCasa(MARTA)).toMatchObject({ confermati: [{ testo: `725,00 € arrivati a te: ${come} Se non ti risulta, chiama ƎE.` }], confermatiDiPrima: [{ testo: `2.000,00 € per marzo e aprile arrivati a te: ${come} Se non ti risulta, chiama ƎE. Dentro ci sono i 725,00 € di aprile.` }] });
     // «L'ultimo scritto da ƎE», sotto «Ricevuto», lo ripeterebbe.
     expect(await daPremere(MARTA)).toMatchObject({ mese: `${APRILE}/55000`, ultimo: null });
-    // Il mese dopo sono tutti e due di prima.
+    // Il mese dopo sono tutti e due di prima, e quella riga è una sola.
     il("2027-05-02");
     await notte("2027-05-01");
     expect((await laCasa(LUCA)).confermatiDiPrima.map((c) => c.testo)).toEqual([`2.000,00 € per marzo e aprile arrivati a Marta Ferri: ${come}`]);

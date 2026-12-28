@@ -67,6 +67,8 @@ const quantoManca = (casa: CasaDelCliente, mesi: readonly string[], oggi: string
   return inParte.length > 0 ? inParte.join(" ") : null;
 };
 
+export const seLHaiFatto = (inParte: boolean) => `Se hai già ${inParte ? "mandato anche il resto" : "fatto il bonifico"} non devi fare altro`;
+
 function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabiliInPagina["daConfermare"][number] {
   const { id, inviata, unaParteDopo, sostituisce } = c.siApre;
   const quanto = inTutto(casa, c.aspettano);
@@ -74,13 +76,17 @@ function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabil
   const cheCosa = quanto === null ? "i soldi" : `i ${euro(quanto)}`;
   const conferma = c.daSolo ? `Il canone risulta pagato quando ${c.a} vede ${cheCosa} sul conto e lo conferma.` : chiLaConferma(c, cheCosa);
   // Con un mese pagato in parte, o se dopo l'invio è arrivato qualcosa e lei aspetta ancora, può toccare a chi paga: che non deve fare nulla non si sa.
-  const poi = unaParteDopo || c.aspettano.some((m) => delMese(casa, m)?.inParte) ? conferma : `${conferma} Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`;
   const soloDiOggi = c.aspettano.length === 1 && c.aspettano[0] === delMeseDi(oggi);
+  // Del mese di oggi, se la parte è arrivata dopo l'invio, lo dice già il titolo della casa.
+  const mancano = unaParteDopo && soloDiOggi ? null : quantoManca(casa, c.aspettano, oggi);
+  const nonSiSa = unaParteDopo || c.aspettano.some((m) => delMese(casa, m)?.inParte);
+  // Chi legge quanto manca, e l'ha già mandato, non lo manda un'altra volta (sessione 7m).
+  const seMandato = mancano === null ? "" : ` ${seLHaiFatto(true)}.`;
+  const poi = nonSiSa ? `${conferma}${seMandato}` : `${conferma} Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`;
   return {
     id,
     quando: `${soloDiOggi ? "" : `${perI(c.aspettano, oggi)}, `}inviata ${nelGiorno(inviata, oggi)}`,
-    // Del mese di oggi, se la parte è arrivata dopo l'invio, lo dice già il titolo della casa.
-    mancano: unaParteDopo && soloDiOggi ? null : quantoManca(casa, c.aspettano, oggi),
+    mancano,
     // Dopo la scadenza c'è anche qualcuno a cui chiedere: prima farebbe pensare che qualcosa non va.
     poi: scaduto ? `${poi} Se dopo qualche giorno è ancora così, chiama ƎE.` : poi,
     vedi: fileDellaContabile(id),

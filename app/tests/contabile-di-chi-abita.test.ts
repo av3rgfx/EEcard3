@@ -895,6 +895,8 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
 });
 
 describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
+  // «Mancano 275,00 €» letto da chi li ha già mandati: senza dirlo li manda due volte (sessione 7m).
+  const RESTO_MANDATO = "Se hai già mandato anche il resto non devi fare altro.";
   const IL_RESTO = { titolo: "Marzo: manca ancora una parte", totale: "675,00 €" };
   const SENZA_FARE_NULLA = /non devi fare nulla|sollecito/;
 
@@ -921,15 +923,15 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     // quanto manca resta scritto (sessione 7m).
     il("2027-03-09");
     expect(await manda(LUCA, { sostituisce: c.id })).toMatchObject(MANDATA);
-    expect(await laCasa(LUCA)).toMatchObject({ totale: null, titolo: expect.stringMatching(/^Marzo: contabile inviata/) as string, contabili: { daConfermare: [{ mancano: "Mancano 675,00 € su 1.275,00 €." }] } });
+    expect(await laCasa(LUCA)).toMatchObject({ totale: null, titolo: expect.stringMatching(/^Marzo: contabile inviata/) as string, contabili: { daConfermare: [{ mancano: "Mancano 675,00 € su 1.275,00 €.", poi: expect.stringContaining(RESTO_MANDATO) as string }] } });
   });
 
   test("per due mesi, uno pagato in parte: si legge di quale mese manca il resto; senza niente in parte la riga non c'è", async () => {
     il("2027-03-03");
     await manda(LUCA, { mesi: [MARZO, APRILE] });
-    expect((await laCasa(LUCA)).contabili.daConfermare[0]?.mancano).toBeNull();
+    expect((await laCasa(LUCA)).contabili.daConfermare[0]).toMatchObject({ mancano: null, poi: expect.not.stringContaining(RESTO_MANDATO) as string });
     expect(await daSara(MARZO, 127_500, "600")).toMatchObject({ esito: "registrato" });
-    expect((await laCasa(LUCA)).contabili.daConfermare[0]?.mancano).toBe("Di marzo mancano 675,00 € su 1.275,00 €.");
+    expect((await laCasa(LUCA)).contabili.daConfermare[0]).toMatchObject({ mancano: "Di marzo mancano 675,00 € su 1.275,00 €.", poi: expect.stringContaining(RESTO_MANDATO) as string });
   });
 
   test("con due contabili e «di più di una, o non lo so», quanto manca torna a tutti e due", async () => {

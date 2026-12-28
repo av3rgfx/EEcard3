@@ -62,14 +62,14 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 |---|---|---|
 | 7-bis | 14 | si rifà lì tutto ciò che riguarda l'IBAN, il foglio «Dove si paga» e chi li scrive |
 | 8 | 8 | i soldi scritti due volte o sbagliati si sistemano lì |
-| 9 | 8 | sono i mesi aperti, le contabili che aspettano e i giorni di scadenza |
+| 9 | 7 | sono i mesi aperti, le contabili che aspettano e i giorni di scadenza |
 | 12 | 14 | riusa lo stesso caricamento per tutti i documenti della casa |
 | 13 | 1 | «Chiama» |
 | 15 | 2 | riguarda come si entra |
 | 17 | 1 | riguarda un affitto che finisce subito |
 | 17-bis | 5 | serve quando cambia chi possiede, chi rappresenta o chi abita |
 | Prima del pilota | 11 | servono telefoni, foto e una rete veri, o l'app accesa su Scalingo |
-| Corrette nella 7m | 16 | la 33 è la velocità della casa di chi riceve |
+| Corrette nella 7m | 17 | la 33 è la velocità della casa di chi riceve |
 | Già corretta nella 7h | 1 | la 38 |
 | **Totale** | **81** | |
 
@@ -91,6 +91,8 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - (56) `comandi/notte.ts`, `lavoro.ts` e `misure.ts` hanno la porta 54317 scritta dentro, e venti file di prove nel browser la 3100: con due ambienti sulla stessa macchina scrivono in quello sbagliato (è già successo).
 - **Obbligatoria.** È una decisione dell'utente del 26/12/2026 che oggi vale solo in parte: le contabili, gli IBAN e il loro cambio sono per gli «operatori autorizzati»; oggi li apre ogni operatore dell'agenzia. Le autorizzazioni nascono qui.
 - **Obbligatoria.** «Comunicato in un altro modo» accetta un giorno di anni fa, e poi non si corregge più (il foglio senza conto e l'informativa): non prima della firma dell'incarico, e una domanda se il giorno è vecchio di mesi.
+- **Obbligatoria.** Il foglio «Dove si paga» deve bastare a chi non usa Connetto (clienti simulati della 7m): da quale mese vale, quanto si paga ed entro quando, se la copia firmata si rende o si tiene, e che cosa scrivere nella causale di un bonifico che parte da solo. Alcune frasi aspettano il parere legale. ƎE deve anche dare il telefono da stampare: finché manca c'è scritto «o passa in agenzia».
+- Nella scheda della casa «Si paga sul conto di Marta Ferri» non dice con quali cifre finisce, nemmeno quando il conto è appena cambiato; e il pulsante dice «Apri «Al banco» di Piero Sala», ma la carta si chiama «Da chiudere con Piero Sala» (clienti simulati della 7m).
 - «Dove pagare» con la pagina tradotta dal telefono; quattro testi (ARCHITECTURE.md, «Esiti della sessione 7d»).
 
 **8. La contestazione e la ricevuta corretta**
@@ -107,7 +109,6 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 
 **9. La scadenza passata e più mesi aperti**
 
-- (21) Dopo un arrivo solo per due mesi chi abita la casa legge la parte del mese in corso e, sotto, la cifra intera per tutti e due: gli stessi soldi in due righe (`casa.ts`, `confermatiPrima`).
 - (30) In una pagina aperta dal giorno prima l'accredito di oggi risulta «non ancora arrivato».
 - (37) Se l'affitto comincia dopo il giorno in cui si paga (dal 15, canone entro il 5) chi riceve può confermare il primo mese solo dal 1° del mese dopo, mentre Sara lo può scrivere prima (`case-del-cliente.server.ts`).
 - (40) Il primo del mese, prima che la notte scriva il mese nuovo, chi riceve legge che la contabile di aprile c'è e per qualche ora non la può aprire né confermare (`casa.ts`).
@@ -117,6 +118,7 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - (52) Con tre inquilini e due contabili, se i soldi sono del terzo la sola risposta è «Di più di una contabile, o non lo so»: l'effetto è giusto, la frase no (`arrivo.ts`).
 - **Obbligatoria.** Se la banca trattiene 1 €, o manca una cifra piccola, il mese resta aperto per sempre: nessuno può dire «va bene così» (domanda aperta 5, STATUS.md).
 - «Contabili da confermare» per ƎE: se chi deve confermare non ha un account la contabile ci va subito, senza aspettare; non esce perché è vecchia; le più vecchie in cima, dieci righe e poi quante altre (revisione del pezzo 7, 7i).
+- Dai clienti simulati della 7m: con due mesi aperti chi paga fa a mente il totale (1.275,00 € più 95,00 €), e accanto a ogni causale manca la sua cifra; con due contabili «Vedi 1.275,00 € sul tuo conto?» non dice che è la somma di due bonifici; dopo «Ricevuto» per marzo ricompare lo stesso pulsante per aprile, e di fretta sembra che il primo non sia partito.
 - Chi paga sul conto di ƎE non legge, nella sua casa, i mesi di prima ancora aperti; chi paga a chi possiede sì.
 - La coda è vicina al suo limite (23–28 ms su 30): rimisurata nella 7m, metà è il piano e metà la lettura. Prima di aggiungere gruppi si guarda qui.
 - Chi possiede venti case aspetta circa 80 ms e riceve 290 KB: niente si rompe, ma nessun limite lo guarda.

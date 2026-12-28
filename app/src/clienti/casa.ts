@@ -10,7 +10,7 @@ import { causaleDi } from "../lavoro/conto.ts";
 import { aGruppi } from "../lavoro/iban.ts";
 import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
 import { arriviInParole, chiLoConferma, confermaLui, confermatiDiPrima, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, type RicevutoInPagina } from "./arrivo.ts";
-import { comeDi, contabiliInPagina, daConfermareLui, laSuaDelMese, sueInAttesa, type LeContabiliInPagina } from "./contabile.ts";
+import { comeDi, contabiliInPagina, daConfermareLui, laSuaDelMese, seLHaiFatto, sueInAttesa, type LeContabiliInPagina } from "./contabile.ts";
 import { aMezzogiorno, conArticolo, conIlMese, conIlNome, conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno, meseDi, meseEAnno, nomeDelMese, nudo } from "./giorni.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
 import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
@@ -549,7 +549,6 @@ function calmaDi(casa: CasaDelCliente, stato: Stato, oggi: string): string | nul
 // da copiare; finché manca, mandano al foglio.
 // Dalla 7b chi paga sul conto di ƎE legge che cosa succede dopo: il bonifico lo segna ƎE, quando arriva.
 // Se ne è arrivata solo una parte si parla del resto: il bonifico di prima l'ha già fatto, e qualcosa da fare c'è.
-const seLHaiFatto = (inParte: boolean) => `Se hai già ${inParte ? "mandato anche il resto" : "fatto il bonifico"} non devi fare altro`;
 const loSegnaEE = (inParte: boolean) => `${seLHaiFatto(inParte)}: ƎE lo segna quando arriva, di solito entro due giorni lavorativi.`;
 // Sul conto di chi possiede lo conferma chi lo riceve (sessione 7e): così chi ha pagato non telefona per saperlo.
 const loConferma = (casa: CasaDelCliente, inParte: boolean) => {

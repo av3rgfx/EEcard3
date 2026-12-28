@@ -142,6 +142,10 @@ describe("il conto cambia, e il foglio torna da consegnare", () => {
     expect(await foglioDoveSiPaga(prova.db, sara, personaN(1), casaN(1), OGGI)).toMatchObject({ conto: { intestatario: "Marta Ferri", iban: DI_MARTA } });
     expect(await foglioDoveSiPaga(prova.db, sara, personaN(3), casaN(3), OGGI)).toMatchObject({ conto: { intestatario: "ƎE Gestioni", iban: DI_EE } });
     expect(await foglioDoveSiPaga(prova.db, sara, personaN(4), casaN(4), OGGI)).toMatchObject({ conto: null });
+    // Chi ha solo la carta legge lì il numero da chiamare, quando ƎE lo dà (sessione 7m).
+    expect(await foglioDoveSiPaga(prova.db, sara, personaN(1), casaN(1), OGGI)).toMatchObject({ telefonoDellAgenzia: null });
+    await prova.pool.query("update agenzia set telefono = '051 000 0000'");
+    expect(await foglioDoveSiPaga(prova.db, sara, personaN(1), casaN(1), OGGI)).toMatchObject({ telefonoDellAgenzia: "051 000 0000" });
   });
 });
 

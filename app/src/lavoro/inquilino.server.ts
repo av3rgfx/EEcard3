@@ -129,6 +129,7 @@ async function inquilinoDellaCasa(db: Database | Transazione, operatore: Operato
         inquilino: string;
         agenzia: string;
         indirizzoDellAgenzia: string | null;
+        telefonoDellAgenzia: string | null;
         preferenza: Preferenza | null;
         incarico: RigaDellIncarico | null;
         firmatari: Firmatario[];
@@ -138,7 +139,7 @@ async function inquilinoDellaCasa(db: Database | Transazione, operatore: Operato
         conto: ContoSulFoglio | null;
       }
     >(sql`
-      select persona.nome || ' ' || persona.cognome as inquilino, a.nome as agenzia, a.indirizzo as "indirizzoDellAgenzia",
+      select persona.nome || ' ' || persona.cognome as inquilino, a.nome as agenzia, a.indirizzo as "indirizzoDellAgenzia", a.telefono as "telefonoDellAgenzia",
         c.via, c.civico, c.interno, c.comune, c.consegna_preferita as preferenza,
         ${incaricoInJson(sql`c.id`)} as incarico, ${firmatariInJson(sql`c.id`, oggi)} as firmatari,
         x.id as "inquilinoId", x.locazione_id as "locazioneId", d.giorno::text as "consegnatoIl",
@@ -167,6 +168,8 @@ export type FoglioDoveSiPaga =
       esito: "foglio";
       agenzia: string;
       indirizzoDellAgenzia: string | null;
+      // Vuoto finché ƎE non lo dà.
+      telefonoDellAgenzia: string | null;
       casa: string;
       proprieta: string[];
       inquilino: string;
@@ -205,6 +208,7 @@ export async function foglioDoveSiPaga(
     esito: "foglio",
     agenzia: riga.agenzia,
     indirizzoDellAgenzia: riga.indirizzoDellAgenzia,
+    telefonoDellAgenzia: riga.telefonoDellAgenzia,
     casa: indirizzoBreve(riga),
     proprieta: stato.firmatari.map(nomeDelFirmatario),
     inquilino: riga.inquilino,

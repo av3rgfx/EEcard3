@@ -174,9 +174,16 @@ export const confermaLui = (m: Mese) => m.confermano.some((c) => c.lui);
 export const arriviInParole = (arrivi: readonly ArrivoDelMese[], oggi: string) =>
   arrivi.map((a) => ({ id: a.id, testo: arrivoInParole({ ...a, scritto: a.giorno, mesi: [] }, { tu: a.tu, suoi: a.suoi, oggi }) }));
 
-// I mesi già finiti confermati da poco da un altro, o da ƎE, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e).
-export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) =>
-  casa.confermatiDiPrima.map((s) => ({ id: s.id, testo: arrivoInParole(s, { tu: s.aLui && casa.perLa === null, suoi: s.aLui, oggi }) }));
+// I mesi già finiti confermati da poco da un altro, o da ƎE, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e). Se lo
+// stesso bonifico ha pagato anche una parte del mese di oggi, che si legge appena sopra, lo dice: se no sembrano due da sommare (sessione 7m).
+export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) => {
+  const mese = casa.affitto?.mese;
+  return casa.confermatiDiPrima.map((s) => {
+    const quiSopra = mese?.arrivi.find((a) => a.id === s.id);
+    const testo = arrivoInParole(s, { tu: s.aLui && casa.perLa === null, suoi: s.aLui, oggi });
+    return { id: s.id, testo: mese && quiSopra ? `${testo} Dentro ci sono i ${euro(quiSopra.importo)} di ${nomiDeiMesi([mese.mese], oggi)}.` : testo };
+  });
+};
 
 // I mesi di prima ancora aperti, dal più vecchio, tranne quello che chi guarda può confermare adesso e quelli che confermerà dopo: ha
 // già il suo posto. Nessun ritardo e nessun rimprovero: per chi paga, quanto manca e chi lo conferma.

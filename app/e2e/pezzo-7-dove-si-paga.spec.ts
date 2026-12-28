@@ -230,6 +230,9 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
     // Un intestatario solo, com'è in banca: la riga sopra dice di chi è il conto, e i due nomi possono essere diversi.
     await expect(main(stampato)).toContainText("Con bonifico sul conto di Marta Ferri");
     await expect(main(stampato).getByText(/intestato a/i)).toHaveCount(1);
+    // Il foglio basta a chi non usa Connetto: che cosa fare del bonifico automatico, e dove chiedere (sessione 7m).
+    await expect(main(stampato)).toContainText("Se hai un bonifico che parte da solo ogni mese, in banca ferma quello vecchio e fanne uno nuovo con questi dati.");
+    await expect(main(stampato)).toContainText("non pagare e chiama ƎE, o passa in agenzia.");
     await guarda(stampato, "p7d-foglio");
     await stampato.close();
 
