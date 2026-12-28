@@ -332,3 +332,37 @@ describe("dati grandi nel database", () => {
   // Con le consegne (sessione 6b) i dati grandi si caricano in 33 secondi, e di più quando altre prove girano insieme.
   }, 120_000);
 });
+
+// Il controllo di velocità li fa arrivare a oggi (prova/ambiente.ts): fermi al giorno delle storie, a marzo le case che riceve i soldi e quelle da
+// consegnare sarebbero vuote, e il controllo verde senza guardare niente (sessione 7m).
+describe("i dati grandi fino a un altro giorno", () => {
+  const poche = generaDatiGrandi(SEME, 150, "2027-03-09");
+  let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+  beforeAll(async () => {
+    prova = await databaseVuoto();
+    await applicaMigrazioni(prova.db);
+  });
+  afterAll(() => prova.chiudi());
+
+  test("arrivano fino a quel mese, e niente è di dopo", async () => {
+    await caricaDatiGrandi(prova.db, poche);
+    const { rows } = await prova.pool.query<{ mese: string; incassi: string; arrivi: string; consegne: string; contabili: string; visti: string; daPagare: number; numeri: string; giri: string; dopo: number }>(
+      `select (select max(mese)::text from canone_del_mese) as mese, (select max(giorno)::text from incasso) as incassi,
+              (select max((registrato_il at time zone 'Europe/Rome')::date)::text from arrivo) as arrivi, (select max(giorno)::text from consegna) as consegne,
+              (select max(mese)::text from mese_della_contabile) as contabili, (select max(giorno)::text from stato_visto) as visti,
+              (select count(*)::int from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.mese = '2027-03-01' and t.pagato < t.dovuto) as "daPagare",
+              (select max(mese)::text from numero_del_mese) as numeri, (select max(giorno)::text from giro_della_notte) as giri,
+              (select count(*)::int from fatto where (il at time zone 'UTC')::date > '2027-03-09') as dopo`,
+    );
+    expect(rows[0]).toMatchObject({ mese: "2027-03-01", incassi: "2027-03-09", arrivi: "2027-03-09", contabili: "2027-03-01", visti: "2027-03-09", numeri: "2027-01-01", giri: "2027-03-09", dopo: 0 });
+    // Le consegne sono di chi consegna ogni settimana: restano da fare quelle degli ultimi giorni.
+    expect(rows[0]?.consegne).toBe("2027-03-02");
+    expect(rows[0]?.daPagare).toBeGreaterThan(20);
+  }, 60_000);
+
+  test("anche dal 29 febbraio, che cinque anni prima non c'era", () => {
+    const attivate = generaDatiGrandi(SEME, 150, "2028-02-29").case.flatMap((c) => c.attivaDal ?? []);
+    expect(attivate).toHaveLength(150);
+    expect(attivate.every((dal) => /^202[3-8]-/.test(dal))).toBe(true);
+  });
+});

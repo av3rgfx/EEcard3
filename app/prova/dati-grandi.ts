@@ -38,6 +38,9 @@ export const SEME = 20261209;
 
 type Riga<T extends { $inferInsert: unknown }> = T["$inferInsert"] & { id: string };
 export type DatiGrandi = {
+  // L'ultimo giorno che raccontano: il giorno delle storie o, per misurare, oggi (sessione 7m). Fermi a dicembre, dopo due mesi si misurerebbero
+  // pagine con meno da dire: niente soldi arrivati questo mese, niente da consegnare.
+  oggi: string;
   agenzia: Riga<typeof agenzia>;
   case: Riga<typeof casa>[];
   persone: Riga<typeof persona>[];
@@ -121,11 +124,13 @@ const VIE = [
 const COMUNI = ["Bologna", "Bologna", "Bologna", "Casalecchio di Reno", "San Lazzaro di Savena", "Imola"] as const;
 const PREFISSI = ["320", "328", "329", "333", "338", "340", "347", "348", "349", "351", "366", "388"] as const;
 
-export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
+export function generaDatiGrandi(seme: number, quanteCase = 2000, ilGiorno = OGGI): DatiGrandi {
   const c = casuale(seme);
-  const oggi = giorno(OGGI);
-  const inizio = giorno(`${String(Number(OGGI.slice(0, 4)) - 5)}${OGGI.slice(4)}`);
+  const oggi = giorno(ilGiorno);
+  const cinqueAnniPrima = new Date(oggi * GIORNO);
+  const inizio = cinqueAnniPrima.setUTCFullYear(cinqueAnniPrima.getUTCFullYear() - 5) / GIORNO;
   const dati: DatiGrandi = {
+    oggi: ilGiorno,
     agenzia: { id: c.id(), nome: "Agenzia d'esempio" },
     case: [],
     persone: [],
@@ -314,7 +319,7 @@ export function generaDatiGrandi(seme: number, quanteCase = 2000): DatiGrandi {
     indirizzi.add(JSON.stringify(indirizzo));
     dati.case.push({ id: casaId, agenziaId, ...indirizzo, attivaDal: null });
     const personaId = nuovaPersona();
-    dati.proprieta.push({ id: c.id(), casaId, personaId, agenziaId, dal: OGGI, al: null });
+    dati.proprieta.push({ id: c.id(), casaId, personaId, agenziaId, dal: ilGiorno, al: null });
     dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "casa-creata", casaId, ...dalBanco(), il: nelGiorno(oggi) });
     dati.fatti.push({ id: c.id(), voce: "incarico-di-gestione", tipo: "proprietario-aggiunto", casaId, personaId, ...dalBanco(), il: nelGiorno(oggi) });
   }
@@ -438,13 +443,13 @@ function aggiungiDoveSiPaga(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
   const proprietari = Map.groupBy([...dati.proprieta, ...dati.proprietaDelleSocieta], (p) => p.casaId);
   const casaDellaLocazione = new Map(dati.locazioni.map((l) => [l.id, l.casaId]));
   for (const x of dati.inquilini) {
-    if (x.al !== null && x.al < OGGI) continue;
+    if (x.al !== null && x.al < dati.oggi) continue;
     const casaId = casaDellaLocazione.get(x.locazioneId) ?? "";
     const attivaDal = attive.get(casaId);
     const i = incarichi.get(casaId);
     if (!attivaDal || !i || !x.personaId) continue;
     const quel = x.dal > attivaDal ? x.dal : attivaDal;
-    if (quel > OGGI) continue;
+    if (quel > dati.oggi) continue;
     // Come il database (incarico_firmato_da_tutti): ogni proprietario non ancora uscito quel giorno, anche se arriva dopo.
     const diQuelGiorno = (proprietari.get(casaId) ?? []).filter((p) => p.al === null || p.al >= quel);
     if (diQuelGiorno.length === 0 || !diQuelGiorno.every((p) => firmate.has(`${i.id}/${p.personaId ?? p.societaId ?? ""}`))) continue;
@@ -469,7 +474,7 @@ function aggiungiDoveSiPaga(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
 // cercarli con il loro indice, come farà quando saranno tanti (come i cambi di recapito della sessione 2c).
 const SENZA_ACCOUNT = 500;
 function aggiungiLeCreazioniDiAccount(dati: DatiGrandi, c: ReturnType<typeof casuale>) {
-  const ieri = new Date((giorno(OGGI) - 1) * GIORNO + 9 * 3_600_000);
+  const ieri = new Date((giorno(dati.oggi) - 1) * GIORNO + 9 * 3_600_000);
   for (let n = 0; n < SENZA_ACCOUNT; n += 1) {
     const persona = { id: c.id(), agenziaId: dati.agenzia.id, nome: c.uno(NOMI), cognome: c.uno(COGNOMI) };
     dati.persone.push(persona);
@@ -502,7 +507,7 @@ function aggiungiGliIncarichi(
   dati.case.forEach((k, n) => {
     const attivaDal = k.attivaDal ?? null;
     if (attivaDal === null && n % 3 !== 0) return;
-    const quel = attivaDal ?? OGGI;
+    const quel = attivaDal ?? dati.oggi;
     const diQuelGiorno = (proprietari.get(k.id) ?? []).filter((p) => p.personaId && p.dal <= quel && (p.al === null || p.al >= quel));
     const primo = diQuelGiorno[0]?.personaId;
     if (!primo) return;
@@ -693,6 +698,7 @@ async function aBlocchi<T>(righe: T[], inserisci: (blocco: T[]) => Promise<unkno
 const IMPRONTA = sql`encode(sha256('%PDF-finto'), 'hex')`;
 // Carica i dati grandi in un database di prova vuoto, al posto di quelli che c'erano.
 export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
+  const { oggi } = dati;
   await svuota(db);
   await db.transaction(async (tx) => {
     await tx.insert(agenzia).values(dati.agenzia);
@@ -728,31 +734,31 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.execute(sql`
       with rifatti as (
         insert into dove_si_paga (inquilino_id, incarico_id, agenzia_id, conto_id, come, giorno, da_lavoro_id)
-        select d.inquilino_id, d.incarico_id, d.agenzia_id, k.id, case abs(hashtext(d.id::text)) % 4 when 0 then 'raccomandata' else 'in-agenzia' end, ${OGGI}::date - 1, d.da_lavoro_id
-        from dove_si_paga d join incarico i on i.id = d.incarico_id join conto_bancario k on k.id = conto_della_casa(i.casa_id, ${OGGI}::date - 1)
+        select d.inquilino_id, d.incarico_id, d.agenzia_id, k.id, case abs(hashtext(d.id::text)) % 4 when 0 then 'raccomandata' else 'in-agenzia' end, ${oggi}::date - 1, d.da_lavoro_id
+        from dove_si_paga d join incarico i on i.id = d.incarico_id join conto_bancario k on k.id = conto_della_casa(i.casa_id, ${oggi}::date - 1)
         where abs(hashtext(d.inquilino_id::text)) % 3 < 2 returning inquilino_id, come, da_lavoro_id)
       insert into fatto (voce, tipo, fonte, da_lavoro_id, locazione_id, persona_id, il)
-      select 'contratto', 'dove-si-paga-consegnato', case r.come when 'in-agenzia' then 'banco' else r.come end, r.da_lavoro_id, x.locazione_id, x.persona_id, ${OGGI}::date - interval '14 hours'
+      select 'contratto', 'dove-si-paga-consegnato', case r.come when 'in-agenzia' then 'banco' else r.come end, r.da_lavoro_id, x.locazione_id, x.persona_id, ${oggi}::date - interval '14 hours'
       from rifatti r join inquilino x on x.id = r.inquilino_id`);
     await aBlocchi(dati.creazioni, (b) => tx.insert(creazioneDiAccount).values(b));
     // Dopo case e locazioni: i fatti della casa le nominano (sessione 2c).
     await aBlocchi(dati.fatti, (b) => tx.insert(fatto).values(b));
     // Sessione 4a: i canoni di 5 anni e i numeri dei mesi li fanno i compiti veri del lavoro notturno. Tre proprietari su
     // cinque hanno visto lo stato di dicembre, che al 15 non è ancora contato. Ogni notte dei 5 anni ha il suo giro.
-    await canoniDelMese.fai(tx, OGGI);
+    await canoniDelMese.fai(tx, oggi);
     await tx.execute(sql`
       insert into stato_visto (persona_id, societa_id, casa_id, agenzia_id, mese, giorno)
-      select p.persona_id, p.societa_id, p.casa_id, p.agenzia_id, k.mese, k.mese + abs(hashtext(p.id::text)) % 15
+      select p.persona_id, p.societa_id, p.casa_id, p.agenzia_id, k.mese, least(k.mese + abs(hashtext(p.id::text)) % 15, ${oggi}::date)
       from canone_del_mese k join locazione l on l.id = k.locazione_id
-        join proprieta p on p.casa_id = l.casa_id and p.dal <= k.mese and (p.al is null or p.al >= ${OGGI}::date)
-      where k.mese = date_trunc('month', ${OGGI}::date) and abs(hashtext(p.id::text)) % 5 < 3
+        join proprieta p on p.casa_id = l.casa_id and p.dal <= k.mese and (p.al is null or p.al >= ${oggi}::date)
+      where k.mese = date_trunc('month', ${oggi}::date) and abs(hashtext(p.id::text)) % 5 < 3
       on conflict do nothing`);
     // Sessione 5a: a una locazione su cinque il canone è stato corretto a dicembre, per gli ultimi tre mesi aperti; a una su
     // dieci due volte. Più del vero, per misurare il caso peggiore.
     await tx.execute(sql`
       with corrette as (
         insert into versione_del_canone (locazione_id, versione, canone, oneri, giorno_di_scadenza, motivo, giorno, da_lavoro_id)
-        select l.id, n, l.canone + 1000 * n, l.oneri, l.giorno_di_scadenza, 'copiato male dal contratto', ${OGGI}::date - 10 + n,
+        select l.id, n, l.canone + 1000 * n, l.oneri, l.giorno_di_scadenza, 'copiato male dal contratto', ${oggi}::date - 10 + n,
           (select d.id from account_di_lavoro d where d.agenzia_id = l.agenzia_id order by d.id limit 1)
         from locazione l cross join generate_series(2, 3) n
         where abs(hashtext(l.id::text)) % (5 * (n - 1)) = 0 and exists (select 1 from canone_del_mese k where k.locazione_id = l.id)
@@ -764,7 +770,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.execute(sql`
       insert into mese_corretto (canone_del_mese_id, versione_id)
       select k.id, v.id from versione_del_canone v join canone_del_mese k on k.locazione_id = v.locazione_id
-      where k.mese > ${OGGI}::date - interval '3 months'`);
+      where k.mese > ${oggi}::date - interval '3 months'`);
     // Sessione 5b: dove si paga in agenzia, i mesi sono stati incassati, ciascuno con la sua ricevuta; restano da pagare uno
     // su cinque a dicembre e uno su venti a novembre, e dove l'incarico lo ammette uno su dieci è pagato a metà. Le righe
     // rispettano le regole del database, che qui, su decine di migliaia, non le ricontrolla una per una. Un incasso su
@@ -775,7 +781,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.execute(sql`
       with da_pagare as (
         select k.id, k.locazione_id, l.agenzia_id, t.dovuto, i.parziali, i.dove_paga, c.id as casa_id, c.attiva_dal, abs(hashtext(k.id::text)) as caso,
-          least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${OGGI}::date) as giorno, k.mese
+          least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${oggi}::date) as giorno, k.mese
         from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id
           join incarico i on i.casa_id = c.id and i.dove_paga in ('agenzia', 'bonifico-ee')
           cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
@@ -787,8 +793,8 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
           select persona_id, societa_id from inquilino
           where locazione_id = p.locazione_id and dal <= p.giorno and (al is null or al >= p.giorno) order by dal, id limit 1) x on true
         where p.giorno >= p.attiva_dal and (p.dovuto < 500000 or p.dove_paga = 'bonifico-ee')
-          and not (p.mese = date_trunc('month', ${OGGI}::date) and p.caso % 5 = 0)
-          and not (p.mese = date_trunc('month', ${OGGI}::date) - interval '1 month' and p.caso % 20 = 0)
+          and not (p.mese = date_trunc('month', ${oggi}::date) and p.caso % 5 = 0)
+          and not (p.mese = date_trunc('month', ${oggi}::date) - interval '1 month' and p.caso % 20 = 0)
       ), incassi as (
         insert into incasso (id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, mezzo, fonte, da_lavoro_id, registrato_il)
         select incasso_id, locazione_id, agenzia_id, persona_id, societa_id, giorno, importo, case when dove_paga = 'agenzia' then 'contanti' else 'bonifico' end, case when di_carta then 'piano-carta' else 'banco' end, da_lavoro_id, giorno + interval '10 hours'
@@ -814,21 +820,21 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
     await tx.execute(sql`
       with arrivati as (
         select gen_random_uuid() as id, k.id as canone_del_mese_id, k.locazione_id, l.agenzia_id, i.indicata_persona_id as persona_id, i.indicata_societa_id as societa_id,
-          case when v.base = 'estratto-conto' then null else r.id end as rappresentante_id, v.base, case when v.base = 'estratto-conto' then g.giorno end as accreditato_il, q.importo, q.mancava, least(g.giorno + q.dopo, ${OGGI}::date) + interval '10 hours' + q.dopo * interval '1 minute' as il,
+          case when v.base = 'estratto-conto' then null else r.id end as rappresentante_id, v.base, case when v.base = 'estratto-conto' then g.giorno end as accreditato_il, q.importo, q.mancava, least(g.giorno + q.dopo, ${oggi}::date) + interval '10 hours' + q.dopo * interval '1 minute' as il,
           case when g.caso % 3 > 0 then 'piattaforma' else (array['banco', 'telefono', 'email', 'estratto-conto'])[g.caso / 3 % 4 + 1] end as fonte,
           case when g.caso % 3 = 0 then (select d.id from account_di_lavoro d where d.agenzia_id = l.agenzia_id order by d.id limit 1) end as da_lavoro_id
         from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id
           join incarico i on i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario'
           cross join lateral (select v.scadenza, v.canone + v.oneri as dovuto from versioni_del_mese(k.id) v order by v.posto desc limit 1) t
-          cross join lateral (select abs(hashtext(k.id::text)) as caso, least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${OGGI}::date) as giorno) g
+          cross join lateral (select abs(hashtext(k.id::text)) as caso, least(t.scadenza + abs(hashtext(k.id::text)) % 12 - 4, ${oggi}::date) as giorno) g
           cross join lateral (select case when g.caso % 3 > 0 then null when g.caso / 3 % 4 = 3 then 'estratto-conto' else 'detto' end as base) v
           cross join lateral (values (case when g.caso % 10 < 2 then t.dovuto / 2 else t.dovuto end, t.dovuto, 0), (t.dovuto - t.dovuto / 2, t.dovuto - t.dovuto / 2, 3)) q(importo, mancava, dopo)
-          left join rappresentante r on r.societa_id = i.indicata_societa_id and r.dal <= g.giorno and (r.al is null or r.al >= least(g.giorno + 3, ${OGGI}::date))
+          left join rappresentante r on r.societa_id = i.indicata_societa_id and r.dal <= g.giorno and (r.al is null or r.al >= least(g.giorno + 3, ${oggi}::date))
         where g.giorno >= c.attiva_dal and (q.dopo = 0 or g.caso % 10 = 0) and (i.indicata_societa_id is null or r.id is not null)
-          and not (k.mese = date_trunc('month', ${OGGI}::date) and g.caso % 5 = 0)
-          and not (k.mese = date_trunc('month', ${OGGI}::date) - interval '1 month' and g.caso % 20 = 0)
+          and not (k.mese = date_trunc('month', ${oggi}::date) and g.caso % 5 = 0)
+          and not (k.mese = date_trunc('month', ${oggi}::date) - interval '1 month' and g.caso % 20 = 0)
           and exists (select from proprieta p where p.casa_id = c.id and (p.persona_id = i.indicata_persona_id or p.societa_id = i.indicata_societa_id)
-            and p.dal < k.mese + interval '1 month' and p.dal <= g.giorno and (p.al is null or p.al >= least(g.giorno + 3, ${OGGI}::date)))
+            and p.dal < k.mese + interval '1 month' and p.dal <= g.giorno and (p.al is null or p.al >= least(g.giorno + 3, ${oggi}::date)))
       ), arrivi as (
         insert into arrivo (id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, base, accreditato_il, registrato_il)
         select id, locazione_id, agenzia_id, persona_id, societa_id, rappresentante_id, importo, fonte, da_lavoro_id, base, accreditato_il, il from arrivati
@@ -845,7 +851,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       with mandate as (
         select gen_random_uuid() as id, gen_random_uuid() as prima_id, k.mese, k.locazione_id, l.agenzia_id, i.indicata_persona_id as a_persona_id, i.indicata_societa_id as a_societa_id,
           q.persona_id, q.societa_id, coalesce(q.persona_id, r.persona_id) as caricata_da, r.id as rappresentante_id, x.id as arrivo_id, x.registrato_il,
-          coalesce(x.registrato_il - interval '1 day', least(k.mese + 9, ${OGGI}::date) + interval '9 hours') as il, abs(hashtext(k.id::text)) as caso
+          coalesce(x.registrato_il - interval '1 day', least(k.mese + 9, ${oggi}::date) + interval '9 hours') as il, abs(hashtext(k.id::text)) as caso
         from canone_del_mese k join locazione l on l.id = k.locazione_id join casa c on c.id = l.casa_id and c.attiva_dal is not null
           join incarico i on i.casa_id = c.id and i.dove_paga = 'bonifico-proprietario' and num_nonnulls(i.indicata_persona_id, i.indicata_societa_id) = 1
           cross join lateral conto_del_mese(k.id) t
@@ -878,7 +884,7 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
         from incasso y join parte_dell_incasso p on p.incasso_id = y.id join locazione l on l.id = y.locazione_id
           join lateral (select * from incarico i where i.casa_id = l.casa_id order by i.versione desc limit 1) i on true
           left join lateral (select r.id from rappresentante r where r.societa_id = i.indicata_societa_id order by r.dal desc limit 1) r on true
-        where y.giorno < ${OGGI}::date - 7 and (i.indicata_societa_id is null or r.id is not null)
+        where y.giorno < ${oggi}::date - 7 and (i.indicata_societa_id is null or r.id is not null)
       ), contate as (
         select *, calcolato - case when caso % 40 = 1 and calcolato > 200 then 200 else 0 end as compenso from da_consegnare
       ), consegne as (
@@ -919,12 +925,12 @@ export async function caricaDatiGrandi(db: Database, dati: DatiGrandi) {
       select 'consegna', 'consegna-ricevuta', 'piattaforma', k.persona_id, c.casa_id, c.id, k.confermata_il from confermate k join consegna c on c.id = k.consegna_id`);
     await tx.execute(sql.raw(FILE_FINTI));
     for (const tabella of [...DEGLI_INCASSI, ...DELLE_CONSEGNE]) await tx.execute(sql.raw(`alter table ${tabella} enable trigger user`));
-    await misureDelPilota.fai(tx, OGGI);
+    await misureDelPilota.fai(tx, oggi);
     await tx.execute(sql`
       with giri as (
         insert into giro_della_notte (giorno, iniziato_il, finito_il)
         select g::date, g + interval '2 hours', g + interval '2 hours 2 seconds'
-        from generate_series(${OGGI}::timestamptz - interval '5 years', ${OGGI}::timestamptz, interval '1 day') g
+        from generate_series(${oggi}::timestamptz - interval '5 years', ${oggi}::timestamptz, interval '1 day') g
         returning id, finito_il
       )
       insert into esito_del_compito (giro_id, compito, esito, quante, lasciate, il)
