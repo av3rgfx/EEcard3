@@ -35,12 +35,13 @@ export async function senzaErroriDiAccessibilita(pagina: Page) {
   expect(esito.violations).toEqual([]);
 }
 
-// L'ultimo messaggio di quel tipo arrivato a quell'indirizzo («a» com'è salvato: +39… per i cellulari).
+// L'ultimo messaggio di quel tipo arrivato a quell'indirizzo («a» com'è salvato: +39… per i cellulari): oggetto e testo, come lo legge chi lo
+// riceve. Non la riga intera della pagina di prova, che porta anche l'ora dell'invio: una volta su mille «10:05:19.895Z» sembrava una cifra.
 export async function ultimoMessaggio(pagina: Page, a: string, tipo: string) {
   await pagina.goto("/prova/codici");
   const riga = pagina.locator(`li[data-a="${a}"][data-tipo="${tipo}"]`).first();
   await expect(riga).toBeVisible();
-  return (await riga.textContent()) ?? "";
+  return (await riga.locator("p:not(:has(time))").allTextContents()).join("\n");
 }
 
 export async function ultimoCodice(pagina: Page, a: string, tipo = "codice") {
@@ -298,3 +299,21 @@ export async function togliLaGlicini() {
 // Tutto ciò che è arrivato al browser, dati nascosti compresi, tranne i nomi dei file del programma: li sceglie la costruzione
 // dai nomi del codice («/assets/compenso-….js»), sono uguali per tutti e non dicono niente della casa.
 export const laPaginaIntera = async (pagina: Page) => (await pagina.content()).replaceAll(/\/assets\/[\w.-]+\.(?:js|css)/g, "");
+// Senza i numeri a caso, dove una cifra cercata può comparire da sé: gli identificativi e gli istanti al millesimo.
+export const senzaNumeriACaso = (testo: string) =>
+  testo.replaceAll(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "").replaceAll(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, "");
+
+// Come se nel documento ci fosse sempre l'importo: per le prove che guardano come le foto si preparano e partono. Il controllo vero ha le sue, in
+// pezzo-7-e-il-file-giusto.spec.ts (sessione 7l).
+export const conLImportoSempre = (pagina: Page) =>
+  pagina.route("**/assets/leggi-il-documento-*.js", (strada) =>
+    strada.fulfill({
+      contentType: "text/javascript",
+      body: `const letto = { cifre: { has: () => true }, leggibile: true };
+        export const conIlLettore = (_, lavoro) => lavoro(() => Promise.resolve(letto));
+        export const conIlPdf = (_, __, lavoro) => lavoro([{ testo: () => Promise.resolve(letto) }]);`,
+    }),
+  );
+
+// Dove si sceglie la contabile in «Registra la consegna».
+export const campoDellaContabile = (pagina: Page) => pagina.getByRole("region", { name: "Contabile del bonifico" }).locator("input[type=file]").first();

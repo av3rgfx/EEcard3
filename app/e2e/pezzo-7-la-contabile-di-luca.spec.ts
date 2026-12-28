@@ -64,7 +64,7 @@ test.describe("la contabile di Luca", () => {
   const invia = (pagina: Page) => pagina.getByRole("button", { name: /^(Invia|Sostituisci)/ });
   const ricevuto = (pagina: Page) => pagina.getByRole("button", { name: "Ricevuto", exact: true });
   // Luca la manda, dalla sua casa. Resta sulla pagina che dice com'è andata.
-  const manda = async (pagina: Page, testo = "Bonifico di marzo") => {
+  const manda = async (pagina: Page, testo = "Bonifico di prova di 1.275,00 EUR per marzo, a Marta Ferri") => {
     await pagina.goto(LA_CASA);
     await pagina.getByRole("link", { name: "Carica la contabile" }).click();
     await scegliIlFile(pagina, unPdf({ testo }));
@@ -148,13 +148,13 @@ test.describe("la contabile di Luca", () => {
 
   test("la sostituisce: Marta vede solo la nuova", async ({ browser }) => {
     const luca = await entra(browser, LUCA);
-    await manda(luca, "La prima");
+    await manda(luca, "La prima: bonifico di 1.275,00 EUR a Marta Ferri");
     await luca.getByRole("link", { name: "Torna alla casa" }).click();
     const prima = (await luca.getByRole("link", { name: "Vedi la contabile" }).getAttribute("href")) ?? "";
     await luca.getByRole("link", { name: "Sostituisci" }).click();
     await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Sostituisci la contabile di marzo");
     await guarda(luca, "p7-7h-sostituisci");
-    await scegliIlFile(luca, unPdf({ testo: "Quella giusta" }));
+    await scegliIlFile(luca, unPdf({ testo: "Quella giusta: bonifico di 1.275,00 EUR a Marta Ferri" }));
     await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await luca.getByRole("button", { name: "Sostituisci la contabile" }).click();
     await expect(luca.getByText("Contabile sostituita. Quella di prima la apri solo tu, e ƎE.")).toBeVisible();
@@ -186,14 +186,16 @@ test.describe("la contabile di Luca", () => {
     }
     await guarda(luca, "p7-7h-rifiutata");
     expect(partiti).toEqual([]);
-    // Questi li apre il server.
+    // Questi li apre il server. Se qui non si aprono non c'è niente da controllare, e non si dice che li vedrà qualcuno.
     for (const [file, perche] of [
       [unPdf({ pagine: 21 }), /troppo lungo: al massimo 20 pagine/],
       [unPdf({ protetto: true }), /non si apre/],
       [unPdf().subarray(0, 400), /non si apre/],
     ] as const) {
       await scegliIlFile(luca, file);
+      await expect(luca.getByText("Controlliamo che ci sia l'importo…")).toHaveCount(0, { timeout: 20_000 });
       await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+      await expect(luca.locator("#cifra-avviso")).toHaveCount(0);
       await invia(luca).click();
       await expect(rifiuto).toHaveText(perche);
     }
@@ -299,7 +301,7 @@ test.describe("la contabile di Luca", () => {
   test("due contabili: di quale sono i soldi lo dice Marta, e l'altra resta da confermare", async ({ browser }) => {
     for (const chi of [LUCA, ANNA]) {
       const pagina = await entra(browser, chi);
-      await manda(pagina, chi);
+      await manda(pagina, `Bonifico di 1.275,00 EUR da ${chi}`);
       await pagina.context().close();
     }
     const marta = await entra(browser, MARTA);

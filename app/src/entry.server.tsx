@@ -12,10 +12,21 @@ import { rigaDellErrore } from "./registro.server.ts";
 
 export const streamTimeout = 5_000;
 
-// Una pagina chiede dati solo a Connetto: una richiesta, un worker o l'invio di un modulo verso un altro sito li ferma il browser. Non ferma ancora script,
-// immagini e stili di altri siti: quella regola è della sessione 7l (ARCHITECTURE.md, «Esiti della sessione 7k»). Vale per tutte le pagine. Mai
-// «unsafe-eval» né «blob:». Senza «object-src»: Safari, in passato, ha fermato i PDF.
-const NESSUN_SITO_ESTERNO = "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+// Una pagina prende tutto da Connetto: dati, script, worker, stili, immagini e caratteri di un altro sito li ferma il browser, e così l'invio di un
+// modulo. Vale per tutte le pagine. «unsafe-inline»: React Router scrive nella pagina il suo script d'avvio, e React gli stili di un pezzo.
+// «wasm-unsafe-eval»: scanic è un WebAssembly. Mai «unsafe-eval», né «blob:» per script e worker. Senza «default-src» e «object-src»: Safari, in
+// passato, ha fermato i PDF (ARCHITECTURE.md, «Esiti della sessione 7l»). I worker che leggono i documenti hanno la loro regola (server.js).
+const NESSUN_SITO_ESTERNO = [
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 export const handleError: HandleErrorFunction = (error, { request }) => {
   if (request.signal.aborted) return;

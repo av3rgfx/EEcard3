@@ -30,7 +30,7 @@ const [MARZO, APRILE, MAGGIO] = ["2027-03-01", "2027-04-01", "2027-05-01"] as co
 const [ID_MARTA, ID_LUCA, ID_ANNA] = [idDi("proprietario"), idDi("inquilino"), idDi("coinquilino")];
 const ID_ALTRA_AGENZIA = "00000000-0000-4000-8000-000000000002";
 const NON_ESISTE = "00000000-0000-4000-8000-00000000ffff";
-type LaPagina = { scelte: { valore: string; aId: string; a: string; mesi: string[]; cifra: string | null; nome: string }[]; inviata: { titolo: string; testo: string; poi: string; vedi: string } | null; modulo: string };
+type LaPagina = { scelte: { valore: string; aId: string; a: string; mesi: string[]; cifra: string | null; nome: string; bastano: number[] }[]; inviata: { titolo: string; testo: string; poi: string; vedi: string } | null; modulo: string };
 type Dati = LeCaseInPagina & { casa: CasaInPagina | null } & LaPagina & { esito?: string; perche?: string; rifiuto?: string; chiesti?: string[]; headers?: Headers };
 
 let prova: Awaited<ReturnType<typeof databaseVuoto>>;
@@ -137,7 +137,7 @@ beforeEach(async () => {
     delete from incarico where versione > 1; delete from firma_dell_incarico where incarico_id::text like '%dddd%'; delete from incarico where casa_id::text like '%aaaa%';
     delete from account where persona_id::text like '%cccc%'; delete from casa where via = 'Via del Pratello'; delete from proprieta where casa_id::text like '%aaaa%'; delete from inquilino where locazione_id::text like '%bbbb%';
     delete from locazione where id::text like '%bbbb%'; delete from rappresentante where societa_id = '${GLICINI}'; delete from societa where id = '${GLICINI}';
-    update casa set attiva_dal = '${MARZO}' where id = '${ID_TIGLI}'; update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update account set fermato_il = null`);
+    update casa set attiva_dal = '${MARZO}' where id = '${ID_TIGLI}'; update proprieta set al = null where casa_id = '${ID_TIGLI}'; update inquilino set al = null where locazione_id = '${ID_LOCAZIONE_IN_CORSO}'; update inquilino set dal = '2025-09-01' where persona_id = '${ID_ANNA}'; update account set fermato_il = null`);
   il(MARZO);
   await notte(MARZO);
   svuotaMessaggiFinti();
@@ -150,6 +150,37 @@ afterAll(async () => {
 });
 
 describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () => {
+  test("le cifre che bastano perché la pagina non chieda se il file è quello giusto: dei mesi scelti, e solo a chi la manda (sessione 7l)", async () => {
+    il("2027-03-03");
+    const bastano = async (altro = "") => (await apre(LUCA, `/casa/${ID_TIGLI}/contabile?modulo=${randomUUID()}${altro}`)).dati.scelte.map((s) => s.bastano);
+    // In tutto; e di ogni mese il totale, il canone e gli oneri.
+    expect(await bastano()).toEqual([[127_500, 118_000, 9_500], [255_000, 127_500, 118_000, 9_500]]);
+    // Ne arriva una parte: basta anche ciò che manca.
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 60_000]], il: "2027-03-02T08:42:00Z" });
+    expect(await bastano()).toEqual([[67_500, 127_500, 118_000, 9_500], [195_000, 67_500, 127_500, 118_000, 9_500]]);
+    const { id } = await manda(LUCA);
+    expect(await bastano()).toEqual([[127_500, 118_000, 9_500]]);
+    expect(await bastano(`&sostituisce=${id}`)).toEqual([[67_500, 127_500, 118_000, 9_500]]);
+    for (const chi of [ID_MARTA, idDi("coproprietario")]) expect((await dalGuardiano(chi)).cheBastano).toEqual([]);
+    // Alle pagine non arrivano altre cifre: né di un mese già pagato, né di uno di prima che chi guarda ci abitasse.
+    il("2027-04-02");
+    await notte(APRILE);
+    const quali = async (chi: string) => (await dalGuardiano(chi)).cheBastano.map((m) => m.mese);
+    await aMano(`update inquilino set dal = '${APRILE}' where persona_id = '${ID_ANNA}'`);
+    expect([await quali(ID_LUCA), await quali(ID_ANNA)]).toEqual([[MARZO, APRILE, MAGGIO], [APRILE, MAGGIO]]);
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 67_500], [APRILE, 127_500]], il: "2027-04-01T08:42:00Z" });
+    expect(await quali(ID_LUCA)).toEqual([MAGGIO]);
+  });
+
+  test("senza oneri lo zero non basta, e dove si paga in agenzia non arriva nessuna cifra (sessione 7l)", async () => {
+    il("2027-03-03");
+    for (const [n, dovePaga] of [[43, "bonifico-proprietario"], [44, "agenzia"]] as const) await creaCasa(prova.pool, n, { inquilino: n, dal: MARZO, attivaDal: MARZO, dovePaga, canone: 127_500, oneri: 0 });
+    await notte(MARZO);
+    // «Commissioni 0,00 EUR» c'è su ogni bolletta.
+    const cifre = async (n: number) => (await dalGuardiano(personaN(n), casaN(n))).cheBastano.map((m) => m.cifre);
+    expect([await cifre(43), await cifre(44)]).toEqual([[[127_500], [127_500]], []]);
+  });
+
   test("la manda: è una prova e non un incasso, a Marta arriva un messaggio senza cifre, e ognuno legge solo ciò che gli spetta", async () => {
     il("2027-03-03");
     // Prima, niente dice che manca: è un invito, non un compito.

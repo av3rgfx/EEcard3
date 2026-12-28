@@ -137,6 +137,11 @@
       scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
     }
   }
+  /* Il fondo del menu a lato segue il fondo della pagina. Se la pagina si allunga mentre si è in fondo, il browser lo prende per ciò che si guarda, e
+     porta lo schermo via da dove si lavora (sessione 7l). */
+  aside {
+    overflow-anchor: none;
+  }
   @media print {
     :root {
       color-scheme: light;

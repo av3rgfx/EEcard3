@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type Browser, type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
-import { UNA_FOTO, unPdf } from "../prova/pdf-finti.ts";
+import { unPdf } from "../prova/pdf-finti.ts";
 import { contoInventato, ibanInventato } from "../prova/iban-inventati.ts";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_TIGLI, idDi } from "../prova/via-dei-tigli.ts";
 import type { Operatore } from "../src/accesso/banco.server.ts";
@@ -10,7 +10,7 @@ import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, campoDellaContabile as contabile, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // Il bonifico e il «Ricevuto» (pezzo 6, sessione 6e): la storia 3 del pezzo 6 in docs/storie-di-prova.md, e i dati più
@@ -26,7 +26,6 @@ const IBAN_DI_MARTA = ibanInventato("MARTA 1");
 const diSolito = process.env.DATABASE_URL;
 
 const registra = (pagina: Page) => pagina.getByRole("button", { name: "Registra la consegna" });
-const contabile = (pagina: Page) => pagina.getByLabel("Contabile del bonifico");
 const ricevuto = (pagina: Page) => pagina.getByRole("button", { name: "Ricevuto", exact: true });
 const daConsegnare = (pagina: Page) => pagina.getByRole("status").filter({ hasText: "Da consegnare a" });
 const unFile = (name: string, buffer: Buffer, mimeType = "application/pdf") => ({ name, mimeType, buffer });
@@ -157,13 +156,14 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await guarda(page, "p6-s3-2-senza-contabile");
     await page.setViewportSize(COMPUTER);
 
-    // Una foto, anche se il nome dice PDF: si rifiuta, e dice che cosa serve.
-    await contabile(page).setInputFiles(unFile("contabile.pdf", UNA_FOTO));
+    // Un file d'altro genere, anche se il nome dice PDF: si rifiuta, e dice che cosa serve. Le foto: pezzo-7-la-contabile-di-sara.spec.ts.
+    await contabile(page).setInputFiles(unFile("contabile.pdf", Buffer.from("Bonifico di 1.211,25 EUR")));
     const rifiuto = page.getByRole("alert");
-    await expect(rifiuto).toHaveText("Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dal sito della banca: una foto o una schermata non vanno bene.");
-    await expect(contabile(page)).toHaveAttribute("aria-invalid", "true");
+    await expect(rifiuto).toHaveText("Questo file non va bene. Serve il PDF della banca, una schermata dell'app o una foto del foglio.");
+    await expect(rifiuto).toBeFocused();
+    await expect(contabile(page)).toHaveAccessibleDescription(/^Questo file non va bene\./);
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
-    await guarda(page, "p6-s3-2-una-foto");
+    await guarda(page, "p6-s3-2-un-altro-file");
     await page.setViewportSize(COMPUTER);
 
     // Per questa volta in contanti, e di nuovo con bonifico: la contabile serve solo per il bonifico.
@@ -173,7 +173,7 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await expect(page.getByText("Chi ritira", { exact: true })).toBeVisible();
     await mezzo.getByRole("radio", { name: /^Bonifico/ }).check();
 
-    await contabile(page).setInputFiles(unFile("Contabile bonifico.pdf", unPdf()));
+    await contabile(page).setInputFiles(unFile("Contabile bonifico.pdf", unPdf({ testo: "Bonifico di 1.211,25 EUR a Marta Ferri" })));
     await expect(page.getByRole("status").filter({ hasText: "La contabile è caricata." })).toBeVisible();
     await expect(rifiuto).toHaveCount(0);
     await expect(registra(page)).not.toHaveAttribute("aria-disabled", "true");
@@ -358,6 +358,8 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await chiudi(prova);
   });
 
+  test.beforeEach(({ page }) => conLImportoSempre(page));
+
   test("i file: 20 MB e 20 pagine passano, uno in più no; un nome strano, un file rotto, la rete che cade", async ({ page, context }) => {
     await saraEntra(page, context);
     await page.goto(`/lavoro/case/${casaN(1)}/consegna`);
@@ -372,7 +374,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await contabile(page).setInputFiles(unFile("grande.pdf", unPdf({ peso: 20 * 1024 * 1024 + 1 })));
     await expect(no).toContainText("pesa più di 20 MB");
     await contabile(page).setInputFiles(unFile("vuoto.pdf", Buffer.alloc(0)));
-    await expect(no).toContainText("non è un PDF");
+    await expect(no).toContainText("Questo file non va bene.");
     await contabile(page).setInputFiles(unFile("venti.pdf", unPdf({ pagine: 20 })));
     await expect(si).toBeVisible();
     await contabile(page).setInputFiles(unFile("grande.pdf", unPdf({ peso: 20 * 1024 * 1024 })));
@@ -380,18 +382,16 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await expect(si).toBeVisible({ timeout: 20_000 });
     await expect(no).toHaveCount(0);
 
-    // La rete cade mentre si carica: lo dice, e il file si sceglie di nuovo.
+    // La rete cade mentre si carica: lo dice, e il file resta qui.
     await page.route("**/consegna/contabile", (route) => route.abort("internetdisconnected"));
     await contabile(page).setInputFiles(unFile("a.pdf", unPdf()));
-    await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta. Scegli di nuovo il file.");
+    await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.");
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await page.unroute("**/consegna/contabile");
-    // Può essere lo stesso di prima: il campo si vuota, se no il browser non direbbe che è stato scelto.
-    const finestra = page.waitForEvent("filechooser");
-    await contabile(page).click();
-    await finestra;
-    await expect(contabile(page)).toHaveValue("");
-    await expect(no).toContainText("Scegli di nuovo il file.");
+    await page.waitForTimeout(900);
+    await page.getByRole("button", { name: "Carica la contabile" }).click();
+    await expect(si).toBeVisible();
+    await expect(no).toHaveCount(0);
     await contabile(page).setInputFiles(unFile(`${"contabile è 李 «".repeat(12)}<b>&.pdf`, unPdf()));
     await expect(si).toBeVisible();
     await guarda(page, "p6-difficile-bonifico-modulo");
@@ -442,6 +442,8 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await prova.pool.query("delete from contabile_della_consegna");
     await registra(page).click();
     await expect(page.getByText("La contabile non c'è più: caricala di nuovo.").first()).toBeVisible();
+    // Chi usa la tastiera è già dove si sceglie l'altra.
+    await expect(contabile(page)).toBeFocused();
     await expect(caricata).toHaveCount(0);
     await contabile(page).setInputFiles(unFile("contabile.pdf", unPdf()));
     await expect(caricata).toBeVisible();

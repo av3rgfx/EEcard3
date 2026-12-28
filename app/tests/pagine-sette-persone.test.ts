@@ -1539,7 +1539,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
 
   // Sessione 6e: il primo file che entra da fuori. Lo carica solo l'operatore della casa, dalle pagine di Connetto; il corpo è il
   // file, e un rifiuto dice che cosa serve.
-  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, carica una contabile; Sara sì, e una foto no", async () => {
+  test("nessun cliente, e nessuno di un'altra agenzia o da un altro sito, carica una contabile; Sara sì, e una foto da sola, senza prepararla, no", async () => {
     const { action } = moduli.get(pagine.find((p) => p.percorso === "/lavoro/case/:casa/consegna/contabile")?.file ?? "") ?? {};
     if (!action) throw new Error("manca il caricamento della contabile");
     const quante = async () => (await prova.pool.query<{ n: number }>("select count(*)::int as n from contabile_della_consegna")).rows[0]?.n;
@@ -1555,7 +1555,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     await expect(carica("operatore", PDF_PICCOLO, { origine: "https://altrove.esempio" })).rejects.toThrow("risposta 403");
     expect((await carica("operatore", PDF_PICCOLO, { casa: ID_CHE_NON_ESISTE })).esito).toBe(NT);
     const no = (await carica("operatore", UNA_FOTO)).dati as Response;
-    expect([no.status, no.headers.get("cache-control"), await no.json()]).toEqual([422, "no-store", { rifiuto: expect.stringContaining("Serve la contabile in PDF") as string }]);
+    expect([no.status, no.headers.get("cache-control"), await no.json()]).toEqual([422, "no-store", { rifiuto: expect.stringContaining("Serve il PDF della banca") as string }]);
     expect(await quante()).toBe(1);
     const si = (await carica("operatore", PDF_PICCOLO)).dati as Response;
     expect([si.status, si.headers.get("cache-control"), await si.json()]).toEqual([200, "no-store", { id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string, avviso: expect.stringContaining("Via dei Tigli 14") as string }]);

@@ -686,7 +686,8 @@ describe("i messaggi", () => {
     await scrive({ modulo });
     const posta = messaggiFinti();
     expect(posta.map((m) => m.a)).toEqual(["marta.ferri@esempio.it"]);
-    expect(JSON.stringify(posta)).not.toMatch(/Bianchi|Riva|1\.275|estratto|telefono/);
+    // Senza l'ora dell'invio, che può finire con «1.275».
+    expect(JSON.stringify(posta.map(({ oggetto, testo, a, tipo }) => [oggetto, testo, a, tipo]))).not.toMatch(/Bianchi|Riva|1\.275|estratto|telefono/);
     expect(posta[0]?.testo).toContain("La cifra e chi l'ha confermata sono in Connetto.");
   });
 

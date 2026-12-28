@@ -3,7 +3,7 @@ import { deflateSync } from "node:zlib";
 // PDF piccoli e veri per le prove della contabile (sessione 6e), con dentro solo parole inventate: quante pagine si vuole, e un
 // peso preciso se serve. «protetto»: chiede una password che nessuno ha. Fatti a mano, senza una libreria: un PDF è testo, con
 // in fondo l'indice di dove comincia ogni pezzo.
-export function unPdf({ pagine = 1, testo = "Bonifico di prova", peso = 0, protetto = false }: { pagine?: number; testo?: string; peso?: number; protetto?: boolean } = {}): Buffer {
+export function unPdf({ pagine = 1, testo = "Bonifico di prova di 1.275,00 EUR a Marta Ferri, per marzo", peso = 0, protetto = false }: { pagine?: number; testo?: string; peso?: number; protetto?: boolean } = {}): Buffer {
   const numeri = Array.from({ length: pagine }, (_, n) => 4 + n * 2);
   const oggetti = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -65,6 +65,28 @@ export function unPdfGonfio(mbPerPezzo: number): Buffer {
   const indice = quanto();
   metti(7, "/Type /XRef /Size 8 /W [1 4 2] /Root 1 0 R", Buffer.concat([riga(0, 0, 65535), riga(2, 4), riga(2, 5), riga(2, 6), ...dove.map((d) => riga(1, d)), riga(1, indice)]));
   return Buffer.concat([...pezzi, Buffer.from(`startxref\n${String(indice)}\n%%EOF\n`)]);
+}
+
+// Un foglio passato allo scanner: ogni pagina è un'immagine JPEG, e di testo non ce n'è (sessione 7l).
+export function unPdfDiImmagini(...jpeg: { dati: Buffer; larga: number; alta: number }[]): Buffer {
+  const pezzi: Buffer[] = [Buffer.from("%PDF-1.4\n")];
+  const dove: number[] = [];
+  const metti = (dice: string, dentro?: Buffer) => {
+    dove.push(pezzi.reduce((peso, p) => peso + p.length, 0));
+    pezzi.push(Buffer.from(`${String(dove.length)} 0 obj\n${dice}\n`), ...(dentro ? [Buffer.from("stream\n"), dentro, Buffer.from("\nendstream\n")] : []), Buffer.from("endobj\n"));
+  };
+  metti("<< /Type /Catalog /Pages 2 0 R >>");
+  metti(`<< /Type /Pages /Count ${String(jpeg.length)} /Kids [${jpeg.map((_, n) => `${String(3 + n * 3)} 0 R`).join(" ")}] >>`);
+  const disegna = Buffer.from("595 0 0 842 0 0 cm /Foto Do");
+  jpeg.forEach(({ dati, larga, alta }, n) => {
+    const qui = 3 + n * 3;
+    metti(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Foto ${String(qui + 2)} 0 R >> >> /Contents ${String(qui + 1)} 0 R >>`);
+    metti(`<< /Length ${String(disegna.length)} >>`, disegna);
+    metti(`<< /Type /XObject /Subtype /Image /Width ${String(larga)} /Height ${String(alta)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${String(dati.length)} >>`, dati);
+  });
+  const indice = pezzi.reduce((peso, p) => peso + p.length, 0);
+  pezzi.push(Buffer.from(`xref\n0 ${String(dove.length + 1)}\n0000000000 65535 f \n${dove.map((d) => `${String(d).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${String(dove.length + 1)} /Root 1 0 R >>\nstartxref\n${String(indice)}\n%%EOF\n`));
+  return Buffer.concat(pezzi);
 }
 
 // Una foto: i primi byte di un JPEG, e poi altro.

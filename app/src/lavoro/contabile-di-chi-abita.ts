@@ -1,5 +1,5 @@
 // La contabile di chi abita (pezzo 7, sessione 7h): ciò che serve sia al server sia alla pagina.
-import { CI_METTE_TROPPO, DELLA_FILA, type Rifiuto } from "./contabile.ts";
+import { CI_METTE_TROPPO, DELLA_FILA, NON_VA_BENE, type Rifiuto } from "./contabile.ts";
 import { DELLA_FILA_CON_LE_FOTO, DELLE_FOTO } from "./foto.ts";
 
 // «Non è arrivato» arriva con il pezzo 9, «arrivato a ƎE» con il 17-bis.
@@ -11,7 +11,7 @@ export type RispostaAllaContabile = (typeof RISPOSTE_ALLA_CONTABILE)[number];
 export function rifiutoPerChiAbita(perche: Rifiuto, conLeFoto = false): string {
   switch (perche) {
     case "non-pdf":
-      return "Questo file non va bene. Serve il PDF della banca, una schermata dell'app o una foto del foglio.";
+      return NON_VA_BENE;
     case "non-si-apre":
       return "Questo file non si apre: è rovinato, o protetto da una password. Scaricalo di nuovo dalla banca.";
     case "ci-mette-troppo":

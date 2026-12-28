@@ -97,7 +97,8 @@ describe("che cosa si accetta", () => {
     const ancora = await carica(file, { casa: ID_TIGLI });
     expect(ancora).toMatchObject({ esito: "caricata", giaIn: { giorno: "2027-02-08", numero: 903, anno: 2027, via: "Via del Pratello" } });
     if (ancora.esito !== "caricata" || !ancora.giaIn) throw new Error("manca l'avviso");
-    expect(giaInParole(ancora.giaIn)).toBe(
+    expect(giaInParole(ancora.giaIn, true)).toMatch(/^Questo foglio è già la contabile di un'altra consegna: n\.\s903/);
+    expect(giaInParole(ancora.giaIn, false)).toBe(
       "Questo PDF è già la contabile di un'altra consegna: n.\u00a0903/2027, l'8 febbraio 2027, Via del Pratello 1, int. 2, Bologna. Controlla di aver scelto quello giusto.",
     );
     // Un altro file, e un'altra agenzia, che non deve saperne niente.
@@ -189,7 +190,7 @@ describe("le stesse regole nel browser, prima di mandare il file", () => {
     expect(rifiutoSubito(PESO_DELLA_CONTABILE + 1, inizio(unPdf()))).toBe("troppo-grande");
   });
   test("ogni rifiuto dice che cosa serve", () => {
-    expect(rifiutoInParole("non-pdf")).toBe("Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dal sito della banca: una foto o una schermata non vanno bene.");
+    expect(rifiutoInParole("non-pdf")).toBe("Questo file non va bene. Serve il PDF della banca, una schermata dell'app o una foto del foglio.");
     expect(rifiutoInParole("non-si-apre")).toBe("Questo PDF non si apre: è rovinato, o protetto da una password. Scarica di nuovo la contabile dal sito della banca.");
     expect(rifiutoInParole("troppo-grande")).toBe("Questo file pesa più di 20 MB. Serve solo la contabile di questo bonifico, com'è scaricata dal sito della banca.");
     expect(rifiutoInParole("troppe-pagine")).toBe("Questo PDF ha più di 20 pagine. Serve solo la contabile di questo bonifico.");

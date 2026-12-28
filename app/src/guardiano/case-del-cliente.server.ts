@@ -88,7 +88,7 @@ type CasaLetta = Indirizzo & {
     foglioSuperato: boolean;
     foglioConUnAltroConto: boolean;
     // Il canone in vigore: il giorno in cui scade ogni mese e quanto si paga, per dire il prossimo.
-    inVigore: { giorno: number | null; importo: number | null } | null;
+    inVigore: { giorno: number | null; importo: number | null; canone: number | null; oneri: number | null } | null;
     // Il mese di oggi e quelli dopo già aperti (pagati in anticipo, sessione 5b), con i loro incassi; e quelli di prima con
     // soldi non ancora consegnati (sessione 6d), o con un bonifico da confermare o confermato oggi (6e); e, dove il canone è mai andato a
     // chi possiede, tutti quelli ancora aperti (7e). Ognuno com'è stato aperto e dopo ogni correzione, in ordine: vale l'ultima
@@ -213,7 +213,7 @@ export function leCaseInSql(oggi: string): SQL<LeCaseLette> {
             from incarico i where i.casa_id = c.id order by i.versione desc limit 1),
           'consegnaPreferita', c.consegna_preferita,
           'locazioni', (select coalesce(json_agg(json_build_object('id', l.id, 'dal', l.dal, 'al', l.al, 'foglioSuperato', ${FOGLIO_SUPERATO(oggi)}, 'foglioConUnAltroConto', ${FOGLIO_CON_UN_ALTRO_CONTO(oggi)},
-              'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri) from canone_in_vigore(l.id) v),
+              'inVigore', (select json_build_object('giorno', v.giorno_di_scadenza, 'importo', v.canone + v.oneri, 'canone', v.canone, 'oneri', v.oneri) from canone_in_vigore(l.id) v),
               'contabili', case when d.diretto then ${CONTABILI_DA_DIRE(sql`b.locazione_id = l.id`, oggi)} else '[]'::json end,
               'inquilini', (select coalesce(json_agg(json_build_object('dal', q.dal, 'al', q.al, 'nome', ${nomeDi(sql`q.persona_id`, sql`q.societa_id`)})
                   order by q.dal, q.creato_il, q.id), '[]')
@@ -293,6 +293,8 @@ export type AffittoAperto = { id: string; diPrima: MeseAperto[]; tocca: (MeseApe
 // A chi si può mandare una contabile, e per quali mesi: dal più vecchio che non ne ha già una da confermare, di fila, fino a quello che
 // viene (sessione 7h, scelta E).
 export type ContabileDaMandare = { aId: string; a: string; daSolo: boolean; mesi: { mese: string; manca: number }[] };
+// Le cifre che può avere la contabile di un mese non ancora pagato (sessione 7l): ciò che manca, tutto il dovuto, il solo canone, i soli oneri.
+export type CifreDiUnMese = { mese: string; cifre: number[] };
 export type ConsegnaPreferita = "agenzia" | "bonifico" | null;
 export type CasaDelCliente = {
   casaId: string;
@@ -328,6 +330,7 @@ export type CasaDelCliente = {
   // chi abita: a chi ne può mandare una, e per quali mesi.
   contabili: ContabileDelCliente[];
   daMandare: ContabileDaMandare[];
+  cheBastano: CifreDiUnMese[];
   // Dove si paga e a chi va il canone; la consegna (termine, compenso e come la vuole) solo per chi possiede; la regola manca se
   // l'incarico è stato firmato prima che la chiedesse (sessione 6a, scelta K). «lui»: è chi guarda, o la
   // società per cui guarda.
@@ -511,6 +514,18 @@ function daMandareDi(casa: CasaLetta, l: CasaLetta["locazioni"][number] | undefi
     return [{ aId: id, a: nome, daSolo, mesi: aperti.slice(primo, finoA < 0 ? undefined : finoA).map(({ mese, manca }) => ({ mese, manca })) }];
   });
 }
+// Solo dei mesi che chi guarda legge: la pagina le confronta con il documento, dentro il telefono (sessione 7l). Chi può mandare una contabile lo
+// dice «daMandareDi», e qui valgono le stesse condizioni. «puo("canone")» per chi abita è già vero: chi non ha più un rapporto non arriva fin
+// qui, e i mesi li guarda «leggeIlMese». Resta perché a dirlo è la tabella, e se un giorno cambia vale anche per queste cifre.
+function cheBastano(l: CasaLetta["locazioni"][number], sue: Fonti, prossimo: NonNullable<CasaDelCliente["affitto"]>["prossimo"], oggi: string): CifreDiUnMese[] {
+  const diUno = (mese: string, manca: number, { canone, oneri }: { canone: number; oneri: number }) => ({ mese, cifre: [...new Set([manca, canone + oneri, canone, oneri])].filter((cifra) => cifra > 0) });
+  const aperti = l.mesi.flatMap((m) => {
+    const ora = m.versioni.at(-1);
+    return ora && m.manca > 0 && leggeIlMese(sue, m.mese, oggi) ? [diUno(m.mese, m.manca, ora)] : [];
+  });
+  const nonAncoraNato = prossimo && !l.mesi.some((m) => m.mese === prossimo.mese);
+  return nonAncoraNato ? [...aperti, diUno(prossimo.mese, prossimo.manca, { canone: l.inVigore?.canone ?? 0, oneri: l.inVigore?.oneri ?? 0 })] : aperti;
+}
 // Ciò che la domanda «Sono altri soldi?» guarda (forseGiaConfermati, in arrivo.ts): i soldi andati a chi conferma, e quelli di quei mesi.
 function giaScrittiDi(locazioneId: string, mesi: readonly MeseLetto[], scritti: readonly SoldiLetti[], chi: string): SoldiGiaScritti[] {
   const suoi = scritti.filter((s) => s.aChiId === chi);
@@ -578,6 +593,7 @@ export function leCaseDelCliente(lette: LeCaseLette, personaId: string, oggi: st
           confermatiDiPrima: puo("canone") ? confermatiPrima(casa, sue, chi, { corrente: affitto?.id, possiede, oggi }) : [],
           contabili: puo("canone") ? contabiliDelCliente(locazioni.filter((l) => possiede || l.id === affitto?.id).flatMap((l) => l.contabili), sue, chi, oggi) : [],
           daMandare: !possiede && puo("canone") ? daMandareDi(casa, affitto, sue, chi, prossimo, oggi) : [],
+          cheBastano: !possiede && puo("canone") && casa.diretto && affitto ? cheBastano(affitto, sue, prossimo, oggi) : [],
           dove: puo("verbale-e-luogo-del-pagamento") ? (incarico?.dove ?? null) : null,
           aChi: puo("chi-fa-cosa") && incarico?.indicata ? { nome: incarico.indicata, lui: eSuo } : null,
           conto: conto

@@ -9,7 +9,7 @@ import { registraLaConsegna } from "../src/lavoro/consegna.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, locazioneN, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, saraEntra, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, campoDellaContabile, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, saraEntra, TELEFONO } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // Difetti trovati nei controlli di fine pezzo 6 (sessione 6f, 25/12/2026) con la revisione di sicurezza e i clienti simulati. Le
@@ -54,6 +54,8 @@ test.describe("Fine del pezzo 6", () => {
       update ricevuta set numero = null, carta = 12 where incasso_id = '${diCarta}'; update casa set consegna_preferita = 'bonifico'`);
     spegni = await accendiAllOra(alleOre(delMese(4), "09:30"), 3115);
   });
+  // Qui si guarda la consegna: la cifra nella contabile ha le sue prove, in pezzo-7-la-contabile-di-sara.spec.ts.
+  test.beforeEach(({ page }) => conLImportoSempre(page));
   test.afterAll(async () => {
     await spegni();
     process.env.DATABASE_URL = diSolito;
@@ -102,7 +104,7 @@ test.describe("Fine del pezzo 6", () => {
     await page.getByRole("checkbox", { name: `Il compenso di ${MESE_PRIMA} in fattura è diverso` }).uncheck();
     await page.getByLabel("Fattura del compenso").fill(`31/${ANNO}`);
     // La contabile che carico io adesso è di questa consegna: non è un dubbio.
-    await page.getByLabel("Contabile del bonifico").setInputFiles({ name: "contabile.pdf", mimeType: "application/pdf", buffer: unPdf() });
+    await campoDellaContabile(page).setInputFiles({ name: "contabile.pdf", mimeType: "application/pdf", buffer: unPdf() });
     await expect(page.getByRole("status").filter({ hasText: "La contabile è caricata." })).toBeVisible();
     await expect(modulo.getByText(/Sara Bianchi.*contabile/)).toHaveCount(0);
     await page.getByRole("button", { name: "Registra la consegna" }).click();
@@ -110,7 +112,7 @@ test.describe("Fine del pezzo 6", () => {
     const questa = page.url();
 
     await page.goto(`/lavoro/case/${casaN(2)}/consegna`);
-    await page.getByLabel("Contabile del bonifico").setInputFiles({ name: "contabile.pdf", mimeType: "application/pdf", buffer: unPdf() });
+    await campoDellaContabile(page).setInputFiles({ name: "contabile.pdf", mimeType: "application/pdf", buffer: unPdf() });
     await expect(page.getByRole("alert")).toContainText(/Questo PDF è già la contabile di un'altra consegna: n\.\s1\/.*Via del Pratello 1, int\. 2, Bologna\./);
     await expect(page.getByRole("status").filter({ hasText: "La contabile è caricata." })).toBeVisible();
     await guarda(page, "f6-stesso-pdf");
@@ -166,7 +168,7 @@ test.describe("Fine del pezzo 6", () => {
       await expect(page.getByText(/^(Non è|La tua consegna non è) registrata/)).toBeVisible();
       await page.unroute("**/consegna*");
     };
-    const contabile = (pagine: number) => page.getByLabel("Contabile del bonifico").setInputFiles({ name: "contabile.pdf", mimeType: "application/pdf", buffer: unPdf({ pagine }) });
+    const contabile = (pagine: number) => campoDellaContabile(page).setInputFiles({ name: "contabile.pdf", mimeType: "application/pdf", buffer: unPdf({ pagine }) });
 
     await incassaIn(prova.pool, 3, { parti: [[PRIMA, 90000]], giorno: delMese(2) });
     await page.goto(`/lavoro/case/${casaN(3)}/consegna`);

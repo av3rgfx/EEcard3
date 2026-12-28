@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import {
   campoDiTesto,
@@ -12,6 +12,7 @@ import {
   Riquadro,
   secondarioNelFoglio,
   useFuocoSullErrore,
+  useIlTempoDiVederla,
   pallino,
   scelta,
 } from "../componenti.tsx";
@@ -49,7 +50,7 @@ import {
   type UltimaConsegna,
 } from "../lavoro/consegna.ts";
 import { paginaDellaConsegna, registraLaConsegna, type ConsegnaRegistrata } from "../lavoro/consegna.server.ts";
-import { CampoDellaContabile, useContabile, VUOTO } from "../lavoro/carica-la-contabile.tsx";
+import { ContabileDellaConsegna, useContabileDellaConsegna } from "../lavoro/contabile-della-consegna.tsx";
 import { LUNGHEZZA_DEL_MOTIVO, maiuscola, meseDi, nomeDeiMesi } from "../lavoro/correzione.ts";
 import { conIlFoglio, IlFoglio, Passo, PRIMA_DI_RIDISEGNARE, useFoglioDelModulo } from "../lavoro/foglio.tsx";
 import { aGruppi } from "../lavoro/iban.ts";
@@ -145,7 +146,9 @@ export default function Consegna() {
 function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: string; casa: string; oggi: string }) {
   const risposta = useActionData<typeof action>();
   const invio = useControllo(risposta);
-  const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
+  // Fino alla pagina dopo, se la consegna è registrata. Un campo spento non prende il fuoco: dopo un rifiuto si aspetta che torni acceso.
+  const inViaggio = useNavigation().state !== "idle";
+  const avviso = useFuocoSullErrore<HTMLDivElement>(inViaggio ? null : risposta);
   const gia = risposta?.esito === "gia-consegnato" ? risposta.consegne : null;
   // I campi dell'ultimo invio. Si ricordano qui, perché quando il controllo rilegge la pagina React Router butta la risposta.
   const [inviati, setInviati] = useState(risposta?.campi ?? null);
@@ -155,7 +158,9 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
   // Delle mie contano solo le contabili che c'erano già: quella che carico adesso è di questa consegna.
   const [giaCaricate] = useState(() => ora.caricate.map((c) => c.id));
   // Qui e non nel modulo, che riparte quando il conto cambia: la contabile resta, con il suo avviso (fine del pezzo 6).
-  const contabile = useContabile(casaId, inviati?.contabile ?? "");
+  // Il netto lo dice il modulo, con ciò che ci si scrive: è la cifra che si cerca nella contabile.
+  const [netto, setNetto] = useState<number | null>(null);
+  const contabile = useContabileDellaConsegna(casaId, inviati?.contabile ?? "", netto, inViaggio || invio[0] === "controllo");
   // L'invio non è arrivato, e intanto un'altra persona ha consegnato gli stessi incassi: i soldi possono essere usciti due volte.
   const daUnAltro = invio[0] === "non-registrato" && Boolean(inviati?.incassi.some((id) => !ora.incassi.some((i) => i.id === id)));
   // Il bonifico può essere già partito su un conto che non è più il suo: si dice anche se il rifiuto è per un altro motivo, o se quei
@@ -235,6 +240,7 @@ function DaRegistrare({ ora, casaId, casa, oggi }: { ora: DaConsegnare; casaId: 
               invio={invio}
               daUnAltro={daUnAltro}
               contabile={contabile}
+              seguiIlNetto={setNetto}
               ridisegna={setDaVedere}
             />
           ) : (
@@ -353,7 +359,8 @@ function Modulo({
   delServer,
   invio,
   daUnAltro,
-  contabile: { caricamento: arrivata, carica },
+  contabile: delBonifico,
+  seguiIlNetto,
   ridisegna,
 }: {
   ora: DaConsegnare;
@@ -363,7 +370,8 @@ function Modulo({
   delServer: Impedimento | null;
   invio: ReturnType<typeof useControllo>;
   daUnAltro: boolean;
-  contabile: ReturnType<typeof useContabile>;
+  contabile: ReturnType<typeof useContabileDellaConsegna>;
+  seguiIlNetto: (netto: number | null) => void;
   ridisegna: (campi: FormData | null) => void;
 }) {
   const [spuntati, setSpuntati] = useState(() => ora.incassi.map((i) => i.id).filter((id) => !campi || campi.incassi.includes(id)));
@@ -377,12 +385,14 @@ function Modulo({
   // Il mezzo scelto per questa volta: finché nessuno sceglie, segue ciò che chi riceve preferisce, anche se intanto cambia.
   const [scelto, setScelto] = useState(campi && campi.mezzo !== preferito(campi.preferenza) ? campi.mezzo : null);
   // Una contabile sparita la conosce solo il server: è come non averla caricata, e lo si dice finché non se ne sceglie un'altra.
-  const sparita = delServer?.perche === "contabile" && arrivata.stato === "caricata" && arrivata.id === campi?.contabile;
-  const caricamento = sparita ? VUOTO : arrivata;
+  const sparita = delServer?.perche === "contabile" && delBonifico.caricata !== null && delBonifico.caricata.id === campi?.contabile;
   const { righe, incassato, compenso, netto, visto } = ilRiepilogo(ora, { ...scritti, incassi: spuntati });
   const { mezzo, soloBonifico } = mezzoDaUsare(ora, netto, scelto);
   const conBonifico = mezzo === "bonifico";
-  const contabile = conBonifico && caricamento.stato === "caricata" ? caricamento.id : "";
+  const contabile = (conBonifico && !sparita && delBonifico.caricata?.id) || "";
+  useEffect(() => {
+    seguiIlNetto(netto);
+  }, [netto, seguiIlNetto]);
   const adesso = { ...scritti, incassi: spuntati, visto: "", mezzo, contabile, preferenza: ora.preferenza ?? "agenzia", conto: ora.conto?.id ?? "" };
   // La delega già servita la conosce solo il server: vale finché nome e data restano quelli.
   const stessaDelega = campi?.altraPersona && scritti.altraPersona && campi.nome === scritti.nome && campi.delegaDel === scritti.delegaDel;
@@ -392,8 +402,13 @@ function Modulo({
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
-  const inCaricamento = impedimento?.perche === "contabile" && caricamento.stato === "in-corso";
-  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? (inCaricamento ? "La contabile si sta caricando." : inParole(impedimento, ora.chi)) : null;
+  // Quando la contabile arriva, i pulsanti che l'hanno mandata spariscono e questi salgono dov'erano: il secondo di due tocchi registrerebbe la
+  // consegna. Se è partita da sola nessuno stava premendo, e il primo tocco conta subito.
+  const troppoPresto = useIlTempoDiVederla(delBonifico.caricata?.premuta ? delBonifico.caricata.id : null, false);
+  const inCaricamento = impedimento?.perche === "contabile" && (delBonifico.parteDaSolo || delBonifico.inCorso || delBonifico.aspetta);
+  // Il netto non si trova, o non si sa: che cosa fare è sopra, accanto al file.
+  const decide = impedimento?.perche === "contabile" && delBonifico.caricata === null && delBonifico.cifra.avviso !== null;
+  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? (inCaricamento ? "La contabile si sta caricando." : decide ? "Prima scegli un altro file, o carica comunque questo." : inParole(impedimento, ora.chi)) : null;
   const daCorreggere = impedimento && campoDi(impedimento);
   // Il campo a cui si riferisce il motivo: lo screen reader lo legge anche lì. Mentre si compila non è ancora un errore.
   const delModulo = (nome: string, valore: string, descritto?: string) => ({
@@ -557,13 +572,12 @@ function Modulo({
       )}
 
       {!senzaRegola && conBonifico && (
-        <CampoDellaContabile
-          caricamento={caricamento}
-          carica={carica}
-          fermo={fermo}
+        <ContabileDellaConsegna
+          contabile={delBonifico}
+          netto={netto}
           chi={ora.chi}
-          descritto={motivo !== null && daCorreggere === "contabile" && "perche-spento"}
-          sbagliata={impedimento?.perche === "contabile" && impedimento.sparita === true}
+          sparita={sparita}
+          descritto={motivo !== null && daCorreggere === "contabile" ? "perche-spento" : null}
         />
       )}
 
@@ -650,7 +664,11 @@ function Modulo({
             />
           )}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}
-          <div className={filaDelFoglio}>
+          <div
+            className={filaDelFoglio}
+            onClickCapture={(evento) => {
+              if (troppoPresto(evento)) evento.preventDefault();
+            }}>
             <div className="flex flex-col laterale:flex-1">
               <PulsanteConPerche
                 id="perche-spento"

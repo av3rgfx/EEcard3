@@ -34,3 +34,11 @@ Le licenze delle librerie dentro i file che il browser scarica stanno in un file
   https://github.com/marquaye/scanic
   Nel suo WebAssembly ci sono tre librerie Rust, tutte con licenza a scelta MIT o Apache-2.0 (lette su crates.io il 27/12/2026):
   dlmalloc 0.2.10, once_cell 1.21.3 e wasm-bindgen 0.2.100.
+- pdfjs-dist 6.5.438, Apache-2.0, versione fissa (28/12/2026): legge il testo dei PDF e disegna le pagine senza testo.
+  https://github.com/mozilla/pdf.js
+- tesseract.js 7.0.0 e tesseract.js-core 7.0.0, Apache-2.0, versione fissa (28/12/2026): leggono le foto. Di tesseract.js si usa solo il Worker.
+  https://github.com/naptha/tesseract.js · https://github.com/naptha/tesseract.js-core
+- @tesseract.js-data/ita 1.0.0, versione fissa (28/12/2026): i dati per l'italiano. Il pacchetto dichiara MIT senza il testo; i dati vengono da tesseract-ocr/tessdata_best, Apache-2.0.
+  https://github.com/naptha/tessdata
+
+Questi quattro si servono come sono, fuori dai file fatti dalla costruzione: le loro licenze, e quelle di ciò che hanno dentro (testi in `app/licenze-degli-strumenti.md`), le aggiunge `app/strumenti-del-telefono.ts` allo stesso `/licenze.md`.

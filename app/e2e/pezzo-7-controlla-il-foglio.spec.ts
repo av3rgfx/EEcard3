@@ -13,7 +13,7 @@ import { NOMI_DEGLI_ANGOLI } from "../src/lavoro/prepara-la-foto.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { arrivaIn } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
 
 // «Controlla il foglio» (pezzo 7, sessione 7k; docs/storie-di-prova.md, «Pezzo 7», storia 1, passo 3): Luca fotografa il foglio della banca, lo guarda e lo
 // manda. Mercoledì 3 marzo 2027 dalle 10, in un database suo che alla fine sparisce. La coda delle foto, senza browser, è in tests/fogli.test.ts.
@@ -61,6 +61,7 @@ test.describe("Controlla il foglio", () => {
   const entra = async (browser: Browser, chi: string = LUCA, indirizzo = PAGINA, hasTouch = false) => {
     const contesto = await browser.newContext({ baseURL: APP, viewport: TELEFONO, hasTouch });
     const pagina = await contesto.newPage();
+    await conLImportoSempre(pagina);
     await clienteEntra(pagina, chi);
     await pagina.waitForURL(/\/casa(\/|$)/);
     const richieste: Request[] = [];
@@ -1327,33 +1328,73 @@ test.describe("Controlla il foglio", () => {
     await pagina.context().close();
   });
 
-  test("nessun sito esterno: il browser vieta di prenderne dati su ogni pagina, e nella costruzione non c'è niente che ne cerchi uno", async ({ browser, request }) => {
-    const regola = "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  test("nessun sito esterno: il browser vieta di prenderne qualunque cosa su ogni pagina, e nella costruzione non c'è niente che ne cerchi uno", async ({ browser, request }) => {
+    const regola =
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     for (const indirizzo of ["/", "/entra", "/una-pagina-che-non-c-e"]) expect((await request.get(`${APP}${indirizzo}`)).headers()["content-security-policy"]).toBe(regola);
     const { pagina, richieste } = await entra(browser);
     await scegli(pagina, jpeg(foglio));
     await expect(pagina.getByText(LINEE)).toBeVisible(PREPARATA);
     await premi(pagina, "Raddrizza il foglio");
     await pronte(pagina, 1);
-    // Una libreria che ci provasse si ferma qui: il browser non la lascia uscire.
-    const fermata = await pagina.evaluate(async () => {
-      const vietato = new Promise((si) => {
-        addEventListener("securitypolicyviolation", (e) => {
-          si(`${e.effectiveDirective} ${e.blockedURI}`);
-        });
+    // Una libreria che ci provasse si ferma qui, in qualunque modo: il browser non la lascia uscire. E niente diventa codice, se non i nostri file.
+    const fermate = await pagina.evaluate(async () => {
+      const viste: string[] = [];
+      addEventListener("securitypolicyviolation", (e) => {
+        viste.push(`${e.effectiveDirective} ${e.blockedURI}`);
       });
-      await fetch("https://cdn.esempio.invalid/modello").catch(() => null);
-      return Promise.race([vietato, new Promise((si) => setTimeout(si, 2000, "nessuno l'ha fermata"))]);
+      const da = "https://cdn.esempio.invalid/";
+      const metti = (nome: string, cosa: object) => {
+        document.head.append(Object.assign(document.createElement(nome), cosa));
+      };
+      const prova = async (fai: () => unknown) => {
+        try {
+          await fai();
+        } catch {
+          // Fermato.
+        }
+      };
+      await prova(() => fetch(`${da}dati`));
+      metti("script", { src: `${da}script` });
+      metti("link", { rel: "stylesheet", href: `${da}stile` });
+      metti("img", { src: `${da}immagine` });
+      await prova(() => new FontFace("Altro", `url(${da}carattere)`).load());
+      await prova(() => new Worker(URL.createObjectURL(new Blob(["1"]))));
+      await prova(() => import(/* @vite-ignore */ URL.createObjectURL(new Blob(["1"], { type: "text/javascript" }))));
+      await prova(() => (0, eval)("1"));
+      for (let n = 0; n < 40 && viste.length < 8; n += 1) await new Promise((si) => setTimeout(si, 50));
+      return viste.sort();
     });
-    expect(fermata).toBe("connect-src https://cdn.esempio.invalid/modello");
+    expect(fermate).toEqual([
+      "connect-src https://cdn.esempio.invalid/dati",
+      "font-src https://cdn.esempio.invalid/carattere",
+      "img-src https://cdn.esempio.invalid/immagine",
+      "script-src eval",
+      "script-src-elem blob",
+      "script-src-elem https://cdn.esempio.invalid/script",
+      "style-src-elem https://cdn.esempio.invalid/stile",
+      "worker-src blob",
+    ]);
     expect(richieste.map((r) => new URL(r.url())).filter((u) => u.protocol.startsWith("http") && u.origin !== APP && u.hostname !== "cdn.esempio.invalid")).toEqual([]);
     const cartella = new URL("../build-prova/client/", import.meta.url);
     const file = readdirSync(new URL("assets/", cartella)).filter((f) => f.endsWith(".js"));
     expect(file.some((f) => f.startsWith("scanic-"))).toBe(true);
     for (const f of file) expect([f, /jsdelivr|unpkg|cdnjs/.exec(readFileSync(new URL(`assets/${f}`, cartella), "utf8"))]).toEqual([f, null]);
-    // Chi scarica scanic ne riceve anche la licenza.
+    // Gli strumenti che leggono un documento lavorano in un Worker, che segue la regola del suo file: prende solo da qui. Quello di tesseract.js ha
+    // dentro l'indirizzo di un altro sito, che senza i nostri percorsi userebbe.
+    const strumenti = readdirSync(new URL("assets/strumenti/", cartella), { recursive: true, encoding: "utf8" }).filter((f) => /\.\w+$/.test(f) && !/\.0$|\.438$/.test(f)).sort();
+    expect(strumenti.map((f) => f.replace(/^.*\//, ""))).toEqual([
+      "jbig2.wasm", "openjpeg.wasm", "pdf.worker.min.mjs", "qcms_bg.wasm", "worker.min.js",
+      "tesseract-core-lstm.wasm.js", "tesseract-core-relaxedsimd-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js", "ita.traineddata.gz",
+    ]);
+    for (const f of strumenti) expect([f, (await request.get(`${APP}/assets/strumenti/${f}`)).headers()["content-security-policy"]]).toEqual([f, "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"]);
+    // Chi li scarica ne riceve anche le licenze: quelle di ciò che entra nella costruzione, dei file serviti così come sono, e di ciò che hanno dentro.
     const licenze = await (await request.get(`${APP}/licenze.md`)).text();
-    expect([licenze.includes("scanic - 1.8.0 (MIT)"), licenze.includes("Permission is hereby granted")]).toEqual([true, true]);
+    const titoli = licenze.split("\n").filter((riga) => riga.startsWith("## "));
+    for (const di of ["scanic - 1.8.0 (MIT)", "pdfjs-dist - 6.5.438 (Apache-2.0)", "pdfjs-dist, wasm/LICENSE_JBIG2", "tesseract.js - 7.0.0 (Apache-2.0)", "tesseract.js-core - 7.0.0 (Apache-2.0)", "@tesseract.js-data/ita - 1.0.0 (Apache-2.0)", "Leptonica (BSD-2-Clause), in: motore di tesseract.js", "wasm-bindgen (MIT o Apache-2.0), in: WebAssembly di scanic e di pdf.js", "dlmalloc (MIT o Apache-2.0), in: WebAssembly di scanic e di pdf.js",
+      "core-js (MIT), in: pdf.js", "base64-js (MIT), in: tesseract.js, worker", "is-url (MIT), in: tesseract.js, worker", "wasm-feature-detect (Apache-2.0), in: tesseract.js, worker",
+      "Emscripten (MIT o NCSA), in: motore di tesseract.js", "musl (MIT), in: motore di tesseract.js", "libc++abi (Apache-2.0 con l'eccezione di LLVM), in: motore di tesseract.js"]) expect(titoli).toContain(`## ${di}`);
+    expect([licenze.includes("Permission is hereby granted"), licenze.includes("Apache License")]).toEqual([true, true]);
     await pagina.context().close();
   });
 });

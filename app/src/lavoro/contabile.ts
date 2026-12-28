@@ -12,8 +12,8 @@ export const PRIMI_BYTE = 1024;
 
 // La consegna che ha già questo stesso file.
 export type GiaIn = Indirizzo & { giorno: string; numero: number | null; anno: number | null };
-export const giaInParole = (g: GiaIn) =>
-  `Questo PDF è già la contabile di un'altra consegna: ${g.numero === null ? "" : `n.\u00a0${String(g.numero)}/${String(g.anno)}, `}${ilGiorno(g.giorno)}, ${indirizzoBreve(g)}. Controlla di aver scelto quello giusto.`;
+export const giaInParole = (g: GiaIn, fotografata: boolean) =>
+  `Questo ${fotografata ? "foglio" : "PDF"} è già la contabile di un'altra consegna: ${g.numero === null ? "" : `n.\u00a0${String(g.numero)}/${String(g.anno)}, `}${ilGiorno(g.giorno)}, ${indirizzoBreve(g)}. Controlla di aver scelto quello giusto.`;
 
 // Qui il file non c'entra: ce ne sono troppi, suoi o di tutti (pdf-da-fuori.server.ts). Le stesse frasi per chi abita, per chi lavora in agenzia
 // e per una foto. Nella pagina, dopo un no, il file si sceglie di nuovo.
@@ -31,6 +31,7 @@ export function rifiutoSubito(peso: number, inizio: Uint8Array): Rifiuto | null 
   return /^\s*%PDF-\d/.test(new TextDecoder().decode(inizio)) ? null : "non-pdf";
 }
 
+export const NON_VA_BENE = "Questo file non va bene. Serve il PDF della banca, una schermata dell'app o una foto del foglio.";
 // Oltre un secondo e mezzo: un PDF onesto si apre in un decimo (sessione 7j). La stessa frase per tutti e due.
 export const CI_METTE_TROPPO = "Questo PDF ci mette troppo ad aprirsi. Scaricalo di nuovo dal sito della banca.";
 
@@ -39,7 +40,7 @@ export function rifiutoInParole(perche: Rifiuto): string {
     case "ci-mette-troppo":
       return CI_METTE_TROPPO;
     case "non-pdf":
-      return "Questo file non è un PDF. Serve la contabile in PDF, com'è scaricata dal sito della banca: una foto o una schermata non vanno bene.";
+      return NON_VA_BENE;
     case "non-si-apre":
       return "Questo PDF non si apre: è rovinato, o protetto da una password. Scarica di nuovo la contabile dal sito della banca.";
     case "troppo-grande":

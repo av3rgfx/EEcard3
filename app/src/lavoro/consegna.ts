@@ -295,7 +295,7 @@ export function inParole(i: Impedimento, chi: string): string {
     case "rappresentante":
       return `${chi} non ha un rappresentante oggi: senza, nessuno può ${i.conBonifico ? "confermare il bonifico" : "ritirare"}.`;
     case "contabile":
-      return i.sparita ? "La contabile non c'è più: caricala di nuovo." : "Carica la contabile del bonifico: serve il PDF della banca.";
+      return i.sparita ? "La contabile non c'è più: caricala di nuovo." : "Carica la contabile del bonifico: il PDF della banca, una schermata o una foto del foglio.";
     case "nome":
       return "Scrivi nome e cognome di chi ritira.";
     case "data-della-delega":

@@ -1,8 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 // server.js da solo (pezzo 7, sessione 7j; ARCHITECTURE.md, «Esiti della sessione 7j»): che cosa fa di un file quando l'app ha già detto di no.
@@ -12,11 +14,14 @@ const PORTA = 20_000 + (process.pid % 10_000);
 const cartella = mkdtempSync(path.join(tmpdir(), "connetto-server-"));
 writeFileSync(
   path.join(cartella, "index.mjs"),
-  `export const assetsBuildDirectory = "nessuna", publicPath = "/", basename = "/", ssr = true, isSpaMode = false, prerender = [], future = {}, routeDiscovery = { mode: "initial" };
+  `export const assetsBuildDirectory = ${JSON.stringify(path.join(cartella, "client"))}, publicPath = "/", basename = "/", ssr = true, isSpaMode = false, prerender = [], future = {}, routeDiscovery = { mode: "initial" };
 export const assets = { version: "1", url: "/x.js", entry: { module: "/x.js", imports: [] }, routes: {} };
 export const entry = { module: { default: () => new Response("pagina") } };
 export const routes = { no: { id: "no", path: "casa/:casa/contabile/foto", module: { action: () => new Response("Una frase.", { status: 422 }) } } };\n`,
 );
+const MOTORE = "leggi le foto;\n".repeat(20_000);
+mkdirSync(path.join(cartella, "client/assets/strumenti"), { recursive: true });
+writeFileSync(path.join(cartella, "client/assets/strumenti/motore.js"), MOTORE);
 const MINUTO_CORTO = `data:text/javascript,const vero = globalThis.setTimeout; globalThis.setTimeout = (fa, ms, ...a) => vero(fa, ms === 60000 ? 1500 : ms, ...a);`;
 let app: ChildProcess;
 let avvisi = "";
@@ -45,6 +50,31 @@ async function collegamento() {
   return { strada, manda, comincia, risposte: () => letto.split("HTTP/1.1 422").length - 1, letto: () => letto };
 }
 
+// Il perché è in server.js: in brotli diciassette scaricamenti insieme spegnevano l'app (prova/memoria.ts).
+test("un file si comprime solo in gzip, qualunque cosa sappia leggere il browser", async () => {
+  const chiedi = (sa?: string) =>
+    new Promise<{ come?: string; varia?: string; corpo: Buffer }>((si, no) => {
+      get({ host: "127.0.0.1", port: PORTA, path: "/assets/strumenti/motore.js", headers: sa === undefined ? {} : { "accept-encoding": sa } }, (r) => {
+        const pezzi: Buffer[] = [];
+        r.on("data", (pezzo: Buffer) => pezzi.push(pezzo)).on("end", () => {
+          si({ come: r.headers["content-encoding"], varia: r.headers.vary, corpo: Buffer.concat(pezzi) });
+        });
+      }).on("error", no);
+    });
+  for (const sa of ["gzip, deflate, br", "gzip, deflate, br, zstd", "br;q=1.0, gzip;q=0.5", "*"]) {
+    const { come, varia, corpo } = await chiedi(sa);
+    expect([sa, come, varia]).toEqual([sa, "gzip", "Accept-Encoding"]);
+    expect(corpo.length).toBeLessThan(MOTORE.length / 10);
+    expect(gunzipSync(corpo).toString()).toBe(MOTORE);
+  }
+  // Chi non sa leggere il gzip lo riceve com'è.
+  for (const sa of ["br", "deflate", "identity", "gzip;q=0", undefined]) {
+    const { come, corpo } = await chiedi(sa);
+    expect([sa, come, corpo.toString() === MOTORE]).toEqual([sa, undefined, true]);
+  }
+});
+
+// L'ultima di queste spegne l'app: resta in fondo.
 describe("un file, dopo un «no»", () => {
   test("poco sopra i 20 MB si legge fino in fondo: chi l'ha mandato riceve la frase, e il collegamento serve ancora, anche dopo", async () => {
     const { strada, manda, comincia, risposte, letto } = await collegamento();
