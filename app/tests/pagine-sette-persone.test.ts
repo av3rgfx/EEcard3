@@ -648,9 +648,10 @@ beforeAll(async () => {
     insert into ricevuta (id, consegna_id, agenzia_id, anno, numero) values ('${RICEVUTA_DELLA_CONSEGNA}', '${ID_CONSEGNA}', '${ID_AGENZIA}', 2020, 1);
     insert into file_della_ricevuta (ricevuta_id, tipo, contenuto)
       select '${RICEVUTA_DELLA_CONSEGNA}', tipo, decode('${PDF_PICCOLO.toString("hex")}', 'hex') from (values ('foglio'), ('pdf')) t(tipo); commit`);
+  // Il giorno in cui è scritto è quello della storia, non quello vero del database: a 20 giorni di distanza «sono altri soldi?» non uscirebbe più.
   await prova.pool.query(`begin; set local session_replication_role = replica;
-    insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id)
-      select '${ID_BONIFICO}', casa_id, agenzia_id, incarico_id, persona_id, '2025-10-10', 90000, 'bonifico', da_lavoro_id from consegna where id = '${ID_CONSEGNA}';
+    insert into consegna (id, casa_id, agenzia_id, incarico_id, persona_id, giorno, importo, mezzo, da_lavoro_id, registrata_il)
+      select '${ID_BONIFICO}', casa_id, agenzia_id, incarico_id, persona_id, '2025-10-10', 90000, 'bonifico', da_lavoro_id, '2026-12-15T09:00:00Z' from consegna where id = '${ID_CONSEGNA}';
     insert into parte_della_consegna (consegna_id, canone_del_mese_id, incassato, calcolato, compenso)
       select '${ID_BONIFICO}', canone_del_mese_id, importo, 0, 0 from parte_dell_incasso where incasso_id = '${RICEVUTA_CON_ANNA}';
     update incasso set consegna_id = '${ID_BONIFICO}' where id = '${RICEVUTA_CON_ANNA}';
@@ -1460,7 +1461,7 @@ describe("chi non può aprire una pagina non può nemmeno mandarle un modulo", (
     const incarico = (await prova.pool.query<{ prima: string; versione: string }>("select to_json(i)::text as prima, versione::text from incarico i where casa_id = $1 order by versione desc limit 1", [ID_TIGLI])).rows[0];
     const quanto = (await prova.pool.query<{ dovuto: number }>("select canone + oneri as dovuto from locazione where id = $1", [ID_LOCAZIONE_IN_CORSO])).rows[0]?.dovuto ?? 0;
     const campi = { mesi: `2026-12-01/${String(quanto)}`, quanto: "tutto", incarico: incarico?.versione ?? "", base: "estratto-conto", accreditato: "2026-12-14", "altri-soldi": ID_BONIFICO };
-    // Il bonifico di ƎE a Marta qui è scritto oggi: potrebbero essere quei soldi, e senza dire che sono altri non si registra.
+    // Il bonifico di ƎE a Marta qui è scritto nel giorno della storia: potrebbero essere quei soldi, e senza dire che sono altri non si registra.
     const senzaDirlo = { ...campi, "altri-soldi": "" };
     const manda = (r: Request) => esitoDi(() => action({ request: r, params: { casa: ID_TIGLI }, context: {} }));
     await aMano(`update incarico set dove_paga = 'bonifico-proprietario', compenso_trattenuto = null, compenso_come = null, compenso_valore = null, compenso_iva = null, termine_giorni = null, numero_visibile = false where casa_id = '${ID_TIGLI}'`);

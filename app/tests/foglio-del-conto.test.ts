@@ -207,6 +207,8 @@ describe("la carta di chi abita resta finché manca una delle due", () => {
     await consegna(4, "", {}, IERI);
     expect(await carta(4)).toMatchObject({ consegnatoIl: IERI });
     await informativa(4);
+    // Il database scrive il suo giorno vero, che può venire dopo quelli della storia: qui è quello in cui sono state segnate.
+    await prova.pool.query(`begin; set local session_replication_role = replica; update dove_si_paga set creata_il = '${IERI}T12:00:00Z'; update informativa set creata_il = '${OGGI}T12:00:00Z'; commit`);
     // Fatte tutte e due, resta fino a sera e poi se ne va.
     expect(await carta(4)).not.toBeNull();
     expect(await carta(4, DOMANI)).toBeNull();

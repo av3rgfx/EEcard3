@@ -1767,6 +1767,8 @@ Le ultime tre non sono state toccate. Della coda metà è il piano e metà la le
 | il file non parte più | la pagina aspetta e basta | dopo 30 s chiede com'è andata |
 | il file è partito, la risposta non arriva | lo stesso | dopo 90 s |
 
+**Le prove reggono anche con il passare delle date.** La sessione orchestratrice le ha rifatte con l'orologio di Node e di PostgreSQL spostato avanti insieme. *Prove del codice:* verdi il 31/12 alle 23:50 e il 1/1 alle 00:10 e alle 10:00; dal 4/1/2027 una diventava rossa da sola, dal 4/2/2027 un'altra, perché il database scrive il suo giorno vero accanto a quelli inventati della storia. Adesso il giorno lo scrive la prova, e quei due file sono verdi il 28/12, il 4/1, il 4/2 e il 15/5. *Prove nel browser:* quelle del pezzo 7 hanno i giorni scritti a mano e restano verdi anche dopo (143 su 143, con l'orologio al 15/2/2027 e al 10/5/2027); le altre 154, che contano da oggi (`app/e2e/giorni.ts`), al 1/1/2027.
+
 **Memoria,** rimisurata perché è cambiato `programmi.server.ts` (`npm run memoria`, contenitore da 256 MB, 45 secondi con il lavoro del banco, venti contabili e foto insieme e dodici scaricamenti del motore delle foto):
 
 | | Picco | Come lo conta `docker stats` | Ricevuta più lenta |
