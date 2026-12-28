@@ -31,6 +31,11 @@ const UN_PEZZO = 256 * 1024;
 // La rete che cambia a metà (dal Wi-Fi al cellulare) qui sembra ancora aperta: senza un limite si aspettano minuti byte che non arrivano, e
 // chi ha mandato il file legge «Controllo se è arrivata…» senza poter premere di nuovo. Lenta non è muta: a ogni pezzo si ricomincia.
 const SILENZIO_MS = 15_000;
+// E chi manda un byte ogni tanto non è mai muto: con cinque file ciascuno, quattro persone terrebbero tutti i posti dei clienti. Dopo il primo
+// minuto un file deve essere arrivato ad almeno 50 KB al secondo, meno di un cellulare con poco segnale; uno piccolo in un minuto arriva
+// comunque (sessione 7m).
+const PRIMO_MINUTO_MS = 60_000;
+const BYTE_AL_MS = 50;
 // Quanti file stanno insieme sul disco, che è temporaneo e di tutti: cinque per persona, così una sola non lo riempie, e venti fra tutti i
 // clienti, cioè 400 MB. Che una sola non faccia aspettare le altre lo fa la fila, che passa a turno. Chi lavora in agenzia ha solo il suo limite: i clienti non gli tolgono il posto. Oltre, si dice di no prima di
 // leggere un byte (sessione 7j).
@@ -108,9 +113,10 @@ export async function conIlPdf<Esito>({ chi, corpo, dichiarati, daFoto }: Arriva
 const rifiutoDaVedere = async (file: string, peso: number): Promise<Rifiuto | null> => rifiutoSubito(peso, await pezzoDi(file, 0)) ?? ((await finisce(file, peso)) ? null : "non-si-apre");
 
 // Quanti byte sono arrivati davvero, e la loro impronta. Il corpo si scrive sul disco man mano, contando: oltre il massimo, o se non arriva
-// più niente, si smette di leggere.
+// più niente o quasi, si smette di leggere.
 export async function scrivi(corpo: ReadableStream<Uint8Array>, file: string): Promise<Scritto> {
   let peso = 0;
+  const inizio = performance.now();
   const conto = createHash("sha256");
   const silenzio = new AbortController();
   const attesa = setTimeout(() => {
@@ -123,6 +129,7 @@ export async function scrivi(corpo: ReadableStream<Uint8Array>, file: string): P
         for await (const pezzo of pezzi) {
           attesa.refresh();
           peso += pezzo.length;
+          if (performance.now() - inizio > PRIMO_MINUTO_MS + peso / BYTE_AL_MS) silenzio.abort();
           if (peso > PESO_DELLA_CONTABILE) return;
           conto.update(pezzo);
           yield pezzo;

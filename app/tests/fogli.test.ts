@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { spedito } from "../src/lavoro/carica-la-contabile.tsx";
 import { Fogli, PRIMA_DI_MANDARLA_MS, PRIMA_DI_RIPROVARE_MS, PRIMA_DI_RIUNIRE_MS, UN_LAVORO_LASCIATO_MS, type Risposta, type Strumenti } from "../src/lavoro/fogli.ts";
+import { ATTESA_MASSIMA_MS as ATTESA_MASSIMA_DEL_SERVER_MS } from "../src/lavoro/pdf-da-fuori.server.ts";
 import { FotoNonVa, giraGliAngoli, sonoUnFoglio, sullaFotoDiPartenza, type Angoli, type Preparata } from "../src/lavoro/prepara-la-foto.ts";
 
 // Le pagine fotografate mentre la pagina è aperta (pezzo 7, sessione 7k): nessuna persa, nessuna doppia, sempre nell'ordine che si vede. Senza
@@ -624,4 +625,71 @@ describe("il foglio", () => {
 
 test("chi ha già fermato l'invio non resta ad aspettare una risposta che non arriva", async () => {
   expect(await spedito(new Blob(["foto"]), "/mai", AbortSignal.abort(), () => undefined)).toBeNull();
+});
+
+// Quando la rete tace nei due sensi il telefono può non accorgersene: la pagina restava su «La controllo…» per cinque minuti, anche se il server
+// aveva smesso dopo quindici secondi (sessione 7m, voce 55).
+describe("un invio che non dà più segni di vita", () => {
+  class Finto {
+    static ultimo: Finto;
+    upload: { onprogress?: (e: { loaded: number; total: number }) => void } = {};
+    onload?: () => void;
+    onabort?: () => void;
+    timeout = 0;
+    status = 200;
+    responseText = "ok";
+    fermato = false;
+    constructor() {
+      Finto.ultimo = this;
+    }
+    open() {}
+    setRequestHeader() {}
+    send() {}
+    abort() {
+      this.fermato = true;
+      this.onabort?.();
+    }
+    avanza(loaded: number) {
+      this.upload.onprogress?.({ loaded, total: 100 });
+    }
+  }
+  beforeEach(() => {
+    vi.stubGlobal("XMLHttpRequest", Finto);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const invia = () => {
+    let esito: Awaited<ReturnType<typeof spedito>> | undefined;
+    void spedito(new Blob(["file"]), "/dove", new AbortController().signal, () => undefined).then((e) => { esito = e; });
+    return { esito: () => esito, rete: Finto.ultimo };
+  };
+
+  test("se a metà non parte più niente, dopo mezzo minuto è caduta la rete", async () => {
+    const { esito, rete } = invia();
+    await vi.advanceTimersByTimeAsync(20_000);
+    rete.avanza(40);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(esito()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect([esito(), rete.fermato]).toEqual([null, true]);
+  });
+  test("se è partita tutta si aspetta quanto può metterci il server, che tiene in fila quaranta secondi: un minuto e mezzo, non cinque", async () => {
+    const { esito, rete } = invia();
+    rete.avanza(100);
+    await vi.advanceTimersByTimeAsync(ATTESA_MASSIMA_DEL_SERVER_MS + 20_000);
+    expect(esito()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect([esito(), rete.fermato]).toEqual([null, true]);
+  });
+  test("lenta ma viva va avanti; e dopo la risposta non si ferma più niente", async () => {
+    const { esito, rete } = invia();
+    for (let n = 1; n <= 10; n++) {
+      await vi.advanceTimersByTimeAsync(25_000);
+      rete.avanza(n * 10);
+    }
+    rete.onload?.();
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect([esito(), rete.fermato]).toEqual([{ testo: "ok", stato: 200 }, false]);
+  });
 });

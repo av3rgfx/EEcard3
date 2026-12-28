@@ -5,6 +5,11 @@ import { PRIMI_BYTE, rifiutoSubito, type Rifiuto } from "./contabile.ts";
 
 // Oltre, la rete è caduta senza dirlo.
 const ATTESA_MASSIMA_MS = 5 * 60_000;
+// Se tace nei due sensi il telefono può non accorgersene. Il server lascia un file dopo quindici secondi di silenzio (pdf-da-fuori.server.ts);
+// quando è partito tutto lo tiene in fila al massimo quaranta secondi, e ci lavora per pochi: gli ultimi byte possono essere ancora in viaggio.
+// Se ci si sbaglia non si perde niente: la pagina chiede com'è andata, e lo stesso invio non si scrive due volte (sessione 7m).
+const NON_PARTE_PIU_MS = 30_000;
+const NON_RISPONDE_MS = 90_000;
 
 export function rispostaDi<R extends object>(testo: string): Partial<R> {
   try {
@@ -35,17 +40,30 @@ export async function cheCosE(file: File): Promise<"pdf" | "foto" | Rifiuto | "n
 }
 // Il file com'è, senza il suo nome.
 export function spedisci(invio: XMLHttpRequest, file: Blob | null, dove: string, quando: { partito: (percento: number) => void; risposta: (testo: string, stato: number) => void; caduta: () => void }, tipo = "application/pdf") {
+  let sveglia: ReturnType<typeof setTimeout>;
+  const ancora = (ms: number) => {
+    clearTimeout(sveglia);
+    sveglia = setTimeout(() => {
+      invio.abort();
+    }, ms);
+  };
   invio.upload.onprogress = ({ loaded, total }) => {
+    ancora(loaded < total ? NON_PARTE_PIU_MS : NON_RISPONDE_MS);
     quando.partito(total > 0 ? Math.floor((loaded / total) * 100) : 0);
   };
   invio.onload = () => {
+    clearTimeout(sveglia);
     quando.risposta(invio.responseText, invio.status);
   };
   // «onabort»: anche il browser la può fermare, se chi guarda ferma una pagina che si ricarica piano.
-  invio.onerror = invio.ontimeout = invio.onabort = quando.caduta;
+  invio.onerror = invio.ontimeout = invio.onabort = () => {
+    clearTimeout(sveglia);
+    quando.caduta();
+  };
   invio.open("POST", dove);
   invio.timeout = ATTESA_MASSIMA_MS;
   invio.setRequestHeader("Content-Type", tipo);
+  ancora(file ? NON_PARTE_PIU_MS : NON_RISPONDE_MS);
   invio.send(file);
 }
 // Lo stesso, per chi aspetta la risposta. Fermato da chi l'ha chiesto, è come se fosse caduto: chi chiede non ascolta più.
