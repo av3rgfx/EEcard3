@@ -101,6 +101,7 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - (32) **Obbligatoria.** Un accredito scritto con il mese sbagliato: gli stessi soldi, riscritti con il giorno giusto, passano senza domanda. Basterebbe una riga che non blocca, «È di 32 giorni fa: ricontrolla il mese».
 - (17) Senza JavaScript «È arrivato di meno» con il campo vuoto ridà la pagina senza dire perché (`arrivo.tsx`).
 - (20) Mentre la registrazione è in viaggio su una rete lenta il fuoco cade sulla pagina e non c'è nessun annuncio (`componenti.tsx`).
+- Se arrivano più soldi di quanto manca, la pagina dice a chi lavora che non si registrano, ma non dove segnarli né a chi dirlo: serve finché non c'è la conferma dei soldi in più (clienti simulati della 7m).
 - «Annulla», negli 8 secondi, per 0,7 secondi non risponde, e ogni tocco dato troppo presto fa ripartire l'attesa: chi lo tocca più volte in fretta non annulla finché non si ferma, e niente lo dice (rilettura finale della 7m).
 - (25) Per un giorno detto a voce si legge «accredito del…», parola della banca (`arrivo.ts`).
 - (26) Solo a mano: con la casa di un indirizzo e l'affitto di un'altra della stessa agenzia l'arrivo si registra e poi la pagina non si trova (`lavoro-arrivo.tsx`); senza JavaScript, una data sbagliata con «Me l'ha detto» parla dell'estratto conto, e una data a metà, o fuori dai limiti, nel campo nascosto ferma l'invio senza dirlo; il quaderno accetta dal database una fonte diversa da quella del suo arrivo, anche se l'app la scrive giusta.

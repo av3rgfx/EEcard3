@@ -1,497 +1,79 @@
 # Stato del progetto
 
-## Punto di ripresa (28 dicembre 2026, costruzione: sessione 7l)
-Fatta **per intero** la **sessione 7l «È il file giusto?»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7l»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7l». **A che pezzo siamo:** pezzo 7, nove sessioni di dieci; la prossima, l'ultima, è la **7m «Controlli di fine pezzo»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7k ([#176](https://github.com/av3rgfx/EEcard3/pull/176), `566fe14`) è nel ramo principale, con i controlli verdi. **Dependabot:** la proposta settimanale ([#177](https://github.com/av3rgfx/EEcard3/pull/177), `6119baa`) è già unita; scanic resta alla 1.8.0 e sharp non è cambiato. *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **Luca sceglie la contabile, e prima dell'invio Connetto cerca nel documento l'importo dell'affitto.** Se c'è, si legge «Nel documento c'è l'importo: 1.275,00 €.»; se non c'è, «Hai scelto il file giusto?», con i nomi di chi lo vedrà. Può sempre scegliere «Carica comunque»;
-- **vale per il PDF della banca, le schermate e le foto,** anche storte o in ombra, e per i PDF fatti di immagini;
-- **se la foto non si legge, o il controllo non parte,** lo dice e si può mandare lo stesso. Aspetta al massimo 25 secondi. Un PDF con la password, o scaricato a metà, non si controlla: Connetto lo rifiuta subito dopo l'invio, con il perché;
-- **se cambiano la foto o i mesi il controllo si rifà.** Avvisa anche con la contabile di marzo e aprile insieme, se intanto marzo è stato pagato. **Non distingue due mesi con lo stesso canone:** la contabile di marzo mandata per aprile passa, perché guarda solo l'importo;
-- **anche Sara può fotografare la contabile di ƎE,** con le stesse linee sul foglio. Lì si cerca il netto della consegna; se il netto è ancora «Da calcolare» non si controlla niente, e il file parte quando preme lei;
-- **niente esce dal telefono per il controllo:** si legge lì dentro, e il testo non si conserva. Gli strumenti arrivano dal nostro sito, e solo quando servono: chi non manda niente non scarica niente in più;
-- **il controllo aiuta e basta.** Non conferma un pagamento e non riconosce una contabile già usata. La contabile di Luca resta facoltativa;
-- **la storia 1 è intera,** provata nel browser dall'inizio alla fine, con la foto della bolletta scelta per sbaglio.
-
-**Quanto ci prende** (96 fogli disegnati apposta, mai usati per scegliere come leggere; misura fatta una volta sola): 24 PDF su 24, 45 foto giuste su 57, e nessuno dei 15 documenti sbagliati preso per buono. **Il punto debole:** su un foglio a pagina piena e molto nitido, o raddrizzato, a volte perde proprio la riga della cifra, e l'avviso compare anche se il file è giusto. Si riprende con foto vere, prima del pilota (docs/PIANO.md, 75). **Quei numeri sono ottimisti:** le foto erano disegnate tutte con un carattere facile da leggere. Rifatti dieci fogli con altri caratteri, con uno molto simile ad Arial ne ha letti 6 su 10. Con le contabili vere l'avviso può comparire più spesso su un file giusto; nessuno dei 36 documenti sbagliati rifatti con quei caratteri è stato preso per buono.
-
-**Pagine.** Due: «Contabile di marzo» e «Registra la consegna». Prima e dopo, telefono e computer, in [docs/schermate/7l/](docs/schermate/7l/).
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere, chiaro e scuro, anche con il testo al 200% e a 320 px. **Verdetto:** reggono, nessun problema bloccante o alto. **Compito assunto:** Luca dal telefono, dopo il bonifico; Sara al computer, in agenzia. **Primi 5 secondi:** un riquadro ambra che fa una domanda, e un pulsante forte che dice che cosa fare.
-
-| # | Gravità | Dove | Problema ed effetto | Correzione |
-|---|---|---|---|---|
-| 1 | Media | Luca, con un avviso | «…non vede niente finché non premi «Invia a Marta Ferri»», ma quel pulsante in quel momento non c'è | la frase dice «Carica comunque» |
-| 2 | Media | il controllo non parte | il pulsante arancione spingeva a cambiare un file di solito giusto | arancione e per primo «Carica comunque»; con gli altri due avvisi resta «Scegli un altro file» |
-| 3 | Bassa | Sara, con un avviso | sotto «Registra la consegna» spento si leggeva «Carica la contabile…», e lei l'aveva appena scelta | «Prima scegli un altro file, o carica comunque questo.» |
-
-*Lasciati, bassi:* con l'avviso «Cambia file» e «Scegli un altro file» fanno la stessa cosa (il primo tiene il fuoco e la pagina ferma); chi preme mentre si legge vede due rotelle. *Riviste anche le due schermate nate dopo la rilettura* (netto da calcolare, foto già caricata che non si legge): niente da correggere. *Nel primo giro di correzioni* cambia un solo stato che si vede, un altro file che ci mette ad arrivare (`file-che-arriva`): il pulsante spento dice «Aspetta che il file sia pronto.» e il fuoco resta lì; niente da correggere. *Nel secondo* anche «Scegli un altro file» si spegne mentre la contabile parte, come «Carica comunque» (`sara-mentre-la-contabile-parte`): niente da correggere.
-
-**Difetti trovati lungo la strada, corretti con la loro prova:** quando un avviso compariva o spariva, chi usa la tastiera perdeva il posto; un file cambiato mentre partiva poteva ricevere l'esito di quello di prima. *Nella rilettura indipendente, sei medi:* chi premeva «Invia» mentre si leggeva e poi apriva la scelta del file lo vedeva partire lo stesso; con lo stesso importo dovuto a due persone, cambiando persona durante la lettura partiva alla seconda; con il netto da calcolare il PDF di Sara partiva da solo senza nessun controllo; una foto trascinata mentre le altre partivano restava fuori senza dirlo; riscrivendo il compenso, o passando con le frecce da «Contanti» a «Bonifico», il fuoco saltava sulla foto. *E cinque più piccoli:* una foto già caricata era chiamata «PDF»; una data subito prima dell'importo, o «Importo totale 1.275» senza centesimi, facevano dire che l'importo non c'era; una frase dei documenti diceva più del vero; il campo del file restava acceso mentre la consegna era in viaggio (c'era già prima). *Correggendo il fuoco* ne è uscito un altro, che c'era già: al computer, in fondo a una pagina che si allunga, lo schermo saltava via per colpa del menu a lato. *Nella seconda rilettura, uno medio nato da una correzione:* se la consegna veniva rifiutata perché la contabile non c'era più, chi usa la tastiera ripartiva dalla cima della pagina. *E due bassi:* una data attaccata nascondeva ancora le cifre come 95,00 o 12.750,00; con la rete lenta, a consegna registrata e prima della pagina dopo, si poteva ancora scegliere un PDF che non sarebbe stato di nessuna consegna.
-
-**Prove viste rosse.** Prima del codice; poi ho tolto le difese **una per volta,** più di sessanta: ognuna fa diventare rossa la sua prova. *Quattro all'inizio no:* per due ho reso più severa la prova; una era un doppione, e l'ho tolta dal codice; l'ultima non era una difesa. *Nel primo giro di correzioni* altre tredici, e cinque nel secondo: tutte rosse. La prova che diventava rossa per caso (cercava «0,85» anche nell'ora di stampa) adesso guarda solo il testo del messaggio.
-
-**Controlli.** Sull'ultima versione del codice, dopo il secondo giro di correzioni, qui: tipi e scrittura puliti, 2606 prove su 2606 con il database vero. Nel browser le nuove e quelle toccate; il giro intero lo fanno i controlli di GitHub, e l'esito è nella proposta. *Prima del giro:* 261 su 261 nel browser, e i 43 PDF come attesi. Riletti gli stessi 96 fogli anche dopo le ultime correzioni alle cifre, l'esito della misura è identico.
-
-**Memoria.** Prima avevo scritto che non serviva rimisurarla, ed era sbagliato: lo strumento delle foto lo manda il server, e con dodici telefoni lenti che lo scaricavano insieme al lavoro di sempre l'app superava i 256 MB e si spegneva. Adesso, con le stesse prove: **160 MB, 168 con le foto peggiori e 171 in un giro più lungo,** con il limite a 210 (155 rifatta dopo il secondo giro); nessun lavoro perso. La prova della memoria (`npm run memoria`) ha sempre quei dodici scaricamenti. *Limite che resta:* 300 telefoni nello stesso momento arrivano fra 206 e 221 MB, 500 spengono l'app (docs/PIANO.md, 80).
-
-**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più. In due coppie alternate con il ramo principale, 61 prove su 61 verdi in tutti i giri; su 58 pagine le letture sono le stesse, e il tempo è uguale (rapporto mediano 1,015). La casa di chi riceve, che non ho toccato: 30,7 e 32,8 ms prima, 31,5 e 33,3 dopo, su 36. Misurata prima delle ultime correzioni, che stanno solo nel telefono. Decide il controllo di GitHub.
-
-**Un giro rosso su GitHub, sul commit** `8f38da0`, per due cause diverse.
-- *Tre prove nel browser: difetto delle prove, corretto.* I fogli finti prendevano il carattere del computer, e quello di GitHub lo strumento lo legge peggio. Adesso usano sempre Manrope, dal repository. Fingendo qui i caratteri di GitHub: prima le stesse tre rosse, dopo 59 su 59. È così che si è visto che la misura era ottimista (sopra).
-- *Velocità, 59 su 61:* la casa di chi abita 39,1 ms e la pagina della contabile 37,1, su 36. Negli otto giri di prima erano fra 23,0 e 31,7 e fra 21,6 e 31,0. Il resto di quel giro era come al solito, e sono le due pagine in cui la 7l aggiunge le cifre da confrontare: quindi l'ho misurato, invece di dare la colpa alla macchina. Qui, in tre coppie alternate da 41 aperture: casa di chi abita 33,7 ms in media prima e 33,7 dopo, contabile 29,8 e 29,9. **Il codice non costa niente che si misuri; perché quel giro sia uscito lento non lo so.** Il controllo guarda cinque aperture, e in cinque degli otto giri di prima qualche pagina era uscita del 20–50% più lenta del solito. Il limite non è cambiato. I numeri del giro dopo si leggono nella proposta.
-
-**Revisioni.** OCR in delega: 26 file su 26, poi i 9 cambiati dopo la prima rilettura, i 2 cambiati dopo la seconda, l'ultimo, e i fogli finti delle prove; nessun difetto critico, alto o medio, e una frase di ARCHITECTURE.md corretta; poi le differenze dei due giri dell'orchestratrice, 9 file su 9 e 4 su 4: nessun difetto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente,** da solo e senza sapere le nostre conclusioni, in tre giri: nessun critico o alto, sette medi e sette bassi, tutti corretti tranne uno lasciato per scelta: senza la virgola dei centesimi («1.275 00») l'importo non si trova. Il terzo giro ha guardato solo le ultime correzioni; quella chiesta lì (il documento resta fermo fino alla pagina dopo) è venuta dopo, con la sua prova rossa.
-
-**Rilettura dell'orchestratrice, primo giro di correzioni** (28/12/2026): un difetto alto, uno medio e quattro bassi, tutti corretti con la loro prova, prima rossa. Nella seconda parte nessun critico, alto o medio: quattro prove che mancavano e i documenti.
-- *Alto:* dal telefono, due tocchi veloci su «Carica comunque» **registravano la consegna** a Marta, anche con la contabile di un mese solo per due. Quando la contabile arrivava, «Registra la consegna» saliva proprio sotto il dito. Adesso per 700 ms quel tocco non conta. *Correggendolo* è uscito che in tutte le pagine l'attesa cominciava un attimo dopo che il pulsante si vedeva: corretta per tutte;
-- *Medio:* pochi telefoni che scaricavano insieme lo strumento delle foto **spegnevano l'app,** anche senza entrare: ogni scaricamento teneva per sé una dozzina di MB. Adesso il server comprime in un modo più leggero (sotto, «Memoria»);
-- *Bassi:* un consumo o un prezzo al metro cubo della bolletta poteva valere come importo; con un PDF protetto da password si leggeva «la vedrà Marta Ferri» prima del rifiuto; mentre arrivava un altro file «Carica comunque» restava acceso e non rispondeva; mancavano sette licenze in `/licenze.md`;
-- *Prove:* zero nelle cifre che bastano, la casa dove si paga in agenzia, la lettura chiusa a metà mentre si cambia pagina, e la prova sulle migrazioni che di rado diventava rossa per caso (era la 80 del piano). Una difesa è risultata un doppione voluto: resta, con il perché scritto accanto.
-
-*Secondo e ultimo giro,* dopo la rilettura delle sole differenze: nessun critico o alto, tre medi e pochi bassi.
-- *Medio, c'era già prima:* se Sara premeva «Scegli un altro file» mentre la contabile stava partendo, il file giusto non lo riceveva nessuno e si registrava quello sbagliato. Adesso quel pulsante intanto è spento; resta «Cambia file», che funziona;
-- *Medi, nelle prove:* quella della lettura chiusa a metà poteva andare rossa per caso, e quella della memoria non finiva mai da sola;
-- *Bassi:* con un PDF rovinato dentro ma intero nessuno diceva che l'importo non era stato controllato; «95,00 m3» e «Sm³» valevano ancora come importo;
-- *Lasciato alla 7m* (docs/PIANO.md, 81): il rifiuto di un PDF con la password sposta il cursore mentre Sara sta scrivendo il numero della fattura, e sulla ricevuta può andare un numero tagliato.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7l»:
-1. **il PDF di Sara parte da solo se dentro c'è il netto;** se non c'è, decide lei. *Alternativa:* un tocco anche lì;
-2. **se il netto cambia quando la contabile è già caricata** compare l'avviso, ma la consegna si registra lo stesso. *Alternativa:* chiedere di confermarla di nuovo;
-3. **basta anche il solo canone, o i soli oneri:** chi paga in due volte manda due fogli giusti. **Il prezzo:** quando gli oneri sono una cifra tonda, un foglio sbagliato spesso passa. Su 1.000 estratti conto inventati si trovava per caso una cifra uguale agli oneri 968 volte con 20 €, 907 con 50 €, 59 con 95 €. *Alternative:* **i soli oneri non bastano se sono tondi,** per esempio 20 o 50 € (quella che consiglierei: toglie quasi tutto il caso, e costa un avviso in più solo a chi paga a parte oneri tondi); o solo la somma, con più avvisi a chi ha il file giusto;
-4. **25 secondi al massimo.** *Alternativa:* 10, con più «non riusciamo a controllare» sui telefoni lenti;
-5. **si legge la foto che parte, anche se raddrizzata si legge un po' peggio.** *Alternativa:* leggere anche quella di prima, ma potrebbe dire «c'è l'importo» di un foglio a cui manca;
-6. i testi e l'ordine dei pulsanti (DESIGN.md).
-
-**Rimandato, con il suo posto in docs/PIANO.md:** tutto alla 7m, nelle «cose piccole rimandate»: la riga della cifra persa sui fogli molto nitidi, da riprendere con foto vere (75); le contabili che scrivono solo il totale con la commissione, o una parte che Connetto non conosce ancora (76); Safari e un iPhone vero (77); 3,2 MB alla prima foto, su una rete lenta (78); lo strumento dei PDF, che viaggia poco compresso (79); i file già compressi quando si costruisce l'app, così si scaricano senza lavoro del server (80); il cursore che si sposta mentre si scrive il numero della fattura (81), fra le prime da guardare.
-
-*Non provato:* **Safari e un iPhone vero** (la regola del browser più larga, gli strumenti di lettura, la memoria con cinque foto); una contabile vera, in PDF o in foto; una rete mobile lenta vera; uno screen reader; persone. I fogli delle prove sono disegnati.
-
-*Proposta:* [#178](https://github.com/av3rgfx/EEcard3/pull/178).
-
-*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
-
-*Prossimo passo:* la **sessione 7m «Controlli di fine pezzo»,** con il resoconto. Poi ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (28 dicembre 2026, costruzione: sessione 7k)
-Fatta **per intero** la **sessione 7k «Controlla il foglio»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7k»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7k». **A che pezzo siamo:** pezzo 7, otto sessioni di dieci; la prossima è la **7l «È il file giusto?»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7j ([#175](https://github.com/av3rgfx/EEcard3/pull/175), `7978947`) è nel ramo principale, con i controlli verdi. **Dependabot:** lunedì 28/12, fra mezzanotte e l'una (UTC), nessuna proposta aperta; è arrivata dopo ed è già unita (sezione della 7l). *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine. Poi altri tre giri, chiesti dall'orchestratrice dopo le sue riletture (qui sotto).
-
-**Che cosa c'è adesso:**
-- **Luca può fotografare il foglio della banca,** o mandare una schermata dell'app. Vede sempre la foto intera: se Connetto trova il foglio gli mostra le linee sui bordi, e **lo raddrizza solo quando lui preme «Raddrizza il foglio».** Ciò che vede, anche in grande, è lo stesso file che arriva a Marta, e la contabile parte solo quando preme «Invia a Marta Ferri»;
-- **se il foglio non si trova, la foto resta com'è,** già pronta da inviare. Capita con una fascia colorata, un riquadro stampato, un lato fuori dalla foto, un tavolo chiaro. Chi vuole mette gli angoli: con un tocco, trascinando, con i pulsanti o con la tastiera. Una schermata dell'app resta intera;
-- **fino a cinque pagine:** si aggiungono, si spostano, si tolgono. Con un PDF la pagina resta quella di prima;
-- **una foto che non si apre non sparisce in silenzio:** il suo nome resta scritto sopra «Invia»;
-- **la rete che cade non fa rifare niente:** le foto già arrivate restano, quella che manca riparte da sola tre volte, poi la pagina si ferma e lo dice. Mai due contabili, mai una a metà;
-- **se intanto Marta ha confermato,** o la contabile è già partita da un'altra scheda, la pagina lo dice e non parte niente;
-- **dalla foto non escono** luogo, ora, telefono né nome del file; e **una pagina di Connetto non può più chiedere dati a un altro sito:** lo vieta il browser. Script, immagini e stili di altri siti, che oggi non ci sono, li vieterà la 7l;
-- **chi manda un PDF, o niente, non scarica quasi niente in più** (3,6 KB). Senza JavaScript Luca legge ancora che può farne a meno.
-
-**Pagine.** Una, «Contabile di marzo», e lo stato nuovo «Controlla il foglio». Prima e dopo, telefono e computer, in [docs/schermate/7k/](docs/schermate/7k/).
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere, chiaro e scuro, anche con il testo al 200% e a 320 px. **Verdetto:** reggono, nessun problema bloccante o alto rimasto. **Compito assunto:** Luca, dal telefono, con il foglio sul tavolo. **Primi 5 secondi:** è il foglio giusto, si legge, e c'è un pulsante solo per inviarlo.
-
-| # | Gravità | Dove | Problema ed effetto | Correzione |
-|---|---|---|---|---|
-| 1 | Alta | foto appena scelta, telefono | il foglio restava mezzo sotto la barra in basso: chi guarda non vedeva ciò che deve controllare | la pagina scorre fino al titolo, con il fuoco. *Non del tutto:* quando arriva la prima foto il titolo può restare a metà schermo (docs/PIANO.md, 66) |
-| 2 | Alta | angoli | partivano dal foglio più grande visto, spesso sbagliato: quattro angoli da correggere invece di uno | partono da un foglio visto almeno due volte; dai bordi della foto se non si trova, o se è un riquadro o una fascia |
-| 3 | Media | durante l'invio | i pulsanti fermi sembravano accesi | più chiari finché sono fermi |
-| 4 | Media | togliendo o spostando una pagina | si perdeva il punto della pagina, e il fuoco | si va alla pagina che ha preso quel posto |
-| 5 | Bassa | attesa dell'unione | una frase ferma sembrava un blocco | la rotella accanto |
-| 6 | Media | angoli, computer (secondo giro) | con il perché sotto «Invia», «Scegli un altro file» si gonfiava in altezza e sembrava il pulsante principale | restano alti uguali |
-
-**Terzo giro, sulle schermate nuove** (foglio trovato, foto che resta com'è, foglio raddrizzato; telefono, computer, scuro, testo al 200%), riguardate anche dopo l'ultimo controllo del ritaglio: non cambia l'aspetto, cambia quante volte si vedono le linee. *Primi 5 secondi:* la foto intera, le linee sui bordi e un pulsante arancione che si chiama come dice la frase. Nessun problema bloccante o alto. *Corretto:* nel tema scuro i cerchi degli angoli quasi non si vedevano (contrasto 1,1, adesso più di 3). *Lasciato, medio:* «Raddrizza il foglio» sta sotto i pulsanti che spostano gli angoli. Su un iPhone di oggi, con le barre di Safari, bisogna scorrere per vederlo, e adesso è il tocco più frequente. Metterlo subito sotto la foto cambia il disegno 04, già visto dall'utente: va chiesto (docs/PIANO.md, 70).
-
-*Lasciati, bassi (docs/PIANO.md, 7m):* «Raddrizza il foglio» apre gli angoli e poi li conferma, con lo stesso nome; un foglio molto inclinato può uscire un po' schiacciato. *Dal secondo giro:* con «Guarda in grande» i pulsanti, al telefono, occupano una riga in più.
-
-**Difetti trovati lungo la strada, corretti con la loro prova:** con un'occhiata sola lo strumento proponeva spesso un foglio senza la cima: adesso ne servono almeno due uguali; l'avviso diceva «la pagina 3 non è arrivata» anche dopo averne tolta una; lo strumento portava con sé un pezzo che scarica da un altro sito: tolto dalla costruzione. *Nella revisione OCR:* se la foto spariva dal telefono la pagina la buttava via anche se era già pronta; un file lasciato cadere sulla pagina la faceva sparire, con tutte le foto (e il riquadro dove trascinarlo, già deciso, mancava). *Scrivendo le ultime prove:* se intanto i mesi erano pagati, il fuoco si perdeva e uno screen reader ripartiva dalla cima. *Nella rilettura indipendente:* se correggere una foto non riusciva, partiva quella di prima al posto di quella che si vedeva; senza rete, premuto «Invia», il perché era solo in alto, lontano dal pulsante; il fuoco e lo schermo saltavano mentre si guardava un'altra pagina. *Corretti questi, ne sono usciti altri tre medi, corretti anche loro:* un file mai arrivato teneva spento «Invia» anche dopo averne scelto un altro; il riquadro diceva «la pagina 1 non è arrivata» quando era arrivata; tornando su una foto, il riquadro ricompariva e portava in fondo alla pagina.
-
-**Prove viste rosse.** Ogni prova nuova è rossa sul codice di prima. Poi ho tolto le difese **una per volta,** più di cinquanta: nove volte nessuna prova se n'è accorta, e ho reso più severe le prove finché non sono diventate rosse. *Una l'avevo tolta credendola inutile, e serviva:* la prova premeva «Invia» troppo presto e non controllava niente; l'ha fatta riguardare un dubbio del lettore. *Di quelle tolte, una sola resta senza prova rossa* (altre quattro, che non avevo tolto, le ha trovate l'orchestratrice: adesso ce l'hanno): le foto di prima si lasciano prima di aprire quelle nuove; senza, in Chromium va bene lo stesso, ma l'ordine non è garantito.
-
-**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, 2471 prove su 2471 con il database vero, 48 su 48 nel browser per le pagine della contabile. Tutte le altre prove nel browser, che servono perché la regola sugli altri siti vale su ogni pagina, le fanno i controlli di GitHub: l'esito è nella proposta.
-
-**Memoria,** rifatta perché cambiano la risposta della strada delle foto e il «no» di un PDF lento: **passa, da 157 a 169 MB in quattro giri** (due misti e due con le foto peggiori), con il limite a 210; `docker stats` da 170 a 184. Il ramo principale, sulla stessa macchina, 164 e 172. *Due giri prima di questi non sono passati:* la memoria era sotto il limite, ma cinque e otto foto risultavano perse. La colpa era della prova: riconosceva «la fila è piena, riprova» dalla frase, che qui è cambiata. Corretta, e il lettore ha controllato che non nasconda niente di più.
-
-**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più, né nella coda né altrove. *Questa macchina oggi è più lenta di quella della 7j:* fra 4 e 14 pagine su 58 superano il loro tetto **sia nel ramo principale sia qui.** In sei coppie alternate le letture sono le stesse su tutte e 58, e il tempo è uguale (rapporto mediano 1,005). La casa di chi riceve, che non ho toccato: 43,3 ms prima e 40,2 dopo, su 36. Decide il controllo di GitHub.
-
-**Revisioni.** OCR in delega: 18 file su 18, poi di nuovo i cinque cambiati dopo; tre medi e un basso, corretti; nessun critico o alto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza; una foto si unisce solo se è della stessa persona e della stessa casa. **Lettore indipendente** in quattro giri, l'ultimo sul codice quasi definitivo (dopo ci sono due correzioni piccole che ha chiesto lui e una prova in più): nessun critico o alto, dieci medi e una ventina di bassi, tutti corretti tranne due scritti nella 7m. *Nel secondo giro:* di nuovo OCR in delega, 9 file su 9 delle differenze, e i due cambiati dopo: nessun critico o alto; e lo stesso lettore, che ha trovato un alto, due medi e sei bassi: corretti, tranne uno scritto nella 7m (69). Ha ricontrollato due volte le correzioni: un medio (un lato sul bordo della foto dato per buono senza poterlo confrontare) e otto bassi, sistemati.
-
-**Secondo giro, dopo la rilettura dell'orchestratrice** (due difetti alti, quattro medi, uno basso e undici cose piccole; corretti tutti):
-- *alto (superato dal terzo giro):* **«Foglio trovato e raddrizzato» anche quando mancava mezzo foglio.** Se un lato era fuori dalla foto restava solo il riquadro stampato; se il foglio aveva una fascia colorata, la fascia spariva. Su foto disegnate erano tagliate 61 foto su 118 date per buone. Con un controllo fuori dal bordo trovato, che resta, e chiedendo a ogni dubbio, su altre 580 foto non ne tagliava più nessuna: ma se ne fidava solo di 26;
-- *medio:* con la stessa pagina in due schede e foto diverse, la seconda non partiva ma si leggeva «Contabile inviata»: adesso si legge perché non è partita. Resta un caso raro, se in quel momento cade anche la rete (docs/PIANO.md, 69);
-- *medio:* mentre si mettevano gli angoli «Invia» spariva; adesso resta, spento, con il suo perché;
-- *medio:* la foto non si poteva guardare da vicino: «Guarda in grande»;
-- *medio:* fermando con la X una ricarica lenta, la foto o la contabile in viaggio restavano ferme per sempre: adesso ripartono come quando cade la rete;
-- *basso:* «Scegli un altro file» con foto che non si aprono buttava via quelle già pronte;
-- *medio, trovato dal mio lettore:* se girare o raddrizzare una foto non riusciva, il perché compariva in cima, fuori dallo schermo: adesso chi ha premuto ci arriva;
-- *bassi, dallo stesso lettore:* anche una foto tutta nera, scelta con «Scegli un altro file», buttava via quelle pronte; dopo «Togli» lo schermo poteva saltare; il secondo di due tocchi veloci poteva aprire una scheda;
-- *piccole:* tocchi veloci, l'angolo più vicino, i nomi dei pulsanti con la pagina, lo schermo fermo mentre si mettono gli angoli, gli avvisi non più veri, una riga nei registri per i PDF troppo lenti, la riga di Dependabot per scanic, le licenze dentro il suo WebAssembly, e le frasi che dicevano più del vero sulla regola del browser.
-
-Le prove nuove sono rosse sul codice di prima. Poi ho tolto **47 difese,** una per volta: due all'inizio non le vedeva nessuna prova (lo schermo fermo quando il fuoco è su tutta la pagina, come in Safari; il fuoco di chi, mentre si aspetta, è passato a un collegamento). Ho reso più severe quelle prove: adesso, di quelle tolte, **sono rosse tutte e 47.** Alcune altre difese non le ho tolte e non hanno una prova: docs/PIANO.md, 71. *Il giro completo ha fermato anche un difetto nato da una di queste correzioni:* se una foto non arrivava mai, «Scegli un altro file» non rispondeva più. Adesso si aspetta al massimo dieci secondi.
-
-**Terzo giro: Connetto non raddrizza mai da solo.** L'orchestratrice, con foto disegnate da un altro programma, ha trovato ancora fogli «trovati e raddrizzati» a cui mancava una scritta: **in 10 su 115** date per buone. Ogni regola in più toglieva fogli buoni e non dava una garanzia. Ha deciso di cambiare strada, e la scelta è «da confermare» qui sotto. Nello stesso giro, corretti ognuno con la sua prova:
-- *alto:* **schiarire il foglio cancellava le scritte bianche su grigio,** anche con gli angoli giusti. Tolto del tutto: anche corretto, un timbro molto sbiadito quasi spariva;
-- *medio, trovato da me:* con un'ombra normale su un angolo il foglio non si proponeva, perché fra le occhiate vinceva una un po' più stretta. Adesso vale la più grande vista almeno due volte. Il controllo aggiunto dopo, però, per quella foto ha tolto di nuovo le linee: l'ombra sul tavolo gli sembra un altro bordo. È il prezzo di non sbagliare;
-- *piccole:* con la pagina in due schede e in mezzo la risposta di Marta, la seconda diceva «non c'è» invece del perché; una pagina si può togliere anche mentre si prepara, e le altre ripartono; dopo aver trascinato un angolo con il dito, il tocco dopo muove il più vicino; un avviso non porta più via da ciò che si guarda; i cerchi degli angoli si vedono anche nel tema scuro.
-
-Il mio lettore, sulle differenze di questo giro: nessun critico o alto, due medi e sei bassi, **corretti tutti:** due tocchi veloci su «Togli» potevano spostare un angolo della pagina sotto, senza che si vedesse; «Questa foto c'è già» compariva anche per una pagina appena tolta; in un caso raro la fila si fermava ancora per sempre; con la tastiera si perdeva il punto quando la foto era pronta; alla seconda scheda si poteva dire che Marta aveva risposto anche se non era vero; tre frasi di questi documenti dicevano più del vero. In 24.000 sequenze a caso sulla fila delle foto, senza browser, è partita sempre quella che si vedeva. *Ricontrollando le correzioni* ne ha trovato uno nuovo, medio-basso: mentre finiva la pagina 1, i pulsanti della 2 ignoravano un tocco buono. Corretto. *Sull'ultima versione:* nessun difetto nel codice, cinque bassi in questi documenti e nelle schermate, sistemati. OCR in delega sulle differenze del giro: 7 file su 7, nessun difetto.
-
-*Prove più severe, chieste dall'orchestratrice:* «visto almeno due volte» non aveva una prova che diventasse rossa, adesso sì (cambiando la foto era rimasta scoperta l'altra metà della regola, «vale il più grande»: se n'è accorto il lettore, e ha la sua); scegliere un PDF con le foto già pronte; «Angolo dopo» e poi un tocco vicino a un altro angolo. Le tre foto su cui le linee devono comparire reggono con 5, 6 e 6 grane su 6: un Chromium nuovo non dovrebbe farle diventare rosse per caso. Sull'ultima versione ho tolto una per volta 27 difese di questo giro: sono rosse tutte e 27. *Un controllo di GitHub è stato rosso una volta (`95c5c3b`):* la prova «lo schermo resta dove si guarda» premeva sulla pagina 4 mentre saliva sotto il dito, e quel tocco si ignora di proposito. È cambiata la prova, che adesso preme con il tempo di una persona.
-
-**Quarto giro (28/12), dopo la terza rilettura dell'orchestratrice:** un difetto alto, che c'era da prima e nessuno aveva visto, e tre bassi. Corretti, ognuno con la sua prova rossa:
-- *alto:* **una foto che non si apre spariva, e la contabile partiva con una pagina in meno.** Luca aggiunge due foto, una buona e una rovinata: lo schermo va sulla pagina nuova, e l'avviso resta in alto, fuori dallo schermo. Leggeva «Pronta da inviare.» e mandava due foto su tre. Adesso sopra «Invia» c'è scritto «Non aggiunta: IMG_0007.HEIC. Prima di inviare guarda se manca una pagina.», e resta finché non invia o non sceglie di nuovo quella foto;
-- *basso, un errore di misura:* su un tavolo liscio, il più comune, le linee quasi non comparivano: vengono appena più larghe del foglio, e un controllo prendeva il tavolo per carta. Sulle 540 foto le linee giuste passano da 117 a 139, e quelle sbagliate restano 3. Nient'altro sul ritaglio;
-- *basso:* mentre un foglio si raddrizzava, «Ruota» o un secondo «Raddrizza il foglio» annullavano il lavoro senza dirlo: il primo è spento, il secondo non c'è;
-- *basso:* due tocchi veloci su «Togli» della seconda pagina potevano spostare un angolo della prima: era già corretto, ma nessuna prova lo controllava.
-
-*`ui-ux-breccia` (procedura A)* sulle due schermate che cambiano, al telefono, al computer, nel tema scuro, a 320 px, con il testo al 200% e con un nome di file lunghissimo: nessun problema nuovo. *Difese tolte una per volta sul codice di questo giro:* 37, le 27 di prima e dieci nuove. Una all'inizio non la vedeva nessuna prova (il secondo «Raddrizza il foglio»: la prova aspettava, e intanto il pulsante spariva da solo): resa più severa, sono rosse tutte e 37. *OCR in delega* sulle differenze: 5 file su 5, nessun difetto. Questo giro non ha avuto un altro lettore mio: rilegge l'orchestratrice.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7k». **Le più importanti:**
-1. **il foglio non si raddrizza da solo: Connetto mostra le linee, e serve un tocco.** Cambia in parte ciò che avevi deciso il 2/11/2026. *In parole semplici:* Luca fotografa il foglio, vede le linee sui bordi e preme «Raddrizza il foglio». Se fotografa cinque fogli sono cinque tocchi. In cambio Connetto non taglia mai niente senza che Luca abbia visto prima la foto intera. *Che cosa non garantisce:* ogni tanto le linee partono sotto una striscia sottile, per esempio quella con il nome della banca (con foto disegnate apposta sono comparse 11 volte su 160, e 3 erano sbagliate); se Luca preme senza guardare bene, quella striscia si perde. Prima di inviare vede il foglio raddrizzato, e può tornare indietro. Se Connetto ha un dubbio non mostra le linee, e capita spesso (con le foto disegnate, tre fogli normali su cinque): la foto parte com'è, storta ma intera, oppure Luca mette gli angoli a mano. *Alternativa:* raddrizzarlo da solo quando sembra sicuro, com'era: un tocco in meno, circa un foglio su cinque, e ogni tanto un foglio tagliato che sembra giusto;
-2. **il foglio non si schiarisce più:** se la foto è un po' scura resta scura. Anche questo era nella decisione del 2/11/2026. *Alternativa:* rimetterlo più debole, dopo averlo provato con foto vere;
-3. **le foto partono mentre Luca guarda,** e non alla fine. Così «Invia» aspetta meno; nessuno le vede finché non preme, e se non invia la notte si cancellano. *Alternativa:* mandarle tutte quando preme.
-
-*Le altre:* la regola che vieta gli altri siti su tutte le pagine, ma senza `object-src 'none'`, che in Safari potrebbe fermare i PDF; senza lo strumento la foto parte lo stesso, com'è; scanic fermo alla 1; gli angoli che partono dai bordi della foto, se il foglio non si trova; «Guarda in grande»; il nome delle foto non aperte sopra «Invia»; «Togli» anche mentre si prepara e sotto gli angoli; «Invia» spento, ma visibile, mentre si mettono gli angoli; i testi nuovi.
-
-**Rimandato, con il suo posto in docs/PIANO.md:** alla 7l la stessa schermata per la contabile di Sara; alla 7m contare quante volte una foto dell'iPhone non si apre, il fuoco in Safari e Firefox, un massimo per la fila piena nella misura della memoria, i bassi qui sopra, quelli delle riletture dell'orchestratrice (65–68 e 71–73), due schede con la risposta persa (69), il posto di «Raddrizza il foglio» (70) e le foto dell'iPhone con lo stesso nome (74).
-
-*Non provato:* **Safari e un iPhone vero** (il JPEG che fa, la memoria, la regola che vieta gli altri siti con i PDF aperti); una foto vera; uno screen reader; persone. Le foto delle prove sono disegnate, con tavolo, ombra e prospettiva.
-
-*Proposta:* [#176](https://github.com/av3rgfx/EEcard3/pull/176), unita il 28/12/2026 (`566fe14`).
-
-*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
-
-*Prossimo passo:* la **sessione 7l «È il file giusto?»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (27 dicembre 2026, costruzione: sessione 7j)
-Fatta **per intero** la **sessione 7j «Le foto sul server»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e motivi in ARCHITECTURE.md, «Esiti della sessione 7j»; frasi in DESIGN.md, «Testi dell'agente nella sessione 7j»; tutte le misure in [misura-7j](.scratch/bonifico-con-contabile/misura-7j/LEGGIMI.md). **A che pezzo siamo:** pezzo 7, sette sessioni di dieci; la prossima è la **7k «Controlla il foglio»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7h ([#174](https://github.com/av3rgfx/EEcard3/pull/174), `016ffbe`) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 27/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* un agente in sequenza, senza «ultracode» come scritto nel piano, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **il server prende le foto di un foglio,** una alla volta e al massimo cinque, e ne fa un PDF: da lì è una contabile come le altre. Vale per chi abita e per la contabile di ƎE. **Nessuna pagina le manda ancora** (è la 7k): per questo Luca e Sara leggono ancora che una foto non va bene;
-- **dalla foto spariscono** luogo, ora, telefono, miniatura e note, e si raddrizza se il telefono era girato. Come arriva e come esce, con una foto inventata: [docs/schermate/7j/](docs/schermate/7j/). Una pagina pesa 92 KB, cinque 387 KB;
-- **una foto troppo grande non si apre:** si leggono le misure all'inizio del file. Si prendono solo JPEG normali fino a 4 milioni di punti; tutto il resto riceve una frase chiara, e non si salva niente;
-- **la foto si apre in un programma a parte,** che si chiude subito dopo. Se si blocca o finisce la memoria, si chiude lui e non l'app: chi aspetta riceve una risposta e la fila va avanti;
-- **il banco passa davanti.** Finché si registra un incasso le foto in coda non partono: anche con più incassi insieme si aspetta una foto sola, quella già partita, dentro i 5 secondi di sempre;
-- **una persona sola non ferma i file degli altri:** passa prima chi non è passato da più tempo, e aprire un PDF dura al massimo 1,5 secondi;
-- **le foto lasciate a metà** le toglie il lavoro della notte. Il numero di una foto, in mano a un altro, è «non c'è»;
-- **un «no» detto presto adesso arriva.** Prima, se il server rifiutava subito un PDF grande, il telefono restava fermo a metà. Succedeva già con la 7h;
-- **l'app parte più leggera:** npm non resta più acceso accanto.
-
-**Pagine.** Nessuna toccata: `ui-ux-breccia` qui non serve.
-
-**La memoria, con le misure che non passano.** Limite del contenitore 256 MB. Accanto, il conto di `docker stats`, che comprende anche i file letti da poco:
-
-| Misura | Chi | Picco (MB) | `docker stats` | Esito |
-|---|---|---|---|---|
-| 1ª, programma di prova, foto fino a 8 milioni di punti; limite 230 | questa sessione | 243, 247, 244 | 243, 247, 253 | **non passa** |
-| 2ª, fino a 4 milioni, programma più magro; limite 230 | questa sessione | da 212 a 229 | da 234 a 250 | passa di 1 |
-| la stessa, su un'altra macchina | orchestratrice | da 212 a **235** | — | **non passa** |
-| 3ª, codice vero con le correzioni; limite più severo, **210** | questa sessione | da 158 a 170 | da 163 a 244 | passa, **ma non vale:** univa cinque volte le stesse foto |
-| 3ª rifatta: foto tutte diverse, e la più pesante che il server accetta | questa sessione | da 163 a **179** | da 178 a 214 | **passa** |
-| la stessa, su un'altra macchina | orchestratrice | da 159 a 177 | da 181 a 219 | **passa** |
-| dopo le ultime tre correzioni, tre giri (uno da 120 secondi) | questa sessione | 156, 170, 174 | 169, 182, 188 | **passa** |
-| la stessa, su un'altra macchina, due giri | orchestratrice | 161, 171 | 228, 185 | **passa** |
-
-La causa era l'app, non le foto: pezzi di file in viaggio e memoria già libera che il sistema non riaveva. Vale il numero più alto, **179**. Nei nove giri di quella misura (due con il tetto vero a 210), e in quelli dell'orchestratrice, nessun programma chiuso, nessun lavoro perso, ricevute in 2,8 s al massimo. Dopo le ultime correzioni le ricevute escono in 1,7 s al massimo, e con gli incassi uno dietro l'altro passano meno foto: in 120 secondi quattro fogli uniti invece di otto. Il carico del lettore indipendente, che prima dava 216 e 208, adesso dà 162, 170 e 165 (160 rifatto da lui); con anche i PDF da 20 MB, 179 e prima 190. *Con mezzo processore* la risposta di un incasso arrivava fino a 6,5 s (3,8 senza foto); dopo le ultime correzioni, in un giro solo, 5,1. Nessuna ricevuta si perde. *Chi apre una contabile da solo:* 26 ms prima e dopo per una normale; una da 20 MB costa 0,15 s in più al server, che su una rete da 50 megabit non si vedono. Si rifà con `npm run memoria`.
-
-**Difetti trovati lungo la strada, corretti con la loro prova:** il «no» che non arrivava (sopra); con le anteprime sempre davanti un PDF poteva non partire mai (dalla 7h); con cinque file dell'agenzia sempre in arrivo le foto dei clienti non partivano mai; un foglio fotografato si metteva in fila due volte; npm teneva 23 MB che nessuna misura contava; con i pezzi più piccoli una contabile vicina a 1 MB chiedeva quattro letture invece di una, e il controllo della velocità era rosso. *Trovati dal lettore indipendente:* cinque foto quadrate, accettate una per una, potevano non diventare mai un PDF; con il disco pieno si dava la colpa alla foto; una pagina persa per strada spariva dalla contabile in silenzio; una richiesta senza corpo che non dice il peso leggeva una frase falsa; senza file da aprire l'app si spegneva (dal pezzo 6).
-
-*Trovati dall'orchestratrice, rileggendo il commit* `8c4bbec`: **uno medio e due bassi, corretti, ognuno con la sua prova vista rossa prima.** (1) Medio: una persona sola, con PDF fatti apposta per aprirsi piano, teneva ferma la fila dei file di tutti (c'era già, dalla 6e). (2) Con più incassi insieme ogni ricevuta aspettava una foto sua. (3) Dopo un «no» il server leggeva e buttava senza un massimo, anche da chi non è entrato: adesso 25 MB o un minuto. **Nel secondo giro, sul commit** `f13058f`, **altri due, corretti,** con la prova vista rossa prima. (4) Medio, nato con la correzione 3: chi mandava un file e cadeva quando la risposta era già partita restava in memoria un minuto. Anche chi non è entrato poteva spegnere l'app così: 5.000 invii la portavano a 546 MB, adesso a 168. (5) Basso, c'era già: se il database si riavviava mentre qualcuno registrava, l'app si spegneva per tutti; i soldi non erano a rischio. *Resta, da sapere:* chi ha più di un gigabit al secondo rallenta ancora le pagine, da 8 a 150 ms.
-
-**Prove viste rosse.** *Non del tutto come chiede la regola:* rosse prima della correzione sono state viste quelle della fila (le foto dei clienti ferme, il foglio in fila due volte); per i file finti, rotti ed enormi il rosso si è visto alla fine. **93 difese tolte una per volta** in una copia dell'app: 74 facevano già arrossire una prova, 18 no: scritte o rese più severe le prove che mancavano, adesso arrossiscono anche quelle. L'ultima era un controllo di troppo, tolto. Le prove delle correzioni venute dalle riletture sono state viste rosse prima; delle ultime tre sono state tolte una per volta anche le 14 difese: 13 facevano arrossire una prova, l'altra (spegnere l'orologio di chi ha finito) no, e adesso sì. Delle due correzioni del secondo giro ne sono state tolte cinque: quattro rosse (per due ho scritto una prova in più); la quinta, un controllo per chi è già caduto, non la raggiunge nessuna prova, ed è tenuta per sicurezza. *Una prova rossa su GitHub,* «tutto insieme»: mandava tredici contabili della stessa persona mentre il server adesso ne prende cinque per volta, e ne perdeva una parte in silenzio. Riprodotta e corretta la prova, non l'app: 60 giri verdi.
-
-**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, **2425 prove in 85 file**. Su GitHub, sul commit di prima (`f13058f`), anche i PDF con i due formati, la costruzione, i controlli di velocità e **202 prove nel browser** con axe, tutti verdi; quelli dell'ultimo commit si leggono nella proposta. Fra queste, due foto fatte dal browser che passano dal server vero e diventano la contabile che Marta apre.
-
-**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda; due voci nuove, per le due strade delle foto. Sei giri interi a macchina ferma: 61 controlli su 61 in quattro; negli altri due la casa di chi riceve, che questa sessione non tocca, segna 36 e 38 ms su 36. In sei coppie alternate è uguale nel ramo principale e qui: 35,8 e 35,4 ms (fra 35,1 e 36,6 prima, fra 33,7 e 36,3 dopo). Mediane prima e dopo: coda 23,5 e 23,5 su 30, chi abita 32,1 e 32,2 su 36, «Ricevute» 33,4 e 33,2 su 42, scheda della casa 29,3 e 28,1 su 39. **Aprire una contabile è più veloce:** 21,7 e 18,7. Mandare una foto, risposta senza foto: 4,8 e 5,7. Su GitHub 61 su 61. *Dopo le ultime correzioni:* un giro intero qui, 59 su 61, con la casa di chi riceve a 38,2 e 36,3 ms su 36. In quattro coppie alternate il ramo principale fa lo stesso (38,9 e 36,5 prima, 37,4 e 36,7 dopo), e nell'insieme le pagine durano uguale: è questa macchina. Su GitHub, stesso commit, 61 su 61, con quella casa a 23,6 e 23,3.
-
-**Un rosso su GitHub, sul commit** `62c053c`: 59 su 61, la casa di chi riceve a 37 e 38 ms su 36. **La causa è la macchina di quel giro,** non il codice: rispetto a `f13058f` le pagine sono in mediana 1,83 volte più lente con le stesse richieste al database, e sono lenti il doppio anche due passi che l'app non la aprono (tipi da 11 a 21 secondi, scrittura da 29 a 58). Qui, in quattro coppie alternate, i due commit durano uguale (1,004 volte, 50 pagine confrontate; alle altre otto, dei documenti, mancava Typst nella copia di prima) e quello nuovo fa 61 su 61 ogni volta. Il giro rosso non è stato rilanciato: decide quello di questo commit, che cambia solo documenti. Il limite resta 36; rendere quella pagina più veloce è nella 7m.
-
-**Revisioni.** OCR in delega: 31 file rivedibili su 31 letti; un difetto medio (la fila due volte), corretto, e due commenti. Riletti anche gli 11 cambiati dopo il lettore: niente. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente** sul commit `92e82d2`: nessun difetto critico o alto; non ha trovato un modo di spegnere l'app o fermare le ricevute con foto o file, né di toccare le foto di un altro. Due medi (cinque foto che non si uniscono; la misura con foto ripetute) e quattro bassi, **corretti tutti**. Resta una frase, scritta nella 7l. *Le correzioni le ha rilette lui,* sul commit `0fc68df`, provando a romperle: cinque chiusi su cinque, nessun difetto nuovo oltre a cinque imprecisioni basse. La più utile: la nostra foto «più pesante» ne pesava 11,7 e non 12,9 MB. Corretta, e la misura rifatta con quella vera. **Sessione orchestratrice,** sul commit `8c4bbec`: nessun difetto critico o alto; il medio e i due bassi qui sopra, corretti; il resto è nel piano (7k, 7m, seconda accensione su Scalingo). Poi sulle sole differenze, commit `f13058f`: le prime due correzioni chiuse, un medio e un basso (sopra), corretti. OCR in delega sulle ultime correzioni: 6 file rivedibili su 6 letti, poi 2 su 2, e le prove cambiate; nessun difetto.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7j». **Le più importanti:**
-1. **solo foto normali fino a 4 milioni di punti,** e non 8. Con 8 la memoria non bastava. Al telefono basta, perché la 7k le riduce prima di mandarle. *Alternative:* solo il PDF; o il contenitore più grande, a 14,40 € invece di 7,20 € ogni 30 giorni, IVA esclusa;
-2. **al massimo cinque file insieme per persona e venti fra tutti i clienti;** chi aspetta più di 40 secondi legge di riprovare. *Alternativa:* altri numeri, ma il disco è di tutti e Scalingo chiude una richiesta dopo un minuto.
-
-*Le altre:* dopo ogni file del banco passano tre clienti, prima chi non passa da più tempo; 1,5 secondi per aprire un PDF; 25 MB o un minuto da buttare dopo un «no»; 40 foto al giorno per chi abita e 200 per l'agenzia (si superano di quattro mandandone cinque insieme, come i 20 PDF); le foto restano fino alla seconda notte; il segno di riconoscimento di più foto; le otto frasi.
-
-**Rimandato, con il suo posto in docs/PIANO.md:** le nove cose per la 7k; tre bassi alla 7m (chi manda a goccia tiene occupati tutti i posti; tre casi in cui il collegamento cade senza una frase, fra cui il disco che finisce mentre il file arriva; le foto ferme se un incasso si blocca sul database); alla prossima accensione su Scalingo la partenza da `Procfile` con le migrazioni, i 30 o 60 secondi, le contabili aperte e mai lette e un massimo ai collegamenti aperti insieme.
-
-*Non provato:* Scalingo; il JPEG di Safari e di Firefox; una foto vera; persone.
-
-*Proposta:* [#175](https://github.com/av3rgfx/EEcard3/pull/175), **unita** il 27/12/2026, con tutti i controlli di GitHub verdi e dopo la rilettura della sessione orchestratrice.
-
-*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
-
-*Prossimo passo:* la **sessione 7k «Controlla il foglio»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7h)
-Fatta la **sessione 7h «La contabile di Luca»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)), **tranne una parte:** Luca che mostra la contabile a un altro inquilino, e la toglie, è passata al pezzo 12, **obbligatoria prima dei clienti veri**. Era l'ultima da fare, solo se la sessione non era piena. Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7h»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7h». **A che pezzo siamo:** pezzo 7, sei sessioni di dieci; la prossima è la **7j «Le foto sul server»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7f ([#173](https://github.com/av3rgfx/EEcard3/pull/173)) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **Luca può mandare la contabile,** in PDF, a chi riceve i soldi: per il mese più vecchio, o per più mesi di fila fino a quello che viene. È facoltativa: se non la manda non cambia niente, e nessuna pagina dice che manca. Sceglie il file, lo guarda, e parte solo quando preme «Invia a Marta Ferri»;
-- **è una prova, non un pagamento:** il mese resta da pagare finché chi riceve non conferma. Sara la può aprire per aiutare chi chiama, ma non è una base per scrivere «Soldi arrivati»;
-- **la può cambiare** finché Marta non ha risposto. A Marta non arriva un secondo messaggio e vede solo quella nuova; quella di prima la aprono solo Luca e ƎE. Se intanto il mese è stato pagato il file non si salva, e Luca legge chi l'ha confermato, quando e quanto;
-- **quanto manca resta in vista:** se dopo la contabile ne arriva solo una parte, Luca rilegge quanto manca e dove pagare;
-- **chi la apre:** chi l'ha mandata, chi riceve quei soldi, ƎE. Anna e Paolo leggono solo che c'è. Il permesso si guarda ogni volta che si apre il file;
-- **Marta** trova «Vedi la contabile» accanto a «Ricevuto», riceve un messaggio senza cifre, e se sono due vede di chi sono. Con «È arrivato di meno» dice di chi sono i soldi arrivati, anche con una contabile sola se in casa sono in due: possono essere di Anna. Se non entra in Connetto, Luca legge «Lo conferma Marta Ferri tramite ƎE»;
-- **«È quello che ho già confermato»:** se Marta ha già confermato dei soldi e poi arriva la contabile, quella risposta la chiude e non aggiunge soldi;
-- **si chiude da sola** quando i suoi mesi sono pagati, per qualunque strada. Se ne copre due e uno solo è pagato, resta per l'altro;
-- **in «Ricevute»** ci sono anche i soldi arrivati a chi possiede: chi l'ha confermato e quando, con la contabile. Dove si è sempre pagato a chi possiede non si parla più di ricevute di carta date da ƎE; chi ha anche una casa pagata in agenzia le legge ancora (7m, voce 46);
-- **un file che non va** (una foto, un PDF rovinato, con password, a metà, troppo grande o troppo lungo) riceve una frase chiara, e non si salva niente. *Cambia anche per Sara:* un PDF scaricato a metà adesso si rifiuta anche come contabile di ƎE; prima passava.
-
-**Pagine.** Una nuova, «Contabile di marzo»; cambiano la casa di Luca, di Anna, di Paolo e di Marta, «Ricevute» e la scheda della casa di Sara. Prima e dopo, telefono e computer, in [docs/schermate/7h/](docs/schermate/7h/).
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere, chiaro e scuro, anche con il testo al 200%. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Luca, dal telefono, appena fatto il bonifico; Marta, che apre Connetto dopo il messaggio e guarda il suo conto. **Primi 5 secondi:** per Luca quanto e dove pagare, e poi che è tutto inviato; per Marta la domanda «Vedi 1.275,00 € sul tuo conto?».
-
-| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
-|---|---|---|---|---|---|
-| 1 | Media | casa di Marta, mentre si chiude la contabile | il titolo chiedeva ancora «Vedi … sul tuo conto?» durante gli 8 secondi di «Annulla» | «Luca Benassi ha mandato una contabile il 3 marzo» | P30 (M) |
-| 2 | Media | «È quello che ho già confermato», con due contabili | il pulsante, già lungo, ripeteva anche il giorno, scritto poco sopra | il giorno solo se due persone hanno lo stesso nome | P19 (P) |
-| 3 | Bassa | testo al 200% | «confermare» si spezza nel titolo; la cifra nel campo di «È arrivato di meno» si vede a metà | tenuto: il campo è della 7e, nella 7m | P21 (M) |
-| 4 | Bassa | scheda della casa, telefono | poco spazio fra il testo e «Vedi la contabile» | tenuto: nella 7m | P20 (M) |
-
-*Da conservare:* «Se vuoi» accanto al pulsante, che è secondario; la cifra e il giorno prima di «È quello che ho già confermato»; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader, il PDF aperto in Safari.
-
-**Prove viste rosse.** *Non come chiede la regola:* prima del codice sono state scritte solo le prove di chi apre il file; le altre dei permessi e dei soldi sono nate subito dopo, e nessuna è stata vista fallire prima. Il rosso si è visto alla fine: **99 difese tolte una per volta** in una copia dell'app: 38 non facevano arrossire nessuna prova; scritte quelle che mancavano, adesso ne arrossisce almeno una per 98. L'ultima è doppia per scelta (ARCHITECTURE.md). Rosse prima della correzione, invece, quelle dei quattro difetti medi trovati dal lettore.
-
-**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, **2.358 prove su 2.358** in 80 file, i 43 PDF come attesi, costruzione, **199 prove nel browser su 199**, con axe in chiaro e in scuro. La velocità qui è uscita rossa sulla casa di chi riceve (sotto): decide il controllo di GitHub. I controlli di GitHub si leggono nella proposta.
-
-**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda. Tre giri interi a macchina ferma, 59 controlli su 59 ogni volta. In ms: la casa di chi abita 23,4–24,3 su 36, **la casa di chi riceve 25,8–30,2 su 36** (prima 20,1–22,7: è quella con meno margine), «Ricevute» 30,9–35,0 su 42 (prima 24,2), la scheda della casa 20,8–24,6 su 39, coda 17,5–18,9 su 30. Sono le misure del commit `dab9f65`. **Dopo il secondo giro, qui, tre giri su tre rossi:** la casa di chi riceve 31,4–39,4 su 36 (58, 57 e 58 controlli su 59); chi abita 32,7–35,0. La macchina era più lenta di prima: in otto coppie alternate è rosso anche `dab9f65`, già verde su GitHub. Mediane prima e dopo: chi riceve 38,6 e 39,8, da «Le mie case» 41,5 e 41,4; chi abita 31,4 e 34,0; «Ricevute» di chi riceve 24,1 e 24,5. La correzione può costare 1–3 ms, dentro il rumore. I numeri di GitHub sono nella proposta; se la casa di chi riceve o di chi abita lì supera 32 ms, prima di unire si toglie lavoro a quella lettura. Tabella in ARCHITECTURE.md.
-
-**Revisioni.** OCR in delega: tutti i file rivedibili letti (42, e di nuovo i 15 cambiati dopo le due riletture); nessun difetto critico, alto o medio, due bassi: un commento fuori posto, corretto, e il massimo di 20 al giorno che si può superare di poco con invii nello stesso istante per case diverse, tenuto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Il lettore indipendente,** in due giri: nessun difetto critico o alto, **quattro medi, corretti:** (1) Marta riceveva il messaggio per la contabile di aprile e nella sua casa non la trovava, se marzo in Connetto non c'era; (2) il primo del mese, prima del lavoro della notte, a Luca si proponeva il mese sbagliato; (3) senza JavaScript la domanda sui soldi già confermati tornava in tondo; (4) la pagina di una contabile cambiata diceva di chiamare ƎE. Il resto è nel piano: 7m (voci 39–44), 17 e 17-bis.
-
-**Rilettura della sessione orchestratrice:** un difetto alto e cinque medi, corretti, ognuno con la sua prova vista rossa. **Alto:** a Luca spariva quanto manca se dopo la contabile ne arrivava solo una parte. **Medi:** (1) «È arrivato di meno» chiudeva la contabile di Luca anche se i soldi erano di Anna; (2) due tocchi veloci su una casa in «Le mie case» premevano anche «Ricevuto»; (3) in «Ricevute» i soldi di una società risultavano «arrivati a te»; (4) con la sessione scaduta la contabile, dopo l'entrata, non si apriva; (5) chi cambiava rete a metà invio restava ad aspettare per minuti, senza poter premere di nuovo. Corretti anche tre bassi. **Il lettore indipendente, sulle sole correzioni,** ne ha trovati altri due medi, corretti insieme: chi pagava il resto la sera stessa lo rileggeva da pagare, e un bonifico solo per marzo e una parte di aprile nascondeva quanto mancava per aprile. **Secondo giro dell'orchestratrice:** nessun difetto critico o alto; un medio, corretto: con una contabile di due mesi e i soldi arrivati solo sul più vecchio, quanto manca per l'altro restava nascosto. Gli altri bassi sono nel piano (7m, voci 45–56, e 17-bis). *Schermate riviste con la procedura A:* la casa di Luca con una parte arrivata, «Di chi sono i soldi arrivati?» e il file che non si legge: reggono, nessun problema nuovo.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7h»; i testi in DESIGN.md. **Le più importanti:**
-1. **la contabile di un mese la apre e la conferma chi riceveva quel mese,** anche se poi si paga in agenzia. *Alternativa:* chi riceve adesso;
-2. **chi vende la casa non apre più le contabili di prima,** e chi compra nemmeno. *Alternativa:* lasciare a chi ha venduto quelle del suo periodo;
-3. **Luca apre le sue per 5 anni dopo che è uscito,** come il canone. *Alternativa:* solo finché abita lì;
-4. **«È quello che ho già confermato» non si toglie,** a parte gli 8 secondi di «Annulla»; Luca ne può mandare un'altra. *Alternativa:* poterla togliere: arriva con il pezzo 8;
-5. **«Carica la contabile» è un pulsante secondario,** diverso dal disegno, perché è facoltativa. *Alternativa:* arancione, come nel disegno.
-
-*Le altre:* cambiarla cambia solo il file e non i mesi; al massimo 20 al giorno per persona; un PDF con un programma o un allegato si accetta e uno con la password no; per mandarla serve JavaScript; Sara le apre dalla scheda della casa e non da «Soldi arrivati a…».
-
-**Rimandato, con il suo posto in docs/PIANO.md:** la contabile mostrata a un altro inquilino (12, obbligatoria prima dei clienti veri); togliere un «già confermato» sbagliato (8). *Già rimandati prima:* le foto (7j–7l), «Non è arrivato» e «Contabili da confermare» in «Oggi» (9), il file sbagliato da nascondere (8), le contabili di chi non abita più lì (17), «arrivato a ƎE» (17-bis), l'avviso sullo stesso file (12).
-
-*Non provato:* Scalingo; persone; una contabile vera di una banca; un telefono vero.
-
-*Proposta:* [#174](https://github.com/av3rgfx/EEcard3/pull/174), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
-
-*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
-
-*Prossimo passo:* la **sessione 7j «Le foto sul server»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7f)
-Fatta **per intero** la **sessione 7f «Sara scrive per Marta»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7f»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7f». **A che pezzo siamo:** pezzo 7, cinque sessioni di dieci; la prossima è la **7h «La contabile di Luca»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7e ([#172](https://github.com/av3rgfx/EEcard3/pull/172)) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **«Soldi arrivati a Marta Ferri»,** dalla scheda della casa: Sara scrive che i soldi sono arrivati, tutti o in parte, anche se Marta non ha un account e Luca non ha mai fatto niente. ƎE non fa nessuna ricevuta e nessuna consegna;
-- **«Come lo sai»:** «Me l'ha detto Marta Ferri» (al telefono, di persona, per email; il giorno è facoltativo) oppure «Ho visto l'estratto conto» (il giorno dell'accredito è obbligatorio; l'estratto si guarda e non si conserva). Niente è già segnato, e senza una delle due non si registra: lo rifiuta anche il database. La contabile dell'inquilino non è una scelta;
-- **resta scritto chi, come e quando,** con due frasi diverse: «confermato da Marta Ferri, al telefono, scritto da ƎE il 12 aprile» e «confermato da ƎE, visto l'estratto conto, accredito del 9 aprile, scritto il 12 aprile». Le leggono Marta, chi abita la casa e Paolo, senza il nome di chi lavora in agenzia;
-- **se a Marta non risulta,** anche se entra in Connetto molto dopo, legge chi l'ha scritto, come e quando, e «Se non ti risulta, chiama ƎE.»;
-- **una società** che oggi nessuno rappresenta: resta solo l'estratto conto, e la pagina dice perché;
-- **gli stessi soldi una volta sola,** con le difese della 7e; chi arriva secondo legge chi, quando e quanto. «Questi soldi sono già scritti?» guarda anche i giorni della banca, quando si sanno, e le altre case con lo stesso inquilino e lo stesso proprietario;
-- **quanto manca si legge nella scheda della casa** anche dove si paga a chi possiede, con l'ultimo arrivo scritto; perciò dopo il «Ricevuto» di Marta è tornato «Lo vede anche ƎE.»;
-- **chi paga prima che l'affitto cominci:** Sara lo può scrivere, Marta quando l'affitto è cominciato. Se l'affitto comincia dopo il giorno in cui si paga (dal 15, canone entro il 5), il primo mese è quello dopo: Sara lo può scrivere subito, a Marta il pulsante compare dal 1° di quel mese;
-- **nel riquadro dell'attivazione:** «Nessun inquilino ancora: senza, non si registrano gli incassi»;
-- **un arrivo solo per due mesi:** chi abita la casa li legge tutti e due, anche quello già finito;
-- **tre tocchi veloci** su «Ricevuto» rispondevano da soli «Sì, sono altri» (basso della rilettura finale della 7e): corretto lì e in tutte le pagine con la stessa domanda.
-
-**Pagine.** Una nuova, con la sua conferma; cambiano la scheda della casa, il riquadro dell'attivazione, «Registra il bonifico» (solo i tocchi veloci) e la casa di chi abita e di chi possiede. Prima e dopo, telefono e computer, in [docs/schermate/7f/](docs/schermate/7f/).
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Sara, al computer, con Marta al telefono o l'estratto conto davanti; Marta, che apre Connetto dopo e trova un mese già confermato. **Primi 5 secondi:** per Sara a chi sono arrivati i soldi e per quale mese; per Marta il mese pagato, e chi l'ha scritto. Niente esce di lato a 320, 360, 768 e 1280 px, anche con il testo al 200%.
-
-| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
-|---|---|---|---|---|---|
-| 1 | Media | casa di Marta, acconto scritto da ƎE | gli stessi soldi si leggevano due volte, nel mese e in «L'ultimo scritto da ƎE» | la seconda riga non c'è, se è già scritto sopra | P19 (P) |
-| 2 | Bassa | conferma di Sara | «lo leggono in Connetto» anche se nessuno ha un account | «lo legge chi possiede e chi abita la casa, se ha l'account» | P34 (P) |
-| 3 | Bassa | casa di Luca, un arrivo per due mesi | la parte del mese in corso e, sotto, la cifra intera per tutti e due | tenuto: è nella 7m | P19 (P) |
-
-*Dopo la rilettura,* rivedute sulle schermate nuove le parti cambiate (la domanda con l'altra casa, il primo mese di un affitto che comincia il 15, la frase vuota, il numero di ƎE nella casa di Marta): nessun problema nuovo. L'altra casa si legge nella seconda riga, come in «Registra il bonifico» (P37, M).
-
-*Da conservare:* nessuna base già segnata; la cifra nel pulsante; un solo pulsante arancione. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
-
-**Prove viste rosse.** Prima del codice solo quelle dei tocchi veloci e della cifra che senza JavaScript poteva non essere quella registrata; le altre sono nate con il codice. Perciò alla fine **una difesa tolta per volta** in una copia dell'app, circa 70 volte: alla fine ognuna fa diventare rossa almeno una prova. Lo stesso, 34 volte, per le correzioni della rilettura: le loro prove principali sono state viste rosse prima di correggere. Quindici non ne avevano (tredici trovate così, due dal lettore indipendente): scritte, e viste rosse. Rosse prima della correzione anche quelle dei due difetti medi trovati dal lettore.
-
-**Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, **2.225 prove su 2.225** in 79 file, i 43 PDF come attesi, costruzione, velocità 53 su 53, **183 prove nel browser su 183**, con axe in chiaro e in scuro. I controlli di GitHub si leggono nella proposta.
-
-**Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più nella coda. Tre giri interi a macchina ferma, 53 controlli su 53 ogni volta: scheda della casa 24,4–29,7 ms su 39 (dove si paga a chi possiede 28,6–29,5), pagina nuova 26,5–30,1 su 39, la casa di chi riceve 23,7–29,3 su 36, coda 24,5–25,9 su 30. Altri tre giri dopo le correzioni della rilettura: dentro queste misure o sotto. Tabella con il «prima» in ARCHITECTURE.md.
-
-**Revisioni.** OCR in delega: 28 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente:** nessun difetto critico o alto, **due medi, corretti:** (1) se Marta preme «Ricevuto» tardi, per esempio il 30 marzo per i soldi del 2, e poi Sara riscrive quell'accredito per aprile dall'estratto conto, la domanda «Questi soldi sono già scritti?» non usciva; (2) una data lasciata a metà nella scelta di prima fermava «Registra» senza dire perché. Corretto anche un basso: prima che l'affitto cominci il messaggio diceva a Marta di guardare in Connetto, dove ancora non leggeva niente. Gli altri bassi sono nella 7m (docs/PIANO.md, riga 7, voci 23–26). **Secondo sguardo** dello stesso lettore sulle correzioni: niente di critico, alto o medio. OCR in delega anche sui cinque file corretti: nessun rilievo.
-
-**Rilettura della sessione orchestratrice:** nessun difetto critico o alto, **due medi, corretti:** (1) Luca affitta due case da Marta; lo stesso bonifico, scritto lunedì per una e martedì per l'altra, passava senza domanda, e la pagina diceva che per Marta non c'era niente; adesso si chiede, e si legge di quale casa sono, anche se due persone scrivono nello stesso istante; (2) con un affitto dal 15 maggio che si paga entro il 5, Sara leggeva «sono tutti pagati» invece di poter scrivere giugno: lo stesso in «Registra il bonifico», dalla 7b. Corretti anche quattro bassi (il messaggio per due mesi a chi ne deve uno, tre frasi) e scritte due prove che mancavano. Il resto è nel piano: 7m (voci 27–36) e pezzo 17, dove una cosa è **obbligatoria prima dei clienti veri**: finito l'affitto, chi ha verificato un mese deve restare leggibile nello «Storico». **Il lettore indipendente, sulle sole correzioni:** niente di critico, alto o medio; quattro bassi, senza altro codice da cambiare adesso: tre sono nella 7m (voci 34–36), uno era solo da spiegare. Ha provato 400 combinazioni di inizio e giorno in cui si paga, 177 arrivi con i loro messaggi e 25 giri di operazioni insieme. OCR in delega sui dieci file cambiati: nessun rilievo; `sentry-security-review` sulle stesse righe: nessuna vulnerabilità ad alta confidenza (l'altra casa si legge solo se chi scrive è entrato come operatore di quell'agenzia).
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7f». **Le più importanti:**
-1. **valgono tutte e due le basi,** «me l'ha detto» e l'estratto conto: è la prima delle «Domande aperte», qui sotto. *Alternativa:* solo l'estratto conto; si toglie una scelta in un posto solo, e ciò che è già scritto resta;
-2. **chi ha portato l'estratto conto non si chiede:** restano scritti l'operatore, la data e la base, come hai deciso. *Alternativa:* un campo facoltativo «Chi l'ha portato»;
-3. **Sara può scrivere il primo mese di un affitto che deve ancora cominciare, Marta no.** *Alternativa:* aprirlo anche a Marta.
-
-*Le altre:* la riga «Nessun inquilino ancora» non compare dove si paga a chi possiede; un arrivo resta 31 giorni nella scheda della casa se adesso si paga altrove; l'attesa contro i tocchi veloci vale anche in «Registra il bonifico».
-
-**Rimandato dal piano:** niente. *Limiti noti:* un arrivo scritto per sbaglio non si toglie, e se è arrivato di più non si scrive, fino al pezzo 8; gli stessi soldi riscritti dopo più di 20 giorni, per un altro mese e senza che nessuno abbia detto il giorno, non fanno uscire la domanda, ma restano in vista nella pagina (7m).
-
-*Non provato:* Scalingo; persone; un estratto conto vero.
-
-*Proposta:* [#173](https://github.com/av3rgfx/EEcard3/pull/173), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
-
-*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto; alla prima non c'è ancora risposta, ed è costruita la A.
-
-*Prossimo passo:* la **sessione 7h «La contabile di Luca»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7e)
-Fatta **per intero** la **sessione 7e «Marta ha ricevuto»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7e». **A che pezzo siamo:** pezzo 7, quattro sessioni di dieci; la prossima è la **7f «Sara scrive per Marta»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7d ([#171](https://github.com/av3rgfx/EEcard3/pull/171)) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **Marta dice «Ricevuto»** quando vede i soldi sul suo conto, senza aspettare che Luca carichi niente. Conferma solo la cifra e il mese che legge: se intanto sono cambiati non si registra niente, e la pagina dice che cosa è cambiato, con chi, quando e quanto. Ha 8 secondi per annullare. Paolo il pulsante non ce l'ha; per una società lo preme chi la rappresenta quel giorno;
-- **«È arrivato di meno»:** scrive quanto è arrivato e legge quanto manca prima di confermare. Il resto resta aperto;
-- **dal giorno dopo la scadenza** è la prima cosa nella sua casa e, se ha più case, in «Da fare»; prima c'è già, in fondo. I mesi di prima ancora aperti restano in vista, anche dopo un cambio di inquilino, e uno vecchio non toglie da «Da fare» quelli dopo. Se è aperto un mese da prima di Connetto, che segue ƎE, Marta lo legge prima di confermare quello dopo;
-- **Luca, Anna e Paolo leggono** chi ha confermato, quando e quanto, anche se il mese intanto è finito. Prima della conferma Luca legge «non ancora confermato» e che, se ha già fatto il bonifico, non deve fare altro. ƎE non fa nessuna ricevuta e nessuna consegna: il numero della serie non si muove e nella coda di Sara non arriva niente;
-- **«Questi sono altri soldi?»** protegge Marta e Sara dagli stessi soldi scritti due volte: con la stessa cifra guarda anche i giorni in cui sono stati scritti;
-- **il nome di chi rappresenta una società** non arriva più agli altri clienti, nemmeno nella consegna del pezzo 6;
-- **i messaggi** «canone pagato» e «acconto pagato» (solo il finto servizio), e i due testi lasciati dalla 7a: in agenzia si ritira «la parte pagata a ƎE» quando il resto è già sul conto, e in «Ricevute» si legge «Arrivati a Marta Ferri».
-
-**Pagine.** Nessun indirizzo nuovo; cambiano la casa di chi possiede e di chi abita, «Le mie case», «Ricevute» e la ricevuta di una consegna a una società. Prima e dopo, telefono e computer, in [docs/schermate/7e/](docs/schermate/7e/).
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Marta, dal telefono, ha visto i soldi sul conto, o non li vede; Luca vuole sapere se è a posto. **Primi 5 secondi:** per Marta la domanda, la cifra e «Ricevuto»; per Luca quanto, e se è confermato.
-
-| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
-|---|---|---|---|---|---|
-| 1 | Media | «Questi sono altri soldi?» | la stessa conferma si leggeva tre volte, e la domanda si perdeva | durante la domanda «L'ultimo che hai confermato» non c'è | P19 (P) |
-| 2 | Media | casa di Luca e di Paolo ad aprile | marzo, confermato il 3 aprile, non si leggeva più | una riga con la spunta verde, sopra i mesi ancora aperti | lettore indipendente |
-| 3 | Bassa | casa di Marta con un resto | la cifra si legge due volte, nella domanda e sotto | tenuto: la seconda dice anche da chi | P19 (P) |
-| 4 | Bassa | «È arrivato di meno», telefono | «Conferma» può finire sotto la barra finché non si scorre | tenuto: ci si arriva scorrendo, o con «Vai» della tastiera, che conferma la cifra già scritta | P26 (P) |
-
-*Da conservare:* un solo pulsante arancione per pagina; che cosa parte scritto accanto ad «Annulla»; le stesse parole per chi conferma e per chi legge. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
-
-**Prove viste rosse.** Prima del codice quelle su «Sono altri soldi», sui giorni d'ingresso, sul nome di chi rappresenta una società (sei su nove) e sulla compilazione delle richieste. Le altre sono nate con il codice: perciò alla fine **una difesa tolta per volta** in una copia dell'app, 24 volte. Venti hanno fatto diventare rossa almeno una prova. Due prove mancavano davvero e ci sono adesso, viste rosse: un messaggio solo a persona, e chi entra a metà mese che non legge il mese di chi c'era. Le ultime due difese non cambiano niente di ciò che si legge. Ogni difetto trovato dal lettore indipendente ha la sua prova, vista rossa prima della correzione, tranne «Lo vede anche ƎE» che è solo un testo tolto.
-
-**Controlli.** Tipi e scrittura senza errori; **2.113 prove su 2.113**; 43 PDF come attesi (veraPDF); costruzione riuscita; nel browser **170 prove su 170** sulla versione prima delle correzioni del lettore, e di nuovo le 32 delle pagine toccate, due nuove; la serie intera sull'ultima versione la fanno i controlli di GitHub, sulla proposta. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato. Tutto insieme sulle stesse case, 270 giri da circa 28 operazioni: nessun blocco incrociato.
-
-**Velocità** (ms, macchina senza altro in esecuzione; la tabella è in ARCHITECTURE.md): la casa di chi entra 17,6–22,1 su 36, quella di chi riceve sul suo conto 19,5–24,9 su 36, la coda 15,6–20,9 su 30, la pagina di una persona 15,4–20,6 su 33 (all'inizio della sessione 23,3–25,8). Controlli 51 su 51, due in più. Più tardi la macchina era più lenta di circa la metà per tutte le pagine: il codice di prima, misurato lì, dava gli stessi tempi, e i limiti reggono (la casa di chi riceve fino a 35,5 su 36). *Trovato dalla misura:* con le letture nuove la casa di un cliente passava da 16 a 255 ms, perché il database cominciava a compilare la richiesta prima di eseguirla; adesso non compila più nessuna richiesta dell'app.
-
-**Revisioni.** OCR in delega: 32 file rivedibili, tutti letti; nessun difetto critico, alto o medio, un basso corretto; e i 9 file delle correzioni, senza difetti. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente,** tre giri: nessun difetto critico o alto, mai gli stessi soldi due volte per lo stesso mese; quattro medi e quattro bassi corretti, gli altri bassi nel piano (ARCHITECTURE.md, «Dalla rilettura indipendente»). *Non ha guardato:* il browser vero, l'aspetto, la velocità. **Sessione orchestratrice,** quattro lettori: nessun critico o alto; un medio corretto (due tocchi veloci su «Ricevuto» rispondevano da soli «Sì, sono altri»: su 168 combinazioni di larghezza, altezza e ritardo 24 prima, nessuna adesso), quattro prove aggiunte, i bassi nel piano. La pagina si vede come prima: nessuna schermata nuova.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7e». **Le più importanti:**
-1. **«Ricevuto» in «Da fare» dal giorno dopo la scadenza, e per 60 giorni;** poi il mese resta nella casa, ma non chiede più niente. *Alternativa:* finché il mese è aperto;
-2. **la domanda «sono altri soldi?» con la stessa cifra** esce anche oltre i 20 giorni, se i due sono scritti nello stesso mese per la stessa casa. *Alternativa:* solo i 20 giorni;
-3. **il PDF della consegna a una società** non lo aprono gli altri proprietari, perché porta il nome di chi la rappresenta: leggono la pagina, con la società. *Alternativa:* un PDF senza quel nome, per le consegne nuove;
-4. **il messaggio «canone pagato» parte anche a chi non abita più lì,** se c'era in quel mese, con il solo fatto. *Alternativa:* solo a chi abita ancora lì.
-
-*Le altre:* chi ha avuto i soldi si dice sempre per nome; se il canone adesso va altrove il mese in corso si può confermare ma non è in «Da fare»; chi ha comprato la casa legge i mesi di prima e non li conferma; il messaggio arriva anche a chi ha appena premuto.
-
-**Rimandato dal piano:** la riga «Marta Ferri ha confermato…» in «Ricevute» (7h). *Limiti noti:* un «Ricevuto» sbagliato non si toglie fino al pezzo 8; chi paga prima che l'affitto cominci, sul conto di Marta, si conferma quando l'affitto è cominciato (7f); **un inquilino con due case della stessa persona e un bonifico solo:** Marta può confermarlo in tutte e due, e niente l'avvisa (7m).
-
-*Non provato:* Scalingo; persone; una banca vera.
-
-*Proposta:* [#172](https://github.com/av3rgfx/EEcard3/pull/172), unita il 26/12/2026 con tutti i controlli verdi, dopo la rilettura della sessione orchestratrice.
-
-*Domande aperte:* sono le sei della sezione «Decisioni dell'utente nei documenti», qui sotto, invariate; la prima serve prima della 7f.
-
-*Prossimo passo:* la **sessione 7f «Sara scrive per Marta»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (26 dicembre 2026, costruzione: sessione 7d)
-Fatta **per intero** la **sessione 7d «Dove si paga»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7d». **A che pezzo siamo:** pezzo 7, tre sessioni di dieci; la prossima è la **7e «Marta ha ricevuto»** (messaggio in START_HERE.md).
-
-*Ambiente:* la 7b ([#169](https://github.com/av3rgfx/EEcard3/pull/169)) e i documenti del 26/12 ([#170](https://github.com/av3rgfx/EEcard3/pull/170)) sono nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 26/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **la contabile del bonifico di ƎE** la apre, fra i clienti, solo chi ha ricevuto quei soldi, o chi rappresenta oggi la società che li ha ricevuti. Paolo legge ancora cifra, giorno, stato e la ricevuta della consegna;
-- **l'IBAN è in Connetto.** Sara lo scrive in agenzia, con Marta davanti e il suo documento, e dice dove l'ha letto; una cifra copiata male si rifiuta. Ogni cambio resta con data, autore e verifica; le quattro regole le tiene anche il database. Se è di una società viene chi la rappresenta oggi. Quello di ƎE lo scrive solo chi mantiene Connetto, con un comando;
-- **Luca copia** intestatario, IBAN e causale da «Dove pagare», legge «Conto cambiato il …» e che ƎE non chiede mai per email o SMS di pagare su un altro conto. Marta legge il suo conto; Paolo solo il nome;
-- **il foglio «Dove si paga»** ha l'IBAN stampato. Se il conto cambia torna da consegnare in ogni casa che paga lì, e solo in quelle: Sara lo legge nella conferma e, finché non è fatto, nella scheda della casa;
-- **chi in agenzia non viene mai:** foglio e informativa si chiudono anche con «Comunicato in un altro modo», come e quando. «Al banco» si scrive solo se è vero;
-- **in «Registra la consegna»** Sara legge il conto su cui mandare il bonifico, e a Marta «Se non le hai mai dato l'IBAN…» si dice solo quando manca. Se il conto cambia mentre ha la pagina aperta, al primo invio non si registra e lo legge, con che cosa controllare; al secondo registra.
-
-**Pagine.** Nessun indirizzo nuovo; cambiano la casa di chi abita e di chi possiede, la pagina della persona e della società, «Al banco» di chi abita, la scheda della casa, «Registra la consegna» e il foglio da stampare. Prima e dopo, telefono e computer, in [docs/schermate/7d/](docs/schermate/7d/), con il foglio in PDF.
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere e sul foglio stampato. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Luca, dal telefono, fa il bonifico e non vuole sbagliare conto; Sara, al computer, copia un IBAN con Marta davanti. **Primi 5 secondi:** per Luca quanto, entro quando e a chi; per Sara che cosa le manca da fare.
-
-| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
-|---|---|---|---|---|---|
-| 1 | Bassa | «Registra la consegna», conto di una società | «Glicini Immobiliare S.r.l..», due punti | un punto solo | P37 (P) |
-| 2 | Bassa | casa di Luca, telefono | l'IBAN va a capo | tenuto: va a capo fra un gruppo di quattro e l'altro, e «Copia» lo prende intero | P20 (M) |
-| 3 | Bassa | casa di Luca | «Conto cambiato il …» in ambra resta per tutto l'affitto, e un avviso che c'è sempre si smette di leggere | tenuto, da confermare: chi ha un bonifico automatico può non aprire la pagina per mesi | P33 (P) |
-| 4 | Bassa | «Registra la consegna», conto cambiato | l'avviso è in cima, e il conto nuovo su cui controllare sta più sotto, soprattutto dal telefono | tenuto: il fuoco va sull'avviso, il conto ha il suo titolo e l'avviso dice che cosa confrontare | P26 (P) |
-| 5 | Bassa | scheda della casa | ««Dove si paga» da consegnare» sta sopra i dati della casa | tenuto: è l'unica cosa da fare lì; quando è fatta scende | P16 (P) |
-
-*Da conservare:* ogni dato con il suo «Copia» accanto; l'IBAN a gruppi di quattro ovunque; prima il documento, poi i numeri. *Non verificabile da qui:* persone, telefoni veri, una banca vera, uno screen reader, una stampante.
-
-**Prove viste rosse.** *La contabile:* 7, poi verdi. *L'IBAN e il foglio:* scritte prima quelle della cifra di controllo e del database; la prova che cerca l'IBAN in ogni pagina, quella del comando e quelle nel browser sono nate **dopo** il codice. Perciò, alla fine, **una difesa tolta per volta** in una copia dell'app, 34 volte: dove le prove restavano verdi ne è stata aggiunta una; adesso ognuna ne fa diventare rossa almeno una. *Le correzioni delle riletture:* rosse prima, o tolta la correzione e viste tornare rosse; quelle sulla rete, nell'app vera. *Le correzioni chieste dall'orchestratrice:* dieci rosse prima (sette del server, tre nel browser), poi verdi, e un'altra nel browser per ciò che ha trovato la loro rilettura; sei difese tolte una per volta, tutte viste rosse. Una difesa in più non si raggiunge da nessuna pagina: «Registra la consegna» che non mostra mai il conto di ƎE.
-
-**Controlli.** Tipi e scrittura senza errori; **2.040 prove su 2.040**; 43 PDF come attesi (veraPDF); costruzione riuscita. Nel browser **164 prove su 164** prima delle correzioni delle riletture; dopo, qui, le 45 delle pagine toccate, e tutte su GitHub. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato. Delle prove di prima cambiano quelle sulla contabile, per la decisione del 26/12/2026, e poche altre, per i testi nuovi o perché partono da un database senza il conto.
-
-**Velocità** (ms, nella sessione cloud, oggi più lenta di ieri; la tabella è in ARCHITECTURE.md): la casa di chi entra 20,0–21,6 su 36 (prima 16,7–19,8), la scheda della casa 27,1–27,8 su 39 (prima 25,3–26,5), la pagina di una persona 30,6–31,1 su 33 (prima 27,7–28,5), la coda 27,3–29,2 su 30 (prima 26,9–27,3). Dopo le ultime correzioni, tre giri: la casa di chi entra 20,7–20,9, la pagina di una persona 27,2–31,5, la coda 26,2–27,6. Controlli 49 su 49, da soli. *Da sapere:* coda e pagina della persona hanno poco spazio per la 7e e la 7f.
-
-**Revisioni.** OCR in delega: 35 file rivedibili, poi i 4 cambiati dopo le riletture, tutti letti; nessun difetto critico o alto. Corretti, con la loro prova: la pagina di una persona leggeva tutta la tabella dei conti (trovato dalla misura); il comando, se il database rifiutava, stampava l'IBAN nel terminale; il fuoco non tornava sull'errore al secondo invio uguale. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Un lettore indipendente,** su tutto il codice, che ha guardato prima di tutto chi legge che cosa: nessuna fuga dell'IBAN né della contabile, nessun difetto critico o alto, **tre medi,** corretti; poi ha riletto le correzioni, tre volte; ciò che ha trovato lì (la rete che cade a metà, il solo nome o la sola cifra che cambiano a pagina aperta, un testo non vero) è corretto:
-- senza rete, o con la rete che cade subito dopo «Copia», la pagina spariva, e con lei l'IBAN: adesso si guarda a parte se conto e cifra da pagare sono ancora quelli, e si rilegge solo se sono cambiati;
-- Sara leggeva «Chi paga con bonifico vede subito il conto nuovo», ma chi ha già pagato lo vede dal primo mese da pagare, e chi non ha l'account o non è ancora entrato non lo vede; e se nessuno paga su quel conto non c'era niente da ridare;
-- Sara leggeva «resta scritto nella scheda della casa» anche per una società in affitto, e non è vero.
-
-**La rilettura della sessione orchestratrice** (26/12/2026), su tutta la proposta: nessuna fuga, nessun difetto critico o alto, **tre medi,** corretti, con la loro prova:
-- in «Registra la consegna» nessuno diceva a Sara che il conto era cambiato mentre mandava il bonifico;
-- il foglio stampato poteva dire due intestatari, quello della casa e quello scritto in banca: adesso uno solo;
-- «Conto cambiato il …» mancava a chi aveva avuto il foglio prima di entrare in casa.
-
-Con loro, l'intestatario si conta come lo conta il database: una faccina in un nome lungo lo faceva rifiutare lì, e l'IBAN finiva nel registro del database. Il lettore indipendente ha riletto queste differenze: niente di critico, alto o medio, quattro bassi. Corretti due: l'avviso del conto cambiato mancava se, con la rete caduta, quei soldi li aveva già consegnati un'altra persona; e nessuna prova avrebbe visto il foglio di un'altra casa contare come il proprio. Uno era una frase imprecisa di ARCHITECTURE.md, uno è nella 7m.
-
-I bassi rimasti sono scritti in ARCHITECTURE.md («Dalla rilettura indipendente») e in docs/PIANO.md, nella 7m, nel 7-bis e nel 17-bis.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7d». **Le più importanti:**
-1. **la decisione sulle contabili vale anche per quella di ƎE** (lettura dell'agente). *Alternativa:* Paolo la apre come prima, fino al parere sulla privacy;
-2. **un foglio già dato con l'IBAN scritto a mano torna da consegnare** quando l'IBAN entra in Connetto. *Motivo:* nessuno sa che cosa c'era scritto. *Alternativa:* lasciarlo valido: meno fogli da ridare, ma un errore di copiatura resta nascosto;
-3. **la verifica:** la persona davanti, il documento, e nome e IBAN letti su un foglio o nell'app della banca. Mai per telefono o email;
-4. **«Conto cambiato il …» resta finché dura l'affitto,** anche se è cambiato solo l'intestatario. *Alternativa:* toglierlo dopo qualche mese;
-5. **a mese pagato l'IBAN sparisce** con tutto «Dove pagare», e con lui «Conto cambiato»: chi ha già pagato lo sa dal foglio, e Sara legge di avvisare chi ha un bonifico automatico. *Alternativa,* più sicura: mostrare anche allora il conto nuovo e l'avviso; cambia la pagina del mese pagato.
-
-*Le altre:* «chi l'ha comunicato» è l'operatore che lo segna; degli IBAN di prima si leggono solo le ultime quattro cifre; per chi lavora l'IBAN intero sta solo nella pagina di chi lo riceve, nel foglio e in «Registra la consegna».
-
-**Rimandato dal piano:** il cambio di dove si paga a una casa attiva, l'inquilino in più e il foglio per una società in affitto (17-bis); chi può cambiare un IBAN e la pagina dell'agenzia (7-bis). Quando il conto cambia, una società in affitto Sara la deve avvisare da sola: glielo dice la conferma, non la scheda della casa.
-
-*Non provato:* Scalingo; persone; una banca vera; una stampante vera.
-
-*Proposta:* [#171](https://github.com/av3rgfx/EEcard3/pull/171), da unire con tutti i controlli di GitHub verdi, nessun difetto critico o alto e dopo la rilettura della sessione orchestratrice.
-
-*Domande aperte:* sono le sei della sezione qui sotto, invariate; la prima serve prima della 7f.
-
-*Prossimo passo:* la **sessione 7e «Marta ha ricevuto»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (26 dicembre 2026, decisioni dell'utente nei documenti)
-Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall'orchestratrice, **senza codice**. L'utente ha riletto le scelte fatte dall'agente nel pezzo 7 e ha deciso. **A che pezzo siamo:** pezzo 7, due sessioni di dieci; la prossima è la **7d «Dove si paga»** (messaggio in START_HERE.md).
-
-**Che cosa è deciso:** PRODUCT.md §12, le tre righe del 26/12/2026. Prima chi possiede, l'agenzia opera, l'inquilino è facoltativo; ogni agenzia sceglie come lavorare; i pagamenti, gli IBAN e le contabili del pezzo 7, con le dieci sessioni. Come si applicano: ARCHITECTURE.md, «Decisioni dell'utente del 26/12/2026, come si applicano». **Ciò che è rinviato sta tutto in [docs/PIANO.md](docs/PIANO.md),** nel pezzo o nel passo che lo riceve, con «obbligatorio prima dei clienti veri».
-
-**Che cosa cambia in ciò che è già costruito, e quando.** Niente di urgente; la 7b si chiude com'è.
-
-| Che cosa | Sessione |
+*Dal 28/12/2026 questo documento tiene, dei pezzi finiti, il resoconto, ciò che resta fuori e le scelte da confermare. Il diario di ogni sessione dei pezzi 2–7 è nella storia di Git, nella proposta che l'ha unita (tabelle qui sotto).*
+
+## Punto di ripresa (28 dicembre 2026, costruzione: fine del pezzo 7, sessione 7m)
+**Il pezzo 7 «Il bonifico con la contabile» è finito.** Fatti i controlli di fine pezzo e il resoconto ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo»). Regole tecniche e misure: ARCHITECTURE.md, «Esiti della sessione 7m»; testi: DESIGN.md, «Testi e forme dell'agente nella sessione 7m».
+
+**Adesso ci si ferma.** La prossima sessione non parte da sola: aspetta l'utente (START_HERE.md). Con questo pezzo finisce anche l'autorizzazione del 25/12/2026 a scegliere da soli: dalle prossime decisioni si torna a chiedere.
+
+### Che cosa sa fare adesso Connetto con i bonifici
+1. **Si paga in tre modi:** in agenzia, sul conto di ƎE, o sul conto di chi possiede la casa. Quanto manca di un mese è la stessa cifra in ogni pagina, chiunque la guardi.
+2. **Chi abita trova dove pagare,** con l'IBAN e la causale da copiare. In agenzia riceve lo stesso foglio stampato; se il conto cambia, il foglio torna da ridare.
+3. **L'IBAN lo scrive solo l'agenzia,** con la persona davanti e il suo documento. Resta scritto chi l'ha controllato, e i conti di prima.
+4. **Se il bonifico arriva a ƎE,** Sara lo registra con il giorno della banca, esce la ricevuta e parte la consegna a chi possiede.
+5. **Se arriva a chi possiede,** Marta preme «Ricevuto», per tutto o per una parte.
+6. **Se Marta non usa Connetto,** lo scrive Sara, e resta scritto chi l'ha scritto, quando, e se ha visto l'estratto conto o gliel'ha detto Marta.
+7. **Chi abita può mandare la contabile,** se vuole: il PDF della banca, o fino a cinque foto da raddrizzare. Prima dell'invio Connetto guarda se c'è l'importo. La contabile aiuta e basta: il mese è pagato solo quando qualcuno conferma i soldi.
+8. **Gli stessi soldi non si scrivono due volte per sbaglio:** se a meno di 20 giorni ce ne sono altri, Connetto li mostra e chiede. Tiene anche se due persone premono nello stesso istante, o se cade la rete.
+9. **La contabile e l'IBAN li legge solo chi c'entra.**
+10. **Tutto va avanti anche se chi abita non entra mai in Connetto:** provato con tre case, dalla firma al secondo mese pagato.
+
+**Che cosa ancora non fa:** non registra i soldi in più, né quelli arrivati sul conto sbagliato. Li rifiuta, dice perché e chiede di segnarli fuori da Connetto. Arrivano nei pezzi 8 e 17-bis, tutti e due prima dei clienti veri.
+
+### 1. Modifiche: che cosa è cambiato in questa ultima sessione
+- **Marta affitta due case a Luca.** Lo stesso bonifico, confermato per una casa e poi per l'altra, passava senza domande. Adesso Connetto chiede, e dice di quale casa era.
+- **La causale dice il mese giusto.** Prima diceva sempre il mese in corso: chi mandava il resto di febbraio scriveva «marzo», e Marta confermava il mese sbagliato.
+- **Due tocchi veloci non fanno più danni.** Chi premeva due volte «Annulla» confermava i soldi. Adesso ciò che compare sotto il dito aspetta 0,7 secondi prima di rispondere.
+- **Dopo una parte arrivata si legge sempre quanto manca,** anche se Luca manda un'altra contabile o se Marta non ha un accesso.
+- **La contabile di marzo non finisce da sola su aprile.** Se intanto marzo è stato pagato, Connetto lo dice e chiede di scegliere di nuovo.
+- **Se la rete cade mentre si salva,** la pagina dice com'è andata davvero: prima un IBAN salvato bene poteva risultare «cambiato nel frattempo».
+- **Chi ha una rete lentissima non ferma più gli altri,** e un incasso in attesa non blocca più a lungo le contabili.
+- **«Registra il bonifico» dice quanto è in più:** «Sono 95,00 € più di quanto manca», e quanto finisce sul mese dopo.
+- **Un bonifico solo per due mesi non sembra più due.** Chi abita leggeva «1.000,00 €» e sotto «1.095,00 €», ed erano gli stessi soldi: adesso è scritto.
+- **Il foglio di carta dice che cosa fare del bonifico automatico:** fermare quello vecchio e farne uno nuovo; e, finché manca il telefono di ƎE, che si può passare in agenzia.
+- **La casa di chi riceve si apre in metà del tempo.** Con i dati aggiornati superava il limite che ci siamo dati; il limite è rimasto uguale.
+- **Il secondo tocco non registra una cifra che nessuno ha letto.** Se mentre Sara registra una consegna cambia la cifra, Connetto si ferma e mostra quella nuova: un secondo tocco veloce la registrava. In «Registra la consegna» toglieva anche la spunta a un incasso.
+- **La causale non porta i soldi nel posto sbagliato.** Se la casa ha cambiato proprietario, chi abita non trova più la causale di un mese che chi riceve adesso non può confermare.
+
+### 2. Funzionalità rinviate
+**Obbligatorie prima dei clienti veri:**
+
+| Che cosa manca | Dove arriva |
 |---|---|
-| Paolo, l'altro proprietario, apre la contabile di ƎE e ci legge l'IBAN di Marta: la aprirà solo chi ha ricevuto quei soldi | 7d, per prima cosa (*fatto*) |
-| «Dove si paga» resta «Consegnato» anche se il conto cambia, e si può segnare solo «al banco» | 7d (*fatto*) |
-| Lo stesso bonifico può rientrare senza domanda se Sara scrive il giorno di oggi invece di quello della banca; e, quando si potrà rifare un affitto nella stessa casa, se manca il giorno d'ingresso di una persona nuova | 7e (*fatto*) |
-| I soldi arrivati a chi possiede non dicono la base della verifica né il giorno dell'accredito | 7f (*fatto*) |
-| Una casa si può attivare senza nessun inquilino, e poi non se ne può più aggiungere: ƎE non registra incassi | 7f per la riga che avvisa (*fatto*), 17-bis per aggiungerlo |
-| Quando arriva di più, la pagina dice quanto manca e non quanto è in più | 7m per le frasi, pezzo 8 per la conferma vera |
-| Due contanti uguali lo stesso giorno danno solo un avviso | pezzo 8 |
-| A chi deve ancora entrare si può leggere «I mesi di … sono tutti pagati», ma non ha ancora un mese | 7m |
+| **Il foglio «Dove si paga» completo per chi non usa Connetto:** da quale mese vale, quanto si paga ed entro quando, che cosa fare della copia firmata, il telefono di ƎE | pezzo 7-bis |
+| **Le impostazioni dell'agenzia,** l'amministratore, e chi fra gli operatori può vedere le contabili e cambiare gli IBAN: oggi possono tutti | pezzo 7-bis |
+| **I soldi in più:** conferma con la cifra in più davanti, poi errore, anticipo o da restituire | pezzo 8 |
+| **Correggere un pagamento sbagliato:** «Ricevuto», un bonifico o una consegna scritti per errore, un file sbagliato da nascondere | pezzo 8 |
+| **L'elenco di ƎE per i mesi aperti:** contabili senza risposta, «Non è arrivato», ciò che manca, i bonifici attesi | pezzo 9 |
+| **L'approvazione di un pagamento parziale,** se l'agenzia la vuole | pezzo 9 |
+| **Mostrare la propria contabile a un altro inquilino della casa,** e toglierla | pezzo 12 |
+| **I soldi arrivati sul conto sbagliato** | pezzo 17-bis |
+| **Cambiare dove si paga una casa già attiva,** e chi la possiede o ci abita | pezzo 17-bis |
 
-### Domande aperte, in ordine di quando servono (una alla volta, in chat)
+**Le 81 voci piccole lasciate a questa sessione:** 17 corrette qui, una lo era già, 63 passate a un pezzo preciso: 14 al 7-bis, 8 all'8, 7 al 9, 14 al 12, una al 13, 2 al 15, una al 17, 5 al 17-bis, 11 a prima del pilota. Sono una per una in [docs/PIANO.md](docs/PIANO.md), «Voci lasciate dal pezzo 7», e quelle obbligatorie lo dicono. Nessuna è sparita.
+
+### 3. Problemi riscontrati
+**Provato solo per finta.** Contabili, foto, banche e persone sono inventate, e il browser è solo Chrome su un computer. **Non sono mai stati provati:**
+- un iPhone e Safari: il PDF che si apre, la foto scattata, «Copia» dell'IBAN;
+- una contabile vera, una foto vera, un estratto conto vero. Con le foto vere il controllo dell'importo sbaglierà più spesso di quanto dicono le nostre misure, perché i fogli disegnati sono facili da leggere;
+- la voce che legge lo schermo a chi non vede;
+- una stampante vera, una rete lenta vera, molti telefoni insieme sul server vero;
+- persone vere: i clienti simulati fanno ipotesi, non prove.
+
+**Limiti da conoscere:**
+- il controllo dell'importo guarda solo la cifra: se marzo e aprile costano uguale, la contabile di marzo mandata per aprile passa;
+- un mese a cui manca 1 €, per esempio la commissione della banca, resta aperto per sempre: nessuno può ancora dire «va bene così» (domanda 5 qui sotto);
+- ogni operatore dell'agenzia legge IBAN e contabili, fino al pezzo 7-bis;
+- quando un mese è pagato l'IBAN sparisce dalla casa di chi abita, e con lui l'avviso «Conto cambiato»: chi ha un bonifico automatico può non vederlo. Lo dice comunque il foglio nuovo;
+- la scheda della casa di chi lavora e la coda sono vicine al loro limite di velocità: si guardano prima di aggiungere altro (pezzi 8 e 9);
+- **il foglio di carta «Dove si paga» non basta ancora da solo:** non dice da quale mese vale, quanto si paga ed entro quando (pezzo 7-bis, obbligatorio);
+- **se arrivano 10 € in più** Sara legge che non si possono registrare, ma non dove segnarli né a chi dirlo (pezzo 8);
+- **con una rete molto lenta un file grande non arriva mai:** sotto i 50 KB al secondo, un PDF da 5 MB viene fermato a ogni tentativo. La pagina adesso dice che può essere la rete. La contabile resta facoltativa, e le contabili delle banche di solito sono molto più leggere;
+- chi tocca «Annulla» più volte in fretta non annulla finché non si ferma un momento (pezzo 8).
+
+### 4. Decisioni ancora necessarie
+#### Prima le sei domande aperte (una alla volta, in chat, quando servono)
 1. **Costruita la A il 26/12/2026 (7f), da confermare. Per confermare al posto di Marta, basta che lo dica lei o Sara deve vedere l'estratto conto?** Esempio: Luca manda 1.275,00 € a Marta; Marta telefona «li vedo sul conto», e Sara non ha visto niente. **A** (*consigliata*): valgono tutte e due, e resta scritto quale. **B:** solo l'estratto conto; più sicuro, ma Marta deve mostrarlo ogni mese. *Il 26 dicembre hai chiesto la verifica dell'accredito: se vale solo l'estratto conto, scegli B.* Senza la tua risposta è costruita la A, **da confermare**; passare a B toglie una scelta dalla pagina, e ciò che è già scritto resta.
 2. **Prima del 7-bis. Chi è l'amministratore in ƎE, e che cosa può fare in più?** Esempio: Sara registra i pagamenti ogni giorno, il titolare decide le regole e il conto dove arrivano gli affitti. **A** (*consigliata, con due persone*): una o due persone, nominate da chi mantiene Connetto su richiesta di ƎE; cambiano solo impostazioni, dati e conto dell'agenzia e danno le approvazioni. Decide anche chi, fra gli operatori, può cambiare il conto di un proprietario. **B:** come A, ma un amministratore ne nomina un altro da solo; più comodo, ma chi gli ruba l'accesso può darsi il controllo.
 3. **Prima del pezzo 8. Quando è ƎE a mandare l'affitto a Marta, ƎE può segnare che è arrivato?** Esempio: Sara manda 1.211,25 €; Marta non usa l'app, ma al telefono dice «sono arrivati». Oggi la consegna resta «Inviata» per sempre. **A** (*consigliata*): sì, con chi, quando e su quale base, e si legge «confermata da ƎE»; la contabile di ƎE da sola non basta. **B:** no, solo Marta. **C:** solo se Marta non ha un accesso o ha venduto.
@@ -499,196 +81,141 @@ Fatta la sessione **«Decisioni dell'utente nei documenti (26/12/2026)»**, dall
 5. **Dopo la risposta del collaboratore di ƎE** sull'euro trattenuto dalla banca: **qualcuno può dire «va bene così» sui soldi che mancano?** È una domanda a parte, perché toglie soldi al proprietario. Non è nel piano finché non rispondi.
 6. **Prima dell'architettura del percorso 3. Quando si costruiscono le bollette dell'inquilino?** Il 30 novembre hai scelto di farle tutte prima del pilota, e la scelta vale. Adesso che l'inquilino è facoltativo l'agente propone di riguardarla: le bollette di Luca non servono a Marta, che non può vederle, né a ƎE; a loro servono le «Utenze della casa» (contatori, letture, a chi è intestata la luce). **A:** tutto prima, come oggi; 4–6 pezzi in più (stima). **B** (*consigliata*): prima solo le «Utenze della casa», circa un pezzo (stima), e le bollette a pilota avviato. **C:** tutto dopo. Non ferma i pezzi fino al 17-bis.
 
-### Da confermare (scelte dell'agente nate per applicare le decisioni)
-- **il pezzo nuovo 7-bis «L'agenzia e le sue impostazioni»,** dopo la pausa del pezzo 7: posto, quattro sessioni (stima), contenuto (docs/PIANO.md). *Alternativa:* più tardi, ma i pezzi 9 e 17-bis scriverebbero valori fissi da riaprire;
-- **la decisione sulle contabili letta anche per quella di ƎE:** Paolo legge ancora cifra, giorno e stato, e apre la ricevuta della consegna. *Alternativa:* lasciarla com'è, fino al parere sulla privacy;
-- **«Ricevuto» in «Da fare» dal giorno dopo la scadenza,** anche senza contabile (7e). *Alternativa:* solo quando Luca la carica, ma così dipende da lui;
-- **la domanda sui soldi con la stessa cifra** guarda anche i giorni in cui sono stati scritti (7e). *Alternativa:* com'è oggi, con una domanda in meno e un doppione possibile in più;
-- **come si verifica un IBAN,** con la persona davanti e il suo documento (ARCHITECTURE.md, la sezione del 26/12/2026). *Alternativa:* accettare anche un foglio della banca mandato per email: più comodo, ma più facile da falsificare;
-- **«Dove si paga» mai per email o SMS,** solo in agenzia, con una raccomandata o a mano. *Alternativa:* anche per email, togliendo dalla pagina «ƎE non ti chiede mai per email o SMS di pagare su un altro conto»;
-- **come si usano le impostazioni** (PRODUCT.md §10.1) e le altre scelte tecniche (ARCHITECTURE.md, la stessa sezione);
-- **le voci aggiunte ai pezzi 8, 9, 11, 12, 14, 15, 17 e 17-bis** perché niente aspetti l'inquilino, e il loro ordine (docs/PIANO.md); fra queste, che cosa sceglie ogni agenzia per i soldi sul conto diverso;
-- **la storia 4,** «Un inquilino che non usa mai Connetto» (docs/storie-di-prova.md), e le due misure del pilota (PRODUCT.md §13);
-- ciò che le decisioni non toccano: le voci non segnate negli elenchi «Da confermare» della 7b, della 7a e della revisione del pezzo 7, qui sotto.
+#### Poi le scelte dell'agente, da confermare
+Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'hai approvata tu.** Le più importanti, con un esempio inventato e il consiglio:
 
-*Non fatto:* nessuna prova eseguita, perché non c'è codice. Il ramo parte da quello della 7b ([#169](https://github.com/av3rgfx/EEcard3/pull/169)).
+1. **Gli operatori vedono tutto, fino al pezzo 7-bis.** *Oggi:* chiunque lavori in ƎE apre le contabili, legge gli IBAN e li può cambiare. *Esempio:* Elena, che fa solo gli appuntamenti, può cambiare il conto di Marta, con la verifica. *Alternativa:* fermare subito tutti tranne uno, scelto da chi mantiene Connetto. *Consiglio:* lasciare così finché i dati sono inventati, e farlo nel 7-bis, prima dei clienti veri.
+2. **Come si controlla un IBAN.** *Oggi:* Marta davanti con il documento, e nome e IBAN visti su un foglio o nell'app della banca. *Alternativa:* accettare anche un foglio della banca mandato per email. *Esempio:* Marta abita lontano e dovrebbe venire apposta; ma un'email falsa con un altro IBAN porterebbe via 1.275,00 € al mese. *Consiglio:* tenere così.
+3. **«Dove si paga» mai per email o SMS.** *Oggi:* in agenzia, con una raccomandata o a mano. *Alternativa:* anche per email, togliendo la frase «ƎE non ti chiede mai per email o SMS di pagare su un altro conto». *Consiglio:* tenere così, per lo stesso motivo.
+4. **La contabile di ƎE la apre solo chi ha ricevuto quei soldi.** *Esempio:* la casa è di Marta e Paolo, e i soldi vanno a Marta. Paolo legge cifra e giorno, ma non apre il file con l'IBAN di Marta. *Alternativa:* aprirla a tutti e due. *Consiglio:* tenere così, almeno fino al parere sulla privacy.
+5. **La contabile di chi abita la apre chi riceveva quel mese.** *Esempio:* a marzo riceveva Marta, da aprile si paga in agenzia: quella di marzo resta a Marta. Se Marta vende la casa non la apre più, e nemmeno chi compra. Luca tiene le sue per 5 anni dopo l'uscita. *Alternativa:* passano a chi riceve adesso; o Luca le perde quando esce. *Consiglio:* tenere così; i 5 anni li conferma il parere sulla privacy.
+6. **Un IBAN che cambia si legge solo quando c'è da pagare.** *Esempio:* Luca ha già pagato marzo e il conto cambia il 10: nella sua casa lo legge ad aprile. *Alternativa:* mostrarlo sempre, anche a mese pagato, e mandargli un messaggio senza IBAN. *Consiglio:* cambiarlo nel 7-bis: chi ha un bonifico automatico deve saperlo subito.
+7. **«Ricevuto» si chiede a Marta dal giorno dopo la scadenza, per 60 giorni,** anche se Luca non ha mandato niente. *Alternativa:* solo quando arriva la contabile, ma allora dipende da Luca; o finché il mese è aperto. *Consiglio:* tenere così: dopo 60 giorni se ne occupa ƎE, con l'elenco del pezzo 9.
+8. **Una domanda in più per chi affitta due case dalla stessa persona.** *Esempio:* Luca paga 1.275,00 € per una e 910,00 € per l'altra negli stessi giorni: ogni mese Marta risponde «sono altri soldi». *Alternativa:* chiederlo solo se la cifra è uguale; ma un bonifico solo per due case non si vedrebbe. *Consiglio:* tenere così, e guardare nel pilota quanto dà fastidio.
+9. **Il termine della consegna conta dal giorno in cui i soldi sono arrivati,** non da quando Sara li registra. *Esempio:* arrivano il 3, Sara li registra il 20, il termine è di 10 giorni: la consegna nasce già in ritardo. *Alternativa:* contare dalla registrazione. *Consiglio:* tenere così: l'incarico conta da quando ƎE ha i soldi.
+10. **Il controllo dell'importo aiuta, e non ferma mai.** Aspetta al massimo 25 secondi; basta trovare anche il solo canone o i soli oneri. *Esempio:* Luca manda la bolletta per sbaglio: legge «Hai scelto il file giusto?» e può andare avanti lo stesso. Se però gli oneri sono 50,00 €, quella cifra si trova in tanti fogli, e l'avviso non esce. *Alternativa:* i soli oneri non bastano se sono una cifra tonda. *Consiglio:* scegliere l'alternativa, dopo una prova con contabili vere.
+11. **La foto non si raddrizza da sola.** *Oggi:* Connetto mostra le linee sul foglio e Luca preme «Raddrizza il foglio». *Alternativa:* farlo da solo quando sembra sicuro: un tocco in meno per un foglio su cinque, e ogni tanto un foglio tagliato. *Consiglio:* tenere così, e mettere quel pulsante subito sotto la foto: oggi su un iPhone può servire scorrere. Cambia un disegno che hai già visto, quindi decidi tu.
+12. **Al massimo cinque foto, solo JPEG, fino a 4 milioni di punti.** *Motivo:* così basta il server piccolo, 7,20 € ogni 30 giorni invece di 14,40, IVA esclusa. *Alternativa:* il server grande. *Consiglio:* tenere così, e riguardare quando arrivano i documenti della casa (pezzo 12), che chiedono fino a 20 pagine.
+13. **Un file sbagliato lo nasconde ƎE, e «Non è arrivato» lo segna ƎE.** *Esempio:* Luca carica un documento d'identità al posto della contabile: lo nasconde Sara, con il motivo, e il file resta conservato. *Alternativa:* farlo fare anche a chi l'ha caricato, o a Marta. *Consiglio:* tenere così. Si costruisce nei pezzi 8 e 9.
+14. **I mesi di prima di Connetto li scrive solo ƎE.** *Esempio:* Marta ha comprato la casa a giugno: i mesi prima di giugno non sono suoi, e Connetto non lo sa. *Alternativa:* chiedere la data dell'acquisto per ogni casa. *Consiglio:* tenere così.
+15. **Dopo un cambio di conto, un mese in ritardo lo può confermare sia chi era indicato allora sia chi è indicato adesso.** *Alternativa:* solo chi era indicato allora. *Consiglio:* tenere così: i soldi possono arrivare tardi, sul conto nuovo.
+16. **Il pezzo 7-bis, e che cosa un'agenzia non può cambiare:** le difese contro il doppio pagamento, i 20 giorni, lo storico, chi ha confermato e come, i permessi, la soglia dei contanti. *Alternativa:* rendere regolabile qualcuna di queste. *Consiglio:* tenere così: è ciò che protegge i soldi.
+17. **Quali voci rinviate sono obbligatorie prima dei clienti veri,** e in che pezzo stanno (docs/PIANO.md). *Consiglio:* basta che tu guardi la tabella di «Funzionalità rinviate».
+18. **Ciò che compare sotto il dito aspetta 0,7 secondi.** *Alternativa:* solo dove si muovono soldi. *Consiglio:* tenere così: chi legge non se ne accorge.
+19. **La casa dei clienti si apre in metà del tempo, e il database tiene occupata un po' più di memoria,** circa 36 MB. *Alternativa:* com'era prima, con il limite di velocità sempre a rischio. *Consiglio:* tenere così.
 
-*Proposta:* [#170](https://github.com/av3rgfx/EEcard3/pull/170), solo documenti.
+**Le altre, in una riga:** che cosa fa oggi → l'alternativa. Il motivo di ognuna è in ARCHITECTURE.md, negli «Esiti» della sessione tra parentesi.
 
-*Prossimo passo:* la **sessione 7d «Dove si paga»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+*Quando si scrivono i soldi:*
+- cifra e giorno di un bonifico partono vuoti, da copiare dalla banca → la cifra già scritta (7b);
+- il giorno di arrivo è di meno di un anno fa → undici mesi, o solo un avviso (7b);
+- «Registra il bonifico» è una pagina sua → una sola con «In contanti» e «Con bonifico» (7b);
+- i bonifici mandati da ƎE a chi possiede si vedono, ma non fanno la domanda → chiedere anche per quelli (7b);
+- chi è uscito conta ancora per 20 giorni, chi deve entrare conta già → per sempre, o da subito (7b);
+- con la stessa cifra e la stessa casa si chiede anche oltre i 20 giorni, se i due sono scritti nello stesso mese → solo i 20 giorni (7e);
+- non si chiede chi ha portato l'estratto conto → un campo facoltativo (7f);
+- Sara può scrivere il primo mese di un affitto che deve cominciare, Marta no → tutte e due (7f);
+- per scrivere un arrivo non serve che l'incarico di oggi sia firmato da tutti → chiederlo, come per i contanti (7a);
+- la ricevuta di un bonifico non parla di firma, e ha il numero dell'anno in cui si registra → firmata, o con l'anno di arrivo (7b);
+- la coda mostra al massimo cinque bonifici registrati oggi → un altro numero (7b).
 
-## Punto di ripresa (25 dicembre 2026, costruzione: sessione 7b)
-Fatta la **sessione 7b «Il bonifico sul conto di ƎE»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Regole, scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7b». **A che pezzo siamo:** pezzo 7, due sessioni di dieci; la prossima è la **7d «Dove si paga»** (messaggio in START_HERE.md).
+*Che cosa si legge:*
+- chi ha avuto i soldi si dice per nome → «a chi possedeva la casa» (7e);
+- chi ha comprato la casa legge i mesi di prima ancora aperti, ma non li conferma → non mostrarli (7e);
+- se adesso si paga altrove il mese in corso si conferma, ma non è in «Da fare» → anche lì (7e);
+- un arrivo resta 31 giorni nella scheda della casa, se adesso si paga altrove → finché c'è l'affitto (7f);
+- «Nessun inquilino ancora» non compare dove si paga a chi possiede → sempre, con un'altra frase (7f);
+- il messaggio «canone pagato» arriva anche a chi ha appena premuto «Ricevuto», e a chi c'era quel mese e non abita più lì → solo agli altri (7e);
+- chi paga prima di entrare legge da che giorno troverà la ricevuta → aprirgliela subito (7b);
+- fino a tre causali, una per mese → una sola con tutti i mesi (7m);
+- il foglio «Dove si paga» con l'IBAN scritto a mano torna da ridare quando l'IBAN entra in Connetto → lasciarlo valido (7d);
+- «Conto cambiato il…» resta finché dura l'affitto → toglierlo dopo qualche mese (7d);
+- chi ha comunicato il foglio è l'operatore che lo segna → anche chi l'ha portato (7d);
+- l'IBAN intero, per chi lavora, sta solo dove serve; dei conti di prima si leggono quattro cifre → anche nella scheda della casa (7d).
 
-*Ambiente:* [#168](https://github.com/av3rgfx/EEcard3/pull/168) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
+*La contabile:*
+- cambiarla cambia il file e non i mesi → scegliere di nuovo i mesi (7h);
+- «È quello che ho già confermato» non si toglie, dopo gli 8 secondi di «Annulla» → poterla togliere (7h, pezzo 8);
+- al massimo 20 contabili e 40 foto al giorno per persona, 200 foto per l'agenzia → altri numeri (7h, 7j);
+- un PDF con un programma o un allegato dentro si accetta → rifiutarlo (7h);
+- per mandarla serve JavaScript → un modulo semplice (7h);
+- Sara la apre dalla scheda della casa → anche da «Soldi arrivati a…» (7h);
+- le foto partono mentre si guardano, e restano sul server fino alla seconda notte → partono con «Invia», o si tolgono appena unite (7j, 7k);
+- la foto raddrizzata non si schiarisce → schiarirla poco, dopo una prova con foto vere (7k);
+- se il foglio non si trova, gli angoli partono dai bordi; «Guarda in grande» apre un'altra scheda; «Togli» si può premere sempre; «Invia» resta visibile, spento, con il perché; se uno strumento non arriva la foto parte lo stesso → il contrario di ognuna (7k);
+- il PDF di ƎE parte da solo se c'è il netto; se il netto cambia dopo, compare solo l'avviso → un tocco anche lì, o confermare di nuovo (7l);
+- l'importo si cerca nella foto che parte, anche raddrizzata → anche in quella di prima (7l).
 
-**Che cosa c'è adesso:**
-- **«Registra il bonifico»,** dalla pagina della persona e dalla scheda della casa: la cifra e il giorno si copiano dalla banca, il giorno è obbligatorio e mai nel futuro, nemmeno scrivendo nel database;
-- **se è arrivato di meno si registra lo stesso,** anche quando l'incarico non ammette i parziali: i soldi sono già arrivati. In contanti, al banco, il di meno resta rifiutato. *Se è arrivato di più* si rifiuta, dalla pagina, dal server e dal database, e la pagina dice di non scrivere una cifra diversa da quella della banca;
-- **«Questi soldi li hai già scritti?»:** prima di registrare si vedono gli ultimi soldi scritti per quella casa. Se quel mese ne ha già, o se fra i due arrivi passano meno di 20 giorni, serve la risposta «Sono altri soldi», e la chiede anche il server. Così Elena, a fine mese, non riscrive il bonifico del 4 già scritto da Sara;
-- **chi è uscito** paga l'ultimo mese anche dopo, e chi deve entrare anche prima;
-- **la ricevuta** ha due giorni, quando è arrivato e quando si è registrato, e il numero dell'anno in cui si registra. Quelle in contanti già fatte restano identiche;
-- **i contanti del giorno** e «Incassi di oggi» non contano i bonifici, e lo dicono; i bonifici registrati oggi hanno il loro elenco nella coda;
-- **la consegna** nasce come per i contanti e il termine parte dal giorno di arrivo. Registrato tardi può nascere già in ritardo: Sara lo legge prima e dopo, senza blocchi;
-- **chi abita e chi possiede** leggono «con bonifico, arrivato il …» invece di «in contanti, in agenzia»;
-- **corretti i due difetti lasciati dalla 7a:** il mese vecchio non ancora aperto dopo una scadenza corretta, e «cambiato», che adesso dice chi ha scritto, quando e quanto. Ogni incasso scrive anche quanto mancava a quel mese.
+*Il server:*
+- 5 file insieme per persona e 20 fra tutti i clienti; 40 secondi di attesa; 1,5 secondi per aprire un PDF; tre clienti dopo ogni file del banco → altri numeri (7j);
+- un file deve arrivare ad almeno 50 KB al secondo dopo il primo minuto; la pagina smette di aspettare dopo 30 o 90 secondi → altri numeri (7m);
+- la regola che vieta gli altri siti vale su tutte le pagine, senza la riga che in Safari può fermare i PDF → rimetterla dopo la prova su un iPhone (7k).
 
-**Pagine.** Una nuova, con la sua conferma; cambiano la pagina della persona, la scheda della casa, la coda, «Registra la consegna», la casa di chi abita e di chi possiede, «Ricevute», e la ricevuta in PDF. Prima e dopo, telefono e computer, in [docs/schermate/7b/](docs/schermate/7b/).
+*I testi e le forme* di tutto il pezzo sono dell'agente: in DESIGN.md, «Testi e forme dell'agente», sessioni dalla 7a alla 7m. Si riguardano insieme nel pezzo 13.
+*Le storie di prova* del pezzo 7, compresa la 4, e le due misure del pilota nate dalla tua decisione sull'inquilino (PRODUCT.md §13): si possono cambiare.
 
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere e sui due PDF. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Sara, al computer, ha l'estratto conto davanti e copia un bonifico; Davide, dal telefono, vuole sapere se è a posto. **Primi 5 secondi:** per Sara che cosa paga e quanto è arrivato; per Davide «manca ancora una parte» e 10,00 €.
+**Le domande per ƎE, il commercialista e l'avvocato** sono in START_HERE.md, «A cura dell'utente».
 
-| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
-|---|---|---|---|---|---|
-| 1 | Media | casa di Davide, arrivato di meno | con 10,00 € ancora da pagare leggeva «Se hai già fatto il bonifico non devi fare altro»: sembrava «va bene così» | «Se hai già mandato anche il resto…», con la sua prova | P34 (P) |
-| 2 | Bassa | conferma di Sara | 790,00 € due volte, la seconda sotto «mancano 10,00 €» | di un mese solo la cifra si scrive una volta | P19 (P) |
-| 3 | Bassa | conferma, partendo dalla casa | si tornava alla persona | «Torna alla casa» | P05 (P) |
-| 4 | Bassa | modulo, quando intanto è cambiato | prima «Spunta il mese che paga», poi «Guarda i soldi già scritti»: due motivi, uno dopo l'altro | tenuto: il mese con la cifra nuova va riguardato, e basta una spunta | P31 (O) |
-| 5 | Bassa | «Ultimi pagamenti», telefono | «bonifico arrivato il …» va su tre righe | tenuto: «arrivato» è il giorno giusto da dire | P20 (M) |
-| 6 | Bassa | «Questi soldi li hai già scritti?», riga di chi divide l'affitto | «Da Chiara Monti, per Via del Pratello 1» nella pagina di Davide: non dice che i due abitano insieme | tenuto: cifra e giorno bastano a riconoscere il bonifico sull'estratto conto. Se con le persone non basta, si aggiunge «in affitto con Davide Russo» | P34 (P) |
+### Le tue decisioni del 26 dicembre, una per una
+| Decisione | A che punto è |
+|---|---|
+| Prima chi possiede; l'inquilino è facoltativo | **Fatta** per i pagamenti: provata dalla firma al secondo mese, senza che lui faccia niente |
+| Ogni agenzia sceglie come lavorare; le garanzie non si toccano | **Rinviata** al pezzo 7-bis. Oggi valgono per tutti i valori consigliati |
+| Pagamenti parziali: si registra ciò che arriva, e si vede quanto manca | **Fatta.** L'approvazione, se l'agenzia la vuole, è **rinviata** al pezzo 9 |
+| Soldi in più: conferma con l'eccedenza davanti | **Fatta in parte:** oggi si dice quanto è in più e non si registra. La conferma vera è al pezzo 8 |
+| IBAN conservati, cambiati solo dopo una verifica | **Fatta** la verifica, con lo storico. **Rinviato** al 7-bis il «solo operatori autorizzati» |
+| Contabili: le apre chi le ha caricate, chi riceve, gli operatori | **Fatta.** Restano «solo gli operatori autorizzati» (7-bis), mostrarla a un altro inquilino e gli altri documenti (12) |
+| Contabile facoltativa | **Fatta** |
+| Stessi soldi due volte: 20 giorni e una conferma esplicita | **Fatta,** anche fra due case e fra due persone insieme |
+| ƎE conferma al posto di chi possiede, dopo una verifica | **Fatta.** Resta la domanda 1: basta che lo dica Marta? |
+| Soldi sul conto sbagliato: un percorso per agenzia, senza far pagare due volte | **Rinviata** al 17-bis. Oggi Connetto non li registra e non chiede a nessuno di ripagare |
+| Dieci sessioni, e niente di rinviato che si perda | **Fatta:** le dieci sessioni sono chiuse. I soldi in più, il conto sbagliato e gli elenchi di ƎE stanno nei pezzi 8, 17-bis e 9 |
+| Documenti aggiornati, controlli mantenuti, scelte tue e dell'agente distinte, stop alla fine del pezzo | **Fatta** |
 
-Dopo la rilettura cambiano ancora «Le mie case» di chi possiede e, se la persona e la sua società sono nello stesso affitto, i due pulsanti: riguardati, nessun problema nuovo.
+### Com'è stato controllato
+- **Le quattro storie del pezzo** (docs/storie-di-prova.md), dall'inizio alla fine, in automatico nel browser. La quarta, «Un inquilino che non usa mai Connetto», va dalla firma al secondo mese con tre case, una per ogni modo di pagare: nessun accesso di Luca, nessuna contabile, niente che resti fermo ad aspettarlo.
+- **Prove automatiche:** 2.698 prove del codice, tutte verdi; 297 prove nel browser, con il controllo dell'accessibilità. Nessuna prova saltata o tolta, nessun limite alzato. Ogni correzione ha la sua prova, vista rossa prima e di nuovo rossa togliendo la correzione.
+- **Il denaro sotto sforzo:** 44 prove con più persone che scrivono gli stessi soldi nello stesso istante, lo stesso bonifico scritto in due giorni, la rete che cade, due inquilini a metà. «Quanto manca» è uguale in ogni pagina, al centesimo. I rifiuti provvisori tengono anche scrivendo direttamente nel database.
+- **Velocità,** con i dati portati fino al mese in corso, 200 agenzie e mille persone per agenzia: tempi della macchina di lavoro, prima e dopo, con lo stesso limite. Casa di chi riceve 38–43 → 22–23 ms su 36; casa di chi abita 34–37 → 20; contabile 33–38 → 20–23. Sulle macchine di GitHub, nello stesso ordine e in due giri: 24,3 → 19,8 e 14,1; 20,8 → 14,6 e 16,4; 19,9 → 12,6 e 15,7.
+- **Memoria** con il server piccolo (256 MB): contabili, foto e lavoro del banco insieme arrivano a 173 MB, sotto i 210 che ci siamo dati.
+- **Sicurezza e permessi:** due lettori hanno riletto il pezzo intero, uno per la sicurezza e uno persona per persona (chi abita, chi è uscito, chi riceve, l'altro proprietario, chi rappresenta una società, ƎE, un'altra agenzia). Nessun difetto nuovo.
+- **Quattro lettori che cercavano difetti** nel pezzo intero, e uno che ha provato a smentirli: nessun difetto critico, alto o medio, e tre bassi. Due sono corretti; il terzo oggi non può succedere, e sta nel pezzo 17-bis. In più un confronto a caso su 12 case e 312 passi: «quanto manca» sempre uguale.
+- **Browser:** telefono, tablet e computer (360, 390, 768 e 1440 punti), chiaro e scuro, testo al doppio, tastiera, movimento ridotto, nomi e cifre al limite. Il giro intero è verde sulle macchine di GitHub. Sette persone, più un'altra agenzia: chi non c'entra non legge l'IBAN e non apre la contabile.
+- **Clienti simulati:** quattro, con davanti solo le schermate: Marta, Luca, Sara e un inquilino di 74 anni con il solo foglio di carta. **Sono ipotesi, non prove con persone.** Tutti hanno capito che la contabile non è il pagamento. Quattro frasi potevano far sbagliare con i soldi: corrette. Il resto è nei pezzi 7-bis, 8 e 9.
+- **Revisione delle schermate** (`ui-ux-breccia`, procedura A): nessun problema bloccante o alto. Guardate sul telefono e sul computer le pagine cambiate.
 
-*Da conservare:* cifra e giorno vuoti, da copiare; i soldi già scritti sempre in vista; una cifra sola in grande. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
+  | Che cosa | Gravità | Che cosa si è fatto |
+  |---|---|---|
+  | Dopo una parte arrivata, lo stesso bonifico compare in due righe, per il mese e per tutti e due | media | corretto: la seconda riga dice «Dentro ci sono i 725,00 € di aprile» |
+  | Con due mesi aperti chi paga somma a mente, e accanto a ogni causale manca la cifra | media | pezzo 9, che rifà i mesi aperti |
+  | In «Registra il bonifico», con troppi soldi e senza giorno, si legge prima «Scrivi il giorno» e solo dopo che è troppo | bassa | lasciato: il pulsante dice una cosa alla volta, dall'alto in basso |
+  | Una cifra oltre il massimo dice «Scrivi quanto è arrivato», come se il campo fosse vuoto | bassa | lasciato: si arriva lì solo con un errore di battitura enorme |
+  | Con quattro o più mesi aperti le causali sono tre | bassa | scelta da confermare, qui sopra |
 
-**Prove viste rosse.** *I due difetti della 7a:* sei, poi verdi. *Il bonifico:* 31 su 32 prima che la strada si aprisse nel database. Dopo il codice, **una difesa tolta per volta** in una copia dell'app, 32 volte: otto volte le prove restavano verdi, mancava la prova; aggiunte, adesso tutte rosse. *Le correzioni delle riletture:* nove dopo la prima e sei dopo la seconda, rosse prima. Queste ultime partono dai pulsanti veri: si disegna la pagina, si apre l'indirizzo di ogni pulsante e si guarda chi paga; tolta una correzione per volta, tutte rosse.
+  *Da conservare:* un'azione principale per pagina, «Copia» accanto a ogni dato, la risposta scritta dove si è premuto.
+- **Revisione OCR e rilettura indipendente:** la revisione OCR, fatta da tre lettori con il programma `ocr` che sceglie i file, ha letto 41 file su 41. Nessun difetto critico, alto o medio; nove bassi: otto corretti, uno nel pezzo 17-bis. Poi un lettore solo, a cui non sono state dette le conclusioni degli altri, ha riletto l'ultima versione: nessun difetto critico o alto. Ne ha trovati sei nuovi, tutti piccoli, e due che c'erano già: quattro corretti, quattro lasciati, e tre di questi sono in docs/PIANO.md, pezzi 8 e 9.
 
-**Controlli.** Tipi e scrittura senza errori; **1.947 prove su 1.947**; 43 PDF come attesi (veraPDF); costruzione riuscita; **160 prove nel browser su 160**, tutto sull'ultima versione. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato.
+Le schermate sono in [docs/schermate/7m/](docs/schermate/7m/): prima e dopo delle pagine cambiate, e le immagini che raccontano il pezzo intero.
 
-**Velocità** (ms, nella sessione cloud; la tabella è in ARCHITECTURE.md): la coda 21,3–24,4 su 30 (prima 23,0–26,5), «Ricevute» 28,1–33,3 su 42 (prima 27,8–32,8), la pagina di una persona 22,1–26,2 su 33 (prima 22,0–26,8), la pagina nuova 19,4–24,1 su 39, misurata con un coinquilino che ha un'altra casa (nei dati grandi non ce n'era nessuno: il controllo adesso lo aggiunge). Controlli di velocità 49 su 49, tre volte, misurati da soli. *Trovato dal controllo:* con i coinquilini la pagina nuova leggeva tutto l'elenco dei rappresentanti; corretta la ricerca, non il limite.
+### Le sessioni del pezzo 7
+| Sessione | Che cosa ha fatto | Proposta |
+|---|---|---|
+| Revisione | i tre disegni, le storie, le scelte | [#167](https://github.com/av3rgfx/EEcard3/pull/167) |
+| 7a | «quanto manca» letto da un posto solo; i soldi arrivati a chi possiede | [#168](https://github.com/av3rgfx/EEcard3/pull/168) |
+| 7b | il bonifico sul conto di ƎE | [#169](https://github.com/av3rgfx/EEcard3/pull/169) |
+| Decisioni dell'utente | solo documenti (26/12/2026) | [#170](https://github.com/av3rgfx/EEcard3/pull/170) |
+| 7d | dove si paga: IBAN, foglio, chi apre la contabile di ƎE | [#171](https://github.com/av3rgfx/EEcard3/pull/171) |
+| 7e | «Ricevuto» di chi possiede | [#172](https://github.com/av3rgfx/EEcard3/pull/172) |
+| 7f | ƎE scrive al posto di chi possiede | [#173](https://github.com/av3rgfx/EEcard3/pull/173) |
+| 7h | la contabile di chi abita | [#174](https://github.com/av3rgfx/EEcard3/pull/174) |
+| 7j | le foto che arrivano al server | [#175](https://github.com/av3rgfx/EEcard3/pull/175) |
+| 7k | «Controlla il foglio» | [#176](https://github.com/av3rgfx/EEcard3/pull/176) |
+| 7l | «È il file giusto?» | [#178](https://github.com/av3rgfx/EEcard3/pull/178) |
+| 7m, con la 7n | controlli di fine pezzo e resoconto | [#179](https://github.com/av3rgfx/EEcard3/pull/179) |
 
-**Revisioni.** OCR in delega, a ogni giro di correzioni: 33 file rivedibili, poi gli 11 e i 3 cambiati dopo, tutti letti; nessun difetto critico, alto o medio, tre bassi corretti. `sentry-security-review`, anche sull'indirizzo nuovo: nessuna vulnerabilità ad alta confidenza; un'altra agenzia e un valore scritto a mano ricevono la stessa risposta di ciò che non esiste. **Un lettore indipendente,** tre volte. *La prima,* su tutto il codice: nessun critico, un difetto **alto**, due medi, quattro bassi. L'alto: il foglio della consegna citava la ricevuta di un bonifico con il giorno di arrivo e non con la sua data («n. 1/2027 del 31 dicembre 2026»). I medi: lo stesso bonifico contato due volte fra una persona e la società che rappresenta; chi paga prima di entrare mandato a leggere una ricevuta che non può ancora aprire. Sei corretti con la loro prova, il settimo dichiarato in ARCHITECTURE.md («Fino a quale mese paga chi è uscito»). *La seconda,* sulle correzioni: nessuno critico, alto o medio; tre bassi, corretti. Il primo: con la persona e la sua società nello stesso affitto, il pulsante di chi è già uscito apriva la società. E un punto che aveva solo letto, provato qui e corretto: il giorno in cui una società cambia rappresentante, due suoi bonifici scritti nello stesso istante non si aspettavano. *La terza,* sulle ultime modifiche: nessun difetto nei soldi, nei permessi o nelle pagine; corretto il nome di una prova. *Dalla quarta alla sesta,* sulle correzioni nate dalla rilettura dell'orchestratrice: nessun critico o alto, **quattro medi,** ognuno corretto con la sua prova vista rossa. Tre volte lo stesso bonifico entrava ancora su due case senza domanda: con una società che oggi nessuno rappresenta, con l'affitto finito e rifatto nella stessa casa, e con Davide che lascia il posto alla sua società. La quarta volta il contrario: la domanda compariva fra chi esce e chi entra dopo, che non hanno mai abitato insieme. Corretti anche i bassi, tranne due scritti in ARCHITECTURE.md: chi deve ancora entrare conta già, ed è voluto; al ventesimo giorno dall'uscita i due versi possono non coincidere. *La settima,* sull'ultima versione del codice (ccb350c): nessun critico, alto o medio; quattro bassi, lasciati scritti qui sotto.
+Le lettere che mancano (7c, 7g, 7i) sono le parti passate ad altri pezzi: i soldi in più (8), il conto sbagliato (17-bis), gli elenchi di ƎE (9).
 
-**La rilettura dell'orchestratrice,** con tre lettori e una contro-prova, sul commit 0db1ca4: nessun difetto critico o alto. Corretti qui, ognuno con la sua prova vista rossa: *medio,* con un coinquilino lo stesso bonifico si poteva scrivere su due case senza domanda (Chiara e Davide insieme in una, Davide da solo nell'altra); *basso,* il 3 gennaio passava il 2 gennaio dell'anno prima; *basso,* «I mesi di questo affitto sono tutti pagati» era falso per chi è uscito mentre chi resta deve ancora un mese. Aggiunte le tre prove che mancavano: la risposta «Sono altri soldi» data su una riga sola quando intanto sono diventate due; lo stesso modulo inviato di nuovo, che non rimanda i messaggi; la parola «giorni», che chi abita può leggere solo nella frase nuova. Una difesa tolta per volta, su tutte le regole nuove: alla fine tutte rosse.
-
-**Lasciati scritti:** *limiti del bonifico, dalla rilettura dell'orchestratrice:* senza JavaScript una cifra più bassa si registra al primo invio, senza leggere prima «Mancheranno …»: **al pezzo 8,** dove un incasso scritto per sbaglio si potrà togliere; se l'incarico passa al conto di chi possiede quando i soldi sono già arrivati a ƎE, quel bonifico non si può più registrare: **al 17-bis.** *Bassi, dall'ultima rilettura:* (a) la domanda non compare se l'affitto è rifatto nella stessa casa e l'ingresso di una persona nuova è ancora «da inserire»: **da correggere prima di costruire la pagina che finisce o rifà un affitto,** oggi non c'è (*dal 26/12/2026:* nella 7e, con la prova del punto c); (b) il controllo di velocità di «Registra il bonifico» misura i soldi delle altre case, ma non il confronto fra affitti della stessa casa, e dalla metà del 2027 ne troverà sempre meno, perché i dati grandi si fermano a dicembre 2026; (c) nessuna prova si accorge se, per dire che due affitti hanno qualcuno in comune, contasse anche chi rappresentava la società in passato: il codice è giusto, manca la prova. *Già così da prima, basso:* in contanti, se nello stesso affitto ci sono una persona e la società che rappresenta, l'incasso va sempre alla persona. Per il bonifico è corretto; per i contanti cambierebbe «Registra l'incasso», che questa sessione non tocca. *Rimandati dal piano:* i soldi in più (pezzo 8), «Bonifici attesi» (pezzo 9), il conto diverso dall'incarico (17-bis).
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-Motivo e alternativa di ognuna in ARCHITECTURE.md («Esiti della sessione 7b», «Differenze dalla scheda della revisione») e in DESIGN.md. **Le più importanti,** perché toccano i soldi o ciò che si promette:
-1. *Confermato il 26/12/2026.* **Un bonifico più basso si registra anche se l'incarico non ammette i parziali** (era già da confermare: ora è costruito). *Alternativa:* chiedere prima il sì di chi possiede;
-2. *I 20 giorni sono confermati il 26/12/2026; le tre conseguenze no, e la terza si chiude nella 7e.* **«Sono altri soldi» entro 20 giorni,** una spunta in più solo quando serve. *Alternativa:* più o meno giorni; si cambia un numero. Tre conseguenze da sapere:
-   - **chi divide l'affitto e ha anche un'altra casa** farà comparire la domanda quasi ogni mese, perché i due bonifici arrivano negli stessi giorni. *Motivo:* è proprio lì che lo stesso bonifico si può scrivere due volte. *Alternativa:* chiedere solo se la cifra è uguale, ma un bonifico diviso su due case non si vedrebbe più;
-   - **chi è uscito** dalla casa conta ancora per 20 giorni, poi non più; **chi deve ancora entrare** conta già. Dove si affitta a stanze e qualcuno resta, per una ventina di giorni prima e dopo il cambio la domanda può comparire fra chi esce e chi entra. *Motivo:* l'arretrato di chi c'era prima può arrivare insieme ai soldi di chi c'è adesso. *Alternativa:* per sempre, con una domanda inutile ogni mese; o da subito, ma l'ultimo bonifico può arrivare dopo l'uscita;
-   - **se Sara scrive il giorno di oggi invece di quello della banca,** gli stessi soldi possono rientrare sul mese dopo senza domanda, anche con la stessa cifra. *Alternativa:* quando la cifra è uguale, guardare anche il giorno in cui sono stati scritti; una domanda in più per chi registra due mesi nello stesso giorno;
-3. **la consegna già in ritardo** quando si registra tardi: Sara la legge in ambra e può fare tutto. *Alternativa:* far partire il termine dal giorno della registrazione, ma l'incarico conta da quando ƎE ha i soldi;
-4. **la ricevuta del bonifico non parla di foglio firmato:** «Per averla su carta, firmata da ƎE, chiedila in agenzia.» *Alternativa:* stamparla e firmarla sempre. **Da chiedere al commercialista,** con il bollo;
-5. **i bonifici mandati da ƎE** a chi possiede si vedono fra i soldi già scritti ma non fanno la domanda. *Alternativa:* chiedere anche per quelli.
-
-*Le altre:* a chi paga prima di entrare il messaggio dice da che giorno trova la ricevuta (*alternativa:* fargliela aprire subito, che però cambia chi può leggere che cosa); una pagina sua invece di una scelta dentro «Registra l'incasso»; cifra e giorno vuoti; il giorno di arrivo di meno di un anno fa; delle altre case solo i bonifici; al massimo cinque bonifici nella coda; «manca ancora una parte» con la cifra grande, anche per un acconto in contanti; «ti aspettano in agenzia» senza «dal …» quando i soldi sono sul conto; il pulsante secondario dove di solito si paga in agenzia. Restano da confermare anche le **dieci sessioni invece di quattordici** (sezione della 7a): «prima della fine della 7b» è passato, ma tornare indietro costa ancora poco, perché la 7c non dipende da ciò che viene dopo. *Confermate il 26/12/2026.*
-
-*Non provato:* Scalingo; persone; un estratto conto vero.
-
-*Proposta:* [#169](https://github.com/av3rgfx/EEcard3/pull/169), da unire quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
-
-*Prossimo passo:* la **sessione 7d «Dove si paga»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (25 dicembre 2026, costruzione: sessione 7a)
-Fatta la **sessione 7a «Un conto del mese solo»**, la prima di codice del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche e misure in ARCHITECTURE.md, «Esiti della sessione 7a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 7a». **A che pezzo siamo:** pezzo 7, una sessione di dieci; la prossima è la **7b «Il bonifico sul conto di ƎE»** (messaggio in START_HERE.md).
-
-*Ambiente:* [#167](https://github.com/av3rgfx/EEcard3/pull/167) è nel ramo principale, con i controlli verdi. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» **non risultava attivo**: un agente in sequenza, e un lettore indipendente alla fine.
-
-**Che cosa c'è adesso:**
-- **«quanto manca» è un numero solo,** letto dallo stesso posto in tutte le pagine. *Prima* la casa dei clienti faceva il conto da sola: con i soldi già arrivati a Marta avrebbe detto a chi abita la casa di pagare ancora;
-- **i soldi arrivati a chi possiede** hanno il loro posto nel database, senza ricevuta né consegna, e la funzione che li registra. **Nessuna pagina la usa ancora:** «Ricevuto» arriva con la 7e;
-- **nessun doppio pagamento,** anche con dieci conferme nello stesso istante, con Sara e Marta insieme, o scrivendo direttamente nel database, compreso chi lo fa leggendo i conti di prima. Chi arriva secondo legge chi, quando e quanto;
-- **si conferma solo la cifra che si è vista:** se intanto il canone è stato corretto o è arrivato altro, non si registra niente;
-- il database ferma una **data futura** anche per i soldi presi al banco;
-- **i dati grandi hanno i bonifici:** 29.065 a ƎE e 30.935 a chi possiede, 9.112 dei quali a società. Prima erano zero, e il controllo della velocità non li vedeva;
-- gli incassi, le ricevute e le consegne già scritti restano identici: c'è una prova.
-
-**Pagine.** Nessuna nuova. Quattro di oggi cambiano parole **solo se ci sono soldi arrivati a chi possiede,** cosa che oggi nessuna pagina può creare. Prima e dopo, telefono e computer, in [docs/schermate/7a/](docs/schermate/7a/): la casa di Chiara, la casa di Marta, «Ricevute», «Registra l'incasso».
-
-*Revisione `ui-ux-breccia` (procedura A)* sulle schermate vere. **Verdetto:** reggono, nessun problema bloccante o alto. **Compiti assunti:** Chiara, dal telefono, vuole sapere se è a posto; Sara, con il cliente davanti, sta per prendere dei soldi. **Primi 5 secondi:** «Febbraio è pagato» per Chiara; per Sara l'avviso in cima, con chi, quanto e quando.
-
-| # | Gravità | Dove | Problema ed effetto | Correzione | Base |
-|---|---|---|---|---|---|
-| 1 | Media | casa di Chiara, pagata in due posti | «Febbraio è pagato, 1.275,00 €» e sotto solo «500,00 € pagati in contanti»: degli altri 775,00 € non si dice niente | con la 7e, che scrive «Marta Ferri ha confermato 775,00 €»: è già nel suo compito, e fino ad allora il caso non può capitare | P35 (P) |
-| 2 | Bassa | casa di Chiara, tutto sul conto | nessuna prova da aprire sotto «è pagato» | con la 7e, la stessa riga | P36 (P) |
-| 3 | Bassa | «Registra l'incasso», dopo l'avviso | il modulo resta, con il mese che viene da spuntare | tenuto: è com'era, e Sara può voler prendere l'anticipo | P33 (P) |
-
-*Da conservare:* una cifra sola in grande; nessun pulsante che porta a una ricevuta che non esiste. *Non verificabile da qui:* persone, telefoni veri, uno screen reader.
-
-**Prove viste rosse.** *Prima della correzione:* 10 su 13 in `un-conto-solo.test.ts`, nove per il difetto vero. *Per l'arrivo* le prove sono nate insieme al codice: il rosso si è visto togliendo **una difesa per volta** in una copia dell'app, sedici su sedici, e poi altre quattordici su quattordici con le correzioni delle riletture. Due volte una prova restava verde (il blocco del mese; l'ora di Roma): la prima mancava, la seconda aveva l'esempio sbagliato. Adesso guardano ciò che dicono.
-
-**Controlli.** Tipi e scrittura senza errori; **1.819 prove su 1.819**; PDF come attesi (veraPDF); costruzione riuscita; **156 prove nel browser su 156**; velocità 48 su 48 su GitHub. Nessuna prova tolta, nessun limite e nessun tetto di richieste alzato.
-
-*Velocità su GitHub, in ms, prima e dopo i dati grandi con i bonifici:*
-
-| | prima (tre giri) | dopo (tre giri) | limite |
-|---|---|---|---|
-| la coda | 15,6–20,2 | 13,3–23,2 | 30 |
-| «Ricevute» | 18,2–21,5 | 17,5–33,0 | 42 |
-| la casa, di chi entra | 13,4–13,9 | 9,7–19,7 | 36 |
-| la scheda della casa | 12,5–14,7 | 10,7–18,1 | 39 |
-| «Registra l'incasso» | 11,2–13,5 | 9,2–17,6 | 39 |
-
-Le macchine di GitHub non sono tutte uguali: due giri «dopo» sono capitati su macchine lente, dove sono salite anche pagine mai toccate, il terzo su una veloce. Nella sessione cloud, che è più lenta di GitHub, la coda passa il limite in quasi ogni giro, **con il codice nuovo e con quello di prima, sugli stessi dati**: la causa non è il codice nuovo. Perché cresce «Ricevute», in ARCHITECTURE.md.
-
-**I controlli su GitHub sono divisi.** Un giro è stato fermato dal tetto di 20 minuti, senza prove rosse: su una macchina lenta le 156 prove nel browser, una dopo l'altra, non ci stavano più. Adesso girano su quattro macchine insieme, ciascuna con il suo database vuoto, e il giro intero dura circa sette minuti invece di diciassette o diciannove. *Da confermare;* motivo e alternativa in ARCHITECTURE.md, «Esiti della sessione 1.2», «Controlli».
-
-**Riletture.** Tre lettori indipendenti, uno dopo l'altro, ciascuno sulle correzioni nate dal precedente e senza conoscerne le conclusioni; nessuno ha trovato difetti critici. Corretti, ciascuno con la sua prova: **uno alto** (i soldi di un mese «da prima di Connetto» non si potevano scrivere, nemmeno da Sara), tre medi e i bassi che toccavano questa sessione. **Revisione OCR** in delega e **`sentry-security-review`**: nessun difetto critico, alto o medio, nessuna vulnerabilità. Dettaglio in ARCHITECTURE.md.
-
-**Lasciati scritti, non corretti** (nessuno può capitare dall'app di oggi):
-- *medio, dal pezzo 17-bis o dalla 7g:* se chi abita paga marzo in anticipo sul conto di Marta e il conto cambia prima della fine del 1° marzo, quei soldi non li può scrivere nessuno. Serve il giorno in cui sono arrivati, che arriva con la 7e e la 7f;
-- *bassi, solo scrivendo nel database:* una casa venduta e ricomprata dalla stessa persona; il giorno in cui la casa è diventata attiva, che si può ancora spostare; una voce di spese aggiunta a un mese già pagato (era così da prima); chi lavora in un'altra agenzia messo come autore di un incasso (era così da prima).
-
-**Dai tre lettori dell'orchestratrice** (sul codice unito: nessun difetto critico, alto o medio; il codice è rimasto quello riletto). Quattro cose basse:
-- **alla 7b,** *c'era già e può capitare oggi:* se il giorno di scadenza si corregge, per esempio da 5 a 28, un mese vecchio può diventare dovuto senza essere ancora aperto; incassandolo insieme a uno già aperto esce un errore e non si registra niente. Causa: `scriviLeParti` guarda se è aperto solo l'ultimo mese che riceve soldi, non ognuno;
-- **alla 7b,** *c'era già:* chi incassa e trova «cambiato» non legge chi ha scritto, quando e quanto (scelta A); `registraLArrivo` lo dice già;
-- **alla 7e:** il messaggio «il canone è pagato: puoi ritirarlo in agenzia» anche quando in agenzia ce n'è solo una parte, e il resto è già sul conto di chi lo riceve;
-- **alla 7e:** «Arrivati a chi possiede», letto da un altro proprietario o da chi ha comprato la casa, sembra riferito a lui.
-
-*Alla 7b anche le condizioni senza una prova che diventi rossa togliendole:* l'ordine dei mesi in `scriviLeParti`; in `giaArrivato`, il tipo di chi rimanda il modulo e se può ancora dirlo; lo stesso mese due volte nel modulo; tre frasi di `app/src/clienti/casa.ts`.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-- *Confermate il 26/12/2026.* **Dieci sessioni invece di quattordici.** *Motivo:* tre lettori indipendenti hanno trovato che molte righe erano casi rari aggiunti dalla revisione; si finisce prima il nucleo, e il resto va nel pezzo che riapre già quelle pagine, dove è scritto **obbligatorio prima dei clienti veri**. *Alternativa:* le quattordici di prima; se lo dici prima della fine della 7b si torna indietro senza rifare niente. Ordine e dettaglio nel [ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), «Dieci sessioni invece di quattordici»; cambiano due passi delle storie di prova. **Attenzione:** fino al pezzo 8 un bonifico più alto del dovuto non si può scrivere in Connetto.
-- **Come trovare in fretta i mesi pagati in parte** (serve al pezzo 9), le differenze dalla scheda della revisione e i testi: motivo e alternative in ARCHITECTURE.md e DESIGN.md.
-- Restano da confermare le sei scelte più importanti della revisione del pezzo 7 (qui sotto, sezione dopo). *In gran parte confermate il 26/12/2026.*
-
-*Non provato:* Scalingo; persone; il «Ricevuto» vero, che non ha ancora una pagina.
-
-*Proposta:* [#168](https://github.com/av3rgfx/EEcard3/pull/168), da unire quando tutti i controlli di GitHub sono verdi e non restano difetti critici o alti.
-
-*Prossimo passo:* la **sessione 7b «Il bonifico sul conto di ƎE»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
-
-## Punto di ripresa (25 dicembre 2026, costruzione: revisione del pezzo 7)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 7 «Il bonifico con la contabile» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 2 e 5). **Nessun codice dell'app.** Il dettaglio è in un posto solo, il ticket [Revisione del bonifico con la contabile](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md). **A che pezzo siamo:** pezzo 7, revisione finita; la prossima è la **sessione 7a «Un conto del mese solo»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 6f ([#166](https://github.com/av3rgfx/EEcard3/pull/166)) è nel ramo principale, con i controlli verdi. `npm run ambiente -- --senza-app` parte. **Dependabot:** la sessione è del 25/12, prima del 28/12: il controllo non era dovuto. *Come si è lavorato:* «ultracode» attivo; cinque lettori indipendenti (denaro, permessi, librerie, vita vera, dati e velocità), due contro-prove che cercavano di smentirli e hanno cambiato nove regole, e una rilettura finale di due lettori che non conoscevano le conclusioni.
-
-**Che cosa c'è adesso:**
-- la **scheda** con otto proposte «prima e dopo», le scelte dell'agente, i testi, le prove da scrivere prima e la divisione in **quattordici sessioni** piccole, da 7a a 7n;
-- **tre storie di prova** (docs/storie-di-prova.md, «Pezzo 7»): Luca paga sul conto di Marta e la foto sbagliata non parte; è arrivato di meno e il resto si conferma una volta sola; Davide paga sul conto di ƎE e mancano 10 euro;
-- **dodici schermate disegnate,** telefono e computer, in [docs/schermate/7-revisione/](docs/schermate/7-revisione/). Sono disegni con i componenti dell'app, non pagine funzionanti;
-- le **librerie** controllate sulle fonti ufficiali: nessuna va cambiata; due versioni e alcune condizioni sì (ARCHITECTURE.md, «Revisione del pezzo 7»).
-
-**La regola che regge il resto:** conta dove i soldi sono arrivati davvero. Se arrivano a ƎE c'è ricevuta e consegna; se arrivano a chi possiede, no. Quanto resta da pagare è un conto solo per tutti.
-
-**Che cosa ha trovato la rilettura finale** (corretto prima di unire): *due critici,* perché l'affitto è uguale ogni mese: Marta poteva confermare aprile guardando il bonifico di marzo, o guardando i soldi che le aveva mandato ƎE. Adesso prima di confermare si vedono gli ultimi soldi già scritti, e se sono vicini, o se quel mese ne ha già, si risponde «Sono altri soldi». *Dieci alti:* fra gli altri, un mese senza niente che spariva dalle pagine il 1° del mese dopo, un avanzo inventato riscrivendo lo stesso bonifico, l'estratto conto di chi paga preso per prova, sessioni nell'ordine sbagliato o troppo grandi. Il resto, medi e bassi, è corretto o scritto come limite. *L'ultima versione, riletta di nuovo:* nessun critico, un alto e sette medi nati dalle correzioni, tutti corretti. L'alto era nei soldi in più: messi su aprile dopo la consegna di marzo sarebbero rimasti a ƎE senza comparire fra le consegne. Un terzo sguardo, solo sulle ultime correzioni, ha trovato un alto e cinque medi sullo stesso punto, corretti. **I soldi in più sono la parte che ha dato più difetti:** la 7c e la 7f vanno costruite con le prove del ticket scritte prima.
-
-### Da confermare (decide l'utente; fino ad allora valgono così)
-**Le più importanti,** perché toccano una decisione già presa o i soldi. *Il 26/12/2026 l'utente ha confermato la 1, la 4, la 5 e la 6, e la 2 e la 3 nel principio* (PRODUCT.md §12). Della 2 resta da confermare il modo di verificare, con la persona davanti. La 6 vale sempre, non solo se chi ha ricevuto non può rispondere; resta una domanda aperta, in cima:
-1. un bonifico più basso **già arrivato a ƎE** si registra per la cifra vera, anche se l'incarico non ammette i parziali;
-2. **l'IBAN** entra in Connetto, scritto solo dall'operatore con la persona davanti, e lo leggono in tre;
-3. il canone è pagato anche se i soldi arrivano **sul conto diverso** da quello dell'incarico;
-4. **la contabile di Luca** la aprono in tre: chi l'ha caricata, chi conferma, ƎE. Da decidere insieme alla scelta della 6e sulla contabile di ƎE;
-5. **«Sono altri soldi»,** la domanda in più prima di confermare: allarga l'avviso deciso il 31/10 e aggiunge un tocco a Marta, solo quando serve;
-6. **«Ho visto l'estratto conto»:** ƎE può chiudere il mese anche se chi ha ricevuto non può rispondere.
-
-*Le altre:* ciò che arriva in più; al massimo 5 foto per documento, invece di 20 pagine; «Non è arrivato» segnato dall'operatore; le differenze in «Oggi» e non nella coda; le scelte A–O; i testi; le storie. Motivo e alternative nel ticket.
-
-**Trovato guardando il codice, da correggere nella 7a:** la casa dei clienti calcola da sola quanto manca, e dopo un «Ricevuto» direbbe ancora «da pagare»; i dati grandi non hanno nemmeno un bonifico, perciò il controllo della velocità sarebbe verde senza guardare niente; il database non ferma una data futura per i soldi registrati al banco (oggi l'app mette sempre il giorno stesso). *Nella 7e:* se una società possiede una casa insieme a un'altra persona, dopo il «Ricevuto» quella persona legge il nome di chi rappresenta la società, che per PRODUCT.md §10.7 leggono solo la società e ƎE (letto nel codice, non provato).
-
-*Revisione delle schermate* (`ui-ux-breccia`): B per disegnarle, poi A sul risultato; due problemi alti e quattro medi trovati nei disegni, tutti corretti tranne uno, che è un testo approvato (tabella nel ticket). Dopo la rilettura sono cambiati i testi delle schermate 02, 09 e 10. *Revisione OCR:* non dovuta, perché non c'è codice. *`sentry-security-review`:* non dovuta per lo stesso motivo; i permessi li ha guardati un lettore a parte.
-
-**Limite che resta fino al pezzo 8:** un «Ricevuto» premuto per sbaglio, o un bonifico scritto sulla casa sbagliata, non si può togliere. E se la banca trattiene 1 € di commissione il mese resta aperto per 1 €: chi può dire «va bene così» è da chiedere a ƎE.
-
-*Non provato:* le librerie dentro l'app; la memoria con le foto nel contenitore, che è la prima cosa della 7j; Safari, telefoni veri, Scalingo; persone.
-
-*Fatti da chiedere al collaboratore di ƎE e pareri:* nel ticket, «Fatti da verificare e dati mancanti», e in START_HERE.md, «A cura dell'utente».
-
-*Proposta:* [#167](https://github.com/av3rgfx/EEcard3/pull/167), solo documenti e disegni. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026).
-
-*Prossimo passo:* la **sessione 7a «Un conto del mese solo»**. Finito il pezzo 7 ci si ferma e si aspetta l'utente.
+*Prossimo passo:* l'utente legge il resoconto. Poi la domanda 2 qui sopra e la revisione del pezzo 7-bis, se lo conferma.
 
 ## Punto di ripresa (25 dicembre 2026, costruzione: fine del pezzo 6, sessione 6f)
 Fatti i **controlli di fine pezzo** del pezzo 6 «La consegna a Marta e il «Ricevuto»» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e misure in ARCHITECTURE.md, «Esiti della fine del pezzo 6»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6f». **A che pezzo siamo:** pezzo 6 **finito**, con la proposta qui sotto. Il prossimo passo è la **revisione del pezzo 7** «Il bonifico con la contabile» (messaggio in START_HERE.md).
@@ -796,247 +323,7 @@ Motivo e alternative di ognuna sono dov'è scritto fra parentesi. Sono tutte rev
 
 *Prossimo passo:* la **revisione del pezzo 7** «Il bonifico con la contabile» (messaggio in START_HERE.md). Finito il pezzo 7 ci si ferma e si aspetta l'utente.
 
-## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6e)
-Fatta la **sessione 6e «Il bonifico e il «Ricevuto»»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6e». **A che pezzo siamo:** pezzo 6, quinta sessione di sei. La prossima è la **6f, fine del pezzo e resoconto** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 6d ([#164](https://github.com/av3rgfx/EEcard3/pull/164)) è nel ramo principale dal 25/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
-
-*Costruito:*
-- **«Cambia»:** Marta sceglie dalla sua casa se ritirare in agenzia o ricevere un bonifico. Sara lo può cambiare da «Al banco» e dalla scheda della casa, dove dice come l'ha saputo. Ogni cambio resta con data, autore e com'era prima, e vale per i soldi non ancora consegnati.
-- **La consegna con bonifico:** il mezzo è già quello preferito, e Sara può cambiarlo per quella volta. Senza contabile il pulsante è spento, con il perché. Da 5.000 € in su resta solo il bonifico, e adesso lo dicono allo stesso modo la pagina di Marta, il messaggio, la coda e «Al banco».
-- **La contabile,** il primo file che entra in Connetto: solo un PDF vero, fino a 20 MB e 20 pagine, riconosciuto aprendolo e non dal nome. Una foto, un file rinominato, rotto o con la password si rifiutano, e la pagina dice che cosa serve. Si apre solo dal guardiano, non resta nella memoria del browser e non può funzionare come una pagina.
-- **«Inviata» e «Ricevuto»:** Marta legge «Inviata», apre la contabile e preme «Ricevuto», con «Annulla» per 8 secondi. Due tocchi, due dispositivi o la rete che cade danno una conferma sola. Gli altri proprietari leggono a chi tocca; per una società preme chi la rappresenta quel giorno. Alla conferma la ricevuta ha una copia nuova, e quelle di prima restano.
-- **Il messaggio** «canone consegnato» con il bonifico parte sempre, anche lo stesso giorno, e mai due volte. Solo nella posta finta delle prove.
-- **Il guardiano e la prova delle persone:** chi abita la casa, chi è di un'altra casa e chi possiede, fuori dal suo periodo, non vedono la consegna, non aprono la contabile e non premono «Ricevuto», nemmeno con l'indirizzo scritto a mano.
-
-*Revisione delle schermate* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compiti assunti: Marta riceve il messaggio, vuole sapere se i soldi sono partiti, vederne la prova e confermare quando arrivano; Sara ha fatto il bonifico in banca, carica la contabile e registra. Nessun problema bloccante o alto.
-- *Medio, corretto:* «Come preferisci ricevere i soldi» stava accanto al pulsante principale e gli rubava l'occhio. Ora è in fondo alla carta.
-- *Medio, corretto:* «Inviata» aveva la stessa icona di «Invia», che manda una ricevuta a qualcuno. Ora ha il trattino degli stati in attesa.
-- *Basso, corretto:* il foglio della preferenza si apriva senza il fuoco sulla scelta di adesso; «5.000,00 €» andava a capo.
-- *Lasciato:* il perché sotto «Registra la consegna» dice una cosa che manca per volta, come nel resto dell'app; il testo del pulsante che sceglie il file è nella lingua del browser, e non si può cambiare senza rifarlo a mano.
-- *Non provato con persone.*
-
-*Verifiche, solo dati inventati, sulla versione finale:* tipi e scrittura senza errori; **1733 prove su 1733** (62 file); 39 PDF come attesi (veraPDF 1.30.4); costruzione riuscita; velocità 48 su 48; **149 prove nel browser su 149** sui controlli di GitHub (qui passate a gruppi). Le prove delle regole nuove sono state viste rosse prima del codice.
-- **Revisione OCR in delega,** con due lettori indipendenti: 58 file su 58 letti, nessuno saltato (100%). *Uno alto:* dopo un caricamento fallito, riscegliere la stessa contabile non faceva niente. *Tre medi:* la seconda risposta persa di fila non si controllava; il fuoco si perdeva quando il «Ricevuto» era rifiutato; un errore nel foglio della preferenza non si annunciava. *Quattordici bassi:* tredici corretti, uno lasciato di proposito (ARCHITECTURE.md, «Limiti noti»: la previsione di un mese non pagato). Le correzioni sono state rilette: un medio nuovo (su Safari il fuoco poteva non arrivare su «Annulla») e tre bassi, corretti con una prova dove si può; nessun critico o alto rimasto.
-- **`sentry-security-review`:** nessuna vulnerabilità. Era il primo file che entra da fuori: provati file finti, rotti, protetti e fatti apposta per riempire la memoria, e l'accesso con l'indirizzo scritto a mano.
-- **Memoria,** con tetto a 256 MB: 96 a riposo, 197 con cinque contabili da 20 MB caricate insieme, 226 con dieci aperte insieme. Nessun arresto, ma il margine è di 30 MB.
-- **Velocità:** nessun limite alzato e nessuna lettura in più nella coda. **La coda sui controlli di GitHub: 20,5 e 16,0 ms su 30** (nella 6d 15,4–22,1). **Nella sessione cloud** 22,5–28,3 ms, con un giro a 31,5 nel confronto; il codice di prima, sugli stessi dati, fa uguale. «Ricevute» 22,7 e 17,7 ms su 42, la pagina di una persona 23,4 e 14,9 su 33.
-- **Un giro rosso su GitHub,** il primo della proposta, e lo stesso qui: due prove cercavano «compenso» in tutta la pagina di chi non deve leggerlo, e lo trovavano nel nome di un file del programma, creato dall'ultima costruzione. Nessun dato era uscito. Corrette le prove (ARCHITECTURE.md, «Cambi nei controlli»); il giro dopo è verde.
-
-*Limiti fino alle prossime sessioni:*
-- **un «Ricevuto» premuto da un cliente non compare nella coda:** Sara lo legge nella pagina della consegna;
-- il messaggio guarda una casa per volta: chi ha più case che insieme arrivano a 5.000 € legge «puoi ritirarlo», e al banco una parte va con bonifico. Già scritto nella 6d: rimediare vuol dire leggere le altre case a ogni incasso;
-- senza la regola del compenso la pagina dice «Passa quando vuoi» anche se ƎE non può ancora consegnare (scelta K del ticket: in agenzia si firma l'incarico aggiornato). Anche questo viene dalla 6d;
-- chi ha ricevuto un bonifico e poi non possiede più la casa non può più premere «Ricevuto»: la consegna resta «Inviata», e non blocca niente (pezzi 8 e 10);
-- la stessa contabile si può caricare per due consegne: Connetto non ne legge la cifra (pezzo 7). Foto, scanner e file di più pagine arrivano lì;
-- una consegna registrata per errore non si annulla da qui (pezzo 8); la consegna in ritardo è il pezzo 10;
-- **i messaggi** non sono salvati nella scheda della persona né rimandati se non partono: si fa con i servizi veri di email e SMS;
-- la contabile aperta in Safari e Firefox non è provata: qui c'è solo Chromium;
-- se, mentre il «Ricevuto» parte, Marta è già andata altrove nella pagina, il fuoco resta dov'è, e non è provato che ogni lettore di schermo le legga «Consegna confermata». Da provare con un lettore vero;
-- il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute. *Dalla 6e:* dove tiene il conto corrente dei proprietari, che Connetto non ha, e se la banca dà la contabile in PDF.
-
-*Proposta:* [#165](https://github.com/av3rgfx/EEcard3/pull/165), senza unione automatica, perché tocca il guardiano. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Schermate prima e dopo in [docs/schermate/6e/](docs/schermate/6e/).
-
-*Da confermare* (scelte dell'agente, con motivo e alternative):
-- in ARCHITECTURE.md, «Esiti della sessione 6e»: **chi apre la contabile** (*cambiato nella 7d; che la decisione del 26/12/2026 valga anche per questa è da confermare*), che porta il conto corrente di chi riceve (solo chi possiede oggi e possedeva il giorno del bonifico); «Annulla» che ferma il «Ricevuto» prima che parta, e quindi la pagina da tenere aperta 8 secondi; al banco la fonte del «Cambia» sempre «di persona»; il «Ricevuto» che non compare nella coda;
-- in DESIGN.md, «Testi e forme dell'agente nella sessione 6e»: le parole nuove, fra cui «Parte tra pochi secondi. Resta su questa pagina.» e i rifiuti della contabile.
-
-*Prossimo passo:* la **sessione 6f**, controlli di fine pezzo e resoconto (messaggio in START_HERE.md).
-
-## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6d)
-Fatta la **sessione 6d «Marta lo sa»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6d». **A che pezzo siamo:** pezzo 6, quarta sessione di sei. La prossima è la **6e «Il bonifico e il «Ricevuto»»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 6c ([#163](https://github.com/av3rgfx/EEcard3/pull/163)) è nel ramo principale dal 25/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
-
-*Costruito:*
-- **La coda a dieci righe per gruppo,** prima di tutto il resto. Sotto gli incassi di oggi che non ci stanno dice dove trovarli.
-- **La casa di chi possiede,** dopo la consegna: «Consegnato in agenzia il 14 gennaio: 1.211,25 €», il compenso di quel mese e, se è stato corretto, perché; chi ha ritirato e con quale delega; la ricevuta. Vale per gli acconti, per i mesi pagati in anticipo e per una società. Paolo legge le stesse cose di Marta. In «Le mie case» una riga breve: «Pagato il 12 gennaio, consegnato il 14 gennaio».
-- **I soldi di un mese passato,** finché nessuno li ritira: «Gennaio: 1.211,25 € ti aspettano in agenzia dal 29 gennaio», anche con l'affitto finito. In «Le mie case»: «I soldi di gennaio e febbraio ti aspettano in agenzia». *Prima* il mese dopo sparivano, e la pagina diceva «Per ora non devi fare nulla». L'hanno trovato le revisioni.
-- **«Ricevute»:** accanto a quelle del canone ci sono quelle della consegna, con il loro PDF, che è quello già salvato dalla 6c. Ora legge per intero solo l'anno aperto: circa metà del tempo di prima.
-- **I messaggi** «canone pagato» e «canone consegnato»: subito, senza importi né collegamenti, mai due volte lo stesso. Chi ritira di persona lo stesso giorno non riceve il secondo. Partono solo nella posta finta delle prove.
-- **Il guardiano:** chi abita la casa, chi l'ha venduta, chi rappresentava la società e chi è di un'altra casa non vedono consegna, compenso, ricevuta né file, nemmeno con l'indirizzo scritto a mano.
-- **Le consegne di prima della 6c** si leggono uguali, senza una ricevuta da aprire.
-
-*Revisione delle schermate* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compito assunto: Marta apre Connetto dopo aver ritirato, o dopo che Davide ha ritirato per lei, e vuole sapere quanto, quando, chi, e avere la ricevuta. Nessun problema bloccante.
-- *Alto, corretto:* dopo la consegna la pagina ha due ricevute, spesso con lo stesso numero, e il pulsante diceva solo «Vedi la ricevuta». Ora «Vedi la ricevuta del canone», e «Ricevuta del canone n. 1/2027» fra le altre del mese.
-- *Medio, corretto:* con dieci righe l'elenco degli incassi di oggi si taglia più spesso, e non diceva dove trovare gli altri.
-- *Medio, corretto:* con un mese passato che aspetta, i soldi da ritirare adesso stavano sotto la previsione del mese, spesso con la stessa cifra. Ora vengono prima.
-- *Basso, corretto:* a 320 px «€» restava solo a capo.
-- *Lasciato:* con una consegna di più mesi la casa mostra la cifra del mese, non il totale ritirato, che è nella ricevuta. Sotto «Altro registrato oggi» resta «E altri 4, più vecchi.».
-- *Non provato con persone.*
-
-*Verifiche, solo dati inventati, sulla versione finale:* tipi e scrittura senza errori; **1580 prove su 1580** (59 file); 34 PDF come attesi (veraPDF 1.30.4); costruzione riuscita; prove nel browser di questa sessione verdi, tutte e 135 sui controlli di GitHub. Le prove delle regole nuove sono state viste rosse prima del codice.
-- **Revisione OCR in delega,** fatta dall'agente e da due revisori indipendenti: tutti i file proposti letti (22 su 22, poi 8 su 8 sulle correzioni), nessun difetto critico o alto rimasto. **Quattro angoli di revisione e due sulle correzioni,** ogni rilievo riprodotto da un verificatore: 29 confermati, due smentiti. *Uno alto:* i soldi di un mese passato sparivano dalla pagina. *Medi:* gli stessi soldi con un affitto finito a metà mese; un compenso tolto detto «già trattenuto»; un mese andato tutto al compenso senza il suo conto nella ricevuta; mancava la prova che pagina e banco dicano la stessa cifra. Corretti tutti, con una prova; restano solo i limiti scritti sotto. Quindici errori messi apposta nelle correzioni sono visti tutti dalle prove nuove.
-- **`sentry-security-review`:** nessuna vulnerabilità. Provati otto casi di accesso con l'indirizzo scritto a mano, e ciò che arriva al browser di chi abita, di chi abitava, di chi ha venduto e di chi rappresentava la società.
-- **Velocità:** nessun limite alzato e nessuna richiesta in più. **La coda sui controlli di GitHub: da 23,8 e 25,3 ms a 15,4, 16,1 e 20,4, su 30.** Una parte del guadagno è delle macchine di quei giri, più veloci: a parità di macchina sono da 2 a 4 ms (misure in ARCHITECTURE.md, «Esiti della sessione 6d»). **Nella sessione cloud la coda resta a cavallo del limite:** da 24,8 a 35,8 ms a server freddo, 8 giri su 19 sopra 30 (prima 29,9–34,8). «Ricevute» sui controlli di GitHub: da 28,8–32,7 a 16,6–23,9 ms su 42.
-
-*Limiti fino alle prossime sessioni:*
-- **i messaggi** non sono ancora salvati nella scheda della persona né rimandati se non partono, e l'operatore non vede se sono partiti: si fa quando arrivano i servizi veri di email e SMS;
-- **il bonifico, «Cambia» e «Ricevuto»** arrivano con la 6e. Fino ad allora, da 5.000 € in su il messaggio dice solo che il canone è pagato, ma la pagina dice ancora «ti aspettano in agenzia», senza spiegare che in un giorno solo non si possono ritirare. Il messaggio guarda una casa per volta: con più case che insieme arrivano a 5.000 € se ne ritira solo una parte al giorno;
-- una consegna registrata per errore non si annulla da qui: è il pezzo 8;
-- il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute.
-
-*Proposta:* [#164](https://github.com/av3rgfx/EEcard3/pull/164), senza unione automatica, perché tocca il guardiano. La unisce l'agente con tutti i controlli di GitHub verdi e nessun difetto critico o alto (autorizzazione dell'utente del 25/12/2026). Schermate prima e dopo in [docs/schermate/6d/](docs/schermate/6d/).
-
-*Da confermare* (scelte dell'agente, con motivo e alternative):
-- in ARCHITECTURE.md, «Esiti della sessione 6d»: le dieci righe della coda; a chi vanno i due messaggi (meno persone di quante se ne possono leggere in PRODUCT.md §10.5), per email o SMS, e che cosa vuol dire «lo stesso giorno»; i soldi di un mese passato che restano nella pagina finché aspettano; chi compra la casa legge anche le consegne di prima;
-- in DESIGN.md, «Testi e forme dell'agente nella sessione 6d»: le parole nuove; in «Ricevute» si apre la più recente, di solito quella della consegna; il numero della fattura del compenso visibile a chi possiede.
-
-*Prossimo passo:* la **sessione 6e «Il bonifico e il «Ricevuto»»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (25 dicembre 2026, costruzione: pezzo 6, sessione 6c)
-Fatta la **sessione 6c «La ricevuta della consegna»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6c». **A che pezzo siamo:** pezzo 6, terza sessione di sei. La prossima è la **6d «Marta lo sa»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 6b ([#162](https://github.com/av3rgfx/EEcard3/pull/162)) è nel ramo principale dal 25/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
-
-*Costruito:*
-- **Il numero:** le ricevute della consegna hanno una serie loro, separata da quelle del canone, che riparte ogni anno e non salta. Una consegna ha sempre una ricevuta e un numero, anche con due computer insieme; se la ricevuta non si fa, non è registrata nemmeno la consegna. Lo impone anche il database.
-- **Il foglio:** a chi è consegnata, la casa, ogni mese con la sua ricevuta del canone, incassato, compenso con la fattura, netto, il totale anche in lettere, il mezzo e, se il compenso è stato corretto, perché. Il conto è quello salvato con la consegna.
-- **Le firme:** «Per ƎE» e chi ritira, che può essere chi ha la delega (con il giorno e di chi) o chi rappresenta la società. Totale e firme stanno sempre sulla stessa pagina.
-- **«Consegna registrata»** è la pagina da cui si stampano le due copie, con i quattro passi da fare. Dopo mezz'ora, o per un'altra persona, i passi lasciano il posto a «Stampa di nuovo le due copie»: riletti il giorno dopo, avrebbero detto di dare i soldi un'altra volta. Accanto al modulo, sul computer, si vede il foglio prima di registrare.
-- **Il PDF,** fatto dai dati e salvato una volta. Lo apre solo chi lavora nell'agenzia, fino alla 6d.
-- **Ciò che manca si vede:** «Bollo?», il posto del testo legale, i dati di ƎE «da inserire».
-- **Un carattere che non si stampa** (un'emoji, una lettera cinese): la pagina dice quale togliere. Prima diceva solo «Riprova», e non sarebbe riuscita mai; l'incasso aveva lo stesso difetto. In un indirizzo si ferma già in «Nuova casa», perché dopo non si può ancora correggere.
-
-*Le consegne già registrate nell'ambiente di prova* restano senza ricevuta: nessun numero e nessun foglio fatto dopo, che nessuno ha firmato. La loro pagina lo dice, e la prima ricevuta nuova è la n. 1. Nessuna consegna vera è toccata: ci sono solo dati inventati.
-
-*Revisione delle schermate e del foglio* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compito assunto: Marta o Davide è al banco; Sara registra, stampa, fa firmare e consegna i contanti.
-- *Alto, corretto:* con più mesi «Stampa le due copie» finiva sotto il conto e usciva dallo schermo, proprio quando chi è al banco aspetta. Ora viene subito dopo la cifra, e il conto ha il suo titolo.
-- *Medi, corretti:* un carattere che non si stampa portava a «Riprova» senza via d'uscita; con il compenso già preso tutto da un acconto la pagina diceva «nessuno» e il foglio «0,00 €».
-- *Medi, corretti nell'ultima revisione:* la pagina riaperta diceva ancora «Consegna 895,00 €»; dopo un'ora di inattività l'anteprima faceva perdere la spiegazione «si entra di nuovo»; il campo «Perché» non diceva che si stampa sulla ricevuta.
-- *Lasciato:* sul telefono il foglio non si vede prima di registrare, come per l'incasso: al banco si lavora al computer.
-- *Non provato con persone.*
-
-*Verifiche, solo dati inventati, sulla versione finale:* 1.493 prove sul server; 130 nel browser; 34 PDF come attesi con veraPDF; tipi, regole di scrittura e costruzione. Le prove delle regole nuove sono state viste rosse prima del codice. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto; un medio e tre bassi, tutti corretti. Poi due revisioni indipendenti (OCR, sicurezza, schermate), la seconda sulle sole correzioni della prima: 19 rilievi e poi altri cinque, nessuno critico o alto, tutti corretti con una prova dove si può; uno smentito. Le righe di quest'ultimo giro sono state rilette a mano.
-- **Un giro rosso su GitHub,** il primo della proposta: il controllo di velocità sceglieva una casa a caso, e a volte su quella la consegna non si può registrare. Corretto il controllo, non l'app; il giro dopo è verde.
-- **Velocità:** nessun limite alzato. Sui controlli di GitHub, che decidono, 43 su 43 nel secondo giro, con **la coda a 24,9 e 24,6 ms su 30** nei due giri (prima della 6b 9–17). **Nella sessione cloud la coda non è stabile:** in cinque giri da 26,3 a 32,5 ms, due rossi; tutto il resto è verde. Questa sessione non le ha aggiunto letture.
-- **Come alleggerire la coda, misurato** (server freddo, mediana di cinque giri): com'è oggi 30,2 ms; dieci righe per gruppo invece di venti 27,8; senza gli elenchi di oggi, da aprire a richiesta, 27,5; cinque righe negli elenchi di oggi 28,7. Nessun taglio da solo la porta lontano dal limite.
-
-*Limiti fino alle prossime sessioni:*
-- **chi possiede non vede ancora la consegna né la ricevuta:** arrivano con la 6d;
-- **il bonifico** arriva con la 6e;
-- una consegna registrata per errore non si annulla da qui: è il pezzo 8;
-- l'anteprima mostra solo la prima pagina: da otto mesi in su, o con molti compensi corretti, le firme sono sulla seconda;
-- il foglio non è stato provato su una stampante vera, né il PDF con uno screen reader vero;
-- il testo legale e il bollo aspettano i pareri: la ricevuta non è pronta per i clienti veri.
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma oggi chi ritira i contanti, e se a volte passa qualcun altro; ragione sociale, partita IVA e sede da scrivere sulle ricevute.
-
-*Proposta:* [#163](https://github.com/av3rgfx/EEcard3/pull/163), senza unione automatica, perché cambia nel database le regole delle ricevute già finite. Il 25/12/2026 **l'utente ha autorizzato l'agente a unirla** con tutti i controlli di GitHub verdi e nessun difetto critico o alto, e così le proposte dopo (ARCHITECTURE.md, «Unione delle proposte»).
-
-*Da confermare* (scelta dell'agente): **la coda più leggera**, dieci righe per gruppo invece di venti; fatta nella 6d. Motivo, misure e alternative in ARCHITECTURE.md, «Esiti della sessione 6c».
-
-*Prossimo passo:* la **sessione 6d «Marta lo sa»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, sessione 6b)
-Fatta la **sessione 6b «Una consegna sola»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6b». **A che pezzo siamo:** pezzo 6, seconda sessione di sei. La prossima è la **6c «La ricevuta della consegna»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 6a ([#161](https://github.com/av3rgfx/EEcard3/pull/161)) è nel ramo principale dal 24/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima. Il collaboratore di ƎE non ha ancora risposto: regole del compenso inventate.
-
-*Costruito:*
-- **«Registra la consegna» in contanti,** dalla coda, da «Al banco» o dalla scheda della casa: una consegna per casa, gli incassi già spuntati, e per ogni mese incassato, compenso e netto. Il conto si salva con la consegna e non si rifà più.
-- **La fattura,** obbligatoria solo se il compenso si trattiene, e **la correzione del compenso** di un mese, con il motivo.
-- **«Ritira un'altra persona»:** nome e cognome, data della delega e spunta sul controllo. Per una società ritira chi la rappresenta quel giorno, o chi ha la sua delega.
-- **Una consegna sola:** due pressioni, la rete che cade, la pagina ricaricata e due computer insieme danno sempre una consegna. Il secondo operatore legge chi ha già consegnato. Lo impone anche il database.
-- **I contanti da 5.000 € in su** sono bloccati: sul netto, per chi riceve, per giorno e su tutte le sue case, anche da due computer.
-- **La coda** ha il gruppo «Consegne da fare», dall'incasso più vecchio. Il numero accanto a «Coda» le conta.
-- **Senza la regola del compenso** il pulsante è spento, dice perché e porta al foglio per aggiungerla; lo dice anche la scheda della casa.
-
-*Revisione delle schermate* (`ui-ux-breccia`, procedura A; telefono e computer, chiaro e scuro, testo al 200%, dati limite). Compito assunto: Marta è al banco, Sara le consegna i contanti e registra. Nessun problema bloccante.
-- *Alto, corretto:* con un nome lunghissimo senza spazi e il testo al 200% la pagina usciva di lato sul telefono.
-- *Medi e bassi, corretti:* con la delega spuntata «Chi ritira» mostrava ancora il nome di Marta; al telefono la cifra del compenso finiva a sinistra; senza la regola la carta diceva «Da consegnare» con la cifra piena, che non è quella da dare; «già trattenuti» diventava falso dopo uno sconto, ora «già contati».
-- *Lasciati:* con un incasso solo, mese e cifra si leggono due volte, nell'elenco e nel conto: con più incassi servono tutti e due. Oltre la soglia la pagina dice che serve un bonifico, che arriva con la 6e.
-- *Non provato con persone.*
-
-*Deciso dall'utente il 25/12/2026* (PRODUCT.md §12): **la stessa delega vale, nello stesso giorno, per tutte le case di chi l'ha data.** Mai due volte per la stessa casa, né in un altro giorno. Era già costruito così. Nessuna domanda aperta.
-
-*Differenza da una scelta scritta:* la scelta H metteva le consegne dopo ciò che aspetta già Sara. Stanno invece **sopra** «Attivazioni da completare», nell'ordine fisso dei «Punti fermi» di DESIGN.md.
-
-*Verifiche, solo dati inventati, sulla versione finale:* 1.400 prove sul server; 129 nel browser; 18 PDF con veraPDF; tipi, regole di scrittura e costruzione. Le prove delle regole nuove sono state viste rosse prima del codice; poi 33 difese sono state tolte una alla volta, e ora le prove se ne accorgono (una è un doppione innocuo). `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 23 file su 23, nessun difetto critico o alto. Dopo quella revisione sono cambiate poche righe, rilette a mano: il conto della coda fatto una volta sola e una lettura più semplice.
-- **Velocità:** 42 controlli su 42 in cinque giri di seguito, nessun limite alzato. **La coda è vicina al limite nella sessione cloud:** 25–29 ms su 30, e prima delle ultime due modifiche qualche giro era rosso (31–32). Il gruppo nuovo le costa circa un terzo in più. Sui controlli di GitHub, che decidono, prima stava a 12–14 ms. Da tenere d'occhio nella 6c e nella 6d; per ora non serve alzare niente.
-
-*Limiti fino alle prossime sessioni:*
-- **chi possiede non vede ancora la consegna:** Marta continua a leggere che i soldi la aspettano in agenzia, fino alla 6d;
-- **non c'è ancora la ricevuta da firmare:** arriva con la 6c;
-- **il bonifico** arriva con la 6e: chi lo preferisce si vede, ma si registrano solo i contanti;
-- una consegna registrata per errore non si annulla da qui: è il pezzo 8;
-- i canoni consegnati fuori da Connetto restano fra le «Consegne da fare»;
-- se il compenso prende tutta la somma, la casa resta in coda con 0,00 € e si consegna con il prossimo incasso.
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): la regola vera del compenso e quando fa la fattura; che cosa firma chi ritira i contanti, e se a volte passa qualcun altro. Restano le altre domande dei punti di ripresa qui sotto.
-
-*Proposta:* [#162](https://github.com/av3rgfx/EEcard3/pull/162), senza unione automatica, perché tocca l'entrata dello spazio di lavoro (il numero accanto a «Coda») e le regole degli incassi nel database. Il 25/12/2026 **l'utente ha chiesto di unirla**, con i controlli di GitHub verdi.
-
-*Prossimo passo:* la **sessione 6c «La ricevuta della consegna»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, sessione 6a)
-Fatta la **sessione 6a «La cifra del compenso»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md)). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 6a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 6a». **A che pezzo siamo:** pezzo 6, prima sessione di sei. La prossima è la **6b «Una consegna sola»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della revisione ([#160](https://github.com/av3rgfx/EEcard3/pull/160)) è nel ramo principale dal 24/12, punto di partenza di questo ramo. **Dependabot:** la sessione è prima di lunedì 28/12, quindi niente da controllare; lo fa la prossima.
-
-*Costruito:*
-- **La regola del compenso nell'incarico:** percentuale del canone, percentuale di canone e spese, o cifra fissa al mese, con l'IVA compresa o da aggiungere. Sta in «Al banco», sul foglio che si firma e nella scheda della casa. Chi scrive vede subito quanto va a ƎE e quanto alla proprietà.
-- **Le case già attive senza regola:** nella scheda si legge «da inserire». Sara la aggiunge con l'incarico aggiornato e il giorno di ogni firma, e vale da quando hanno firmato tutti, per i canoni non ancora consegnati.
-- **Il conto,** in un punto solo e al centesimo, anche con gli acconti.
-- **Chi possiede** legge quanto riceve e chi si muove, prima e dopo il pagamento, in agenzia o con bonifico, con il conto sotto. Il termine non compare più in «Chi fa cosa» se ritira in agenzia.
-- **I quattro testi:** la cifra nel prossimo pagamento, «Pagato in contanti, in agenzia…», e sulle ricevute nuove «che l'agenzia dà a chi paga» e «Ricevuto da ƎE per conto di».
-
-*Revisione delle schermate* (`ui-ux-breccia`, procedura A), saltata nel primo giro e fatta lo stesso giorno su richiesta dell'utente. Compiti assunti: Marta al telefono vuole sapere quanto riceve e che cosa deve fare; Sara scrive la regola con il proprietario davanti. Nessun problema bloccante.
-- *Alto, corretto:* chi stampava l'incarico aggiornato e chiudeva il foglio perdeva la regola scritta senza saperlo. Ora accanto alla stampa si legge che la regola si salva solo quando il foglio torna firmato.
-- *Medi, corretti:* la cifra di Marta non risaltava; con un acconto «Per ora non devi fare nulla» contraddiceva «Passa quando vuoi»; «Ci sono 4 campi da correggere» con tre campi segnati, e l'avviso restava dopo la correzione; nella scheda la regola era lontana da «Compenso di ƎE» e non diceva che cosa comporta se manca; «scrivi il giorno accanto a ogni firma» non diceva dove; «Al banco» il conto era su un esempio anche con il canone della casa già scritto; il foglio stampato diceva che cambia una riga, e sono due.
-- *Bassi, corretti:* passi numerati in due stili diversi; «regola intera», ora «completa».
-- *Resta aperto:* «negli orari di apertura» non dice quali. Gli orari del banco li deve dare ƎE.
-- *Non provato con persone:* se il conto sotto la frase basta a chi non sapeva che il compenso si trattiene.
-
-**Regola nuova dell'utente** (AGENTS.md): finita una pagina, la revisione con `ui-ux-breccia` si fa sempre, senza chiederla.
-
-*Cambio da sapere:* **per firmare un incarico con il compenso trattenuto adesso serve la regola.** Prima bastava dire che si tratteneva.
-
-*Differenza dalla storia approvata:* con due inquilini Marta legge «Quando Luca Benassi e Anna Galli **hanno** pagato». La storia 1 nominava solo Luca, ma può pagare anche Anna. Se preferisci un nome solo, si cambia.
-
-*Verifiche, solo dati inventati, tutte verdi sulla versione finale:* 1.332 prove sul server; 122 nel browser; 18 PDF con veraPDF; tipi, regole di scrittura e costruzione; velocità 41 su 41 in tre giri, nessun limite alzato. Le prove delle regole nuove sono state viste rosse prima del codice. **Dati limite** a 360, 390, 768 e 1440 px, in chiaro e in scuro, con il testo al 200%: nomi lunghissimi senza spazi, un canone di 990.000,00 €, una cifra fissa più alta del canone. `sentry-security-review`: nessuna vulnerabilità certa. Revisione OCR: 25 file su 25, nessun difetto critico o alto. Dopo la revisione delle schermate sono state rifatte tutte le prove, la velocità e la rilettura (OCR e sicurezza) degli 11 file cambiati. Il primo giro della velocità, con il database appena riacceso, ha dato `/ricevute` a 43 ms contro un tetto di 42; i tre giri dopo erano tutti nei tetti. Da tenere d'occhio.
-- *Difetti trovati guardando le schermate, corretti:* nel foglio nuovo un campo corretto restava segnato come sbagliato; dopo un errore l'indirizzo del foglio da stampare conteneva testo inutile; la cifra si separava da «€» a fine riga.
-
-*Limiti fino alle prossime sessioni:*
-- «Ti avvisiamo noi» si legge già, ma **il messaggio «canone pagato» arriva con la 6d**. Prima dei clienti veri devono esserci tutti e due.
-- La delega sul foglio aggiornato e una data di partenza diversa dalla firma arrivano con il pezzo 17-bis.
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): **la regola vera del compenso.** Oggi il 5% è inventato, l'IVA è al 22%, e dai chiarimenti già avuti risultano una cifra fissa media di 600 € l'anno e risposte diverse fra «a parte» e «trattenuto». Restano le altre domande del punto di ripresa qui sotto.
-
-*Proposta:* [#161](https://github.com/av3rgfx/EEcard3/pull/161), senza unione automatica, perché tocca il guardiano e le regole dell'incarico nel database. **La unisce l'utente.** Che cosa guardare: le frasi per chi possiede e il plurale con due inquilini; il foglio «Aggiungi la regola del compenso»; che per firmare serva la regola.
-
-*Prossimo passo:* la **sessione 6b «Una consegna sola»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (24 dicembre 2026, costruzione: pezzo 6, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 6 «La consegna a Marta e il «Ricevuto»» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione della consegna e del «Ricevuto»](.scratch/consegna-a-marta/01-revisione-consegna-ricevuto.md), con cinque schede, dieci proposte decise dall'utente una alla volta, le scelte reversibili dell'agente A–L e le prove da scrivere prima del codice. **A che pezzo siamo:** pezzo 6, revisione fatta e storie approvate; si costruisce appena la proposta qui sotto è nel ramo principale. La prossima è la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
-
-*Ambiente:* il pezzo 5 è finito, con la proposta della 5f ([#159](https://github.com/av3rgfx/EEcard3/pull/159)) nel ramo principale, punto di partenza del ramo della sessione. Node 22.24.0, librerie presenti, `npm run ambiente -- --senza-app` parte. Nessun controllo dell'app eseguito in sessione, perché nessun file di `app/` è cambiato: li fanno girare i controlli di GitHub. **Dependabot:** nessuna proposta lunedì 21/12; il prossimo controllo è dopo lunedì 28/12.
-
-*La sessione era partita con un messaggio vecchio*, la revisione del pezzo 2, già fatta il 19/12 (#124): nessun file toccato per quello, e l'utente ha scelto di fare questa.
-
-*Le dieci scelte dell'utente*, tutte sulla raccomandazione (PRODUCT.md §10.2, §10.3, §10.5 e §12, 24/12/2026; testi in DESIGN.md):
-- **Dalle voci del pezzo 5:** la cifra nel prossimo pagamento; «che l'agenzia dà a chi paga»; «Ricevuto da ƎE per conto di»; «Pagato in contanti, in agenzia…»; «Ricevute» legge solo l'anno aperto, in questo pezzo e non nel 9.
-- **Compenso:** come si calcola si scrive nell'incarico; Connetto fa il conto e chi possiede legge la cifra già a inizio mese. Alla consegna, numero della fattura e correzione per quel mese con un motivo.
-- **Chi si muove:** una frase sola, secondo la preferenza; chi ritira in agenzia non legge più i 10 giorni.
-- **Messaggi:** subito; il secondo non parte se chi riceve ritira di persona lo stesso giorno.
-- **Chi ritira i contanti:** la persona indicata, o chi ha una sua delega scritta, per un ritiro solo.
-- **Bonifico e «Ricevuto»** in questo pezzo, con il solo PDF della banca; foto e scanner nel pezzo 7.
-
-*Storie approvate* il 24/12 così come proposte (docs/storie-di-prova.md, «Pezzo 6»): «Marta ritira gennaio in agenzia», «Passa Davide al posto di Marta, e cade la rete», «Marta passa al bonifico e preme «Ricevuto»».
-
-*Piano* (docs/PIANO.md): il pezzo 6 in sei sessioni, **6a** la cifra del compenso, **6b** la consegna in contanti, **6c** la ricevuta della consegna, **6d** Marta lo sa, **6e** il bonifico, **6f** fine del pezzo; `sentry-security-review` dalla 6a alla 6e. Le proposte della 6d, della 6e e della 6f le unisce l'utente.
-
-*Ancora da decidere, senza bloccare il pezzo 6:* la voce 6 di «Ciò che resta fuori dal pezzo 5» (il blocchetto delle ricevute di carta, che aspetta ƎE) e le voci 2–5 di «Ciò che resta fuori dal pezzo 4».
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): **come si calcola il compenso** (gli esempi usano un 5% inventato; serve prima dei clienti veri); quando fa la fattura; il termine di consegna; che cosa firma chi ritira, e se a volte passa qualcun altro. *Pareri, prima dei clienti veri:* fiscale, il bollo sulla ricevuta della consegna; legale, il testo della ricevuta, la delega a ritirare e il compenso scritto nell'incarico.
-
-*Proposta:* [#160](https://github.com/av3rgfx/EEcard3/pull/160), senza unione automatica perché cambia il piano e decisioni già registrate (D22 del 22/10, testi del 22/12). Il 24/12/2026 l'utente ha chiesto di unirla: entra da sola quando i controlli sono verdi.
-
-*Prossimo passo:* la **sessione 6a «La cifra del compenso»** (messaggio in START_HERE.md).
+*Le sessioni del pezzo 6, nella storia di Git:* revisione [#160](https://github.com/av3rgfx/EEcard3/pull/160); 6a [#161](https://github.com/av3rgfx/EEcard3/pull/161); 6b [#162](https://github.com/av3rgfx/EEcard3/pull/162); 6c [#163](https://github.com/av3rgfx/EEcard3/pull/163); 6d [#164](https://github.com/av3rgfx/EEcard3/pull/164); 6e [#165](https://github.com/av3rgfx/EEcard3/pull/165).
 
 ## Punto di ripresa (24 dicembre 2026, costruzione: fine del pezzo 5, sessione 5f)
 Fatti i **controlli di fine pezzo** del pezzo 5 «Luca paga in agenzia» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 5»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5f». **A che pezzo siamo:** pezzo 5 **finito**, con la proposta qui sotto unita il 24/12/2026. Il prossimo è la **revisione del pezzo 6** «La consegna a Marta e il «Ricevuto»» (messaggio in START_HERE.md).
@@ -1106,259 +393,7 @@ Fatti i **controlli di fine pezzo** del pezzo 5 «Luca paga in agenzia» e il **
 
 *Prossimo passo:* la **revisione del pezzo 6** (messaggio in START_HERE.md).
 
-## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5e)
-Fatta la sessione **5e «La ricevuta di carta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5e»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5e». **A che pezzo siamo:** pezzo 5, quinta di sei sessioni, costruita. Resta la **5f, la fine del pezzo** (messaggio in START_HERE.md).
-
-*Deciso dall'utente il 23/12/2026:* **la velocità si misura con la versione di React che gira sul server vero** (scelta A; ARCHITECTURE.md, «Velocità con molti utenti»). Fatto nella stessa proposta. Limiti uguali. Nessuna domanda aperta.
-
-*Ambiente:* [#157](https://github.com/av3rgfx/EEcard3/pull/157) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **«Pagato con una ricevuta di carta»** nel modulo dell'incasso: i mesi, il giorno e il numero scritti sul foglio. Connetto non dà un numero suo, e la sua prossima ricevuta resta la n. 1.
-- **Lo stesso foglio non si segna due volte**, nemmeno da due computer insieme: si legge chi l'ha segnato, quando e per chi.
-- **La copia in PDF**, con la fascia che dice qual è l'originale, salvata una volta. Niente foglio da firmare.
-- **«Aggiungi un mese da prima di Connetto»** nella scheda della casa: un mese ancora da pagare, che poi si incassa come gli altri.
-- **Karim e Marta** trovano la copia in «Ricevute» con «Scarica» e «Invia», e leggono da dove viene un mese aggiunto.
-- **Gli incassi di oggi** contano una ricevuta di carta solo se il giorno sul foglio è oggi: quel totale sono i contanti nel cassetto.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **1.257 prove** su PostgreSQL 17; costruzione;
-- **112 prove nel browser**, con axe (il giro intero, poi rifatte le 23 del pezzo 5 dopo le ultime correzioni): nuova la **storia 3, per intero**, a 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%, e senza JavaScript;
-- le prove chieste scritte prima e viste rosse;
-- **veraPDF** 1.30.4: 18 PDF come attesi, due sono copie di ricevute di carta;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 27 file rivedibili su 27 rivisti; i 10 esclusi sono prove e il modello della ricevuta, letto a mano. Nessun difetto critico o alto; corretti due piccoli;
-- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A): nessun problema bloccante o alto;
-- **velocità:** nessun limite alzato e nessuna richiesta in più, ma con la misura di prima il controllo qui era rosso in tre giri su cinque (`/ricevute` fino a 45,1 ms su 42, la coda fino a 32,0 su 30). Prima di questa sessione, sulla stessa macchina, `/ricevute` e la coda superavano già il limite. Con React di produzione: 41 prove su 41 verdi in tre giri, `/ricevute` 31–34 ms, coda 17–19.
-
-*Da sapere:*
-- **come numera ƎE il blocchetto non si sa ancora.** La regola accetta un numero che riparte ogni anno e, dicendo quale blocchetto, uno che riparte a ogni blocchetto. Se è diverso si cambia la regola, non i dati;
-- **un foglio di carta o un mese aggiunto per errore non si annullano** fino al pezzo 8. Prima di confermare, la pagina invita a ricontrollare;
-- **chi non è più in affitto** e ha pagato su carta non si può segnare: chi paga dev'essere inquilino oggi, come al banco;
-- **un mese arretrato non pagato** non compare nella pagina dei clienti, che mostra il mese di oggi e i prossimi (pezzo 9);
-- nella storia 3 la prova usa il mese prossimo al posto di gennaio 2027, e porta l'ora delle registrazioni al giorno della storia. Non provati: lettori di schermo e persone.
-
-*Proposta:* [#158](https://github.com/av3rgfx/EEcard3/pull/158), senza unione automatica, perché tocca le regole del denaro nel database e ciò che leggono i clienti. **La unisce l'utente.** Che cosa guardare:
-- **il vincolo sul numero del foglio** (`app/drizzle/0026_ricevuta_di_carta.sql`): stessa agenzia, anno, numero e blocchetto;
-- **le regole cambiate nella stessa migrazione:** una ricevuta di carta non prende il numero di Connetto; i contanti contano nel giorno del foglio; un mese aggiunto è solo di prima dell'attivazione;
-- **le righe nuove della prova delle sette persone** (`app/tests/pagine-sette-persone.test.ts`). La tabella del guardiano (`tabella.ts`) non cambia;
-- **il controllo della velocità** (`app/vitest.velocita.config.ts`), che ora usa React di produzione;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
-
-*Prossimo passo:* la **sessione 5f, fine del pezzo** (messaggio in START_HERE.md).
-
-## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5d)
-Fatta la sessione **5d «Gennaio è pagato»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5d». **A che pezzo siamo:** pezzo 5, quarta di sei sessioni, costruita. La prossima è la **5e «La ricevuta di carta»** (messaggio in START_HERE.md).
-
-*Deciso dall'utente il 23/12/2026:* **con ƎE il canone si ritira in agenzia, anche se nessuno l'ha segnato** (PRODUCT.md §10.3 e §12). Marta legge «da ritirare in agenzia dal 12 gennaio», e al banco «In agenzia» è già scelto; «Con bonifico» resta per chi lo chiede. Nessuna domanda aperta.
-
-*Ambiente:* [#156](https://github.com/av3rgfx/EEcard3/pull/156) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **Luca e Anna** leggono «Gennaio è pagato», quando, come, il numero della ricevuta e il prossimo pagamento; prima di pagare, che in agenzia danno subito la ricevuta firmata.
-- **Marta** legge chi ha pagato e quando e, a parte, **«Dove sono i soldi»**.
-- **Un acconto e un mese in anticipo** li leggono tutti e due: che cosa è arrivato e che cosa manca.
-- **«Ricevute»** ha i mesi, la ricevuta aperta, «Scarica» e «Invia». Il PDF è quello salvato, mai rifatto.
-- **Il guardiano guarda il mese:** chi entra dopo in un affitto non legge più le ricevute di prima.
-- **Sara** ha gli incassi di oggi in cima alla coda, il numero accanto a «Coda» e gli ultimi pagamenti nella pagina della persona. Questi ultimi non hanno allargato la sessione.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **1.188 prove** su PostgreSQL 17; costruzione; veraPDF come nella 5c;
-- **108 prove nel browser**, con axe, a 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%: il giro intero (107), poi rifatte la storia 1 e parte delle ricevute difficili dopo le ultime correzioni, con una prova nuova. Dopo la decisione qui sopra, rifatte tutte le 1.188 e le 18 storie nel browser che tocca. La storia 1 ora è completa;
-- le prove chieste scritte prima e viste rosse; poi 15 regole rotte apposta, una alla volta: dove una prova non se ne accorgeva è stata rinforzata, e alla fine le prendono tutte;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 36 file rivedibili su 36 rivisti; i 9 esclusi sono prove. Nessun difetto critico o alto. *Rinforzato con una prova vista rossa:* passando a un altro mese, «Invia» non può mandare la ricevuta di prima, anche se quella nuova non è ancora arrivata;
-- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A): corretti il mese scritto tre volte, «Arrivati a ƎE» doppio e l'indirizzo ripetuto negli ultimi pagamenti;
-- **velocità:** 40 misure su 40 verdi, tre giri; nessun limite alzato e nessuna richiesta in più. La coda, misurata con 80 incassi di oggi, sta fra 16 e 23 ms su 30. Due voci nuove per i due indirizzi nuovi.
-
-*Da sapere:*
-- **nella storia 1 la prova cambia due cose** rispetto al testo approvato: il passo 1 gira alle 10:40 invece che alle 8:30, e il numero è 501 invece di 1. Per il passo 7 l'ora del fatto nel quaderno si porta al 12 gennaio;
-- **chi compra una casa** legge anche le ricevute di prima dell'acquisto (scelta J del ticket);
-- **«Invia» con un telefono vero** non è provato: nella prova il «Condividi» è finto. Non provati anche lettori di schermo e persone;
-- «Scarica le ricevute» dell'anno, previsto in DESIGN.md, non c'è ancora e non ha un pezzo.
-
-*Proposta:* [#157](https://github.com/av3rgfx/EEcard3/pull/157), senza unione automatica, perché tocca il guardiano. Il 23/12/2026 l'utente ha chiesto di unirla; prima dell'unione un giro dei controlli, su un commit di soli documenti, è uscito **rosso per la velocità della coda**: 31,3 ms, limite 30. Lo stesso codice era verde nei tre giri prima (15,8–17,1 ms) e in quel giro erano lente anche altre pagine. Numeri e causa in ARCHITECTURE.md, «Esiti della sessione 5d». Che cosa cambia:
-- **chi può aprire una ricevuta** (`app/src/guardiano/tabella.ts`, in fondo): chi abita, solo dal suo mese; una ricevuta con più mesi si apre se sono tutti suoi, o se l'ha pagata lui;
-- **le righe nuove della prova delle sette persone** (`app/tests/pagine-sette-persone.test.ts`): chi apre la pagina e il file, e chi no;
-- **i limiti di velocità** (`app/prova/tetti-velocita.json`): due voci nuove, le altre uguali;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13. Nessuna migrazione, e i controlli su GitHub non cambiano.
-
-*Prossimo passo:* la **sessione 5e «La ricevuta di carta»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (23 dicembre 2026, costruzione: pezzo 5, sessione 5c)
-Fatta la sessione **5c «La ricevuta»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5c». **A che pezzo siamo:** pezzo 5, terza di sei sessioni, costruita e unita. La prossima è la **5d «Gennaio è pagato»** (messaggio in START_HERE.md).
-
-*Ambiente:* [#155](https://github.com/av3rgfx/EEcard3/pull/155) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte, e ora prende anche Typst. **Dependabot:** prima del 28/12, il controllo non era dovuto. L'utente ha aperto `software.verapdf.org` nella rete dell'ambiente «EECard3», per veraPDF.
-
-*Che cosa c'è di nuovo:*
-- **«Registra e prepara la ricevuta»:** insieme all'incasso nascono il foglio da stampare e il PDF da scaricare, salvati una volta. Nessuno li cambia, qualunque cosa cambi dopo.
-- **Se la ricevuta non si prepara, l'incasso non c'è:** il numero resta libero, Sara lo legge e riprova con lo stesso modulo.
-- **L'anteprima del foglio** accanto al modulo, sugli schermi larghi; dopo, il foglio salvato e **i passi sul foglio**: stampa, firma, marca da bollo (solo sopra 77,47 €), consegna.
-- **La ricevuta** scrive più mesi, acconti con dovuto, pagato e residuo, due proprietari, nomi lunghi, e la **casa di una società**: «in nome e per conto di» e «Questa ricevuta non è una fattura».
-- **Mancano ancora, segnati in giallo «da inserire»:** ragione sociale, partita IVA e sede di ƎE, e il testo legale. Nessuno è inventato.
-- **Il CAP** è un dato facoltativo quando si crea la casa.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **1.124 prove** su PostgreSQL 17; costruzione;
-- **100 prove nel browser**, con axe: nuove la storia 1, passi 2 e 3, con Typst che si ferma a comando, e le ricevute difficili (casa di una società, nomi lunghissimi, tre mesi, acconto); 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%. Giro intero, poi rifatte quelle del pezzo 5 dopo le ultime correzioni;
-- le prove chieste scritte prima e viste rosse;
-- **veraPDF** 1.30.4: sette ricevute di prova, foglio e PDF, superano **PDF/A-2a e PDF/UA-1**; due sbagliate apposta sono bocciate. Il controllo è stato visto diventare rosso;
-- **256 MB:** 30 incassi insieme, tre volte, mentre 30 clienti aprono le pagine, al massimo 135 MB e nessun salto nei numeri. Con mezza CPU gli incassi riescono tutti e 6 anteprime su 90 non fanno in tempo. In un contenitore simile, non su Scalingo;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa. Corretto con una prova un difetto alto: se il sistema rifiutava di aprire Typst, l'app poteva spegnersi;
-- **revisione OCR** delegata: 32 file rivedibili, tutti rivisti tranne uno (la fotografia dei dati di drizzle-kit, che confronta già un controllo). **Un difetto alto, corretto con una prova:** con Typst fermo e il banco pieno si fermavano anche le pagine dei clienti;
-- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A) e del foglio stampato: corretti il fuoco perso sull'avviso «già pagato», l'importo grande che usciva di lato con il testo al 200%, l'anteprima troppo stretta a 1120 px e la spunta che mancava nel PDF;
-- **velocità:** **36 pagine su 36 verdi**; nessun limite alzato e nessuna richiesta in più; tre voci nuove per gli indirizzi nuovi.
-
-*Da sapere:*
-- **fino alla 5d i clienti leggono ancora «da pagare»** e non trovano la ricevuta: niente è pubblicato, quindi nessun cliente lo vede;
-- **una ricevuta si riapre** solo dalla pagina del suo incasso; dagli incassi di oggi e dalla pagina della persona arriva con la 5d;
-- **una casa che c'è già** non ha ancora un posto dove aggiungere il CAP: la ricevuta scrive l'indirizzo senza;
-- **un incasso sbagliato non si annulla** fino al pezzo 8, come deciso;
-- **la coda** resta la pagina più vicina al suo limite: la 5d, che le aggiunge gli incassi di oggi, la misura per prima;
-- su Scalingo il comando definitivo che prende Typst non è ancora girato (nella 1.6 si è provato lo scarico);
-- non provato: stampanti vere, telefoni veri, lettori di schermo, persone.
-
-*Proposta:* [#156](https://github.com/av3rgfx/EEcard3/pull/156), senza unione automatica. **Unita il 23/12/2026** dall'agente su richiesta dell'utente, con i controlli verdi (veraPDF su GitHub: 11 secondi). Che cosa cambia:
-- **i controlli** (`.github/workflows/controlli.yml`): un passo in più, «Ricevute controllate da veraPDF»; nessuno tolto. Nella storia 2 nel browser è tolta la verifica che «stampa» e «PDF» non compaiano: ora ci sono;
-- **i programmi scaricati** (`app/comandi/typst.ts`, `app/prova/controlla-pdf.ts`): si usano solo con l'impronta scritta lì;
-- **la migrazione `0025`** (`app/drizzle/0025_ricevuta.sql`): una tabella nuova e quattro dati facoltativi; un incasso senza i suoi due file non si conferma;
-- **i limiti di velocità** (`app/prova/tetti-velocita.json`): tre voci nuove, le altre uguali;
-- **il foglio della ricevuta** e i testi nuovi (DESIGN.md), in attesa come gli altri fino al pezzo 13.
-
-*Prossimo passo:* la **sessione 5d «Gennaio è pagato»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5b)
-Fatta la sessione **5b «Un incasso solo»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5b». **A che pezzo siamo:** pezzo 5, seconda di sei sessioni, costruita e unita. La prossima è la **5c «La ricevuta»** (messaggio in START_HERE.md).
-
-*Deciso dall'utente il 23/12/2026:* **un mese pagato in parte si corregge** (PRODUCT.md §10.3 e §12). È la strada già costruita nella sessione: il codice non cambia.
-
-*Ambiente:* [#154](https://github.com/av3rgfx/EEcard3/pull/154) è nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **«Registra l'incasso»** in cima alla pagina dell'inquilino, dove si paga in agenzia: i mesi da pagare già spuntati, la cifra già scritta, i contanti. Poi «Incasso registrato · ricevuta n. 2/2027».
-- **Si registra una volta sola**, anche premendo due volte, ricaricando, tornando indietro, con la rete che cade o con due operatori insieme. Chi arriva secondo legge chi l'ha già registrato, quando e con quale ricevuta.
-- **Se cade la rete** la pagina controlla da sola e lo dice; se l'incasso non c'è, «Riprova» usa lo stesso numero.
-- **Acconti** solo se l'incarico li ammette; **il mese che viene** si paga in anticipo; **contanti da 5.000 € in su** fermati per persona e per giorno, su tutte le sue case.
-- **Un mese pagato non si corregge più** con «Correggi il canone», e l'anteprima dice quali restano com'erano.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **1.032 prove** su PostgreSQL 17; costruzione;
-- **99 prove nel browser** su 99, con axe: nuove la storia 1, passi 2 e 3, e la storia 2, passi 4–6, con il doppio tocco, la rete che cade una e due volte, Elena all'altro computer, senza JavaScript, la tastiera, 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%;
-- le prove chieste scritte prima e viste rosse; poi 18 guasti messi apposta nel codice e nel database, uno alla volta: ognuno fa diventare rossa almeno una prova;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 27 file rivedibili, 26 rivisti e uno saltato (la fotografia dei dati di drizzle-kit, che confronta già un controllo); **nessun difetto critico o alto**. Aggiunto con una prova un pezzo che mancava, l'avviso «stessa casa, stesso giorno, stessa cifra»;
-- **revisione delle schermate** (`ui-ux-breccia`, procedure B e A) a 360, 390, 768 e 1440 px, in chiaro e in scuro e con il testo al 200%: corretti il numero della ricevuta che andava a capo a metà, i pulsanti di larghezze diverse e il testo tagliato nei pulsanti ingranditi, con un controllo nuovo nelle prove;
-- **velocità:** **33 pagine su 33 verdi** in quattro giri; nessuna richiesta in più e nessun limite alzato. La pagina nuova ha la sua voce (17–21 ms su 39); la pagina della persona misura 22–23 ms su 33, la coda 25–27 su 30. Il controllo ha fermato un difetto vero prima del commit: la carta nuova portava la pagina della persona a 2,7 secondi
-
-*Da sapere:*
-- **fino alla 5d i clienti leggono ancora «da pagare»** anche dopo l'incasso, e fino alla 5c non c'è il foglio da stampare: niente è pubblicato, quindi nessun cliente lo vede;
-- **un incasso sbagliato non si annulla** fino al pezzo 8, come deciso;
-- **la coda** resta la pagina più vicina al suo limite: 25–27 ms su 30 a macchina libera, oltre il limite quando il computer è occupato, anche con il codice di prima. La 5d, che le aggiunge gli incassi di oggi, la misura per prima;
-- «€» può ancora andare a capo da solo nelle righe strette (pezzo 13);
-- non provato: telefoni veri, lettori di schermo, persone.
-
-*Proposta:* [#155](https://github.com/av3rgfx/EEcard3/pull/155), senza unione automatica; **unita il 23/12/2026** su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
-- **la migrazione `0024`** (`app/drizzle/0024_incasso.sql`): quattro tabelle nuove e solo aggiunte; riscrive la regola della 5a sui mesi che si correggono;
-- **il lavoro notturno** (`app/src/notte/canoni.server.ts`): stessa regola, ora usata anche dall'incasso per aprire il mese in anticipo;
-- **i controlli:** la voce nuova nei limiti di velocità, gli incassi aggiunti ai dati su cui si misura e `fast-check` fra gli strumenti di prova; nessuna prova tolta e nessun limite alzato;
-- **i pulsanti dei fogli** (`app/src/componenti.tsx`): sul telefono il testo ingrandito va a capo, in tutta l'app;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
-
-*Prossimo passo:* la **sessione 5c «La ricevuta»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, sessione 5a)
-Fatta la sessione **5a «Il canone giusto»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 5a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 5a». **A che pezzo siamo:** pezzo 5, prima di sei sessioni, costruita e unita. La prossima è la **5b «Un incasso solo»** (messaggio in START_HERE.md).
-
-*Ambiente:* [#152](https://github.com/av3rgfx/EEcard3/pull/152) e [#153](https://github.com/av3rgfx/EEcard3/pull/153) sono nel ramo principale, punto di partenza del ramo della sessione. `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **«Correggi il canone»** nella scheda di una casa attiva: canone, oneri e giorno, con il motivo obbligatorio. Prima di salvare si legge che cosa cambia, mese per mese, e la frase che leggeranno i clienti.
-- **La correzione vale** per tutti i mesi aperti e per quelli che la notte aprirà. Quello che c'era prima resta nello «Storico» della casa, con chi, quando e perché; il quaderno ha il fatto.
-- **I clienti leggono** «Corretto da ƎE il 3 febbraio: prima era 910,00 €.», mai il motivo né chi.
-- **Due operatori insieme:** ne resta una, e chi arriva secondo rilegge i dati nuovi. **La notte** aspetta una correzione in corso e apre il mese con la cifra giusta.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **966 prove** su PostgreSQL 17; costruzione;
-- **94 prove nel browser**, con axe: nuova la storia 2, passi 1–3, con chi arriva secondo, la tastiera, 360, 390, 768 e 1440 px, chiaro e scuro, testo al 200%. Dopo un ultimo ritocco all'anteprima rifatte le due storie che la toccano, verdi;
-- le prove chieste scritte prima e viste rosse, una per una;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 17 file rivedibili, 16 rivisti e uno saltato (la fotografia dei dati di drizzle-kit, che confronta già un controllo); **nessun difetto critico o alto**. Corretti con una prova due difetti bassi: «I mesi dopo» promesso anche con l'affitto che finisce, e «Non hai cambiato niente» che restava dopo un cambio;
-- **revisione delle schermate** (`ui-ux-breccia`, procedura A) a 360, 390, 768 e 1440 px, in chiaro e in scuro e con il testo al 200%: corretto l'unico rilievo alto, il pulsante e «Che cosa cambia» fuori vista al computer;
-- **velocità:** nessuna richiesta in più e nessun limite cambiato. Nella sessione 33 controlli su 34: rosso solo `/lavoro/coda`, come sul codice di prima (sotto, «Da sapere»).
-
-*Da sapere:*
-- **la coda è lenta anche senza queste modifiche:** in questa sessione `/lavoro/coda` misura 31–33 ms su un limite di 30: rosso in tutti i giri di oggi, e in due su tre sul codice di prima, che a giri alternati misura gli stessi 31–33 ms. Il limite non è stato toccato, e sui computer di GitHub il controllo è verde. Resta la pagina più vicina al suo limite: la 5d, che le aggiunge gli incassi di oggi, la misura per prima;
-- un mese aperto che col giorno corretto **all'indietro** non era dovuto resta aperto (solo nel mese dell'attivazione o d'inizio dell'affitto): per ora un mese non si toglie;
-- un mese pagato **in parte** si corregge o no? Deciso il 23/12/2026: sì (sopra);
-- in tutta l'app «€» può andare a capo da solo, staccato dalla cifra, nelle righe strette: c'era già prima, si può sistemare nel pezzo 13;
-- non provato: telefoni veri, lettori di schermo, persone.
-
-*Proposta:* [#154](https://github.com/av3rgfx/EEcard3/pull/154), senza unione automatica perché tocca la lettura del mese nella cartella del guardiano, cambia prove del pezzo 4 e i dati su cui si misura la velocità; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
-- **che cosa leggono i clienti** (`app/src/guardiano/case-del-cliente.server.ts`): in più il giorno e la cifra di prima; chi vede una casa, e da quando, non cambia;
-- **la migrazione `0023`**: due tabelle nuove, e a casa attiva il database rifiuta di riscrivere canone, oneri e giorno di partenza;
-- **il lavoro notturno** (`app/src/notte/canoni.server.ts`): prima blocca le case, poi apre i mesi;
-- **le prove cambiate:** due testi della scheda nel browser e la preparazione di `app/tests/notte.test.ts`; nessuna prova tolta;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
-
-*Prossimo passo:* la **sessione 5b «Un incasso solo»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (22 dicembre 2026, redesign di cinque schermate)
-Sessione fuori dal piano dei pezzi, chiesta dall'utente: nel progetto entrano la skill **`ui-ux-breccia`** e il **redesign di Casa, Tessera, Profilo, Coda e scheda della casa**, preparato e provato in una copia isolata e approvato dall'utente dal confronto «prima e dopo». Scelte, motivi e ciò che era prima: DESIGN.md, «Redesign di cinque schermate (percorso 1)». Testi, dati, permessi e richieste al database non cambiano. **A che pezzo siamo:** come prima, pezzo 5, revisione fatta; la **5a non è cominciata**.
-
-*Ambiente:* computer dell'utente, Node 22.24.0. PostgreSQL 17 acceso come programma e **non con Docker**: `npm run ambiente` non è stato usato, e i controlli sono stati lanciati a gruppi, ognuno con il suo database. Il giro completo nel modo del progetto lo fanno i controlli di GitHub. Punto di partenza: `cb150d1` ([#152](https://github.com/av3rgfx/EEcard3/pull/152)). **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Deciso dall'utente:* la **foto bassa** in cima alla casa sul telefono, al posto del 4:3 (DESIGN.md, «Foto e illustrazione della casa», «Come appaiono»). Per ora è solo la regola: le foto arrivano con il pezzo 12.
-
-*Confermato dall'utente il 22/12/2026*, sulle proposte dell'agente:
-1. «Registrato oggi» visibile anche con la coda piena;
-2. la guida per la schermata Home chiusa di partenza nel Profilo.
-
-*Verifiche sulla versione finale* (dati inventati):
-- tipi, regole di scrittura e costruzione a posto; **923 prove** su PostgreSQL 17 e **89 prove nel browser** con axe, tutte verdi. Due prove del browser aggiornate: «Registrato oggi» con la coda piena, la guida aperta dal collegamento e chiusa entrando da sé;
-- **velocità:** 34 controlli su 34 in tre giri, nessun limite cambiato e nessuna richiesta in più. Il redesign rallentava la coda: ora il disegno della casa è scritto una volta sola nella pagina e richiamato dalle righe (20,3 ms prima, 20,6 dopo, a giri alternati);
-- **accessibilità e misure:** axe senza violazioni a 390 e 1440 px, in chiaro e in scuro; nessuno scorrimento di lato da 320 a 1920 px;
-- **revisione OCR** delegata: 12 file rivedibili, tutti rivisti, più le due prove; **nessun difetto critico o alto**, tre bassi corretti (un commento non più vero, un titolo dentro un elemento che non lo ammette, una prova che mancava).
-
-*Non provato:* telefoni veri, lettori di schermo, persone; la prova con i clienti simulati non è stata rifatta su queste schermate.
-
-*Punti aperti:* alcune altre pagine dell'operatore hanno ancora i pulsanti di prima; la scheda della casa a 320 px resta lunga (3228 px); con il testo al 200% su 360 px «dell'Indipendenza» va a capo dentro la parola, come prima.
-
-*Proposta:* [#153](https://github.com/av3rgfx/EEcard3/pull/153), tenuta ferma finché l'utente non ha avuto i confronti; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi.
-
-*Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md): tocca la scheda della casa e la casa dei clienti, quindi parte dalle schermate nuove.
-
-## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 5, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 5 «Luca paga in agenzia» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione dell'incasso e della ricevuta](.scratch/luca-paga-in-agenzia/01-revisione-incasso-ricevuta.md), con sei schede, cinque proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–N. **A che pezzo siamo:** pezzo 5, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 4e, [#151](https://github.com/av3rgfx/EEcard3/pull/151), è nel ramo principale, punto di partenza del ramo della sessione. Node 22.24.0, librerie presenti, `npm run ambiente -- --senza-app` parte. Nessun controllo dell'app eseguito in sessione, perché nessun file di `app/` è cambiato: li fanno girare i controlli di GitHub. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Le cinque scelte dell'utente*, tutte sulla raccomandazione (PRODUCT.md §10.3 e §12, 22/12/2026; testi in DESIGN.md):
-1. **Il canone scritto male** (canone, oneri, giorno entro cui si paga) si corregge subito, a casa attiva, per i mesi non ancora pagati, con motivo e storico. È la prima cosa del pezzo 5. Un mese già pagato si sistema con il pezzo 8.
-2. **La ricevuta** compare in Connetto appena l'incasso è registrato e dice solo ciò che è già vero: chi l'ha registrato, e che l'originale è il foglio firmato. Cambia le frasi del PDF decise il 26/10.
-3. **Marta** legge che Luca ha pagato e, distinto, dove sono i soldi: da ritirare in agenzia, o in arrivo con bonifico.
-4. **La carta:** un mese pagato con il blocchetto si segna con il giorno e il numero veri, senza una ricevuta nuova; un mese ancora aperto si aggiunge «da prima di Connetto».
-5. **La casa di una società:** la ricevuta si costruisce ora con dati inventati. Il parere del commercialista resta obbligatorio, **prima dei clienti veri** e non più prima del pezzo della ricevuta.
-
-*Ricerca nuova:* [Il canone di una casa di una società](docs/ricerca/canone-di-una-societa.md), con nove domande per il commercialista. **Limite:** nessuna pagina ufficiale è stata aperta per intero, perché la rete della sessione non le ammette; leggi lette su una copia non ufficiale, documenti dell'Agenzia delle Entrate in estratto. Dal 1° gennaio 2027 cambiano i numeri degli articoli: da ricontrollare.
-
-*Storie di prova approvate* il 22/12 così come proposte (docs/storie-di-prova.md, «Pezzo 5»): «Luca paga gennaio e trova la ricevuta», «Il canone di Chiara scritto male, e la rete che cade», «Connetto si ferma e Karim paga con la ricevuta di carta»; più le prove automatiche normali e, nel ticket, l'elenco delle prove da scrivere prima del codice (doppio pagamento, numeri, contanti, ricevuta, Typst a 256 MB, permessi).
-
-*Piano* (docs/PIANO.md), proposte dell'agente presentate con le storie:
-- la riga del pezzo 5 in sei sessioni: **5a** il canone giusto; **5b** un incasso solo; **5c** la ricevuta; **5d** gennaio è pagato; **5e** la ricevuta di carta; **5f** fine del pezzo. `sentry-security-review` dalla 5a alla 5e. Le proposte della 5c (cambia i controlli) e della 5d (tocca il guardiano) le unisce l'utente;
-- **pezzo 6:** in più i messaggi «canone pagato» e «canone consegnato»;
-- **pezzo 8:** in più il canone scritto male di un mese già pagato;
-- **pezzo 9:** in più, per i clienti, i mesi «da prima di Connetto»;
-- **pezzo 17-bis:** la correzione di canone, oneri e giorno non è più lì.
-
-*Ancora da decidere, senza bloccare il pezzo 5:* le voci 2–5 di «Ciò che resta fuori dal pezzo 4» (sotto): «Esci da tutti» fatto dall'operatore, la riga in più per chi non vede ancora la casa, il menu laterale fermo, la coda vicina al suo limite. La voce 1 è chiusa dalla scelta 1. La coda si riguarda nella 5d, che le aggiunge gli incassi di oggi.
-
-*Fatti da chiedere al collaboratore di ƎE* (nessun messaggio parte da qui): com'è la ricevuta di oggi, come la numerano e chi la firma; chi paga la marca da 2 €; se accettano acconti; quanto spesso qualcuno paga due mesi insieme; ragione sociale, partita IVA e sede da scrivere in testa.
-
-*Rete dell'ambiente «EECard3»:* oggi rifiuta `software.verapdf.org`, che serve alla 5c per provare la ricevuta in locale, e i siti ufficiali (`www.normattiva.it`, `www.agenziaentrate.gov.it`, `www.gazzettaufficiale.it`), che servono per rileggere le fonti sulla casa di una società. Li propone all'utente la sessione che ne ha bisogno.
-
-*Proposta:* [#152](https://github.com/av3rgfx/EEcard3/pull/152), senza unione automatica perché cambia il piano e decisioni già registrate; **unita il 22/12/2026** su richiesta dell'utente, con i controlli verdi.
-
-*Prossimo passo:* la **sessione 5a «Il canone giusto»** (messaggio in START_HERE.md).
+*Le sessioni del pezzo 5, nella storia di Git:* revisione [#152](https://github.com/av3rgfx/EEcard3/pull/152); cinque schermate ridisegnate [#153](https://github.com/av3rgfx/EEcard3/pull/153); 5a [#154](https://github.com/av3rgfx/EEcard3/pull/154); 5b [#155](https://github.com/av3rgfx/EEcard3/pull/155); 5c [#156](https://github.com/av3rgfx/EEcard3/pull/156); 5d [#157](https://github.com/av3rgfx/EEcard3/pull/157); 5e [#158](https://github.com/av3rgfx/EEcard3/pull/158).
 
 ## Punto di ripresa (22 dicembre 2026, costruzione: fine del pezzo 4, sessione 4e)
 Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della fine del pezzo 4»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4e». **A che pezzo siamo:** **pezzo 4 finito e unito** (sotto, «Proposta»). Il prossimo è la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
@@ -1430,204 +465,7 @@ Fatti i **controlli di fine pezzo** del pezzo 4 «Benvenuto, tessera e casa a in
 
 *Prossimo passo:* la **revisione del pezzo 5** «Luca paga in agenzia» (messaggio in START_HERE.md).
 
-## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4d)
-Fatta la sessione **4d «Il profilo e i dati della locazione»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4d»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4d». **A che pezzo siamo:** pezzo 4, quarta di cinque sessioni, costruita e unita. La prossima è la **4e, fine del pezzo e resoconto** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 4c, [#149](https://github.com/av3rgfx/EEcard3/pull/149), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; Node 22.24.0; `npm run ambiente -- --senza-app` parte. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **Il profilo completo:** la tessera (o le tessere), come entri con email e cellulare che «si cambiano in agenzia», l'adesione con le case per cui vale, prezzo e periodo «da definire», l'informativa, «Come ti chiama Connetto», la guida per la schermata Home, «Esci». L'adesione di una società la vede solo chi la rappresenta oggi.
-- **«Esci da tutti i dispositivi»:** dopo una conferma chiude Connetto su ogni dispositivo della persona, e di nessun altro. L'operatore lo legge nella scheda della persona.
-- **I dati della locazione dopo l'attivazione:** «Completa la locazione» nella scheda di una casa attiva, con i soli campi vuoti. Quello che è già scritto non cambia. L'ingresso di un inquilino scritto così gli apre la casa da quel giorno.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **913 prove** su PostgreSQL 17; costruzione;
-- **84 prove nel browser**, con axe. Le storie della sessione su telefono e computer, in chiaro e in scuro, con la tastiera, con il testo al 200% e senza JavaScript;
-- le prove chieste scritte prima e viste rosse; in più dodici guasti messi apposta nel codice, tutti trovati dopo aver rafforzato una prova;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 16 file rivisti su 17 (saltata la fotografia dei dati), nessun difetto critico o alto;
-- **velocità:** 34 controlli su 34; `/profilo` 8–16 ms, la scheda della casa 10–13; nessuna richiesta in più e nessun limite cambiato.
-
-*Da sapere:*
-- **«Esci da tutti i dispositivi» fatto dall'operatore** per la persona è deciso dal 31/10/2026 (PRODUCT.md §12) e **non è costruito**: non era fra le richieste della sessione. Oggi l'operatore ha «Ferma l'accesso», che chiude tutto ma va poi riaperto. In quale sessione farlo lo decide l'utente;
-- **il rimborso dell'assicurazione** lasciato vuoto vuol dire «nessuno», quindi a casa attiva non si aggiunge più. Se ƎE se ne dimentica, serve la correzione di una casa attiva, che ancora non c'è;
-- su un altro dispositivo chiuso, la pagina d'accesso dice «Per sicurezza ogni 30 giorni serve un codice nuovo», non che la persona è uscita da tutti;
-- chi scrive a casa attiva un dato sbagliato non lo corregge dalla scheda: il foglio lo dice prima di salvare;
-- finché i pagamenti non arrivano (pezzo 5), un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia;
-- **alcune storie nel browser usano il 1° febbraio 2027 come giorno futuro con l'orologio vero:** da quel giorno diventerebbero rosse. Si sistemano nella 4e;
-- con l'orologio spostato, chi entra più di tre volte in 15 minuti trova un errore nel limite dei codici (l'app è a febbraio 2027, il database a oggi). Succede solo nelle prove: la storia azzera i limiti prima di ogni entrata;
-- la prova su un iPhone vero non è stata fatta: qui c'è solo Chromium, con le misure di un telefono.
-
-*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
-
-*Proposta:* [#150](https://github.com/av3rgfx/EEcard3/pull/150), senza unione automatica perché tocca le sessioni e decide da quando un inquilino vede la casa; unita il 22/12/2026 su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
-- **«Esci da tutti i dispositivi»** (`app/src/accesso/entrata.server.ts`, `esciDaTutti`);
-- **i dati della locazione a casa attiva** (`app/src/lavoro/case.server.ts`, `completaLaLocazione`), con il rimborso dell'assicurazione che resta «nessuno»;
-- **la migrazione `0022`**: per la prima volta un fatto del quaderno può essere scritto da un cliente, solo per «Esci da tutti i dispositivi»;
-- **le prove cambiate:** dove si diceva che la locazione di una casa attiva non si tocca, ora si dice che resta ciò che è scritto;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
-
-*Prossimo passo:* **sessione 4e, fine del pezzo 4 e resoconto** (messaggio in START_HERE.md).
-
-## Punto di ripresa (22 dicembre 2026, costruzione: pezzo 4, sessione 4c)
-Fatta la sessione **4c «La casa a inizio mese»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4c»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4c». **A che pezzo siamo:** pezzo 4, terza di cinque sessioni, costruita e unita. La prossima è la **4d «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 4b, [#148](https://github.com/av3rgfx/EEcard3/pull/148), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti; `npm run ambiente -- --senza-app` parte in 18 secondi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **La casa di chi abita:** quanto paga, entro quando, canone e spese separati, e dove, con «Apri la tessera». Dal giorno dopo la scadenza «era da pagare entro il 5», senza allarmi.
-- **La casa di chi possiede:** chi paga ed entro quando, «Per ora non devi fare nulla», e che cosa gli arriva dopo il pagamento, senza l'importo del compenso.
-- **«Le mie case»** per chi ne ha più di una, divise per ruolo, con quelle di una società sotto il suo nome; nessuna somma. Con una casa sola si entra diretti.
-- **«Chi fa cosa in questa casa»:** solo nomi. L'inquilino non vede il compenso, il termine di consegna né chi rappresenta la società.
-- **Chi non vede la casa** legge una riga: Chiara la via e il giorno in cui la vedrà, Giulia il nome della società e l'ultimo giorno. Nient'altro.
-- **La riga delle misure**, una al mese per casa e proprietario, mai per inquilini e operatori.
-- **«Cosa vedi» dei clienti non c'è più:** porta alla casa.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **875 prove** su PostgreSQL 17; costruzione;
-- **80 prove nel browser** su 80, con axe, in tre parti insieme. Le storie della sessione su telefono e computer, in chiaro e in scuro, con la tastiera e con il testo al 200%; nomi e indirizzi lunghi senza spazi e un importo di milioni da 320 a 1440 px;
-- le prove chieste scritte prima e viste rosse una per una; in più undici guasti messi apposta nel codice, tutti trovati;
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 25 file su 25, nessun difetto critico o alto; tre bassi corretti;
-- **velocità:** `/casa` misura 16–23 ms, con il limite alzato da 18 a 36 per scelta dell'utente del 22/12/2026 (ARCHITECTURE.md, «Esiti della sessione 4c»); le altre pagine nei loro limiti, tranne la coda dell'operatore (sotto, «Da sapere»).
-
-*Da sapere:*
-- **la coda dell'operatore (`/lavoro/coda`) è al limite di 30 ms, e lo era già prima:** a giri alternati sulla stessa macchina lo supera 3 volte su 5 nel ramo principale (25–40 ms) e 1 su 5 in questo ramo (24–30 ms). Su GitHub finora è passata. Se il controllo diventa rosso solo per lei, non dipende da questa sessione; il limite non è stato toccato: alleggerirla o alzarlo lo decide l'utente;
-- finché i pagamenti non arrivano (pezzo 5), un canone scaduto risulta «non ancora pagato» anche se è stato pagato in agenzia;
-- il telefono e gli orari di ƎE hanno il loro posto nei dati, vuoto, e non c'è ancora una pagina per scriverli;
-- **alcune storie nel browser usano il 1° febbraio 2027 come giorno futuro con l'orologio vero** (fra cui la storia 1 del pezzo 3 e la storia 1, passo 3, del pezzo 4): da quel giorno diventerebbero rosse. Si sistemano nella 4e con l'orologio spostato, già pronto (`accendiAllOra`);
-- la prova su un iPhone vero non è stata fatta: qui c'è solo Chromium, con le misure di un telefono.
-
-*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
-
-*Proposta:* [#149](https://github.com/av3rgfx/EEcard3/pull/149), senza unione automatica perché tocca il guardiano già finito; unita il 22/12/2026 su richiesta dell'utente, con i controlli verdi. Punti segnalati all'utente prima dell'unione:
-- **chi vede i nomi** (PRODUCT.md §10.7, riga nuova «Chi fa cosa nella casa»): proprietari e inquilini della stessa casa si leggono i nomi a vicenda;
-- **la lettura delle case** (`app/src/guardiano/case-del-cliente.server.ts`): è il punto che decide che cosa vede un cliente;
-- **i dati della società** (partita IVA, sede, chi l'ha rappresentata) stanno ora in fondo alla pagina «Casa» di chi la rappresenta oggi;
-- **i limiti di velocità** (`app/prova/tetti-velocita.json`);
-- **la migrazione `0021`**: due campi vuoti in più per l'agenzia, telefono e orari;
-- **le prove cambiate**: dove si leggeva «Cosa vedi» o «Ciao Luca» ora si controlla la casa; nessuna regola tolta;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13. Un esempio diverso dalla storia: Via dei Tigli 14 ha due inquilini, quindi Marta legge «Luca Benassi e Anna Galli pagano».
-
-*Prossimo passo:* **sessione 4d, «Il profilo e i dati della locazione»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4b)
-Fatta la sessione **4b «La tessera e il benvenuto»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4b»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4b». **A che pezzo siamo:** pezzo 4, seconda di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4c «La casa a inizio mese»** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 4a, [#147](https://github.com/av3rgfx/EEcard3/pull/147), è nel ramo principale, punto di partenza del ramo della sessione; `npm run ambiente -- --senza-app` parte in 15 secondi. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** prima del 28/12, il controllo non era dovuto.
-
-*Che cosa c'è di nuovo:*
-- **Il telaio dei clienti:** cinque schede in basso sul telefono (Casa, Ricevute, Tessera, Documenti, Profilo) e la barra laterale sul computer. «Ricevute» e «Documenti» dicono perché sono vuote.
-- **La tessera digitale:** una per adesione, nata con la firma, con un codice «EE-1234-56» a caso che non cambia e non torna libero; anche le adesioni già firmate hanno la loro. Quella di una società la vede chi la rappresenta oggi, sempre con lo stesso codice.
-- **La scheda «Tessera»:** la tessera di rame disegnata dalla pagina, fronte e retro, con i dati ripetuti in testo.
-- **Il benvenuto**, una volta per account; poi, una volta, «Metti Connetto sulla schermata Home».
-- **«Adesione attiva» con «manca un passo»:** il collegamento porta all'accesso con il nome di battesimo e il recapito coperto; il codice serve comunque.
-- **«Trova cliente o casa»** trova una persona o una società dal codice della tessera, con o senza trattini.
-- **Il profilo, per ora il minimo:** tessera, guida per la schermata Home ed «Esci», che stava nella pagina provvisoria della casa.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **841 prove** su PostgreSQL 17; costruzione;
-- **75 prove nel browser** con axe: 74 in un giro completo, poi una nuova e di nuovo le 6 della tessera dopo l'ultima correzione. Telefono e computer, chiaro e scuro, tastiera, movimento ridotto, senza JavaScript, testo al 200%, nomi lunghi e senza spazi, società;
-- le prove chieste scritte prima e viste rosse una per una; in più, togliendo dal codice la condizione del benvenuto, il controllo sul rappresentante di oggi, il filtro dell'agenzia nella ricerca o il guardiano da una pagina, le prove tornano rosse;
-- **velocità:** 33 controlli su 33; **nessun tetto esistente cambiato e nessuna richiesta in più**, nemmeno nella ricerca dell'operatore. `/casa` è salita da circa 9 a 10–12,5 ms (limite 18);
-- **revisione di sicurezza** (`sentry-security-review`): nessuna vulnerabilità certa;
-- **revisione OCR** delegata: 38 file, 37 rivisti (saltata la fotografia dei dati generata), nessun difetto critico o alto; un medio corretto con una prova.
-
-*Da sapere:*
-- l'SMS «Adesione attiva» con il collegamento passa di solito da 2 a 3 parti: circa 0,10 € in più, una volta per persona e solo per chi non ha l'email;
-- il benvenuto conta come visto appena la pagina si apre, anche se la rete cade subito dopo; la tessera resta nella sua scheda;
-- Chiara, prima del 1° febbraio, nella casa legge ancora la frase provvisoria: la riga con la data arriva con la 4c;
-- la prova su un iPhone vero non è stata fatta: qui c'è solo Chromium, con le misure di un telefono.
-
-*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei punti di ripresa qui sotto.
-
-*Proposta:* [#148](https://github.com/av3rgfx/EEcard3/pull/148), **senza unione automatica**, perché tocca l'accesso già finito. **Da guardare prima di unirla:**
-- **l'accesso** (`app/src/routes/entra.tsx`, `app/src/routes/passo.tsx`, `app/src/accesso/primo-accesso.server.ts`): che cosa mostra il collegamento dell'SMS, e che il codice serva sempre;
-- **`/passo` fra le pagine che si aprono senza accesso**: non dice niente di nessuno;
-- **la migrazione `0020`**: dà una tessera anche alle adesioni già firmate, e da lì il codice non si cambia e non si cancella;
-- **chi vede la tessera di una società** (`app/src/guardiano/guardiano.server.ts`, `tessereDiOggi`);
-- **le prove cambiate**: chi entra la prima volta passa dal benvenuto, ed «Esci» sta nel profilo; nessuna prova tolta. Nel controllo di velocità il cliente misurato ora ha sempre una tessera;
-- **i testi nuovi** (DESIGN.md), in attesa come gli altri fino al pezzo 13.
-
-**Unita il 22/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità e tutte le 75 prove nel browser in un giro solo).
-
-*Prossimo passo:* **sessione 4c, «La casa a inizio mese»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, sessione 4a)
-Fatta la sessione **4a «Il mese e la notte»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 4). Scelte tecniche, misure e cambi nei controlli in ARCHITECTURE.md, «Esiti della sessione 4a»; testi in DESIGN.md, «Testi e forme dell'agente nella sessione 4a». **A che pezzo siamo:** pezzo 4, prima di cinque sessioni, **finita e con la proposta unita** (sotto, «Proposta»). La prossima è la **4b «La tessera e il benvenuto»** (messaggio in START_HERE.md).
-
-*Ambiente:* la revisione del pezzo 4, [#146](https://github.com/av3rgfx/EEcard3/pull/146), è nel ramo principale, punto di partenza del ramo della sessione. Librerie presenti, nessun `npm ci`; `npm run ambiente -- --senza-app` parte. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto; aperta c'è solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62).
-
-*Che cosa c'è di nuovo:*
-- **I dati del canone servono per attivare la casa:** decorrenza, canone, oneri (0 se non ci sono) e il **giorno entro cui si paga**, nuovo nella scheda della locazione. Se ne manca uno la casa non si attiva; la scheda, la coda e «Da chiudere» dicono quale, e «Completa la locazione» porta al campo. Alle locazioni già inserite nessun dato è stato inventato: restano «da inserire».
-- **Un'adesione sola attiva tutte le case già pronte di chi la firma.** Era un difetto alto della 3b, trovato dalla revisione di questa sessione: la seconda casa restava ferma con scritto «non manca niente».
-- **Il canone del mese**, con canone e oneri in righe separate, uno solo per locazione e mese.
-- **Il lavoro notturno**, `npm run notte`, con due compiti: apre i canoni e conta le misure dal giorno 10. `app/cron.json` è scritto; si accende con la prima pubblicazione dell'app, cioè con la seconda accensione.
-- **Le misure:** le tabelle, il conteggio con la cancellazione delle righe e `npm run misure` per leggere i numeri. Le righe le scriveranno le pagine nella 4c.
-- **La pagina «salute»**, che dice solo «Sì» o «No».
-- Le pagine dei clienti non sono cambiate.
-
-*Controlli eseguiti* (sessione cloud, solo dati inventati):
-- tipi e regole di scrittura verdi; **796 prove** su PostgreSQL 17; costruzione; **68 prove nel browser** con axe, divise in due metà lanciate insieme;
-- le prove chieste per la sessione scritte prima e viste rosse una per una; in più, togliendo dal codice il blocco, il vincolo contro i doppioni o il recupero, le prove tornano rosse;
-- **un giro della notte sui dati grandi: 0,6 secondi**, 1,0 con tre mesi da recuperare;
-- **velocità: nessun tetto cambiato, ma la coda qui supera il suo.** Nell'ultimo giro 25 controlli su 26 verdi: `/lavoro/coda` misura 26–37 ms, limite 30. È la macchina di oggi: alternando i due rami a riposo, cinque giri ciascuno, anche il ramo principale lo supera sempre (32–35 ms, questo ramo 33–40). La regola dei dati del canone ne costa 0,6. **Su GitHub**, che decide, i controlli del codice finale sono verdi: la coda a 22,8 ms e la pagina della persona a 19,5 (limite 33) su una macchina lenta; il ramo principale, su una veloce, 12,0 e 9,1. Se un giorno il controllo diventa rosso, alleggerire la pagina o alzare il tetto lo decide l'utente;
-- **revisione OCR** delegata: 26 file, 25 rivisti (saltata la fotografia dei dati generata), poi i 13 file di codice cambiati per la scelta A: nessun difetto critico o alto. In più, sulla scelta A, una **revisione incrociata con più agenti** (database, testi, prove, documenti): ha trovato il difetto dell'adesione qui sopra, alcune parole e tre prove deboli; tutto corretto.
-
-*Domanda all'utente, con risposta il 21/12/2026 (scelta A):* per attivare una casa servono tutti e quattro i dati del canone, non solo il giorno (PRODUCT.md §12). Fatto in questa sessione.
-
-*Difetto trovato e corretto prima della pubblicazione:* costruita fuori da un repository git, come sulla piattaforma, l'app dava al foglio di stile due nomi diversi e ogni pagina si ridisegnava all'apertura, cancellando ciò che era già scritto nei campi. Bastavano due righe in `app/.gitignore`; lo controlla `tests/costruzione.test.ts`.
-
-*Da sapere:*
-- caso limite interpretato dall'agente: un affitto «dal 1° febbraio, entro il giorno 1» comincia da febbraio;
-- un compito in errore non fa dire «No» alla pagina «salute», se il giro arriva in fondo: si decide alla seconda accensione, con gli avvisi;
-- la locazione di una casa già attiva per ora non si cambia dalla scheda. Per questo, con le firme già fatte, il foglio avvisa che salvando la casa si attiva. La frase «Il resto si completa anche dopo l'attivazione.» per la locazione non vale ancora: l'utente ha scelto il 21/12/2026 di renderla vera, con i campi vuoti che si completano anche a casa attiva (PRODUCT.md §12). Si costruisce nella **4d** (docs/PIANO.md);
-- Via dei Glicini 8 nei dati di prova, nata già attiva, è ancora senza canone, oneri e giorno (4c).
-
-*Fatti da chiedere al collaboratore di ƎE* e voci di «Ciò che resta fuori dal pezzo 3»: come nei due punti di ripresa qui sotto.
-
-*Proposta:* [#147](https://github.com/av3rgfx/EEcard3/pull/147), **senza unione automatica**, perché cambia una regola già finita (quando una casa si attiva, e quindi quando i clienti la vedono), alcuni controlli e l'elenco delle pagine aperte a tutti. **Da guardare prima di unirla:**
-- la regola nuova: una casa si attiva solo con decorrenza, canone, oneri (0 se non ci sono) e giorno entro cui si paga (migrazione `0019`, funzioni `mancano_per_il_mese` e `casa_pronta`);
-- l'adesione, che ora attiva insieme tutte le case già pronte di chi la firma (`app/src/lavoro/adesione.server.ts`);
-- le prove cambiate per quella regola: nelle storie dei pezzi 2 e 2-bis «mancano 2 cose» è diventato «mancano 3 cose», nella coda del 2-bis si legge «… e dati del canone», e nelle altre la locazione ha decorrenza, canone, oneri e giorno. Nessuna prova tolta;
-- `/salute` fra le pagine che si aprono senza accesso, con il suo tetto di velocità nuovo;
-- `app/cron.json`, che si accende da solo alla prima pubblicazione dell'app.
-
-**Unita il 22/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità, prove nel browser). Prima dell'unione il controllo di velocità era diventato rosso una volta per «salute» (14,4 ms, limite 12): la pagina è stata alleggerita, il limite no (ARCHITECTURE.md, «Esiti della sessione 4a»).
-
-*Prossimo passo:* **sessione 4b, «La tessera e il benvenuto»** (messaggio in START_HERE.md).
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 4, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 4 «Benvenuto, tessera e casa a inizio mese» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di benvenuto, tessera e casa](.scratch/benvenuto-tessera-casa/01-revisione-benvenuto-tessera-casa.md), con cinque schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–P. **A che pezzo siamo:** pezzo 4, **revisione fatta, storie approvate e proposta unita** (sotto, «Proposta»). La prossima è la **sessione 4a «Il mese e la notte»** (messaggio in START_HERE.md).
-
-*Ambiente:* il ramo della sessione parte dal ramo principale con la proposta della 3d, [#145](https://github.com/av3rgfx/EEcard3/pull/145), già unita: nessuna unione da fare. Sessione di soli documenti: nessun controllo dell'app eseguito, perché nessun file di `app/` è cambiato. L'unica prova che legge PRODUCT.md confronta le righe della tabella di §10.7 con il codice, e la tabella non è toccata (il paragrafo nuovo sta sotto la tabella). **Dependabot:** sessione di lunedì 21/12, prima del 28/12: il controllo non era dovuto.
-
-*Le quattro scelte dell'utente*, tutte sulla raccomandazione (PRODUCT.md §10.2, §10.7 e §12, 21/12/2026; DESIGN.md, «Accesso, tessera e situazioni comuni»):
-1. **Il giorno entro cui si paga** il canone lo scrive l'operatore nella scheda della locazione, come dice il contratto («entro il giorno 5»); serve per attivare la casa. Il lavoro notturno apre il mese con quella scadenza.
-2. **Una riga per chi entra e non vede una casa**, con la casa o la società e la data, nient'altro: Chiara prima del 1° febbraio legge «Via del Pratello 12 la vedrai dal 1° febbraio 2027, il primo giorno del tuo affitto.»; Giulia, che non rappresenta più la Glicini, legge «Fino al 14 gennaio 2027 rappresentavi Glicini Immobiliare S.r.l.: da allora le sue case non le vedi più. Se non è giusto, chiama ƎE.». Per chi l'ha rappresentata prima è l'unica eccezione a «non vede più niente» (§10.7).
-3. **La tessera di una società è della società**: la vede chi la rappresenta oggi, e quando il rappresentante cambia il codice resta lo stesso. Vale anche per la tessera fisica (pezzo 16).
-4. **La ricerca dei clienti passa al pezzo 12**, con documenti, scadenze e ricevute da trovare. Cambia anche la domanda 5 del ticket [Ordine delle tappe](.scratch/costruzione-percorso-1/issues/06-ordine-delle-tappe.md) (commento del 21/12).
-
-*Storie di prova approvate* il 21/12 così come proposte (docs/storie-di-prova.md, «Pezzo 4»): «Chiara entra prima del 1° febbraio, e il 1° febbraio trova il suo mese», «Marta e Paolo a inizio febbraio, con due case», «Andrea entra per la Glicini, e Giulia non la rappresenta più»; più l'elenco delle prove automatiche normali (lavoro notturno due volte insieme, notte saltata, conteggio del 10 marzo con la cancellazione, e altre).
-
-*Piano* (docs/PIANO.md), proposte dell'agente presentate all'utente con le storie:
-- la riga del pezzo 4 divisa in cinque sessioni: **4a** il mese e la notte; **4b** tessera e benvenuto, con `sentry-security-review`; **4c** la casa a inizio mese, con `sentry-security-review`; **4d** il profilo, con `sentry-security-review` per «Esci da tutti i dispositivi»; **4e** fine del pezzo. Le proposte della 4b e della 4c le unisce l'utente, perché toccano l'accesso e il guardiano già finiti; quella della 4d anche, se «Esci da tutti i dispositivi» tocca l'accesso;
-- **pezzo 9:** in più il promemoria della scadenza all'inquilino e le somme una tantum nel dovuto (quota del registro, rimborso dell'assicurazione);
-- **pezzo 12:** in più la ricerca dei clienti (scelta 4);
-- **pezzo 15**, ora «L'invito, l'impronta e la disdetta dell'adesione»: in più l'invito ad aderire e «Entra con l'impronta» dei clienti.
-
-*Da «Ciò che resta fuori dal pezzo 3», ora con un posto:*
-- Chiara con «Adesione attiva» e nessuna casa prima del 1° febbraio, e Giulia che vede sparire la casa senza una parola: scelta 2, nella 4c;
-- la pagina provvisoria dei clienti («La pagina della tua casa arriverà qui presto», «Proprietà dal …», «Il tuo», «Sì», «Le tue case» per una società) se ne va nella 4c; l'inquilino e gli altri proprietari compaiono in «Chi fa cosa in questa casa»; le sigle APE, POD e PDR si sciolgono con i documenti, nel pezzo 12 (scelte F, G e P del ticket);
-- «chiama ƎE» senza numero: il telefono e gli orari del banco diventano dati dell'agenzia, vuoti finché ƎE non li dà (scelta D).
-
-Le altre voci di «Ciò che resta fuori dal pezzo 3» (sotto, nel punto di ripresa della 3d) restano come sono.
-
-*Fatti da chiedere al collaboratore di ƎE* (PRODUCT.md §10.10, nessun messaggio parte da qui): come si calcola il compenso di ƎE (serve al pezzo 6; fino ad allora il proprietario legge «Dopo il pagamento ti arriva il canone meno il compenso di ƎE»); il numero di telefono e gli orari del banco; se il giorno entro cui si paga è quasi sempre lo stesso. Restano in attesa il termine di consegna e i pagamenti parziali al banco.
-
-*Proposta:* [#146](https://github.com/av3rgfx/EEcard3/pull/146), **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole di chi vede che cosa (§10.7). La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Da guardare prima di unirla:** la riga nuova di PRODUCT.md §12 e il paragrafo «Chi entra e non vede una casa» di §10.7; le righe dei pezzi 4, 9, 12 e 15 in docs/PIANO.md. **Unita il 21/12/2026** su richiesta dell'utente in chat, con i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione).
-
-*Prossimo passo:* **sessione 4a, «Il mese e la notte»** (messaggio in START_HERE.md).
+*Le sessioni del pezzo 4, nella storia di Git:* revisione [#146](https://github.com/av3rgfx/EEcard3/pull/146); 4a [#147](https://github.com/av3rgfx/EEcard3/pull/147); 4b [#148](https://github.com/av3rgfx/EEcard3/pull/148); 4c [#149](https://github.com/av3rgfx/EEcard3/pull/149); 4d [#150](https://github.com/av3rgfx/EEcard3/pull/150).
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 3, sessione 3d)
 Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 3»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 3d». Nessuna domanda all'utente. **A che pezzo siamo:** **pezzo 3 finito e unito**: dopo il resoconto l'utente ha chiesto di unire la proposta [#145](https://github.com/av3rgfx/EEcard3/pull/145), l'ultima del pezzo (sotto, «Proposta»). Il prossimo è la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
@@ -1728,210 +566,6 @@ Fatti i **controlli di fine pezzo** del pezzo 3 «In agenzia con la proprietaria
 4. la prova nuova `app/e2e/fine-del-pezzo-3.spec.ts` e i controlli di GitHub verdi.
 
 *Prossimo passo:* la **revisione del pezzo 4** «Benvenuto, tessera e casa a inizio mese» (messaggio in START_HERE.md).
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3c)
-Fatta la **sessione 3c, l'account e l'inquilino al banco**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3c»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3c». **Una domanda all'utente**, decisa: Chiara vede la sua casa dal primo giorno dell'affitto (sotto, «Deciso»). **A che pezzo siamo:** pezzo 3, **3c fatta**. La proposta [#144](https://github.com/av3rgfx/EEcard3/pull/144), senza unione automatica perché tocca l'accesso già finito, è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3d**, la fine del pezzo (messaggio in START_HERE.md).
-
-*Ambiente:*
-- la proposta della 3b, [#143](https://github.com/av3rgfx/EEcard3/pull/143), è nel ramo principale; il ramo della sessione parte da lì;
-- librerie di `app/` presenti, nessun `npm ci`; Node 22.23.5 (solo l'avviso sulla versione);
-- `npm run ambiente -- --senza-app` parte, con i dati grandi;
-- **Dependabot:** la sessione è di lunedì 21/12, non dopo il 28/12: il controllo non era ancora dovuto. Va fatto nella prima sessione dopo lunedì 28/12.
-
-*Costruito* (regole nel database e sul server, testi in DESIGN.md):
-- in **«Da chiudere»** la cosa **«4. Accesso»** è sempre numerata, con **«Crea l'account»**: documento d'identità controllato, email o cellulare, codice al recapito nuovo che la persona legge a Sara, come il cambio della 1.4d. L'account nasce solo con il codice giusto, solo per una persona dell'agenzia e **solo con un'adesione**, la sua o quella della società che rappresenta oggi; mai due per la stessa persona o lo stesso recapito. Poi la persona entra con il codice dalla pagina d'accesso, che non cambia;
-- **«Adesione attiva»** parte quando nasce l'account, una volta sola, per le adesioni firmate prima: le sue e quelle della società che rappresenta oggi, con le case di oggi;
-- il fatto **«Account creato»** nel quaderno, in «Modifiche» e in «Registrato oggi»;
-- **l'inquilino al banco:** la carta «Da chiudere con … per …» dell'inquilino, con «Dove si paga» da stampare e consegnare (solo con l'incarico in vigore firmato da tutti), l'informativa, l'**adesione gratuita se la vuole** con il suo foglio, e l'accesso. La casa si attiva senza l'inquilino e resta attiva se non aderisce; senza adesione nessun account;
-- il **foglio «Dove si paga»** da stampare, con l'indirizzo di ƎE e una riga vuota per il conto dei bonifici, che non è un dato di Connetto;
-- nei dati dell'ambiente l'indirizzo di ƎE e «Dove si paga» consegnato a Luca e Anna; nei **dati grandi** le consegne di «Dove si paga» e 500 persone con un «Crea l'account» scaduto.
-
-*Prove scritte prima e viste rosse:*
-- `tests/account-al-banco.test.ts`, prima **15 prove**: con le funzioni nuove ridotte alle sole firme ne fallivano 14; la quindicesima, una persona di un'altra agenzia, passava già, perché le funzioni ridotte rispondevano «non trovata». Fra queste: «Dove si paga» prima dell'incarico firmato e con una firma che manca; senza adesione il codice non parte; il codice sbagliato, 3 tentativi; l'account con il codice giusto e «Adesione attiva» una volta sola; Elena e Franco con lo stesso numero, un account solo; Davide che non aderisce, con la Glicini attiva e nessun account; Andrea per la Glicini, con l'email;
-- le **2 prove della revisione**, viste rosse prima della correzione (ora **18 prove**): Giulia, ex rappresentante della Mascarella, non riceve le case della società; Ugo, con l'affitto finito, ha l'account senza «Adesione attiva, per .»;
-- la **prova delle sette persone**, rossa senza le righe della pagina nuova; con loro, «Crea l'account», «Dove si paga» e l'adesione da inquilino rifiutati a chi non è dell'agenzia. La prova dei tetti, rossa per la pagina nuova senza tetto;
-- **nel browser:** la storia 1, passi 8–9, e la storia 2 con l'account di Andrea (`app/e2e/pezzo-3-storia-*.spec.ts`). Viste rosse sul codice del ramo principale, in una copia a parte: la storia 1 alla prima riga nuova («0 di 4 fatte · in affitto»), la storia 2 al nuovo «0 di 4 fatte».
-
-*Controlli finali:* tipi e regole di scrittura puliti; **721 prove** verdi; costruzione; **velocità 25 su 25**; **59 prove nel browser** su 59, e le due storie di nuovo dopo le ultime correzioni del server.
-
-*Velocità* (dettagli in ARCHITECTURE.md):
-- le due pagine nuove hanno il loro tetto, **5 richieste**: «Dove si paga» **13 ms** di riferimento (misurata 13–17 ms) e il foglio dell'adesione da inquilino **10 ms** (10–14 ms);
-- **nessun tetto esistente cambiato**, nessuna richiesta in più nelle pagine che c'erano;
-- la **pagina della persona** costa circa 2–3 ms in più (23,5–32,1 ms contro 20–27 del ramo principale; limite 33): è **vicina al limite**. La **coda** resta rumorosa vicino al suo limite di 30 (21,6–31 ms; il ramo principale 25–32 con gli stessi dati): un giro del ramo è finito a 31,0, gli ultimi tre sono verdi.
-
-*Revisione di sicurezza* (`sentry-security-review`, con la regola «utente entrato, ma di un'altra casa»): nessun difetto critico o alto. Corretto con una prova vista rossa un **medio**, di riservatezza: «Adesione attiva» con l'account mandava a un'ex rappresentante le case di oggi della società che non rappresenta più.
-
-*Revisione OCR* (delegata, 21 file, 20 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo): nessun difetto critico o alto. Corretto con una prova vista rossa un **basso**: un'adesione senza case di oggi mandava «Adesione attiva, per .».
-
-*Deciso* (21/12/2026, scelta dell'utente sulla raccomandazione, PRODUCT.md §12): **l'inquilino vede la casa dal primo giorno dell'affitto, anche con l'account creato prima.** La storia 1, passo 9, diceva che venerdì 29 gennaio Chiara entra e vede la casa, ma il suo affitto parte il 1° febbraio, e le regole di chi vede che cosa (PRODUCT.md §10.7) mostrano una casa all'inquilino solo da quel giorno. Le regole restano; la storia è corretta in docs/storie-di-prova.md: fino al 31 gennaio Chiara legge «Oggi nessuna casa è legata a te in Connetto. Se te ne aspetti una, chiama ƎE.», dal 1° febbraio vede la casa. La prova nel browser fa già così: controlla la scritta, poi sposta l'affitto a oggi e controlla la casa senza l'incarico.
-
-*Punti aperti:*
-- un **comproprietario coperto dall'adesione di un altro** non ha un'adesione sua: la carta resta su «Adesso: 4. Accesso» con «Senza adesione niente account». Da decidere se gli basta firmare la sua;
-- l'**adesione da inquilino dopo** che la carta dell'inquilino è sparita non ha un posto; la **società inquilina** non è coperta; il **conto dei bonifici** non è in Connetto;
-- gli **inquilini che c'erano prima della 3c** hanno la carta finché «Dove si paga» non è consegnato (nei dati grandi circa la metà);
-- nel foglio dell'adesione da inquilino l'etichetta «La casa di oggi» vale anche per un affitto che comincia dopo; «vale 10 minuti» è scritto nel testo, come nel cambio;
-- **«Adesione attiva» a un account fermato** e i **tre punti della 3a**: non servono alle storie della 3c, restano dove sono; le domande per il collaboratore di ƎE (PRODUCT.md §10.10).
-
-*Proposta:* [#144](https://github.com/av3rgfx/EEcard3/pull/144), **senza unione automatica**: tocca l'accesso già finito (PIANO.md, riga del pezzo 3: la unisce l'utente). **Unita il 21/12/2026** dall'agente su richiesta dell'utente, dopo i controlli di GitHub verdi. **Da guardare prima di unirla:**
-1. `app/src/accesso/account-al-banco.server.ts`: l'account nasce solo con il codice giusto, solo per una persona dell'agenzia e con un'adesione; due account per lo stesso recapito li ferma il database; la pagina d'accesso e la libreria non cambiano;
-2. a chi va «Adesione attiva» quando nasce l'account: solo le adesioni sue o della società che rappresenta oggi, solo con case di oggi;
-3. la migrazione `0018_account_al_banco`: due tabelle nuove, l'indirizzo dell'agenzia, i vincoli del quaderno riscritti per i due fatti nuovi, il controllo di «Dove si paga» nel database;
-4. la velocità: due tetti nuovi; nessun tetto esistente alzato, ma la pagina della persona e la coda sono vicine al limite;
-5. la storia 1 nel browser, che dopo «Oggi nessuna casa…» sposta l'affitto di Chiara a oggi, come nella storia corretta (sopra, «Deciso»);
-6. le righe nuove della prova delle sette persone e i controlli di GitHub verdi.
-
-*Prossimo passo:* la **sessione 3d**, fine del pezzo 3 e resoconto (messaggio in START_HERE.md): la proposta della 3c è già nel ramo principale.
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3b)
-Fatta la **sessione 3b, adesione, informativa e attivazione**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma di adesione e informativa nel database, l'attivazione e le altre scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3b»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3b». Nessuna domanda all'utente: le scelte erano tutte nel ticket. I tre punti aperti della 3a non servono alle storie della 3b: restano dove sono. **A che pezzo siamo:** pezzo 3, **3b fatta**. La proposta [#143](https://github.com/av3rgfx/EEcard3/pull/143) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3c** (messaggio in START_HERE.md).
-
-*Ambiente:*
-- la proposta della 3a, [#141](https://github.com/av3rgfx/EEcard3/pull/141), è nel ramo principale; il ramo della sessione parte da lì;
-- librerie di `app/` presenti, nessun `npm ci`; Node 22.23.5 (solo l'avviso sulla versione);
-- `npm run ambiente -- --senza-app` parte, con i dati grandi;
-- **Dependabot:** la sessione è di lunedì 21/12, non dopo il 28/12: il controllo non era ancora dovuto. Va fatto nella 3c.
-
-*Costruito* (regole nel database e sul server, testi in DESIGN.md):
-- in **«Da chiudere»**, dopo l'incarico, «2. Adesione di …» (della persona o della società) e «3. Informativa», poi «4. Accesso» se l'account c'è; ciò che c'è già è spuntato, con «Adesione da proprietaria: attiva dal 1° marzo 2016, vale anche per questa casa.»;
-- il **foglio dell'adesione** da stampare, separato dall'incarico, con prezzo e periodo «da definire», intestato alla società con partita IVA e rappresentante; «Firmata da …» lo segna Sara;
-- l'**attivazione nella stessa transazione dell'ultima firma che manca**, dell'incarico o dell'adesione, con la casa bloccata: in cima «… è attiva: i clienti la vedono da oggi.», la casa esce dalla coda, la carta resta fino a sera con «la casa è attiva da oggi». Aggiunte di persone e società e locazione leggono «casa attiva» dentro la loro transazione, con lo stesso blocco. Il database rifiuta comunque di attivare una casa con un proprietario che non ha firmato o senza adesione;
-- i fatti **«Adesione firmata»**, **«Informativa consegnata»** e **«Casa attivata»** nel quaderno, in «Modifiche» e in «Registrato oggi»;
-- il messaggio **«Adesione attiva»** al finto servizio, a chi ha firmato con un recapito verificato; senza, la conferma dice che partirà con l'account;
-- nella **pagina della società** «Adesione: attiva dal … · firmata da …», che resta quando cambia il rappresentante; il cambio di rappresentante rifiuta una data prima di un'adesione firmata per la società;
-- nella **scheda della casa** l'adesione che c'è già («C'è già: quella di Marta Ferri, attiva dal 1° marzo 2016.») e nella **coda** «manca l'incarico di gestione» o «mancano la firma di … e l'adesione della proprietà»;
-- le adesioni e le informative di chi ha un account a **Via dei Tigli 14** nei dati dell'ambiente, e le **adesioni delle case attive nei dati grandi**.
-
-*Prove scritte prima e viste rosse:*
-- `tests/adesione.test.ts`, **22 prove**: con il server ridotto alle sole firme delle funzioni fallivano tutte e 22. Fra queste: nessuna casa attiva con un proprietario che non ha firmato, nemmeno attivata a mano nel database; Paolo che firma e attiva la casa; Marta che firma anche per Paolo con la delega, e la casa si attiva; Andrea che firma per la Glicini e Giulia Neri che non firma; una seconda adesione nello stesso ruolo rifiutata dal database; tre «Firmata» insieme che ne scrivono una; l'informativa una volta sola; «Adesione attiva» per email e per SMS; una persona, una casa o un'operatrice di un'altra agenzia;
-- le due prove del **proprietario aggiunto nello stesso istante dell'ultima firma**, viste rosse con l'attivazione ma senza il blocco della casa;
-- le due prove del **doppio tocco** («Firmato» e «Firmata» di nuovo dopo l'attivazione), viste rosse senza la loro correzione;
-- i **dati grandi**, visti rossi senza le adesioni;
-- la **prova delle sette persone**, rossa senza le righe della pagina nuova; con loro, l'adesione e l'informativa rifiutate a chi non è dell'agenzia, e la conferma con «avviso» sconosciuto, vista rossa (3 su 4) prima della correzione della revisione di sicurezza;
-- **nel browser:** la storia 1, passi 1–2 aggiornati e 6–7, e la storia 2, passi 4 e 7, più l'informativa di Andrea (`app/e2e/pezzo-3-storia-*.spec.ts`). Viste rosse sul codice del ramo principale, in una copia a parte: le tre prove nuove o cambiate fallivano alla loro prima riga nuova.
-
-*Controlli finali:* tipi e regole di scrittura puliti; **679 prove** verdi; costruzione; **velocità 23 su 23**; **58 prove nel browser** su 58. La storia 1 del pezzo 2 aspetta ora in coda «manca l'incarico di gestione», perché Marta ha già l'adesione (anche in docs/storie-di-prova.md).
-
-*Velocità* (dettagli in ARCHITECTURE.md):
-- la pagina nuova del foglio dell'adesione ha il suo tetto, **5 richieste e 10 ms di riferimento** (misurata 10–15 ms);
-- **nessun tetto esistente cambiato**, nessuna richiesta in più nelle pagine che c'erano;
-- in quattro giri alternati il ramo della sessione ha gli stessi tempi del ramo principale (coda 20–27 ms contro 24–27, limite 30); un giro precedente con la coda a 31,8 ms era rumore della macchina.
-
-*Revisione di sicurezza* (`sentry-security-review`, con la regola «utente entrato, ma di un'altra casa»): nessun difetto critico, alto o medio. Corretto con una prova vista rossa un **basso**: il parametro «avviso» dell'indirizzo leggeva anche le proprietà interne degli oggetti e poteva mettere testo di programma nella conferma.
-
-*Revisione OCR* (delegata, 24 file, 23 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo): nessun difetto critico o alto. Sistemati un commento troppo lungo e un'espressione annidata.
-
-*Punti aperti:*
-- **«Adesione attiva» per chi ha firmato senza account** parte con «Crea l'account» (3c);
-- **«Adesione attiva» a un account fermato** con «Ferma l'accesso»: oggi parte lo stesso, come l'avviso «Accesso fermato», al recapito verificato. Da rivedere con i testi dei messaggi (pezzo 13);
-- nei **dati grandi** 960 delle 2000 case attive non passerebbero oggi il controllo dell'attivazione (proprietari aggiunti dopo, società senza firma nei dati della 3a): il controllo vale al momento dell'attivazione e quelle case nascono attive. Nessuna pagina ne dipende;
-- restano i **tre punti della 3a** (versione nuova dell'incarico, delega dopo la propria firma, preferenza della consegna dopo la prima firma) e le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali, PRODUCT.md §10.10).
-
-*Proposta:* [#143](https://github.com/av3rgfx/EEcard3/pull/143), **senza unione automatica**; **unita il 21/12/2026** dall'agente su richiesta dell'utente, dopo i controlli di GitHub verdi. Cambia i controlli e tocca chi vede una casa (l'attivazione). **Da guardare prima di unirla:**
-1. il tetto nuovo della pagina del foglio dell'adesione (5 richieste, 10 ms): nessun tetto esistente alzato;
-2. `app/tests/guardiano.test.ts`, che per attivare a mano una casa senza firme spegne il controllo dell'attivazione nella sua transazione;
-3. la storia 1 del pezzo 2, che in coda aspetta ora «manca l'incarico di gestione», e le prove di casa, coda e incarico con i testi nuovi;
-4. le righe nuove della prova delle sette persone: il foglio dell'adesione lo vede solo l'operatore dell'agenzia, e l'adesione e l'informativa non le segna nessun altro;
-5. i controlli di GitHub verdi.
-
-*Prossimo passo:* **sessione 3c**, «Crea l'account» al banco e l'inquilino al banco (messaggio in START_HERE.md): la proposta della 3b è già nel ramo principale.
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, sessione 3a)
-Fatta la **sessione 3a, «Al banco» e l'incarico**, del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 3). La forma dell'incarico nel database e le scelte tecniche sono in ARCHITECTURE.md, «Esiti della sessione 3a»; i testi nuovi in DESIGN.md, «Testi e forme dell'agente nella sessione 3a». Nessuna domanda all'utente: le scelte aperte erano tutte nel ticket (A–Q). **A che pezzo siamo:** pezzo 3, **3a fatta**. La proposta [#141](https://github.com/av3rgfx/EEcard3/pull/141) è **unita il 21/12/2026** su richiesta dell'utente, con i controlli di GitHub verdi (sotto, «Proposta»). La prossima è la **sessione 3b** (messaggio in START_HERE.md).
-
-*Ambiente:*
-- la revisione del pezzo 3, [#139](https://github.com/av3rgfx/EEcard3/pull/139), è nel ramo principale, seguita da [#140](https://github.com/av3rgfx/EEcard3/pull/140); il ramo della sessione parte da lì;
-- librerie di `app/` presenti, nessun `npm ci`; Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso;
-- `npm run ambiente -- --senza-app` parte: PostgreSQL 17.12, migrazioni, dati grandi caricati in 7,2 s (prima 5,0, per gli incarichi);
-- **Dependabot:** la sessione è di lunedì 21/12, non dopo il 28/12, quindi il controllo chiesto non era ancora dovuto. Va fatto nella 3b.
-
-*Costruito* (regole nel database e sul server, testi in DESIGN.md):
-- nella pagina della persona la carta **«Da chiudere con … per …»**, solo finché c'è una casa da attivare: numerata, con «Adesso:», l'accesso spuntato se l'account c'è; per una società il gruppo del rappresentante di oggi;
-- i **dati dell'incarico**, che si salvano anche incompleti; «Stampa l'incarico» e «Firmato da …» restano spenti con il perché finché manca un dato;
-- il **foglio A4** in un'altra scheda: ƎE, parti, dati, versione, una riga di firma per proprietario, per una società partita IVA e «rappresentata da …», con la delega «per delega a … del …»;
-- **«Firmato da …»** con il giorno e la fonte (al banco, o foglio riportato con chi l'ha portato), la delega con data e «Delega controllata», per una società solo il rappresentante di quel giorno;
-- i **dati bloccati** dalla prima firma; l'impronta dei dati rifiuta una firma su un foglio stampato prima di un cambio;
-- nella **scheda della casa** un «Apri «Al banco» di …» per chi deve firmare, quello del rappresentante per una società, «… non ha un rappresentante oggi: aggiungilo nella sua pagina» e «Manca la firma di …»;
-- nella **coda** «manca la firma di …» e «manca l'adesione della proprietà», e «Incarico firmato» in «Registrato oggi»;
-- nel **cambio di rappresentante**, una rappresentanza non si chiude prima di una firma fatta con essa;
-- l'incarico di **Via dei Tigli 14** firmato da Marta e Paolo nei dati dell'ambiente, e gli **incarichi nei dati grandi**.
-
-**La casa non si attiva ancora con l'ultima firma:** arriva con la 3b.
-
-*Prove scritte prima e viste rosse:*
-- `tests/incarico.test.ts`, 22 prove in 6 gruppi:
-  - dati e «Stampa l'incarico» con un dato mancante (anche il perché, al singolare e al plurale);
-  - «Firmato», i dati bloccati dalla prima firma anche mandati a mano, due «Firmato» di Paolo insieme che danno una firma sola;
-  - Marta che firma anche per Paolo con la delega controllata;
-  - per una società solo il rappresentante di oggi: Giulia Neri non firma, nemmeno scritta a mano nel database, anche con il cambio di rappresentante nello stesso istante;
-  - mai un'altra agenzia, mai una casa attiva;
-  - «Da chiudere».
-
-  Con il server vuoto fallivano tutte; senza i trigger del database ne fallivano 8.
-- La **prova delle sette persone** (71 prove) con la pagina nuova e con salvataggio e firma rifiutati a chi non è dell'agenzia. Senza la pagina fallivano 10 prove; togliendo il filtro dell'agenzia dal server, la prova dell'operatrice di un'altra agenzia diventava rossa.
-- Il **controllo delle pagine senza guardiano**, i **dati grandi** («ogni casa attiva ha il suo incarico, firmato dai proprietari di quel giorno»).
-- **Nel browser:** la storia 1, passi 1–5, e la storia 2, passi 1–3 (`app/e2e/pezzo-3-storia-*.spec.ts`), più una prova normale: un salvataggio dei dati arrivato dopo una firma fatta altrove lo dice.
-
-*Controlli finali:* tipi e regole di scrittura puliti; **640 prove** verdi; costruzione; **velocità 22 su 22**; **57 prove nel browser** su 57. La storia 1 del pezzo 2-bis ora cerca il testo nuovo per una società senza rappresentante.
-
-*Velocità* (dettagli in ARCHITECTURE.md):
-- la pagina nuova del foglio ha il suo tetto, **5 richieste e 9 ms di riferimento** (misurata 11–16 ms);
-- **nessun tetto esistente cambiato** e nessuna richiesta in più nelle pagine che c'erano;
-- la pagina di una persona con una casa da attivare fa 26–29 ms, sotto il limite di 33;
-- in un momento in cui la macchina era lenta anche il ramo principale superava i limiti: i rossi di quel giro erano rumore, il giro finale è verde.
-
-*Revisione OCR* (delegata, 22 file, 21 rivisti; saltata la fotografia dei dati di drizzle-kit, confrontata da un controllo). Nessun difetto critico. Corretti con prove viste rosse:
-- un **alto**: un cambio di rappresentante rifiutato per una firma faceva nascere lo stesso la persona nuova;
-- un **basso**: «scrivilo» al plurale.
-
-*Punti aperti* (scritti anche in ARCHITECTURE.md, «Non ancora fatto»):
-- dopo la prima firma un dato sbagliato non si corregge da Connetto: la **versione nuova** dell'incarico ha il posto nel database ma non un'interfaccia. Da decidere se serve già nel pezzo 3 o con il 17-bis;
-- la **delega per un altro dopo la propria firma** non c'è: il modulo della firma sparisce quando chi è al banco ha firmato;
-- la **preferenza della consegna** dopo la prima firma non si cambia fino al pezzo 6;
-- nelle storie, il passo 1 e il passo 2 della storia 1 dicono che l'adesione di Marta «c'è già» ed è spuntata: arriva con la 3b, e la sua prova nel browser va aggiornata allora;
-- le domande per il collaboratore di ƎE (termine di consegna e pagamenti parziali al banco, PRODUCT.md §10.10) aspettano ancora risposta: la forma «entro N giorni dall'incasso» resta da confermare.
-
-*Proposta:* [#141](https://github.com/av3rgfx/EEcard3/pull/141), **senza unione automatica**; **unita il 21/12/2026** dall'agente su richiesta dell'utente, dopo i controlli di GitHub verdi. Cambia i controlli (prova delle sette persone, dati grandi, un tetto nuovo, prove nel browser comprese quelle del pezzo 2-bis) e tocca il cambio di rappresentante, già finito nella 2-bis c. **Da guardare prima di unirla:**
-1. il tetto nuovo della pagina del foglio (5 richieste, 9 ms): nessun tetto esistente alzato;
-2. la storia 1 del pezzo 2-bis, che ora aspetta «Glicini Immobiliare S.r.l. non ha un rappresentante oggi: aggiungilo nella sua pagina», come deciso il 21/12;
-3. il cambio di rappresentante, che ora rifiuta una data prima di una firma fatta per la società (scelta M);
-4. le righe nuove della prova delle sette persone: il foglio lo vede solo l'operatore dell'agenzia;
-5. i controlli di GitHub verdi.
-
-*Prossimo passo:* **sessione 3b**, adesione, informativa e attivazione (messaggio in START_HERE.md): la proposta della 3a è già nel ramo principale.
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 3, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova»** del pezzo 3 «In agenzia con la proprietaria» ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), **senza codice dell'app**. Ticket chiuso: [Revisione di incarico e adesione](.scratch/in-agenzia-con-la-proprietaria/01-revisione-incarico-adesione.md), con sei schede, quattro proposte decise dall'utente una alla volta e le scelte reversibili dell'agente A–Q. **A che pezzo siamo:** pezzo 3, **revisione fatta, storie approvate e proposta unita**. La prossima è la **sessione 3a** (messaggio in START_HERE.md).
-
-*Ambiente:* la proposta della 2-bis d, [#137](https://github.com/av3rgfx/EEcard3/pull/137), è nel ramo principale (unita il 21/12 alle 08:16), seguita dalla #138; il ramo della sessione parte da lì. **Dependabot, lunedì 21/12:** alle 06:42 sono partite le due corse settimanali (npm in `app/` e GitHub Actions), tutte e due riuscite, con «niente da aggiornare» per il gruppo «settimana». **Non c'è nessuna proposta, e non è un guasto.** Le versioni nuove (Better Auth, React Router, Playwright, Vite, typescript-eslint e altre) hanno meno di 7 giorni, e la regola dei 7 giorni le tiene ferme. @simplewebauthn/browser e @types/node sono escluse per scelta, perché sono salti di versione grandi. Le versioni nuove arriveranno probabilmente lunedì 28/12. Fra le proposte aperte resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11. Nessun controllo dell'app eseguito: la sessione non ha cambiato codice.
-
-*Fatti chiesti al collaboratore di ƎE* (PRODUCT.md §10.10: quante case gestite hanno un proprietario o un inquilino società; chi fattura la quota dell'adesione): **non arrivati al 21/12**. La revisione è andata avanti e non dipende da loro. Le società sono già costruite. Chi vende e fattura l'adesione sta in un solo punto del foglio dell'adesione: oggi è ƎE, come da §12 del 20/10/2026. «In agenzia i clienti firmano quasi sempre» (registrazione 25) sostiene la firma su carta al banco, senza firma a distanza; il caso raro è il foglio firmato a casa e riportato (scelta C).
-
-*Le quattro scelte dell'utente* (PRODUCT.md §12, 21/12/2026; DESIGN.md, «Al banco», sottopunto del 21/12):
-1. **Più proprietari:** l'incarico lo firmano tutti, e la casa si attiva con l'ultima firma che manca, a meno che un proprietario non abbia la **delega scritta** di un altro: allora firma anche per lui. Questa eccezione l'ha proposta l'utente. Il testo della delega, e se basti la firma di uno solo, vanno al parere legale (§10.10).
-2. **Società al banco:** il rappresentante firma dal suo «Al banco», con le cose della società in un gruppo a parte («Apri «Al banco» di Andrea Conti · per Glicini Immobiliare S.r.l.»).
-3. **L'inquilino al banco** entra nel pezzo 3: «Dove si paga», informativa, adesione gratuita se la vuole, account.
-4. **Cambi di una casa attiva:** un pezzo nuovo, **17-bis**, dopo il pezzo 17 e prima della prova completa. Comprende proprietario o inquilino in più o in meno, anche la vendita, una locazione nuova dopo la fine e un incarico cambiato.
-
-*Storie di prova approvate* il 21/12 così come proposte (docs/storie-di-prova.md, «Pezzo 3»): «Marta e Paolo firmano l'incarico di Via del Pratello 12, e Chiara passa dopo» e «Andrea Conti firma per la Glicini Immobiliare».
-
-*Piano* (docs/PIANO.md): la riga del pezzo 3 divide il lavoro in quattro sessioni, una proposta dell'agente.
-- **3a:** «Al banco» e l'incarico.
-- **3b:** adesione, informativa e attivazione, con `sentry-security-review`.
-- **3c:** «Crea l'account» al banco e l'inquilino al banco, con `sentry-security-review`. La proposta la unisce l'utente, perché tocca l'accesso già finito.
-- **3d:** fine del pezzo.
-
-È nata anche la riga del pezzo **17-bis «Cambi di una casa attiva»**.
-
-*Dal pezzo 2 e dal 2-bis, ora con un posto:*
-- le firme per la società e «Apri «Al banco»» per ogni firmatario: 3a;
-- «casa già attiva» letta fuori dalla transazione: 3b, con la casa bloccata nella transazione dell'ultima firma e la prova con due richieste insieme;
-- un proprietario o un inquilino in più su una casa attiva: 17-bis.
-
-Le altre voci di «Ciò che resta fuori dal pezzo 2-bis» (punto di ripresa qui sotto) restano come sono.
-
-*Proposta:* [av3rgfx/EEcard3#139](https://github.com/av3rgfx/EEcard3/pull/139), **senza unione automatica**: contiene solo documenti, ma cambia il piano e le regole dell'attivazione. La tabella di §10.7, che i controlli confrontano con il codice, non è toccata. **Unita il 21/12/2026** su richiesta dell'utente in chat, con tutti i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione).
-
-*Prossimo passo:* **sessione 3a, «Al banco» e l'incarico** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (21 dicembre 2026, costruzione: fine del pezzo 2-bis, sessione 2-bis d)
 Fatti i **controlli di fine pezzo** del pezzo 2-bis «La casa di una società» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2-bis»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis d». Nessuna domanda all'utente. **A che pezzo siamo:** **pezzo 2-bis finito e unito**: dopo il resoconto l'utente ha chiesto di unire la proposta, l'ultima del pezzo. Il prossimo è la **revisione del pezzo 3** «In agenzia con la proprietaria» (messaggio in START_HERE.md).
@@ -2034,203 +668,6 @@ Fatti i **controlli di fine pezzo** del pezzo 2-bis «La casa di una società» 
 
 *Prossimo passo:* revisione del pezzo 3 **«In agenzia con la proprietaria»** (messaggio in START_HERE.md).
 
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis c)
-Fatta la sessione **2-bis c** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): il rappresentante, il suo cambio e il guardiano, con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis c»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis c». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis d**, la fine del pezzo e il resoconto.
-
-*Ambiente:* le proposte della 2-bis b ([#133](https://github.com/av3rgfx/EEcard3/pull/133)) e del suo aggiornamento ([#134](https://github.com/av3rgfx/EEcard3/pull/134)) sono nel ramo principale, punto di partenza del ramo della sessione. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte (Docker acceso), anche dopo la migrazione nuova, con i dati grandi caricati. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, e non poteva esserci: alle 01:33 di lunedì, ora di Roma, l'orario di Dependabot (lunedì alle 06:00) non era arrivato. Aperta resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, che non c'entra. Da guardare nella 2-bis d.
-
-*Cosa c'è di nuovo:*
-- **nella pagina della società il riquadro «Rappresentante»**: «Giulia Neri · dal 1° marzo 2026 · controllata su visura camerale», con «Cambia rappresentante» e «Non la rappresenta più». Il cambio chiude il precedente il giorno prima, in un passo solo; la data non può essere dopo oggi; senza il documento controllato non si salva. Il rappresentante si sceglie con la stessa ricerca di «Aggiungi un proprietario» o si aggiunge con nome e cognome (con «È la stessa persona?» se il nome c'è già). Nelle modifiche, «Giulia Neri, dal 1° marzo 2026 al 14 gennaio 2027: non la rappresenta più.», con chi e quando. Nessun messaggio parte;
-- **il guardiano** con la fonte nuova «rappresenta una società che ha un rapporto con la casa»: le date della rappresentanza e quelle del rapporto della società valgono insieme; dal giorno dopo la fine niente, anche con una data già passata; chi ha più ruoli vede l'unione. La **riga nuova di §10.7**, «Dati della società» (il rappresentante di oggi e l'operatore), è nella tabella di PRODUCT.md e nel codice;
-- **per i clienti** (pagina provvisoria «Cosa vedi»): la casa «per Glicini Immobiliare S.r.l.» e i dati della società, con chi l'ha rappresentata prima, solo per il rappresentante di oggi. L'inquilino non vede chi rappresenta la proprietaria;
-- **per l'operatore:** «Cosa vede Giulia in Connetto» con le case della società e i dati della società; sotto il nome di una persona «rappresenta …» o «rappresentava … fino al …»; nella ricerca, sotto la società, «rappresentata da …»; nella coda «Rappresentante aggiunto» e «Rappresentante tolto»;
-- **nel database** la tabella dei rappresentanti, uno alla volta, con lo storico che non si riscrive (migrazione `0015_rappresentante`).
-
-*Prove scritte prima e viste rosse, poi verdi:*
-- `app/tests/guardiano.test.ts`: Giulia vede la casa fino all'ultimo giorno della rappresentanza e dal giorno dopo niente; Andrea niente il giorno prima e tutto dal primo giorno; le due date insieme; la casa non ancora attiva; le pagine dei clienti di Andrea, Giulia e Davide;
-- `app/tests/pagine-sette-persone.test.ts`: le righe nuove della prova delle sette persone, con il rappresentante di oggi, l'ex rappresentante, il rappresentante di una società ex inquilina (e il suo ex), una persona dell'agenzia senza rapporti e l'operatrice di un'altra agenzia, su casa, locazione, incarico, pagina della società e «Cosa vedi»;
-- `app/tests/rappresentante.test.ts`: il cambio senza documento rifiutato; una data dopo oggi rifiutata, per la rappresentanza e per il documento; il cambio in un passo solo; «Non la rappresenta più»; il nuovo non prima del precedente; una persona o una società di un'altra agenzia; uno alla volta e lo storico anche senza il modulo; due cambi insieme; i testi della coda;
-- `app/tests/cosa-vede.test.ts` e `app/tests/chi-e-dove.test.ts`: «Cosa vede» di Andrea, di Giulia e di Elena (società ex inquilina, il contratto e le ricevute in sola lettura); «rappresenta …» e «rappresentava … fino al …»;
-- nel browser la **storia 2, passi 1–8** (`app/e2e/pezzo-2-bis-storia-2-giulia-neri.spec.ts`), vista rossa sul ramo principale (al passo 1 Giulia non vedeva la casa), con axe e le schermate. Le date della storia sono spostate su oggi, perché il browser usa l'orologio vero: il cambio quattro giorni fa, la visura ieri;
-- in più, scritta dopo il codice e quindi non vista rossa: una prova normale nel browser con «Non la rappresenta più» e un rappresentante nuovo aggiunto con nome e cognome, che trova la persona che c'è già.
-
-*Cosa hanno trovato i controlli:*
-- **la velocità era rossa** su `/cosa-vedi` e `/cosa-vedi/:casa`: con le case delle società il database leggeva tutta la tabella delle società. Corretto leggendole per chiave, come nella 2-bis a e nella 2-bis b;
-- **la prova nel browser** ha trovato un difetto vero: salvando il cambio senza documento l'avviso non compariva, perché il foglio mostrava la risposta del passo prima. Corretto facendo passare i due passi dallo stesso canale;
-- **la revisione di sicurezza** ha trovato, fuori dalla sicurezza, i fatti nuovi scritti male nella coda («Forma per ruolo e saluti cambiata»): corretto con una prova vista rossa.
-
-*Verifiche eseguite* (sessione cloud, ambiente «EECard3», solo dati inventati), rifatte dopo l'ultima correzione:
-- tipi e regole di scrittura verdi; **605 prove** in 26 file su PostgreSQL 17; costruzione;
-- **21 controlli di velocità su 21** sui dati grandi;
-- **49 prove nel browser** con axe, comprese le storie 1 e 2 del pezzo 2-bis e quelle dei pezzi prima.
-
-*Velocità* (dati grandi, ora con i rappresentanti): **nessun tetto cambiato**, nessuna richiesta in più. Sulla stessa macchina e sugli stessi dati, contro il ramo principale (mediana di 3 giri; riferimento e limite del tetto fra parentesi): «Cosa vedi» del cliente da 9 a **14–15 ms** (13, limite 39), perché il cliente misurato ora rappresenta tre società e vede anche le loro case; la pagina della sua casa da 9 a 10 (9); la pagina della persona da 17–18 a **22** (11, limite 33: era già sopra il riferimento); la pagina della società da 16 a **19** (14, limite 42). Tutto dentro i limiti. Numeri in ARCHITECTURE.md.
-
-*Revisione di sicurezza* (`sentry-security-review` sul guardiano esteso, sul cambio, sulla pagina della società, su «Cosa vedi» e sulla migrazione): **nessuna vulnerabilità ad alta confidenza**. Controllati anche la persona entrata ma di un'altra casa, l'ex rappresentante, gli identificativi di un'altra agenzia nei moduli e due cambi insieme.
-
-*Revisione OCR* (delegata, 21 file; 20 rivisti, saltata la fotografia dei dati generata da drizzle-kit): **nessun difetto critico o alto**. Corretti i ternari annidati del codice nuovo e una virgola usata come operatore (regole dello stile). Le prove e i documenti, che OCR esclude, li ho riletti io.
-
-*Cambi di comportamento da sapere:*
-- nella pagina provvisoria «Cosa vedi» il documento si dice «controllata su …» (era «controllato»), come nel riquadro;
-- nella coda i fatti dei rappresentanti hanno i loro testi;
-- le due storie del pezzo 2-bis nel browser usano la stessa pulizia delle case della Glicini (`togliLaGlicini` in `app/e2e/aiuto.ts`): per cancellare fatti e rappresentanti spegne per un momento, solo nel database delle prove, i due trigger che li conservano;
-- la pagina provvisoria di Davide non dice i nomi dei proprietari, né prima né ora: «la proprietaria resta Glicini Immobiliare S.r.l.» del passo 8 si vedrà nelle pagine vere della casa (pezzo 4); la prova controlla che non nomini Giulia né Andrea;
-- nella pagina provvisoria «Cosa vedi» la sezione delle contestazioni dice ancora «Le tue case» anche per le case della società.
-
-*Proposta e unione:* [av3rgfx/EEcard3#135](https://github.com/av3rgfx/EEcard3/pull/135), **senza unione automatica**, perché tocca il guardiano già finito nella 1.5 e cambia i controlli (i dati grandi). **Unita il 21/12/2026 alle 01:58**, su richiesta dell'utente in chat, con tutti i controlli di GitHub verdi (tipi, regole di scrittura, prove, costruzione, velocità sui dati grandi, prove nel browser con axe). Da guardare restavano: il guardiano (`app/src/guardiano/tabella.ts` e `guardiano.server.ts`) con la riga nuova di §10.7; la migrazione `0015_rappresentante` con i due trigger; i dati grandi con i rappresentanti, che fanno salire «Cosa vedi» da 9 a 14–15 ms, sopra il riferimento di 13 ma dentro il limite; la pulizia comune delle prove nel browser, che spegne i due trigger nel solo database delle prove. Il primo giro dei controlli, interrotto dal secondo invio, era segnato rosso: non era un difetto.
-
-*Da riprendere:*
-- **2-bis d:** la fine del pezzo e il resoconto;
-- i difetti bassi della sede (2-bis a) e dell'evidenziato (2-bis b), se serve; «Le tue case» per le case della società, con il pezzo 4.
-
-*Da decidere quando vuoi* (non blocca): una riga di tetto in più per la ricerca di una società e per quella con la partita IVA (dalla 2-bis b).
-
-*Prossimo passo:* **pezzo 2-bis, sessione 2-bis d** (messaggio in START_HERE.md).
-
-## Punto di ripresa (21 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis b)
-Fatta la sessione **2-bis b** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): la società nella ricerca e in «chi è e dove», con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis b»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis b». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis c**, il rappresentante e il guardiano.
-
-*Ambiente:* la proposta della 2-bis a ([#132](https://github.com/av3rgfx/EEcard3/pull/132)) è nel ramo principale, punto di partenza del ramo della sessione. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte (Docker acceso), anche dopo la migrazione nuova. Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, e non poteva esserci: la sessione è cominciata domenica sera ed è finita poco dopo la mezzanotte, prima delle 06:00 di lunedì, ora di Roma, quando parte Dependabot. Aperta resta solo la [#62](https://github.com/av3rgfx/EEcard3/pull/62) del 13/11, che non c'entra. Da guardare nella 2-bis c.
-
-*Cosa c'è di nuovo:*
-- **nella ricerca** il gruppo **«Società»** fra «Persone» e «Case»: si trova con una parola della ragione sociale, con o senza la forma («glicini immobiliare», «GLICINI IMMOBILIARE SRL», «Glicini Immobiliare S.r.l.»), o con la partita IVA intera, anche con «IT» e gli spazi. La riga dice la ragione sociale, «P. IVA 01234565008 · possiede Via dei Glicini 8, Bologna e un'altra» e apre la pagina della società. Con l'indirizzo di una casa compaiono anche le sue società, come le sue persone. Una società di un'altra agenzia non si trova, nemmeno con la sua partita IVA;
-- **in «Aggiungi un proprietario» e «Aggiungi un inquilino»** la stessa ricerca trova anche le società, con «Scegli»: regime «società» fisso per la proprietaria, niente regime per l'inquilina, la casa attiva che rifiuta, come per «Aggiungi una società nuova»;
-- **il conteggio** dice solo i gruppi con qualcosa: «1 persona, 1 società e 2 case», «1 società»;
-- **sotto la casa trovata** resta «di Glicini Immobiliare S.r.l. · …», e una società inquilina entrata «ci abita»;
-- **nel database** le parole della ragione sociale, senza la forma, nella tabella delle parole della ricerca (migrazione `0014_parole_della_societa`).
-
-*Prove scritte prima e viste rosse, poi verdi:*
-- `app/tests/societa.test.ts`: la Glicini trovata con nove scritture, con e senza la forma; un'altra forma («S.n.c.»), e «spa» che trova «Spazio Abitare S.r.l.»; la partita IVA in sei scritture; un pezzo di partita IVA o una cifra sbagliata non trovano niente e non propongono «Nuova casa»; le società delle case trovate per indirizzo; due agenzie con le stesse partite IVA, ognuna trova la sua; dopo «Modifica» la ragione sociale nuova; oltre 10 società; la scelta nel foglio fra i proprietari e fra gli inquilini, e Via dei Tigli 14, attiva, che rifiuta;
-- `app/tests/ricerca.test.ts`: niente «Nuova casa» con una società trovata o con una partita IVA;
-- nel browser il **passo 7 della storia 1** (`app/e2e/pezzo-2-bis-storia-1-glicini.spec.ts`), visto rosso prima dell'interfaccia («1 persona e 2 case» al posto di «1 persona, 1 società e 2 case»), e una prova normale del foglio con «Scegli», con axe e le schermate;
-- in più, senza vederla rossa perché controlla una cosa che c'era già: sotto la casa «ci abita Uffici Russo S.n.c.» quando l'ingresso è scritto.
-
-*Cosa hanno trovato i controlli:* alla prima misura il **controllo della velocità era rosso**: con 400 società il database leggeva tutta la tabella delle società nelle ricerche «Colombo» e «castagni», e con una partita IVA leggeva tutte le persone. Corretto leggendole per chiave, come le case; nessuna lettura intera nemmeno su partita IVA, email, una parola sola e una ragione sociale con la forma.
-
-*Verifiche eseguite* (sessione cloud, ambiente «EECard3», solo dati inventati), rifatte dopo l'ultima correzione:
-- tipi e regole di scrittura verdi; **542 prove** su PostgreSQL 17; costruzione;
-- **21 controlli di velocità su 21** sui dati grandi;
-- **47 prove nel browser** con axe, comprese la storia 1 (passi 1–7) e le storie del pezzo 2 con i testi nuovi.
-
-*Velocità* (dati grandi): **nessun tetto cambiato**, nessuna richiesta in più (5 per la ricerca, 6 per la scheda della casa). Sulla stessa macchina, contro il ramo principale: la ricerca «Colombo» passa da 12–13 a **19–20 ms** (riferimento 12, limite 36), perché ora porta anche dieci società «Colombo …»; «castagni» da 11–14 a 16–20 (riferimento 13); una parola che trova 73 società 14–15 ms; una partita IVA 12 ms; la scheda della casa uguale (18–21 ms quella di un cliente, 14–17 quella di una casa della società; riferimento 13). Numeri in ARCHITECTURE.md.
-
-*Revisione OCR* (delegata, 10 file del codice, tutti rivisti): **nessun difetto critico o alto**. Corretto un identificativo che nessuno usava. Basso, aperto: con una partita IVA scritta a pezzi l'evidenziato segna anche pezzi della riga («it», l'inizio della partita IVA).
-
-*Cambi di comportamento da sapere:*
-- il conteggio non dice più i gruppi vuoti: «Più di 10 persone» invece di «Più di 10 persone e 0 case»;
-- un numero di 11 cifre nella barra è una partita IVA: non cerca persone e case per nome e, se non trova niente, non propone «Nuova casa»;
-- l'etichetta del foglio è «Cerca fra le persone e le società dell'agenzia», e il vuoto «Nessuna persona o società per «…».».
-
-*Da decidere quando vuoi* (non blocca): una riga di tetto in più per la ricerca di una società e per quella con la partita IVA, oggi misurate a mano. È un cambio ai controlli, quindi aspetta te; si può fare nella 2-bis c.
-
-*Da riprendere:*
-- **2-bis c:** il rappresentante, il suo riquadro e il cambio nella pagina della società, il guardiano, la riga di §10.7, quello che vedono i clienti, «rappresentata da …» nella ricerca e «rappresenta …» sotto il nome di una persona; la storia 2;
-- i difetti bassi della sede (2-bis a) e dell'evidenziato (2-bis b), se serve.
-
-Restano le voci di «Ciò che resta fuori dal pezzo 2» più sotto.
-
-*Proposta e unione:* [av3rgfx/EEcard3#133](https://github.com/av3rgfx/EEcard3/pull/133), con l'**unione automatica** attivata: non cambia i flussi dei controlli, i tetti o i dati grandi, non toglie né allenta prove (tre prove nel browser dicono solo i testi nuovi, come nella 1.4b) e non tocca regole d'accesso già finite. **Entrata da sola il 21/12/2026 alle 00:22**, con tutti i controlli di GitHub verdi. Il primo giro dei controlli, interrotto dal secondo invio, era segnato rosso: non era un difetto.
-
-*Prossimo passo:* **pezzo 2-bis, sessione 2-bis c** (messaggio in START_HERE.md).
-
-## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, sessione 2-bis a)
-Fatta la sessione **2-bis a** del pezzo 2-bis «La casa di una società» ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2-bis): la società nella scheda della casa, la sua pagina, il regime «società» e nessun doppione, con le decisioni dell'utente del 20/12/2026. Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2-bis a»; testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 2-bis a». Nessuna domanda all'utente: le scelte aperte erano già nel ticket. **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la **2-bis b**, la ricerca.
-
-*Ambiente:* il ramo principale contiene la revisione del 2-bis ([#131](https://github.com/av3rgfx/EEcard3/pull/131)), punto di partenza del ramo della sessione. Librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte (Docker acceso). Node 22.23.5, sotto il 22.24.0 chiesto: solo un avviso. **Dependabot:** la proposta di lunedì 21/12 non c'è ancora, perché oggi è domenica 20/12 e Dependabot parte il lunedì alle 06:00, ora di Roma; l'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12.
-
-*Cosa c'è di nuovo:*
-- **la forma nel database:** la società è una radice nuova con l'agenzia; i rapporti di proprietà e d'inquilino sono con una persona o con una società, mai con tutte e due (migrazione `0013_societa`; motivo in ARCHITECTURE.md);
-- **«Aggiungi una società nuova»** in «Aggiungi un proprietario» e in «Aggiungi un inquilino»: ragione sociale, partita IVA con la cifra di controllo, sede. Con una partita IVA che c'è già, «Glicini Immobiliare S.r.l. è già in Connetto» e «Usa questa», anche se la sede è vuota;
-- **la pagina della società** `/lavoro/societa/…`: dati con «Modifica», le case, le modifiche con chi e quando. Passa dal guardiano: per ora la vede solo l'operatore della sua agenzia;
-- **nella scheda della casa** la società fra i proprietari o gli inquilini, con «Regime: Società (senza cedolare)» fisso per la proprietaria; il foglio della locazione non chiede il regime alla società;
-- **nella coda** la casa nomina la società, e «Apri «Al banco»» apre la sua pagina;
-- **quaderno:** i fatti della società (creata, dati cambiati, aggiunta a una casa) contano in «registrato oggi»; le società entrano in «Aperti di recente».
-
-*Prove scritte prima e viste rosse, poi verdi* (`app/tests/societa.test.ts`, 26 prove, più le righe nuove nelle prove che c'erano):
-- nessuna società doppia, anche con due richieste insieme; un'altra agenzia può avere la stessa partita IVA, senza saperlo;
-- la partita IVA: cifra di controllo, «IT» e spazi, la cifra sbagliata;
-- il regime fisso, anche con «cedolare» inviato a mano; la prova del regime vuoto ha trovato un vincolo che lasciava passare il valore vuoto (corretto, lezione in ARCHITECTURE.md);
-- rapporti solo nella stessa agenzia, anche scrivendo nel database;
-- la casa attiva che rifiuta la società;
-- la pagina nuova nella prova delle sette persone e nel controllo delle pagine senza guardiano;
-- i passi 1–6 della storia 1 nel browser (`app/e2e/pezzo-2-bis-storia-1-glicini.spec.ts`). Ha trovato due cose, corrette: al passo 5 chi ha fretta scrive solo nome e partita IVA, e Connetto chiedeva prima la sede invece di dire «è già in Connetto»; il foglio della società non portava il fuoco sugli errori.
-
-*Verifiche eseguite* (sessione cloud, ambiente «EECard3», solo dati inventati), rifatte per intero dopo l'ultima correzione:
-- tipi e regole di scrittura verdi; **518 prove** su PostgreSQL 17; costruzione;
-- **21 controlli di velocità su 21** sui dati grandi;
-- **46 prove nel browser** con axe, compresa la storia nuova.
-
-*Velocità* (dati grandi, con 400 società in più): la pagina della società fa **6 richieste in 13–15 ms**: tetto nuovo di **6 richieste, riferimento 14 ms**, come la pagina della persona. **Nessun tetto esistente cambiato.** La ricerca senza parole, che legge «Aperti di recente», costa circa **2 ms in più** (mediana 18 ms contro 16 del ramo principale; riferimento 10, limite 30).
-
-*Revisione OCR* (delegata, 20 file, 19 rivisti; saltata la fotografia dei dati generata da drizzle-kit, confrontata da un controllo): **nessun difetto critico o alto**. Corretti quattro ternari annidati. Basso, aperto: se si sposta una parola fra via e civico della sede lasciando uguale il testo intero, il cambio non entra nelle modifiche.
-
-*Cambi di comportamento da sapere:*
-- «… è già in Connetto» compare anche con la sede vuota;
-- in «Attivazioni da completare» il nome sotto la casa si legge solo fra le persone e le società della stessa agenzia, come nel resto della coda. Nessun cambio visibile: le chiavi del database lo garantivano già.
-
-*Unione della proposta:* **non entra da sola.** Cambia i controlli e aggiunge un filtro al guardiano finito nella 1.5. Prima di unirla, da guardare:
-1. il filtro nuovo `filtroDelleSocieta` in `app/src/guardiano/guardiano.server.ts`: la società la vede solo l'operatore della sua agenzia, mai un cliente; la voce del quaderno `dati-della-societa` resta fuori dalla tabella di §10.7 fino alla 2-bis c;
-2. i vincoli nuovi della migrazione `0013_societa` su proprietà, inquilini e quaderno (`fatto_voce_e_tipo` riscritto con le voci nuove);
-3. i dati grandi con 400 società in più, e i conti di `tests/dati-grandi.test.ts` che le comprendono;
-4. la riga nuova in `app/prova/tetti-velocita.json` (6 richieste, 14 ms);
-5. le righe nuove della prova delle sette persone e due prove adattate solo nei tipi (`casa.test.ts`, `ricerca.test.ts`);
-6. la pulizia della storia nel browser, che a inizio e fine toglie le case della Glicini dal database di prova, come già fa la storia di Via del Pratello.
-
-*Da riprendere:*
-- **2-bis b:** la società nella ricerca (gruppo «Società», anche con la partita IVA) e nella ricerca di «Aggiungi un proprietario» e «Aggiungi un inquilino»; il passo 7 della storia 1;
-- **2-bis c:** il rappresentante, il suo riquadro nella pagina della società, la riga di §10.7 e quello che vedono i clienti;
-- il difetto basso della sede, se serve.
-
-Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
-
-*Proposta:* [av3rgfx/EEcard3#132](https://github.com/av3rgfx/EEcard3/pull/132), **unita il 20/12/2026 su richiesta dell'utente** con i controlli di GitHub verdi. Non entrava da sola: cambia i controlli e aggiunge un filtro al guardiano.
-
-*Prossimo passo:* **pezzo 2-bis, sessione 2-bis b** (messaggio in START_HERE.md).
-
-## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2-bis, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova» del pezzo 2-bis, «La casa di una società»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione della casa di una società](.scratch/casa-di-una-societa/01-revisione-societa.md). **A che pezzo siamo:** pezzo 2-bis aperto; la prossima è la prima sessione di costruzione, **2-bis a**.
-
-*Decisioni dell'utente* (cinque proposte, una alla volta in chat, tutte sull'opzione consigliata):
-1. **la società ha una pagina sua**, come una persona; «Aggiungi una società nuova» accanto a «Aggiungi una persona nuova», senza doppioni per partita IVA;
-2. **un rappresentante alla volta:** «Cambia rappresentante» chiude il precedente nello stesso passo, dalla data del documento, con il documento controllato obbligatorio; «Non la rappresenta più»; nessun messaggio;
-3. **i dati della società** (ragione sociale, partita IVA, sede, rappresentanti, documento) li vedono il rappresentante di oggi ed ƎE. È una regola nuova di §10.7, scritta per ora nel testo sotto la tabella: la riga entra nella tabella con la 2-bis c, insieme al guardiano, perché una prova confronta la tabella con il codice;
-4. **un gruppo «Società» nella ricerca**, fra «Persone» e «Case», anche con la partita IVA; sotto il nome «rappresenta …» o «rappresentava … fino al …»;
-5. **regime «società» automatico e fisso** per una società proprietaria.
-
-Registrate in PRODUCT.md (§10.2, §10.7, §12), DESIGN.md («Spazio dell'operatore», «La casa di una società»), GLOSSARY.md (voce nuova «Società») e docs/PIANO.md (riga del pezzo 2-bis). **Storie di prova approvate:** «Sara inserisce in ufficio le case della Glicini Immobiliare» e «Giulia Neri non rappresenta più la Glicini e non vede più la casa» ([docs/storie-di-prova.md](docs/storie-di-prova.md)).
-
-*Scelte dell'agente* (reversibili, nel ticket, A–N). Fra le altre:
-- partita IVA con la cifra di controllo;
-- documento controllato obbligatorio;
-- date della rappresentanza dal documento, mai dopo oggi;
-- nessun messaggio per il cambio;
-- «Apri «Al banco»» che apre la pagina della società fino al pezzo 3;
-- cambio di rappresentante anche con la casa attiva, mentre aggiungere una società a una casa attiva resta rifiutato.
-
-*Divisione del pezzo* (proposta dell'agente, nella riga del piano):
-- **2-bis a:** la società nella scheda della casa, la sua pagina, il regime e nessun doppione (storia 1, passi 1–6);
-- **2-bis b:** ricerca e «chi è e dove» (storia 1, passo 7);
-- **2-bis c:** rappresentante, cambio e guardiano, con `sentry-security-review` e la riga nuova di §10.7 (storia 2). **La sua proposta aspetta l'utente**;
-- **2-bis d:** fine del pezzo e resoconto.
-
-*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
-- Nessun codice dell'app: solo documenti e ticket.
-- **Tabella di §10.7:** la prova `app/tests/guardiano.test.ts` confronta le righe della tabella in PRODUCT.md con quelle del codice. In questa sessione non è girata: Docker era spento, quindi niente database per la prova. Ho rifatto a mano lo stesso confronto sulle righe: 14 prima e 14 dopo la modifica, uguali. La prova vera gira nei controlli di GitHub della proposta.
-- **Partita IVA delle storie** (01234565008): inventata, con la cifra di controllo calcolata. Il suo codice d'ufficio, «500», non esiste, quindi non può essere di nessuno.
-- **Ambiente:** il ramo principale contiene la fine del pezzo 2 ([#130](https://github.com/av3rgfx/EEcard3/pull/130)), punto di partenza del ramo della sessione. **Dependabot:** oggi è domenica 20/12, la proposta di lunedì 21/12 non c'è ancora.
-
-*Da verificare o aperto* (nel ticket, «Fatti da verificare»):
-- la ditta individuale (commercialista, con il pezzo 5);
-- una società estera;
-- chi abita una casa presa in affitto da una società senza essere nel contratto (percorso 3);
-- più rappresentanti con la firma insieme, se ƎE dice che capita.
-
-*Da riprendere* nelle revisioni dei pezzi 3, 4, 5, 11, 12 e 17 e nel percorso 3: elenco nel ticket. Restano le voci di «Ciò che resta fuori dal pezzo 2» qui sotto.
-
-*Proposta:* [av3rgfx/EEcard3#131](https://github.com/av3rgfx/EEcard3/pull/131), solo documenti, **unita il 20/12/2026 su richiesta dell'utente** con i controlli di GitHub verdi (compresa la prova che confronta la tabella di §10.7 con il codice). Non entrava da sola: porta una regola nuova sui permessi (§10.7), come la revisione del pezzo 2.
-
-*Prossimo passo:* **pezzo 2-bis, sessione 2-bis a** (messaggio in START_HERE.md).
-
 ## Punto di ripresa (20 dicembre 2026, costruzione: fine del pezzo 2, sessione 2d)
 Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il **resoconto** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punti 4 e 5). Scelte tecniche e correzioni in ARCHITECTURE.md, «Esiti della fine del pezzo 2»; testi e forme nuove in DESIGN.md, «Testi e forme dell'agente nella sessione 2d». **A che pezzo siamo:** **pezzo 2 finito**: l'utente ha letto il resoconto e ha chiesto di unire la proposta (20/12/2026). Il prossimo è la revisione del pezzo «La casa di una società», poi il pezzo 3.
 
@@ -2300,79 +737,6 @@ Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il 
 
 *Prossimo passo:* revisione del pezzo **«La casa di una società»** (messaggio in START_HERE.md).
 
-## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2, sessione 2c)
-Fatta la **sessione 2c del pezzo 2, «Attivazione in ufficio»**: la coda con i numeri, «Oggi» e i suggerimenti dei clienti simulati ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con la scelta dell'agente H e la proposta 7 del [ticket](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). La **storia 1** «Sara inserisce in ufficio l'altra casa di Marta» ora passa per intero nel browser, con il passo 7 «Le voci in coda passano a 1». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2c»; testi e forme dell'agente in DESIGN.md, «Schermate», «Testi e forme dell'agente nella sessione 2c». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2d, fine del pezzo**.
-
-*Cosa c'è di nuovo nell'app (solo dati inventati):*
-- **coda:** in cima «voci in coda» e «registrato oggi»; le «Attivazioni da completare» con il loro numero, al massimo 20 righe; con la coda vuota «Niente in coda» e l'elenco «Registrato oggi» (cosa, dove, ora e chi);
-- **quaderno dei fatti:** ci entrano anche scheda della casa creata, proprietario e inquilino aggiunti e locazione salvata (migrazione `0012_quaderno_della_casa`), scritti insieme al dato che cambia;
-- **«Oggi»:** senza la riga provvisoria «Ciao Sara…»; restano la fascia della seconda passkey e «Fermi da soli»; senza niente da seguire, «Niente da seguire»;
-- **i cinque suggerimenti dei clienti simulati:** dopo «Esci» «Connetto si è chiuso su questo dispositivo. Per rientrare serve un codice.»; dopo «Chiedi il codice» il fuoco nel campo del codice; nel cambio al banco «Prima: 347 •••• 101 → nuovo: 347 555 0182»; nella pagina della persona, con un codice del cambio in attesa, «Un codice per il numero nuovo è partito alle … e vale fino alle ….» e «Continua il cambio»; per un cliente un indirizzo `/lavoro/…` che non c'è dà la «Pagina non trovata» dei clienti.
-
-*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
-- **Ambiente:** il ramo principale contiene la 2b ([#127](https://github.com/av3rgfx/EEcard3/pull/127), unita il 20/12) ed è il punto di partenza del ramo della sessione; librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte e ricrea i database. Node 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
-- **Dependabot:** la proposta di lunedì 21/12 **non c'è ancora, e non poteva esserci**: oggi è domenica 20/12, e Dependabot parte il lunedì alle 06:00, ora di Roma (`.github/dependabot.yml`). L'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12. Da guardare nella 2d.
-- **Controlli tutti verdi:** tipi, regole di scrittura, **475 prove** su PostgreSQL 17, costruzione, **20 controlli di velocità su 20** sui dati grandi, **41 prove nel browser** con axe (nuove «Oggi» e i cinque suggerimenti; la storia 1 ora con il passo 7); rifatti a fine sessione.
-- **Prove scritte prima e viste fallire, una per una:** i numeri della coda (con una casa non attiva di un'altra agenzia, che non conta; con 25 case in più, le righe si fermano a 20 ma «voci in coda» le conta tutte), i fatti della casa nel quaderno, il registrato di oggi (solo agenzia e voci dell'operatore), la riga «Prima … → nuovo …» (8 casi), il cambio in attesa letto con la scheda, la riga `/lavoro/*` nella prova delle sette persone, «Oggi» senza fermi e con Anna ferma, i cinque suggerimenti nel browser (rossi prima del codice; il quinto rosso con la pagina d'errore di prima), il passo 7 della storia 1.
-- **Prove della coda viste rosse anche rompendo apposta il codice:** il conteggio senza l'agenzia (2 rosse), il registrato senza il limite del giorno (3 rosse), la locazione salvata anche senza cambi (1 rossa). Togliere il filtro dell'agenzia dell'operatore nel registrato non fa diventare rossa nessuna prova: lo stesso filtro c'è anche su case e persone del fatto, quindi è una seconda protezione.
-- **Velocità** sui dati grandi, **nessun tetto esistente cambiato**: coda 5 richieste, 15–19 ms contro un riferimento di 10 (sopra il riferimento ma dentro il limite di 3 volte; con 50 attivazioni era 22–23 ms, perciò le righe sono 20); «Oggi» 5 richieste, 11–12,5 ms (riferimento 12); pagina della persona 6 richieste, circa 11 ms (11). **Nuovo** il tetto della pagina nuova `/lavoro/*` (4 richieste, 5 ms) con il segno `nonTrovata` nel controllo; **nuovi nei dati grandi** i fatti della casa, 60 case da attivare e cambi di cellulare scaduti, perché il controllo vedeva letture intere di `fatto` e `cambio_di_recapito` (ARCHITECTURE.md, «Esiti della sessione 2c»).
-- **Schermate guardate nel browser** (computer e telefono): coda piena e vuota con il registrato, «Oggi», foglio del cambio con «Prima … → nuovo …», carta «Accesso» con il codice in attesa (il collegamento «Continua il cambio» spostato su una riga sua, perché dentro la frase allargava le righe), «Pagina non trovata» dei clienti, entrata dopo «Esci».
-- **Revisione OCR** (modo delegato, 21 file: 20 rivisti, saltata la fotografia dei dati generata da drizzle-kit, che un controllo confronta già): **nessun difetto critico o alto**. Due bassi, lasciati aperti (sotto).
-
-*Decisione dell'utente* (20/12, in chat, sull'opzione consigliata): **«registrato oggi» conta tutto ciò che l'agenzia ha scritto oggi nel quaderno**, anche casa, persone e locazione (DESIGN.md, «Lavoro in coda»; ARCHITECTURE.md, «Esiti della sessione 2c»).
-
-*Cambi di comportamento:* «Esci» del cliente porta a `/entra?uscita=1`; «Oggi» non saluta più; la coda mostra al massimo 20 attivazioni; un «Salva» della locazione senza cambi non scrive niente; la pagina della persona legge sempre i cambi di recapito in attesa; un indirizzo `/lavoro/…` inesistente per un cliente mostra la pagina dei clienti; la pulizia della storia 1 nel browser sospende il blocco del quaderno solo nella sua transazione, nel database di prova (**cambi nei controlli**: prove nel browser, prova delle sette persone, controllo e dati grandi della velocità).
-
-*Aperto, per la 2d e dopo:*
-- due difetti bassi della revisione: chiuso il foglio aperto da «Continua il cambio», il fuoco torna su «Cambia» invece che sul collegamento; un numero estero coperto perde il «+» (`copriRecapito`, già così prima);
-- il numero accanto a «Coda» nella barra laterale (DESIGN.md, 27/10/2026) non è costruito;
-- la coda sta sopra il suo riferimento di 10 ms (dentro il limite): da riguardare se cresce;
-- nei dati grandi i fatti «di oggi» stanno nel giorno delle storie (15/12/2026): il controllo misura «registrato oggi» su un giorno vuoto;
-- dalla 2b: un proprietario o un inquilino in più su una casa già attiva non ha un pezzo nel piano; il pezzo delle società estenderà parti della 2b; con un errore del database il server scrive nel registro i parametri della richiesta (manca un `handleError`); la pagina della persona non ha «Indietro»; i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
-
-*Proposta:* [av3rgfx/EEcard3#129](https://github.com/av3rgfx/EEcard3/pull/129). **Non entra da sola:** cambia i controlli (prove nel browser, prova delle sette persone, tetto nuovo e segno `nonTrovata` nel controllo di velocità, dati grandi, pulizia con il blocco del quaderno sospeso) e tocca l'accesso già finito (pagina d'errore e guardiano per `/lavoro/…`, entrata dopo «Esci»). Prima di unirla guardare: che `/lavoro/qualcosa` da cliente mostri la pagina dei clienti e da operatrice quella con «Oggi»; che la storia 1 passi; che nessun tetto esistente sia cambiato (`app/prova/tetti-velocita.json`, una riga sola aggiunta).
-
-*Prossimo passo:* **pezzo 2, sessione 2d**, controlli di fine pezzo e resoconto (fatta il 20/12/2026, punto di ripresa sopra).
-
-## Punto di ripresa (20 dicembre 2026, costruzione: pezzo 2, sessione 2b)
-Fatta la **sessione 2b del pezzo 2, «Attivazione in ufficio»**: casa nuova, persone, più proprietari e locazione in corso ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 3 e 4; scelte dell'agente D, F, G, I, J, L) e la **storia 1** «Sara inserisce in ufficio l'altra casa di Marta», passi 1–8 («Le voci in coda passano a 1», nel passo 7, aspetta i numeri della 2c). Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2b»; testi e forme dell'agente in DESIGN.md, «Schermate», «Testi e forme dell'agente nella sessione 2b». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2c**.
-
-*Cosa c'è di nuovo nell'app (solo dati inventati):*
-- **nel database:** un rapporto solo fra persona e casa della stessa agenzia; nessuna casa doppia nella stessa agenzia; le date della locazione e degli ingressi controllate alla fine di ogni salvataggio; `casa.attiva_dal`, vuota finché la casa non è attiva (la scriverà il pezzo 3, al banco);
-- **«Nuova casa»** nella scheda «Case» e in fondo alla ricerca senza risultati: prima l'indirizzo, con «… è già in Connetto. Aprila» se c'è; poi la **scheda della casa**, con il disegno generico, «Per attivarla mancano 2 cose» e «I clienti la vedono dall'attivazione.»;
-- **«Aggiungi un proprietario» e «Aggiungi un inquilino»**, che cercano prima fra le persone dell'agenzia con la riga «chi è e dove»; «Aggiungi una persona nuova» con nome e cognome, e «È la stessa persona?» se c'è già; più proprietari, ciascuno con il suo regime;
-- **«Locazione in corso»**, con importi e date scritti come capita e i dati mancanti «da inserire» in arancio;
-- **una casa non ancora attiva la vede solo ƎE:** riga nuova della tabella del guardiano; in «Cosa vede … in Connetto» «La vedrà dall'attivazione.»;
-- **ricerca:** le case si aprono e entrano negli «Aperti di recente»; la **pagina della persona senza account** si apre; nella coda le **«Attivazioni da completare»**.
-
-*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
-- **Ambiente:** il ramo principale contiene la 2a ([#125](https://github.com/av3rgfx/EEcard3/pull/125)), la nota del collaboratore ([#126](https://github.com/av3rgfx/EEcard3/pull/126)) e la registrazione 25 ([#128](https://github.com/av3rgfx/EEcard3/pull/128)), unite nel ramo della sessione; librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte e ricrea i database. Node della sessione 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
-- **Dependabot:** oggi è domenica 20/12, la proposta di lunedì 21/12 non c'è ancora. L'ultima, [#122](https://github.com/av3rgfx/EEcard3/pull/122), è entrata da sola il 19/12 (unione automatica). Da guardare nella 2c.
-- **Controlli tutti verdi:** tipi, regole di scrittura, **455 prove** su PostgreSQL 17, costruzione, **35 prove nel browser** con axe (nuova la storia 1), **19 controlli di velocità su 19** dopo il tetto nuovo della coda; rifatti dopo l'unione del ramo principale.
-- **Unione del ramo principale (#126):** la prova che confronta la tabella di §10.7 con quella del guardiano è diventata rossa, perché #126 ha aggiunto a §10.7 il regolamento di condominio e il recapito dell'amministratore. Ho allineato la tabella del codice (ARCHITECTURE.md, «Esiti della sessione 2b») e la prova nel browser di «Cosa vedi» (7 voci della casa invece di 5). Sul ramo principale la prova non era girata: i controlli di GitHub saltavano le proposte di soli documenti, anche quando cambiavano PRODUCT.md. Dal 20/12, per **decisione dell'utente**, PRODUCT.md conta come codice e fa girare le prove (`.github/workflows/controlli.yml`; ARCHITECTURE.md, «Codice nello stesso repository»).
-- **Prove scritte prima:** nessuna persona o casa doppia, il rapporto con una casa di un'altra agenzia rifiutato dal database, la casa non attiva che nessun cliente vede (neanche Marta, che ha già Via dei Tigli), importi e date delle scelte F e G. **Viste fallire:** all'inizio tutte, perché moduli e colonne non c'erano; poi, sui valori, la casa non attiva nel guardiano, canone e oneri, l'ingresso prima della decorrenza, le chiavi composte nel confronto delle migrazioni e la persona senza account nella pagina. «Cosa vede» di Marta e la storia 1 nel browser le ho viste rosse rompendo apposta il codice (la storia 1 cade al passo 8 se il guardiano conta le case non attive). Il rifiuto fra agenzie e i doppioni della prima ora li ho visti rossi solo perché mancavano colonne e moduli; sui valori, i doppioni del civico della revisione.
-- **Velocità** sui dati grandi: la scheda della casa nasce con **6 richieste** (riferimento 13 ms), come la pagina della persona; ricerca e pagina della persona restano nei loro tetti. **La coda** con le «Attivazioni da completare» fa **5 richieste invece di 4** (10–11 ms): il tetto passa a 5 per **decisione dell'utente del 20/12** (ARCHITECTURE.md, «Esiti della sessione 2b»), il riferimento resta 10 ms.
-- **Revisione OCR** (modo delegato, 26 file dell'app tutti rivisti; le prove, escluse da OCR, le ho rilette io) e **`sentry-security-review`** sulla scheda della casa e sull'aggiunta delle persone. **Difetti corretti, con prova vista rossa:** la chiave dell'indirizzo non si calcolava in un ripristino da copia (alto); «18/2» e «182» erano la stessa casa (medio); le pagine di lavoro con i dati delle persone potevano restare nella cache del browser (medio); dalla scheda si poteva sovrascrivere la locazione di una casa attiva, e un proprietario aggiunto la vedeva subito (medio); il deposito «presso» senza importo era accettato (basso); «Nuova casa» compariva anche con persone trovate o per un'email (basso). Corretti senza prova propria: i pulsanti «Scegli» degli omonimi, «1 persona trovata», i risultati vecchi dopo aver svuotato il campo, una data cancellata dal controllo del browser, i campi del modulo senza limite (ora 100), i caratteri di controllo nei nomi.
-
-*Decisioni dell'utente alla fine della sessione* (20/12, una alla volta in chat, tutte sull'opzione consigliata):
-1. **tetto di velocità della coda a 5 richieste**, riferimento di 10 ms invariato (ARCHITECTURE.md, «Esiti della sessione 2b»);
-2. **PRODUCT.md conta come codice** nei controlli di GitHub (ARCHITECTURE.md, «Codice nello stesso repository»);
-3. **una casa già attiva, per ora, non si cambia dalla scheda** (né persone né locazione), scelta dell'agente confermata (PRODUCT.md §12): senza versioni e fatti nel quaderno un cambio sovrascriverebbe il contratto che i clienti vedono. Oggi tocca solo Via dei Tigli 14, nei dati inventati.
-
-*Cambi di comportamento:* la pagina della persona si apre anche senza account; «Cosa vede … in Connetto» e «Cosa vedi» nominano anche regolamento di condominio e recapito dell'amministratore; le righe delle case nella ricerca sono collegamenti; «Aperti di recente» tiene anche le case; la coda non è più sempre vuota; il controllo di velocità misura la scheda della casa, con il tetto della coda a 5 richieste, e confronta le chiavi esterne composte; una proposta che cambia PRODUCT.md fa girare le prove (**cambi nei controlli**).
-
-*Aperto, per la 2c e dopo:*
-- nessun fatto nel quaderno per casa creata, persone aggiunte e locazione cambiata;
-- un proprietario o un inquilino in più su una casa già attiva non ha ancora un pezzo nel piano (il nuovo canone è nel pezzo 11): da collocare in una revisione del piano;
-- il pezzo delle società (#128, dopo il pezzo 2) estenderà anche parti costruite dalla 2b (deduzione dell'agente): il regime «società» oltre a cedolare e ordinario, la persona nuova che oggi ha solo nome e cognome, la scheda della casa e il controllo dei doppioni;
-- con un errore del database il server scrive nel registro i parametri della richiesta (manca un `handleError`, dalla 2a);
-- i numeri della coda, «Oggi» e i suggerimenti dei clienti simulati (2c); la pagina della persona non ha ancora «Indietro»;
-- restano i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
-
-*Proposta:* [av3rgfx/EEcard3#127](https://github.com/av3rgfx/EEcard3/pull/127). Non può entrare da sola: cambia i controlli (confronto delle migrazioni, tetti di velocità con quello della coda alzato dall'utente, prove nel browser, PRODUCT.md nel filtro dei controlli di GitHub) e le regole d'accesso (la casa non attiva nel guardiano, la scheda della casa).
-
-*Prossimo passo:* **pezzo 2, sessione 2c** (messaggio in START_HERE.md).
-
 ## Punto di ripresa (20 dicembre 2026, registrazione 25 del collaboratore di ƎE: vendita, amministratori e professionisti)
 Analizzata, in parallelo al pezzo 2, la **registrazione 25**: circa 30 minuti fra il collaboratore di ƎE e l'utente, consegnata il 20/12/2026 senza foto e senza la data della registrazione. La trascrizione è privata e **non è nel repository**. Nel repository ci sono solo la [restituzione per punti](.scratch/proposte-collaboratore-20-dicembre/restituzione.md), senza frasi letterali né dati personali, e la mappa [Registrazione 25](.scratch/proposte-collaboratore-20-dicembre/map.md), **chiusa**. Lasciati fuori: nomi di persone e imprese vere, indirizzi, la situazione fiscale del collaboratore, affermazioni non verificate su terzi, un cenno a intestare l'attività ad altri e uno a lavoro non fatturato, le volgarità.
 
@@ -2410,70 +774,6 @@ Analizzate, in parallelo al pezzo 2, la **nota vocale del collaboratore di ƎE d
 *Proposta:* [av3rgfx/EEcard3#126](https://github.com/av3rgfx/EEcard3/pull/126), solo documenti; aspetta l'utente, perché aggiunge due righe a §10.7 e cambia in parte la decisione del 26/10/2026 sulle foto interne.
 
 *Prossimo passo:* resta quello del punto qui sotto, **pezzo 2, sessione 2b** (messaggio in START_HERE.md). Quando si apriranno i pezzi 12 e 17 e l'architettura del percorso 3, la sezione «Nota del collaboratore di ƎE del 16/12/2026: cosa riprendere» di START_HERE.md dice cosa portare.
-
-## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, sessione 2a)
-Fatta la **sessione 2a del pezzo 2, «Attivazione in ufficio»**: telaio dello spazio di lavoro, ricerca e pagina della persona ([docs/PIANO.md](docs/PIANO.md), riga del pezzo 2), con le decisioni del 19/12 (proposte 1, 2 e 6) e la **storia 2** «Chi chiama è il Marco Rinaldi giusto?». Scelte tecniche in ARCHITECTURE.md, «Esiti della sessione 2a»; testi e forme dell'agente in DESIGN.md, «Richieste del collaboratore di ƎE», «Schermate». **A che pezzo siamo:** pezzo 2 aperto; la prossima è la **2b**.
-
-*Cosa c'è di nuovo nell'app (solo dati inventati):*
-- **telaio:** barra laterale da 860 px, sotto le schede Coda, Case, Persone e Oggi in basso; «Trova cliente o casa» in cima a ogni pagina, anche in «Cosa vedi» dell'operatore; il tasto «/» apre la ricerca solo fuori dai campi; «Esci» nel telaio. Coda e Case sono pagine vuote che si riempiono con la 2b e la 2c;
-- **ricerca** (scelta A): nome, indirizzo, email e cellulare interi, senza maiuscole né accenti, parole in qualsiasi ordine, «via», «piazza», «int.» facoltativi; le case con chi le possiede e chi ci abita; le persone con la riga «chi è e dove» e, per un indirizzo, anche quelle della casa trovata; «Aperti di recente» sul server per account di lavoro, con «Svuota». Il testo cercato non finisce mai in un indirizzo;
-- **pagina della persona vera**, al posto di «Trova una persona» e della pagina ridotta della 1.4d: riga sotto il titolo, case con il rapporto, ultimo accesso, «Modifica» (nome, cognome, forma per ruolo e saluti), carta «Accesso» con «Ferma» e «Riapri», «Cosa vede … in Connetto» dalla tabella del guardiano, «Modifiche»;
-- **la stessa riga** in «Fermi da soli» e nei fogli «Fermare l'accesso» e «Riaprire l'accesso».
-
-*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
-- **Ambiente:** il ramo principale contiene la revisione del pezzo 2 ([#124](https://github.com/av3rgfx/EEcard3/pull/124)); librerie di `app/` presenti; `npm run ambiente -- --senza-app` parte, anche dopo le migrazioni nuove. Node della sessione 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
-- **Dependabot:** oggi è sabato 19/12, la proposta di lunedì 21/12 non c'è ancora; aperta solo [#62](https://github.com/av3rgfx/EEcard3/pull/62), un documento. Da guardare nella 2b.
-- **Controlli completi verdi:** tipi, regole di scrittura, **359 prove** su PostgreSQL 17 (una salta da sola nei primi 16 minuti dopo la mezzanotte di Roma, come prima), costruzione, **18 controlli di velocità** sui dati grandi, **34 prove nel browser** con axe, fra cui la storia 2.
-- **Prove nuove:** omonimi distinti nella ricerca, nella pagina, nei fogli e in «Fermi da soli»; ricerca per indirizzo con le scritture della scelta A e con nomi di altre lingue; «Aperti di recente» solo di chi li ha aperti, mai il testo scritto; «Cosa vede» uguale alla tabella del guardiano; un cliente non apre nessuna pagina dello spazio di lavoro, non cerca e non svuota; la storia 2 nel browser, anche senza il testo cercato negli indirizzi delle richieste. **Viste fallire:** le prove nuove di `chi-e-dove`, `cosa-vede` e `ricerca` fallivano tutte all'inizio perché i moduli non c'erano ancora, e quelle di «Cosa vede» anche sui valori; le singole attese della ricerca e della storia 2 non le ho viste rosse una per una. I quattro difetti della revisione qui sotto li ho visti rossi uno per uno.
-- **Velocità:** i tetti esistenti **non cambiano**; la ricerca resta a 5 richieste, come «Trova una persona». Misurati alla nascita i tetti delle pagine nuove (Coda, Case, Persone 4 richieste; ricerca vuota 5). **Cambio nei controlli:** la chiave `/lavoro/persone?cerca=Colombo` diventa `/lavoro/cerca?q=Colombo`, con gli stessi valori, più `/lavoro/cerca?q=castagni` per indirizzo; tutte e due si misurano come le manda la pagina, con un invio (`"invio": true`).
-- **Revisione OCR** (modo delegato, 28 file dell'app tutti rivisti; le prove escluse da OCR le ho rilette io). **Difetti corretti, con prova vista rossa:** nomi come «Kovačević» o «Łukasz» non si trovavano scritti senza segni (alto); il testo cercato finiva nell'indirizzo della richiesta, contro la regola «Registri» (medio); la scheda «Persone» non risultava scelta dentro la pagina di una persona (medio). Corretti senza prova: «Cosa vedi» dell'operatore fuori dal telaio; senza JavaScript mancava «ce ne sono altre». Lasciati: i condizionali annidati, come nel resto del codice.
-- **`sentry-security-review`** su ricerca e pagina della persona: nessuna vulnerabilità certa. Un rinforzo, con prova vista rossa: un rapporto con la casa di un'altra agenzia (oggi il database non lo vieta) non porta indirizzi né nomi nella ricerca e nella pagina.
-
-*Cambi di comportamento:* «Trova una persona» non c'è più e `/lavoro/persone?cerca=` non cerca; un'email si trova solo intera, non dall'inizio (scelta A); «Esci» è nel telaio, in ogni pagina.
-
-*Aperto, per la 2b e dopo:*
-- **vincolo nel database:** un rapporto solo con una casa della stessa agenzia della persona (2b, che crea i rapporti);
-- nella ricerca le case non si aprono ancora e gli «Aperti di recente» sono solo persone: la scheda della casa arriva con la 2b;
-- una persona senza account non ha ancora una pagina (oggi tutte le persone dei dati inventati hanno l'account): serve con la 2b;
-- la pagina della persona non ha «Indietro» e non dice `no-store` (come nella 1.4d);
-- i tre numeri della coda e i suggerimenti dei clienti simulati (2c);
-- restano i testi dell'agente in attesa (pezzo 13) e «Ciò che resta fuori» della 1.6.
-
-*Proposta:* [av3rgfx/EEcard3#125](https://github.com/av3rgfx/EEcard3/pull/125), unita nel ramo principale il 20/12 su richiesta dell'utente, con i controlli di GitHub verdi. Non entrava da sola perché cambia i controlli (il controllo di velocità misura gli invii; le prove di «Trova una persona» tolte da `banco.test.ts` e riscritte per la ricerca in `ricerca.test.ts`; cambiate le attese di due storie delle fondamenta) e tocca l'accesso (l'ultimo accesso scritto alla nascita della sessione, fatti nuovi nel quaderno, due migrazioni).
-
-*Prossimo passo:* **pezzo 2, sessione 2b** (messaggio in START_HERE.md).
-
-## Punto di ripresa (19 dicembre 2026, costruzione: pezzo 2, revisione e storie di prova)
-Fatta la sessione **«revisione e storie di prova» del pezzo 2, «Attivazione in ufficio»** ([docs/PIANO.md](docs/PIANO.md), «Regole di ogni pezzo», punto 2), senza codice dell'app. Scheda di revisione e discussione nel ticket [Revisione dell'attivazione in ufficio](.scratch/attivazione-in-ufficio/01-revisione-attivazione.md). **A che pezzo siamo:** pezzo 2 aperto; la prossima è la prima sessione di costruzione, **2a**.
-
-*Decisioni dell'utente* (sette proposte, una alla volta in chat, tutte sull'opzione consigliata):
-1. **chi è e dove:** sotto il nome la casa e il rapporto con verbi senza genere («in affitto fino al 31/12/2023 · Via dei Tigli 14, int. 3»), nella ricerca, nella pagina della persona, nei fogli e in «Fermi da soli»;
-2. **ricerca per indirizzo:** le case con chi le possiede e chi ci abita, e in «Persone» anche le persone della casa trovata;
-3. **casa nuova e persone senza doppioni:** «Nuova casa» con il controllo dell'indirizzo; «Aggiungi un proprietario» o «un inquilino» cerca prima fra le persone dell'agenzia;
-4. **una casa non ancora attiva la vede solo ƎE** (PRODUCT.md §10.7 e §12): nuova riga della tabella del guardiano;
-5. **documenti della casa tutti nel pezzo 12** (righe dei pezzi 2 e 12 in docs/PIANO.md);
-6. **«Cosa vede Luca in Connetto»** in parole nella pagina della persona, dalla stessa tabella del guardiano;
-7. **i cinque suggerimenti dei clienti simulati** nel pezzo 2.
-
-Registrate in DESIGN.md («Attivazione», «Al banco», «Accesso»; «Richieste del collaboratore di ƎE», «Schermate»), PRODUCT.md e docs/PIANO.md. **Storie di prova approvate:** «Sara inserisce in ufficio l'altra casa di Marta» e «Chi chiama è il Marco Rinaldi giusto?» ([docs/storie-di-prova.md](docs/storie-di-prova.md)).
-
-*Scelte dell'agente* (reversibili, nel ticket, A–L): fra le altre, email e cellulare si scrivono solo al banco, con l'account (pezzo 3); «Aperti di recente» sul server, per account di lavoro; il codice della tessera nella ricerca dal pezzo 4; «incassi di oggi» dal pezzo 5; il velo dietro i fogli diventa un token.
-
-*Divisione proposta del pezzo* (dell'agente, da confermare): **2a** telaio dello spazio di lavoro, ricerca e pagina della persona (proposte 1, 2, 6; storia 2); **2b** casa nuova, persone, più proprietari e locazione (proposte 3, 4; storia 1); **2c** coda, «Oggi» e suggerimenti (proposta 7); **2d** controlli di fine pezzo e resoconto.
-
-*Verifiche eseguite (sessione cloud, ambiente «EECard3»):*
-- **Ambiente:** il ramo principale contiene la 1.6 ([#121](https://github.com/av3rgfx/EEcard3/pull/121)), la proposta di Dependabot ([#122](https://github.com/av3rgfx/EEcard3/pull/122)) e la ripresa ([#123](https://github.com/av3rgfx/EEcard3/pull/123)); `npm ci` in `app/` (388 pacchetti, nessuna vulnerabilità); `npm run ambiente -- --senza-app` parte (Via dei Tigli 14 e i dati grandi). Node della sessione 22.23.5, sotto il 22.24.0 di `app/package.json`: solo un avviso.
-- **Dependabot:** oggi è sabato 19/12, la proposta di lunedì 21/12 non c'è ancora; nessuna proposta aperta. Da guardare nella 2a.
-- Nessun codice dell'app, nessuna prova eseguita: solo documenti e ticket.
-
-*Da decidere nella costruzione, o aperto:*
-- come si segna «attiva» una casa prima del pezzo 3, che la attiva al banco: le case dei dati inventati contano come attive (scelta tecnica della 2b, in ARCHITECTURE.md);
-- nel foglio «Riapri» con l'email persa, il cambio dell'email resta un passo a parte (dal 10/12/2026);
-- restano i testi dell'agente della 1.4d in attesa (pezzo 13) e «Ciò che resta fuori» del punto di ripresa qui sotto (chiave di Scalingo, configurazione vera prima del pilota, pagina fissa sul sito di ƎE, `/favicon.ico`).
-
-*Proposta:* [av3rgfx/EEcard3#124](https://github.com/av3rgfx/EEcard3/pull/124), solo documenti; aspetta l'utente perché porta una regola nuova sui permessi (§10.7).
-
-*Prossimo passo:* **pezzo 2, sessione 2a** (messaggio in START_HERE.md).
 
 ## Punto di ripresa (19 dicembre 2026, costruzione: sessione 1.6, accensione su Scalingo)
 Fatta la **sessione 1.6** ([docs/PIANO.md](docs/PIANO.md), riga 1.6). **A che pezzo siamo:** fondamenta chiuse, accensione compresa; il prossimo è il **pezzo 2, «Attivazione in ufficio»**, che si apre con la sessione «revisione e storie di prova». Esiti tecnici in ARCHITECTURE.md, «Esiti dell'accensione su Scalingo».
