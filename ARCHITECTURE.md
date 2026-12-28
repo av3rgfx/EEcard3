@@ -1655,7 +1655,7 @@ Le foto di un foglio sul server: arrivano una alla volta, si riscrivono in un pr
 ## Esiti della sessione 7l (28/12/2026, scelte dell'agente)
 «È il file giusto?»: prima dell'invio il telefono cerca nel documento l'importo atteso, e se non lo trova lo chiede. Vale per la contabile di chi abita e per quella di «Registra la consegna», che adesso prende anche foto e schermate ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), scelte I e J). Testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7l»; verifiche in STATUS.md. Nessuna migrazione. Quattro pacchetti nuovi, solo per il telefono e a versione fissa: `pdfjs-dist` 6.5.438, `tesseract.js` e `tesseract.js-core` 7.0.0, `@tesseract.js-data/ita` 1.0.0.
 
-**Aiuta e basta.** Non ferma mai l'invio, non conferma un pagamento, non riconosce una contabile già usata. Una cifra uguale per caso in un altro foglio passa.
+**Aiuta e basta.** Non ferma mai l'invio, non conferma un pagamento, non riconosce una contabile già usata. Una cifra uguale in un altro foglio passa: anche la contabile di marzo mandata per aprile, se il canone è lo stesso.
 
 **Dove sta.** `cifra-del-documento.ts` trova le cifre in un testo; `controlla-la-cifra.ts` decide in che ordine si legge e quando si smette: tutti e due senza browser. `leggi-il-documento.ts` è il solo punto che conosce pdf.js e tesseract.js. `la-cifra-in-pagina.tsx` è ciò che si vede accanto a «Invia». `la-contabile-da-mandare.tsx` è la strada di un documento, dalla scelta all'esito, che stava in `routes/contabile.tsx`: adesso la usano le due pagine, e ognuna ci mette i suoi testi e il suo indirizzo. Lo spostamento è in un commit suo, senza altri cambi, con le prove di prima.
 
