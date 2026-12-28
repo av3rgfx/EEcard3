@@ -10,7 +10,7 @@ import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { TYPST } from "../src/typst.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, database, guarda, laPaginaIntera, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, database, dopoAverGuardato, guarda, laPaginaIntera, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 import { ELENA, preparaElena } from "./incassi.ts";
 import { CASA, CHIARA, LOCAZIONE, preparaIlPratello } from "./pratello.ts";
@@ -208,6 +208,8 @@ test.describe("Pezzo 6, storia 2. Passa Davide al posto di Marta, e cade la rete
     for (const pagina of [page, elena]) {
       await pagina.goto(`/lavoro/case/${CASA}`);
       await pagina.getByRole("link", { name: /^Registra la consegna/ }).click();
+      await expect(registra(pagina)).toBeVisible();
+      await dopoAverGuardato(pagina);
       await conDavide(pagina);
     }
 

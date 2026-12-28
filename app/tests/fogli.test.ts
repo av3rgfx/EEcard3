@@ -101,7 +101,7 @@ describe("le foto partono mentre si guarda", () => {
     b.fogli.aggiungi([foto("a"), foto("b")]);
     await passano(10 * TUTTE_LE_PAUSE);
     expect(b.testi()).toEqual(Array(1 + PRIMA_DI_RIPROVARE_MS.length).fill("a"));
-    expect(b.fogli.adesso().pagine[0]?.invio).toEqual({ stato: "ferma", siRiprova: true, testo: "Questa foto non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla." });
+    expect(b.fogli.adesso().pagine[0]?.invio).toEqual({ stato: "ferma", siRiprova: true, testo: "Questa foto non è arrivata: la rete si è interrotta, o qui va troppo piano. È ancora qui, non serve rifarla." });
     expect(b.fogli.perche()).toBeNull();
     senzaRete = false;
     b.fogli.riprova();

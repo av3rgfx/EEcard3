@@ -388,7 +388,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     // La rete cade mentre si carica: lo dice, e il file resta qui.
     await page.route("**/consegna/contabile", (route) => route.abort("internetdisconnected"));
     await contabile(page).setInputFiles(unFile("a.pdf", unPdf()));
-    await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.");
+    await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta, o qui va troppo piano. Il file è ancora qui: premi di nuovo dove prende meglio.");
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await page.unroute("**/consegna/contabile");
     await page.waitForTimeout(900);

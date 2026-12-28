@@ -120,9 +120,9 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
       // Due tocchi su «Ricevuto»: il secondo cade su «Annulla», e non lo ferma. Lo stesso con Invio, che ci porta il fuoco.
       await puntoComune(ricevuto, () => Promise.resolve(), ricevuto);
       expect(await toccaLiStesso(marta, daRicevuto.punto)).toEqual(["Ricevuto", "Annulla"]);
+      await marta.keyboard.press("Enter");
       await expect(parte(marta)).toBeVisible();
       await expect(annulla).toBeFocused();
-      await marta.keyboard.press("Enter");
       await expect.poll(() => quante(casa), { timeout: 14_000 }).toBe(1);
       await marta.context().close();
     });
@@ -149,8 +149,10 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
 
   test("dei soldi mandati da ƎE: due tocchi sulla casa in «Le mie case» non premono «Ricevuto»; aperta dal messaggio, il primo tocco conta subito", async ({ browser }) => {
     const marta = await daMarta(browser, "/casa");
+    await toccaAppenaCompare(marta, "main button", "Ricevuto");
     await marta.getByRole("link").filter({ hasText: "Via del Pratello 6" }).first().click();
-    await pulsante(marta, "Ricevuto").click();
+    await toccato(marta);
+    await expect(pulsante(marta, "Ricevuto")).toBeVisible();
     await expect(parte(marta)).toHaveCount(0);
     await marta.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await pulsante(marta, "Ricevuto").click();
@@ -226,13 +228,22 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
         await pagina.goto(`/casa/${casaN(casa)}`);
         await pulsante(pagina, "Ricevuto").click();
         const si = pagina.getByRole("main").locator("form[method=post] button").filter({ hasText: /^Sì, / });
-        await si.evaluate((e) => {
-          e.scrollIntoView({ block: "center" });
-        });
+        // L'attesa si ferma a metà: contata da qui, con la macchina lenta, sarebbe già finita. Se lo è, la domanda si riapre.
+        const fermaLAttesa = () =>
+          si.evaluate((e) => {
+            e.scrollIntoView({ block: "center" });
+            const attese = document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "non-ancora");
+            for (const attesa of attese) attesa.pause();
+            return attese.length;
+          });
+        while ((await fermaLAttesa()) === 0) await pagina.reload();
         const dove = await si.boundingBox();
         if (!dove) throw new Error("«Sì, ricevuto» non ha un posto nella pagina");
         const domanda = pagina.url();
         await pagina.mouse.click(dove.x + dove.width / 2, dove.y + dove.height / 2);
+        await si.evaluate(() => {
+          for (const attesa of document.getAnimations()) attesa.play();
+        });
         await pagina.waitForTimeout(IL_TEMPO_DI_LEGGERE);
         expect(pagina.url()).toBe(domanda);
         await expect(si).toBeVisible();
@@ -267,6 +278,37 @@ test.describe("due tocchi veloci nello stesso punto, dal telefono", () => {
       await expect(mese).not.toBeChecked();
     });
   }
+
+  // Intanto cambia la regola del compenso: la consegna si rifiuta, e il modulo riparte con un'altra cifra. Il secondo tocco la registrerebbe.
+  test("Sara, la cifra cambia mentre registra la consegna: il secondo tocco non registra quella nuova, che non ha ancora letto", async ({ page, context }) => {
+    const compenso = (di: number) =>
+      prova.pool.query(`begin; set local session_replication_role = replica; update incarico set compenso_valore = compenso_valore + ${String(di)} where casa_id = '${casaN(9)}'; commit`);
+    await saraEntra(page, context);
+    await page.goto(`/lavoro/case/${casaN(9)}/consegna`);
+    await page.getByLabel("Fattura del compenso").fill("12/2027");
+    await compenso(100);
+    await page.evaluate(() => {
+      // Il modulo rinasce con la cifra nuova: prima di allora il pulsante è ancora occupato.
+      const modulo = () => document.querySelector("form[aria-label=Consegna]");
+      const prima = modulo();
+      const guarda = new MutationObserver(() => {
+        const registra = modulo() !== prima && [...(modulo()?.querySelectorAll("button") ?? [])].find((b) => b.textContent.startsWith("Registra la consegna"));
+        if (!registra) return;
+        guarda.disconnect();
+        requestAnimationFrame(() => {
+          document.body.dataset.toccato = "si";
+          registra.click();
+        });
+      });
+      guarda.observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.getByRole("button", { name: "Registra la consegna" }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-toccato", "si");
+    await page.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await expect(page.getByText("Il conto è cambiato, e la consegna non è registrata.")).toBeVisible();
+    expect(await quanti("select count(*)::int as n from consegna where casa_id = $1", casaN(9))).toBe(0);
+    await compenso(-100);
+  });
 
   // Sara legge la conferma: «Torna alla casa» compare con lei, e un secondo tocco finito lì la porterebbe via prima che l'abbia vista.
   const compila = async (pagina: Page, quale: string) => {

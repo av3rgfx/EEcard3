@@ -413,7 +413,7 @@ export class Fogli {
     if (typeof risposta === "object") return risposta.rifiuto;
     switch (risposta) {
       case "caduta":
-        return "Questa foto non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.";
+        return "Questa foto non è arrivata: la rete si è interrotta, o qui va troppo piano. È ancora qui, non serve rifarla.";
       case "sito":
         return "Questa foto non è arrivata: in questo momento non riusciamo a prenderla. È ancora qui: riprova tra qualche minuto, o manda il PDF della banca.";
       default:

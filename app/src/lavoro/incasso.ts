@@ -117,7 +117,7 @@ export const entroQuando = (m: Pick<MeseDaIncassare, "mese" | "scadenza" | "paga
 // Nessun mese in elenco non vuol dire «sono tutti pagati»: chi deve ancora entrare non ne ha ancora uno, e un affitto così breve che nessun
 // mese arriva al giorno in cui si paga non ne ha mai avuti (sessione 7m).
 export const senzaUnMese = (chi: string, dal: string, oggi: string) =>
-  dal > oggi ? `Non c'è ancora un mese da pagare: l'affitto di ${chi} comincia ${ilGiorno(dal)}. Il primo mese si può registrare dal mese prima.` : "Per questo affitto non c'è un mese da pagare.";
+  dal > oggi ? `Non c'è ancora un mese da pagare: l'affitto di ${chi} comincia ${ilGiorno(dal)}. Ogni mese si può registrare già da quello prima.` : "Per questo affitto non c'è un mese da pagare.";
 
 // Con un acconto: quanto resta di ogni mese spuntato. Null se la somma li copre tutti.
 export function restaDaPagare(importo: number, mesi: readonly MeseDaIncassare[], comeDirlo = "Restano da pagare"): string | null {

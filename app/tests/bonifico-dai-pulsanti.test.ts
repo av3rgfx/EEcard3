@@ -128,7 +128,7 @@ test("Chiara entra a giugno dove oggi abita la sua società, che ha pagato tutto
   await prova.db.transaction((tx) => canoniDelMese.fai(tx, APRILE));
   for (const mese of [FEBBRAIO, MARZO, APRILE]) await incassaIn(prova.pool, 1, { giorno: "2027-03-04", mezzo: "bonifico", parti: [[mese, 91_000]] });
   const html = await ilBonifico();
-  expect(html).toContain("Non c&#x27;è ancora un mese da pagare: l&#x27;affitto di Chiara Monti comincia il 15 giugno 2027. Il primo mese si può registrare dal mese prima.");
+  expect(html).toContain("Non c&#x27;è ancora un mese da pagare: l&#x27;affitto di Chiara Monti comincia il 15 giugno 2027. Ogni mese si può registrare già da quello prima.");
   expect(html).toContain("Se sul conto c&#x27;è un altro bonifico, non registrarlo ancora");
   expect(html).not.toContain("tutti pagati");
 });

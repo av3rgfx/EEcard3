@@ -311,6 +311,7 @@ function Modulo({
   const [controllo] = invio;
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
   // Compare dov'era il pulsante della scheda: il secondo di due tocchi veloci cambierebbe il mese già spuntato (sessione 7m).
+  // Il modulo rinasce anche quando un rifiuto cambia le cifre: nemmeno lì un tocco registra ciò che non si è ancora letto.
   const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   // Rinato mentre si controllava un invio: quanto manca è cambiato, e la cifra qui sopra non è più quella scritta da Sara.
   const [rinato, setRinato] = useState(controllo !== null);

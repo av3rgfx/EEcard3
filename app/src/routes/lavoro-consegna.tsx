@@ -404,7 +404,8 @@ function Modulo({
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
-  // Il secondo di due tocchi su «Registra la consegna» toglierebbe la spunta a un incasso.
+  // Il secondo di due tocchi su «Registra la consegna» toglierebbe la spunta a un incasso. Il modulo rinasce anche quando un rifiuto cambia
+  // le cifre: nemmeno lì un tocco registra ciò che non si è ancora letto.
   const appenaAperta = useTuttoDaVedere(undefined, useDaUnaPagina());
   // Quando la contabile arriva, i pulsanti che l'hanno mandata spariscono e questi salgono dov'erano: il secondo di due tocchi registrerebbe la
   // consegna. Se è partita da sola nessuno stava premendo, e il primo tocco conta subito.

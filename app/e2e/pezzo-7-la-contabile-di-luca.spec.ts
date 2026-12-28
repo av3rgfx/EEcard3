@@ -240,7 +240,7 @@ test.describe("la contabile di Luca", () => {
     await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
     await luca.route("**/contabile/file?**", (r) => r.abort("connectionfailed"), { times: 1 });
     await invia(luca).click();
-    await expect(rifiuto).toHaveText("La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.", { timeout: 20_000 });
+    await expect(rifiuto).toHaveText("La contabile non è arrivata: la rete si è interrotta, o qui va troppo piano. Il file è ancora qui: premi di nuovo dove prende meglio.", { timeout: 20_000 });
     await guarda(luca, "p7-7h-rete-caduta");
     // Poi il file arriva e si perde la risposta: la pagina lo scopre da sé.
     await luca.route("**/contabile/file?**", async (r) => {

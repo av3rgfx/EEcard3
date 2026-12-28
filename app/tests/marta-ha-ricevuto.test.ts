@@ -702,6 +702,21 @@ describe("nessun mese aperto sparisce", () => {
     await righe("delete from account where email = 'bruno.nuovo@esempio.it'");
   });
 
+  // La casa 4 letta da chi la abita, con l'incarico nuovo che dice di pagare sul conto di Giorgio.
+  const chiAbitaPagaAGiorgio = async () => {
+    const giorgio = idDi("proprietario di un'altra casa");
+    await cambiaDovePaga(prova.pool, 4, "bonifico-proprietario", APRILE, giorgio);
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: giorgio }, { iban: ibanInventato("GIORGIO 1"), intestatario: "Giorgio Neri", giorno: APRILE, da: idDi("operatore") });
+    await conAccount(personaN(4), "chi.abita.quattro@esempio.it");
+    try {
+      return await laCasa("chi.abita.quattro@esempio.it", casaN(4));
+    } finally {
+      await righe("delete from account where email = 'chi.abita.quattro@esempio.it'");
+      await prova.pool.query("truncate conto_bancario cascade");
+    }
+  };
+  const causali = (casa: CasaInPagina) => casa.dove?.conto?.voci.slice(2).map((v) => v.copia.replace(/,.*/, ""));
+
   test("chi ha comprato la casa non conferma mai un mese di prima: legge di chiamare ƎE, e chi ha venduto non vede più niente", async () => {
     await creaCasa(prova.pool, 4, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
     await notte(MARZO);
@@ -716,14 +731,19 @@ describe("nessun mese aperto sparisce", () => {
     expect((await preme(GIORGIO, { affitto: locazioneN(4), per: "", mese: `${MARZO}/91000`, incarico: "1", modulo: randomUUID() } as RicevutoInPagina, { casaId: casaN(4) })).stato).toBe(404);
     expect((await apre(MARTA, `/casa/${casaN(4)}`)).stato).toBe(404);
     // Chi abita lì legge lo stesso, e non trova la causale di marzo da copiare: quei soldi andrebbero a chi non li può confermare (sessione 7m).
-    const idDiGiorgio = idDi("proprietario di un'altra casa");
-    await aMano(`update incarico set indicata_persona_id = '${idDiGiorgio}' where casa_id = '${casaN(4)}'`);
-    await contoInventato(prova.pool, ID_AGENZIA, { persona: idDiGiorgio }, { iban: ibanInventato("GIORGIO 1"), intestatario: "Giorgio Neri", giorno: APRILE, da: idDi("operatore") });
-    await conAccount(personaN(4), "chi.abita.quattro@esempio.it");
-    const inquilino = await laCasa("chi.abita.quattro@esempio.it", casaN(4));
-    await righe("delete from account where email = 'chi.abita.quattro@esempio.it'");
-    await prova.pool.query("truncate conto_bancario cascade");
+    const inquilino = await chiAbitaPagaAGiorgio();
     expect(inquilino.mesiDiPrima).toEqual(["Marzo: non risultano 910,00 €. Per questo mese chiama ƎE."]);
-    expect(inquilino.dove?.conto?.voci.slice(2).map((v) => v.copia.replace(/,.*/, ""))).toEqual(["Affitto aprile 2027"]);
+    expect(causali(inquilino)).toEqual(["Affitto aprile 2027"]);
+  });
+
+  test("se da aprile si paga a chi è entrato allora, e marzo lo conferma chi c'era già, la causale di marzo non sta accanto al conto nuovo (sessione 7m)", async () => {
+    await creaCasa(prova.pool, 4, { dovePaga: "bonifico-proprietario", dal: MARZO, attivaDal: MARZO });
+    await notte(MARZO);
+    await aMano(`insert into proprieta (casa_id, persona_id, agenzia_id, dal) values ('${casaN(4)}', '${idDi("proprietario di un'altra casa")}', '${ID_AGENZIA}', '2027-04-01')`);
+    il("2027-04-06");
+    await notte(APRILE);
+    const inquilino = await chiAbitaPagaAGiorgio();
+    expect(inquilino.mesiDiPrima).toEqual([expect.stringMatching(/^Marzo: .*Marta Ferri/)]);
+    expect(causali(inquilino)).toEqual(["Affitto aprile 2027"]);
   });
 });

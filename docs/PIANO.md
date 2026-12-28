@@ -101,6 +101,7 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - (32) **Obbligatoria.** Un accredito scritto con il mese sbagliato: gli stessi soldi, riscritti con il giorno giusto, passano senza domanda. Basterebbe una riga che non blocca, «È di 32 giorni fa: ricontrolla il mese».
 - (17) Senza JavaScript «È arrivato di meno» con il campo vuoto ridà la pagina senza dire perché (`arrivo.tsx`).
 - (20) Mentre la registrazione è in viaggio su una rete lenta il fuoco cade sulla pagina e non c'è nessun annuncio (`componenti.tsx`).
+- «Annulla», negli 8 secondi, per 0,7 secondi non risponde, e ogni tocco dato troppo presto fa ripartire l'attesa: chi lo tocca più volte in fretta non annulla finché non si ferma, e niente lo dice (rilettura finale della 7m).
 - (25) Per un giorno detto a voce si legge «accredito del…», parola della banca (`arrivo.ts`).
 - (26) Solo a mano: con la casa di un indirizzo e l'affitto di un'altra della stessa agenzia l'arrivo si registra e poi la pagina non si trova (`lavoro-arrivo.tsx`); senza JavaScript, una data sbagliata con «Me l'ha detto» parla dell'estratto conto, e una data a metà, o fuori dai limiti, nel campo nascosto ferma l'invio senza dirlo; il quaderno accetta dal database una fonte diversa da quella del suo arrivo, anche se l'app la scrive giusta.
 - (28) Dopo «Non è registrato: ci sono già dei soldi scritti» il fuoco torna in cima alla pagina (`lavoro-arrivo.tsx`, `lavoro-bonifico.tsx`).
@@ -119,6 +120,8 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - **Obbligatoria.** Se la banca trattiene 1 €, o manca una cifra piccola, il mese resta aperto per sempre: nessuno può dire «va bene così» (domanda aperta 5, STATUS.md).
 - «Contabili da confermare» per ƎE: se chi deve confermare non ha un account la contabile ci va subito, senza aspettare; non esce perché è vecchia; le più vecchie in cima, dieci righe e poi quante altre (revisione del pezzo 7, 7i).
 - Dai clienti simulati della 7m: con due mesi aperti chi paga fa a mente il totale (1.275,00 € più 95,00 €), e accanto a ogni causale manca la sua cifra; con due contabili «Vedi 1.275,00 € sul tuo conto?» non dice che è la somma di due bonifici; dopo «Ricevuto» per marzo ricompare lo stesso pulsante per aprile, e di fretta sembra che il primo non sia partito.
+- Se la rete cade mentre si manda la contabile, e intanto quei mesi sono stati pagati, si può leggere «premi di nuovo» dove il pulsante non c'è (`contabile.tsx`; rilettura finale della 7m).
+- Se l'unico mese aperto è uno di prima che nessuno può confermare, la causale è quella del mese in corso anche se è già pagato (`casa.ts`; rilettura finale della 7m).
 - Chi paga sul conto di ƎE non legge, nella sua casa, i mesi di prima ancora aperti; chi paga a chi possiede sì.
 - La coda è vicina al suo limite (23–28 ms su 30): rimisurata nella 7m, metà è il piano e metà la lettura. Prima di aggiungere gruppi si guarda qui.
 - Chi possiede venti case aspetta circa 80 ms e riceve 290 KB: niente si rompe, ma nessun limite lo guarda.

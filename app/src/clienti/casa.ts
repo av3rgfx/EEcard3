@@ -561,8 +561,8 @@ const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e l
 function mesiDellaCausale(casa: CasaDelCliente, oggi: string): string[] {
   const mese = casa.affitto?.mese;
   // Il resto dei mesi che andavano a chi possiede non si manda sul conto di ƎE.
-  // Né su quello di chi adesso possiede, se non può confermarli: per quei mesi c'è scritto di chiamare ƎE.
-  const diPrima = casa.dove === "bonifico-proprietario" ? casa.aperti.flatMap((a) => a.diPrima.filter((m) => m.confermano.length > 0).map((m) => m.mese)) : [];
+  // Né su quello di chi li riceve adesso, se quei mesi li conferma un altro, o nessuno: resterebbero aperti con i soldi già arrivati.
+  const diPrima = casa.dove === "bonifico-proprietario" ? casa.aperti.flatMap((a) => a.diPrima.filter((m) => m.confermano.some((c) => c.nome === casa.aChi?.nome)).map((m) => m.mese)) : [];
   // Il primo del mese, finché la notte non l'ha scritto, quello in corso manca comunque.
   const diOggi = mese ? (mese.manca > 0 ? mese.mese : null) : casa.affitto && delMeseDi(oggi);
   const mancano = [...diPrima, ...(diOggi ? [diOggi] : [])];

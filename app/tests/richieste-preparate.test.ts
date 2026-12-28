@@ -45,7 +45,7 @@ beforeAll(async () => {
   for (let n = 1; n <= 22; n += 1) await righe("insert into account (tipo, persona_id, email, email_verificata) values ('cliente', $1, $2, true)", [personaN(n), `inquilino.${String(n)}@esempio.it`]);
   await righe("insert into account (tipo, persona_id, email, email_verificata) values ('cliente', $1, 'irma@esempio.it', true)", [idCon("ffff", 1)]);
   chi = (await prova.db.select({ accountId: schema.account.id, personaId: schema.persona.id, nome: schema.persona.nome }).from(schema.account).innerJoin(schema.persona, eq(schema.persona.id, schema.account.personaId))) satisfies Chi[];
-});
+}, 60_000);
 afterAll(() => prova.chiudi());
 
 const conUnCollegamento = async <T>(leggi: (db: Database, pool: pg.Pool) => Promise<T>) => {
@@ -94,20 +94,18 @@ describe("la richiesta delle case, preparata una volta sola per collegamento", (
   });
 
   // Una pubblicazione aggiorna il database mentre l'app di prima è ancora accesa, con le sue richieste già preparate.
-  test("dopo una modifica del database, con l'app accesa, si legge ancora: anche ciò che è stato scritto dopo", async () => {
+  test.each(["auto", "force_generic_plan"])("dopo una modifica del database, con l'app accesa, si legge ancora: anche ciò che è stato scritto dopo (piano %s)", async (piano) => {
     await conUnCollegamento(async (db, pool) => {
-      for (const piano of ["auto", "force_generic_plan"]) {
-        await pool.query(`set plan_cache_mode = ${piano}`);
-        for (const { c, oggi } of casi()) await legge(db, c, oggi);
-        const colonna = `aggiunta_${piano.slice(0, 5)}`;
-        await righe(`alter table casa add column ${colonna} text; alter table arrivo add column ${colonna} text; alter table account add column ${colonna} text; create index on arrivo (${colonna})`);
-        // La funzione di «quanto manca», riscritta uguale: come fa una migrazione.
-        await righe((await righe<{ testo: string }>("select pg_get_functiondef('conto_del_mese'::regproc) as testo"))[0]?.testo ?? "");
-        await righe("analyze");
-        await righe("update persona set nome = nome || '.' where id = $1", [MARTA]);
-        const attese = await comeSempre();
-        for (const [n, { c, oggi }] of casi().entries()) expect(await legge(db, c, oggi), `${piano}, ${c.nome}, ${oggi}`).toBe(attese[n]);
-      }
+      await pool.query(`set plan_cache_mode = ${piano}`);
+      for (const { c, oggi } of casi()) await legge(db, c, oggi);
+      const colonna = `aggiunta_${piano.slice(0, 5)}`;
+      await righe(`alter table casa add column ${colonna} text; alter table arrivo add column ${colonna} text; alter table account add column ${colonna} text; create index on arrivo (${colonna})`);
+      // La funzione di «quanto manca», riscritta uguale: come fa una migrazione.
+      await righe((await righe<{ testo: string }>("select pg_get_functiondef('conto_del_mese'::regproc) as testo"))[0]?.testo ?? "");
+      await righe("analyze");
+      await righe("update persona set nome = nome || '.' where id = $1", [MARTA]);
+      const attese = await comeSempre();
+      for (const [n, { c, oggi }] of casi().entries()) expect(await legge(db, c, oggi), `${c.nome}, ${oggi}`).toBe(attese[n]);
     });
   });
 });

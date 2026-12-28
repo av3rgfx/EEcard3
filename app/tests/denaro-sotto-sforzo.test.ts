@@ -40,7 +40,7 @@ beforeAll(async () => {
   await prova.pool.query("insert into inquilino (locazione_id, persona_id, agenzia_id, dal) values ($1, $2, $3, $4)", [locazioneN(1), personaN(DAVIDE), ID_AGENZIA, FEBBRAIO]);
   await prova.db.transaction((tx) => canoniDelMese.fai(tx, FEBBRAIO));
   await cambiaDovePaga(prova.pool, 1, "agenzia", "2027-02-02");
-});
+}, 60_000);
 beforeEach(() => prova.pool.query("truncate arrivo, incasso, serie_delle_ricevute cascade"));
 afterAll(async () => {
   vi.useRealTimers();

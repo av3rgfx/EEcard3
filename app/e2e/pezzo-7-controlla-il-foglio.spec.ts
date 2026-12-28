@@ -620,7 +620,7 @@ test.describe("Controlla il foglio", () => {
     await expect(pagina.getByRole("heading", { name: "Pagina 3 di 3" })).toBeFocused(PREPARATA);
     await expect(pagina.getByText("Non è ancora arrivata: riprovo da sola fra poco.")).toBeVisible(PREPARATA);
     await guarda(pagina, "p7-7k-riprova-da-sola");
-    await expect(pagina.getByRole("alert")).toHaveText("Pagina 3. Questa foto non è arrivata: la rete si è interrotta. È ancora qui, non serve rifarla.", { timeout: 30_000 });
+    await expect(pagina.getByRole("alert")).toHaveText("Pagina 3. Questa foto non è arrivata: la rete si è interrotta, o qui va troppo piano. È ancora qui, non serve rifarla.", { timeout: 30_000 });
     // Il numero segue la pagina.
     await pagina.getByRole("button", { name: "Sposta prima la pagina 3" }).click();
     await expect(pagina.getByRole("alert")).toHaveText(/^Pagina 2\. Questa foto/);
@@ -1012,7 +1012,7 @@ test.describe("Controlla il foglio", () => {
     await invia(pagina);
     await pagina.waitForTimeout(500);
     await ricaricaEFerma();
-    await expect(pagina.getByRole("alert")).toHaveText("La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.", { timeout: 30_000 });
+    await expect(pagina.getByRole("alert")).toHaveText("La contabile non è arrivata: la rete si è interrotta, o qui va troppo piano. Il file è ancora qui: premi di nuovo dove prende meglio.", { timeout: 30_000 });
     await pagina.unroute(/contabile\/file/);
     await invia(pagina);
     await inviata(pagina);

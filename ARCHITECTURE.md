@@ -1751,10 +1751,10 @@ I controlli di fine pezzo ([ticket](.scratch/bonifico-con-contabile/01-revisione
 Le ultime tre non sono state toccate. Della coda metà è il piano e metà la lettura: è già a 23–28 ms su 30, e si riprende nel pezzo 9 prima di aggiungere altro.
 **I dati grandi arrivano adesso fino al mese in corso:** prima si fermavano, e la casa di chi abita non aveva mai un mese aperto da leggere. Con quelli il ramo principale sforava in quasi ogni giro.
 
-**Il secondo di due tocchi** (`useTuttoDaVedere`, `src/componenti.tsx`): ciò che prende il posto di quello che si è appena toccato non risponde per 0,7 secondi, né al dito né con Invio. Il fuoco e Tab vanno come sempre. Vale nelle risposte di chi riceve, in «Registra il bonifico», «Registra l'incasso», «Soldi arrivati a…», «Registra la consegna» e nella pagina di ciò che si è registrato; non quando la pagina si apre dal suo indirizzo o da un messaggio. *Prima* due tocchi su «Annulla» confermavano i soldi, e due sul pulsante della scheda toglievano la spunta al mese. Senza JavaScript lo fa lo stile (`.fra-un-attimo`): «Sì, ricevuto» compare dopo 0,7 secondi; con JavaScript no, perché un pulsante nascosto non prende il fuoco.
+**Il secondo di due tocchi** (`useTuttoDaVedere`, `src/componenti.tsx`): ciò che prende il posto di quello che si è appena toccato non risponde per 0,7 secondi, né al dito né con Invio. Il fuoco e Tab vanno come sempre. Vale nelle risposte di chi riceve, in «Registra il bonifico», «Registra l'incasso», «Soldi arrivati a…», «Registra la consegna» e nella pagina di ciò che si è registrato; anche quando un rifiuto cambia le cifre di quei moduli, perché un secondo tocco registrerebbe quelle nuove senza che nessuno le abbia lette; non quando la pagina si apre dal suo indirizzo o da un messaggio. *Prima* due tocchi su «Annulla» confermavano i soldi, e due sul pulsante della scheda toglievano la spunta al mese. Senza JavaScript lo fa lo stile (`.fra-un-attimo`): «Sì, ricevuto» compare dopo 0,7 secondi; con JavaScript no, perché un pulsante nascosto non prende il fuoco.
 
 **Lo stesso bonifico in due case** (voce 16): la domanda «Questi soldi sono già scritti?» guarda anche i soldi arrivati alla stessa persona, o a una società che rappresenta oggi, da un'altra casa affittata allo stesso inquilino, e dice quale. *Limite:* non vede quelli mandati da ƎE per l'altra casa, né chi abita legato alle due case solo tramite una società (17-bis).
-**La causale** dice il mese che manca, e non sempre quello in corso (voce 18): una per mese, al massimo tre (i due più vecchi e l'ultimo). Un mese di cui la contabile è già partita non c'è.
+**La causale** dice il mese che manca, e non sempre quello in corso (voce 18): una per mese, al massimo tre (i due più vecchi e l'ultimo). Un mese di cui la contabile è già partita non c'è, e nemmeno uno di prima che chi riceve oggi non può confermare: i soldi arriverebbero e il mese resterebbe aperto. Chi paga sul conto di ƎE legge solo il mese in corso.
 **Se la risposta si perde** (voci 3 e 69): chi salva di nuovo lo stesso conto legge che è salvato, e non «è cambiato intanto»; chi manda la contabile, quando la rete torna, legge se quella che c'è è la sua. **Il file non passa da solo al mese dopo** (voce 39): se marzo intanto è pagato, si dice che non è partito e per quale mese si può ancora mandare.
 
 **Chi resta fermo non blocca gli altri** (voci 59, 57 e 55):
@@ -1762,7 +1762,7 @@ Le ultime tre non sono state toccate. Della coda metà è il piano e metà la le
 | | Prima | Adesso |
 |---|---|---|
 | un incasso fermo ad aspettare il database tiene ferma la fila dei file | 10–30 s | al massimo 5 s |
-| un file che arriva pochissimo per volta | senza limite | almeno 50 KB al secondo, dopo il primo minuto |
+| un file che arriva pochissimo per volta | senza limite | almeno 50 KB al secondo, dopo il primo minuto; chi manda legge che la rete si è interrotta «o qui va troppo piano» |
 | il file non parte più | la pagina aspetta e basta | dopo 30 s chiede com'è andata |
 | il file è partito, la risposta non arriva | lo stesso | dopo 90 s |
 

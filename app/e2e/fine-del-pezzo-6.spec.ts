@@ -180,6 +180,7 @@ test.describe("Fine del pezzo 6", () => {
     await expect(page.getByRole("checkbox", { name: new RegExp(`^${MESE_PRIMA}`, "i") })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: new RegExp(`^${ilMese(PRIMO)}`, "i") })).not.toBeChecked();
     await expect(caricata).toBeVisible();
+    await dopoAverGuardato(page);
     await page.getByRole("button", { name: "Riprova" }).click();
     await expect(page.getByRole("heading", { level: 1, name: /^Consegna registrata/ })).toBeVisible();
     const { rows } = await prova.pool.query("select importo from consegna where casa_id = $1", [casaN(3)]);
