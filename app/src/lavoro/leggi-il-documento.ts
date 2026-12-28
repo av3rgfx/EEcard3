@@ -16,14 +16,13 @@ const PAROLE = 8;
 const POCO_TESTO = 40;
 const LATO_DI_UNA_PAGINA = 2000;
 
-// Finché dura il lavoro. Se si smette, o se il Worker si rompe, chi aspetta lo sa subito.
+// Finché dura il lavoro; chi chiama ha appena guardato che «segnale» non dica già basta. Se si smette, o se il Worker si rompe, chi aspetta lo sa subito.
 async function conUnWorker<T>(worker: Worker, segnale: AbortSignal, lavoro: () => Promise<T>): Promise<T> {
   try {
     return await new Promise<T>((si, no) => {
       const basta = () => {
         no(new Error("Lettura fermata"));
       };
-      if (segnale.aborted) basta();
       segnale.addEventListener("abort", basta, { once: true });
       worker.addEventListener("error", basta, { once: true });
       lavoro().then(si, no);

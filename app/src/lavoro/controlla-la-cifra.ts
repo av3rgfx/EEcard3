@@ -28,15 +28,12 @@ export async function controllaLaCifra(cosa: DaLeggere, attese: readonly number[
   segnale.addEventListener("abort", smetti);
   const sveglia = setTimeout(smetti, QUANTO_SI_ASPETTA_MS);
   try {
-    if (segnale.aborted) smetti();
     return await Promise.race([
       cerca(cosa, attese, giaLetti, strumenti, basta.signal),
       new Promise<never>((_, no) => {
-        const fine = () => {
+        basta.signal.addEventListener("abort", () => {
           no(new Error("Tempo finito"));
-        };
-        if (basta.signal.aborted) fine();
-        basta.signal.addEventListener("abort", fine);
+        });
       }),
     ]);
   } catch {

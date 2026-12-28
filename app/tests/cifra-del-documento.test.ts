@@ -20,6 +20,10 @@ describe("la cifra c'è, comunque sia scritta", () => {
     expect([ce("95,50 EUR", 9_550), ce("1.180,05", 118_005), ce("12.750,00", 1_275_000), ce("1.234.567,89", 123_456_789), ce("€ 95", 9_500)]).toEqual([true, true, true, true, true]);
   });
 
+  test("con uno spazio in mezzo può essere una cifra sola, o l'ultima di due colonne", () => {
+    expect([ce("Rata 3 275,00 EUR", 27_500), ce("Rata 3 275,00 EUR", 327_500), ce("Rata 3 275,00 EUR", 7_500)]).toEqual([true, true, false]);
+  });
+
   test("qualunque cifra, scritta come la scrive Connetto", () => {
     void fc.assert(fc.property(fc.integer({ min: 1, max: 99_999_999 }), (cifra) => ce(`Beneficiario Marta Ferri ${euro(cifra)} causale affitto`, cifra)));
   });
