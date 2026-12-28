@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Rotella, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
+import { principaleNelFoglio, Rotella, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
 import { controllaLaCifra, type DaLeggere, type Esito, type GiaLetti } from "./controlla-la-cifra.ts";
 import { euro, unita } from "./importi.ts";
 
@@ -113,16 +113,17 @@ export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: st
   };
   return { premi, aspetta, zona };
 }
+export const COMUNQUE = "Carica comunque";
 // Non è il pulsante del modulo: con «Invio» da tastiera, da un altro campo, non si carica niente comunque.
-export const CaricaComunque = ({ fermo, premi }: { fermo: boolean; premi: (evento: React.MouseEvent, comunque: boolean) => void }) => (
+export const CaricaComunque = ({ fermo, forte, premi }: { fermo: boolean; forte: boolean; premi: (evento: React.MouseEvent, comunque: boolean) => void }) => (
   <button
     type="button"
     disabled={fermo}
     onClick={(evento) => {
       premi(evento, true);
     }}
-    className={`${secondarioNelFoglio} disabled:opacity-60`}>
-    Carica comunque
+    className={`${forte ? principaleNelFoglio : secondarioNelFoglio} disabled:opacity-60`}>
+    {COMUNQUE}
   </button>
 );
 

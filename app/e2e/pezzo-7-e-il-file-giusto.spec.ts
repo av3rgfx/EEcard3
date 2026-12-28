@@ -78,6 +78,8 @@ test.describe("è il file giusto?", () => {
   const INVIA = "Invia a Marta Ferri";
   const riquadro = (pagina: Page) => pagina.locator("#cifra-avviso");
   const avvisa = (pagina: Page, testo: string) => expect(riquadro(pagina)).toHaveText(testo, LETTA);
+  // Il primo è quello forte.
+  const sceltaConLAvviso = (pagina: Page) => pagina.getByText(new RegExp(`^(${ALTRO}|${COMUNQUE})$`)).allTextContents();
   const inviata = (pagina: Page) => expect(pagina.getByText("Contabile inviata a Marta Ferri.")).toBeVisible(LETTA);
 
   test("il PDF della banca: l'importo c'è, si dice e basta; si scarica solo ciò che legge i PDF, e solo dopo averlo scelto", async ({ browser }) => {
@@ -269,6 +271,8 @@ test.describe("è il file giusto?", () => {
     await pagina.route("**/pdf.worker.min.mjs", (strada) => strada.abort());
     await scegli(pagina, unPdf());
     await avvisa(pagina, NON_PARTE);
+    // Il file di solito è quello giusto: qui si manda, e cambiarlo viene dopo. Se invece la cifra manca, prima si cambia.
+    expect(await sceltaConLAvviso(pagina)).toEqual([COMUNQUE, ALTRO]);
     await guarda(pagina, "p7-7l-il-controllo-non-parte");
     await premi(pagina, COMUNQUE);
     await inviata(pagina);
@@ -319,11 +323,35 @@ test.describe("è il file giusto?", () => {
     await pagina.context().close();
   });
 
+  test("mentre si legge una foto se ne sceglie un'altra che non va: resta quella di prima, e si ricomincia a leggerla", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    let lascia = () => {};
+    const aperto = new Promise<void>((r) => (lascia = r));
+    await pagina.route("**/tesseract.js-*/worker.min.js", async (strada) => {
+      await aperto;
+      await strada.continue().catch(() => undefined);
+    });
+    await fotografa(pagina, await fotoDelFoglio({ righe: SUL_FOGLIO }));
+    await comE(pagina);
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles({ name: "spese.txt", mimeType: "text/plain", buffer: Buffer.from("Niente di utile") });
+    await expect(pagina.getByText("spese.txt").first()).toBeVisible();
+    // Lasciata a metà non è un controllo che non parte.
+    await expect(pagina.getByText(LEGGE)).toBeVisible();
+    await expect(riquadro(pagina)).toHaveCount(0);
+    lascia();
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await pagina.context().close();
+  });
+
   test("la foto della bolletta: si chiede se è il file giusto, e con una schermata dell'app della banca l'avviso se ne va", async ({ browser }) => {
     const { pagina } = await entra(browser);
     await fotografa(pagina, await fotoDelFoglio({ righe: DELLA_BOLLETTA, testo: "Bolletta dell'energia" }));
     await comE(pagina);
     await avvisa(pagina, NON_C_E);
+    // La riga che dice quando parte nomina il pulsante che c'è.
+    await expect(pagina.getByText(`finché non premi «${COMUNQUE}».`)).toBeVisible();
+    expect(await sceltaConLAvviso(pagina)).toEqual([ALTRO, COMUNQUE]);
     await guarda(pagina, "p7-7l-foto-della-bolletta");
     await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles(foto(await sharp(await unaSchermata()).jpeg().toBuffer(), "schermata.jpg"));
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);

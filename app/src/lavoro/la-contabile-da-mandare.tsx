@@ -279,6 +279,9 @@ export function IlDocumento({ contabile: { mostrato, fotografate, leggo, campo, 
 // Dove si preme: ciò che si deve sapere prima, e i pulsanti. «controlla»: al loro posto, mentre si chiede al server com'è andata.
 export function DoveSiPreme({ contabile: { fotografate, scegli, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, daFoto, caricata, parteDaSolo }, parole, pulsante, perche, controlla, fuoriDalModulo = false }: { contabile: LaContabile; parole: Omit<InParole, "foto">; pulsante: string; perche: string | null; controlla: React.ReactNode; fuoriDalModulo?: boolean }) {
   const foto = daFoto ? fotografate.pagine.length : 0;
+  // Se il controllo non parte il file di solito è quello giusto: il pulsante forte lo manda. Se no, prima se ne sceglie un altro.
+  const forte = cifra.avviso === "non-parte";
+  const comunque = cifra.avviso && <CaricaComunque fermo={inCorso} forte={forte} premi={premi} />;
   return (
     <div ref={zona} className="flex flex-col gap-3">
       {/* L'avviso di una foto che non si apre sta in alto, e può non essersi mai visto: da qui partirebbe una contabile con una pagina in meno. */}
@@ -305,10 +308,11 @@ export function DoveSiPreme({ contabile: { fotografate, scegli, inCorso, sceltaF
       {/* Quando è già caricata resta solo «Cambia file», qui sopra. */}
       {controlla ?? (!parteDaSolo && !caricata && (
         <div className={`${filaDelFoglio} laterale:items-start`}>
-          {/* Con l'avviso il primo è un altro file, e «Invia» diventa «Carica comunque». */}
+          {/* Con l'avviso «Invia» diventa «Carica comunque». */}
+          {forte && comunque}
           {!cifra.avviso && <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso || aspetta} {...(fuoriDalModulo && { premi })} />}
-          {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, foto)} accetta={PDF_O_FOTO} piu fermo={sceltaFerma} scegli={scegli} aspetto={`${cifra.avviso ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
-          {cifra.avviso && <CaricaComunque fermo={inCorso} premi={premi} />}
+          {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, foto)} accetta={PDF_O_FOTO} piu fermo={sceltaFerma} scegli={scegli} aspetto={`${cifra.avviso && !forte ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
+          {!forte && comunque}
         </div>
       ))}
     </div>

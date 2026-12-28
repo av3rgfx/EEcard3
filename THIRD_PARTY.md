@@ -38,7 +38,7 @@ Le licenze delle librerie dentro i file che il browser scarica stanno in un file
   https://github.com/mozilla/pdf.js
 - tesseract.js 7.0.0 e tesseract.js-core 7.0.0, Apache-2.0, versione fissa (28/12/2026): leggono le foto. Di tesseract.js si usa solo il Worker.
   https://github.com/naptha/tesseract.js · https://github.com/naptha/tesseract.js-core
-- @tesseract.js-data/ita 1.0.0, Apache-2.0, versione fissa (28/12/2026): i dati per l'italiano.
+- @tesseract.js-data/ita 1.0.0, versione fissa (28/12/2026): i dati per l'italiano. Il pacchetto dichiara MIT senza il testo; i dati vengono da tesseract-ocr/tessdata_best, Apache-2.0.
   https://github.com/naptha/tessdata
 
 Questi quattro si servono come sono, fuori dai file fatti dalla costruzione: le loro licenze, e quelle di ciò che hanno dentro (testi in `app/licenze-degli-strumenti.md`), le aggiunge `app/strumenti-del-telefono.ts` allo stesso `/licenze.md`.

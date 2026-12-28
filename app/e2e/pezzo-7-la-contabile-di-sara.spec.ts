@@ -121,6 +121,7 @@ test.describe("la contabile di Sara", () => {
     await expect(riquadro(page)).toHaveText(NON_C_E("1.275,00"), LETTA);
     expect(mandate()).toEqual([]);
     await nonSiRegistra(page);
+    await expect(pulsante(page, "Registra la consegna")).toHaveAccessibleDescription("Prima scegli un altro file, o carica comunque questo.");
     await perTutti(page, "p7-7l-sara-netto-non-trovato");
     await senzaErroriDiAccessibilita(page);
     // Chi preme subito non l'ha ancora visto.

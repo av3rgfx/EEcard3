@@ -400,7 +400,9 @@ function Modulo({
   const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
   const inCaricamento = impedimento?.perche === "contabile" && (delBonifico.parteDaSolo || delBonifico.inCorso || delBonifico.aspetta);
-  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? (inCaricamento ? "La contabile si sta caricando." : inParole(impedimento, ora.chi)) : null;
+  // Il netto non si trova, o non si sa: che cosa fare è sopra, accanto al file.
+  const decide = impedimento?.perche === "contabile" && delBonifico.caricata === null && delBonifico.cifra.avviso !== null;
+  const motivo = impedimento && (conJavaScript || campi || senzaRegola) ? (inCaricamento ? "La contabile si sta caricando." : decide ? "Prima scegli un altro file, o carica comunque questo." : inParole(impedimento, ora.chi)) : null;
   const daCorreggere = impedimento && campoDi(impedimento);
   // Il campo a cui si riferisce il motivo: lo screen reader lo legge anche lì. Mentre si compila non è ancora un errore.
   const delModulo = (nome: string, valore: string, descritto?: string) => ({

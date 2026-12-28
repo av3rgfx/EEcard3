@@ -12,6 +12,7 @@ import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import type { Rifiuto } from "../lavoro/contabile.ts";
 import { rifiutoPerChiAbita } from "../lavoro/contabile-di-chi-abita.ts";
 import { unita } from "../lavoro/importi.ts";
+import { COMUNQUE } from "../lavoro/la-cifra-in-pagina.tsx";
 import { DoveSiPreme, type EsitoDellInvio, IlDocumento, useLaContabile } from "../lavoro/la-contabile-da-mandare.tsx";
 import { siStaRegistrando } from "../lavoro/una-volta-sola.server.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
@@ -189,7 +190,7 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
           {!soloUna && <PerQualeCanone scelte={scelte} scelta={mesi} scegli={setQuale} fermo={contabile.inCorso} conIlNome={!unoSolo} />}
           <IlDocumento contabile={contabile} />
           <p className="text-secondario text-testo-secondario first-letter:uppercase wrap-anywhere">
-            {mostrato.stato !== "buono" && `${chiLaApre} non vede ${sostituisce !== null ? "quella nuova" : "niente"} finché non premi «${pulsante}». `}
+            {mostrato.stato !== "buono" && `${chiLaApre} non vede ${sostituisce !== null ? "quella nuova" : "niente"} finché non premi «${contabile.cifra.avviso ? COMUNQUE : pulsante}». `}
             {`La possono aprire solo ${chiLaApre}, ƎE e tu. Chi abita con te e gli altri proprietari leggono solo che l'hai mandata.`}
           </p>
           {siPuoInviare && (
