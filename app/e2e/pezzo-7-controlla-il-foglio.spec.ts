@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, expect, type Page, type Request, type Route, test } from "@playwright/test";
 import sharp from "sharp";
-import { BIANCO_SU_GRIGIO, fotoDelFoglio, INGANNANO, SEGRETI, SUL_TAVOLO, sullaFoto, unaFoto } from "../prova/foto-finte.ts";
+import { BIANCO_SU_GRIGIO, fotoDelFoglio, INGANNANO, SEGRETI, SUL_TAVOLO, sullaFoto, unaFoto, VALE_IL_PIU_GRANDE } from "../prova/foto-finte.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
@@ -741,7 +741,7 @@ test.describe("Controlla il foglio", () => {
     await expect(avviso).toBeFocused(PREPARATA);
     await letto();
     // Due fogli trovati: chi ascolta sa di quale pagina è ogni pulsante.
-    await aggiungi(pagina, jpeg(await fotoDelFoglio({ grana: 7 }), "4.jpg"));
+    await aggiungi(pagina, jpeg(await fotoDelFoglio(VALE_IL_PIU_GRANDE), "4.jpg"));
     for (const n of [3, 4]) for (const nome of ["Raddrizza il foglio", "Usa così com'è", "Su", "Angolo dopo", "Angolo in alto a destra"]) await expect(pagina.getByRole("button", { name: `${nome} pagina ${String(n)}`, exact: true })).toBeVisible(PREPARATA);
     await expect(pagina.getByRole("button", { name: "Invia a Marta Ferri" })).toHaveAccessibleDescription("Prima raddrizza la pagina 3, o usala così com'è.");
     await senzaErroriDiAccessibilita(pagina);

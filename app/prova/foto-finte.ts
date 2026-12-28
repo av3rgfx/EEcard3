@@ -95,9 +95,11 @@ export const INGANNANO: Record<string, SulTavolo> = {
   "striscia sottile": { angoli: [[0.164, 0.087], [0.817, 0.131], [0.884, 0.916], [0.156, 0.83]], tavolo: [150, 110, 80], stampa: `<rect x="0" y="0" width="1000" height="36" fill="#0b57d0"/>${scritta(80, 26, 22, "#fff", "BANCA DI PROVA, 3 marzo 2027")}` },
   "riquadro bianco": { angoli: [[0.172, 0.084], [0.789, 0.146], [0.877, 0.88], [0.159, 0.87]], tavolo: [192, 192, 190], stampa: `<rect width="1000" height="1414" fill="#a8c4dc"/><rect x="70" y="250" width="860" height="800" fill="#fff"/>${scritta(80, 140, 44, "#111", "BANCA DI PROVA, 3 marzo 2027")}${scritta(110, 420, 40, "#111", "Bonifico a MARTA FERRI")}${scritta(110, 560, 40, "#111", "Causale: affitto marzo 2027")}${scritta(80, 1180, 44, "#111", "TOTALE 1.275,00 EUR")}` },
 };
-// Un totale scritto in bianco su una fascia grigia: schiarendo la carta spariva. Questo foglio si trova solo se vale il più grande visto almeno due
-// volte. Le linee devono comparire anche se cambia di poco come il browser riduce le foto: con sei grane questa si trova 6 volte, quella di sopra 5.
+// Le linee compaiono su questi due fogli e su quello di sopra. Devono comparire anche se cambia di poco come il browser riduce le foto: con sei grane si
+// trovano 6, 6 e 5 volte. Il primo ha un totale in bianco su una fascia grigia, che schiarendo la carta spariva, e si trova solo se un foglio va visto
+// almeno due volte. Il secondo solo se vale il più grande, e non il più visto.
 export const BIANCO_SU_GRIGIO: SulTavolo & { angoli: Quattro } = { angoli: [[0.162, 0.133], [0.804, 0.131], [0.832, 0.896], [0.05, 0.858]], tavolo: [44, 62, 104], stampa: `<rect x="120" y="1100" width="760" height="124" fill="#8c8c8c"/>${scritta(300, 1170, 21, "#fff", "TOTALE 1.275,00 EUR")}` };
+export const VALE_IL_PIU_GRANDE: SulTavolo = { angoli: [[0.096, 0.111], [0.901, 0.061], [0.818, 0.882], [0.075, 0.851]], tavolo: [40, 60, 90] };
 
 // La foto più pesante che il server accetta: ogni colore di ogni punto è acceso o spento a caso, ogni volta diversa. 2000 × 2000 pesa 12,9 MB.
 // Con «grigia» i punti sono bianchi o neri: arriva più leggera, ma riscritta pesa di più.
