@@ -197,6 +197,7 @@ function Contabili({ quali: { daConfermare, risposte, degliAltri }, telefono }: 
               <span className="font-forte">Contabile da confermare</span>, {unita(c.quando)}
             </span>
           </p>
+          {c.mancano && <p className="text-base font-forte tabular-nums wrap-anywhere">{unita(c.mancano)}</p>}
           <p className="text-base wrap-anywhere">
             <ConIlNumero testo={unita(c.poi)} telefono={telefono} />
           </p>

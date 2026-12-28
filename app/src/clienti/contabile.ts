@@ -23,10 +23,11 @@ export const paginaDellaContabile = (casa: Pick<CasaDelCliente, "casaId" | "ruol
   `/casa/${casa.casaId}/contabile?${new URLSearchParams({ come: comeDi(casa), ...altro }).toString()}`;
 
 // Quanto manca di un mese che la pagina mostra, e se ne è già arrivata una parte; o null se non lo sa.
-function delMese({ affitto, aperti }: CasaDelCliente, mese: string): { manca: number; inParte: boolean } | null {
-  const nelConto = [...(affitto?.mese ? [affitto.mese] : []), ...(affitto?.inAnticipo ?? [])].map((m) => ({ mese: m.mese, manca: m.manca, inParte: m.manca < m.canone + m.oneri }));
-  const nonConfermati = aperti.flatMap((a) => [...a.diPrima, ...(a.tocca ? [a.tocca] : [])]).map((m) => ({ mese: m.mese, manca: m.manca, inParte: m.manca < m.dovuto }));
-  return [...nelConto, ...(affitto?.prossimo ? [affitto.prossimo] : []), ...nonConfermati].find((m) => m.mese === mese) ?? null;
+function delMese({ affitto, aperti }: CasaDelCliente, mese: string): { manca: number; dovuto: number | null; inParte: boolean } | null {
+  const nelConto = [...(affitto?.mese ? [affitto.mese] : []), ...(affitto?.inAnticipo ?? [])].map((m) => ({ mese: m.mese, manca: m.manca, dovuto: m.canone + m.oneri }));
+  const nonConfermati = aperti.flatMap((a) => [...a.diPrima, ...(a.tocca ? [a.tocca] : [])]);
+  const m = [...nelConto, ...(affitto?.prossimo ? [{ ...affitto.prossimo, dovuto: null }] : []), ...nonConfermati].find((x) => x.mese === mese);
+  return m ? { manca: m.manca, dovuto: m.dovuto, inParte: m.dovuto !== null && m.manca < m.dovuto } : null;
 }
 export const mancaDi = (casa: CasaDelCliente, mese: string) => delMese(casa, mese)?.manca ?? null;
 const inTutto = (casa: CasaDelCliente, mesi: readonly string[]) => {
@@ -45,8 +46,9 @@ export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(
 export const daConfermareLui = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.aLui && c.aspettano.length > 0);
 
 export type LeContabiliInPagina = {
-  // Le sue da confermare: quando, che cosa succede adesso, e i collegamenti. «prima»: quella che ha sostituito.
-  daConfermare: { id: string; quando: string; poi: string; vedi: string; sostituisci: string; prima: string | null }[];
+  // Le sue da confermare: quando, che cosa succede adesso, e i collegamenti. «prima»: quella che ha sostituito. «mancano»: di un mese
+  // pagato in parte, quanto resta (sessione 7m).
+  daConfermare: { id: string; quando: string; mancano: string | null; poi: string; vedi: string; sostituisci: string; prima: string | null }[];
   // Le sue già chiuse, finché quel mese è aperto.
   risposte: { id: string; testo: string; vedi: string }[];
   // Di un altro: che c'è e di chi è, e nient'altro.
@@ -55,19 +57,30 @@ export type LeContabiliInPagina = {
   carica: { href: string; testo: string; perche: string | null; insieme: boolean } | null;
 };
 
-const chiLaConferma = (c: Pick<ContabileDelCliente, "a" | "daSolo">) => (c.daSolo ? `Lo conferma ${c.a}, quando vede i soldi sul conto.` : `Lo conferma ${c.a} tramite ƎE, quando vede i soldi sul conto.`);
+const chiLaConferma = (c: Pick<ContabileDelCliente, "a" | "daSolo">, cheCosa = "i soldi") => `Lo conferma ${c.a}${c.daSolo ? "" : " tramite ƎE"}, quando vede ${cheCosa} sul conto.`;
+// Una nuova dopo che è arrivata una parte può essere del resto, o aver solo cambiato quella sbagliata: non si sa, e quanto manca resta scritto.
+const quantoManca = (casa: CasaDelCliente, mesi: readonly string[], oggi: string) => {
+  const inParte = mesi.flatMap((mese) => {
+    const m = delMese(casa, mese);
+    return m?.inParte && m.dovuto !== null ? [`${mesi.length > 1 ? `Di ${nomiDeiMesi([mese], oggi)} mancano` : "Mancano"} ${euro(m.manca)} su ${euro(m.dovuto)}.`] : [];
+  });
+  return inParte.length > 0 ? inParte.join(" ") : null;
+};
 
 function daConfermare(casa: CasaDelCliente, c: Aperta, oggi: string): LeContabiliInPagina["daConfermare"][number] {
   const { id, inviata, unaParteDopo, sostituisce } = c.siApre;
   const quanto = inTutto(casa, c.aspettano);
   const scaduto = casa.aperti.some((a) => a.diPrima.some((m) => c.aspettano.includes(m.mese))) || (c.aspettano.includes(delMeseDi(oggi)) && oggi > (casa.affitto?.mese?.scadenza ?? oggi));
-  const conferma = c.daSolo ? `Il canone risulta pagato quando ${c.a} vede ${quanto === null ? "i soldi" : `i ${euro(quanto)}`} sul conto e lo conferma.` : chiLaConferma(c);
+  const cheCosa = quanto === null ? "i soldi" : `i ${euro(quanto)}`;
+  const conferma = c.daSolo ? `Il canone risulta pagato quando ${c.a} vede ${cheCosa} sul conto e lo conferma.` : chiLaConferma(c, cheCosa);
   // Con un mese pagato in parte, o se dopo l'invio è arrivato qualcosa e lei aspetta ancora, può toccare a chi paga: che non deve fare nulla non si sa.
   const poi = unaParteDopo || c.aspettano.some((m) => delMese(casa, m)?.inParte) ? conferma : `${conferma} Finché non conferma non devi fare nulla, e non ti arriva nessun sollecito.`;
   const soloDiOggi = c.aspettano.length === 1 && c.aspettano[0] === delMeseDi(oggi);
   return {
     id,
     quando: `${soloDiOggi ? "" : `${perI(c.aspettano, oggi)}, `}inviata ${nelGiorno(inviata, oggi)}`,
+    // Del mese di oggi, se la parte è arrivata dopo l'invio, lo dice già il titolo della casa.
+    mancano: unaParteDopo && soloDiOggi ? null : quantoManca(casa, c.aspettano, oggi),
     // Dopo la scadenza c'è anche qualcuno a cui chiedere: prima farebbe pensare che qualcosa non va.
     poi: scaduto ? `${poi} Se dopo qualche giorno è ancora così, chiama ƎE.` : poi,
     vedi: fileDellaContabile(id),
