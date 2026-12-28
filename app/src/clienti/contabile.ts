@@ -39,7 +39,7 @@ type Aperta = ContabileDelCliente & { siApre: SiApre };
 const siApre = (c: ContabileDelCliente): c is Aperta => c.siApre !== null;
 // Le sue che aspettano ancora, e quella del mese di oggi: è il fatto del mese. Se dopo l'invio ne è arrivata una parte, il fatto torna a
 // essere quanto manca (PRODUCT.md §12, 26/12/2026): chi l'ha mandata deve ancora pagare il resto. Se era già arrivata prima, la contabile è del resto.
-const sueInAttesa = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.sua && c.aspettano.length > 0);
+export const sueInAttesa = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.sua && c.aspettano.length > 0);
 export const laSuaDelMese = (casa: CasaDelCliente, oggi: string) => sueInAttesa(casa).find((c) => c.aspettano.includes(delMeseDi(oggi)) && !c.siApre.unaParteDopo) ?? null;
 // Quelle che deve confermare chi guarda.
 export const daConfermareLui = (casa: CasaDelCliente) => casa.contabili.filter(siApre).filter((c) => c.aLui && c.aspettano.length > 0);

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import type { RicevutoInPagina } from "../src/clienti/arrivo";
@@ -1004,6 +1005,22 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     const luca = await laCasa(LUCA);
     expect(luca).toMatchObject(APRILE_DA_PAGARE);
     expect(luca.contabili.daConfermare[0]?.poi).not.toMatch(SENZA_FARE_NULLA);
+  });
+
+  test("mandata la contabile di marzo, la causale da copiare è quella di aprile; se di marzo manca ancora qualcosa, tutte e due (sessione 7m)", async () => {
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: ID_MARTA }, { iban: ibanInventato("MARTA 1"), intestatario: "Marta Ferri", giorno: MARZO, da: idDi("operatore") });
+    try {
+      const causali = async () => (await laCasa(LUCA)).dove?.conto?.voci.slice(2).map((v) => v.nome.replace("Causale per ", "") + ": " + v.copia.replace(/,.*/, ""));
+      il("2027-03-03");
+      await manda(LUCA);
+      il("2027-04-02");
+      await notte(APRILE);
+      expect(await causali()).toEqual(["Causale: Affitto aprile 2027"]);
+      await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 60_000]], il: "2027-04-02T08:00:00Z" });
+      expect(await causali()).toEqual(["marzo: Affitto marzo 2027", "aprile: Affitto aprile 2027"]);
+    } finally {
+      await prova.pool.query("truncate conto_bancario cascade");
+    }
   });
 
   test("la contabile del resto di marzo, letta ad aprile: marzo è fra i mesi di prima, e non si dice che non c'è niente da fare", async () => {

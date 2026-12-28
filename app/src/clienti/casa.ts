@@ -10,7 +10,7 @@ import { causaleDi } from "../lavoro/conto.ts";
 import { aGruppi } from "../lavoro/iban.ts";
 import { inElenco, passaDaEE, type DovePaga } from "../lavoro/incarico.ts";
 import { arriviInParole, chiLoConferma, confermaLui, confermatiDiPrima, iRicevuti, mesiDiPrima, mesiDiPrimaInBreve, registratiDi, type RicevutoInPagina } from "./arrivo.ts";
-import { comeDi, contabiliInPagina, daConfermareLui, laSuaDelMese, type LeContabiliInPagina } from "./contabile.ts";
+import { comeDi, contabiliInPagina, daConfermareLui, laSuaDelMese, sueInAttesa, type LeContabiliInPagina } from "./contabile.ts";
 import { aMezzogiorno, conArticolo, conIlMese, conIlNome, conIlPunto, ilGiornoDelMese, maiuscola, meseConLAnno, meseDi, meseEAnno, nomeDelMese, nudo } from "./giorni.ts";
 import { calcoloEPerche } from "../lavoro/ricevuta-della-consegna.ts";
 import { ORIGINALE_DI_CARTA } from "../lavoro/ricevuta.ts";
@@ -557,15 +557,31 @@ const loConferma = (casa: CasaDelCliente, inParte: boolean) => {
   return chi ? `${seLHaiFatto(inParte)}: ${chi} lo conferma quando vede i soldi sul conto, e lo leggi qui.` : null;
 };
 const RICEVUTA_IN_AGENZIA = "In agenzia ti danno subito la ricevuta firmata, e la trovi anche qui.";
+// Per quali mesi serve un bonifico su questo conto: quelli che mancano, anche di prima, e di cui non ha già mandato la contabile (sessione 7m).
+// La causale dice il mese a chi riceve: con quella di marzo, chi manda il resto di febbraio gli fa confermare il mese sbagliato.
+function mesiDellaCausale(casa: CasaDelCliente, oggi: string): string[] {
+  const mese = casa.affitto?.mese;
+  // Il resto dei mesi che andavano a chi possiede non si manda sul conto di ƎE.
+  const diPrima = casa.dove === "bonifico-proprietario" ? casa.aperti.flatMap((a) => a.diPrima.map((m) => m.mese)) : [];
+  const mancano = [...diPrima, ...(mese && mese.manca > 0 ? [mese.mese] : [])];
+  const mandate = new Set(sueInAttesa(casa).flatMap((c) => (c.siApre.unaParteDopo ? [] : c.aspettano)));
+  const restano = mancano.filter((m) => !mandate.has(m));
+  const quali = restano.length > 0 ? restano : mancano.length > 0 ? mancano : [mese?.mese ?? oggi];
+  // Con quattro o più, i due più vecchi, che si pagano per primi, e l'ultimo.
+  return quali.length > 3 ? [...quali.slice(0, 2), ...quali.slice(-1)] : quali;
+}
 function contoDi(casa: CasaDelCliente, oggi: string): ContoInPagina | null {
   if (!casa.conto) return null;
   const { intestatario, iban, cambiatoIl } = casa.conto;
-  const causale = causaleDi(meseEAnno(casa.affitto?.mese?.mese ?? oggi), casa.indirizzo);
+  const mesi = mesiDellaCausale(casa, oggi);
   return {
     voci: [
       { nome: "Intestato a", mostra: intestatario, copia: intestatario },
       { nome: "IBAN", mostra: aGruppi(iban), copia: iban },
-      { nome: "Causale", mostra: causale, copia: causale },
+      ...mesi.map((mese) => {
+        const causale = causaleDi(meseEAnno(mese), casa.indirizzo);
+        return { nome: mesi.length > 1 ? `Causale per ${meseConLAnno(mese, oggi).toLowerCase()}` : "Causale", mostra: causale, copia: causale };
+      }),
     ],
     cambiato: cambiatoIl && `Conto cambiato ${ilGiorno(cambiatoIl)}: se in banca hai salvato quello di prima, cambialo.`,
   };

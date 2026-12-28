@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { caricaViaDeiTigli } from "../prova/via-dei-tigli";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati";
+import { caricaViaDeiTigli, ID_AGENZIA } from "../prova/via-dei-tigli";
 import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
 import type { RicevuteInPagina } from "../src/clienti/ricevute";
@@ -229,5 +230,63 @@ describe("la casa dei clienti con soldi arrivati a chi possiede", () => {
       expect(inAnticipo[0]?.testo).toMatch(chi === CHIARA ? /^775,00 € di marzo pagati in anticipo, in contanti, in agenzia/ : /^Marzo: Chiara Monti ha già pagato 775,00 € il 3 febbraio, in anticipo\./);
       expect(inAnticipo[1]).toEqual({ testo: `Marzo è già pagato, in anticipo. ${chi === CHIARA ? "Marta Ferri ha" : "Hai"} confermato 500,00 € il 2 febbraio.`, ricevuta: null });
     }
+  });
+});
+
+// La causale da copiare porta chi riceve a confermare un mese: dev'essere quello che manca (sessione 7m; docs/PIANO.md, voce 18).
+describe("la causale di «Dove pagare»", () => {
+  const TEMPO = (giorno: string) => vi.setSystemTime(new Date(`${giorno}T09:00:00Z`));
+  const causali = async () => (await laCasa(CHIARA)).dove?.conto?.voci.slice(2).map((v) => [v.nome, v.copia]);
+  const DOVE = "Via del Pratello 1 int. 2";
+  beforeEach(() => contoInventato(prova.pool, ID_AGENZIA, { persona: ID_MARTA }, { iban: ibanInventato("MARTA 1"), intestatario: "Marta Ferri", giorno: "2027-01-20", da: ID_SARA }));
+  afterEach(async () => {
+    vi.setSystemTime(ADESSO);
+    await prova.pool.query("truncate conto_bancario cascade");
+  });
+
+  test("il 3 febbraio manca febbraio: la causale è di febbraio, tutto o il resto", async () => {
+    await prepara("bonifico-proprietario");
+    expect(await causali()).toEqual([["Causale", `Affitto febbraio 2027, ${DOVE}`]]);
+    await aMarta(DOVUTO - 1000);
+    expect(await causali()).toEqual([["Causale", `Affitto febbraio 2027, ${DOVE}`]]);
+  });
+
+  test("marzo è pagato e mancano 10 € di febbraio: la causale è di febbraio", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(DOVUTO - 1000);
+    await apri(MARZO);
+    TEMPO("2027-03-04");
+    await aMarta(DOVUTO, "2027-03-04T08:00:00Z", MARZO);
+    expect((await laCasa(CHIARA)).titolo).toBe("Marzo è pagato");
+    expect(await causali()).toEqual([["Causale", `Affitto febbraio 2027, ${DOVE}`]]);
+  });
+
+  test("mancano 10 € di febbraio e tutto marzo: una causale per ciascuno, e nessuna che dica solo marzo per tutti e due", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(DOVUTO - 1000);
+    await apri(MARZO);
+    TEMPO("2027-03-04");
+    expect(await causali()).toEqual([
+      ["Causale per febbraio", `Affitto febbraio 2027, ${DOVE}`],
+      ["Causale per marzo", `Affitto marzo 2027, ${DOVE}`],
+    ]);
+  });
+
+  test("il resto di febbraio andava sul conto di Marta, marzo si paga a ƎE: sul conto di ƎE la causale è solo di marzo", async () => {
+    await prepara("bonifico-proprietario");
+    await aMarta(DOVUTO - 1000);
+    await apri(MARZO);
+    await cambiaDovePaga(prova.pool, 1, "bonifico-ee", "2027-02-25");
+    await contoInventato(prova.pool, ID_AGENZIA, "ƎE", { iban: ibanInventato("EE 1"), intestatario: "ƎE Gestioni", giorno: "2027-01-20", da: ID_SARA });
+    TEMPO("2027-03-04");
+    expect((await laCasa(CHIARA)).dove?.titolo).toBe("Dove pagare: con bonifico a ƎE");
+    expect(await causali()).toEqual([["Causale", `Affitto marzo 2027, ${DOVE}`]]);
+  });
+
+  test("con quattro mesi o più non si allunga: i due più vecchi, che si pagano per primi, e quello in corso", async () => {
+    await prepara("bonifico-proprietario");
+    for (const mese of [MARZO, "2027-04-01", "2027-05-01"]) await apri(mese);
+    TEMPO("2027-05-04");
+    expect((await causali())?.map(([nome]) => nome)).toEqual(["Causale per febbraio", "Causale per marzo", "Causale per maggio"]);
   });
 });
