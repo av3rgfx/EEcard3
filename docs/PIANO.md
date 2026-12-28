@@ -96,6 +96,8 @@ Controllate una per una nella sessione 7m. Il numero è quello che avevano nella
 - *Se l'utente conferma la scelta 6 di STATUS.md:* il conto nuovo e l'avviso «Conto cambiato» si leggono anche a mese pagato. Chi ha un bonifico automatico oggi può non vederli.
 - Se la rete cade mentre si salva un IBAN si legge solo «Qualcosa non ha funzionato», e ciò che si era scritto nel modulo si perde (rilettura della 7m).
 - Su un telefono piccolo (360×640) il secondo di due tocchi su «Cambia il conto» apre la scheda di una casa, e la conferma non si legge: serve `useTuttoDaVedere` in `ConfermaDelConto` (rilettura della 7m).
+- `tests/richieste-preparate.test.ts`, «ognuno legge le stesse cose…»: dura da 3,3 a 4,4 secondi e il massimo di vitest è 5. È scaduta una volta su 16 giri, con la macchina molto carica: se diventa rossa così non è un difetto dell'app. Farla durare meno, o decidere con l'utente un massimo suo: i limiti non si alzano da soli (prove con l'orologio spostato avanti, 28/12/2026).
+- «Contabile mandata da poco» conta l'inizio del mese all'ora del database (UTC), non a quella di Roma: una mandata nella prima ora del mese, o nelle prime due d'estate, può sembrare del mese prima (`contabili-di-chi-abita.server.ts`, `CONTABILI_DA_DIRE`). Letto nel codice, non provato; effetto minimo.
 
 **8. La contestazione e la ricevuta corretta**
 
