@@ -13,7 +13,7 @@ import { NOMI_DEGLI_ANGOLI } from "../src/lavoro/prepara-la-foto.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { arrivaIn } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
 
 // «Controlla il foglio» (pezzo 7, sessione 7k; docs/storie-di-prova.md, «Pezzo 7», storia 1, passo 3): Luca fotografa il foglio della banca, lo guarda e lo
 // manda. Mercoledì 3 marzo 2027 dalle 10, in un database suo che alla fine sparisce. La coda delle foto, senza browser, è in tests/fogli.test.ts.
@@ -61,6 +61,7 @@ test.describe("Controlla il foglio", () => {
   const entra = async (browser: Browser, chi: string = LUCA, indirizzo = PAGINA, hasTouch = false) => {
     const contesto = await browser.newContext({ baseURL: APP, viewport: TELEFONO, hasTouch });
     const pagina = await contesto.newPage();
+    await conLImportoSempre(pagina);
     await clienteEntra(pagina, chi);
     await pagina.waitForURL(/\/casa(\/|$)/);
     const richieste: Request[] = [];

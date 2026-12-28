@@ -1,5 +1,7 @@
 import { type Browser, expect, type Page, type Request, test } from "@playwright/test";
-import { unPdf } from "../prova/pdf-finti.ts";
+import sharp from "sharp";
+import { DELLA_CONTABILE, fotoDelFoglio, unaFoto, unaSchermata } from "../prova/foto-finte.ts";
+import { unPdf, unPdfDiImmagini } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
@@ -18,11 +20,14 @@ const IL_TEMPO_DI_LEGGERE = 900;
 const LETTA = { timeout: 30_000 };
 // La bolletta scelta per sbaglio.
 const BOLLETTA = unPdf({ testo: "Luce Viva S.p.A., bolletta 1275 del 2 marzo 2027: da pagare 84,20 EUR" });
+const DELLA_BOLLETTA = ["Fornitore|LUCE VIVA S.p.A.", "Cliente|LUCA BENASSI", "Numero cliente|1275", "Periodo|Gennaio e febbraio 2027", "Consumo|312 kWh", "Totale da pagare|84,20 EUR", "Da pagare entro|20 marzo 2027"];
+const SUL_FOGLIO = DELLA_CONTABILE.map((riga) => (riga.startsWith("Importo") ? "Importo|€ 1.275,00" : riga));
 const DUE_MESI = unPdf({ testo: "Bonifico di prova di 2.550,00 EUR a Marta Ferri, marzo e aprile" });
 const C_E = "Nel documento c'è l'importo: 1.275,00\u00a0€.";
 const LEGGE = "Controlliamo che ci sia l'importo…";
 const [ALTRO, COMUNQUE] = ["Scegli un altro file", "Carica comunque"];
 const NON_C_E = "Hai scelto il file giusto? Non troviamo l'importo dell'affitto di marzo (1.275,00\u00a0€). Questo documento lo vedranno Marta Ferri e ƎE.";
+const NON_SI_LEGGE = "Questa foto non si legge bene. Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la vedranno Marta Ferri e ƎE.";
 const NON_PARTE = "Questa volta non riusciamo a controllare l'importo. Guarda tu che sia la contabile giusta: la vedranno Marta Ferri e ƎE.";
 
 test.use({ baseURL: APP });
@@ -239,6 +244,96 @@ test.describe("è il file giusto?", () => {
     await avvisa(pagina, NON_PARTE);
     await expect(riquadro(pagina)).toBeFocused();
     expect(await contabili()).toEqual([]);
+    await pagina.context().close();
+  });
+
+  // Da qui le foto. Lo strumento su qualche foglio nitido perde proprio la cifra: questi li legge con quattro grane su quattro (sessione 7l). Con le linee si sceglie: «Usa così com'è», o «Raddrizza il foglio».
+  const foto = (buffer: Buffer, name = "IMG_2043.jpg") => ({ name, mimeType: "image/jpeg", buffer });
+  const PIENO = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+  const fotografa = (pagina: Page, ...buffer: Buffer[]) => pagina.locator("input[type=file]").first().setInputFiles(buffer.map((b, n) => foto(b, `IMG_${String(2043 + n)}.jpg`)));
+  const comE = async (pagina: Page) => {
+    const usa = pagina.getByRole("button", { name: "Usa così com'è" });
+    await expect(usa.or(pagina.getByText("Pronta da inviare."))).toBeVisible(LETTA);
+    if (await usa.isVisible()) await premi(pagina, "Usa così com'è");
+  };
+  const pronte = (pagina: Page, quante: number) => expect(pagina.getByText("Pronta da inviare.")).toHaveCount(quante, LETTA);
+
+  test("la foto della contabile, storta sul tavolo: l'importo c'è; lo strumento delle foto si scarica solo adesso, e dal nostro sito", async ({ browser }) => {
+    const { pagina, strumenti, richieste } = await entra(browser);
+    await fotografa(pagina, await fotoDelFoglio({ righe: SUL_FOGLIO }));
+    await expect(pagina.getByRole("button", { name: "Usa così com'è" })).toBeVisible(LETTA);
+    // Finché non si sceglie non si sa che cosa parte, e non si legge.
+    await expect(pagina.getByText(LEGGE)).toHaveCount(0);
+    expect(strumenti()).toEqual([]);
+    await premi(pagina, "Usa così com'è");
+    await expect(pagina.getByText(LEGGE)).toBeVisible(LETTA);
+    await guarda(pagina, "p7-7l-mentre-legge-la-foto");
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    expect(strumenti().filter((p) => p.includes("pdf"))).toEqual([]);
+    await guarda(pagina, "p7-7l-importo-trovato-nella-foto");
+    await premi(pagina, INVIA);
+    await inviata(pagina);
+    expect(richieste.filter((r) => r.url().startsWith("http") && new URL(r.url()).origin !== APP).map((r) => r.url())).toEqual([]);
+    expect(await pagina.evaluate(async () => [Object.keys(localStorage), Object.keys(sessionStorage), await indexedDB.databases(), await caches.keys()])).toEqual([[], ["react-router-scroll-positions"], [], []]);
+    await pagina.context().close();
+  });
+
+  test("la foto della bolletta: si chiede se è il file giusto, e con una schermata dell'app della banca l'avviso se ne va", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    await fotografa(pagina, await fotoDelFoglio({ righe: DELLA_BOLLETTA, testo: "Bolletta dell'energia" }));
+    await comE(pagina);
+    await avvisa(pagina, NON_C_E);
+    await guarda(pagina, "p7-7l-foto-della-bolletta");
+    await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles(foto(await sharp(await unaSchermata()).jpeg().toBuffer(), "schermata.jpg"));
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await expect(riquadro(pagina)).toHaveCount(0);
+    await pagina.context().close();
+  });
+
+  test("una foto che non si legge: si può rifare, o mandare così; se la si ruota si rilegge", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    const coricata = await sharp(await unaFoto()).rotate(90).jpeg().toBuffer();
+    await fotografa(pagina, coricata);
+    await avvisa(pagina, NON_SI_LEGGE);
+    await expect(pagina.getByText("Rifai la foto", { exact: true })).toBeVisible();
+    await guarda(pagina, "p7-7l-foto-che-non-si-legge");
+    for (let n = 0; n < 3; n += 1) {
+      await pagina.getByRole("button", { name: /^Ruota/ }).click();
+      await pronte(pagina, 1);
+    }
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await expect(riquadro(pagina)).toHaveCount(0);
+    await pagina.context().close();
+  });
+
+  test("cinque pagine: basta che l'importo sia in una; e se non c'è, l'avviso si vede quando si sta per premere", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    const pagine = await Promise.all([1, 2, 3, 4, 5].map((n) => fotoDelFoglio({ pagina: n, righe: DELLA_BOLLETTA, grana: n, angoli: PIENO, larga: 1414, alta: 2000 })));
+    await fotografa(pagina, ...pagine);
+    await pronte(pagina, 5);
+    await expect(pagina.getByText(LEGGE)).toBeVisible(LETTA);
+    await pulsante(pagina, INVIA).scrollIntoViewIfNeeded();
+    await premi(pagina, INVIA);
+    await avvisa(pagina, NON_C_E);
+    await expect(riquadro(pagina)).toBeFocused();
+    await expect(riquadro(pagina)).toBeInViewport({ ratio: 1 });
+    await expect(pulsante(pagina, COMUNQUE)).toBeInViewport({ ratio: 1 });
+    expect(await contabili()).toEqual([]);
+    // La quinta è quella giusta.
+    await pagina.getByRole("button", { name: /^Togli/ }).last().click();
+    await pagina.getByLabel("Aggiungi pagina").setInputFiles(foto(await unaFoto(), "quinta.jpg"));
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await pagina.context().close();
+  });
+
+  test("un PDF fatto di sole immagini si legge come una foto", async ({ browser }) => {
+    const { pagina, strumenti } = await entra(browser);
+    const bolletta = { dati: await fotoDelFoglio({ righe: DELLA_BOLLETTA, angoli: PIENO, larga: 1414, alta: 2000 }), larga: 1414, alta: 2000 };
+    await scegli(pagina, unPdfDiImmagini(bolletta, { dati: await unaFoto(), larga: 1414, alta: 2000 }));
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    expect([strumenti().some((p) => p.includes("pdf.worker")), strumenti().some((p) => p.includes("tesseract"))]).toEqual([true, true]);
+    await scegli(pagina, unPdfDiImmagini(bolletta));
+    await avvisa(pagina, NON_C_E);
     await pagina.context().close();
   });
 

@@ -302,3 +302,15 @@ export const laPaginaIntera = async (pagina: Page) => (await pagina.content()).r
 // Senza i numeri a caso, dove una cifra cercata può comparire da sé: gli identificativi e gli istanti al millesimo.
 export const senzaNumeriACaso = (testo: string) =>
   testo.replaceAll(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "").replaceAll(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, "");
+
+// Come se nel documento ci fosse sempre l'importo: per le prove che guardano come le foto si preparano e partono. Il controllo vero ha le sue, in
+// pezzo-7-e-il-file-giusto.spec.ts (sessione 7l).
+export const conLImportoSempre = (pagina: Page) =>
+  pagina.route("**/assets/leggi-il-documento-*.js", (strada) =>
+    strada.fulfill({
+      contentType: "text/javascript",
+      body: `const letto = { cifre: { has: () => true }, leggibile: true };
+        export const conIlLettore = (_, lavoro) => lavoro(() => Promise.resolve(letto));
+        export const conIlPdf = (_, __, lavoro) => lavoro([{ testo: () => Promise.resolve(letto) }]);`,
+    }),
+  );

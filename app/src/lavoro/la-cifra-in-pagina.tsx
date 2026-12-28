@@ -72,20 +72,25 @@ export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: st
     if (avviso) guardaLAvviso();
     else void manda();
   }, [premuto, aspetta]);
-  // L'avviso prende il posto di «Invia»: chi ci era sopra con la tastiera non riparte dalla cima della pagina.
-  const eraLi = useRef(false);
-  useLayoutEffect(() => {
-    if (avviso && eraLi.current) guardaLAvviso();
-    const segui = () => {
-      eraLi.current = document.activeElement !== null && document.activeElement === zona.current?.querySelector("button[type=submit]");
+  // Con l'avviso i pulsanti cambiano: chi era su uno di quelli spariti, con la tastiera, non riparte dalla cima della pagina.
+  const eraQui = useRef(false);
+  useEffect(() => {
+    const segui = ({ type, target }: FocusEvent) => {
+      if (type === "focusin") eraQui.current = zona.current?.contains(target as Node) ?? false;
+      // Se è sparito non se n'è andato lui.
+      else if ((target as Node).isConnected) eraQui.current = false;
     };
-    segui();
     document.addEventListener("focusin", segui);
     document.addEventListener("focusout", segui);
     return () => {
       document.removeEventListener("focusin", segui);
       document.removeEventListener("focusout", segui);
     };
+  }, []);
+  useLayoutEffect(() => {
+    if (!eraQui.current || document.activeElement !== document.body) return;
+    if (avviso) guardaLAvviso();
+    else zona.current?.querySelector<HTMLElement>("button[type=submit]")?.focus();
   }, [avviso]);
   // «comunque»: vale per questa volta, e non si tiene da nessuna parte.
   const premi = (evento: { preventDefault: () => void; timeStamp: number }, comunque = false) => {

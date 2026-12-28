@@ -67,6 +67,28 @@ export function unPdfGonfio(mbPerPezzo: number): Buffer {
   return Buffer.concat([...pezzi, Buffer.from(`startxref\n${String(indice)}\n%%EOF\n`)]);
 }
 
+// Un foglio passato allo scanner: ogni pagina è un'immagine JPEG, e di testo non ce n'è (sessione 7l).
+export function unPdfDiImmagini(...jpeg: { dati: Buffer; larga: number; alta: number }[]): Buffer {
+  const pezzi: Buffer[] = [Buffer.from("%PDF-1.4\n")];
+  const dove: number[] = [];
+  const metti = (dice: string, dentro?: Buffer) => {
+    dove.push(pezzi.reduce((peso, p) => peso + p.length, 0));
+    pezzi.push(Buffer.from(`${String(dove.length)} 0 obj\n${dice}\n`), ...(dentro ? [Buffer.from("stream\n"), dentro, Buffer.from("\nendstream\n")] : []), Buffer.from("endobj\n"));
+  };
+  metti("<< /Type /Catalog /Pages 2 0 R >>");
+  metti(`<< /Type /Pages /Count ${String(jpeg.length)} /Kids [${jpeg.map((_, n) => `${String(3 + n * 3)} 0 R`).join(" ")}] >>`);
+  const disegna = Buffer.from("595 0 0 842 0 0 cm /Foto Do");
+  jpeg.forEach(({ dati, larga, alta }, n) => {
+    const qui = 3 + n * 3;
+    metti(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Foto ${String(qui + 2)} 0 R >> >> /Contents ${String(qui + 1)} 0 R >>`);
+    metti(`<< /Length ${String(disegna.length)} >>`, disegna);
+    metti(`<< /Type /XObject /Subtype /Image /Width ${String(larga)} /Height ${String(alta)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${String(dati.length)} >>`, dati);
+  });
+  const indice = pezzi.reduce((peso, p) => peso + p.length, 0);
+  pezzi.push(Buffer.from(`xref\n0 ${String(dove.length + 1)}\n0000000000 65535 f \n${dove.map((d) => `${String(d).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${String(dove.length + 1)} /Root 1 0 R >>\nstartxref\n${String(indice)}\n%%EOF\n`));
+  return Buffer.concat(pezzi);
+}
+
 // Una foto: i primi byte di un JPEG, e poi altro.
 export const UNA_FOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from("JFIF\0"), Buffer.alloc(2000, 7)]);
 // Una pagina web che si presenta come un PDF: si riconosce dal contenuto.
