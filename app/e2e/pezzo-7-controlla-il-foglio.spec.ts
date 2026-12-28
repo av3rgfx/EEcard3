@@ -1380,9 +1380,19 @@ test.describe("Controlla il foglio", () => {
     const file = readdirSync(new URL("assets/", cartella)).filter((f) => f.endsWith(".js"));
     expect(file.some((f) => f.startsWith("scanic-"))).toBe(true);
     for (const f of file) expect([f, /jsdelivr|unpkg|cdnjs/.exec(readFileSync(new URL(`assets/${f}`, cartella), "utf8"))]).toEqual([f, null]);
-    // Chi scarica scanic ne riceve anche la licenza.
+    // Gli strumenti che leggono un documento lavorano in un Worker, che segue la regola del suo file: prende solo da qui. Quello di tesseract.js ha
+    // dentro l'indirizzo di un altro sito, che senza i nostri percorsi userebbe.
+    const strumenti = readdirSync(new URL("assets/strumenti/", cartella), { recursive: true, encoding: "utf8" }).filter((f) => /\.\w+$/.test(f) && !/\.0$|\.438$/.test(f)).sort();
+    expect(strumenti.map((f) => f.replace(/^.*\//, ""))).toEqual([
+      "jbig2.wasm", "openjpeg.wasm", "pdf.worker.min.mjs", "qcms_bg.wasm", "worker.min.js",
+      "tesseract-core-lstm.wasm.js", "tesseract-core-relaxedsimd-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js", "ita.traineddata.gz",
+    ]);
+    for (const f of strumenti) expect([f, (await request.get(`${APP}/assets/strumenti/${f}`)).headers()["content-security-policy"]]).toEqual([f, "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"]);
+    // Chi li scarica ne riceve anche le licenze: quelle di ciò che entra nella costruzione, dei file serviti così come sono, e di ciò che hanno dentro.
     const licenze = await (await request.get(`${APP}/licenze.md`)).text();
-    expect([licenze.includes("scanic - 1.8.0 (MIT)"), licenze.includes("Permission is hereby granted")]).toEqual([true, true]);
+    const titoli = licenze.split("\n").filter((riga) => riga.startsWith("## "));
+    for (const di of ["scanic - 1.8.0 (MIT)", "pdfjs-dist - 6.5.438 (Apache-2.0)", "pdfjs-dist, wasm/LICENSE_JBIG2", "tesseract.js - 7.0.0 (Apache-2.0)", "tesseract.js-core - 7.0.0 (Apache-2.0)", "@tesseract.js-data/ita - 1.0.0 (Apache-2.0)", "Leptonica (BSD-2-Clause), in: motore di tesseract.js", "wasm-bindgen (MIT o Apache-2.0), in: WebAssembly di scanic"]) expect(titoli).toContain(`## ${di}`);
+    expect([licenze.includes("Permission is hereby granted"), licenze.includes("Apache License")]).toEqual([true, true]);
     await pagina.context().close();
   });
 });

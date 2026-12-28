@@ -1652,6 +1652,65 @@ Le foto di un foglio sul server: arrivano una alla volta, si riscrivono in un pr
 
 *Non fatto, ed è scritto in docs/PIANO.md (7m):* contare nei registri quante volte un HEIC non si apre («Documenti, foto e ricevute», 2/11/2026).
 
+## Esiti della sessione 7l (28/12/2026, scelte dell'agente)
+«È il file giusto?»: prima dell'invio il telefono cerca nel documento l'importo atteso, e se non lo trova lo chiede. Vale per la contabile di chi abita e per quella di «Registra la consegna», che adesso prende anche foto e schermate ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md), scelte I e J). Testi e forme in DESIGN.md, «Testi e forme dell'agente nella sessione 7l»; verifiche in STATUS.md. Nessuna migrazione. Quattro pacchetti nuovi, solo per il telefono e a versione fissa: `pdfjs-dist` 6.5.438, `tesseract.js` e `tesseract.js-core` 7.0.0, `@tesseract.js-data/ita` 1.0.0.
+
+**Aiuta e basta.** Non ferma mai l'invio, non conferma un pagamento, non riconosce una contabile già usata. Una cifra uguale per caso in un altro foglio passa.
+
+**Dove sta.** `cifra-del-documento.ts` trova le cifre in un testo; `controlla-la-cifra.ts` decide in che ordine si legge e quando si smette: tutti e due senza browser. `leggi-il-documento.ts` è il solo punto che conosce pdf.js e tesseract.js. `la-cifra-in-pagina.tsx` è ciò che si vede accanto a «Invia». `la-contabile-da-mandare.tsx` è la strada di un documento, dalla scelta all'esito, che stava in `routes/contabile.tsx`: adesso la usano le due pagine, e ognuna ci mette i suoi testi e il suo indirizzo. Lo spostamento è in un commit suo, senza altri cambi, con le prove di prima.
+
+**Che cosa si legge.** Sempre ciò che parte: il PDF scelto, o i JPEG che si vedono in pagina, dopo aver scelto fra «Raddrizza il foglio» e «Usa così com'è». Se la foto cambia si rilegge. Se cambiano i mesi, o il netto, si confronta di nuovo senza rileggere. Di un PDF si legge il testo; le pagine che non ne hanno (meno di 40 lettere) si disegnano e si leggono come foto. Si smette alla prima pagina che ha la cifra.
+
+**Le cifre che bastano.** Per chi abita: la somma di ciò che manca nei mesi scelti e, di ogni mese scelto, ciò che manca, il totale, il canone e gli oneri. Le calcola il guardiano (`cheBastano`), solo dei mesi aperti che chi guarda può già leggere, e solo per chi può mandare la contabile. Per ƎE: il netto della consegna, come sta nel modulo in quel momento. Il punto e la virgola possono mancare o essere spazi, l'euro può stare prima o dopo; un numero senza centesimi conta solo accanto a €, EUR o alla parola «importo». 11.275,00 e 1.275,001 non sono 1.275,00. *Limite:* un foglio con il solo totale addebitato, commissione compresa, fa partire l'avviso; anche quello di una parte appena pagata, che Connetto non conosce ancora.
+
+**Le foto** si leggono fino a due volte: com'è, e poi con un altro modo di separare lo scritto dalla carta, che regge le ombre. *Come è stato scelto:* su 54 fogli disegnati apposta, sei modi provati uno per uno; i due scelti insieme ne trovavano 48. *La copia raddrizzata o schiarita solo per leggere, prevista dalla scheda, non serve:* le foto storte e in ombra si leggono già. *Una sola correzione alle cifre:* «1:275,00» vale 1.275,00.
+
+**La misura, fatta una volta sola,** con lo strumento vero dell'app costruita, su 96 fogli nuovi mai usati per scegliere. Tutti disegnati: nessuna foto vera.
+
+| Documento | Quanti | Trovata | Avviso | Tempo (ms, qui) |
+|---|---|---|---|---|
+| PDF con il testo, la cifra scritta in quattro modi | 24 | 24 | 0 | 79 |
+| foto storta sul tavolo, com'è | 12 | 10 | 2 | 1.827 |
+| foto in ombra | 9 | 9 | 0 | 1.986 |
+| foto con poca luce | 9 | 9 | 0 | 2.891 |
+| foto quasi al buio | 3 | 1 | 2 | 3.736 |
+| foto da lontano | 6 | 4 | 2 | 1.453 |
+| schermata dell'app, chiara o scura | 9 | 9 | 0 | 1.190 |
+| foglio a pagina piena, molto nitido | 9 | **3** | **6** | 2.726 |
+| *foto di una bolletta* | 9 | 0 | 9 | 2.334 |
+| *PDF di altro* | 6 | 0 | 6 | 95 |
+
+Cioè 45 foto giuste su 57, 24 PDF su 24, e nessun documento sbagliato preso per buono. **Il punto debole:** su una pagina piena e nitida lo strumento a volte perde proprio la riga della cifra, e l'avviso compare anche se il file è giusto. I fogli della misura avevano scritte grandi, da 34 punti su 1.000; su 24 fogli a pagina piena con scritte come quelle di una contabile vera, guardati dopo solo per capire, l'ha trovata 24 volte. Sullo stesso foglio disegnato, fotografato con grane diverse, **raddrizzato l'ha trovata 20 volte su 27, com'è 7 su 7.** Non si è tarato altro: si riprende con foto vere, prima del pilota (docs/PIANO.md).
+
+**Non si aspetta mai per sempre.** Il tempo massimo è nostro, 25 secondi in tutto: gli strumenti, se un file non arriva o la memoria finisce, possono non rispondere mai. Passati quelli, o se qualcosa si rompe, si legge «Questa volta non riusciamo a controllare l'importo» e si può mandare. Ogni strumento lavora in un Worker nostro, che si chiude con `terminate`: alla fine, a metà se si sceglie altro, allo scadere del tempo. *Scostamento dalla scheda:* il Worker di tesseract.js si usa con i suoi messaggi, senza la parte di pagina della libreria. *Motivo:* quella, se un file non arriva, non risponde e non lascia chiudere il Worker. *Il prezzo:* i messaggi sono quelli della 7.0.0; la versione è fissa, e un aggiornamento che li cambia fa diventare rosse le prove nel browser.
+
+**Che cosa esce dal telefono: niente.** Il testo letto resta nella memoria della pagina, e ne escono solo le cifre e «si leggeva o no». Non si scrive nei registri, non va al server, non resta nel telefono (`cacheMethod: "none"`). Una prova guarda le richieste, i `localStorage` e `sessionStorage`, `indexedDB` e le cache.
+
+**Dal nostro sito.** `strumenti-del-telefono.ts` copia i file nella costruzione, in `/assets/strumenti/<pacchetto>-<versione>/`, e il browser li tiene un anno. Aggiunge a `/licenze.md` le licenze di questi file e, a mano da `licenze-degli-strumenti.md`, di ciò che sta dentro i WebAssembly, scanic compreso. pdf.js usa i caratteri del telefono (`useSystemFonts`): senza, chiedeva al sito un file che non c'è.
+
+**La regola del browser.** Su tutte le pagine: `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'`, più quella della 7k, senza `default-src` né `object-src`. I file dei Worker hanno la loro, da `server.js`: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'`. Mai `unsafe-eval`, né `blob:` per script e Worker. Provata in Chromium; in Safari no.
+
+**Il peso** (byte compressi, stesso controllo prima e dopo):
+
+| | Prima | Adesso |
+|---|---|---|
+| pagina della contabile di chi abita | 172.737 | 174.582 |
+| «Registra la consegna» | 161.809 | 168.033 |
+| in più, chi non manda niente | 0 | 0 |
+| in più, chi manda un PDF con il testo | 0 | circa 549.000 |
+| in più, alla prima foto | 52.004 | 3.171.063 |
+
+Alla prima foto arrivano 3,2 MB, quasi tutti il motore e la lingua: la seconda volta il browser li ha già. Intanto la foto si guarda e si prepara.
+
+**In «Registra la consegna»** il documento si carica prima e il modulo manda solo il suo numero, com'era. Un PDF con dentro il netto parte da solo; se il netto non c'è, o non si sa, decide chi lavora; le foto partono con «Carica la contabile». Mentre un PDF è in viaggio se ne può scegliere un altro, e conta l'ultimo.
+
+**Da confermare,** con motivo e alternativa:
+- **un PDF di ƎE parte da solo se il netto c'è.** *Motivo:* era già così, e chi lavora lo fa tante volte al giorno. *Alternativa:* un tocco anche lì, come per chi abita;
+- **se il netto cambia dopo il caricamento compare l'avviso, ma la consegna si registra lo stesso.** *Motivo:* il controllo aiuta e basta. *Alternativa:* chiedere di confermarla di nuovo;
+- **25 secondi al massimo.** *Motivo:* ci stanno lo scaricamento con una rete lenta e cinque foto; chi non vuole aspettare sceglie un altro file, o preme «Invia» e lascia fare. *Alternativa:* 10 secondi, con più «non riusciamo a controllare» sui telefoni lenti;
+- **basta anche il solo canone, o i soli oneri.** *Motivo:* chi paga in due bonifici manda due fogli giusti. *Alternativa:* solo la somma intera, con più avvisi per chi ha il file giusto;
+- **si legge com'è la foto che parte, anche se raddrizzata si legge un po' peggio.** *Motivo:* se il ritaglio ha tolto la riga del totale, leggere la foto di prima direbbe «c'è l'importo» di un foglio che non ce l'ha. *Alternativa:* leggere tutte e due, e accettare quel rischio.
+
 ## Verifica operativa
 - Copie e prova di ripristino: decise il 30/10/2026 («Decisioni confermate», «Forma della piattaforma e dove gira»).
 - Controlli del codice, aggiornamenti, migrazioni, lavori a orario, avvisi di guasto, piano carta e ambiente di prova: decisi il 1/11/2026 («Decisioni confermate», «Verifica operativa»).

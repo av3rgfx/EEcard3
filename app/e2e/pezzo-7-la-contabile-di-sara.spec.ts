@@ -190,7 +190,14 @@ test.describe("la contabile di Sara", () => {
     await premi(page, COMUNQUE);
     await expect(pulsante(page, REGISTRA)).toHaveAccessibleDescription("La contabile si sta caricando.");
     await expect.poll(() => inViaggio.length).toBe(1);
-    await campoDellaContabile(page).setInputFiles(file(unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello giusto" }), "giusto.pdf"));
+    await expect(campoDellaContabile(page)).toBeEnabled();
+    // Trascinandolo, come si fa al computer.
+    const giusto = await page.evaluateHandle((base64) => {
+      const dati = new DataTransfer();
+      dati.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "giusto.pdf", { type: "application/pdf" }));
+      return dati;
+    }, unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello giusto" }).toString("base64"));
+    await page.getByRole("heading", { name: "Contabile del bonifico" }).evaluate((qui, dataTransfer) => qui.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer })), giusto);
     await expect(page.getByText(C_E)).toBeVisible(LETTA);
     await expect.poll(() => inViaggio.length).toBe(2);
     inViaggio[0]?.();
