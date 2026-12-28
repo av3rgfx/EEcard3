@@ -47,7 +47,7 @@ function cosaSiManda(casa: CasaDelCliente, m: ContabileMandata): SiManda | Exclu
 }
 // Se intanto quei mesi sono stati pagati si dice chi l'ha confermato e quando: è la prima cosa che chi ha mandato il file vuole sapere. Solo dei
 // mesi che legge: li dice l'indirizzo, e uno di prima che entrasse è di altri.
-async function perchePagato(db: Esecutore, casa: CasaDelCliente, no: Exclude<PercheNonSiSalva, { esito: "gia-pagato" }>): Promise<PercheNonSiSalva> {
+async function perchePagato(db: Esecutore, casa: CasaDelCliente, { sostituisce }: ContabileMandata, no: Exclude<PercheNonSiSalva, { esito: "gia-pagato" }>): Promise<PercheNonSiSalva> {
   const locazioneId = casa.affitto?.locazioneId;
   if (!locazioneId || no.esito === "gia-mandata") return no;
   const { rows } = await db.execute<{ mese: string }>(sql`
@@ -55,8 +55,9 @@ async function perchePagato(db: Esecutore, casa: CasaDelCliente, no: Exclude<Per
     where k.locazione_id = ${locazioneId} and k.mese::text = any(${sql.param(no.mesi.filter(casa.leggeIlMese))}::text[]) and t.pagato >= t.dovuto`);
   if (rows.length === 0) return no;
   const [g] = await chiLiHaPagati(db, locazioneId, rows.map((r) => r.mese));
+  const daMandare = new Set(sostituisce === null ? casa.daMandare.flatMap((d) => d.mesi.map((m) => m.mese)) : []);
   // A un cliente chi lavora in agenzia è «ƎE».
-  return g ? { esito: "gia-pagato", mesi: [g.mese], scritto: { il: g.il, importo: g.importo, aChi: g.aChi ?? null, chi: g.chi ? "ƎE" : null } } : no;
+  return g ? { esito: "gia-pagato", mesi: [g.mese], restano: no.mesi.filter((mese) => daMandare.has(mese)), scritto: { il: g.il, importo: g.importo, aChi: g.aChi ?? null, chi: g.chi ? "ƎE" : null } } : no;
 }
 
 // Le case di chi manda, lette di nuovo con la casa già bloccata: ciò che un altro ha scritto intanto si vede.
@@ -90,7 +91,7 @@ export async function riceviLaContabileDiChiAbita(
     select coalesce(bool_or(b.id = ${modulo}), false) as questa, count(*) filter (where (b.inviata_il at time zone 'Europe/Rome')::date = ${oggi}::date)::integer as oggi
     from contabile_di_chi_abita b where b.caricata_da = ${personaId}`);
   if (!sue?.questa) {
-    if ("esito" in adessoNo) return perchePagato(db, prima, adessoNo);
+    if ("esito" in adessoNo) return perchePagato(db, prima, mandata, adessoNo);
     if (sue && sue.oggi >= CONTABILI_AL_GIORNO) return { esito: "troppe", mesi: adessoNo.mesi };
   }
 
@@ -111,7 +112,7 @@ export async function riceviLaContabileDiChiAbita(
           const casa = ora && laCasa(ora, mandata);
           const siManda = casa && cosaSiManda(casa, mandata);
           if (!siManda) return { esito: "non-trovata" };
-          if ("esito" in siManda) return perchePagato(tx, casa, siManda);
+          if ("esito" in siManda) return perchePagato(tx, casa, mandata, siManda);
           const { locazioneId, mesi } = siManda;
           const il = sql`${adesso.toISOString()}::timestamptz`;
           await tx.execute(sql`

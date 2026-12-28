@@ -12,8 +12,8 @@ import {
   useNavigate,
   useNavigation,
 } from "react-router";
-import { ConfermaDelConto, ContoPerIBonifici, FoglioDelConto, type EsitoDelContoInPagina, type RispostaDelConto } from "../lavoro/conto-per-i-bonifici.tsx";
-import { chiDeveRiavereIlFoglio, scriviIlConto } from "../lavoro/conto.server.ts";
+import { ConfermaDelConto, ContoPerIBonifici, FoglioDelConto, type RispostaDelConto } from "../lavoro/conto-per-i-bonifici.tsx";
+import { comEAndatoIlConto, scriviIlConto } from "../lavoro/conto.server.ts";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
 import { giornoEMese } from "../accesso/testi.server.ts";
 import {
@@ -119,12 +119,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   await segnaAperta(accesso.db, chi, pagina.id, "societa");
   const q = new URL(request.url).searchParams;
   // Il conto si scrive solo se la società riceve i soldi di una casa e ha un rappresentante oggi; dopo, a chi ridare «Dove si paga».
-  const fatto = q.get("fatto");
-  const adesso = pagina.conto?.adesso;
-  const esitoDelConto: EsitoDelContoInPagina | null =
-    adesso && (fatto === "conto-scritto" || fatto === "conto-cambiato" || fatto === "conto-uguale")
-      ? { fatto: fatto === "conto-scritto" ? "scritto" : fatto === "conto-cambiato" ? "cambiato" : "uguale", case: fatto === "conto-uguale" ? [] : await chiDeveRiavereIlFoglio(accesso.db, adesso.id) }
-      : null;
+  const esitoDelConto = await comEAndatoIlConto(accesso.db, q.get("fatto"), pagina.conto);
   return data(
     {
       operatore,

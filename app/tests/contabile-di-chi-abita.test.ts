@@ -259,6 +259,29 @@ describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () =>
   });
 });
 
+// Mandata per marzo e aprile, e intanto marzo è pagato: per aprile serve ancora, e il file non passa ad aprile da solo (sessione 7m).
+describe("per due mesi, e intanto uno è stato pagato", () => {
+  test("si legge chi ha pagato marzo, e che per aprile si può ancora mandare", async () => {
+    il("2027-03-05");
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ esito: "registrato" });
+    expect(await manda(LUCA, { mesi: [MARZO, APRILE] })).toMatchObject({
+      stato: 409,
+      perche: "La contabile non è partita: per marzo Marta Ferri ha già confermato 1.275,00 € alle 10:12. Per aprile la puoi ancora mandare: scegli il canone e premi di nuovo.",
+    });
+    expect(await salvate()).toBe(0);
+    // Solo per marzo, non serve più: aprile non l'aveva scelto.
+    expect(await manda(LUCA, { mesi: [MARZO] })).toMatchObject({ stato: 409, perche: expect.stringMatching(/^La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato 1\.275,00 € alle 10:12\.$/) as string });
+  });
+
+  test("la scelta dice i suoi mesi, e non a che posto sta: pagato marzo, quella di prima non diventa un'altra", async () => {
+    il("2027-03-05");
+    const valori = async () => (await apre(LUCA, `/casa/${ID_TIGLI}/contabile?modulo=${randomUUID()}`)).dati.scelte.map((s) => [s.valore, s.mesi] as const);
+    const prima = new Map(await valori());
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ esito: "registrato" });
+    for (const [valore, mesi] of await valori()) expect(prima.get(valore) ?? mesi).toEqual(mesi);
+  });
+});
+
 describe("chi può mandarla", () => {
   test("solo chi abita la casa oggi: tutti gli altri trovano la risposta di una casa che non c'è, prima che il file si legga", async () => {
     il("2027-03-03");

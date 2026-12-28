@@ -5,6 +5,7 @@ import { filtroDellePersone, filtroDelleSocieta, oggiARoma, VOCE_DELLA_SOCIETA }
 import { UUID, type Esecutore } from "./case.server.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
 import { CON_CHE_COSA_SI_VERIFICA, LUNGHEZZA_DELL_INTESTATARIO, type ConCheCosaSiVerifica, type ErroriDelConto, type ModuloDelConto } from "./conto.ts";
+import type { EsitoDelContoInPagina } from "./conto-per-i-bonifici.tsx";
 import { leggiIban } from "./iban.ts";
 import { senzaInvisibili } from "./testo.ts";
 export type { ModuloDelConto } from "./conto.ts";
@@ -74,11 +75,14 @@ type Nuovo = { agenziaId: string; persona: string | null; societa: string | null
 type Base = { con: ConCheCosaSiVerifica; davanti: string; da: string } | { verifica: string; scrittoDa: string };
 const inVigore = async (tx: Esecutore, n: Pick<Nuovo, "agenziaId" | "persona" | "societa">) =>
   (
-    await tx.execute<{ id: string; numero: number; intestatario: string; iban: string }>(sql`
-      select k.id, k.numero, k.intestatario, k.iban from conto_bancario k where k.id = conto_in_vigore(${n.agenziaId}, ${n.persona}, ${n.societa})`)
+    await tx.execute<{ id: string; numero: number; intestatario: string; iban: string; diPrima: string | null }>(sql`
+      select k.id, k.numero, k.intestatario, k.iban,
+        (select z.id from conto_bancario z where z.agenzia_id = k.agenzia_id and z.persona_id is not distinct from k.persona_id and z.societa_id is not distinct from k.societa_id and z.numero = k.numero - 1) as "diPrima"
+      from conto_bancario k where k.id = conto_in_vigore(${n.agenziaId}, ${n.persona}, ${n.societa})`)
   ).rows[0] ?? null;
+const eQuesto = (prima: { iban: string; intestatario: string }, n: Pick<Nuovo, "iban" | "intestatario">) => prima.iban === n.iban && prima.intestatario === n.intestatario;
 async function aggiungi(tx: Esecutore, prima: Awaited<ReturnType<typeof inVigore>>, n: Nuovo, base: Base) {
-  if (prima?.iban === n.iban && prima.intestatario === n.intestatario) return { esito: "uguale", id: prima.id } as const;
+  if (prima && eQuesto(prima, n)) return { esito: "uguale", id: prima.id } as const;
   const [con, davanti, da, verifica, scrittoDa] = "con" in base ? [base.con, base.davanti, base.da, null, null] : [null, null, null, base.verifica, base.scrittoDa];
   const { rows } = await tx.execute<{ id: string }>(sql`
     insert into conto_bancario (agenzia_id, persona_id, societa_id, numero, intestatario, iban, giorno, verificato_con, davanti_persona_id, da_lavoro_id, verifica, scritto_da)
@@ -117,10 +121,15 @@ export async function scriviIlConto(db: Database, operatore: Operatore, di: DiCh
     }
     const nuovo = { agenziaId: riga.agenziaId, persona, societa, intestatario, iban, giorno: oggi };
     const prima = await inVigore(tx, nuovo);
-    // Chi scrive aveva davanti il conto di prima: se nel frattempo è cambiato, prima lo legge.
-    if ((prima?.id ?? "") !== modulo.prima) return { esito: "cambiato-intanto" } as const;
-    if (Object.keys(errori).length > 0 || !con || davanti === null) return { esito: "errori", errori } as const;
-    const { esito } = await aggiungi(tx, prima, nuovo, { con, davanti, da: operatore.accountDiLavoroId });
+    const base = Object.keys(errori).length === 0 && con && davanti !== null ? { con, davanti, da: operatore.accountDiLavoroId } : null;
+    // Chi scrive aveva davanti il conto di prima: se nel frattempo è cambiato, prima lo legge. Ma se è già questo, scritto subito dopo quello
+    // che aveva davanti, è lo stesso invio: la risposta si era persa, o è arrivato due volte (sessione 7m).
+    if ((prima?.id ?? "") !== modulo.prima) {
+      const giaScritto = base !== null && prima !== null && (prima.diPrima ?? "") === modulo.prima && eQuesto(prima, nuovo);
+      return { esito: giaScritto ? (modulo.prima ? "cambiato" : "scritto") : "cambiato-intanto" } as const;
+    }
+    if (!base) return { esito: "errori", errori } as const;
+    const { esito } = await aggiungi(tx, prima, nuovo, base);
     if (esito === "uguale") return { esito } as const;
     await tx.execute(sql`
       insert into fatto (voce, tipo, fonte, da_lavoro_id, persona_id, societa_id)
@@ -156,6 +165,11 @@ export async function scriviIlContoDiEE(db: Database, modulo: ModuloDelContoDiEE
 // --- A chi va ridato «Dove si paga» dopo un cambio: le case in cui si paga su quel conto, e chi ci abita e non ha ancora un foglio con
 // quel conto. Si ricava ogni volta dalle consegne: resta vero nella scheda di ogni casa finché il foglio non arriva. Una società
 // in affitto non ha ancora un foglio suo (pezzo 17-bis), e nella scheda non c'è: lo dice solo la conferma, così la si avvisa.
+// Dopo il salvataggio la pagina lo dice con il suo indirizzo. L'elenco c'è anche se il conto era già questo.
+export async function comEAndatoIlConto(db: Database, fatto: string | null, conto: ContoPerLaPagina | null | undefined, oggi = oggiARoma()): Promise<EsitoDelContoInPagina | null> {
+  const quale = (["scritto", "cambiato", "uguale"] as const).find((e) => fatto === `conto-${e}`);
+  return quale && conto?.adesso ? { fatto: quale, case: await chiDeveRiavereIlFoglio(db, conto.adesso.id, oggi) } : null;
+}
 export type CasaDaAvvisare = { casaId: string; indirizzo: string; inquilini: string[]; societa: string[] };
 export async function chiDeveRiavereIlFoglio(db: Database | Esecutore, contoId: string, oggi = oggiARoma()): Promise<CasaDaAvvisare[]> {
   const { rows } = await db.execute<Indirizzo & { casaId: string; inquilini: string[]; societa: string[] }>(sql`

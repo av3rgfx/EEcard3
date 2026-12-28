@@ -30,6 +30,8 @@ const UN_ATTIMO_MS = 400;
 const UN_PDF_SOLO = "Un PDF alla volta: scegli solo quello di questo bonifico.";
 const PAGINA_A_META = "Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.";
 const SENZA_FOTO: Stato = { pagine: [], avviso: null, mancano: [], annuncio: "", rileggi: 0, leggo: 0 };
+// Per chiedere di nuovo se è arrivata questa. Oltre, si dice che non si sa.
+const RIMANDA_AL_MASSIMO_MS = 20_000;
 const nessunoAscolta = () => () => undefined;
 const senzaFoto = () => SENZA_FOTO;
 
@@ -87,6 +89,19 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
     setCominciate((n) => n + 1);
   }, []);
   const invio = useRef<AbortController>(null);
+  // Lo stesso invio di prima, con lo stesso numero: il server confronta i file, e se è già arrivato proprio questo dice di sì senza salvarne un altro.
+  const ultimoInvio = useRef<((segnale: AbortSignal) => Promise<{ testo: string; stato: number } | null>) | null>(null);
+  const rimanda = useCallback(async (segnale: AbortSignal) => {
+    const fine = new AbortController();
+    const basta = () => {
+      fine.abort();
+    };
+    segnale.addEventListener("abort", basta);
+    const sveglia = setTimeout(basta, RIMANDA_AL_MASSIMO_MS);
+    const arrivata = (await ultimoInvio.current?.(fine.signal)) ?? null;
+    clearTimeout(sveglia);
+    return arrivata;
+  }, []);
   const campo = useRef<HTMLInputElement>(null);
   const ultimo = useRef(0);
   const scegli = useCallback(
@@ -205,11 +220,15 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
         setScelto({ stato: "rifiutato", testo: inParole(no) });
         return;
       }
+      ultimoInvio.current = (segnale) => spedito(file, strada, segnale, () => undefined);
       arrivata = await spedito(file, strada, questo.signal, setPercento);
     } else {
       setUnisco(true);
       nelDubbio = NON_ARRIVATE;
-      const unite = await mostrato.fogli.unisci((numeri) => spedito(null, `${strada}${strada.includes("?") ? "&" : "?"}foto=${numeri.join(",")}`, questo.signal, () => undefined), questo.signal);
+      const unite = await mostrato.fogli.unisci((numeri) => {
+        ultimoInvio.current = (segnale) => spedito(null, `${strada}${strada.includes("?") ? "&" : "?"}foto=${numeri.join(",")}`, segnale, () => undefined);
+        return ultimoInvio.current(questo.signal);
+      }, questo.signal);
       if (!eAncoraQui()) return;
       if (unite === "ferma") {
         // Il perché è accanto alla foto, che può essere molto più su.
@@ -275,7 +294,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const daFoto = mostrato.stato === "foto";
   // Perché non può ancora partire, di suo: il file si sta leggendo, o c'è una foto da finire.
   const perche = leggo === "da-un-po" ? "Aspetta che il file sia pronto." : (fogli?.perche() ?? null);
-  return { mostrato, fotografate, leggo, campo, scegli, comincia, aggiungi, trascina, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, corpo, errore, perche, daFoto, siPuoInviare: mostrato.stato === "buono" || daFoto, caricata, parteDaSolo };
+  return { mostrato, fotografate, leggo, campo, scegli, comincia, aggiungi, trascina, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, corpo, errore, perche, daFoto, siPuoInviare: mostrato.stato === "buono" || daFoto, caricata, parteDaSolo, rimanda };
 }
 // Come se non si fosse ancora scelto niente.
 export const SENZA_DOCUMENTO = { mostrato: { stato: "nessuno" }, siPuoInviare: false, daFoto: false, caricata: null } satisfies Partial<LaContabile>;

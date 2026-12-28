@@ -30,7 +30,8 @@ export function rifiutoPerChiAbita(perche: Rifiuto, conLeFoto = false): string {
 
 // Perché un file buono non si salva: qualcosa è cambiato mentre la pagina era aperta, o su un altro telefono. «mesi»: quelli di cui si parla.
 export type PercheNonSiSalva =
-  | { esito: "gia-pagato"; mesi: string[]; scritto: { il: string; importo: number; aChi: string | null; chi: string | null } }
+  // «restano»: dei mesi scelti, quelli per cui si può ancora mandare (sessione 7m).
+  | { esito: "gia-pagato"; mesi: string[]; restano: string[]; scritto: { il: string; importo: number; aChi: string | null; chi: string | null } }
   | { esito: "gia-mandata"; mesi: string[] }
   | { esito: "gia-risposta"; mesi: string[]; chi: string }
   | { esito: "cambiato"; mesi: string[] }

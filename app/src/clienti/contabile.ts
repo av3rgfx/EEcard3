@@ -136,6 +136,7 @@ export function contabiliInPagina(casa: CasaDelCliente, oggi: string): LeContabi
 // --- La pagina per mandarla.
 // «bastano»: una di queste nel documento, e la pagina non chiede se il file è quello giusto (sessione 7l). La prima è la somma di ciò che manca, poi
 // quelle di ogni mese scelto.
+// «valore»: di chi e di che mesi è, e non il suo posto nell'elenco. Se intanto un mese è pagato la scelta di prima non diventa un'altra (sessione 7m).
 export type SceltaDeiMesi = { valore: string; aId: string; a: string; daSolo: boolean; mesi: string[]; nome: string; di: string; cifra: string | null; bastano: number[] };
 const bastano = (casa: CasaDelCliente, mesi: readonly string[], inTutto: number | null) => [...new Set([...(inTutto ? [inTutto] : []), ...mesi.flatMap((mese) => casa.cheBastano.find((m) => m.mese === mese)?.cifre ?? [])])];
 // Uno, o più di fila, dal più vecchio: «Marzo», «Marzo e aprile».
@@ -144,7 +145,7 @@ export const lePossibili = (casa: CasaDelCliente, oggi: string): SceltaDeiMesi[]
     mesi.map((_, n) => {
       const scelti = mesi.slice(0, n + 1).map((m) => m.mese);
       const inTutto = mesi.slice(0, n + 1).reduce((somma, m) => somma + m.manca, 0);
-      return { valore: `${aId}/${String(n + 1)}`, aId, a, daSolo, mesi: scelti, nome: nomiDeiMesi(scelti, oggi), di: deiMesi(scelti, oggi), cifra: euro(inTutto), bastano: bastano(casa, scelti, inTutto) };
+      return { valore: `${aId}/${scelti.join("+")}`, aId, a, daSolo, mesi: scelti, nome: nomiDeiMesi(scelti, oggi), di: deiMesi(scelti, oggi), cifra: euro(inTutto), bastano: bastano(casa, scelti, inTutto) };
     }),
   );
 // Quella che prende il posto di una di prima: gli stessi mesi, quelli che aspettano ancora.
@@ -171,12 +172,17 @@ export function mandata(casa: CasaDelCliente, modulo: string, oggi: string): { t
   };
 }
 
+const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
+// La rete è caduta due volte, e di questi mesi una contabile c'è: può averla mandata un'altra scheda (sessione 7m).
+export const nonSiSaSeEQuesta = (titolo: string) => `C'è una ${titolo.charAt(0).toLowerCase()}${titolo.slice(1)} già inviata, ma non sappiamo se è quella che hai scelto adesso. Guardala: se non è quella, dalla casa la puoi sostituire.`;
 // Il file è buono, ma intanto è cambiato qualcosa: che cosa, e che non è partito niente.
 export function percheNonSiSalva(no: PercheNonSiSalva, { oggi, io }: { oggi: string; io: string }): string {
   const mesi = deiMesi(no.mesi, oggi);
   switch (no.esito) {
     case "gia-pagato":
-      return `La contabile non è partita, e non serve più: ${perI(no.mesi, oggi)} ${giaScrittoInParole(no.scritto, oggi, io)}.`;
+      return no.restano.length > 0
+        ? `La contabile non è partita: ${perI(no.mesi, oggi)} ${giaScrittoInParole(no.scritto, oggi, io)}. ${maiuscola(perI(no.restano, oggi))} la puoi ancora mandare: scegli il canone e premi di nuovo.`
+        : `La contabile non è partita, e non serve più: ${perI(no.mesi, oggi)} ${giaScrittoInParole(no.scritto, oggi, io)}.`;
     case "gia-mandata":
       return `Questa contabile non è partita: la contabile ${mesi} c'è già, mandata da un'altra pagina. Se vuoi cambiarla, torna alla casa e premi «Sostituisci la contabile».`;
     case "gia-risposta":

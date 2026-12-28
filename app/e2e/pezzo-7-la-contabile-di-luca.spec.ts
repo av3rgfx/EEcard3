@@ -219,6 +219,64 @@ test.describe("la contabile di Luca", () => {
     await luca.context().close();
   });
 
+  test("marzo è pagato mentre Luca ha il file davanti: la pagina lo dice, e non passa da sola ad aprile", async ({ browser }) => {
+    const luca = await entra(browser, LUCA, `${LA_CASA}/contabile`);
+    await luca.getByRole("radio", { name: /^marzo e aprile/ }).check();
+    await scegliIlFile(luca, unPdf({ testo: "Bonifico di prova di 2.550,00 EUR per marzo e aprile, a Marta Ferri" }));
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 127_500]], il: "2027-03-03T08:42:00Z" });
+    await invia(luca).click();
+    await expect(luca.getByRole("alert")).toHaveText(/^La contabile non è partita: per marzo Marta Ferri ha già confermato 1\.275,00\s€ .*\. Per aprile la puoi ancora mandare: scegli il canone e premi di nuovo\.$/);
+    // Il file è ancora qui, e per quale canone lo deve dire lui.
+    await expect(luca.getByText("bonifico marzo.pdf")).toBeVisible();
+    await expect(luca.getByRole("radio", { checked: true })).toHaveCount(0);
+    await guarda(luca, "p7-7m-marzo-e-pagato");
+    await expect(invia(luca)).toBeDisabled();
+    await expect(luca.getByText("Scegli per quale canone è il bonifico.")).toBeVisible();
+    expect(await contabili()).toEqual([]);
+    await luca.getByRole("radio", { name: /^aprile · 1\.275,00/ }).check();
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).click();
+    await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Contabile di aprile");
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    expect(await contabili()).toEqual([null]);
+    await luca.context().close();
+  });
+
+  test("due schede con due file, e la risposta della seconda si perde: non dice «inviata» di quella dell'altra", async ({ browser }) => {
+    const luca = await entra(browser, LUCA, `${LA_CASA}/contabile`);
+    const altra = await luca.context().newPage();
+    await altra.goto(luca.url());
+    await scegliIlFile(luca, unPdf({ testo: "Bonifico di prova di 1.275,00 EUR, il primo" }));
+    await scegliIlFile(altra, unPdf({ testo: "Bonifico di prova di 1.275,00 EUR, il secondo" }));
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await invia(luca).click();
+    await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
+    const siPerde = (pagina: Page, times = 1) => pagina.route("**/contabile/file?**", async (r) => {
+      await r.fetch();
+      await r.abort("connectionreset");
+    }, { times });
+    await siPerde(altra);
+    await invia(altra).click();
+    await expect(altra.getByRole("alert")).toHaveText(/^Questa contabile non è partita: la contabile di marzo c'è già, mandata da un'altra pagina\./, { timeout: 20_000 });
+    await expect(altra.getByText("Contabile inviata a Marta Ferri.")).toHaveCount(0);
+    await expect(altra.getByRole("alert")).toBeFocused();
+    expect(await contabili()).toEqual([null]);
+
+    // Se si perde anche la seconda risposta non si indovina: si dice di guardarla.
+    await altra.goto(`${LA_CASA}/contabile`);
+    await prova.pool.query("begin; set local session_replication_role = replica; truncate mese_della_contabile, contabile_di_chi_abita cascade; commit");
+    await altra.reload();
+    await scegliIlFile(altra, unPdf({ testo: "Bonifico di prova di 1.275,00 EUR, il terzo" }));
+    await altra.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await siPerde(altra, 2);
+    await invia(altra).click();
+    await expect(altra.getByRole("alert")).toHaveText("C'è una contabile di marzo già inviata, ma non sappiamo se è quella che hai scelto adesso. Guardala: se non è quella, dalla casa la puoi sostituire.", { timeout: 20_000 });
+    await expect(altra.getByRole("link", { name: "Vedi la contabile" })).toBeVisible();
+    expect(await contabili()).toEqual([null]);
+    await luca.context().close();
+  });
+
   test("Marta aveva già confermato una parte: «È quello che ho già confermato» chiude la contabile, e non aggiunge soldi", async ({ browser }) => {
     await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 118_000]], il: "2027-03-02T08:42:00Z" });
     const luca = await entra(browser, LUCA);

@@ -214,6 +214,24 @@ describe("Sara scrive l'IBAN di Marta, con lei davanti", () => {
     expect(await conti()).toHaveLength(1);
   });
 
+  // La risposta si è persa e si preme di nuovo, o il modulo arriva due volte: il conto è salvato, e lo si dice, con chi va avvisato (sessione 7m).
+  test("lo stesso invio due volte, di fila o insieme: è salvato una volta sola, e tutte e due le risposte lo dicono", async () => {
+    expect((await Promise.all([scrivi(), scrivi(), scrivi()])).map((e) => e.esito)).toEqual(["scritto", "scritto", "scritto"]);
+    expect([(await conti()).length, (await quaderno()).length]).toEqual([1, 1]);
+    const prima = await ultimoDi();
+    const cambio = () => scrivi({ prima, iban: DI_MARTA_NUOVO }, DOMANI);
+    expect(await cambio()).toEqual({ esito: "cambiato" });
+    expect(await cambio()).toEqual({ esito: "cambiato" });
+    expect([(await conti()).length, (await quaderno()).length]).toEqual([2, 2]);
+    // Ma non se manca qualcosa, se intanto ne è passato un altro, o se il conto è tornato quello dopo due cambi: allora prima lo si rilegge.
+    expect(await scrivi({ prima, iban: DI_MARTA_NUOVO, documento: false }, DOMANI)).toEqual({ esito: "cambiato-intanto" });
+    expect(await scrivi({ prima, iban: DI_MARTA_NUOVO, intestatario: "Marta e Paolo" }, DOMANI)).toEqual({ esito: "cambiato-intanto" });
+    expect(await scrivi({ prima: await ultimoDi(), iban: ibanInventato("MARTA 3") }, DOMANI)).toEqual({ esito: "cambiato" });
+    expect(await scrivi({ prima: await ultimoDi(), iban: DI_MARTA_NUOVO }, DOMANI)).toEqual({ esito: "cambiato" });
+    expect(await cambio()).toEqual({ esito: "cambiato-intanto" });
+    expect([(await conti()).length, (await quaderno()).length]).toEqual([4, 4]);
+  });
+
   test("tutte e due nello stesso istante: ne passa una sola", async () => {
     const esiti = await Promise.all([scrivi(), scrivi({ iban: DI_MARTA_NUOVO }, OGGI, elena), scrivi({ iban: ibanInventato("MARTA 3") })]);
     expect(esiti.map((e) => e.esito).sort()).toEqual(["cambiato-intanto", "cambiato-intanto", "scritto"]);
