@@ -174,7 +174,9 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
 
   // Si legge ciò che parte, quando è pronto.
   const pronte = fogli && !fogli.perche() ? fotografate.pagine.flatMap((p) => p.vista?.jpeg ?? []) : [];
-  const cifra = useLaCifra(scelto.stato === "buono" ? { tipo: "pdf", file: scelto.file } : scelto.stato === "unite" ? { tipo: "foto", pagine: scelto.pagine } : pronte.length > 0 ? { tipo: "foto", pagine: pronte } : null, attese, leggo !== "no" || inCorso);
+  const diQuesto = useLaCifra(scelto.stato === "buono" ? { tipo: "pdf", file: scelto.file } : scelto.stato === "unite" ? { tipo: "foto", pagine: scelto.pagine } : pronte.length > 0 ? { tipo: "foto", pagine: pronte } : null, attese, leggo !== "no" || inCorso);
+  // Mentre arriva un altro file, l'avviso di quello di prima non serve più: al suo posto c'è di nuovo «Invia», che dice di aspettare.
+  const cifra = leggo === "da-un-po" && diQuesto.avviso ? { ...diQuesto, stato: null, avviso: null } : diQuesto;
   const manda = async (premuta = true) => {
     if (strada === null || inCorso || leggo !== "no" || invio.current) return;
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;

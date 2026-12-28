@@ -186,17 +186,17 @@ test.describe("la contabile di Luca", () => {
     }
     await guarda(luca, "p7-7h-rifiutata");
     expect(partiti).toEqual([]);
-    // Questi li apre il server. Se il telefono non riesce a controllarli lo dice, ma non li ferma lui.
-    const comunque = luca.getByRole("button", { name: "Carica comunque" });
-    for (const [file, perche, premi] of [
-      [unPdf({ pagine: 21 }), /troppo lungo: al massimo 20 pagine/, invia(luca)],
-      [unPdf({ protetto: true }), /non si apre/, comunque],
-      [unPdf().subarray(0, 400), /non si apre/, comunque],
+    // Questi li apre il server. Se qui non si aprono non c'è niente da controllare, e non si dice che li vedrà qualcuno.
+    for (const [file, perche] of [
+      [unPdf({ pagine: 21 }), /troppo lungo: al massimo 20 pagine/],
+      [unPdf({ protetto: true }), /non si apre/],
+      [unPdf().subarray(0, 400), /non si apre/],
     ] as const) {
       await scegliIlFile(luca, file);
-      await expect(premi).toBeVisible();
+      await expect(luca.getByText("Controlliamo che ci sia l'importo…")).toHaveCount(0, { timeout: 20_000 });
       await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
-      await premi.click();
+      await expect(luca.locator("#cifra-avviso")).toHaveCount(0);
+      await invia(luca).click();
       await expect(rifiuto).toHaveText(perche);
     }
     expect(await contabili()).toEqual([]);

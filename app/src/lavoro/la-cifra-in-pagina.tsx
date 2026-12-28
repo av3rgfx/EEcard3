@@ -6,7 +6,7 @@ import { euro, unita } from "./importi.ts";
 // «È il file giusto?» accanto a «Invia» (pezzo 7, sessione 7l; DESIGN.md, «Testi e forme dell'agente nella sessione 7l»). Lo strumento che legge si
 // scarica da qui, solo quando c'è qualcosa da leggere.
 
-export type Avviso = Exclude<Esito["esito"], "trovata">;
+export type Avviso = Exclude<Esito["esito"], "trovata" | "non-si-apre">;
 // «quale»: che cosa si guarda e con che cifre. Ciò che vale per uno non vale per un altro. Stato null: non c'è niente da controllare.
 export type LaCifra = { quale: string | null; stato: Esito | "leggo" | null; avviso: Avviso | null };
 
@@ -36,7 +36,7 @@ export function useLaCifra(cosa: DaLeggere | null, attese: readonly number[], pa
     };
   }, [quale, daFare]);
   const stato = quale === null ? null : finito?.quale === quale ? finito.esito : "leggo";
-  return { quale, stato, avviso: stato && stato !== "leggo" && stato.esito !== "trovata" ? stato.esito : null };
+  return { quale, stato, avviso: stato && stato !== "leggo" && stato.esito !== "trovata" && stato.esito !== "non-si-apre" ? stato.esito : null };
 }
 
 // «importo»: quale manca, in parole; «chi»: chi vedrà il documento; «foto»: quante, zero se è un PDF; «partito»: è già caricato, e non si sceglie più.

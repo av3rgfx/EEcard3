@@ -5,8 +5,9 @@ import type { conIlLettore, conIlPdf, Letto } from "./leggi-il-documento.ts";
 
 // «foto»: le immagini che partono, in ordine.
 export type DaLeggere = { tipo: "pdf"; file: Blob } | { tipo: "foto"; pagine: readonly Blob[] };
-// «manca»: si legge, e la cifra non c'è. «non-parte»: lo strumento non è arrivato, non ce la fa o ci mette troppo.
-export type Esito = { esito: "trovata"; cifra: number } | { esito: "manca" | "non-si-legge" | "non-parte" };
+// «manca»: si legge, e la cifra non c'è. «non-parte»: lo strumento non è arrivato, non ce la fa o ci mette troppo. «non-si-apre»: un PDF rovinato o
+// con la password; non c'è niente da controllare, e perché non va lo dice il server.
+export type Esito = { esito: "trovata"; cifra: number } | { esito: "manca" | "non-si-legge" | "non-parte" | "non-si-apre" };
 export type Strumenti = { conIlPdf: typeof conIlPdf; conIlLettore: typeof conIlLettore };
 // Ciò che si è già letto di ogni immagine: se cambiano i mesi cambia il confronto, e non si rilegge.
 export type GiaLetti = WeakMap<Blob, Map<string, Letto>>;
@@ -15,6 +16,8 @@ export type GiaLetti = WeakMap<Blob, Map<string, Letto>>;
 export const QUANTO_SI_ASPETTA_MS = 25_000;
 // Quante ne prende il server.
 const PAGINE_DI_UN_PDF = 20;
+// Come li chiama pdf.js.
+const NON_SI_APRE = ["PasswordException", "InvalidPDFException"];
 
 // Quale, fra quelle attese; la prima che c'è.
 export const quellaTrovata = (cifre: ReadonlySet<number>, attese: readonly number[]): number | null => attese.find((cifra) => cifre.has(cifra)) ?? null;
@@ -36,8 +39,8 @@ export async function controllaLaCifra(cosa: DaLeggere, attese: readonly number[
         });
       }),
     ]);
-  } catch {
-    return { esito: "non-parte" };
+  } catch (errore) {
+    return { esito: errore instanceof Error && NON_SI_APRE.includes(errore.name) ? "non-si-apre" : "non-parte" };
   } finally {
     clearTimeout(sveglia);
     segnale.removeEventListener("abort", smetti);

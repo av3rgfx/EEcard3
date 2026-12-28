@@ -164,6 +164,33 @@ test.describe("è il file giusto?", () => {
     await pagina.context().close();
   });
 
+  test("un file nuovo che ci mette ad arrivare: l'avviso di quello di prima se ne va, e il pulsante dice di aspettare", async ({ browser }) => {
+    const { pagina } = await entra(browser);
+    await scegli(pagina, BOLLETTA, "bolletta.pdf");
+    await avvisa(pagina, NON_C_E);
+    // Come un file che non è sul telefono.
+    await pagina.evaluate(() => {
+      const leggi = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer")?.value as () => Promise<ArrayBuffer>;
+      Blob.prototype.arrayBuffer = async function () {
+        await new Promise((r) => setTimeout(r, 4000));
+        Blob.prototype.arrayBuffer = leggi;
+        return leggi.call(this);
+      };
+    });
+    const altro = pagina.getByLabel(ALTRO, { exact: true });
+    await altro.focus();
+    await altro.setInputFiles(pdf(unPdf()));
+    await expect(pulsante(pagina, INVIA)).toHaveAccessibleDescription("Aspetta che il file sia pronto.");
+    await expect(riquadro(pagina)).toHaveCount(0);
+    await expect(pulsante(pagina, COMUNQUE)).toHaveCount(0);
+    await expect(pulsante(pagina, INVIA)).toBeFocused();
+    await guarda(pagina, "p7-7l-file-che-arriva");
+    await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
+    await expect(pulsante(pagina, INVIA)).not.toHaveAttribute("aria-disabled", "true");
+    expect(await contabili()).toEqual([]);
+    await pagina.context().close();
+  });
+
   test("con i mesi cambiano le cifre che bastano: per marzo no, per marzo e aprile sì", async ({ browser }) => {
     const { pagina } = await entra(browser);
     await scegli(pagina, DUE_MESI);

@@ -102,6 +102,13 @@ describe("il controllo che non parte", () => {
     for (const strumenti of [() => Promise.reject(new Error("rete")), conSegnali({ conIlLettore: () => Promise.reject(new Error("memoria")) })]) expect(await controllaLaCifra(foto, [1], new WeakMap(), strumenti, new AbortController().signal)).toEqual({ esito: "non-parte" });
   });
 
+  test("un PDF con la password, o rovinato: non c'è niente da controllare, e lo dice il server", async () => {
+    const conErrore = (name: string) => conSegnali({ conIlPdf: () => Promise.reject(Object.assign(new Error("no"), { name })) });
+    const file: DaLeggere = { tipo: "pdf", file: immagine("a") };
+    for (const [nome, esito] of [["PasswordException", "non-si-apre"], ["InvalidPDFException", "non-si-apre"], ["UnknownErrorException", "non-parte"], ["Error", "non-parte"]] as const)
+      expect(await controllaLaCifra(file, [1], new WeakMap(), conErrore(nome), new AbortController().signal)).toEqual({ esito });
+  });
+
   test("uno che non risponde mai: dopo il tempo massimo si smette, e gli si dice di chiudere", async () => {
     let suo: AbortSignal | undefined;
     for (const strumenti of [mai, conSegnali({ conIlLettore: (segnale) => ((suo = segnale), mai()) })]) {
