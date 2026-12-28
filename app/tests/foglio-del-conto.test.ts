@@ -9,7 +9,7 @@ import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, CARTELLA_MIGRAZIONI } from "../src/db.server";
 import { consegnaInformativa } from "../src/lavoro/adesione.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
-import { chiDeveRiavereIlFoglio, scriviIlConto, scriviIlContoDiEE } from "../src/lavoro/conto.server";
+import { chiDeveRiavereIlFoglio, comEAndatoIlConto, scriviIlConto, scriviIlContoDiEE } from "../src/lavoro/conto.server";
 import { consegnaDoveSiPaga, foglioDoveSiPaga } from "../src/lavoro/inquilino.server";
 import { databaseVuoto, viaDeiTigliDiPrima } from "./aiuto";
 import { casaN, creaCasa, incaricoN, personaN } from "./incassi";
@@ -83,6 +83,12 @@ describe("il conto cambia, e il foglio torna da consegnare", () => {
     await scrivi(DI_MARTA_NUOVO, DOMANI);
     expect(await daConsegnare(DOMANI)).toEqual([1, 2]);
     expect((await chiDeveRiavereIlFoglio(prova.db, await contoDi(MARTA), DOMANI)).map((c) => c.casaId)).toEqual([casaN(1), casaN(2)]);
+    // E lo dice anche a chi riscrive lo stesso conto, per esempio perché la prima risposta si era persa (sessione 7m).
+    for (const fatto of ["conto-cambiato", "conto-uguale"]) {
+      const adesso = (await schedaDiAccesso(prova.db, sara, MARTA, { oggi: DOMANI }))?.conto;
+      expect((await comEAndatoIlConto(prova.db, fatto, adesso, DOMANI))?.case.map((c) => c.casaId), fatto).toEqual([casaN(1), casaN(2)]);
+    }
+    expect(await comEAndatoIlConto(prova.db, "altro", null, DOMANI)).toBeNull();
     // Anche mesi dopo, finché non è fatto.
     expect(await daConsegnare("2027-06-10")).toEqual([1, 2]);
     expect(await consegna(1, await contoDi(MARTA), {}, DOMANI)).toEqual({ esito: "consegnato" });

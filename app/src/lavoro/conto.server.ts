@@ -165,12 +165,6 @@ export async function scriviIlContoDiEE(db: Database, modulo: ModuloDelContoDiEE
 // --- A chi va ridato «Dove si paga» dopo un cambio: le case in cui si paga su quel conto, e chi ci abita e non ha ancora un foglio con
 // quel conto. Si ricava ogni volta dalle consegne: resta vero nella scheda di ogni casa finché il foglio non arriva. Una società
 // in affitto non ha ancora un foglio suo (pezzo 17-bis), e nella scheda non c'è: lo dice solo la conferma, così la si avvisa.
-// Dopo il salvataggio la pagina lo dice con il suo indirizzo. L'elenco c'è anche se il conto era già questo.
-export async function comEAndatoIlConto(db: Database, fatto: string | null, conto: ContoPerLaPagina | null | undefined, oggi = oggiARoma()): Promise<EsitoDelContoInPagina | null> {
-  const quale = (["scritto", "cambiato", "uguale"] as const).find((e) => fatto === `conto-${e}`);
-  return quale && conto?.adesso ? { fatto: quale, case: await chiDeveRiavereIlFoglio(db, conto.adesso.id, oggi) } : null;
-}
-export type CasaDaAvvisare = { casaId: string; indirizzo: string; inquilini: string[]; societa: string[] };
 export async function chiDeveRiavereIlFoglio(db: Database | Esecutore, contoId: string, oggi = oggiARoma()): Promise<CasaDaAvvisare[]> {
   const { rows } = await db.execute<Indirizzo & { casaId: string; inquilini: string[]; societa: string[] }>(sql`
     with il as (select * from conto_bancario where id = ${contoId}),
@@ -189,3 +183,10 @@ export async function chiDeveRiavereIlFoglio(db: Database | Esecutore, contoId: 
     group by s.id, s.via, s.civico, s.interno, s.comune order by s.via, s.civico, s.interno, s.id`);
   return rows.map(({ casaId, inquilini, societa, ...dove }) => ({ casaId, indirizzo: indirizzoBreve(dove), inquilini, societa }));
 }
+
+// Dopo il salvataggio la pagina lo dice con il suo indirizzo. L'elenco c'è anche se il conto era già questo.
+export async function comEAndatoIlConto(db: Database, fatto: string | null, conto: ContoPerLaPagina | null | undefined, oggi = oggiARoma()): Promise<EsitoDelContoInPagina | null> {
+  const quale = (["scritto", "cambiato", "uguale"] as const).find((e) => fatto === `conto-${e}`);
+  return quale && conto?.adesso ? { fatto: quale, case: await chiDeveRiavereIlFoglio(db, conto.adesso.id, oggi) } : null;
+}
+export type CasaDaAvvisare = { casaId: string; indirizzo: string; inquilini: string[]; societa: string[] };

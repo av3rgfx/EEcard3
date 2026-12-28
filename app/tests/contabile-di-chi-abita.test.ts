@@ -280,6 +280,24 @@ describe("per due mesi, e intanto uno è stato pagato", () => {
     expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ esito: "registrato" });
     for (const [valore, mesi] of await valori()) expect(prima.get(valore) ?? mesi).toEqual(mesi);
   });
+
+  // Nella pagina di chi sostituisce il canone non si sceglie: dirgli «scegli il canone» non serve a niente.
+  test("chi la sostituisce legge che non serve più, senza che gli si dica di scegliere il canone", async () => {
+    il("2027-03-05");
+    const prima = await manda(LUCA, { mesi: [MARZO, APRILE] });
+    expect(prima.stato).toBe(200);
+    il("2027-03-25");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "1.275,00" })).toMatchObject({ esito: "registrato" });
+    // Ad aprile Marta dice che quella contabile è di quei soldi: per aprile non aspetta più niente, e Luca la può mandare, ma non da lì.
+    await notte(APRILE);
+    il("2027-04-02");
+    const chiede = await daPremere(MARTA);
+    expect(await eGiaConfermato(MARTA, prima.id, chiede.scritti.map((s) => s.id))).toMatchObject({ esito: "registrato" });
+    const dopo = await manda(LUCA, { sostituisce: prima.id, mesi: [MARZO, APRILE] });
+    expect(dopo.stato).toBe(409);
+    expect(dopo.perche).toMatch(/^La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato/);
+    expect(dopo.perche).not.toContain("scegli il canone");
+  });
 });
 
 describe("chi può mandarla", () => {
