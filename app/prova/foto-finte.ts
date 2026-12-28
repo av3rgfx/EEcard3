@@ -1,5 +1,15 @@
 import { randomFillSync } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import sharp, { type JpegOptions } from "sharp";
+
+// Il carattere è sempre quello del repository. Con quello del computer il foglio cambia da una macchina all'altra, e chi lo legge con certi caratteri
+// perde la riga della cifra (sessione 7l; ARCHITECTURE.md, «Esiti della sessione 7l»). I caratteri si scelgono alla prima scritta, e poi restano: il
+// browser delle prove, che nasce dopo, usa i suoi.
+const delComputer = process.env.FONTCONFIG_FILE;
+process.env.FONTCONFIG_FILE = fileURLToPath(new URL("caratteri.conf", import.meta.url));
+await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text y="9" font-family="Manrope">a</text></svg>')).toBuffer();
+if (delComputer === undefined) delete process.env.FONTCONFIG_FILE;
+else process.env.FONTCONFIG_FILE = delComputer;
 
 // Foto inventate di un foglio inventato (pezzo 7, sessione 7j), fatte al momento. Ogni angolo ha il suo colore, per vedere se la foto è dritta:
 // rosso in alto a sinistra, verde in alto a destra, blu in basso a sinistra. «segreti»: ciò che un telefono aggiunge a una foto, inventato.
@@ -9,7 +19,7 @@ export const SEGRETI = { marca: "TelefonoFinto", modello: "Modello Inventato 9",
 type Foto = { larga?: number; alta?: number; come?: JpegOptions; girata?: boolean; segreti?: boolean; rumore?: number; testo?: string };
 const colore = ([r, g, b]: readonly [number, number, number]) => `rgb(${String(r)},${String(g)},${String(b)})`;
 const foglio = (w: number, h: number, testo: string) => {
-  const riga = (y: number, corpo: number, scritto: string) => `<text x="130" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="#222">${scritto}</text>`;
+  const riga = (y: number, corpo: number, scritto: string) => `<text x="130" y="${String(y)}" font-size="${String(corpo)}" font-family="Manrope" fill="#222">${scritto}</text>`;
   const angolo = (x: number, y: number, c: readonly [number, number, number]) => `<rect x="${String(x)}" y="${String(y)}" width="110" height="110" fill="${colore(c)}"/>`;
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1414 2000" preserveAspectRatio="none" width="${String(w)}" height="${String(h)}"><rect width="1414" height="2000" fill="#f4f1ea"/>
     ${angolo(0, 0, ANGOLI.rosso)}${angolo(1304, 0, ANGOLI.verde)}${angolo(0, 1890, ANGOLI.blu)}
@@ -57,7 +67,7 @@ export const DELLA_CONTABILE = ["Data dell'ordine|3 marzo 2027", "Ordinante|LUCA
 export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TAVOLO, confuso = false, testo = "Contabile di bonifico eseguito", pagina = 1, grana = 1, stampa = "", liscio = false, tavolo = confuso ? [226, 221, 212] : [104, 74, 50], corpo = 34, fitto = 1, luce: quanta = 1, righe: scritte }: SulTavolo = {}): Promise<Buffer> {
   // «fitto»: con quanti punti si disegna il foglio, prima di fotografarlo.
   const [w, h] = [1000 * fitto, 1414 * fitto];
-  const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${scritto}</text>`;
+  const riga = (y: number, corpo: number, scritto: string, colore = "#26221f") => `<text x="90" y="${String(y)}" font-size="${String(corpo)}" font-family="Manrope" fill="${colore}">${scritto}</text>`;
   const righe = scritte ?? (pagina === 1 ? DELLA_CONTABILE : ["Commissioni|0,00 EUR", "Valuta|3 marzo 2027", "Documento inventato|Non è di una banca vera"]);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}" viewBox="0 0 1000 1414"><rect width="100%" height="100%" fill="#f7f5f0"/><rect x="90" y="80" width="120" height="70" rx="10" fill="#c81e1e"/>
     ${riga(215, 40, "Banca di Prova")}${riga(262, 25, `${testo}, pagina ${String(pagina)}`, "#6b645d")}<rect x="90" y="295" width="820" height="2" fill="#ccc6bd"/>
@@ -88,7 +98,7 @@ export async function fotoDelFoglio({ larga = 1500, alta = 2000, angoli = SUL_TA
 // Fogli in cui lo strumento prende per bordo una cosa stampata, sempre nello stesso modo: un riquadro, con la cima del foglio fuori dalla foto; una
 // fascia dello stesso colore del tavolo, con le scritte bianche; una a mezza tinta con le scritte scure, e una che arriva al bordo della foto; una
 // striscia sottile; un riquadro bianco su un foglio celeste. Fuori da quel bordo ci sono la banca, la data o il totale.
-const scritta = (x: number, y: number, corpo: number, colore: string, testo: string) => `<text x="${String(x)}" y="${String(y)}" font-size="${String(corpo)}" font-family="sans-serif" fill="${colore}">${testo}</text>`;
+const scritta = (x: number, y: number, corpo: number, colore: string, testo: string) => `<text x="${String(x)}" y="${String(y)}" font-size="${String(corpo)}" font-family="Manrope" fill="${colore}">${testo}</text>`;
 const fascia = (y: number, colore: string, scritto: string, chiaro: string) => `<rect x="0" y="${String(y)}" width="1000" height="220" fill="${colore}"/>${scritta(80, y + 130, 44, chiaro, scritto)}`;
 export const INGANNANO: Record<string, SulTavolo> = {
   riquadro: { angoli: [[0.173, -0.076], [0.798, -0.083], [0.868, 0.848], [0.059, 0.936]], stampa: `<rect x="60" y="184" width="880" height="608" fill="none" stroke="#111" stroke-width="5"/>${scritta(560, 1330, 44, "#26221f", "TOTALE 1.275,00")}` },
