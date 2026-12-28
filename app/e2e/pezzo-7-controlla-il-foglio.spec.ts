@@ -1391,7 +1391,9 @@ test.describe("Controlla il foglio", () => {
     // Chi li scarica ne riceve anche le licenze: quelle di ciò che entra nella costruzione, dei file serviti così come sono, e di ciò che hanno dentro.
     const licenze = await (await request.get(`${APP}/licenze.md`)).text();
     const titoli = licenze.split("\n").filter((riga) => riga.startsWith("## "));
-    for (const di of ["scanic - 1.8.0 (MIT)", "pdfjs-dist - 6.5.438 (Apache-2.0)", "pdfjs-dist, wasm/LICENSE_JBIG2", "tesseract.js - 7.0.0 (Apache-2.0)", "tesseract.js-core - 7.0.0 (Apache-2.0)", "@tesseract.js-data/ita - 1.0.0 (Apache-2.0)", "Leptonica (BSD-2-Clause), in: motore di tesseract.js", "wasm-bindgen (MIT o Apache-2.0), in: WebAssembly di scanic"]) expect(titoli).toContain(`## ${di}`);
+    for (const di of ["scanic - 1.8.0 (MIT)", "pdfjs-dist - 6.5.438 (Apache-2.0)", "pdfjs-dist, wasm/LICENSE_JBIG2", "tesseract.js - 7.0.0 (Apache-2.0)", "tesseract.js-core - 7.0.0 (Apache-2.0)", "@tesseract.js-data/ita - 1.0.0 (Apache-2.0)", "Leptonica (BSD-2-Clause), in: motore di tesseract.js", "wasm-bindgen (MIT o Apache-2.0), in: WebAssembly di scanic e di pdf.js", "dlmalloc (MIT o Apache-2.0), in: WebAssembly di scanic e di pdf.js",
+      "core-js (MIT), in: pdf.js", "base64-js (MIT), in: tesseract.js, worker", "is-url (MIT), in: tesseract.js, worker", "wasm-feature-detect (Apache-2.0), in: tesseract.js, worker",
+      "Emscripten (MIT o NCSA), in: motore di tesseract.js", "musl (MIT), in: motore di tesseract.js", "libc++abi (Apache-2.0 con l'eccezione di LLVM), in: motore di tesseract.js"]) expect(titoli).toContain(`## ${di}`);
     expect([licenze.includes("Permission is hereby granted"), licenze.includes("Apache License")]).toEqual([true, true]);
     await pagina.context().close();
   });
