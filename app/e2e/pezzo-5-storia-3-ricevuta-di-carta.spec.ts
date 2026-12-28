@@ -5,7 +5,7 @@ import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, locazioneN, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, nonEsceDiLato, SARA, saraEntra, schermata, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, dopoAverGuardato, guarda, nonEsceDiLato, SARA, saraEntra, schermata, TELEFONO } from "./aiuto.ts";
 import { alleOre, conIlNome, giorniFa, ilGiorno, ilMese, meseEAnno, piuGiorni, PRIMO } from "./giorni.ts";
 import { ELENA, preparaElena } from "./incassi.ts";
 
@@ -167,6 +167,7 @@ test.describe("Pezzo 5, storia 3. La ricevuta di carta", () => {
 
     // Il foglio è di ieri: non è fra i contanti di oggi, ma si ritrova.
     await registratoIl(alleOre(L_OTTO, "09:43"));
+    await dopoAverGuardato(page);
     await page.getByRole("link", { name: "Torna alla coda" }).click();
     await expect(page.getByRole("main")).toContainText(`Ricevuta di carta registrata: Karim Haddad, 1.500,00 € ricevuti ${ilGiorno(IL_SETTE)}`);
     await guarda(page, "p5-s3-3-coda");

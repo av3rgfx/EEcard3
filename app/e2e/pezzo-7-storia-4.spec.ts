@@ -5,7 +5,7 @@ import { applicaMigrazioni } from "../src/db.server.ts";
 import { giroDellaNotte } from "../src/notte/notte.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, saraEntra, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, dopoAverGuardato, guarda, saraEntra, TELEFONO } from "./aiuto.ts";
 
 // Storia 4 del pezzo 7 (docs/storie-di-prova.md): un inquilino che non usa mai Connetto, dall'attivazione al secondo mese pagato, di fila
 // (sessione 7m; PRODUCT.md §7.13). Tre case affittate a Piero Sala: in agenzia, sul conto di ƎE, sul conto di Marta Ferri. Di Piero ci sono
@@ -155,6 +155,7 @@ test.describe("Storia 4: un inquilino che non usa mai Connetto", () => {
     await sara.goto(`/lavoro/persone/${PIERO}`);
     await sara.getByRole("region", { name: new RegExp(`^${casa(IN_AGENZIA)}`) }).getByRole("link", { name: "Registra l'incasso" }).click();
     await expect(sara.getByLabel("Quanto ricevi in contanti")).toHaveValue("910,00");
+    await dopoAverGuardato(sara);
     await sara.getByRole("button", { name: "Registra e prepara la ricevuta" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: /^Incasso registrato · ricevuta n\. 1\/2027/ })).toBeVisible({ timeout: 20_000 });
     await guarda(sara, "p7-s4-3-incassato");
@@ -180,6 +181,7 @@ test.describe("Storia 4: un inquilino che non usa mai Connetto", () => {
     await sara.getByLabel("Quanto è arrivato").fill("910,00");
     await sara.getByLabel("Giorno in cui è arrivato sul conto").fill("2027-03-03");
     await expect(main(sara)).not.toContainText(/contabile di Piero|Piero.*contabile/);
+    await dopoAverGuardato(sara);
     await sara.getByRole("button", { name: "Registra il bonifico" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: /^Bonifico registrato · ricevuta n\. 2\/2027/ })).toBeVisible({ timeout: 20_000 });
     await guarda(sara, "p7-s4-4-bonifico");
@@ -263,12 +265,14 @@ test.describe("Storia 4: un inquilino che non usa mai Connetto", () => {
     const sara = await banco(browser);
     await sara.goto(`/lavoro/persone/${PIERO}`);
     await sara.getByRole("region", { name: new RegExp(`^${casa(IN_AGENZIA)}`) }).getByRole("link", { name: "Registra l'incasso" }).click();
+    await dopoAverGuardato(sara);
     await sara.getByRole("button", { name: "Registra e prepara la ricevuta" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: /^Incasso registrato/ })).toBeVisible({ timeout: 20_000 });
     await sara.goto(`/lavoro/case/${casaN(SU_EE)}`);
     await sara.getByRole("link", { name: "Registra il bonifico" }).click();
     await sara.getByLabel("Quanto è arrivato").fill("910,00");
     await sara.getByLabel("Giorno in cui è arrivato sul conto").fill("2027-04-06");
+    await dopoAverGuardato(sara);
     await sara.getByRole("button", { name: "Registra il bonifico" }).click();
     await expect(sara.getByRole("heading", { level: 1, name: /^Bonifico registrato/ })).toBeVisible({ timeout: 20_000 });
     expect(await manca()).toBe(0);

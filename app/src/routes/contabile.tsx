@@ -177,16 +177,20 @@ function DaMandare({ pagina, esito, setEsito, seNonParte }: { pagina: Pagina; es
     cEraDaMandare.current = scelte.length > 0;
   }, [scelte.length]);
   const riquadro = errore && <NonPartita testo={errore} telefono={pagina.telefono} />;
+  const siControlla = controllo === "controllo" ? <Controllo cosa="la contabile è arrivata" /> : null;
   const primo = scelte[0];
   if (!primo) {
     return (
       <>
         <Titolo titolo="Contabile del bonifico" sotto={pagina.indirizzo} />
         <div ref={corpo} className={cartaDelModulo}>
-          {riquadro ?? <p ref={niente} tabIndex={-1} className="text-base outline-offset-4">{sostituisce === null ? "Adesso non c'è nessun canone per cui mandare una contabile." : "Questa contabile non si può sostituire: non aspetta più una conferma."} Non devi fare nulla.</p>}
-          <Link to={pagina.torna} className={`${principaleNelFoglio} ${comeCollegamento}`}>
-            Torna alla casa
-          </Link>
+          {/* Se è arrivata, quella di prima non si sostituisce più, o i mesi sono finiti: finché non si sa non si dice (sessione 7m). */}
+          {siControlla ?? riquadro ?? <p ref={niente} tabIndex={-1} className="text-base outline-offset-4">{sostituisce === null ? "Adesso non c'è nessun canone per cui mandare una contabile." : "Questa contabile non si può sostituire: non aspetta più una conferma."} Non devi fare nulla.</p>}
+          {!siControlla && (
+            <Link to={pagina.torna} className={`${principaleNelFoglio} ${comeCollegamento}`}>
+              Torna alla casa
+            </Link>
+          )}
         </div>
       </>
     );
@@ -219,7 +223,7 @@ function DaMandare({ pagina, esito, setEsito, seNonParte }: { pagina: Pagina; es
               parole={{ importo: `l'importo dell'affitto ${(mesi ?? primo).di}${mesi?.cifra ? ` (${mesi.cifra})` : ""}`, chi: [chiLaApre, "ƎE"] }}
               pulsante={pulsante}
               perche={perche}
-              controlla={controllo === "controllo" ? <Controllo cosa="la contabile è arrivata" /> : null}
+              controlla={siControlla}
             />
           )}
           {riquadro}

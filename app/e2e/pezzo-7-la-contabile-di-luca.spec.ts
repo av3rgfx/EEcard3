@@ -166,6 +166,40 @@ test.describe("la contabile di Luca", () => {
     await luca.context().close();
   });
 
+  // Difetto trovato dai lettori della 7m: la contabile di prima, sostituita davvero, non si può più sostituire; mentre si chiede se quella nuova
+  // è arrivata si leggeva «Questa contabile non si può sostituire».
+  test("la sostituisce, e la risposta si perde: mentre controlla non dice il contrario di ciò che è successo", async ({ browser }) => {
+    const luca = await entra(browser, LUCA);
+    await manda(luca, "La prima: bonifico di 1.275,00 EUR a Marta Ferri");
+    await luca.getByRole("link", { name: "Torna alla casa" }).click();
+    await luca.getByRole("link", { name: "Sostituisci" }).click();
+    await scegliIlFile(luca, unPdf({ testo: "Quella giusta: bonifico di 1.275,00 EUR a Marta Ferri" }));
+    await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    // La prima risposta si perde; la seconda, che dice com'è andata, ci mette tre secondi.
+    let giro = 0;
+    await luca.route("**/contabile/file?**", async (r) => {
+      giro += 1;
+      const risposta = await r.fetch();
+      if (giro === 1) return r.abort("connectionreset");
+      await luca.waitForTimeout(3_000);
+      return r.fulfill({ response: risposta });
+    });
+    const letto = await luca.evaluateHandle(() => {
+      const tutto: string[] = [];
+      new MutationObserver(() => tutto.push(document.querySelector("main")?.textContent ?? "")).observe(document.body, { childList: true, subtree: true, characterData: true });
+      return tutto;
+    });
+    await luca.getByRole("button", { name: "Sostituisci la contabile" }).click();
+    await expect(luca.getByText("Controllo se la contabile è arrivata…")).toBeVisible();
+    await expect(luca.getByText("Contabile sostituita. Quella di prima la apri solo tu, e ƎE.")).toBeVisible({ timeout: 20_000 });
+    const frasi = (await letto.jsonValue()).join("\n");
+    expect(giro).toBe(2);
+    expect(frasi).toContain("Controllo se la contabile è arrivata…");
+    expect(frasi).not.toMatch(/non si può sostituire|non c'è nessun canone/);
+    expect(await contabili()).toEqual([null, null]);
+    await luca.context().close();
+  });
+
   test("un file che non va dice perché, e niente parte; se la rete cade a metà si preme di nuovo, e se ne salva una", async ({ browser }) => {
     const luca = await entra(browser, LUCA, `${LA_CASA}/contabile`);
     const partiti: string[] = [];

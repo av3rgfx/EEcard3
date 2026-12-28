@@ -1,17 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import {
-  accendiAllOra,
-  benvenutoVisto,
-  clienteEntra,
-  COMPUTER,
-  database,
-  guarda,
-  nonEsceDiLato,
-  saraEntra,
-  schermata,
-  senzaErroriDiAccessibilita,
-  TELEFONO,
-} from "./aiuto.ts";
+import { accendiAllOra, benvenutoVisto, clienteEntra, COMPUTER, database, dopoAverGuardato, guarda, nonEsceDiLato, saraEntra, schermata, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
 import { alleOre, ilMese, meseEAnno, OGGI, piuGiorni, PRIMO } from "./giorni.ts";
 import { togliElena, preparaElena, ELENA, ultimaRicevuta } from "./incassi.ts";
 import { AGENZIA, CASA, CHIARA, ID_SARA, laNotte, LOCAZIONE, preparaIlPratello, togliIlPratello } from "./pratello.ts";
@@ -247,6 +235,7 @@ test.describe("Pezzo 5, storia 2. Il canone di Chiara scritto male", () => {
     const rete = await laRete(page);
     rete.ceLa = false;
     modulo = page.url();
+    await dopoAverGuardato(page);
     await registra(page).dblclick();
     const controllo = page.getByRole("status").filter({ hasText: "Controllo se l'incasso è registrato…" });
     await expect(controllo).toBeFocused();
