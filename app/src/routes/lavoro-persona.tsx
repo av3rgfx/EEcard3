@@ -50,8 +50,8 @@ import { data as giorno, indirizzoBreve, inOrdine, rapportoSenzaIndirizzo } from
 import { confermaDellaPreferenza, FoglioDellaPreferenza } from "../lavoro/foglio-della-preferenza.tsx";
 import { cambiaLaPreferenza } from "../lavoro/preferenza.server.ts";
 import { consegnaInformativa, firmaAdesione, type Avviso } from "../lavoro/adesione.server.ts";
-import { ConfermaDelConto, ContoPerIBonifici, FoglioDelConto, type EsitoDelContoInPagina, type RispostaDelConto } from "../lavoro/conto-per-i-bonifici.tsx";
-import { chiDeveRiavereIlFoglio, scriviIlConto } from "../lavoro/conto.server.ts";
+import { ConfermaDelConto, ContoPerIBonifici, FoglioDelConto, type RispostaDelConto } from "../lavoro/conto-per-i-bonifici.tsx";
+import { comEAndatoIlConto, scriviIlConto } from "../lavoro/conto.server.ts";
 import { chiNonHaFirmato, cosaMancaAllIncarico, cosaMancaPerAttivare, DOVE_PAGA_IN_PAROLE, inElenco } from "../lavoro/incarico.ts";
 import { firmaIncarico, salvaIncarico } from "../lavoro/incarico.server.ts";
 import { consegnaDoveSiPaga, firmaAdesioneDaInquilino } from "../lavoro/inquilino.server.ts";
@@ -299,11 +299,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (fatto === "informativa-gia-consegnata") conferma = `Era già segnato: ${scheda.nome} ${scheda.cognome} ha ricevuto l'informativa.`;
 
   // Il conto appena scritto, e a chi ridare «Dove si paga» (sessione 7d).
-  const adesso = scheda.conto?.adesso;
-  const esitoDelConto: EsitoDelContoInPagina | null =
-    adesso && (fatto === "conto-scritto" || fatto === "conto-cambiato" || fatto === "conto-uguale")
-      ? { fatto: fatto === "conto-scritto" ? "scritto" : fatto === "conto-cambiato" ? "cambiato" : "uguale", case: fatto === "conto-uguale" ? [] : await chiDeveRiavereIlFoglio(accesso.db, adesso.id, oggi) }
-      : null;
+  const esitoDelConto = await comEAndatoIlConto(accesso.db, fatto, scheda.conto, oggi);
 
   const avviso = avvisoDelFermoDaEE(new Date());
   const cosaVede = frasiDiCosaVede(cosaVedeLaPersona(scheda.rapporti, oggi, scheda.perLeSocieta), scheda.nome);

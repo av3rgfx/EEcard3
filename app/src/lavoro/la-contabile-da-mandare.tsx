@@ -22,14 +22,16 @@ export type Caricata = { id: string; avviso: string | null };
 const inMegabyte = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const quanteFoto = (quante: number) => (quante === 1 ? "1 pagina" : `${String(quante)} pagine`);
 const pesoDi = (byte: number) => (byte < 100_000 ? `${String(Math.max(1, Math.round(byte / 1000)))} KB` : `${inMegabyte.format(byte / 1_000_000)} MB`);
-const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.";
-const NON_ARRIVATE = "La contabile non è arrivata: la rete si è interrotta. Le foto sono ancora qui: premi di nuovo.";
+const NON_ARRIVATA = "La contabile non è arrivata: la rete si è interrotta, o qui va troppo piano. Il file è ancora qui: premi di nuovo dove prende meglio.";
+const NON_ARRIVATE = "La contabile non è arrivata: la rete si è interrotta, o qui va troppo piano. Le foto sono ancora qui: premi di nuovo dove prende meglio.";
 const NON_UNITE = "Non riusciamo a unire queste foto. Prova con meno foto, o manda il PDF della banca.";
 const ALTRO_FILE = "altro-file";
 const UN_ATTIMO_MS = 400;
 const UN_PDF_SOLO = "Un PDF alla volta: scegli solo quello di questo bonifico.";
 const PAGINA_A_META = "Le foto non si aprono: un pezzo della pagina non è arrivato. Ricarica la pagina e riprova, o manda il PDF della banca.";
 const SENZA_FOTO: Stato = { pagine: [], avviso: null, mancano: [], annuncio: "", rileggi: 0, leggo: 0 };
+// Per chiedere di nuovo se è arrivata questa. Oltre, si dice che non si sa.
+const RIMANDA_AL_MASSIMO_MS = 20_000;
 const nessunoAscolta = () => () => undefined;
 const senzaFoto = () => SENZA_FOTO;
 
@@ -87,6 +89,19 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
     setCominciate((n) => n + 1);
   }, []);
   const invio = useRef<AbortController>(null);
+  // Lo stesso invio di prima, con lo stesso numero: il server confronta i file, e se è già arrivato proprio questo dice di sì senza salvarne un altro.
+  const ultimoInvio = useRef<((segnale: AbortSignal) => Promise<{ testo: string; stato: number } | null>) | null>(null);
+  const rimanda = useCallback(async (segnale: AbortSignal) => {
+    const fine = new AbortController();
+    const basta = () => {
+      fine.abort();
+    };
+    segnale.addEventListener("abort", basta);
+    const sveglia = setTimeout(basta, RIMANDA_AL_MASSIMO_MS);
+    const arrivata = (await ultimoInvio.current?.(fine.signal)) ?? null;
+    clearTimeout(sveglia);
+    return arrivata;
+  }, []);
   const campo = useRef<HTMLInputElement>(null);
   const ultimo = useRef(0);
   const scegli = useCallback(
@@ -205,11 +220,15 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
         setScelto({ stato: "rifiutato", testo: inParole(no) });
         return;
       }
+      ultimoInvio.current = (segnale) => spedito(file, strada, segnale, () => undefined);
       arrivata = await spedito(file, strada, questo.signal, setPercento);
     } else {
       setUnisco(true);
       nelDubbio = NON_ARRIVATE;
-      const unite = await mostrato.fogli.unisci((numeri) => spedito(null, `${strada}${strada.includes("?") ? "&" : "?"}foto=${numeri.join(",")}`, questo.signal, () => undefined), questo.signal);
+      const unite = await mostrato.fogli.unisci((numeri) => {
+        ultimoInvio.current = (segnale) => spedito(null, `${strada}${strada.includes("?") ? "&" : "?"}foto=${numeri.join(",")}`, segnale, () => undefined);
+        return ultimoInvio.current(questo.signal);
+      }, questo.signal);
       if (!eAncoraQui()) return;
       if (unite === "ferma") {
         // Il perché è accanto alla foto, che può essere molto più su.
@@ -254,7 +273,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const nonPartita = siEFermata ? `${tante ? `La pagina ${String(ferma + 1)}` : "La foto"} non è arrivata, e la contabile non è partita. ${tante ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` : null;
   const errore = inCorso ? null : esito && "testo" in esito && (controllo === "non-registrato" || esito.esito === "no") ? esito.testo : nonPartita;
   // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
-  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${ridisegnata} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
+  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${ridisegnata} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null), true);
   // Il pulsante, spento durante l'invio, aveva perso il fuoco.
   useEffect(() => {
     const invia = esito?.esito === "vedi" ? zona.current?.querySelector("button") : null;
@@ -275,7 +294,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const daFoto = mostrato.stato === "foto";
   // Perché non può ancora partire, di suo: il file si sta leggendo, o c'è una foto da finire.
   const perche = leggo === "da-un-po" ? "Aspetta che il file sia pronto." : (fogli?.perche() ?? null);
-  return { mostrato, fotografate, leggo, campo, scegli, comincia, aggiungi, trascina, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, corpo, errore, perche, daFoto, siPuoInviare: mostrato.stato === "buono" || daFoto, caricata, parteDaSolo };
+  return { mostrato, fotografate, leggo, campo, scegli, comincia, aggiungi, trascina, inCorso, sceltaFerma, percento, unisco, cifra, premi, aspetta, zona, corpo, errore, perche, daFoto, siPuoInviare: mostrato.stato === "buono" || daFoto, caricata, parteDaSolo, rimanda };
 }
 // Come se non si fosse ancora scelto niente.
 export const SENZA_DOCUMENTO = { mostrato: { stato: "nessuno" }, siPuoInviare: false, daFoto: false, caricata: null } satisfies Partial<LaContabile>;

@@ -10,7 +10,7 @@ import { fila, TroppaAttesa } from "../src/fila";
 import { rifiutoInParole } from "../src/lavoro/contabile";
 import { rifiutoPerChiAbita } from "../src/lavoro/contabile-di-chi-abita";
 import { riceviUnaFoto } from "../src/lavoro/foto.server";
-import { ATTESA_MASSIMA_MS, conIlPdf, FILE_DEI_CLIENTI, FILE_INSIEME, type Chi } from "../src/lavoro/pdf-da-fuori.server";
+import { ATTESA_MASSIMA_MS, conIlPdf, FILE_DEI_CLIENTI, FILE_INSIEME, scrivi, type Chi } from "../src/lavoro/pdf-da-fuori.server";
 import { conLaSuaRicevuta, deiClienti } from "../src/lavoro/ricevuta.server";
 import { lancia } from "../src/programmi.server";
 import { componi, haLaPagina } from "../src/typst.server";
@@ -62,6 +62,14 @@ function corpo({ maiFinito = false, testo = "" } = {}) {
   return { flusso, letti: () => letti, chiudi: () => chiudi() };
 }
 const manda = <E>(chi: Chi, salva: () => Promise<E>, flusso = corpo().flusso) => conIlPdf({ chi, corpo: flusso, dichiarati: null, daFoto: null }, salva);
+// Il tempo vero, anche quando «setTimeout» è finto.
+const aspettaDavvero = (ms: number) =>
+  new Promise<void>((dopo) => {
+    const giro = setInterval(() => {
+      clearInterval(giro);
+      dopo();
+    }, ms);
+  });
 const salvata = () => Promise.resolve({ esito: "salvata" as const });
 const CODA = { esito: "rifiutata", perche: "troppa-coda" };
 
@@ -177,6 +185,32 @@ describe("i programmi: il banco davanti, e nessuno che non parte mai", () => {
     expect(finiti).toEqual(["pdf", "incasso fermato", "foto 1"]);
     expect(performance.now() - inizio).toBeLessThan(2000);
   }, 30_000);
+  // Un incasso che aspetta il database teneva ferme le foto, e ognuna teneva ferma la fila dei file per dieci secondi (sessione 7m, voce 59).
+  test("un incasso fermo ferma le foto al massimo cinque secondi; quando finisce non ne conta un altro due volte", async () => {
+    conTypstLento("0.1");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const foto = () => lancia({ comando: "/bin/sleep", argomenti: ["0"], sorgente: null, posto: "foto" });
+    const [sblocca, sbloccaIlSecondo] = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+    const fermo = conLaSuaRicevuta("modulo-fermo", () => sblocca.promise);
+    let partita = false;
+    const inCoda = foto().finally(() => { partita = true; });
+    await vi.advanceTimersByTimeAsync(4_900);
+    await aspettaDavvero(80);
+    expect(partita).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await inCoda).toMatchObject({ esito: "uscito", codice: 0 });
+    // Un secondo incasso ha i suoi cinque secondi, anche se intanto finisce il primo.
+    const secondo = conLaSuaRicevuta("modulo-secondo", () => sbloccaIlSecondo.promise);
+    partita = false;
+    const altra = foto().finally(() => { partita = true; });
+    sblocca.resolve(undefined);
+    await fermo;
+    await aspettaDavvero(80);
+    expect(partita).toBe(false);
+    sbloccaIlSecondo.resolve(undefined);
+    await secondo;
+    expect(await altra).toMatchObject({ esito: "uscito", codice: 0 });
+  });
   test("se il banco non smette mai, un PDF da fuori aspetta al massimo dieci secondi, e lo si dice", async () => {
     conTypstLento("0.4");
     let ancora = true;
@@ -246,12 +280,7 @@ describe("chi manda un file", () => {
     const salva = vi.fn(salvata);
     const stanco = manda(cliente(1), salva);
     // Il file intero è sul disco, e adesso aspetta. Il tempo vero qui lo dà setInterval, che non è finto.
-    await new Promise<void>((dopo) => {
-      const giro = setInterval(() => {
-        clearInterval(giro);
-        dopo();
-      }, 200);
-    });
+    await aspettaDavvero(200);
     vi.advanceTimersByTime(ATTESA_MASSIMA_MS);
     expect(await stanco).toEqual(CODA);
     expect(salva).not.toHaveBeenCalled();
@@ -344,6 +373,35 @@ describe("chi manda un file", () => {
       expect(await Promise.all(suoi)).toEqual(suoi.map(() => ({ esito: "salvata" })));
       expect(await manda(chi, salvata)).toEqual({ esito: "salvata" });
     }
+  });
+
+  // Quattro persone con cinque file a goccia, un byte ogni tanto, tenevano tutti i posti dei clienti senza mai stare zitte (sessione 7m, voce 57).
+  // [quanti byte ogni volta, ogni quanti secondi, quanto pesa, dopo quanti secondi si lascia]: null se arriva tutto.
+  test.each([
+    ["a goccia si lascia dopo il primo minuto", 1, 4, 1_000, 64],
+    ["un file piccolo su una rete pessima passa: 300 KB in cinquanta secondi", 6_000, 1, 300_000, null],
+    ["lento ma vero passa: 15 MB a 62 KB al secondo, quattro minuti", 248_000, 4, 15_000_000, null],
+    ["lento apposta, anche con un file grande: 30 KB al secondo", 120_000, 4, 15_000_000, 152],
+  ])("%s", async (_quale, pezzo, ogni, peso, dopo) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const inizio = performance.now();
+    let mandati = 0;
+    // Il tempo passa mentre si aspetta un pezzo.
+    const flusso = new ReadableStream<Uint8Array>(
+      {
+        pull(strada) {
+          vi.advanceTimersByTime(ogni * 1_000);
+          mandati += pezzo;
+          strada.enqueue(new Uint8Array(pezzo));
+          if (mandati >= peso) strada.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const esito = await scrivi(flusso, path.join(cartella, "goccia.pdf")).then((scritto) => scritto.peso, () => null);
+    expect(esito).toBe(dopo === null ? mandati : null);
+    // Un pezzo o due possono essere già in viaggio.
+    if (dopo !== null) expect(Math.abs((performance.now() - inizio) / 1_000 - dopo)).toBeLessThanOrEqual(3 * ogni);
   });
 
   test("tutti i clienti insieme ne tengono sul disco al massimo venti: il ventunesimo si rifiuta senza leggerlo, e Sara carica lo stesso", async () => {

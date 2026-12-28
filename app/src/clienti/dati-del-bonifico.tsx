@@ -36,6 +36,9 @@ function useRileggiSeCambia() {
   }, [revalidate]);
 }
 
+// Ciò che si è copiato è ancora fra i dati da usare: il nome può cambiare, «Causale per marzo» o «Causale», e il testo restare quello.
+export const eAncoraQuello = (conto: ContoInPagina, copiato: string) => conto.voci.some((v) => v.copia === copiato);
+
 export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
   const conJavaScript = useConJavaScript();
   const rileggi = useRileggiSeCambia();
@@ -61,10 +64,9 @@ export function DatiDelBonifico({ conto }: { conto: ContoInPagina }) {
     setCopiato({ nome, copia: testo, riuscito });
     void rileggi();
   };
-  const adesso = conto.voci.find((v) => v.nome === copiato?.nome);
   const esito = !copiato
     ? null
-    : adesso?.copia !== copiato.copia
+    : !eAncoraQuello(conto, copiato.copia)
       ? { bene: false, testo: `${copiato.nome} è appena cambiato: copialo di nuovo.` }
       : copiato.riuscito
         ? { bene: true, testo: `Copiato: ${copiato.nome}` }

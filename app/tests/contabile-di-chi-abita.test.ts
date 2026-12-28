@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { UNA_FOTO, UNA_PAGINA_WEB, unPdf, unPdfGonfio } from "../prova/pdf-finti";
+import { contoInventato, ibanInventato } from "../prova/iban-inventati";
 import { caricaViaDeiTigli, ID_AGENZIA, ID_LOCAZIONE_IN_CORSO, ID_TIGLI, idDi } from "../prova/via-dei-tigli";
 import type { Operatore } from "../src/accesso/banco.server";
 import type { RicevutoInPagina } from "../src/clienti/arrivo";
 import type { CasaInPagina, LeCaseInPagina } from "../src/clienti/casa";
+import { eAncoraQuello } from "../src/clienti/dati-del-bonifico";
 import type { RicevuteInPagina } from "../src/clienti/ricevute";
 import { applicaMigrazioni } from "../src/db.server";
 import { leCaseDelCliente, leCaseInSql } from "../src/guardiano/case-del-cliente.server";
@@ -255,6 +257,50 @@ describe("storia 1: Luca manda la contabile, la cambia, e Marta conferma", () =>
     }
     expect(await salvate()).toBe(1);
     expect(messaggiFinti().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
+  });
+});
+
+// Mandata per marzo e aprile, e intanto marzo è pagato: per aprile serve ancora, e il file non passa ad aprile da solo (sessione 7m).
+describe("per due mesi, e intanto uno è stato pagato", () => {
+  test("si legge chi ha pagato marzo, e che per aprile si può ancora mandare", async () => {
+    il("2027-03-05");
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ esito: "registrato" });
+    expect(await manda(LUCA, { mesi: [MARZO, APRILE] })).toMatchObject({
+      stato: 409,
+      perche: "La contabile non è partita: per marzo Marta Ferri ha già confermato 1.275,00 € alle 10:12. Per aprile la puoi ancora mandare: scegli il canone e premi di nuovo.",
+    });
+    expect(await salvate()).toBe(0);
+    // Solo per marzo, non serve più: aprile non l'aveva scelto.
+    expect(await manda(LUCA, { mesi: [MARZO] })).toMatchObject({ stato: 409, perche: expect.stringMatching(/^La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato 1\.275,00 € alle 10:12\.$/) as string });
+  });
+
+  test("la scelta dice i suoi mesi, e non a che posto sta: pagato marzo, quella di prima non diventa un'altra", async () => {
+    il("2027-03-05");
+    const valori = async () => (await apre(LUCA, `/casa/${ID_TIGLI}/contabile?modulo=${randomUUID()}`)).dati.scelte.map((s) => [s.valore, s.mesi] as const);
+    const prima = new Map(await valori());
+    expect(await preme(MARTA, await daPremere(MARTA))).toMatchObject({ esito: "registrato" });
+    for (const [valore, mesi] of await valori()) expect(prima.get(valore) ?? mesi).toEqual(mesi);
+  });
+
+  // Nella pagina di chi sostituisce il canone non si sceglie: dirgli «scegli il canone» non serve a niente.
+  test("chi la sostituisce legge che non serve più, senza che gli si dica di scegliere il canone", async () => {
+    il("2027-03-05");
+    const prima = await manda(LUCA, { mesi: [MARZO, APRILE] });
+    expect(prima.stato).toBe(200);
+    il("2027-03-25");
+    expect(await preme(MARTA, await daPremere(MARTA), { importo: "1.275,00" })).toMatchObject({ esito: "registrato" });
+    // Ad aprile Marta dice che quella contabile è di quei soldi: per aprile non aspetta più niente, e Luca la può mandare, ma non da lì.
+    await notte(APRILE);
+    il("2027-04-02");
+    const chiede = await daPremere(MARTA);
+    expect(await eGiaConfermato(MARTA, prima.id, chiede.scritti.map((s) => s.id))).toMatchObject({ esito: "registrato" });
+    // Lo stesso con il numero di quella, da un'altra scheda aperta da prima: lì la pagina dice già «Inviata», e da scegliere non c'è niente.
+    for (const come of [{ sostituisce: prima.id }, { modulo: prima.id, file: unFile() }]) {
+      const dopo = await manda(LUCA, { ...come, mesi: [MARZO, APRILE] });
+      expect(dopo.stato).toBe(409);
+      expect(dopo.perche).toMatch(/^La contabile non è partita, e non serve più: per marzo Marta Ferri ha già confermato/);
+      expect(dopo.perche).not.toContain("scegli il canone");
+    }
   });
 });
 
@@ -853,12 +899,14 @@ describe("storia 2: «di meno», poi la contabile, e gli stessi soldi mai due vo
 });
 
 describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
+  // «Mancano 275,00 €» letto da chi li ha già mandati: senza dirlo li manda due volte (sessione 7m).
+  const RESTO_MANDATO = "Se hai già mandato anche il resto non devi fare altro.";
   const IL_RESTO = { titolo: "Marzo: manca ancora una parte", totale: "675,00 €" };
   const SENZA_FARE_NULLA = /non devi fare nulla|sollecito/;
 
   test.each([
     ["Marta ha un account", null, "Il canone risulta pagato quando Marta Ferri vede i 675,00 € sul conto e lo conferma."],
-    ["Marta non entra in Connetto", "update account set fermato_il = now() where email = $1", "Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto."],
+    ["Marta non entra in Connetto", "update account set fermato_il = now() where email = $1", "Lo conferma Marta Ferri tramite ƎE, quando vede i 675,00 € sul conto."],
   ])("ne arriva una parte dopo l'invio, scritta da ƎE: torna quanto manca, come lo leggono Anna e Paolo (%s)", async (_, prima, poi) => {
     if (prima) await prova.pool.query(prima, [MARTA]);
     il("2027-03-08");
@@ -872,11 +920,22 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     expect(luca.confermati).toHaveLength(1);
     // La contabile aspetta ancora, ma non dice che non c'è più niente da fare.
     expect(luca.contabili.daConfermare[0]?.poi).toBe(`${poi} Se dopo qualche giorno è ancora così, chiama ƎE.`);
+    // Lo dice già il titolo, con la cifra in grande.
+    expect(luca.contabili.daConfermare[0]?.mancano).toBeNull();
     expect(await laCasa(ANNA)).toMatchObject(IL_RESTO);
-    // Se poi Luca ne manda un'altra, è quella del resto: è la contabile il fatto del mese.
+    // Se poi Luca ne manda un'altra, è quella del resto: è la contabile il fatto del mese. Ma può anche aver solo cambiato quella sbagliata, e
+    // quanto manca resta scritto (sessione 7m).
     il("2027-03-09");
     expect(await manda(LUCA, { sostituisce: c.id })).toMatchObject(MANDATA);
-    expect(await laCasa(LUCA)).toMatchObject({ totale: null, titolo: expect.stringMatching(/^Marzo: contabile inviata/) as string });
+    expect(await laCasa(LUCA)).toMatchObject({ totale: null, titolo: expect.stringMatching(/^Marzo: contabile inviata/) as string, contabili: { daConfermare: [{ mancano: "Mancano 675,00 € su 1.275,00 €.", poi: expect.stringContaining(RESTO_MANDATO) as string }] } });
+  });
+
+  test("per due mesi, uno pagato in parte: si legge di quale mese manca il resto; senza niente in parte la riga non c'è", async () => {
+    il("2027-03-03");
+    await manda(LUCA, { mesi: [MARZO, APRILE] });
+    expect((await laCasa(LUCA)).contabili.daConfermare[0]).toMatchObject({ mancano: null, poi: expect.not.stringContaining(RESTO_MANDATO) as string });
+    expect(await daSara(MARZO, 127_500, "600")).toMatchObject({ esito: "registrato" });
+    expect((await laCasa(LUCA)).contabili.daConfermare[0]).toMatchObject({ mancano: "Di marzo mancano 675,00 € su 1.275,00 €.", poi: expect.stringContaining(RESTO_MANDATO) as string });
   });
 
   test("con due contabili e «di più di una, o non lo so», quanto manca torna a tutti e due", async () => {
@@ -1004,6 +1063,31 @@ describe("quanto manca resta in vista a chi ha mandato la contabile", () => {
     const luca = await laCasa(LUCA);
     expect(luca).toMatchObject(APRILE_DA_PAGARE);
     expect(luca.contabili.daConfermare[0]?.poi).not.toMatch(SENZA_FARE_NULLA);
+  });
+
+  test("mandata la contabile di marzo, la causale da copiare è quella di aprile; se di marzo manca ancora qualcosa, tutte e due (sessione 7m)", async () => {
+    await contoInventato(prova.pool, ID_AGENZIA, { persona: ID_MARTA }, { iban: ibanInventato("MARTA 1"), intestatario: "Marta Ferri", giorno: MARZO, da: idDi("operatore") });
+    try {
+      const causali = async () => (await laCasa(LUCA)).dove?.conto?.voci.slice(2).map((v) => v.nome.replace("Causale per ", "") + ": " + v.copia.replace(/,.*/, ""));
+      il("2027-03-03");
+      await manda(LUCA);
+      // Il primo del mese, prima della notte, il canone di aprile non c'è ancora: ma chi paga adesso paga quello.
+      il("2027-04-01");
+      expect(await causali()).toEqual(["Causale: Affitto aprile 2027"]);
+      il("2027-04-02");
+      await notte(APRILE);
+      expect(await causali()).toEqual(["Causale: Affitto aprile 2027"]);
+      await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 60_000]], il: "2027-04-02T08:00:00Z" });
+      expect(await causali()).toEqual(["marzo: Affitto marzo 2027", "aprile: Affitto aprile 2027"]);
+      // Copiata «Causale per aprile», e intanto marzo si chiude: si chiama «Causale» e basta, ma il testo è quello, e non si dice di ricopiarlo.
+      const conto = (await laCasa(LUCA)).dove?.conto;
+      const copiata = conto?.voci.at(-1)?.copia ?? "";
+      if (!conto) throw new Error("manca il conto");
+      expect(eAncoraQuello({ ...conto, voci: conto.voci.toSpliced(2, 1).map((v) => ({ ...v, nome: v.nome.replace(" per aprile", "") })) }, copiata)).toBe(true);
+      expect(eAncoraQuello({ ...conto, voci: conto.voci.slice(0, 3) }, copiata)).toBe(false);
+    } finally {
+      await prova.pool.query("truncate conto_bancario cascade");
+    }
   });
 
   test("la contabile del resto di marzo, letta ad aprile: marzo è fra i mesi di prima, e non si dice che non c'è niente da fare", async () => {
@@ -1457,7 +1541,7 @@ describe("senza account, e senza nessuna contabile", () => {
     expect(messaggiFinti().filter((m) => !DELL_ACCESSO.has(m.tipo))).toEqual([]);
     const luca = await laCasa(LUCA);
     expect(luca.titolo).toBe("Marzo: contabile inviata");
-    expect(luca.contabili.daConfermare[0]?.poi).toMatch(/^Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto\./);
+    expect(luca.contabili.daConfermare[0]?.poi).toMatch(/^Lo conferma Marta Ferri tramite ƎE, quando vede i 1\.275,00 € sul conto\./);
     expect((await laCasa(ANNA)).contabili.degliAltri).toEqual(["Luca Benassi ha mandato la contabile di marzo. Lo conferma Marta Ferri tramite ƎE, quando vede i soldi sul conto."]);
   });
 

@@ -33,7 +33,7 @@ export function dividi(importo: number, mesi: readonly MeseDaIncassare[]): Parte
 export type Impedimento =
   | { perche: "nessun-mese" }
   | { perche: "importo" }
-  | { perche: "troppo"; totale: number }
+  | { perche: "troppo"; totale: number; inPiu: number }
   | { perche: "acconto"; totale: number; mesi: string[] }
   // «foglioDel»: il giorno scritto sul foglio di carta, quando i contanti contano lì e non oggi.
   | { perche: "contanti"; giaOggi: number; foglioDel?: string }
@@ -57,7 +57,7 @@ export function cosaImpedisce({
   if (mesi.length === 0) return { perche: "nessun-mese" };
   if (!importo || importo < 0) return { perche: "importo" };
   const totale = quantoManca(mesi);
-  if (importo > totale) return { perche: "troppo", totale };
+  if (importo > totale) return { perche: "troppo", totale, inPiu: importo - totale };
   if (contantiOggi !== null && contantiOggi + importo >= SOGLIA_DEI_CONTANTI) return { perche: "contanti", giaOggi: contantiOggi, ...(foglioDel && { foglioDel }) };
   if (importo < totale && !parziali) return { perche: "acconto", totale, mesi: mesi.map((m) => m.mese) };
   return null;
@@ -113,6 +113,11 @@ export const mesiInParole = (mesi: readonly string[]) => elenco.format(mesi.map(
 export const inAnticipo = (m: Pick<MeseDaIncassare, "mese">, oggi: string) => m.mese > oggi;
 export const entroQuando = (m: Pick<MeseDaIncassare, "mese" | "scadenza" | "pagato"> & { daPrima?: string | null }, oggi: string) =>
   `${inAnticipo(m, oggi) ? "in anticipo, " : m.scadenza < oggi ? "era da pagare " : ""}${entroIl(m.scadenza)}${m.daPrima ? ", da prima di Connetto" : ""}${m.pagato > 0 ? `, già arrivati ${euro(m.pagato)}` : ""}`;
+
+// Nessun mese in elenco non vuol dire «sono tutti pagati»: chi deve ancora entrare non ne ha ancora uno, e un affitto così breve che nessun
+// mese arriva al giorno in cui si paga non ne ha mai avuti (sessione 7m).
+export const senzaUnMese = (chi: string, dal: string, oggi: string) =>
+  dal > oggi ? `Non c'è ancora un mese da pagare: l'affitto di ${chi} comincia ${ilGiorno(dal)}. Ogni mese si può registrare già da quello prima.` : "Per questo affitto non c'è un mese da pagare.";
 
 // Con un acconto: quanto resta di ogni mese spuntato. Null se la somma li copre tutti.
 export function restaDaPagare(importo: number, mesi: readonly MeseDaIncassare[], comeDirlo = "Restano da pagare"): string | null {

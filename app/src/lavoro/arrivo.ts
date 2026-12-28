@@ -60,15 +60,17 @@ export type SoldiGiaScritti = {
   base: Base | null;
   fonte: FonteDellArrivo | null;
   accreditato: string | null;
-  // Chi di ƎE l'ha scritto, e quale casa è se non è questa: ci sono solo per chi lavora in agenzia.
+  // Chi di ƎE l'ha scritto: solo per chi lavora in agenzia. Quale casa è, se non è questa: anche per chi li ha avuti (sessione 7m).
   da?: string | null;
   altraCasa?: Indirizzo | null;
 };
 
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: quel mese ne ha già, di chiunque e di qualunque
 // giorno; oppure li ha avuti chi conferma, scritti da meno di 20 giorni o, con la stessa cifra, nello stesso mese del calendario. A chi
-// li riceve il giorno della banca non si chiede: si confrontano quelli in cui sono stati scritti (scelta C). Quando c'è, si
-// confrontano anche i giorni della banca (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, si usa il giorno in cui
+// li riceve il giorno della banca non si chiede: si confrontano quelli in cui sono stati scritti (scelta C). Per questo il mese del
+// calendario vale anche fra due case, e in «Registra il bonifico» no: lì il giorno della banca c'è sempre, e lo stesso bonifico si
+// riconosce da quello; qui, senza la domanda, non se ne accorgerebbe nessuno (sessione 7m). Quando il giorno della banca c'è, si
+// confronta anche quello (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, si usa il giorno in cui
 // è stato scritto; e poiché «Ricevuto» si può premere tardi, con la stessa cifra si chiede se è stato scritto nel mese dopo l'accredito: il
 // canone è di ogni mese, e più in là ce n'è un altro più vicino.
 const GIORNI_PER_DIRLO = 31;
@@ -110,6 +112,11 @@ export function verificatoInParole({ base, fonte, accreditato, scritto }: Verifi
 }
 // «Hai già confermato 1.275,00 € per marzo, il 1° aprile.» «societa»: per chi la rappresenta i soldi sono della società.
 export function soldiGiaInParole(s: SoldiGiaScritti, oggi: string, societa: string | null = null): string {
+  if (s.altraCasa) {
+    const detto = soldiGiaInParole({ ...s, altraCasa: null }, oggi, societa);
+    // Con un bonifico solo per due case «sono gli stessi» sembra la risposta giusta, e la seconda casa resterebbe da pagare (sessione 7m).
+    return `Per ${indirizzoBreve(s.altraCasa)}, ${detto.startsWith("ƎE") ? detto : detto.charAt(0).toLowerCase() + detto.slice(1)} Se era un bonifico solo per tutte e due le case, rispondi che sono altri soldi.`;
+  }
   const quanto = `${euro(s.importo)}${perI(s.mesi, oggi)}, ${nelGiorno(s.giorno, oggi)}`;
   if (s.come === "mandati") return `ƎE ${societa ? `ha mandato a ${societa}` : "ti ha mandato"} con bonifico ${quanto}.`;
   if (s.come === "a-ee") return `Sono già arrivati a ƎE ${quanto}.`;
@@ -178,7 +185,7 @@ export function impedimentoInParole(i: ImpedimentoDellArrivo | { perche: "altri-
     case "importo":
       return quanto === "meno" ? "Scrivi quanto è arrivato, per esempio 790,00." : "Scegli se è arrivato tutto o di meno.";
     case "troppo":
-      return `È più di quanto manca, ${euro(i.totale)}. Se i soldi sono anche di un altro mese, spuntalo; se no non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
+      return `Sono ${euro(i.inPiu)} più di quanto manca: mancano ${euro(i.totale)}. Se i soldi sono anche di un altro mese, spuntalo; se no non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
     case "base":
       return conIlPunto(`Scegli come sai che i soldi sono arrivati a ${aChi}`);
     case "come":

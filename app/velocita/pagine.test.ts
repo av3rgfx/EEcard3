@@ -120,9 +120,9 @@ const statoDaVedere = () =>
   pool.query(`delete from stato_visto where mese = date_trunc('month', current_date)
     and persona_id = (select persona_id from account where email = ${CLIENTE})`);
 
-// Una giornata piena al banco per la coda (sessione 5d): 80 incassi con la data di oggi. Nei dati grandi, che si fermano al
-// giorno delle storie, oggi non ce n'è nessuno, e il giorno più pieno di un mese ne ha 78. Dalla sessione 6b anche 40
-// consegne; quelle da fare sono già nei dati grandi.
+// Una giornata piena al banco per la coda (sessione 5d): 80 incassi con la data di oggi, quanti il giorno più pieno di un mese. Dalla
+// sessione 6b anche 40 consegne; quelle da fare sono già nei dati grandi. I dati grandi arrivano a oggi (sessione 7m), e tutto ciò che
+// cadrebbe dopo sta su oggi: pochi a fine mese, più di mille il primo. Vanno a ieri, se no il tempo dipende dal giorno in cui si misura.
 const INCASSI_DI_OGGI = 80;
 const CONSEGNE_DI_OGGI = 40;
 const unaGiornataPiena = () =>
@@ -130,13 +130,14 @@ const unaGiornataPiena = () =>
     create temp table di_oggi on commit drop as
       select id from incasso where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
       order by id limit ${String(INCASSI_DI_OGGI)};
+    update fatto set il = il - interval '1 day' where il >= (now() at time zone 'Europe/Rome')::date::timestamp at time zone 'Europe/Rome';
     update incasso set giorno = (now() at time zone 'Europe/Rome')::date, registrato_il = now() where id in (select id from di_oggi);
     update fatto set il = now() where incasso_id in (select id from di_oggi)
       or consegna_id in (select id from consegna where agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff')
         order by id limit ${String(CONSEGNE_DI_OGGI)}); commit`);
 
-// «Oggi» mostra i bonifici degli ultimi 60 giorni senza «Ricevuto» (fine del pezzo 6). I dati grandi si fermano al giorno delle
-// storie: qui i loro ultimi bonifici arrivano fino a oggi, se no dopo due mesi si misurerebbe un elenco vuoto.
+// «Oggi» mostra i bonifici degli ultimi 60 giorni senza «Ricevuto» (fine del pezzo 6): qui gli ultimi dei dati grandi arrivano fino a
+// oggi, anche se i dati sono stati caricati giorni fa.
 const bonificiFinoAOggi = async () => {
   const daConfermare = `agenzia_id = (select agenzia_id from account_di_lavoro where id = '00000000-0000-4000-8000-0000000009ff') and mezzo = 'bonifico'
     and not exists (select from conferma_della_consegna k where k.consegna_id = consegna.id)`;
@@ -262,7 +263,7 @@ describe("velocità delle pagine sui dati grandi", () => {
   });
 
   test.each(Object.entries(TETTI))("%s resta nei suoi tetti", async (percorso, tetto) => {
-    // I dati grandi si fermano al giorno delle storie: la pagina «salute» dice sì solo con un giro finito da poco (4a).
+    // La pagina «salute» dice sì solo con un giro della notte finito da poco (4a), e i dati grandi possono essere di giorni fa.
     if (percorso === "/salute") await pool.query("insert into giro_della_notte (giorno, finito_il) values (current_date, now())");
     let cookie = "";
     const cliente = tetto.conBonifico ? CON_PIU_BONIFICI : tetto.conArrivi ? CON_PIU_ARRIVI : tetto.conContabili ? CON_PIU_CONTABILI : percorso.startsWith("/ricevute") ? CON_PIU_RICEVUTE : CLIENTE;
@@ -270,6 +271,9 @@ describe("velocità delle pagine sui dati grandi", () => {
     if (tetto.lavoro) cookie = await cookieDiLavoro();
     if (percorso === "/lavoro/coda") {
       await unaGiornataPiena();
+      // Quanti sono davvero: se il giorno in cui si misura ne ha altri, il controllo esce rosso secondo la data (fine del pezzo 7).
+      const oggi = await pool.query<{ incassi: string }>("select count(*) as incassi from fatto where incasso_id is not null and il >= (now() at time zone 'Europe/Rome')::date::timestamp at time zone 'Europe/Rome'");
+      expect(Number(oggi.rows[0]?.incassi)).toBe(INCASSI_DI_OGGI);
       // Con le statistiche appena rifatte PostgreSQL sceglieva di leggere tutte le case e tutte le locazioni (fine del pezzo 6): da
       // solo le rifà quando vuole, e il controllo usciva rosso per caso.
       await pool.query("analyze");

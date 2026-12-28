@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, pallino, PulsanteConPerche, Riquadro, scelta, secondarioNelFoglio, useFuocoSullErrore, useIlTempoDiVederla } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, pallino, PulsanteConPerche, Riquadro, scelta, secondarioNelFoglio, useFuocoSullErrore, useTuttoDaVedere } from "../componenti.tsx";
 import { conIlPunto } from "../clienti/giorni.ts";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { dalGiorno, ilGiorno } from "../guardiano/parole.ts";
@@ -111,7 +111,7 @@ function DaScrivere({ pagina, locazioneId, societaId, torna, oggi }: DiPagina) {
   const avviso = useFuocoSullErrore<HTMLDivElement>(risposta);
   // Questa pagina compare dov'era il pulsante che la apre, e una risposta sposta tutto sotto il dito: il secondo di due tocchi veloci
   // cadrebbe su una scelta, che qui dice che cosa è stato verificato. Per un momento non ascolta niente.
-  const troppoPresto = useIlTempoDiVederla(risposta);
+  const daVedere = useTuttoDaVedere(risposta);
   const { aChi, mesi, incarico, dal, al } = pagina;
   // Quando i mesi cambiano il modulo riparte, ma ciò che Sara ha scritto resta.
   const [inviati, setInviati] = useState(risposta?.campi ?? null);
@@ -131,11 +131,7 @@ function DaScrivere({ pagina, locazioneId, societaId, torna, oggi }: DiPagina) {
       <div
         ref={avviso}
         className={carta}
-        onClickCapture={(evento) => {
-          if (!troppoPresto(evento)) return;
-          evento.preventDefault();
-          evento.stopPropagation();
-        }}
+        onClickCapture={daVedere}
       >
         {risposta?.esito === "gia-pagato" && (
           <div role="alert" tabIndex={-1} data-fuoco-errore="" className="flex flex-col gap-1 rounded-interno bg-ambra-fondo px-4 py-3 outline-offset-2">
@@ -164,7 +160,7 @@ function DaScrivere({ pagina, locazioneId, societaId, torna, oggi }: DiPagina) {
             <Niente
               torna={{ a: torna, testo: "Torna alla casa" }}
               titolo="Nessun mese da pagare"
-              testo={`I mesi che possono essere arrivati a ${aChi} sono tutti pagati. Se sono arrivati altri soldi non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`}
+              testo={`${pagina.haMesi ? `I mesi che possono essere arrivati a ${aChi} sono tutti pagati.` : `Per questo affitto non c'è un mese che può essere arrivato a ${aChi}.`} Se sono arrivati altri soldi non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`}
             />
             <GiaScritti righe={righeDi(pagina.scritti, aChi, oggi)} perChi={`sul conto di ${aChi} per questa casa`} />
           </>

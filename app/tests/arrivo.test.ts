@@ -186,7 +186,7 @@ describe("i soldi arrivati a chi possiede", () => {
     expect(await conti()).toEqual({ "2027-02": "50000/127500" });
     // La pagina rimasta aperta da prima dice ancora 1.275: si rilegge, con che cosa è arrivato intanto.
     expect(await conferma()).toEqual({ esito: "cambiato", mesi: [{ ...DA_MARTA, importo: 50000 }] });
-    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "775,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77500 } });
+    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "775,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77500, inPiu: 1 } });
     for (const importo of ["", "0", "-5", "cinquecento", "1.2.3"]) expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo }), importo).toEqual({ esito: "impedito", impedimento: { perche: "importo" } });
     expect(await conferma({ mesi: [] })).toEqual({ esito: "impedito", impedimento: { perche: "nessun-mese" } });
     expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "500,00", da: daSara() })).toEqual({ esito: "registrato" });
@@ -429,7 +429,7 @@ describe("gli stessi soldi, a ore o a giorni di distanza", () => {
     const [febbraio = ""] = await scritti();
     expect(await conferma({ mesi: [[MARZO, DOVUTO]], visti: [], adesso: il("2027-03-06") })).toEqual({
       esito: "altri-soldi",
-      scritti: [{ id: febbraio, come: "confermati", giorno: "2027-03-01", scritto: "2027-03-01", importo: DOVUTO, mesi: [FEBBRAIO], locazioneId: locazioneN(1), aLui: true, daEE: false, base: null, fonte: "piattaforma", accreditato: null }],
+      scritti: [{ id: febbraio, come: "confermati", giorno: "2027-03-01", scritto: "2027-03-01", importo: DOVUTO, mesi: [FEBBRAIO], locazioneId: locazioneN(1), aLui: true, daEE: false, base: null, fonte: "piattaforma", accreditato: null, altraCasa: null }],
     });
     expect(await conti()).toEqual({ "2027-02": "127500/127500", "2027-03": "0/127500" });
     // La risposta vale per i soldi che ha visto, non per altri qualunque.

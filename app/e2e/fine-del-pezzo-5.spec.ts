@@ -8,7 +8,7 @@ import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { TYPST } from "../src/typst.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, nonEsceDiLato, saraEntra } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, dopoAverGuardato, nonEsceDiLato, saraEntra } from "./aiuto.ts";
 import { OGGI } from "./giorni.ts";
 
 // Difetti trovati nei controlli di fine pezzo 5 (sessione 5f, 24/12/2026) con la revisione di sicurezza, i dati limite e i
@@ -176,6 +176,8 @@ test.describe("Fine del pezzo 5", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1, name: "Registra l'incasso" })).toBeVisible();
     await finoA(/ricevuta di carta/);
+    // La pagina è appena comparsa: per 0,7 secondi non risponde, nemmeno alla tastiera (sessione 7m). Nessuno la legge così in fretta.
+    await dopoAverGuardato(page);
     await page.keyboard.press("Space");
     await finoA(/Giorno sul foglio/);
     expect(await ilFuoco()).toMatch(/^si vede/);

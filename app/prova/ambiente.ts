@@ -153,8 +153,10 @@ await preparaDatabase("prova", async ({ db }) => {
   await conTempo("Via dei Tigli 14", () => caricaViaDeiTigli(db));
 });
 await preparaDatabase("grande", async ({ db, pool }) => {
-  const dati = await conTempo("dati grandi, generati", () => Promise.resolve(generaDatiGrandi(SEME)));
-  await conTempo(`dati grandi, caricati (${String(dati.case.length)} case, seme ${String(SEME)})`, () =>
+  // Fino a oggi, non al giorno delle storie: le pagine misurate leggono la data vera.
+  const oggi = new Date().toLocaleDateString("sv", { timeZone: "Europe/Rome" });
+  const dati = await conTempo("dati grandi, generati", () => Promise.resolve(generaDatiGrandi(SEME, 2000, oggi)));
+  await conTempo(`dati grandi, caricati (${String(dati.case.length)} case, seme ${String(SEME)}, fino al ${oggi})`, () =>
     caricaDatiGrandi(db, dati));
   await pool.query("analyze");
 });

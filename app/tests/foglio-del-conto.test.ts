@@ -9,7 +9,7 @@ import { schedaDiAccesso, type Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni, CARTELLA_MIGRAZIONI } from "../src/db.server";
 import { consegnaInformativa } from "../src/lavoro/adesione.server";
 import { schedaDellaCasa } from "../src/lavoro/case.server";
-import { chiDeveRiavereIlFoglio, scriviIlConto, scriviIlContoDiEE } from "../src/lavoro/conto.server";
+import { chiDeveRiavereIlFoglio, comEAndatoIlConto, scriviIlConto, scriviIlContoDiEE } from "../src/lavoro/conto.server";
 import { consegnaDoveSiPaga, foglioDoveSiPaga } from "../src/lavoro/inquilino.server";
 import { databaseVuoto, viaDeiTigliDiPrima } from "./aiuto";
 import { casaN, creaCasa, incaricoN, personaN } from "./incassi";
@@ -83,6 +83,12 @@ describe("il conto cambia, e il foglio torna da consegnare", () => {
     await scrivi(DI_MARTA_NUOVO, DOMANI);
     expect(await daConsegnare(DOMANI)).toEqual([1, 2]);
     expect((await chiDeveRiavereIlFoglio(prova.db, await contoDi(MARTA), DOMANI)).map((c) => c.casaId)).toEqual([casaN(1), casaN(2)]);
+    // E lo dice anche a chi riscrive lo stesso conto, per esempio perché la prima risposta si era persa (sessione 7m).
+    for (const fatto of ["conto-cambiato", "conto-uguale"]) {
+      const adesso = (await schedaDiAccesso(prova.db, sara, MARTA, { oggi: DOMANI }))?.conto;
+      expect((await comEAndatoIlConto(prova.db, fatto, adesso, DOMANI))?.case.map((c) => c.casaId), fatto).toEqual([casaN(1), casaN(2)]);
+    }
+    expect(await comEAndatoIlConto(prova.db, "altro", null, DOMANI)).toBeNull();
     // Anche mesi dopo, finché non è fatto.
     expect(await daConsegnare("2027-06-10")).toEqual([1, 2]);
     expect(await consegna(1, await contoDi(MARTA), {}, DOMANI)).toEqual({ esito: "consegnato" });
@@ -136,6 +142,10 @@ describe("il conto cambia, e il foglio torna da consegnare", () => {
     expect(await foglioDoveSiPaga(prova.db, sara, personaN(1), casaN(1), OGGI)).toMatchObject({ conto: { intestatario: "Marta Ferri", iban: DI_MARTA } });
     expect(await foglioDoveSiPaga(prova.db, sara, personaN(3), casaN(3), OGGI)).toMatchObject({ conto: { intestatario: "ƎE Gestioni", iban: DI_EE } });
     expect(await foglioDoveSiPaga(prova.db, sara, personaN(4), casaN(4), OGGI)).toMatchObject({ conto: null });
+    // Chi ha solo la carta legge lì il numero da chiamare, quando ƎE lo dà (sessione 7m).
+    expect(await foglioDoveSiPaga(prova.db, sara, personaN(1), casaN(1), OGGI)).toMatchObject({ telefonoDellAgenzia: null });
+    await prova.pool.query("update agenzia set telefono = '051 000 0000'");
+    expect(await foglioDoveSiPaga(prova.db, sara, personaN(1), casaN(1), OGGI)).toMatchObject({ telefonoDellAgenzia: "051 000 0000" });
   });
 });
 
@@ -197,6 +207,8 @@ describe("la carta di chi abita resta finché manca una delle due", () => {
     await consegna(4, "", {}, IERI);
     expect(await carta(4)).toMatchObject({ consegnatoIl: IERI });
     await informativa(4);
+    // Il database scrive il suo giorno vero, che può venire dopo quelli della storia: qui è quello in cui sono state segnate.
+    await prova.pool.query(`begin; set local session_replication_role = replica; update dove_si_paga set creata_il = '${IERI}T12:00:00Z'; update informativa set creata_il = '${OGGI}T12:00:00Z'; commit`);
     // Fatte tutte e due, resta fino a sera e poi se ne va.
     expect(await carta(4)).not.toBeNull();
     expect(await carta(4, DOMANI)).toBeNull();

@@ -108,9 +108,10 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   const dopo = sue.filter((c) => !contabili.includes(c)).map((c) => ({ quale: `La contabile di ${c.di} ${perI(c.aspettano, oggi)}`, vedi: fileDellaContabile(c.siApre.id) }));
   const inquilini = inElenco(tocca.inquilini);
   const giaDi = (id: string) => casa.contabili.find((c) => c.siApre?.arrivoId === id)?.di ?? null;
+  // Quelli di un'altra casa si dicono, ma non chiudono una contabile di questa.
   const vicini = scritti
     .filter((s) => sempre.has(s.id) || (s.aLui && stessoMese(s.scritto, oggi)))
-    .map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id), confermati: s.aLui && s.come === "confermati", giaDi: giaDi(s.id) }));
+    .map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id), confermati: s.aLui && s.come === "confermati" && !s.altraCasa, giaDi: giaDi(s.id) }));
   const primo = casa.affitto?.mese?.mese === mese && !inParte && mesi.length === 1;
   return {
     affitto: a.id,
@@ -166,6 +167,8 @@ const contabiliChiuse = (casa: CasaDelCliente, oggi: string) =>
 // Chi deve dire che i soldi di un mese sono arrivati, se è uno solo dei proprietari di adesso.
 type Mese = Pick<MeseAperto, "confermano">;
 export const chiLoConferma = (m: Mese) => m.confermano.map((c) => c.nome).join(" o ") || null;
+// Chi non entra in Connetto non preme «Ricevuto»: lo dice a ƎE, che lo scrive per lui. Se almeno uno entra, può farlo lui.
+export const tramiteEE = (m: Mese) => (m.confermano.length > 0 && m.confermano.every((c) => !c.daSolo) ? " tramite ƎE" : "");
 export const confermaLui = (m: Mese) => m.confermano.some((c) => c.lui);
 
 // Di un mese, chi ha confermato, quando e quanto, e se l'ha scritto ƎE come l'ha verificato: per tutti quelli che lo leggono. Per una
@@ -173,9 +176,16 @@ export const confermaLui = (m: Mese) => m.confermano.some((c) => c.lui);
 export const arriviInParole = (arrivi: readonly ArrivoDelMese[], oggi: string) =>
   arrivi.map((a) => ({ id: a.id, testo: arrivoInParole({ ...a, scritto: a.giorno, mesi: [] }, { tu: a.tu, suoi: a.suoi, oggi }) }));
 
-// I mesi già finiti confermati da poco da un altro, o da ƎE, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e).
-export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) =>
-  casa.confermatiDiPrima.map((s) => ({ id: s.id, testo: arrivoInParole(s, { tu: s.aLui && casa.perLa === null, suoi: s.aLui, oggi }) }));
+// I mesi già finiti confermati da poco da un altro, o da ƎE, dall'ultimo: il messaggio dice che sono in Connetto (sessione 7e). Se lo
+// stesso bonifico ha pagato anche una parte del mese di oggi, che si legge appena sopra, lo dice: se no sembrano due da sommare (sessione 7m).
+export const confermatiDiPrima = (casa: CasaDelCliente, oggi: string) => {
+  const mese = casa.affitto?.mese;
+  return casa.confermatiDiPrima.map((s) => {
+    const quiSopra = mese?.arrivi.find((a) => a.id === s.id);
+    const testo = arrivoInParole(s, { tu: s.aLui && casa.perLa === null, suoi: s.aLui, oggi });
+    return { id: s.id, testo: mese && quiSopra ? `${testo} Dentro ci sono i ${euro(quiSopra.importo)} di ${nomiDeiMesi([mese.mese], oggi)}.` : testo };
+  });
+};
 
 // I mesi di prima ancora aperti, dal più vecchio, tranne quello che chi guarda può confermare adesso e quelli che confermerà dopo: ha
 // già il suo posto. Nessun ritardo e nessun rimprovero: per chi paga, quanto manca e chi lo conferma.
@@ -188,8 +198,8 @@ export function mesiDiPrima(casa: CasaDelCliente, oggi: string): string[] {
       const nome = maiuscola(nelMese(m.mese, oggi));
       const quanto = `${m.manca < m.dovuto ? "altri " : ""}${euro(m.manca)}`;
       if (!chi) return `${nome}: ${m.manca < m.dovuto ? "mancano" : "non risultano"} ${euro(m.manca)}. Per questo mese chiama ƎE.`;
-      if (casa.ruolo === "inquilino") return `${nome}: ${chi} non ha ancora confermato ${quanto}. Se li hai già mandati non devi fare altro.`;
-      return `${nome}: ${quanto}${m.inquilini.length > 0 ? ` da ${inElenco(m.inquilini)}` : ""}. Li conferma ${chi}, quando li vede sul conto.`;
+      if (casa.ruolo === "inquilino") return `${nome}: ${chi} non ha ancora confermato ${quanto}. Se li hai già mandati non devi fare altro${tramiteEE(m) && `: li conferma${tramiteEE(m)}`}.`;
+      return `${nome}: ${quanto}${m.inquilini.length > 0 ? ` da ${inElenco(m.inquilini)}` : ""}. Li conferma ${chi}${tramiteEE(m)}, quando li vede sul conto.`;
     });
     return inFondo.length > 0 ? [...righe, `E così altri ${quantiMesi(inFondo, oggi)}.`] : righe;
   });

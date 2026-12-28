@@ -74,9 +74,10 @@ export async function cliente(richiesta: Request, oggi = oggiARoma()): Promise<C
   return dentro(await richiediCliente(richiesta), oggi);
 }
 
-// Con le sue case, per le pagine che le mostrano (sessione 4c): lette con la stessa richiesta che legge chi è entrato.
+// Con le sue case, per le pagine che le mostrano (sessione 4c): lette con la stessa richiesta che legge chi è entrato, che PostgreSQL tiene
+// pronta (sessione 7m): rifarne il piano costava più di leggere. Solo questa, la più lunga: ognuna occupa 3,6 MB per collegamento nel database.
 export async function clienteConLeCase(richiesta: Request, oggi = oggiARoma()): Promise<ClienteDentro & { oggi: string; viste: LeCaseDelCliente }> {
-  const letto = await richiediCliente(richiesta, leCaseInSql(oggi));
+  const letto = await richiediCliente(richiesta, leCaseInSql(oggi), "casa_del_cliente");
   return { ...dentro(letto, oggi), oggi, viste: leCaseDelCliente(letto.inPiu, letto.personaId, oggi) };
 }
 

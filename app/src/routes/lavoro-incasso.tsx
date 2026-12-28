@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useDaUnaPagina, useFuocoSullErrore, useTuttoDaVedere } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { conIlFoglio, IlFoglio, PRIMA_DI_RIDISEGNARE } from "../lavoro/foglio.tsx";
@@ -21,6 +21,7 @@ import {
   quantoManca,
   paginaDellaRicevuta,
   restaDaPagare,
+  senzaUnMese,
   ugualeDiOggi,
   type CampiDellaCarta,
   type Impedimento,
@@ -203,7 +204,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
             />
           ) : mesi.length === 0 ? (
             <>
-              <Niente torna={{ a: persona, testo: "Torna alla persona" }} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
+              <Niente torna={{ a: persona, testo: "Torna alla persona" }} titolo="Niente da pagare" testo={pagina.haMesi ? "I mesi di questo affitto sono tutti pagati." : senzaUnMese(pagina.chi, pagina.dal, oggi)} />
               {pagina.appenaEntrata && <MeseDaPrima />}
             </>
           ) : (
@@ -309,6 +310,9 @@ function Modulo({
 
   const [controllo] = invio;
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
+  // Compare dov'era il pulsante della scheda: il secondo di due tocchi veloci cambierebbe il mese già spuntato (sessione 7m).
+  // Il modulo rinasce anche quando un rifiuto cambia le cifre: nemmeno lì un tocco registra ciò che non si è ancora letto.
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   // Rinato mentre si controllava un invio: quanto manca è cambiato, e la cifra qui sopra non è più quella scritta da Sara.
   const [rinato, setRinato] = useState(controllo !== null);
   const cambiato = rinato && controllo === "non-registrato";
@@ -318,6 +322,7 @@ function Modulo({
       method="post"
       aria-label="Incasso"
       className="flex flex-col gap-6"
+      onClickCapture={daVedere}
       onSubmit={(evento) => {
         setRinato(false);
         onSubmit(evento);

@@ -201,7 +201,7 @@ describe("il bonifico (storia 3, passi 2 e 3)", () => {
   });
 
   test("più di quanto manca si rifiuta, dalla pagina e scrivendo nel database", async () => {
-    expect(await registra({ importo: "920,00" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: DOVUTO } });
+    expect(await registra({ importo: "920,00" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: DOVUTO, inPiu: 1000 } });
     expect(await nelDatabase({ importo: 92000 })).toBe("parte_dell_incasso_entro_il_dovuto");
     expect(await quanti()).toBe(0);
     expect(await numeri()).toEqual([]);
@@ -353,7 +353,7 @@ describe("«Questi soldi li ho già contati?» (scelta C)", () => {
     const intero = await registra({ da: elena, adesso: LUNEDI, mesi: [[APRILE, DOVUTO]], importo: "1.820,00" });
     expect(intero).toMatchObject({ esito: "altri-soldi" });
     expect(daGuardare(intero)).toHaveLength(2);
-    expect(await registra({ da: elena, adesso: LUNEDI, mesi: [[APRILE, DOVUTO]], importo: "1.820,00", visti: daGuardare(intero) })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: DOVUTO } });
+    expect(await registra({ da: elena, adesso: LUNEDI, mesi: [[APRILE, DOVUTO]], importo: "1.820,00", visti: daGuardare(intero) })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: DOVUTO, inPiu: DOVUTO } });
     expect(await quanti()).toBe(2);
   });
 

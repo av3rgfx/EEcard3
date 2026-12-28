@@ -32,16 +32,25 @@ export const NON_PARTITO = [126, 127];
 
 let occupati = 0;
 // Quanti, al banco, stanno registrando dei soldi. Si aspettano fra loro per il numero, e chi aspetta non ha ancora chiesto i suoi fogli: la coda
-// sembrava senza ricevute, partiva una foto, e ogni ricevuta ne aspettava una sua. Finché ce n'è uno, le foto lasciano passare gli altri.
+// sembrava senza ricevute, partiva una foto, e ogni ricevuta ne aspettava una sua. Finché ce n'è uno, le foto lasciano passare gli altri. Ma
+// solo per il tempo di una ricevuta: uno fermo ad aspettare il database le terrebbe ferme tutte, e con loro la fila dei file (sessione 7m).
 let alBanco = 0;
 export async function mentreIlBancoRegistra<Esito>(registra: () => Promise<Esito>): Promise<Esito> {
   alBanco += 1;
-  try {
-    return await registra();
-  } finally {
+  let conta = true;
+  const nonConta = () => {
+    if (!conta) return;
+    conta = false;
     alBanco -= 1;
     // Una foto ferma per questo parte adesso: può non esserci nessun programma che finisce dopo.
     avanti();
+  };
+  const orologio = setTimeout(nonConta, TEMPO_MASSIMO_MS);
+  try {
+    return await registra();
+  } finally {
+    clearTimeout(orologio);
+    nonConta();
   }
 }
 type InCoda = { posto: Posto; parti: () => void };

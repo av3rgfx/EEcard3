@@ -15,6 +15,7 @@ const inParole = (pagina: ReactNode) => {
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ");
 };
+const giaQuesto = (...case_: CasaDaAvvisare[]) => inParole(createElement(ConfermaDelConto, { esito: { fatto: "uguale", case: case_ } }));
 const dice = (...case_: CasaDaAvvisare[]) => inParole(createElement(ConfermaDelConto, { esito: { fatto: "cambiato", case: case_ } }));
 const TIGLI: CasaDaAvvisare = { casaId: "a", indirizzo: "Via dei Tigli 14, int. 3, Bologna", inquilini: ["Luca Benassi"], societa: [] };
 const PRATELLO: CasaDaAvvisare = { casaId: "b", indirizzo: "Via del Pratello 3, Bologna", inquilini: [], societa: ["Studio Verdi S.a.s."] };
@@ -34,6 +35,11 @@ test("una società in affitto: non resta scritto da nessuna parte, e lo dice", (
   const insieme = dice(TIGLI, PRATELLO);
   expect(insieme).toContain(NELLA_SCHEDA);
   expect(insieme).toContain(NON_RESTA);
+});
+// Dopo una risposta persa Sara riscrive lo stesso conto: chi va avvisato lo deve leggere anche allora (sessione 7m).
+test("«È già questo il conto»: chi non ha ancora il foglio c'è lo stesso", () => {
+  expect(giaQuesto(TIGLI)).toMatch(/È già questo il conto: non è cambiato niente\. .*«Dove si paga» con questo conto va dato a chi paga qui .*Luca Benassi/);
+  expect(giaQuesto().trim()).toBe("È già questo il conto: non è cambiato niente.");
 });
 // Un conto può servire solo per le consegne, con la casa che paga in agenzia: prima di salvare non si promette niente a nessuno.
 test("prima di cambiarlo: «se qualcuno paga su questo conto»", () => {

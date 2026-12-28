@@ -9,7 +9,7 @@ import { registraLaConsegna } from "../src/lavoro/consegna.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, locazioneN, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, campoDellaContabile, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, saraEntra, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, campoDellaContabile, clienteEntra, COMPUTER, conLImportoSempre, dopoAverGuardato, guarda, nonEsceDiLato, saraEntra, TELEFONO } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // Difetti trovati nei controlli di fine pezzo 6 (sessione 6f, 25/12/2026) con la revisione di sicurezza e i clienti simulati. Le
@@ -131,6 +131,7 @@ test.describe("Fine del pezzo 6", () => {
     const bonifici = page.getByRole("region", { name: "Bonifici senza «Ricevuto»" });
     await expect(bonifici.getByRole("link")).toHaveCount(1);
     await expect(bonifici.getByRole("link")).toContainText("Marta Ferri");
+    await expect(bonifici).toContainText("Li conferma chi li riceve, dalla sua casa in Connetto: se non ci entra, per ora restano qui.");
     await guarda(page, "f6-oggi");
     await page.setViewportSize(COMPUTER);
     await bonifici.getByRole("link").click();
@@ -180,6 +181,7 @@ test.describe("Fine del pezzo 6", () => {
     await expect(page.getByRole("checkbox", { name: new RegExp(`^${MESE_PRIMA}`, "i") })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: new RegExp(`^${ilMese(PRIMO)}`, "i") })).not.toBeChecked();
     await expect(caricata).toBeVisible();
+    await dopoAverGuardato(page);
     await page.getByRole("button", { name: "Riprova" }).click();
     await expect(page.getByRole("heading", { level: 1, name: /^Consegna registrata/ })).toBeVisible();
     const { rows } = await prova.pool.query("select importo from consegna where casa_id = $1", [casaN(3)]);
@@ -273,10 +275,13 @@ test.describe("Fine del pezzo 6", () => {
     await expect(page.getByRole("button", { name: "Registra la ricevuta di carta" })).toBeVisible();
     // Lo stesso quando è il server a dire che quanto manca è cambiato.
     await incassaIn(prova.pool, 5, { parti: [[PRIMO, 4000]], giorno: delMese(4) });
+    // L'avviso e la cifra sono appena cambiati sotto il dito (sessione 7m).
+    await dopoAverGuardato(page);
     await page.getByRole("button", { name: "Registra la ricevuta di carta" }).click();
     await expect(avviso).toContainText("Intanto quanto manca è cambiato, e l'incasso non è registrato.");
     await expect(importo).toHaveValue("500,00");
     await expect(page.getByLabel("Numero", { exact: true })).toHaveValue("31");
+    await dopoAverGuardato(page);
     await diCarta.uncheck();
     // Se la rete cade di nuovo e non è cambiato niente, si riprova e basta.
     ceLa = false;

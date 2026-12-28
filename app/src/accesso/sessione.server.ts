@@ -3,6 +3,7 @@ import { redirect, redirectDocument } from "react-router";
 import type { Forma, TesseraLetta } from "../clienti/tessera.ts";
 import { tessereInSql } from "../clienti/tessera.server.ts";
 import { account, persona } from "../db/schema.ts";
+import type { Database } from "../db.server.ts";
 import { accesso } from "../servizi.server.ts";
 
 // Chi è entrato, letto a ogni richiesta dalla sessione della libreria (ARCHITECTURE.md, «Accesso»). Qui si sa solo se è
@@ -17,13 +18,18 @@ export type Cliente = { accountId: string; personaId: string; nome: string; cogn
 export type ClienteLetto<T = null> = Cliente & { forma: Forma; tessere: TesseraLetta[]; benvenutoVistoIl: Date | null; inPiu: T };
 const NIENTE_IN_PIU = sql<null>`null`;
 
+// «preparata»: il nome con cui PostgreSQL tiene pronta la richiesta, una volta per collegamento (sessione 7m), invece di rifarne il piano a ogni
+// apertura. Vale solo se il testo di «inPiu» resta sempre lo stesso: ciò che cambia con la persona o il giorno va nei valori.
 export async function clienteEntrato(richiesta: Request): Promise<ClienteLetto | null>;
-export async function clienteEntrato<T>(richiesta: Request, inPiu: SQL<T>): Promise<ClienteLetto<T> | null>;
-export async function clienteEntrato(richiesta: Request, inPiu: SQL = NIENTE_IN_PIU): Promise<ClienteLetto<unknown> | null> {
+export async function clienteEntrato<T>(richiesta: Request, inPiu: SQL<T>, preparata?: string): Promise<ClienteLetto<T> | null>;
+export async function clienteEntrato(richiesta: Request, inPiu: SQL = NIENTE_IN_PIU, preparata?: string): Promise<ClienteLetto<unknown> | null> {
   const { auth, db } = accesso();
   const letta = await auth.api.getSession({ headers: richiesta.headers });
   if (letta?.user.tipo !== "cliente" || !letta.user.personaId) return null;
-  const [chi] = await db
+  return leggiIlCliente(db, { accountId: letta.user.id, personaId: letta.user.personaId }, inPiu, preparata);
+}
+export async function leggiIlCliente<T>(db: Database, { accountId, personaId }: Pick<Cliente, "accountId" | "personaId">, inPiu: SQL<T>, preparata?: string): Promise<ClienteLetto<T> | null> {
+  const richiesta = db
     .select({
       nome: persona.nome,
       cognome: persona.cognome,
@@ -33,9 +39,10 @@ export async function clienteEntrato(richiesta: Request, inPiu: SQL = NIENTE_IN_
       inPiu,
     })
     .from(persona)
-    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.id, letta.user.id), isNull(account.fermatoIl)))
-    .where(eq(persona.id, letta.user.personaId));
-  return chi ? { accountId: letta.user.id, personaId: letta.user.personaId, ...chi } : null;
+    .innerJoin(account, and(eq(account.personaId, persona.id), eq(account.id, accountId), isNull(account.fermatoIl)))
+    .where(eq(persona.id, personaId));
+  const [chi] = preparata ? await richiesta.prepare(preparata).execute() : await richiesta;
+  return chi ? { accountId, personaId, ...chi } : null;
 }
 
 // La pagina di una richiesta, per tornarci dopo l'accesso. Navigando senza ricaricare, React Router chiede i dati della
@@ -49,9 +56,9 @@ export function paginaDellaRichiesta(richiesta: Request) {
 
 // Senza sessione si va all'accesso, che dopo il codice riporta alla pagina di prima.
 export async function richiediCliente(richiesta: Request): Promise<ClienteLetto>;
-export async function richiediCliente<T>(richiesta: Request, inPiu: SQL<T>): Promise<ClienteLetto<T>>;
-export async function richiediCliente(richiesta: Request, inPiu: SQL = NIENTE_IN_PIU): Promise<ClienteLetto<unknown>> {
-  const cliente = await clienteEntrato(richiesta, inPiu);
+export async function richiediCliente<T>(richiesta: Request, inPiu: SQL<T>, preparata?: string): Promise<ClienteLetto<T>>;
+export async function richiediCliente(richiesta: Request, inPiu: SQL = NIENTE_IN_PIU, preparata?: string): Promise<ClienteLetto<unknown>> {
+  const cliente = await clienteEntrato(richiesta, inPiu, preparata);
   if (cliente) return cliente;
   throw redirect(`/entra?torna=${encodeURIComponent(paginaDellaRichiesta(richiesta))}`);
 }

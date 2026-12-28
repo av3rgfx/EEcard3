@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bonificoInParole, consegnaInRitardo, leggiLArrivo, mancheranno, paginaDelBonifico, soldiInParole, type SoldiScritti } from "../src/lavoro/bonifico.ts";
+import { bonificoInParole, consegnaInRitardo, inAnticipoVanno, leggiLArrivo, mancheranno, paginaDelBonifico, soldiInParole, type SoldiScritti } from "../src/lavoro/bonifico.ts";
 import type { MeseDaIncassare } from "../src/lavoro/incasso.ts";
 
 // Le parole di «Registra il bonifico» (sessione 7b; DESIGN.md, «Testi e forme dell'agente nella sessione 7b»). Dati inventati.
@@ -23,6 +23,21 @@ describe("quanto mancherà", () => {
   test("la cifra giusta, o di più, non dice niente", () => {
     expect(mancheranno(80_000, [MARZO], false)).toBeNull();
     expect(mancheranno(81_000, [MARZO], false)).toBeNull();
+  });
+});
+
+describe("quanto va su un mese che deve ancora venire (sessione 7m)", () => {
+  const oggi = "2027-03-05";
+  test("marzo e aprile insieme: si dice quanto va su aprile, in anticipo; con un acconto quanto ci arriva davvero", () => {
+    expect(inAnticipoVanno(160_000, [MARZO, APRILE], oggi)).toBe("800,00 € vanno su aprile, in anticipo.");
+    expect(inAnticipoVanno(102_500, [APRILE, MARZO], oggi)).toBe("225,00 € vanno su aprile, in anticipo.");
+    expect(inAnticipoVanno(80_100, [MARZO, APRILE], oggi)).toBe("1,00 € va su aprile, in anticipo.");
+  });
+  test("se ad aprile non arriva niente, se è di più, o se il mese è uno solo, non si dice niente", () => {
+    expect(inAnticipoVanno(80_000, [MARZO, APRILE], oggi)).toBeNull();
+    expect(inAnticipoVanno(160_001, [MARZO, APRILE], oggi)).toBeNull();
+    expect(inAnticipoVanno(80_000, [APRILE], oggi)).toBeNull();
+    expect(inAnticipoVanno(160_000, [MARZO, APRILE], "2027-04-01")).toBeNull();
   });
 });
 
@@ -79,8 +94,8 @@ describe("i soldi già scritti", () => {
 
 describe("perché non si registra", () => {
   test("di più: mai «scrivi un'altra cifra»", () => {
-    const frase = bonificoInParole({ perche: "troppo", totale: 80_000 }, "Davide Russo");
-    expect(frase).toContain("È arrivato più di quanto manca, 800,00 €. Non scrivere una cifra diversa da quella della banca.");
+    const frase = bonificoInParole({ perche: "troppo", totale: 80_000, inPiu: 1_000 }, "Davide Russo");
+    expect(frase).toContain("Sono 10,00 € più di quanto manca: mancano 800,00 €. Non scrivere una cifra diversa da quella della banca.");
     expect(frase).not.toContain("si dà indietro");
   });
   test("ogni altro perché ha la sua frase", () => {

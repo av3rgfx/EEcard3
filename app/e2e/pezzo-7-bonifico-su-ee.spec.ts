@@ -9,7 +9,7 @@ import { applicaMigrazioni } from "../src/db.server.ts";
 import { aGruppi } from "../src/lavoro/iban.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, saraEntra, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, dopoAverGuardato, guarda, saraEntra, TELEFONO } from "./aiuto.ts";
 import { ELENA, giaPagati } from "./incassi.ts";
 
 // Storia 3 del pezzo 7 (docs/storie-di-prova.md): Davide paga sul conto di ƎE, e mancano 10 euro. Il conto di ƎE lo scrive il comando di
@@ -119,7 +119,7 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
     // Più di quanto manca non si registra, e non si dice di scrivere un'altra cifra.
     await giorno.fill("2027-03-04");
     await page.getByLabel("Quanto è arrivato").fill("810,00");
-    await expect(perche(page)).toContainText("È arrivato più di quanto manca, 800,00 €. Non scrivere una cifra diversa da quella della banca.");
+    await expect(perche(page)).toContainText("Sono 10,00 € più di quanto manca: mancano 800,00 €. Non scrivere una cifra diversa da quella della banca.");
     await guarda(page, "p7-s3-3-di-piu");
     await page.setViewportSize(COMPUTER);
     await page.getByLabel("Quanto è arrivato").fill("790,00");
@@ -201,6 +201,7 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
     await expect(senza.getByRole("link", { name: "Torna alla casa" })).toHaveAttribute("href", `/lavoro/case/${ID_GLICINI_8}`);
     await senza.close();
 
+    await dopoAverGuardato(page);
     await page.getByRole("link", { name: "Annulla" }).click();
     await expect(page).toHaveURL(new RegExp(`/lavoro/case/${ID_GLICINI_8}$`));
   });

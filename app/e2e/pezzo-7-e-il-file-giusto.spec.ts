@@ -219,13 +219,16 @@ test.describe("è il file giusto?", () => {
     await pagina.context().close();
   });
 
-  test("la contabile è di marzo e aprile, e intanto marzo è stato pagato: quella di prima resta scelta, ma ormai è solo di aprile, e si chiede", async ({ browser }) => {
+  test("la contabile è di marzo e aprile, e intanto marzo è stato pagato: non passa da solo ad aprile, e se lo sceglie si chiede", async ({ browser }) => {
     const { pagina } = await entra(browser);
     await pagina.getByRole("radio", { name: /^marzo e aprile · 2\.550,00/ }).check();
     await scegli(pagina, DUE_MESI);
     await expect(pagina.getByText("Nel documento c'è l'importo: 2.550,00\u00a0€.")).toBeVisible(LETTA);
     await arrivaIn(prova.pool, 0, { locazione: ID_LOCAZIONE_IN_CORSO, parti: [[MARZO, 127_500]], il: "2027-03-02T08:42:00Z" });
     await premi(pagina, INVIA);
+    await expect(pagina.getByRole("alert")).toContainText("Per aprile la puoi ancora mandare: scegli il canone e premi di nuovo.");
+    await expect(pagina.getByRole("radio", { checked: true })).toHaveCount(0);
+    await pagina.getByRole("radio", { name: /^aprile · 1\.275,00/ }).check();
     await avvisa(pagina, NON_C_E.replace("di marzo", "di aprile"));
     expect(await contabili()).toEqual([]);
     await pagina.context().close();

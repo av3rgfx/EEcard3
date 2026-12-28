@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useDaUnaPagina, useFuocoSullErrore, useTuttoDaVedere } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { dalGiorno, ilGiorno } from "../guardiano/parole.ts";
 import {
@@ -10,6 +10,7 @@ import {
   consegnaInRitardo,
   cosaImpedisceIlBonifico,
   forseGiaContati,
+  inAnticipoVanno,
   leggiLArrivo,
   mancheranno,
   paginaDelBonifico,
@@ -22,7 +23,7 @@ import { bonificoDaRegistrare, registraIlBonifico, type PaginaDelBonifico } from
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { leggiImporto } from "../lavoro/importi.ts";
 import { IncassoRegistrato, titoloRegistrato } from "../lavoro/incasso-registrato.tsx";
-import { giaPagato, giaScritto, inAnticipo, numeroDellaRicevuta, paginaDellaRicevuta } from "../lavoro/incasso.ts";
+import { giaPagato, giaScritto, inAnticipo, numeroDellaRicevuta, paginaDellaRicevuta, senzaUnMese } from "../lavoro/incasso.ts";
 import { MeseDaPrima, MesiDaSpuntare, Niente, valoreDi } from "../lavoro/modulo-dell-incasso.tsx";
 import { daRiscrivere } from "../lavoro/ricevuta.ts";
 import { GiaScritti, SonoAltriSoldi } from "../lavoro/soldi-gia-scritti.tsx";
@@ -183,7 +184,7 @@ function DaRegistrare({ pagina, torna, oggi }: { pagina: PaginaDelBonifico; torn
             </div>
             {mesi.length === 0 ? (
               <>
-                <Niente torna={torna} titolo="Niente da pagare" testo={`I mesi di ${pagina.chi} per questo affitto sono tutti pagati. Se sul conto c'è un altro bonifico, non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`} />
+                <Niente torna={torna} titolo="Niente da pagare" testo={`${pagina.haMesi ? `I mesi di ${pagina.chi} per questo affitto sono tutti pagati.` : senzaUnMese(pagina.chi, pagina.dal, oggi)} Se sul conto c'è un altro bonifico, non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`} />
                 {pagina.appenaEntrata && <MeseDaPrima />}
                 <GiaScritti righe={righeDi(pagina.scritti, oggi)} perChi={PER_CHI} />
               </>
@@ -233,6 +234,7 @@ function Modulo({
   const risposto = forse.every((s) => visti.includes(s.id));
   const impedimento = cosaImpedisceIlBonifico({ mesi: scelti, importo, arrivato, daGuardare: !risposto });
   const resta = importo && importo > 0 && scelti.length > 0 ? mancheranno(importo, scelti, parziali) : null;
+  const inAnticipoVa = importo && importo > 0 ? inAnticipoVanno(importo, scelti, oggi) : null;
   const entro = arrivato.arrivato ? consegnaInRitardo(arrivato.arrivato, termine, oggi) : null;
 
   // Senza JavaScript decide il server, e il motivo torna scritto.
@@ -242,10 +244,13 @@ function Modulo({
   const dellImporto = impedimento?.perche === "importo" || impedimento?.perche === "troppo";
   const [controllo] = invio;
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
+  // Compare dov'era il pulsante della scheda: il secondo di due tocchi veloci cambierebbe il mese già spuntato (sessione 7m).
+  // Il modulo rinasce anche quando un rifiuto cambia le cifre: nemmeno lì un tocco registra ciò che non si è ancora letto.
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   const fermo = controllo === "controllo";
 
   return (
-    <Form method="post" aria-label="Bonifico" className="flex flex-col gap-6" onSubmit={onSubmit}>
+    <Form method="post" aria-label="Bonifico" className="flex flex-col gap-6" onClickCapture={daVedere} onSubmit={onSubmit}>
       <fieldset disabled={fermo} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa paga</legend>
         <MesiDaSpuntare mesi={mesi} oggi={oggi} spuntati={spuntati} cambia={setSpuntati} />
@@ -271,7 +276,7 @@ function Modulo({
               setScritto(evento.target.value);
             }}
             aria-invalid={dellImporto && (scritto !== "" || campi !== null) ? true : undefined}
-            aria-describedby={[motivo && dellImporto && "perche-spento", resta && "resta"].filter(Boolean).join(" ") || undefined}
+            aria-describedby={[motivo && dellImporto && "perche-spento", (inAnticipoVa ?? resta) && "resta"].filter(Boolean).join(" ") || undefined}
             className="min-h-16 w-full min-w-0 max-w-xs rounded-interno border border-contorno bg-carta px-4 py-2 text-titolo text-testo tabular-nums aria-invalid:border-ambra"
           />
           <span aria-hidden="true" className="text-titolo text-testo-secondario">
@@ -279,7 +284,7 @@ function Modulo({
           </span>
         </div>
         <p id="resta" role="status" className="text-base empty:hidden">
-          {resta}
+          {[inAnticipoVa, resta].filter(Boolean).join(" ")}
         </p>
       </fieldset>
 

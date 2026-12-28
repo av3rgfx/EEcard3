@@ -84,7 +84,7 @@ type Situazione = {
   // Chi rappresenta la società il giorno in cui si scrive.
   rappresentante: { id: string; nome: string } | null;
   incarico: { versione: string; dove: DovePaga | null; aChi: string | null };
-  // I soldi già andati a chi conferma, per questa casa, e quelli dei mesi che ha scelto.
+  // I soldi già andati a chi conferma, per questa casa o per un'altra dello stesso inquilino, e quelli dei mesi che ha scelto.
   suoi: SoldiLetti[];
   diQueiMesi: SoldiLetti[];
   // I mesi il cui canone può essere arrivato a questa persona, anche quelli già pagati, e quello che viene.
@@ -100,7 +100,7 @@ const situazione = (da: ChiLoDice, di: DiArrivo, scelti: string[] | SQL, oggi: s
   select c.id as "casaId", c.agenzia_id as "agenziaId", s.id is not null as "dellaSocieta",
     (select json_build_object('id', r.id, 'nome', n.nome || ' ' || n.cognome) from rappresentante r join persona n on n.id = r.persona_id where r.societa_id = s.id and ${DI_OGGI("r", oggi)} order by r.dal limit 1) as rappresentante,
     (select json_build_object('versione', i.versione::text, 'dove', i.dove_paga, 'aChi', ${nomeDi(sql`i.indicata_persona_id`, sql`i.indicata_societa_id`)}) from incarico i where i.casa_id = c.id order by i.versione desc limit 1) as incarico,
-    ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, sql`${di.aChiId}::uuid`, { perEE })} as suoi, ${SOLDI_DI_QUEI_MESI(di.locazioneId, scelti, { perEE })} as "diQueiMesi",
+    ${SOLDI_DI_CHI_RICEVE(sql`c.id`, oggi, { chi: sql`${di.aChiId}::uuid`, diChi: sql`select ${di.aChiId}::uuid`, perEE })} as suoi, ${SOLDI_DI_QUEI_MESI(di.locazioneId, scelti, { perEE })} as "diQueiMesi",
     (select coalesce(json_agg(m order by m.mese), '[]') from (
       select k.mese, t.scadenza, t.dovuto, t.pagato, true as aperto, k.aggiunto_il as "daPrima" from canone_del_mese k cross join lateral conto_del_mese(k.id) t
       where k.locazione_id = q.id ${perEE ? sql`` : sql`and k.aggiunto_il is null`}
@@ -223,6 +223,8 @@ export type PaginaDellArrivo = Indirizzo & {
   al: string | null;
   inquilini: string[];
   mesi: (MeseDaIncassare & { daPrima: string | null })[];
+  // Un mese che può essere arrivato a questa persona c'è, o c'è stato.
+  haMesi: boolean;
   scritti: SoldiGiaScritti[];
 };
 const NOME_DI = (persona: string, societa: string) => nomeDi(sql.raw(persona), sql.raw(societa));
@@ -231,7 +233,7 @@ export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: D
   // Chi guarda la pagina non ha ancora scelto niente.
   const da: ChiLoDice = { operatore, verifica: { base: "", come: "", accreditato: "" } };
   const aperti = sql`array(select k.mese::text from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = ${di.locazioneId} and t.pagato < t.dovuto)`;
-  type Letta = Omit<PaginaDellArrivo, "societa" | "scritti"> & Pick<Situazione, "dellaSocieta" | "suoi" | "diQueiMesi">;
+  type Letta = Omit<PaginaDellArrivo, "societa" | "haMesi" | "scritti"> & Pick<Situazione, "dellaSocieta" | "suoi" | "diQueiMesi">;
   const [riga] = (
     await db.execute<{ registrato: ArrivoScrittoDaEE | null; daScrivere: Letta | null }>(sql`
       select (select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune, 'aChi', ${NOME_DI("a.persona_id", "a.societa_id")}, 'importo', a.importo,
@@ -252,7 +254,7 @@ export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: D
   const { via, civico, interno, comune, aChi, dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi, suoi, diQueiMesi } = riga.daScrivere;
   return {
     registrato: null,
-    daScrivere: { via, civico, interno, comune, aChi, societa: dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi: mesi.filter((m) => manca(m) > 0), scritti: giaScritte({ suoi, diQueiMesi }, di.aChiId).sort((a, b) => b.giorno.localeCompare(a.giorno)) },
+    daScrivere: { via, civico, interno, comune, aChi, societa: dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi: mesi.filter((m) => manca(m) > 0), haMesi: mesi.length > 0, scritti: giaScritte({ suoi, diQueiMesi }, di.aChiId).sort((a, b) => b.giorno.localeCompare(a.giorno)) },
   };
 }
 

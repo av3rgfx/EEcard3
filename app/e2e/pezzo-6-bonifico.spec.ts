@@ -10,7 +10,7 @@ import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, campoDellaContabile as contabile, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, campoDellaContabile as contabile, clienteEntra, COMPUTER, conLImportoSempre, dopoAverGuardato, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // Il bonifico e il «Ricevuto» (pezzo 6, sessione 6e): la storia 3 del pezzo 6 in docs/storie-di-prova.md, e i dati più
@@ -186,7 +186,8 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     await expect(page.getByRole("heading", { level: 1, name: `Consegna registrata · ricevuta n. 1/${ANNO}` })).toBeFocused();
     const carta = page.getByRole("region", { name: "Consegna registrata" });
     await expect(carta).toContainText("1.211,25 €con bonifico");
-    await expect(carta).toContainText("Marta Ferri trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto.");
+    await expect(carta).toContainText("Marta Ferri trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto. Se non entra in Connetto, dagliele tu: la ricevuta è in «Apri la copia in PDF», qui sotto.");
+    await expect(carta.getByRole("link", { name: "Apri la copia in PDF" })).toBeVisible();
     await expect(carta).not.toContainText("Stampa");
     laContabile = (await carta.getByRole("link", { name: "Apri la contabile" }).getAttribute("href")) ?? "";
     const aperta = await page.request.get(laContabile);
@@ -247,14 +248,17 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     const [bottone, barra] = [await annulla.boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
     expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p6-s3-4-annulla");
+    await dopoAverGuardato(marta);
     await annulla.click();
     await expect(ricevuto(marta)).toBeFocused();
     // Su Safari un tocco non dà il fuoco al pulsante ma alla pagina intorno: su «Annulla» ci arriva lo stesso.
+    await dopoAverGuardato(marta);
     await ricevuto(marta).evaluate((pulsante) => {
       document.querySelector("main")?.focus();
       (pulsante as HTMLElement).click();
     });
     await expect(annulla).toBeFocused();
+    await dopoAverGuardato(marta);
     await annulla.click();
     // Passati gli 8 secondi non è partito niente.
     await marta.waitForTimeout(8_500);
@@ -385,7 +389,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     // La rete cade mentre si carica: lo dice, e il file resta qui.
     await page.route("**/consegna/contabile", (route) => route.abort("internetdisconnected"));
     await contabile(page).setInputFiles(unFile("a.pdf", unPdf()));
-    await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta. Il file è ancora qui: premi di nuovo.");
+    await expect(no).toHaveText("La contabile non è arrivata: la rete si è interrotta, o qui va troppo piano. Il file è ancora qui: premi di nuovo dove prende meglio.");
     await expect(registra(page)).toHaveAttribute("aria-disabled", "true");
     await page.unroute("**/consegna/contabile");
     await page.waitForTimeout(900);
@@ -522,6 +526,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
 
     // Un nome che la ricevuta non può stampare: riprovare non serve, e il fuoco resta sul pulsante.
     await prova.pool.query("update persona set nome = 'Marta 李' where id = $1", [idDi("proprietario")]);
+    await dopoAverGuardato(marta);
     await ricevuto(marta).click();
     await expect(main.getByRole("alert")).toContainText("il tuo nome ha una lettera che sulla ricevuta non si può stampare", { timeout: 12_000 });
     const riprova = main.getByRole("button", { name: "Riprova" });
@@ -557,6 +562,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await expect(riprova).toBeFocused();
     expect(await conferme(prova)).toBe(0);
     arriva = true;
+    await dopoAverGuardato(marta);
     await riprova.click();
     await expect(main.getByText("Consegna confermata. Lo vede anche ƎE.")).toBeVisible({ timeout: 12_000 });
     await expect(main).toContainText(`confermata da te il 4 ${MESE}`);

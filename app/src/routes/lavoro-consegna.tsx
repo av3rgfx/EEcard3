@@ -11,8 +11,10 @@ import {
   PulsanteConPerche,
   Riquadro,
   secondarioNelFoglio,
+  useDaUnaPagina,
   useFuocoSullErrore,
   useIlTempoDiVederla,
+  useTuttoDaVedere,
   pallino,
   scelta,
 } from "../componenti.tsx";
@@ -402,6 +404,9 @@ function Modulo({
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
+  // Il secondo di due tocchi su «Registra la consegna» toglierebbe la spunta a un incasso. Il modulo rinasce anche quando un rifiuto cambia
+  // le cifre: nemmeno lì un tocco registra ciò che non si è ancora letto.
+  const appenaAperta = useTuttoDaVedere(undefined, useDaUnaPagina());
   // Quando la contabile arriva, i pulsanti che l'hanno mandata spariscono e questi salgono dov'erano: il secondo di due tocchi registrerebbe la
   // consegna. Se è partita da sola nessuno stava premendo, e il primo tocco conta subito.
   const troppoPresto = useIlTempoDiVederla(delBonifico.caricata?.premuta ? delBonifico.caricata.id : null, false);
@@ -450,7 +455,7 @@ function Modulo({
   }, [daVedere, ridisegna, fermo]);
 
   return (
-    <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onSubmit={onSubmit}>
+    <Form ref={modulo} method="post" aria-label="Consegna" className="flex flex-col gap-6" onClickCapture={appenaAperta} onSubmit={onSubmit}>
       <input type="hidden" name="visto" value={visto} />
       <input type="hidden" name="preferenza" value={adesso.preferenza} />
       <input type="hidden" name="conto" value={adesso.conto} />
@@ -804,12 +809,14 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
   useEffect(() => {
     titolo.current?.focus();
   }, []);
+  // «Torna alla coda» compare con la pagina: il secondo di due tocchi su «Registra» porterebbe via chi non l'ha ancora letta (sessione 7m).
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   const { ricevuta } = c;
   const conBonifico = c.mezzo === "bonifico";
   const numero = ricevuta && numeroDellaRicevuta(ricevuta);
   const file = ricevuta && `/lavoro/ricevute/${ricevuta.id}`;
   return (
-    <div className={conIlFoglio}>
+    <div onClickCapture={daVedere} className={conIlFoglio}>
       <section aria-labelledby="registrata" className={cartaDelModulo}>
         <div className="flex flex-col gap-3">
           <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
@@ -836,7 +843,7 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
             <h2 className="text-sezione">{c.conferma ? "La contabile" : "Adesso tocca a chi riceve"}</h2>
             {!c.conferma && (
               <p className={`${aiuto} wrap-anywhere`}>
-                Niente da stampare o da far firmare: {c.rappresentante ? `chi rappresenta ${c.chi}` : c.chi} trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto.
+                Niente da stampare o da far firmare: {c.rappresentante ? `chi rappresenta ${c.chi}` : c.chi} trova in Connetto la contabile e la ricevuta, e preme «Ricevuto» quando vede i soldi sul conto. Se non entra in Connetto, dagliele tu: la ricevuta è in «Apri la copia in PDF», qui sotto.
               </p>
             )}
             <a href={`${file}/contabile.pdf`} target="_blank" rel="noopener" className={`${secondarioNelFoglio} ${comeCollegamento}`}>

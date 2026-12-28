@@ -37,12 +37,11 @@ const erroreDellIban = (e: NonNullable<ErroriDelConto["iban"]>) => {
 // una società in affitto (il suo foglio arriva con il pezzo 17-bis).
 export type EsitoDelContoInPagina = { fatto: "scritto" | "cambiato" | "uguale"; case: CasaDaAvvisare[] };
 export function ConfermaDelConto({ esito: { fatto, case: tutte } }: { esito: EsitoDelContoInPagina }) {
-  if (fatto === "uguale") return <Conferma testo="È già questo il conto: non è cambiato niente." />;
   const conIlFoglio = tutte.filter((c) => c.inquilini.length > 0);
   const societa = tutte.filter((c) => c.societa.length > 0);
   return (
     <>
-      <Conferma testo={`Conto ${fatto}. Rileggilo qui sotto insieme, un gruppo alla volta.`} />
+      <Conferma testo={fatto === "uguale" ? "È già questo il conto: non è cambiato niente." : `Conto ${fatto}. Rileggilo qui sotto insieme, un gruppo alla volta.`} />
       {tutte.length > 0 && (
         <section aria-labelledby="da-ridare" className="flex flex-col gap-3 rounded-carta bg-ambra-fondo p-6">
           <h2 id="da-ridare" className="text-sezione text-ambra">

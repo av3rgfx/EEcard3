@@ -2,20 +2,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import {
-  accendiAllOra,
-  benvenutoVisto,
-  clienteEntra,
-  COMPUTER,
-  database,
-  guarda,
-  nonEsceDiLato,
-  saraEntra,
-  schermata,
-  TELEFONO,
-  togliGliIncassi,
-  ultimoMessaggio,
-} from "./aiuto.ts";
+import { accendiAllOra, benvenutoVisto, clienteEntra, COMPUTER, database, dopoAverGuardato, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, togliGliIncassi, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, conIlNome, ilMese, inLettere, meseEAnno, piuGiorni, PRIMO } from "./giorni.ts";
 import { giaPagati, ultimaRicevuta } from "./incassi.ts";
 import { laNotte } from "./pratello.ts";
@@ -199,6 +186,7 @@ test.describe("Pezzo 5, storia 1. Luca paga gennaio", () => {
       await schermata(page, `p5-s1-3-registrato-${String(width)}`);
     }
     await page.setViewportSize(COMPUTER);
+    await dopoAverGuardato(page);
     await page.getByRole("link", { name: "Torna alla coda" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Coda" })).toBeVisible();
   });

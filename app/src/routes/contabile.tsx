@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { data, Link, redirect, useLoaderData, useRevalidator } from "react-router";
 import { TornaIndietro } from "../clienti/casa.tsx";
 import { ConIlNumero } from "../clienti/chiama.tsx";
-import { comeDi, daSostituire, lePossibili, mandata, paginaDellaContabile, type SceltaDeiMesi } from "../clienti/contabile.ts";
+import { comeDi, daSostituire, lePossibili, mandata, nonSiSaSeEQuesta, paginaDellaContabile, type SceltaDeiMesi } from "../clienti/contabile.ts";
 import { conIlPunto } from "../clienti/giorni.ts";
 import { TelaioDeiClienti } from "../clienti/telaio.tsx";
 import { cartaDelModulo, comeCollegamento, Conferma, filaDelFoglio, pallino, principaleNelFoglio, scelta, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
@@ -71,10 +71,11 @@ export default function Contabile() {
   );
 }
 // «nonPartita»: perché l'ultimo invio di questa pagina non è partito. La stessa contabile può averla già mandata un'altra scheda, con altre foto:
-// quella che si legge è inviata, ma non è questa.
+// quella che si legge è inviata, ma non è questa. Lo stesso se la rete è caduta e non si sa: «inviata» lo dice solo dopo averlo chiesto (sessione 7m).
 function UnaContabile({ pagina }: { pagina: Pagina }) {
   const [nonPartita, setNonPartita] = useState<string | null>(null);
-  return pagina.inviata ? <Inviata pagina={pagina} inviata={pagina.inviata} nonPartita={nonPartita} /> : <DaMandare pagina={pagina} seNonParte={setNonPartita} />;
+  const [esito, setEsito] = useState<EsitoDellInvio | null>(null);
+  return pagina.inviata && esito?.esito !== "incerto" ? <Inviata pagina={pagina} inviata={pagina.inviata} nonPartita={nonPartita} /> : <DaMandare pagina={pagina} esito={esito} setEsito={setEsito} seNonParte={setNonPartita} />;
 }
 
 function Inviata({ pagina, inviata, nonPartita }: { pagina: Pagina; inviata: NonNullable<Pagina["inviata"]>; nonPartita: string | null }) {
@@ -114,15 +115,20 @@ const Titolo = ({ titolo, sotto }: { titolo: string; sotto: string }) => (
 const inParole = (no: Rifiuto | "non-si-legge") => (no === "non-si-legge" ? NON_SI_LEGGE : rifiutoPerChiAbita(no));
 const NON_RIUSCITA = "La contabile non è partita. Ricarica la pagina e riprova; puoi anche farne a meno.";
 
-function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche: string | null) => void }) {
+function DaMandare({ pagina, esito, setEsito, seNonParte }: { pagina: Pagina; esito: EsitoDellInvio | null; setEsito: (nuovo: EsitoDellInvio | null) => void; seNonParte: (perche: string | null) => void }) {
   const { scelte, sostituisce } = pagina;
-  const [esito, setEsito] = useState<EsitoDellInvio | null>(null);
-  const [controllo, daCapo] = useControllo(esito);
+  const [comeEAndata, daCapo] = useControllo(esito);
+  // La rete è caduta, e adesso una contabile c'è: finché non si sa se è questa si controlla ancora.
+  const ceNEUna = pagina.inviata?.titolo ?? null;
+  const controllo = ceNEUna === null ? comeEAndata : "controllo";
   const { revalidate } = useRevalidator();
-  // Uno solo, e il più vecchio, è già scelto; se il bonifico può essere andato a persone diverse lo dice chi l'ha fatto.
+  // Uno solo, e il più vecchio, è già scelto; se il bonifico può essere andato a persone diverse lo dice chi l'ha fatto. Lo stesso se intanto
+  // quel mese è stato pagato: il file già scelto non passa da solo al mese dopo (sessione 7m).
   const unoSolo = new Set(scelte.map((s) => s.aId)).size === 1;
+  const [ilPrimo] = useState(scelte[0]?.valore);
+  const cambiate = scelte[0]?.valore !== ilPrimo;
   const [quale, setQuale] = useState<string | null>(null);
-  const mesi = scelte.find((s) => s.valore === quale) ?? (unoSolo ? scelte[0] : undefined);
+  const mesi = scelte.find((s) => s.valore === quale) ?? (unoSolo && !cambiate ? scelte[0] : undefined);
   const conJavaScript = useConJavaScript();
 
   const dove = mesi && new URLSearchParams({ modulo: pagina.modulo, per: pagina.per, a: mesi.aId, mesi: mesi.mesi.join(","), ...(sostituisce !== null && { sostituisce }) });
@@ -148,6 +154,20 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
     },
     ridisegnata: String(scelte.length),
   });
+  const { rimanda } = contabile;
+  useEffect(() => {
+    if (ceNEUna === null) return;
+    const via = new AbortController();
+    void rimanda(via.signal).then((arrivata) => {
+      if (via.signal.aborted) return;
+      const perche = arrivata && arrivata.stato !== 200 ? rispostaDi<{ perche: string }>(arrivata.testo).perche : undefined;
+      seNonParte(arrivata?.stato === 200 ? null : (perche ?? nonSiSaSeEQuesta(ceNEUna)));
+      setEsito(null);
+    });
+    return () => {
+      via.abort();
+    };
+  }, [ceNEUna, rimanda, seNonParte, setEsito]);
   const { mostrato, corpo, errore, daFoto, siPuoInviare } = contabile;
   // La pagina si è riletta da sola, e non c'è più niente da mandare: chi non guarda lo schermo deve sentirlo.
   const niente = useRef<HTMLParagraphElement>(null);
@@ -157,23 +177,27 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
     cEraDaMandare.current = scelte.length > 0;
   }, [scelte.length]);
   const riquadro = errore && <NonPartita testo={errore} telefono={pagina.telefono} />;
+  const siControlla = controllo === "controllo" ? <Controllo cosa="la contabile è arrivata" /> : null;
   const primo = scelte[0];
   if (!primo) {
     return (
       <>
         <Titolo titolo="Contabile del bonifico" sotto={pagina.indirizzo} />
         <div ref={corpo} className={cartaDelModulo}>
-          {riquadro ?? <p ref={niente} tabIndex={-1} className="text-base outline-offset-4">{sostituisce === null ? "Adesso non c'è nessun canone per cui mandare una contabile." : "Questa contabile non si può sostituire: non aspetta più una conferma."} Non devi fare nulla.</p>}
-          <Link to={pagina.torna} className={`${principaleNelFoglio} ${comeCollegamento}`}>
-            Torna alla casa
-          </Link>
+          {/* Se è arrivata, quella di prima non si sostituisce più, o i mesi sono finiti: finché non si sa non si dice (sessione 7m). */}
+          {siControlla ?? riquadro ?? <p ref={niente} tabIndex={-1} className="text-base outline-offset-4">{sostituisce === null ? "Adesso non c'è nessun canone per cui mandare una contabile." : "Questa contabile non si può sostituire: non aspetta più una conferma."} Non devi fare nulla.</p>}
+          {!siControlla && (
+            <Link to={pagina.torna} className={`${principaleNelFoglio} ${comeCollegamento}`}>
+              Torna alla casa
+            </Link>
+          )}
         </div>
       </>
     );
   }
   const a = mesi?.a ?? (unoSolo ? primo.a : null);
   const pulsante = sostituisce !== null ? "Sostituisci la contabile" : a && (mesi ?? primo).daSolo ? `Invia a ${a}` : "Invia la contabile";
-  const soloUna = scelte.length === 1;
+  const soloUna = scelte.length === 1 && !cambiate;
   const perche = siPuoInviare && !mesi ? "Scegli per quale canone è il bonifico." : contabile.perche;
   const chiLaApre = a ?? "chi riceve il bonifico";
   return (
@@ -199,7 +223,7 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
               parole={{ importo: `l'importo dell'affitto ${(mesi ?? primo).di}${mesi?.cifra ? ` (${mesi.cifra})` : ""}`, chi: [chiLaApre, "ƎE"] }}
               pulsante={pulsante}
               perche={perche}
-              controlla={controllo === "controllo" ? <Controllo cosa="la contabile è arrivata" /> : null}
+              controlla={siControlla}
             />
           )}
           {riquadro}

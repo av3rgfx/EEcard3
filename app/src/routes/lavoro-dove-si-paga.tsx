@@ -48,6 +48,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       esito: "foglio" as const,
       agenzia: foglio.agenzia,
       indirizzoDellAgenzia: foglio.indirizzoDellAgenzia,
+      // Chi ha solo la carta non sa a che numero chiamare: finché ƎE non lo dà, può passare in agenzia, che è in cima al foglio (sessione 7m).
+      chiama: foglio.telefonoDellAgenzia ? `${foglio.agenzia} al ${foglio.telefonoDellAgenzia}` : `${foglio.agenzia}, o passa in agenzia`,
       casa: foglio.casa,
       proprieta: foglio.proprieta.join(", "),
       inquilino: foglio.inquilino,
@@ -62,6 +64,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     { headers: NIENTE_CACHE },
   );
 }
+
+// Un bonifico automatico scrive la stessa causale ogni mese: con «marzo» chi riceve confermerebbe il mese sbagliato.
+const SE_PARTE_DA_SOLO = "Se hai un bonifico che parte da solo ogni mese, in banca ferma quello vecchio e fanne uno nuovo con questi dati. Nella causale di quello non scrivere il mese.";
 
 export default function FoglioDoveSiPaga() {
   const pagina = useLoaderData<typeof loader>();
@@ -126,6 +131,7 @@ export default function FoglioDoveSiPaga() {
             </div>
           )}
         </dl>
+        {pagina.ibanAMano && <p className="text-base font-forte">{SE_PARTE_DA_SOLO}</p>}
         <p className="text-secondario text-testo-secondario">Dall&apos;incarico di gestione, versione {pagina.versione}.</p>
       </section>
 
@@ -148,9 +154,10 @@ export default function FoglioDoveSiPaga() {
               <dd className="text-sezione wrap-anywhere">{pagina.conto.causale}</dd>
             </div>
           </dl>
+          <p className="text-base font-forte">{SE_PARTE_DA_SOLO}</p>
           <p className="text-base">
             Conto scritto in Connetto il {pagina.conto.dal}: questo foglio sostituisce quelli di prima. {pagina.agenzia} non ti chiede mai per email o SMS di pagare su un altro
-            conto: se ti arriva un messaggio così, non pagare e chiama {pagina.agenzia}.
+            conto: se ti arriva un messaggio così, non pagare e chiama {pagina.chiama}.
           </p>
         </section>
       )}

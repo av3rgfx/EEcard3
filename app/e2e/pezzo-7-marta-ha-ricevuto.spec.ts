@@ -6,7 +6,7 @@ import { aggiungiIlMese } from "../src/lavoro/mese-da-prima.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { arrivaIn, casaN, creaCasa } from "../tests/incassi.ts";
-import { accendiAllOra, clienteEntra, COMPUTER, guarda, schermata, TELEFONO } from "./aiuto.ts";
+import { accendiAllOra, clienteEntra, COMPUTER, dopoAverGuardato, guarda, schermata, TELEFONO, toccaLiStesso } from "./aiuto.ts";
 
 // «Marta ha ricevuto» (pezzo 7, sessione 7e; docs/storie-di-prova.md, «Pezzo 7», storie 1, 2 e 4): il canone va sul conto di Marta, e chi
 // abita la casa non fa niente. Martedì 9 marzo 2027 dalle 10, in un database suo che alla fine sparisce; ogni prova riparte da marzo non
@@ -65,6 +65,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await marta.setViewportSize(TELEFONO);
     await marta.getByRole("listitem").filter({ hasText: "Via dei Tigli 14" }).filter({ hasText: "Hai visto i soldi" }).getByRole("link").click();
     await expect(marta).toHaveURL(new RegExp(LA_CASA));
+    await expect(marta.getByRole("heading", { name: "Da fare" })).toHaveCount(0);
     await expect(marta.getByRole("heading", { name: "Hai visto i soldi di marzo sul tuo conto?" })).toBeVisible();
     await guarda(marta, "p7-7e-da-confermare");
     // Su un telefono piccolo «Annulla» è tutto in vista, sopra la barra in basso.
@@ -79,6 +80,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     const [bottone, barra] = [await annulla(marta).boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
     expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p7-7e-annulla");
+    await dopoAverGuardato(marta);
     await annulla(marta).click();
     await expect(ricevuto(marta)).toBeFocused();
     await marta.waitForTimeout(8_500);
@@ -167,23 +169,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
       const punto = { x: dove.x + dove.width / 2, y: dove.y + dove.height - 5 };
       const domanda = marta.getByRole("group", { name: "Questi sono altri soldi?" });
       const si = domanda.getByRole("button", { name: "Sì, sono altri" });
-      // I tocchi partono dalla pagina, con il suo orologio: contati da qui, con la macchina lenta, l'intervallo non sarebbe quello.
-      const sotto = await marta.evaluate(
-        async ({ x, y, attese }) => {
-          const tocca = () => {
-            const li = document.elementFromPoint(x, y);
-            li?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
-            return li?.closest("button")?.textContent ?? "";
-          };
-          const toccati = [tocca()];
-          for (const attesa of attese) {
-            await new Promise((fatto) => setTimeout(fatto, attesa));
-            toccati.push(tocca());
-          }
-          return toccati;
-        },
-        { ...punto, attese: [...attese] },
-      );
+      const sotto = await toccaLiStesso(marta, punto, attese);
       // In quel punto c'è davvero la risposta: se no la prova sarebbe verde senza guardare niente.
       expect(sotto).toEqual(["Ricevuto", ...attese.map(() => "Sì, sono altri")]);
       await expect(domanda).toContainText("Hai già confermato 1.275,00 € per marzo");
@@ -263,6 +249,7 @@ test.describe("«Ricevuto» di Marta, sul suo conto", () => {
     await marta.context().setOffline(false);
     await expect(ricevuto(marta)).not.toHaveAttribute("aria-disabled", "true");
     expect(await arrivi()).toEqual([]);
+    await dopoAverGuardato(marta);
     await ricevuto(marta).click();
     await expect(marta.getByRole("main").getByText(FATTO)).toBeVisible(DOPO_GLI_8_SECONDI);
     expect(await arrivi()).toEqual([127_500]);
