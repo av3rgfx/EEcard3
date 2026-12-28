@@ -19,7 +19,7 @@
 9. **La contabile e l'IBAN li legge solo chi c'entra.**
 10. **Tutto va avanti anche se chi abita non entra mai in Connetto:** provato con tre case, dalla firma al secondo mese pagato.
 
-**Che cosa ancora non fa:** non registra i soldi in più, né quelli arrivati sul conto sbagliato. Li rifiuta, dice perché e chiede di segnarli fuori da Connetto. Arrivano nei pezzi 8 e 17-bis, tutti e due prima dei clienti veri.
+**Che cosa ancora non fa:** non registra i soldi in più, né quelli arrivati sul conto sbagliato. Quelli in più li rifiuta, dice di quanto e chiede di segnarli fuori da Connetto. Per quelli arrivati sul conto sbagliato oggi nessuna pagina dice a Sara che cosa fare: il mese resta aperto, anche nella casa di chi abita. Arrivano nei pezzi 8 e 17-bis, tutti e due prima dei clienti veri.
 
 ### 1. Modifiche: che cosa è cambiato in questa ultima sessione
 - **Marta affitta due case a Luca.** Lo stesso bonifico, confermato per una casa e poi per l'altra, passava senza domande. Adesso Connetto chiede, e dice di quale casa era.
@@ -32,9 +32,10 @@
 - **«Registra il bonifico» dice quanto è in più:** «Sono 95,00 € più di quanto manca», e quanto finisce sul mese dopo.
 - **Un bonifico solo per due mesi non sembra più due.** Chi abita leggeva «1.000,00 €» e sotto «1.095,00 €», ed erano gli stessi soldi: adesso è scritto.
 - **Il foglio di carta dice che cosa fare del bonifico automatico:** fermare quello vecchio e farne uno nuovo; e, finché manca il telefono di ƎE, che si può passare in agenzia.
-- **La casa di chi riceve si apre in metà del tempo.** Con i dati aggiornati superava il limite che ci siamo dati; il limite è rimasto uguale.
+- **La casa dei clienti si apre in metà del tempo quando in tanti la aprono insieme.** Con i dati aggiornati superava il limite che ci siamo dati; il limite è rimasto uguale. Chi la apre da solo, dopo un momento senza nessuno, aspetta come prima: circa 40 millesimi di secondo.
 - **Il secondo tocco non registra una cifra che nessuno ha letto.** Se mentre Sara registra una consegna cambia la cifra, Connetto si ferma e mostra quella nuova: un secondo tocco veloce la registrava. In «Registra la consegna» toglieva anche la spunta a un incasso.
-- **La causale non porta i soldi nel posto sbagliato.** Se la casa ha cambiato proprietario, chi abita non trova più la causale di un mese che chi riceve adesso non può confermare.
+- **La causale non porta i soldi nel posto sbagliato.** Se la casa ha cambiato proprietario, chi abita non trova più la causale di un mese che chi riceve adesso non può confermare. E non dice più un mese che non esiste: prima dell'inizio dell'affitto, o dopo la sua fine.
+- **Se Marta non entra in Connetto, gli altri lo sanno.** Leggevano «Lo conferma Marta Ferri»; adesso «Lo conferma Marta Ferri tramite ƎE», così sanno a chi chiedere. E Sara legge che cosa darle dopo un bonifico.
 
 ### 2. Funzionalità rinviate
 **Obbligatorie prima dei clienti veri:**
@@ -51,7 +52,7 @@
 | **I soldi arrivati sul conto sbagliato** | pezzo 17-bis |
 | **Cambiare dove si paga una casa già attiva,** e chi la possiede o ci abita | pezzo 17-bis |
 
-**Le 81 voci piccole lasciate a questa sessione:** 17 corrette qui, una lo era già, 63 passate a un pezzo preciso: 14 al 7-bis, 8 all'8, 7 al 9, 14 al 12, una al 13, 2 al 15, una al 17, 5 al 17-bis, 11 a prima del pilota. Sono una per una in [docs/PIANO.md](docs/PIANO.md), «Voci lasciate dal pezzo 7», e quelle obbligatorie lo dicono. Nessuna è sparita.
+**Le 81 voci piccole lasciate a questa sessione:** 18 corrette qui, una lo era già, 62 passate a un pezzo preciso: 14 al 7-bis, 8 all'8, 7 al 9, 14 al 12, una al 13, 2 al 15, 5 al 17-bis, 11 a prima del pilota. Sono una per una in [docs/PIANO.md](docs/PIANO.md), «Voci lasciate dal pezzo 7», e quelle obbligatorie lo dicono. Nessuna è sparita.
 
 ### 3. Problemi riscontrati
 **Provato solo per finta.** Contabili, foto, banche e persone sono inventate, e il browser è solo Chrome su un computer. **Non sono mai stati provati:**
@@ -68,7 +69,7 @@
 - quando un mese è pagato l'IBAN sparisce dalla casa di chi abita, e con lui l'avviso «Conto cambiato»: chi ha un bonifico automatico può non vederlo. Lo dice comunque il foglio nuovo;
 - la scheda della casa di chi lavora e la coda sono vicine al loro limite di velocità: si guardano prima di aggiungere altro (pezzi 8 e 9);
 - **il foglio di carta «Dove si paga» non basta ancora da solo:** non dice da quale mese vale, quanto si paga ed entro quando (pezzo 7-bis, obbligatorio);
-- **se arrivano 10 € in più** Sara legge che non si possono registrare, ma non dove segnarli né a chi dirlo (pezzo 8);
+- **se arrivano 10 € in più** Sara legge di segnarli fuori da Connetto e di avvisare chi segue la casa, ma non dove di preciso (pezzo 8);
 - **con una rete molto lenta un file grande non arriva mai:** sotto i 50 KB al secondo, un PDF da 5 MB viene fermato a ogni tentativo. La pagina adesso dice che può essere la rete. La contabile resta facoltativa, e le contabili delle banche di solito sono molto più leggere;
 - chi tocca «Annulla» più volte in fretta non annulla finché non si ferma un momento (pezzo 8).
 
@@ -82,27 +83,27 @@
 6. **Prima dell'architettura del percorso 3. Quando si costruiscono le bollette dell'inquilino?** Il 30 novembre hai scelto di farle tutte prima del pilota, e la scelta vale. Adesso che l'inquilino è facoltativo l'agente propone di riguardarla: le bollette di Luca non servono a Marta, che non può vederle, né a ƎE; a loro servono le «Utenze della casa» (contatori, letture, a chi è intestata la luce). **A:** tutto prima, come oggi; 4–6 pezzi in più (stima). **B** (*consigliata*): prima solo le «Utenze della casa», circa un pezzo (stima), e le bollette a pilota avviato. **C:** tutto dopo. Non ferma i pezzi fino al 17-bis.
 
 #### Poi le scelte dell'agente, da confermare
-Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'hai approvata tu.** Le più importanti, con un esempio inventato e il consiglio:
+Fino alla tua risposta valgono così, e **nessuna è irreversibile.** Tre toccano cose che hai già deciso il 26 dicembre, e di quelle si conferma solo il resto: la 4, la 16 e la 17. La 11 cambia una tua decisione. Le altre non le hai ancora viste. Le più importanti, con un esempio inventato e il consiglio:
 
 1. **Gli operatori vedono tutto, fino al pezzo 7-bis.** *Oggi:* chiunque lavori in ƎE apre le contabili, legge gli IBAN e li può cambiare. *Esempio:* Elena, che fa solo gli appuntamenti, può cambiare il conto di Marta, con la verifica. *Alternativa:* fermare subito tutti tranne uno, scelto da chi mantiene Connetto. *Consiglio:* lasciare così finché i dati sono inventati, e farlo nel 7-bis, prima dei clienti veri.
 2. **Come si controlla un IBAN.** *Oggi:* Marta davanti con il documento, e nome e IBAN visti su un foglio o nell'app della banca. *Alternativa:* accettare anche un foglio della banca mandato per email. *Esempio:* Marta abita lontano e dovrebbe venire apposta; ma un'email falsa con un altro IBAN porterebbe via 1.275,00 € al mese. *Consiglio:* tenere così.
 3. **«Dove si paga» mai per email o SMS.** *Oggi:* in agenzia, con una raccomandata o a mano. *Alternativa:* anche per email, togliendo la frase «ƎE non ti chiede mai per email o SMS di pagare su un altro conto». *Consiglio:* tenere così, per lo stesso motivo.
-4. **La contabile di ƎE la apre solo chi ha ricevuto quei soldi.** *Esempio:* la casa è di Marta e Paolo, e i soldi vanno a Marta. Paolo legge cifra e giorno, ma non apre il file con l'IBAN di Marta. *Alternativa:* aprirla a tutti e due. *Consiglio:* tenere così, almeno fino al parere sulla privacy.
+4. **La contabile di ƎE la apre solo chi ha ricevuto quei soldi.** *Già deciso:* chi apre le contabili, in generale. *Da confermare:* che valga anche per quella di ƎE. *Esempio:* la casa è di Marta e Paolo, e i soldi vanno a Marta. Paolo legge cifra e giorno, ma non apre il file con l'IBAN di Marta. *Alternativa:* aprirla a tutti e due. *Consiglio:* tenere così, almeno fino al parere sulla privacy.
 5. **La contabile di chi abita la apre chi riceveva quel mese.** *Esempio:* a marzo riceveva Marta, da aprile si paga in agenzia: quella di marzo resta a Marta. Se Marta vende la casa non la apre più, e nemmeno chi compra. Luca tiene le sue per 5 anni dopo l'uscita. *Alternativa:* passano a chi riceve adesso; o Luca le perde quando esce. *Consiglio:* tenere così; i 5 anni li conferma il parere sulla privacy.
 6. **Un IBAN che cambia si legge solo quando c'è da pagare.** *Esempio:* Luca ha già pagato marzo e il conto cambia il 10: nella sua casa lo legge ad aprile. *Alternativa:* mostrarlo sempre, anche a mese pagato, e mandargli un messaggio senza IBAN. *Consiglio:* cambiarlo nel 7-bis: chi ha un bonifico automatico deve saperlo subito.
 7. **«Ricevuto» si chiede a Marta dal giorno dopo la scadenza, per 60 giorni,** anche se Luca non ha mandato niente. *Alternativa:* solo quando arriva la contabile, ma allora dipende da Luca; o finché il mese è aperto. *Consiglio:* tenere così: dopo 60 giorni se ne occupa ƎE, con l'elenco del pezzo 9.
 8. **Una domanda in più per chi affitta due case dalla stessa persona.** *Esempio:* Luca paga 1.275,00 € per una e 910,00 € per l'altra negli stessi giorni: ogni mese Marta risponde «sono altri soldi». *Alternativa:* chiederlo solo se la cifra è uguale; ma un bonifico solo per due case non si vedrebbe. *Consiglio:* tenere così, e guardare nel pilota quanto dà fastidio.
 9. **Il termine della consegna conta dal giorno in cui i soldi sono arrivati,** non da quando Sara li registra. *Esempio:* arrivano il 3, Sara li registra il 20, il termine è di 10 giorni: la consegna nasce già in ritardo. *Alternativa:* contare dalla registrazione. *Consiglio:* tenere così: l'incarico conta da quando ƎE ha i soldi.
 10. **Il controllo dell'importo aiuta, e non ferma mai.** Aspetta al massimo 25 secondi; basta trovare anche il solo canone o i soli oneri. *Esempio:* Luca manda la bolletta per sbaglio: legge «Hai scelto il file giusto?» e può andare avanti lo stesso. Se però gli oneri sono 50,00 €, quella cifra si trova in tanti fogli, e l'avviso non esce. *Alternativa:* i soli oneri non bastano se sono una cifra tonda. *Consiglio:* scegliere l'alternativa, dopo una prova con contabili vere.
-11. **La foto non si raddrizza da sola.** *Oggi:* Connetto mostra le linee sul foglio e Luca preme «Raddrizza il foglio». *Alternativa:* farlo da solo quando sembra sicuro: un tocco in meno per un foglio su cinque, e ogni tanto un foglio tagliato. *Consiglio:* tenere così, e mettere quel pulsante subito sotto la foto: oggi su un iPhone può servire scorrere. Cambia un disegno che hai già visto, quindi decidi tu.
+11. **La foto non si raddrizza e non si schiarisce da sola. Cambia una tua decisione:** il 2/11/2026 avevi scelto che il foglio si raddrizza e si schiarisce da solo. *Oggi:* Connetto mostra le linee sul foglio, Luca preme «Raddrizza il foglio», e i colori restano quelli della foto. *Perché:* da solo ogni tanto tagliava un pezzo del foglio, e schiarendo si poteva perdere una riga scritta chiara. *Alternativa:* com'era deciso: raddrizzare da solo quando sembra sicuro, un tocco in meno per un foglio su cinque; e schiarire poco, dopo una prova con foto vere. *Consiglio:* tenere così, e mettere quel pulsante subito sotto la foto: oggi su un iPhone può servire scorrere. Decidi tu.
 12. **Al massimo cinque foto, solo JPEG, fino a 4 milioni di punti.** *Motivo:* così basta il server piccolo, 7,20 € ogni 30 giorni invece di 14,40, IVA esclusa. *Alternativa:* il server grande. *Consiglio:* tenere così, e riguardare quando arrivano i documenti della casa (pezzo 12), che chiedono fino a 20 pagine.
 13. **Un file sbagliato lo nasconde ƎE, e «Non è arrivato» lo segna ƎE.** *Esempio:* Luca carica un documento d'identità al posto della contabile: lo nasconde Sara, con il motivo, e il file resta conservato. *Alternativa:* farlo fare anche a chi l'ha caricato, o a Marta. *Consiglio:* tenere così. Si costruisce nei pezzi 8 e 9.
 14. **I mesi di prima di Connetto li scrive solo ƎE.** *Esempio:* Marta ha comprato la casa a giugno: i mesi prima di giugno non sono suoi, e Connetto non lo sa. *Alternativa:* chiedere la data dell'acquisto per ogni casa. *Consiglio:* tenere così.
 15. **Dopo un cambio di conto, un mese in ritardo lo può confermare sia chi era indicato allora sia chi è indicato adesso.** *Alternativa:* solo chi era indicato allora. *Consiglio:* tenere così: i soldi possono arrivare tardi, sul conto nuovo.
-16. **Il pezzo 7-bis, e che cosa un'agenzia non può cambiare:** le difese contro il doppio pagamento, i 20 giorni, lo storico, chi ha confermato e come, i permessi, la soglia dei contanti. *Alternativa:* rendere regolabile qualcuna di queste. *Consiglio:* tenere così: è ciò che protegge i soldi.
-17. **Quali voci rinviate sono obbligatorie prima dei clienti veri,** e in che pezzo stanno (docs/PIANO.md). *Consiglio:* basta che tu guardi la tabella di «Funzionalità rinviate».
+16. **Il pezzo 7-bis, e che cosa un'agenzia non può cambiare:** le difese contro il doppio pagamento, i 20 giorni, lo storico, chi ha confermato e come, i permessi, la soglia dei contanti. *Già deciso:* i 20 giorni, e che le garanzie non si regolano. *Da confermare:* il resto dell'elenco. *Alternativa:* rendere regolabile qualcuna di queste. *Consiglio:* tenere così: è ciò che protegge i soldi.
+17. **Quali voci rinviate sono obbligatorie prima dei clienti veri,** e in che pezzo stanno (docs/PIANO.md). *Già deciso:* le funzionalità rinviate sono tutte obbligatorie. *Da confermare:* quali voci piccole possono aspettare. *Consiglio:* basta che tu guardi la tabella di «Funzionalità rinviate».
 18. **Ciò che compare sotto il dito aspetta 0,7 secondi.** *Alternativa:* solo dove si muovono soldi. *Consiglio:* tenere così: chi legge non se ne accorge.
-19. **La casa dei clienti si apre in metà del tempo, e il database tiene occupata un po' più di memoria,** circa 36 MB. *Alternativa:* com'era prima, con il limite di velocità sempre a rischio. *Consiglio:* tenere così.
+19. **La casa dei clienti si apre in metà del tempo quando in tanti la aprono insieme, e il database tiene occupata un po' più di memoria,** circa 36 MB. *Alternativa:* com'era prima, con il limite di velocità sempre a rischio. *Consiglio:* tenere così.
 
 **Le altre, in una riga:** che cosa fa oggi → l'alternativa. Il motivo di ognuna è in ARCHITECTURE.md, negli «Esiti» della sessione tra parentesi.
 
@@ -113,6 +114,7 @@ Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'ha
 - i bonifici mandati da ƎE a chi possiede si vedono, ma non fanno la domanda → chiedere anche per quelli (7b);
 - chi è uscito conta ancora per 20 giorni, chi deve entrare conta già → per sempre, o da subito (7b);
 - con la stessa cifra e la stessa casa si chiede anche oltre i 20 giorni, se i due sono scritti nello stesso mese → solo i 20 giorni (7e);
+- fra due case con lo stesso affitto si chiede solo entro 20 giorni: chi conferma la seconda casa più tardi, guardando lo stesso bonifico, non trova la domanda → chiedere per tutto il mese del calendario, e far rispondere ogni mese anche chi ha davvero due bonifici (7m);
 - non si chiede chi ha portato l'estratto conto → un campo facoltativo (7f);
 - Sara può scrivere il primo mese di un affitto che deve cominciare, Marta no → tutte e due (7f);
 - per scrivere un arrivo non serve che l'incarico di oggi sia firmato da tutti → chiederlo, come per i contanti (7a);
@@ -125,6 +127,7 @@ Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'ha
 - se adesso si paga altrove il mese in corso si conferma, ma non è in «Da fare» → anche lì (7e);
 - un arrivo resta 31 giorni nella scheda della casa, se adesso si paga altrove → finché c'è l'affitto (7f);
 - «Nessun inquilino ancora» non compare dove si paga a chi possiede → sempre, con un'altra frase (7f);
+- il PDF della consegna a una società non lo aprono gli altri proprietari → un PDF senza il nome di chi la rappresenta, per le consegne nuove (7e);
 - il messaggio «canone pagato» arriva anche a chi ha appena premuto «Ricevuto», e a chi c'era quel mese e non abita più lì → solo agli altri (7e);
 - chi paga prima di entrare legge da che giorno troverà la ricevuta → aprirgliela subito (7b);
 - fino a tre causali, una per mese → una sola con tutti i mesi (7m);
@@ -141,7 +144,6 @@ Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'ha
 - per mandarla serve JavaScript → un modulo semplice (7h);
 - Sara la apre dalla scheda della casa → anche da «Soldi arrivati a…» (7h);
 - le foto partono mentre si guardano, e restano sul server fino alla seconda notte → partono con «Invia», o si tolgono appena unite (7j, 7k);
-- la foto raddrizzata non si schiarisce → schiarirla poco, dopo una prova con foto vere (7k);
 - se il foglio non si trova, gli angoli partono dai bordi; «Guarda in grande» apre un'altra scheda; «Togli» si può premere sempre; «Invia» resta visibile, spento, con il perché; se uno strumento non arriva la foto parte lo stesso → il contrario di ognuna (7k);
 - il PDF di ƎE parte da solo se c'è il netto; se il netto cambia dopo, compare solo l'avviso → un tocco anche lì, o confermare di nuovo (7l);
 - l'importo si cerca nella foto che parte, anche raddrizzata → anche in quella di prima (7l).
@@ -168,13 +170,13 @@ Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'ha
 | Contabile facoltativa | **Fatta** |
 | Stessi soldi due volte: 20 giorni e una conferma esplicita | **Fatta,** anche fra due case e fra due persone insieme |
 | ƎE conferma al posto di chi possiede, dopo una verifica | **Fatta.** Resta la domanda 1: basta che lo dica Marta? |
-| Soldi sul conto sbagliato: un percorso per agenzia, senza far pagare due volte | **Rinviata** al 17-bis. Oggi Connetto non li registra e non chiede a nessuno di ripagare |
+| Soldi sul conto sbagliato: un percorso per agenzia, senza far pagare due volte | **Rinviata** al 17-bis. Oggi Connetto non li registra e non manda nessun sollecito, ma il mese resta «da pagare» anche per chi abita, finché non c'è il 17-bis |
 | Dieci sessioni, e niente di rinviato che si perda | **Fatta:** le dieci sessioni sono chiuse. I soldi in più, il conto sbagliato e gli elenchi di ƎE stanno nei pezzi 8, 17-bis e 9 |
 | Documenti aggiornati, controlli mantenuti, scelte tue e dell'agente distinte, stop alla fine del pezzo | **Fatta** |
 
 ### Com'è stato controllato
 - **Le quattro storie del pezzo** (docs/storie-di-prova.md), dall'inizio alla fine, in automatico nel browser. La quarta, «Un inquilino che non usa mai Connetto», va dalla firma al secondo mese con tre case, una per ogni modo di pagare: nessun accesso di Luca, nessuna contabile, niente che resti fermo ad aspettarlo.
-- **Prove automatiche:** 2.698 prove del codice, tutte verdi; 297 prove nel browser, con il controllo dell'accessibilità. Nessuna prova saltata o tolta, nessun limite alzato. Ogni correzione ha la sua prova, vista rossa prima e di nuovo rossa togliendo la correzione.
+- **Prove automatiche:** 2.706 prove del codice, tutte verdi; 299 prove nel browser, con il controllo dell'accessibilità. Nessuna prova saltata o tolta, nessun limite alzato. Ogni correzione ha la sua prova, vista rossa prima e di nuovo rossa togliendo la correzione.
 - **Il denaro sotto sforzo:** 44 prove con più persone che scrivono gli stessi soldi nello stesso istante, lo stesso bonifico scritto in due giorni, la rete che cade, due inquilini a metà. «Quanto manca» è uguale in ogni pagina, al centesimo. I rifiuti provvisori tengono anche scrivendo direttamente nel database.
 - **Velocità,** con i dati portati fino al mese in corso, 200 agenzie e mille persone per agenzia: tempi della macchina di lavoro, prima e dopo, con lo stesso limite. Casa di chi riceve 38–43 → 22–23 ms su 36; casa di chi abita 34–37 → 20; contabile 33–38 → 20–23. Sulle macchine di GitHub, nello stesso ordine e in due giri: 24,3 → 19,8 e 14,1; 20,8 → 14,6 e 16,4; 19,9 → 12,6 e 15,7.
 - **Memoria** con il server piccolo (256 MB): contabili, foto e lavoro del banco insieme arrivano a 173 MB, sotto i 210 che ci siamo dati.
@@ -191,9 +193,10 @@ Fino alla tua risposta valgono così. **Nessuna è irreversibile, e nessuna l'ha
   | In «Registra il bonifico», con troppi soldi e senza giorno, si legge prima «Scrivi il giorno» e solo dopo che è troppo | bassa | lasciato: il pulsante dice una cosa alla volta, dall'alto in basso |
   | Una cifra oltre il massimo dice «Scrivi quanto è arrivato», come se il campo fosse vuoto | bassa | lasciato: si arriva lì solo con un errore di battitura enorme |
   | Con quattro o più mesi aperti le causali sono tre | bassa | scelta da confermare, qui sopra |
+  | Chi riceve non entra in Connetto, e gli altri leggono che conferma da sé | media | corretto: «tramite ƎE», e a Sara che cosa darle e perché la riga resta in «Oggi» |
 
   *Da conservare:* un'azione principale per pagina, «Copia» accanto a ogni dato, la risposta scritta dove si è premuto.
-- **Revisione OCR e rilettura indipendente:** la revisione OCR, fatta da tre lettori con il programma `ocr` che sceglie i file, ha letto 41 file su 41. Nessun difetto critico, alto o medio; nove bassi: otto corretti, uno nel pezzo 17-bis. Poi un lettore solo, a cui non sono state dette le conclusioni degli altri, ha riletto l'ultima versione: nessun difetto critico o alto. Ne ha trovati sei nuovi, tutti piccoli, e due che c'erano già: quattro corretti, quattro lasciati, e tre di questi sono in docs/PIANO.md, pezzi 8 e 9.
+- **Revisione OCR e rilettura indipendente:** la revisione OCR, fatta da tre lettori con il programma `ocr` che sceglie i file, ha letto 41 file su 41. Nessun difetto critico, alto o medio; nove bassi: otto corretti, uno nel pezzo 17-bis. Poi un lettore solo, a cui non sono state dette le conclusioni degli altri, ha riletto l'ultima versione: nessun difetto critico o alto. Ne ha trovati sei nuovi, tutti piccoli, e due che c'erano già: quattro corretti, quattro lasciati, e tre di questi sono in docs/PIANO.md, pezzi 8 e 9. Infine la sessione orchestratrice ha riletto il pezzo intero: nessun difetto critico o alto; cinque correzioni fra codice e controlli, ognuna con la sua prova vista rossa. Quelle correzioni le ha rilette un altro lettore, con le regole del programma `ocr`: un medio, che è una conseguenza di una regola scelta apposta (due case con lo stesso affitto, oltre i 20 giorni: è fra le scelte da confermare), e cinque bassi, due corretti e tre nei pezzi 8 e 9.
 
 Le schermate sono in [docs/schermate/7m/](docs/schermate/7m/): prima e dopo delle pagine cambiate, e le immagini che raccontano il pezzo intero.
 
@@ -715,7 +718,7 @@ Fatti i **controlli di fine pezzo** del pezzo 2 «Attivazione in ufficio» e il 
 - **Un proprietario o un inquilino in più su una casa già attiva:** non c'è un pezzo nel piano. **Decide l'utente**, oppure lo porta la revisione del pezzo 3.
 - **Le società:** il pezzo «La casa di una società» estende la 2b (prossima sessione).
 - **La pagina della persona non ha «Indietro»** (dalla 2b): **decide l'utente**.
-- **Nei dati grandi i fatti «di oggi» stanno nel giorno delle storie:** il controllo di velocità misura «registrato oggi» su un giorno vuoto. Da sistemare quando si toccano i dati grandi.
+- *Corretto nella 7m:* nei dati grandi i fatti «di oggi» stavano nel giorno delle storie. Adesso il controllo di velocità della coda ha la sua giornata piena, 80 incassi, e si ferma se non è così.
 - **Dai clienti simulati, da decidere (utente):**
   - un cliente non ha spiegazioni per una casa non ancora attiva; resta la scelta del 19/12;
   - «La vedrà dall'attivazione» potrebbe dire che cosa manca;

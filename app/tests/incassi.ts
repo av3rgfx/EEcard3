@@ -147,7 +147,7 @@ export async function incassaIn(pool: pg.Pool, n: number, i: { giorno?: string; 
 
 // Una versione nuova dell'incarico, firmata da tutti i proprietari quel giorno: da lì in poi il canone si paga in un altro
 // modo, e i soldi di uno stesso mese possono essere arrivati in due posti (sessione 7a).
-export async function cambiaDovePaga(pool: pg.Pool, n: number, dove: "agenzia" | "bonifico-ee" | "bonifico-proprietario", giorno: string, indicata?: string) {
+export async function cambiaDovePaga(pool: pg.Pool, casa: number | string, dove: "agenzia" | "bonifico-ee" | "bonifico-proprietario", giorno: string, indicata?: string) {
   const diretto = dove === "bonifico-proprietario";
   await pool.query(
     `with ora as (select * from incarico where casa_id = $1 order by versione desc limit 1), nuova as (
@@ -158,7 +158,7 @@ export async function cambiaDovePaga(pool: pg.Pool, n: number, dove: "agenzia" |
      select v.id, v.agenzia_id, p.persona_id, p.societa_id, r.id, coalesce(p.persona_id, r.persona_id), $7, 'banco', v.salvato_da_lavoro_id
      from nuova v join proprieta p on p.casa_id = v.casa_id and (p.al is null or p.al >= $7::date)
        left join rappresentante r on r.societa_id = p.societa_id and r.dal <= $7::date and (r.al is null or r.al >= $7::date)`,
-    [casaN(n), dove, diretto ? null : 10, diretto ? null : false, diretto ? false : null, indicata ?? null, giorno],
+    [typeof casa === "number" ? casaN(casa) : casa, dove, diretto ? null : 10, diretto ? null : false, diretto ? false : null, indicata ?? null, giorno],
   );
 }
 

@@ -180,7 +180,7 @@ describe("due inquilini, metà ciascuno", () => {
   });
 });
 
-describe("i rifiuti provvisori: chi paga di più, e il conto sbagliato (fino al pezzo 7-bis)", () => {
+describe("i rifiuti provvisori: chi paga di più (fino al pezzo 8), e il conto sbagliato (fino al pezzo 17-bis)", () => {
   test.each(senzaContanti)("%s: un euro di più non si scrive, e non si scrive nemmeno la parte che basterebbe", async (strada) => {
     const vista = await apre();
     expect(await STRADE[strada]({ vista, importo: DOVUTO + 100, altri: true })).toMatchObject({ esito: "impedito", impedimento: { perche: "troppo", totale: DOVUTO } });

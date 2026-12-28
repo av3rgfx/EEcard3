@@ -198,7 +198,7 @@ export function mesiDiPrima(casa: CasaDelCliente, oggi: string): string[] {
       const nome = maiuscola(nelMese(m.mese, oggi));
       const quanto = `${m.manca < m.dovuto ? "altri " : ""}${euro(m.manca)}`;
       if (!chi) return `${nome}: ${m.manca < m.dovuto ? "mancano" : "non risultano"} ${euro(m.manca)}. Per questo mese chiama ƎE.`;
-      if (casa.ruolo === "inquilino") return `${nome}: ${chi} non ha ancora confermato ${quanto}. Se li hai già mandati non devi fare altro.`;
+      if (casa.ruolo === "inquilino") return `${nome}: ${chi} non ha ancora confermato ${quanto}. Se li hai già mandati non devi fare altro${tramiteEE(m) && `: li conferma${tramiteEE(m)}`}.`;
       return `${nome}: ${quanto}${m.inquilini.length > 0 ? ` da ${inElenco(m.inquilini)}` : ""}. Li conferma ${chi}${tramiteEE(m)}, quando li vede sul conto.`;
     });
     return inFondo.length > 0 ? [...righe, `E così altri ${quantiMesi(inFondo, oggi)}.`] : righe;

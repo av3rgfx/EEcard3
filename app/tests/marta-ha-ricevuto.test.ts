@@ -146,7 +146,13 @@ describe("«Ricevuto», senza che chi abita la casa abbia fatto niente", () => {
       expect((await laCasa(LUCA)).dove?.ricevuta).toBe(lucaLegge);
       il(APRILE);
       expect((await laCasa(LUCA)).dove?.ricevuta).toBe(lucaLegge);
+      expect((await laCasa(LUCA)).mesiDiPrima).toEqual(["Marzo: Marta Ferri non ha ancora confermato 1.275,00 €. Se li hai già mandati non devi fare altro: li conferma tramite ƎE."]);
       expect((await laCasa(PAOLO)).mesiDiPrima).toEqual(["Marzo: 1.275,00 € da Luca Benassi e Anna Galli. Li conferma Marta Ferri tramite ƎE, quando li vede sul conto."]);
+      // Da aprile si paga a Paolo, che entra: marzo lo può confermare anche lui, e nessuno deve passare da ƎE.
+      await notte(APRILE);
+      await cambiaDovePaga(prova.pool, ID_TIGLI, "bonifico-proprietario", APRILE, idDi("coproprietario"));
+      il("2027-04-06");
+      expect((await laCasa(LUCA)).mesiDiPrima).toEqual([expect.stringMatching(/^Marzo: (Marta Ferri o Paolo Gentile|Paolo Gentile o Marta Ferri) non ha ancora confermato 1\.275,00 €\. Se li hai già mandati non devi fare altro\.$/)]);
     } finally {
       await righe("update account set fermato_il = null where email = $1", [MARTA]);
     }
@@ -427,6 +433,10 @@ describe("chi può, e chi no", () => {
     const { daFare } = (await apre(MARTA)).dati;
     expect(daFare.find((d) => d.href.includes(casaN(2)))?.ruolo).toBe(`per ${GLICINI_SRL}`);
     expect(await laCasa(PAOLO, casaN(2))).toMatchObject({ ricevuti: [], calma: `Lo conferma ${GLICINI_SRL}, quando vede i soldi sul conto. Non devi fare nulla.` });
+    // Chi la rappresenta non entra in Connetto: conta la persona, si legge la società.
+    await righe("update account set fermato_il = now() where email = $1", [MARTA]);
+    expect(await laCasa(PAOLO, casaN(2))).toMatchObject({ calma: `Lo conferma ${GLICINI_SRL} tramite ƎE, quando vede i soldi sul conto. Non devi fare nulla.` });
+    await righe("update account set fermato_il = null where email = $1", [MARTA]);
     expect((await preme(PAOLO, r, { casaId: casaN(2) })).stato).toBe(404);
     // Dal giorno 8 la rappresenta Giorgio: Marta non può più, e la casa non è più fra le sue.
     await aMano(`update rappresentante set al = '2027-03-08' where societa_id = '${GLICINI}';
