@@ -20,8 +20,11 @@ describe("la cifra c'è, comunque sia scritta", () => {
     expect(ce(testo)).toBe(true);
   });
 
-  test("con la data prima anche una cifra sotto i mille", () => {
-    expect([ce("Bonifico del 02/03/27, 850,00 EUR", 85_000), ce("Canone di marzo 2027, 850,00", 85_000), ce("Il 3, 850,00", 85_000)]).toEqual([true, true, true]);
+  test.each([
+    ["Bonifico del 02/03/27, 850,00 EUR", 85_000], ["Canone di marzo 2027, 850,00", 85_000], ["Il 3, 850,00", 85_000], ["Bonifico eseguito il 02/03/2027, 95,00 EUR", 9_500], ["Oneri di marzo 2027. 95,00 euro", 9_500], ["Canone di marzo 2027, 12.750,00", 1_275_000],
+    ["Hai inviato € 1.275, 02/03/2027", 127_500], ["Hai inviato € 1.275, 10 marzo", 127_500],
+  ] as const)("con una data attaccata: %j", (testo, cifra) => {
+    expect([ce(testo, cifra), ce(testo, cifra, true)]).toEqual([true, true]);
   });
 
   test("con i centesimi, e sopra i diecimila", () => {

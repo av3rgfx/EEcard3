@@ -398,6 +398,15 @@ test.describe("è il file giusto?", () => {
     // Lasciata a metà non è un controllo che non parte.
     await expect(pagina.getByText(LEGGE)).toBeVisible();
     await expect(riquadro(pagina)).toHaveCount(0);
+    // Anche solo aprire la scelta, dai due punti dove si può.
+    for (const apre of [ALTRO, "Aggiungi pagina"]) {
+      await premi(pagina, INVIA);
+      await expect(pulsante(pagina, INVIA)).toBeDisabled();
+      const finestra = pagina.waitForEvent("filechooser");
+      await pagina.getByText(apre, { exact: true }).click();
+      await finestra;
+      await expect(pulsante(pagina, INVIA)).toBeEnabled();
+    }
     lascia();
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await pagina.waitForTimeout(700);

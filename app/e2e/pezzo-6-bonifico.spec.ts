@@ -442,6 +442,8 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await prova.pool.query("delete from contabile_della_consegna");
     await registra(page).click();
     await expect(page.getByText("La contabile non c'è più: caricala di nuovo.").first()).toBeVisible();
+    // Chi usa la tastiera è già dove si sceglie l'altra.
+    await expect(contabile(page)).toBeFocused();
     await expect(caricata).toHaveCount(0);
     await contabile(page).setInputFiles(unFile("contabile.pdf", unPdf()));
     await expect(caricata).toBeVisible();

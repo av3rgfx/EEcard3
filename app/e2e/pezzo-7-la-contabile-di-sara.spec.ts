@@ -299,7 +299,7 @@ test.describe("la contabile di Sara", () => {
     await expect(bonifico).toBeInViewport();
   });
 
-  test("mentre le foto partono, o la consegna si registra, il documento non cambia più", async ({ page, context }) => {
+  test("mentre le foto partono non se ne aggiungono altre, e mentre la consegna si registra il documento non cambia più", async ({ page, context }) => {
     const { mandate } = await apri(page, context, 4);
     await campoDellaContabile(page).setInputFiles(file(await sharp(await unaFoto()).rotate(90).jpeg().toBuffer(), "coricata.jpg"));
     await expect(riquadro(page)).toHaveText("Questa foto non si legge bene. Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la vedrà Marta Ferri.", LETTA);

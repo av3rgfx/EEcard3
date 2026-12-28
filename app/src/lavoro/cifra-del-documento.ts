@@ -18,15 +18,17 @@ const letture = (interi: string) => interi.split(" ").map((_, n, pezzi) => soloC
 
 export function cifreNelTesto(testo: string, dallaFoto: boolean): Set<number> {
   let t = testo.replaceAll(/[^\S\n]+/g, " ");
-  if (dallaFoto) {
-    // Chi legge una foto scambia lo zero con la O, l'uno con la l e il punto con i due punti, e mette spazi dove non ci sono.
-    t = t.replaceAll(/(?<=\d[Oo]*[.,]?[Oo]*)[Oo](?![A-Za-zÀ-ÿ]*[A-NP-Za-np-zÀ-ÿ])/g, "0").replaceAll(/(?<=\d[.,]?)[lI|](?=[\d.,])|(?<![A-Za-zÀ-ÿ\d])[lI|](?=[.,]\d{3})/g, "1");
-    t = t.replaceAll(/(\d) ?[.:] ?(\d{3})(?= ?[.,] ?\d{2}(?!\d))/g, "$1.$2");
-  }
+  // Chi legge una foto scambia lo zero con la O, l'uno con la l e il punto con i due punti, e mette spazi dove non ci sono.
+  if (dallaFoto) t = t.replaceAll(/(?<=\d[Oo]*[.,]?[Oo]*)[Oo](?![A-Za-zÀ-ÿ]*[A-NP-Za-np-zÀ-ÿ])/g, "0").replaceAll(/(?<=\d[.,]?)[lI|](?=[\d.,])|(?<![A-Za-zÀ-ÿ\d])[lI|](?=[.,]\d{3})/g, "1");
+  let unito = t;
+  if (dallaFoto) unito = unito.replaceAll(/(\d) ?[.:] ?(\d{3})(?= ?[.,] ?\d{2}(?!\d))/g, "$1.$2");
   // «1.275 ,00»: capita anche nei PDF, dove una cifra può essere scritta a pezzi.
-  t = t.replaceAll(/(\d) ?([.,]) ?(\d{2})(?!\d)/g, "$1$2$3");
+  unito = unito.replaceAll(/(\d) ?([.,]) ?(\d{2})(?!\d)/g, "$1$2$3");
   const cifre = new Set<number>();
-  for (const [, interi = "", , centesimi = ""] of t.matchAll(CON_I_CENTESIMI)) for (const lette of letture(interi)) cifre.add(lette * 100 + Number(centesimi));
-  for (const regola of [PRIMA_LA_VALUTA, POI_LA_VALUTA]) for (const [, interi = ""] of t.matchAll(regola)) for (const lette of letture(interi)) cifre.add(lette * 100);
+  // Anche com'è scritto: in «marzo 2027, 95,00 euro» la virgola separa due cose, e unirle nasconde la cifra.
+  for (const cosi of [t, unito]) {
+    for (const [, interi = "", , centesimi = ""] of cosi.matchAll(CON_I_CENTESIMI)) for (const lette of letture(interi)) cifre.add(lette * 100 + Number(centesimi));
+    for (const regola of [PRIMA_LA_VALUTA, POI_LA_VALUTA]) for (const [, interi = ""] of cosi.matchAll(regola)) for (const lette of letture(interi)) cifre.add(lette * 100);
+  }
   return cifre;
 }
