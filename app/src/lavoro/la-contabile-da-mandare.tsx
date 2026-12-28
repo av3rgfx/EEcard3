@@ -319,10 +319,11 @@ export function DoveSiPreme({ contabile: { mostrato, fotografate, scegli, cominc
       {/* Quando è già caricata resta solo «Cambia file», qui sopra. */}
       {controlla ?? (!parteDaSolo && !caricata && (
         <div className={`${filaDelFoglio} laterale:items-start`}>
-          {/* Con l'avviso «Invia» diventa «Carica comunque». */}
+          {/* Con l'avviso «Invia» diventa «Carica comunque». Mentre parte non si sceglie da qui: quando arriva questo pulsante sparisce, e il file nuovo non lo
+              riceverebbe nessuno. Resta «Cambia file», qui sopra. */}
           {forte && comunque}
           {!cifra.avviso && <PulsanteConPerche id="invia" testo={pulsante} perche={perche} occupato={inCorso || aspetta} {...(fuoriDalModulo && { premi })} />}
-          {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, foto)} accetta={PDF_O_FOTO} piu fermo={sceltaFerma} comincia={comincia} scegli={scegli} aspetto={`${cifra.avviso && !forte ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
+          {(daFoto || cifra.avviso) && <ScegliIFile id={ALTRO_FILE} testo={rifaiOScegli(cifra.avviso, foto)} accetta={PDF_O_FOTO} piu fermo={sceltaFerma || inCorso} comincia={comincia} scegli={scegli} aspetto={`${cifra.avviso && !forte ? principaleNelFoglio : secondarioNelFoglio} ${comeCollegamento}`} />}
           {!forte && comunque}
         </div>
       ))}

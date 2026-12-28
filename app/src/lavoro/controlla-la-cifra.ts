@@ -5,8 +5,8 @@ import type { conIlLettore, conIlPdf, Letto } from "./leggi-il-documento.ts";
 
 // «foto»: le immagini che partono, in ordine.
 export type DaLeggere = { tipo: "pdf"; file: Blob } | { tipo: "foto"; pagine: readonly Blob[] };
-// «manca»: si legge, e la cifra non c'è. «non-parte»: lo strumento non è arrivato, non ce la fa o ci mette troppo. «non-si-apre»: un PDF rovinato o
-// con la password; non c'è niente da controllare, e perché non va lo dice il server.
+// «manca»: si legge, e la cifra non c'è. «non-parte»: lo strumento non è arrivato, non ce la fa o ci mette troppo. «non-si-apre»: un PDF che il
+// server rifiuta; non c'è niente da controllare, e perché non va lo dice lui.
 export type Esito = { esito: "trovata"; cifra: number } | { esito: "manca" | "non-si-legge" | "non-parte" | "non-si-apre" };
 export type Strumenti = { conIlPdf: typeof conIlPdf; conIlLettore: typeof conIlLettore };
 // Ciò che si è già letto di ogni immagine: se cambiano i mesi cambia il confronto, e non si rilegge.
@@ -16,8 +16,11 @@ export type GiaLetti = WeakMap<Blob, Map<string, Letto>>;
 export const QUANTO_SI_ASPETTA_MS = 25_000;
 // Quante ne prende il server.
 const PAGINE_DI_UN_PDF = 20;
-// Come li chiama pdf.js.
-const NON_SI_APRE = ["PasswordException", "InvalidPDFException"];
+const FINE_DEL_PDF = "%%EOF";
+// I nomi sono di pdf.js. Con la password, o arrivato a metà: senza la fine. Un PDF rovinato dentro ma intero il server lo prende, e allora che
+// l'importo non è stato controllato va detto.
+const loRifiutaIlServer = async (cosa: DaLeggere, { name }: Error) =>
+  name === "PasswordException" || (name === "InvalidPDFException" && cosa.tipo === "pdf" && !(await cosa.file.slice(-1024).text().catch(() => FINE_DEL_PDF)).includes(FINE_DEL_PDF));
 
 // Quale, fra quelle attese; la prima che c'è.
 export const quellaTrovata = (cifre: ReadonlySet<number>, attese: readonly number[]): number | null => attese.find((cifra) => cifre.has(cifra)) ?? null;
@@ -40,7 +43,7 @@ export async function controllaLaCifra(cosa: DaLeggere, attese: readonly number[
       }),
     ]);
   } catch (errore) {
-    return { esito: errore instanceof Error && NON_SI_APRE.includes(errore.name) ? "non-si-apre" : "non-parte" };
+    return { esito: errore instanceof Error && (await loRifiutaIlServer(cosa, errore)) ? "non-si-apre" : "non-parte" };
   } finally {
     clearTimeout(sveglia);
     segnale.removeEventListener("abort", smetti);

@@ -280,6 +280,8 @@ test.describe("la contabile di Sara", () => {
     await expect(pulsante(page, REGISTRA)).toHaveAccessibleDescription("La contabile si sta caricando.");
     await expect.poll(() => inViaggio.length).toBe(1);
     await expect(campoDellaContabile(page)).toBeEnabled();
+    // Questo pulsante sparisce quando la prima arriva: il file scelto da qui non lo riceverebbe nessuno, e si registrerebbe la bolletta.
+    await expect(page.getByLabel(ALTRO, { exact: true })).toBeDisabled();
     await trascina(page, file(unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello giusto" }), "giusto.pdf"));
     await expect(page.getByText(C_E)).toBeVisible(LETTA);
     await expect.poll(() => inViaggio.length).toBe(2);

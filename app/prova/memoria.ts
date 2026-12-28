@@ -272,7 +272,7 @@ const scarica = () =>
       // Circa 200 KB al secondo.
       r.on("data", (pezzo: Buffer) => {
         r.pause();
-        setTimeout(() => { if (acceso) r.resume(); else domanda.destroy(); }, pezzo.length / 200);
+        setTimeout(() => { if (acceso) r.resume(); else r.destroy(); }, pezzo.length / 200);
       });
       r.on("end", () => { motoriArrivati += 1; });
       r.on("close", fatto);

@@ -102,11 +102,15 @@ describe("il controllo che non parte", () => {
     for (const strumenti of [() => Promise.reject(new Error("rete")), conSegnali({ conIlLettore: () => Promise.reject(new Error("memoria")) })]) expect(await controllaLaCifra(foto, [1], new WeakMap(), strumenti, new AbortController().signal)).toEqual({ esito: "non-parte" });
   });
 
-  test("un PDF con la password, o rovinato: non c'è niente da controllare, e lo dice il server", async () => {
+  test("un PDF che il server rifiuta, con la password o scaricato a metà: non c'è niente da controllare, e lo dice lui", async () => {
     const conErrore = (name: string) => conSegnali({ conIlPdf: () => Promise.reject(Object.assign(new Error("no"), { name })) });
-    const file: DaLeggere = { tipo: "pdf", file: immagine("a") };
-    for (const [nome, esito] of [["PasswordException", "non-si-apre"], ["InvalidPDFException", "non-si-apre"], ["UnknownErrorException", "non-parte"], ["Error", "non-parte"]] as const)
-      expect(await controllaLaCifra(file, [1], new WeakMap(), conErrore(nome), new AbortController().signal)).toEqual({ esito });
+    const [INTERO, A_META] = ["%PDF-1.7 rovinato dentro\n%%EOF\n", "%PDF-1.7 scaricato a met"];
+    // Rovinato dentro ma intero il server lo prende: che l'importo non è controllato va detto.
+    for (const [nome, dentro, esito] of [
+      ["PasswordException", INTERO, "non-si-apre"], ["InvalidPDFException", A_META, "non-si-apre"], ["InvalidPDFException", INTERO, "non-parte"],
+      ["UnknownErrorException", A_META, "non-parte"], ["Error", A_META, "non-parte"],
+    ] as const)
+      expect([nome, dentro, await controllaLaCifra({ tipo: "pdf", file: new Blob([dentro]) }, [1], new WeakMap(), conErrore(nome), new AbortController().signal)]).toEqual([nome, dentro, { esito }]);
   });
 
   test("uno che non risponde mai: dopo il tempo massimo si smette, e gli si dice di chiudere", async () => {

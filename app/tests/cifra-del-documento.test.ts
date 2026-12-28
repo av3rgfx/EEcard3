@@ -28,7 +28,7 @@ describe("la cifra c'è, comunque sia scritta", () => {
   });
 
   test("accanto a parole che somigliano a una misura, e con lo zero dopo lo spazio", () => {
-    for (const testo of ["1.275 € al beneficiario", "1.275,00 al mese", "1.275 €/mese", "€ 1.275 per marzo", "1.275,00 EUR per il mese", "1.275,00 / marzo", "1.275,00 mcommerce", "1.275,00 Wanda"]) expect([testo, ce(testo)]).toEqual([testo, true]);
+    for (const testo of ["1.275 € al beneficiario", "1.275,00 al mese", "1.275 €/mese", "€ 1.275 per marzo", "1.275,00 EUR per il mese", "1.275,00 / marzo", "1.275,00 mcommerce", "1.275,00 Wanda", "1.275,00 EUR M31"]) expect([testo, ce(testo)]).toEqual([testo, true]);
     expect([ce("1 095,00 EUR", 109_500), ce("€ 1 095", 109_500), ce("0,50 EUR", 50), ce("Oneri 0 95,00", 9_500)]).toEqual([true, true, true, true]);
   });
 
@@ -59,7 +59,7 @@ describe("la cifra non c'è, anche se le cifre si somigliano", () => {
   test.each([
     ["0,095 €/kWh", 9_500], ["0.095 EUR/kWh", 9_500], ["€ 0,095", 9_500], ["Prezzo 0,275 €", 27_500], ["Importo 0,275", 27_500],
     ["1,275 EUR/Smc", 127_500], ["1,275 €/kWh", 127_500], ["€ 1,275/Smc", 127_500], ["1.275 € al mc", 127_500], ["1.275 € per kWh", 127_500], ["€ 1.275 al m²", 127_500],
-    ["95,00 Smc", 9_500], ["95,00 kWh", 9_500], ["95,00 KWH", 9_500], ["95,00 mc", 9_500], ["95,00 m³", 9_500], ["95,00%", 9_500], ["95,00 %", 9_500], ["95,00 €/MWh", 9_500], ["95,00 euro al kWh", 9_500],
+    ["95,00 Smc", 9_500], ["95,00 kWh", 9_500], ["95,00 KWH", 9_500], ["95,00 mc", 9_500], ["95,00 m³", 9_500], ["95,00 m3", 9_500], ["95,00 Sm³", 9_500], ["95,00 Sm3", 9_500], ["1,275 €/Sm3", 127_500], ["95,00%", 9_500], ["95,00 %", 9_500], ["95,00 €/MWh", 9_500], ["95,00 euro al kWh", 9_500],
     ["1.275,00 kWh", 127_500], ["Importo 1275 kWh", 127_500], ["1 095,00 EUR", 9_500], ["€ 1 095", 9_500],
   ] as const)("di una bolletta: %j", (testo, cifra) => {
     expect([ce(testo, cifra), ce(testo, cifra, true)]).toEqual([false, false]);

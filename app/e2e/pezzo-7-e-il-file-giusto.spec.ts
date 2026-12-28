@@ -478,9 +478,12 @@ test.describe("è il file giusto?", () => {
     const aperti = () => pagina.workers().map((w) => new URL(w.url()).pathname.split("/").at(-1)).filter((nome) => /worker/.test(nome ?? ""));
     // Lasciata a metà: la lingua non arriva, e da sola non finirebbe prima di 25 secondi.
     await pagina.route("**/ita.traineddata.gz", () => undefined, { times: 1 });
+    const chiesta = pagina.waitForRequest("**/ita.traineddata.gz", LETTA);
     await fotografa(pagina, await fotoDelFoglio({ righe: DELLA_BOLLETTA, angoli: PIENO, larga: 1414, alta: 2000 }));
     await expect.poll(aperti, LETTA).toEqual(["worker.min.js"]);
     await expect(pagina.getByText(LEGGE)).toBeVisible();
+    // Se no si fermerebbe quella della foto dopo.
+    await chiesta;
     await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles(pdf(unPdf()));
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await expect.poll(aperti, { timeout: 2000 }).toEqual([]);

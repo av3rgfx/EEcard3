@@ -9,7 +9,7 @@ const COMINCIA = String.raw`(?<![\d.,'’])`;
 const FINISCE = String.raw`(?!\d|[.,'’]\d)`;
 const VALUTA = String.raw`(?:€|\beuro?\b)`;
 // Un consumo, il prezzo di un'unità o una percentuale non sono un importo: «95,00 kWh», «1,275 €/Smc».
-const MISURA = String.raw`(?:%|[km]?wh?\b|s?mc\b|mq\b|m[²³])`;
+const MISURA = String.raw`(?:%|[km]?wh?\b|s?mc\b|mq\b|m²|s?m[³3](?!\d))`;
 const NON_DI_UNA_MISURA = `(?! ?(?:${VALUTA} ?)?(?:(?:/|al|per) ?)?${MISURA})`;
 const CON_I_CENTESIMI = new RegExp(`${COMINCIA}${INTERI}[.,](\\d{2})${FINISCE}${NON_DI_UNA_MISURA}`, "gi");
 // Un numero senza centesimi è un importo solo vicino alla valuta, o dopo la parola «importo»: sulla bolletta 1.275 sono i kWh.
