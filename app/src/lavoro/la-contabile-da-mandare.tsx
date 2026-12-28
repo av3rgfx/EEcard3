@@ -17,7 +17,7 @@ import { CARICATA, CaricaComunque, IL_FILE, type InParole, LaCifraInPagina, rifa
 type Scelto = { stato: "nessuno" } | { stato: "buono"; file: File; url: string } | { stato: "apro" } | { stato: "foto"; fogli: Fogli; Controlla: typeof ControllaIlFoglio } | { stato: "unite"; pagine: readonly Blob[] } | { stato: "rifiutato"; testo: string; nome?: string | null };
 // «ferma»: una foto non è arrivata; quale, lo si guarda ogni volta, perché le pagine si spostano. «vedi»: il perché è già sotto il pulsante.
 export type EsitoDellInvio = { esito: "incerto" | "no"; testo: string } | { esito: "ferma" | "vedi" };
-// È già sul server, e aspetta il modulo che la registra. Un'altra scelta la dimentica.
+// È già sul server, e aspetta il modulo che la registra. Un'altra scelta la dimentica. «premuta»: non è partita da sola.
 export type Caricata = { id: string; avviso: string | null };
 const inMegabyte = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const quanteFoto = (quante: number) => (quante === 1 ? "1 pagina" : `${String(quante)} pagine`);
@@ -66,7 +66,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const [unisco, setUnisco] = useState(false);
   // Il file appena scelto si sta leggendo: se sta in un altro posto, e non sul telefono, ci vuole tempo. Conta solo l'ultima scelta.
   const [leggo, setLeggo] = useState<"no" | "appena" | "da-un-po">("no");
-  const [caricata, setCaricata] = useState<Caricata | null>(prima ? { id: prima, avviso: null } : null);
+  const [caricata, setCaricata] = useState<(Caricata & { premuta: boolean }) | null>(prima ? { id: prima, avviso: null, premuta: false } : null);
 
   const fogli = scelto.stato === "foto" ? scelto.fogli : null;
   const fotografate = useSyncExternalStore(fogli?.ascolta ?? nessunoAscolta, fogli?.adesso ?? senzaFoto, senzaFoto);
@@ -175,7 +175,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   // Si legge ciò che parte, quando è pronto.
   const pronte = fogli && !fogli.perche() ? fotografate.pagine.flatMap((p) => p.vista?.jpeg ?? []) : [];
   const cifra = useLaCifra(scelto.stato === "buono" ? { tipo: "pdf", file: scelto.file } : scelto.stato === "unite" ? { tipo: "foto", pagine: scelto.pagine } : pronte.length > 0 ? { tipo: "foto", pagine: pronte } : null, attese, leggo !== "no" || inCorso);
-  const manda = async () => {
+  const manda = async (premuta = true) => {
     if (strada === null || inCorso || leggo !== "no" || invio.current) return;
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     parte();
@@ -232,7 +232,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
     const detto = await risposta(arrivata);
     if (detto && "id" in detto) {
       finito(null);
-      setCaricata(detto);
+      setCaricata({ ...detto, premuta });
       if (mostrato.stato === "foto") setScelto({ stato: "unite", pagine: pronte });
     } else finito(detto);
   };
@@ -241,7 +241,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const { premi, aspetta, zona } = useInviaConLaCifra(cifra, `${strada ?? ""} ${String(cominciate)}`, fogli ? fotografate.pagine.map((p) => `${String(p.chiave)} ${String(p.versione)} ${String(p.preparo)}`).join() : (url ?? scelto.stato), manda, caricata !== null);
   const parteDaSolo = daSolo && scelto.stato === "buono" && !caricata && !esito && cifra.stato !== null && !cifra.avviso;
   useEffect(() => {
-    if (parteDaSolo && leggo === "no" && cifra.stato !== "leggo") void manda();
+    if (parteDaSolo && leggo === "no" && cifra.stato !== "leggo") void manda(false);
   }, [parteDaSolo, leggo, cifra.stato]);
 
   // Il numero è di adesso. Se intanto è arrivata, o si torna a lavorare sulle pagine, non si dice più: il perché resta accanto alla foto.

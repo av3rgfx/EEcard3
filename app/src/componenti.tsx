@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // Pezzi comuni delle pagine d'accesso (DESIGN.md, «Componenti e token»): pulsanti, campo di testo e il riquadro
 // ambra dell'errore al suo posto.
@@ -47,7 +47,8 @@ const IL_TEMPO_DI_VEDERLA = 700;
 export function useIlTempoDiVederla(cambiato?: unknown, giaNuova = true) {
   const daQuando = useRef(-Infinity);
   const nuova = useRef(giaNuova);
-  useEffect(() => {
+  // Prima che si veda: un effetto normale arriva un attimo dopo, e un tocco in quell'attimo passerebbe.
+  useLayoutEffect(() => {
     if (nuova.current) daQuando.current = performance.now();
     nuova.current = true;
   }, [cambiato]);

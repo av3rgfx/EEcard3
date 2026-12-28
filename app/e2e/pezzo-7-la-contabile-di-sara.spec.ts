@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import sharp from "sharp";
 import { DELLA_BOLLETTA, fotoDelFoglio, SUL_FOGLIO, unaFoto } from "../prova/foto-finte.ts";
 import { unPdf } from "../prova/pdf-finti.ts";
@@ -33,15 +33,15 @@ test.describe("la contabile di Sara", () => {
     await applicaMigrazioni(db);
     await caricaViaDeiTigli(db);
     await pool.query("update account set benvenuto_visto_il = now()");
-    // Una casa per prova. Il compenso non si trattiene: il netto è il canone. La casa 1 ha due mesi da consegnare.
-    for (const n of [1, 2, 3, 4, 5]) await creaCasa(pool, n, { dal: FEBBRAIO, attivaDal: FEBBRAIO, canone: 127_500, oneri: 0, nonTrattenuto: true });
+    // Una casa per prova. Il compenso non si trattiene: il netto è il canone. Le case 1, 9 e 10 hanno due mesi da consegnare.
+    for (const n of [1, 2, 3, 4, 5, 9, 10, 11]) await creaCasa(pool, n, { dal: FEBBRAIO, attivaDal: FEBBRAIO, canone: 127_500, oneri: 0, nonTrattenuto: true });
     // Dalla 6 in poi si trattiene, e il netto è il canone meno il compenso (5%): 1.211,25 €. Nella 7 è sopra i 5.000 €, e solo con bonifico.
     for (const n of [6, 7, 8]) await creaCasa(pool, n, { dal: FEBBRAIO, attivaDal: FEBBRAIO, canone: n === 7 ? 640_000 : 127_500, oneri: 0 });
     for (const mese of [FEBBRAIO, MARZO]) await db.transaction((tx) => canoniDelMese.fai(tx, mese));
-    for (const n of [1, 2, 3, 4, 5]) await incassaIn(pool, n, { parti: [[FEBBRAIO, 127_500]], giorno: "2027-03-02" });
+    for (const n of [1, 2, 3, 4, 5, 9, 10, 11]) await incassaIn(pool, n, { parti: [[FEBBRAIO, 127_500]], giorno: "2027-03-02" });
     for (const n of [6, 8]) await incassaIn(pool, n, { parti: [[FEBBRAIO, 127_500]], giorno: "2027-03-02" });
     await incassaIn(pool, 7, { parti: [[FEBBRAIO, 640_000]], giorno: "2027-03-02", mezzo: "bonifico" });
-    await incassaIn(pool, 1, { parti: [[MARZO, 127_500]], giorno: "2027-03-03" });
+    for (const n of [1, 9, 10]) await incassaIn(pool, n, { parti: [[MARZO, 127_500]], giorno: "2027-03-03" });
     await pool.query("update casa set consegna_preferita = 'bonifico' where id <> $1", [casaN(7)]);
     spegni = await accendiAllOra("2027-03-04T10:00:00+01:00", 3137);
   });
@@ -159,6 +159,71 @@ test.describe("la contabile di Sara", () => {
     await expect(caricata(page)).toBeFocused(LETTA);
     expect(mandate()).toEqual(["/contabile"]);
     await registrata(page, 2);
+  });
+
+  // Quando la contabile arriva i suoi pulsanti spariscono, e «Registra la consegna» sale dov'erano: il secondo di due tocchi cade lì.
+  const consegneDi = async (casa: number) => (await prova.pool.query("select 1 from consegna where casa_id = $1", [casaN(casa)])).rowCount;
+  const dalTelefono = async (browser: Browser, casa: number) => {
+    const contesto = await browser.newContext({ baseURL: APP, viewport: TELEFONO, hasTouch: true });
+    const page = await contesto.newPage();
+    await apri(page, contesto, casa);
+    return { contesto, page };
+  };
+  // Il pulsante appena sopra il menu, e il punto dove si tocca.
+  const appenaSopraIlMenu = (page: Page, nome: string) =>
+    pulsante(page, nome).evaluate((lui) => {
+      const menu = Math.min(...[...document.querySelectorAll("nav")].map((n) => n.getBoundingClientRect()).filter((r) => r.height > 0 && r.bottom > innerHeight - 2).map((r) => r.top));
+      scrollBy(0, lui.getBoundingClientRect().bottom - menu + 8);
+      const { x, y, width, height } = lui.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+  const cheCeLi = (page: Page, { x, y }: { x: number; y: number }) => page.evaluate(([a, b]) => document.elementFromPoint(a, b)?.closest("button")?.textContent, [x, y] as const);
+  for (const [chi, casa, quale, documento, netto] of [
+    ["un bonifico di un mese solo, per due mesi", 9, COMUNQUE, () => Promise.resolve(file(unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, per un mese solo" }), "un-mese.pdf")), "2.550,00"],
+    ["una foto con il netto", 11, CARICA, async () => file(await unaFoto({ testo: "Contabile di un bonifico, quella da toccare due volte" }), "foto.jpg"), null],
+  ] as const)
+    test(`dal telefono, due tocchi su «${quale}» caricano e basta: ${chi}`, async ({ browser }) => {
+      const { contesto, page } = await dalTelefono(browser, casa);
+      await campoDellaContabile(page).setInputFiles(await documento());
+      await (netto ? expect(riquadro(page)).toHaveText(NON_C_E(netto), LETTA) : expect(page.getByText(C_E)).toBeVisible(LETTA));
+      await page.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+      let qui = await appenaSopraIlMenu(page, quale);
+      expect(await cheCeLi(page, qui)).toBe(quale);
+      await page.touchscreen.tap(qui.x, qui.y);
+      await expect(caricata(page)).toBeVisible(LETTA);
+      // Con le foto si accorcia anche ciò che sta sopra, e dove finisce dipende da quante sono: si tocca lì.
+      if (!netto) qui = await appenaSopraIlMenu(page, REGISTRA);
+      expect(await cheCeLi(page, qui)).toBe(REGISTRA);
+      await page.touchscreen.tap(qui.x, qui.y);
+      await page.waitForTimeout(1500);
+      expect(await consegneDi(casa)).toBe(0);
+      await expect(page.getByRole("heading", { level: 1, name: "Registra la consegna" })).toBeVisible();
+      // Dopo averla vista, un tocco basta.
+      await page.touchscreen.tap(qui.x, qui.y);
+      await expect(page.getByRole("heading", { level: 1, name: /^Consegna registrata/ })).toBeVisible(LETTA);
+      expect(await consegneDi(casa)).toBe(1);
+      await contesto.close();
+    });
+
+  test("un tocco nell'attimo in cui «Registra la consegna» prende il posto di «Carica comunque» non la registra", async ({ browser }) => {
+    const { contesto, page } = await dalTelefono(browser, 10);
+    await campoDellaContabile(page).setInputFiles(file(unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello dell'attimo" }), "un-attimo.pdf"));
+    await expect(riquadro(page)).toHaveText(NON_C_E("2.550,00"), LETTA);
+    await page.evaluate((nome) => {
+      new MutationObserver((_, chi) => {
+        if (!document.getElementById("contabile-caricata")) return;
+        chi.disconnect();
+        const lui = [...document.querySelectorAll("button")].find((b) => b.textContent === nome);
+        document.body.dataset.toccato = lui?.getAttribute("aria-disabled") ?? "acceso";
+        lui?.click();
+      }).observe(document.body, { subtree: true, childList: true });
+    }, REGISTRA);
+    await premi(page, COMUNQUE);
+    await expect(caricata(page)).toBeVisible(LETTA);
+    await expect(page.locator("body")).toHaveAttribute("data-toccato", "acceso");
+    await page.waitForTimeout(1500);
+    expect(await consegneDi(10)).toBe(0);
+    await contesto.close();
   });
 
   test("la foto del foglio: le linee, il netto, e si carica con un tocco; la stessa foto un'altra volta è «Questo foglio»", async ({ page, context }) => {

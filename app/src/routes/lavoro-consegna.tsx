@@ -12,6 +12,7 @@ import {
   Riquadro,
   secondarioNelFoglio,
   useFuocoSullErrore,
+  useIlTempoDiVederla,
   pallino,
   scelta,
 } from "../componenti.tsx";
@@ -401,6 +402,9 @@ function Modulo({
   const senzaRegola = ora.trattenuto && regolaCompleta(ora.regola) === null;
   const aMano = consegnatoAMano(ora.incassi.filter((i) => spuntati.includes(i.id)));
   const conJavaScript = useConJavaScript();
+  // Quando la contabile arriva, i pulsanti che l'hanno mandata spariscono e questi salgono dov'erano: il secondo di due tocchi registrerebbe la
+  // consegna. Se è partita da sola nessuno stava premendo, e il primo tocco conta subito.
+  const troppoPresto = useIlTempoDiVederla(delBonifico.caricata?.premuta ? delBonifico.caricata.id : null, false);
   const inCaricamento = impedimento?.perche === "contabile" && (delBonifico.parteDaSolo || delBonifico.inCorso || delBonifico.aspetta);
   // Il netto non si trova, o non si sa: che cosa fare è sopra, accanto al file.
   const decide = impedimento?.perche === "contabile" && delBonifico.caricata === null && delBonifico.cifra.avviso !== null;
@@ -660,7 +664,11 @@ function Modulo({
             />
           )}
           {!conJavaScript && motivo && <Riquadro id="perche-spento" testo={motivo} />}
-          <div className={filaDelFoglio}>
+          <div
+            className={filaDelFoglio}
+            onClickCapture={(evento) => {
+              if (troppoPresto(evento)) evento.preventDefault();
+            }}>
             <div className="flex flex-col laterale:flex-1">
               <PulsanteConPerche
                 id="perche-spento"
