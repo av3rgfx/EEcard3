@@ -119,7 +119,7 @@ test.describe("Storia 3: il bonifico sul conto di ƎE", () => {
     // Più di quanto manca non si registra, e non si dice di scrivere un'altra cifra.
     await giorno.fill("2027-03-04");
     await page.getByLabel("Quanto è arrivato").fill("810,00");
-    await expect(perche(page)).toContainText("È arrivato più di quanto manca, 800,00 €. Non scrivere una cifra diversa da quella della banca.");
+    await expect(perche(page)).toContainText("Sono 10,00 € più di quanto manca: mancano 800,00 €. Non scrivere una cifra diversa da quella della banca.");
     await guarda(page, "p7-s3-3-di-piu");
     await page.setViewportSize(COMPUTER);
     await page.getByLabel("Quanto è arrivato").fill("790,00");

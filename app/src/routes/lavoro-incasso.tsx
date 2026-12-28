@@ -21,6 +21,7 @@ import {
   quantoManca,
   paginaDellaRicevuta,
   restaDaPagare,
+  senzaUnMese,
   ugualeDiOggi,
   type CampiDellaCarta,
   type Impedimento,
@@ -203,7 +204,7 @@ function DaRegistrare({ pagina, persona, oggi }: { pagina: PaginaDellIncasso; pe
             />
           ) : mesi.length === 0 ? (
             <>
-              <Niente torna={{ a: persona, testo: "Torna alla persona" }} titolo="Niente da pagare" testo="I mesi di questo affitto sono tutti pagati." />
+              <Niente torna={{ a: persona, testo: "Torna alla persona" }} titolo="Niente da pagare" testo={pagina.haMesi ? "I mesi di questo affitto sono tutti pagati." : senzaUnMese(pagina.chi, pagina.dal, oggi)} />
               {pagina.appenaEntrata && <MeseDaPrima />}
             </>
           ) : (

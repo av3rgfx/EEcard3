@@ -83,6 +83,8 @@ type Situazione = Indirizzo & {
   // Entro quanti giorni dall'arrivo ƎE consegna.
   termine: number | null;
   appenaEntrata: boolean;
+  // Ha, o ha avuto, un mese suo da pagare: se no non si dice che sono tutti pagati.
+  haMesi: boolean;
   mesi: MeseDellIncasso[];
   scritti: SoldiScritti[];
 };
@@ -140,6 +142,7 @@ const situazione = (operatore: Operatore, di: Omit<DelBonifico, "modulo">, oggi:
     c.via, c.civico, c.interno, c.comune,
     coalesce(c.attiva_dal <= ${oggi}::date and i.dove_paga in ('agenzia', 'bonifico-ee') and incarico_firmato_da_tutti(c.id, ${oggi}::date), false) as "siRegistra",
     i.dove_paga as "dovePaga", i.versione, coalesce(i.parziali, false) as parziali, i.termine_giorni as termine, ${eAppenaEntrata(sql`paga.dal`, oggi)} as "appenaEntrata",
+    exists (select from canone_del_mese k where k.locazione_id = paga.locazione_id and k.mese + interval '1 month' > paga.dal and ${entroLUscita("k.mese")}) as "haMesi",
     (select coalesce(json_agg(m order by m.mese), '[]') from (
       select a.mese, a.scadenza, a.dovuto, a.pagato, true as aperto, v.canone, v.oneri, a.aggiunto_il as "daPrima"
       from aperti a cross join lateral (select canone, oneri from versioni_del_mese(a.id) order by posto desc limit 1) v
@@ -171,8 +174,8 @@ export async function bonificoDaRegistrare(db: Database, operatore: Operatore, d
   ).rows;
   if (riga?.registrato) return { registrato: riga.registrato };
   if (!riga?.daPagare) return null;
-  const { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, dovePaga, versione, parziali, termine, appenaEntrata, mesi, scritti } = riga.daPagare;
-  return { registrato: null, daPagare: { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, dovePaga, versione, parziali, termine, appenaEntrata, mesi, scritti } };
+  const { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, dovePaga, versione, parziali, termine, appenaEntrata, haMesi, mesi, scritti } = riga.daPagare;
+  return { registrato: null, daPagare: { locazioneId, chi, dal, al, via, civico, interno, comune, siRegistra, dovePaga, versione, parziali, termine, appenaEntrata, haMesi, mesi, scritti } };
 }
 
 export type EsitoDelBonifico =

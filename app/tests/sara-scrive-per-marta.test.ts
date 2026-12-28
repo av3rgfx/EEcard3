@@ -251,7 +251,7 @@ describe("Sara scrive ciò che le ha detto Marta, o ciò che ha visto", () => {
     const visti = (await scritti()).map((a) => a.id);
     // Chi ne trova «troppi» spesso li sta riscrivendo: prima come lo sa, poi se sono gli stessi soldi, e solo dopo che sono troppi.
     expect(await scrive({ mesi: [[MARZO, 77_500]], importo: "775,01" })).toMatchObject({ esito: "altri-soldi", scritti: [{ importo: 50_000 }] });
-    expect(await scrive({ mesi: [[MARZO, 77_500]], importo: "775,01", visti })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77_500 } });
+    expect(await scrive({ mesi: [[MARZO, 77_500]], importo: "775,01", visti })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77_500, inPiu: 1 } });
     expect(await scrive({ mesi: [[MARZO, 77_500], [APRILE, DOVUTO]], visti, da: estratto() })).toEqual(REGISTRATO);
     expect([await pagato(MARZO), await pagato(APRILE)]).toEqual([DOVUTO, DOVUTO]);
     expect(await quanti()).toBe(2);

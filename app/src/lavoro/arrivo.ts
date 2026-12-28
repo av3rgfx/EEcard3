@@ -178,7 +178,7 @@ export function impedimentoInParole(i: ImpedimentoDellArrivo | { perche: "altri-
     case "importo":
       return quanto === "meno" ? "Scrivi quanto è arrivato, per esempio 790,00." : "Scegli se è arrivato tutto o di meno.";
     case "troppo":
-      return `È più di quanto manca, ${euro(i.totale)}. Se i soldi sono anche di un altro mese, spuntalo; se no non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
+      return `Sono ${euro(i.inPiu)} più di quanto manca: mancano ${euro(i.totale)}. Se i soldi sono anche di un altro mese, spuntalo; se no non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
     case "base":
       return conIlPunto(`Scegli come sai che i soldi sono arrivati a ${aChi}`);
     case "come":

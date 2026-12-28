@@ -186,7 +186,7 @@ describe("i soldi arrivati a chi possiede", () => {
     expect(await conti()).toEqual({ "2027-02": "50000/127500" });
     // La pagina rimasta aperta da prima dice ancora 1.275: si rilegge, con che cosa è arrivato intanto.
     expect(await conferma()).toEqual({ esito: "cambiato", mesi: [{ ...DA_MARTA, importo: 50000 }] });
-    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "775,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77500 } });
+    expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "775,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 77500, inPiu: 1 } });
     for (const importo of ["", "0", "-5", "cinquecento", "1.2.3"]) expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo }), importo).toEqual({ esito: "impedito", impedimento: { perche: "importo" } });
     expect(await conferma({ mesi: [] })).toEqual({ esito: "impedito", impedimento: { perche: "nessun-mese" } });
     expect(await conferma({ mesi: [[FEBBRAIO, 77500]], importo: "500,00", da: daSara() })).toEqual({ esito: "registrato" });

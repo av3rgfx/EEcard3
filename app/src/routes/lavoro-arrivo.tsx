@@ -164,7 +164,7 @@ function DaScrivere({ pagina, locazioneId, societaId, torna, oggi }: DiPagina) {
             <Niente
               torna={{ a: torna, testo: "Torna alla casa" }}
               titolo="Nessun mese da pagare"
-              testo={`I mesi che possono essere arrivati a ${aChi} sono tutti pagati. Se sono arrivati altri soldi non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`}
+              testo={`${pagina.haMesi ? `I mesi che possono essere arrivati a ${aChi} sono tutti pagati.` : `Per questo affitto non c'è un mese che può essere arrivato a ${aChi}.`} Se sono arrivati altri soldi non scriverli ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`}
             />
             <GiaScritti righe={righeDi(pagina.scritti, aChi, oggi)} perChi={`sul conto di ${aChi} per questa casa`} />
           </>

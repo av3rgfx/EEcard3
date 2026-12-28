@@ -1,8 +1,8 @@
 import { ilGiorno } from "../guardiano/parole.ts";
 import { indirizzoBreve, type Indirizzo } from "./chi-e-dove.ts";
-import { nomeDeiMesi, perIMesi } from "./correzione.ts";
+import { meseDi, nomeDeiMesi, perIMesi } from "./correzione.ts";
 import { euro } from "./importi.ts";
-import { cosaImpedisce, esiste, inParole, numeroDellaRicevuta, quantoManca, restaDaPagare, type Impedimento, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
+import { cosaImpedisce, dividi, esiste, inAnticipo, inParole, numeroDellaRicevuta, quantoManca, restaDaPagare, type Impedimento, type MeseDaIncassare, type NumeroDellaRicevuta } from "./incasso.ts";
 
 // «Registra il bonifico», arrivato sul conto di ƎE (pezzo 7, sessione 7b; PRODUCT.md §10.3; proposte 1 e 3 e scelte A–D del ticket
 // .scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md; ARCHITECTURE.md, «Esiti della sessione 7b»): il giorno in cui è
@@ -99,7 +99,7 @@ export function bonificoInParole(i: ImpedimentoDelBonifico | { perche: "altri-so
     case "importo":
       return "Scrivi quanto è arrivato, come lo dice la banca: per esempio 790,00.";
     case "troppo":
-      return `È arrivato più di quanto manca, ${euro(i.totale)}. Non scrivere una cifra diversa da quella della banca. Se paga anche un altro mese, spuntalo; se no non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
+      return `Sono ${euro(i.inPiu)} più di quanto manca: mancano ${euro(i.totale)}. Non scrivere una cifra diversa da quella della banca. Se paga anche un altro mese, spuntalo; se no non registrarlo ancora: segnalo fuori da Connetto e avvisa chi segue la casa.`;
     case "giorno-d-arrivo":
       return "Scrivi il giorno in cui è arrivato sul conto.";
     case "giorno-futuro":
@@ -118,6 +118,13 @@ export function mancheranno(importo: number, mesi: readonly MeseDaIncassare[], p
   if (resta <= 0) return null;
   const quanto = mesi.length > 1 ? restaDaPagare(importo, mesi, "Mancheranno") : `Mancheranno ${euro(resta)}.`;
   return `${quanto ?? ""}${parziali ? "" : " L'incarico non ammette i parziali, ma questi soldi sono già arrivati: si registrano così, e il resto resta da pagare."}`;
+}
+
+// Con più mesi spuntati, quanto va su quelli che devono ancora venire: la somma riempie prima i più vecchi, e chi registra non lo vede da sé.
+export function inAnticipoVanno(importo: number, mesi: readonly MeseDaIncassare[], oggi: string): string | null {
+  if (mesi.length < 2 || importo > quantoManca(mesi)) return null;
+  const parti = dividi(importo, mesi).filter((p) => inAnticipo(p, oggi));
+  return parti.length === 0 ? null : `${parti.map((p) => `${euro(p.importo)} ${p.importo === 100 ? "va" : "vanno"} su ${meseDi(p.mese)}`).join(", ")}, in anticipo.`;
 }
 
 // --- Le parole di ciò che è già scritto: la cifra, da dove viene e chi l'ha scritto.

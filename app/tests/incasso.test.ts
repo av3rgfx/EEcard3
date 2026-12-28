@@ -185,6 +185,7 @@ describe("l'incasso (storia 1, passi 2 e 3)", () => {
       parziali: false,
       dellaSocieta: false,
       dal: FEBBRAIO,
+      haMesi: true,
       appenaEntrata: false,
       contanti: [],
       incassi: [],
@@ -524,7 +525,7 @@ describe("gli acconti", () => {
     expect(await registra({ casa: 2, importo: "500" })).toEqual({ esito: "registrato" });
     expect(await conti(2)).toEqual({ "2027-02": "50000/91000" });
     expect((await daPagare(2))?.mesi[0]).toEqual({ mese: FEBBRAIO, scadenza: "2027-02-05", dovuto: 91000, pagato: 50000, aperto: true, canone: 85000, oneri: 6000, daPrima: null });
-    expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000]], importo: "410,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 41000 } });
+    expect(await registra({ casa: 2, mesi: [[FEBBRAIO, 41000]], importo: "410,01" })).toEqual({ esito: "impedito", impedimento: { perche: "troppo", totale: 41000, inPiu: 1 } });
     // Un modulo nuovo sa dell'incasso di prima e dei suoi contanti, ognuno con il suo giorno; dopo un anno non più.
     const DI_PRIMA = { incassi: [{ giorno: OGGI, importo: 50000, numero: 1, anno: 2027, carta: null, blocchetto: null }], contanti: [{ giorno: OGGI, importo: 50000 }] };
     const dopo = (oggi: string) => paginaDellIncasso(prova.db, sara, { personaId: personaN(2), casaId: casaN(2), modulo: randomUUID() }, oggi);

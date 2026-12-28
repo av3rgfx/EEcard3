@@ -223,6 +223,8 @@ export type PaginaDellArrivo = Indirizzo & {
   al: string | null;
   inquilini: string[];
   mesi: (MeseDaIncassare & { daPrima: string | null })[];
+  // Un mese che può essere arrivato a questa persona c'è, o c'è stato.
+  haMesi: boolean;
   scritti: SoldiGiaScritti[];
 };
 const NOME_DI = (persona: string, societa: string) => nomeDi(sql.raw(persona), sql.raw(societa));
@@ -231,7 +233,7 @@ export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: D
   // Chi guarda la pagina non ha ancora scelto niente.
   const da: ChiLoDice = { operatore, verifica: { base: "", come: "", accreditato: "" } };
   const aperti = sql`array(select k.mese::text from canone_del_mese k cross join lateral conto_del_mese(k.id) t where k.locazione_id = ${di.locazioneId} and t.pagato < t.dovuto)`;
-  type Letta = Omit<PaginaDellArrivo, "societa" | "scritti"> & Pick<Situazione, "dellaSocieta" | "suoi" | "diQueiMesi">;
+  type Letta = Omit<PaginaDellArrivo, "societa" | "haMesi" | "scritti"> & Pick<Situazione, "dellaSocieta" | "suoi" | "diQueiMesi">;
   const [riga] = (
     await db.execute<{ registrato: ArrivoScrittoDaEE | null; daScrivere: Letta | null }>(sql`
       select (select json_build_object('via', c.via, 'civico', c.civico, 'interno', c.interno, 'comune', c.comune, 'aChi', ${NOME_DI("a.persona_id", "a.societa_id")}, 'importo', a.importo,
@@ -252,7 +254,7 @@ export async function arrivoDaScrivere(db: Database, operatore: Operatore, di: D
   const { via, civico, interno, comune, aChi, dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi, suoi, diQueiMesi } = riga.daScrivere;
   return {
     registrato: null,
-    daScrivere: { via, civico, interno, comune, aChi, societa: dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi: mesi.filter((m) => manca(m) > 0), scritti: giaScritte({ suoi, diQueiMesi }, di.aChiId).sort((a, b) => b.giorno.localeCompare(a.giorno)) },
+    daScrivere: { via, civico, interno, comune, aChi, societa: dellaSocieta, rappresentante, incarico, dal, al, inquilini, mesi: mesi.filter((m) => manca(m) > 0), haMesi: mesi.length > 0, scritti: giaScritte({ suoi, diQueiMesi }, di.aChiId).sort((a, b) => b.giorno.localeCompare(a.giorno)) },
   };
 }
 

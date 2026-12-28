@@ -7,8 +7,10 @@ import type { Operatore } from "../src/accesso/banco.server";
 import { applicaMigrazioni } from "../src/db.server";
 import type { PaginaDelBonifico } from "../src/lavoro/bonifico.server";
 import { canoniDelMese } from "../src/notte/canoni.server";
+import * as arrivo from "../src/routes/lavoro-arrivo";
 import * as bonifico from "../src/routes/lavoro-bonifico";
 import * as casa from "../src/routes/lavoro-casa";
+import * as incasso from "../src/routes/lavoro-incasso";
 import * as persona from "../src/routes/lavoro-persona";
 import { databaseVuoto } from "./aiuto";
 import { type Casa, casaN, creaCasa, incassaIn, locazioneN, personaN } from "./incassi";
@@ -115,4 +117,25 @@ test("Chiara è uscita e ha pagato tutto, chi resta deve ancora marzo: si dice c
   const html = await disegna(bonifico, `/lavoro/persone/${personaN(1)}/bonifico?casa=${casaN(1)}&locazione=${locazioneN(1)}&modulo=${crypto.randomUUID()}`, { persona: personaN(1) });
   expect(html).toContain(`I mesi di ${CHIARA} per questo affitto sono tutti pagati.`);
   expect(html).not.toMatch(/I mesi di questo affitto/);
+});
+
+// «Sono tutti pagati» non si dice di chi non ha ancora avuto un mese (sessione 7m; docs/PIANO.md, voce 36).
+const ilBonifico = () => disegna(bonifico, `/lavoro/persone/${personaN(1)}/bonifico?casa=${casaN(1)}&locazione=${locazioneN(1)}&modulo=${crypto.randomUUID()}`, { persona: personaN(1) });
+const inContanti = () => disegna(incasso, `/lavoro/persone/${personaN(1)}/incasso?casa=${casaN(1)}&modulo=${crypto.randomUUID()}`, { persona: personaN(1) });
+const aMarta = () => disegna(arrivo, `/lavoro/case/${casaN(1)}/arrivo?locazione=${locazioneN(1)}&a=${idDi("proprietario")}&modulo=${crypto.randomUUID()}`, { casa: casaN(1) });
+test("Chiara entra a giugno dove oggi abita la sua società, che ha pagato tutto: non ha ancora un mese, e lo dice", async () => {
+  await insieme({ dovePaga: "bonifico-ee" }, "2027-06-15");
+  await prova.db.transaction((tx) => canoniDelMese.fai(tx, APRILE));
+  for (const mese of [FEBBRAIO, MARZO, APRILE]) await incassaIn(prova.pool, 1, { giorno: "2027-03-04", mezzo: "bonifico", parti: [[mese, 91_000]] });
+  const html = await ilBonifico();
+  expect(html).toContain("Non c&#x27;è ancora un mese da pagare: l&#x27;affitto di Chiara Monti comincia il 15 giugno 2027. Il primo mese si può registrare dal mese prima.");
+  expect(html).toContain("Se sul conto c&#x27;è un altro bonifico, non registrarlo ancora");
+  expect(html).not.toContain("tutti pagati");
+});
+test.each(["agenzia", "bonifico-ee", "bonifico-proprietario"] as const)("dal 25 febbraio al 15 marzo, si paga entro il 20 (%s): un mese non c'è mai stato", async (dovePaga) => {
+  await creaCasa(prova.pool, 1, { dal: "2027-02-25", entroIl: 20, dovePaga });
+  await prova.pool.query("begin; update inquilino set al = '2027-03-15'; update locazione set al = '2027-03-15'; commit");
+  const html = await (dovePaga === "agenzia" ? inContanti() : dovePaga === "bonifico-ee" ? ilBonifico() : aMarta());
+  expect(html).toContain(dovePaga === "bonifico-proprietario" ? "Per questo affitto non c&#x27;è un mese che può essere arrivato a Marta Ferri." : "Per questo affitto non c&#x27;è un mese da pagare.");
+  expect(html).not.toContain("tutti pagati");
 });

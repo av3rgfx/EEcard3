@@ -73,6 +73,8 @@ type Situazione = Indirizzo & {
   dal: string;
   // La casa è attiva da poco e l'affitto c'era già: può mancare un mese da prima di Connetto.
   appenaEntrata: boolean;
+  // Ha, o ha avuto, un mese suo da pagare: se no non si dice che sono tutti pagati.
+  haMesi: boolean;
   // I contanti di chi paga, giorno per giorno, e gli incassi di questa locazione, nell'ordine in cui sono arrivati:
   // nell'ultimo anno, e nel giorno del foglio di carta.
   contanti: { giorno: string; importo: number }[];
@@ -96,6 +98,7 @@ const situazione = (operatore: Operatore, personaId: string, casaId: string, ogg
     exists (select from proprieta x where x.casa_id = c.id and x.societa_id is not null
       and x.dal <= ${oggi}::date and (x.al is null or x.al >= ${oggi}::date)) as "dellaSocieta",
     paga.dal, ${eAppenaEntrata(sql`paga.dal`, oggi)} as "appenaEntrata",
+    exists (select from canone_del_mese k where k.locazione_id = paga.locazione_id and k.mese + interval '1 month' > paga.dal) as "haMesi",
     (select coalesce(json_agg(x order by x.giorno), '[]') from (
       select x.giorno, sum(x.importo)::integer as importo from incasso x
       where (x.persona_id = paga.persona_id or x.societa_id = paga.societa_id) and x.mezzo = 'contanti' and ${recente}
@@ -256,8 +259,8 @@ export async function paginaDellIncasso(
   ).rows;
   if (riga?.registrato) return { registrato: riga.registrato };
   if (!riga?.daPagare) return null;
-  const { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, dal, appenaEntrata, contanti, incassi, mesi } = riga.daPagare;
-  return { registrato: null, daPagare: { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, dal, appenaEntrata, contanti, incassi, mesi } };
+  const { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, dal, appenaEntrata, haMesi, contanti, incassi, mesi } = riga.daPagare;
+  return { registrato: null, daPagare: { chi, via, civico, interno, comune, inAgenzia, parziali, dellaSocieta, dal, appenaEntrata, haMesi, contanti, incassi, mesi } };
 }
 
 // Il modulo: ogni mese con quanto mancava quando la pagina si è aperta («2027-02-01/91000»), l'importo scritto e, se è pagato

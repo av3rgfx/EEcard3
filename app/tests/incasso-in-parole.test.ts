@@ -77,8 +77,8 @@ describe("che cosa impedisce di registrare", () => {
     expect(prova({ mesi: [] })).toEqual({ perche: "nessun-mese" });
     expect(prova({ importo: null })).toEqual({ perche: "importo" });
     expect(prova({ importo: 0 })).toEqual({ perche: "importo" });
-    expect(prova({ importo: 130000 })).toEqual({ perche: "troppo", totale: 127500 });
-    expect(prova({ importo: 130000, parziali: true })).toEqual({ perche: "troppo", totale: 127500 });
+    expect(prova({ importo: 130000 })).toEqual({ perche: "troppo", totale: 127500, inPiu: 2500 });
+    expect(prova({ importo: 130000, parziali: true })).toEqual({ perche: "troppo", totale: 127500, inPiu: 2500 });
   });
 
   test("una somma più bassa passa solo se l'incarico ammette gli acconti", () => {
@@ -100,7 +100,7 @@ describe("le parole", () => {
   test.each([
     [{ perche: "nessun-mese" } as const, "Spunta il mese che paga."],
     [{ perche: "importo" } as const, "Scrivi quanto ricevi, per esempio 1.275,00."],
-    [{ perche: "troppo", totale: 127500 } as const, "È più di quanto manca, 1.275,00 €: il resto si dà indietro e non si registra."],
+    [{ perche: "troppo", totale: 127500, inPiu: 2500 } as const, "È più di quanto manca, 1.275,00 €: il resto si dà indietro e non si registra."],
     [
       { perche: "acconto", totale: 127500, mesi: ["2027-01-01"] } as const,
       "L'incarico di questa casa non ammette acconti: per gennaio servono 1.275,00 €.",
