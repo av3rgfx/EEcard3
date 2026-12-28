@@ -8,7 +8,7 @@ Fatta **per intero** la **sessione 7l «È il file giusto?»** del pezzo 7 «Il 
 **Che cosa c'è adesso:**
 - **Luca sceglie la contabile, e prima dell'invio Connetto cerca nel documento l'importo dell'affitto.** Se c'è, si legge «Nel documento c'è l'importo: 1.275,00 €.»; se non c'è, «Hai scelto il file giusto?», con i nomi di chi lo vedrà. Può sempre scegliere «Carica comunque»;
 - **vale per il PDF della banca, le schermate e le foto,** anche storte o in ombra, e per i PDF fatti di immagini;
-- **se la foto non si legge, o il controllo non parte,** lo dice e si può mandare lo stesso. Aspetta al massimo 25 secondi;
+- **se la foto non si legge, o il controllo non parte,** lo dice e si può mandare lo stesso. Aspetta al massimo 25 secondi. Un PDF con la password o rovinato non si controlla: Connetto lo rifiuta subito dopo l'invio, con il perché;
 - **se cambiano la foto o i mesi il controllo si rifà.** Avvisa anche con la contabile di marzo e aprile insieme, se intanto marzo è stato pagato. **Non distingue due mesi con lo stesso canone:** la contabile di marzo mandata per aprile passa, perché guarda solo l'importo;
 - **anche Sara può fotografare la contabile di ƎE,** con le stesse linee sul foglio. Lì si cerca il netto della consegna; se il netto è ancora «Da calcolare» non si controlla niente, e il file parte quando preme lei;
 - **niente esce dal telefono per il controllo:** si legge lì dentro, e il testo non si conserva. Gli strumenti arrivano dal nostro sito, e solo quando servono: chi non manda niente non scarica niente in più;
@@ -35,7 +35,7 @@ Fatta **per intero** la **sessione 7l «È il file giusto?»** del pezzo 7 «Il 
 
 **Controlli.** Sull'ultima versione del codice, qui: tipi e scrittura puliti, 2573 prove su 2574 con il database vero. *Quella rossa* confronta il database con la sua descrizione, che qui non è cambiata: dipende dall'ordine in cui uno strumento legge due colonne, che è a caso (docs/PIANO.md, 80); rifatta otto volte, è sempre verde. Nel browser 261 su 261, subito prima dell'ultima correzione; dopo, 63 su 63 fra quelle che passano da «Registra la consegna» e dalla contabile di Luca. I 43 PDF sono come attesi. Riletti gli stessi 96 fogli dopo le correzioni, l'esito della misura è identico. I controlli di GitHub: nella proposta.
 
-**Memoria:** `npm run memoria` non rifatta, perché i programmi, la fila, le foto e i PDF sul server non sono cambiati: il lavoro in più è tutto nel telefono.
+**Memoria.** Prima avevo scritto che non serviva rimisurarla, ed era sbagliato: lo strumento delle foto lo manda il server, e con dodici telefoni lenti che lo scaricavano insieme al lavoro di sempre l'app superava i 256 MB e si spegneva. Adesso, con le stesse prove: **160 MB, 168 con le foto peggiori e 171 in un giro più lungo,** con il limite a 210; nessun lavoro perso. La prova della memoria (`npm run memoria`) ha sempre quei dodici scaricamenti. *Limite che resta:* 300 telefoni nello stesso momento arrivano a 206 MB, 500 spengono l'app (docs/PIANO.md, 80).
 
 **Velocità.** Nessun limite e nessun tetto alzato, nessuna lettura in più. In due coppie alternate con il ramo principale, 61 prove su 61 verdi in tutti i giri; su 58 pagine le letture sono le stesse, e il tempo è uguale (rapporto mediano 1,015). La casa di chi riceve, che non ho toccato: 30,7 e 32,8 ms prima, 31,5 e 33,3 dopo, su 36. Misurata prima delle ultime correzioni, che stanno solo nel telefono. Decide il controllo di GitHub.
 
@@ -45,16 +45,22 @@ Fatta **per intero** la **sessione 7l «È il file giusto?»** del pezzo 7 «Il 
 
 **Revisioni.** OCR in delega: 26 file su 26, poi i 9 cambiati dopo la prima rilettura, i 2 cambiati dopo la seconda, l'ultimo, e i fogli finti delle prove; nessun difetto critico, alto o medio, e una frase di ARCHITECTURE.md corretta. `sentry-security-review`: nessuna vulnerabilità ad alta confidenza. **Lettore indipendente,** da solo e senza sapere le nostre conclusioni, in tre giri: nessun critico o alto, sette medi e sette bassi, tutti corretti tranne uno lasciato per scelta: senza la virgola dei centesimi («1.275 00») l'importo non si trova. Il terzo giro ha guardato solo le ultime correzioni; quella chiesta lì (il documento resta fermo fino alla pagina dopo) è venuta dopo, con la sua prova rossa.
 
+**Rilettura dell'orchestratrice, primo giro di correzioni** (28/12/2026): un difetto alto, uno medio e quattro bassi, tutti corretti con la loro prova, prima rossa. Nella seconda parte nessun critico, alto o medio: quattro prove che mancavano e i documenti.
+- *Alto:* dal telefono, due tocchi veloci su «Carica comunque» **registravano la consegna** a Marta, anche con la contabile di un mese solo per due. Quando la contabile arrivava, «Registra la consegna» saliva proprio sotto il dito. Adesso per 700 ms quel tocco non conta. *Cercandone altri* è uscito che in tutte le pagine l'attesa cominciava un attimo dopo che il pulsante si vedeva: corretta per tutte;
+- *Medio:* pochi telefoni che scaricavano insieme lo strumento delle foto **spegnevano l'app,** anche senza entrare: ogni scaricamento teneva per sé una dozzina di MB. Adesso il server comprime in un modo più leggero (sotto, «Memoria»);
+- *Bassi:* un consumo o un prezzo al metro cubo della bolletta poteva valere come importo; con un PDF protetto da password si leggeva «la vedrà Marta Ferri» prima del rifiuto; mentre arrivava un altro file «Carica comunque» restava acceso e non rispondeva; mancavano sette licenze in `/licenze.md`;
+- *Prove:* zero nelle cifre che bastano, la casa dove si paga in agenzia, la lettura chiusa a metà mentre si cambia pagina, e la prova sulle migrazioni che di rado diventava rossa per caso (era la 80 del piano). Una difesa è risultata un doppione voluto: resta, con il perché scritto accanto.
+
 ### Da confermare (decide l'utente; fino ad allora valgono così)
 Motivo e alternativa di ognuna in ARCHITECTURE.md, «Esiti della sessione 7l»:
 1. **il PDF di Sara parte da solo se dentro c'è il netto;** se non c'è, decide lei. *Alternativa:* un tocco anche lì;
 2. **se il netto cambia quando la contabile è già caricata** compare l'avviso, ma la consegna si registra lo stesso. *Alternativa:* chiedere di confermarla di nuovo;
-3. **basta anche il solo canone, o i soli oneri:** chi paga in due volte manda due fogli giusti. *Alternativa:* solo la somma, con più avvisi a chi ha il file giusto;
+3. **basta anche il solo canone, o i soli oneri:** chi paga in due volte manda due fogli giusti. **Il prezzo:** quando gli oneri sono una cifra tonda, un foglio sbagliato spesso passa. Su 1.000 estratti conto inventati si trovava per caso una cifra uguale agli oneri 968 volte con 20 €, 907 con 50 €, 59 con 95 €. *Alternative:* **i soli oneri non bastano se sono tondi,** per esempio 20 o 50 € (quella che consiglierei: toglie quasi tutto il caso, e costa un avviso in più solo a chi paga a parte oneri tondi); o solo la somma, con più avvisi a chi ha il file giusto;
 4. **25 secondi al massimo.** *Alternativa:* 10, con più «non riusciamo a controllare» sui telefoni lenti;
 5. **si legge la foto che parte, anche se raddrizzata si legge un po' peggio.** *Alternativa:* leggere anche quella di prima, ma potrebbe dire «c'è l'importo» di un foglio a cui manca;
 6. i testi e l'ordine dei pulsanti (DESIGN.md).
 
-**Rimandato, con il suo posto in docs/PIANO.md:** tutto alla 7m, nelle «cose piccole rimandate»: la riga della cifra persa sui fogli molto nitidi, da riprendere con foto vere (75); le contabili che scrivono solo il totale con la commissione, o una parte che Connetto non conosce ancora (76); Safari e un iPhone vero (77); 3,2 MB alla prima foto, su una rete lenta (78); lo strumento dei PDF, che viaggia poco compresso (79); una prova sulle migrazioni che di rado diventa rossa per caso (80).
+**Rimandato, con il suo posto in docs/PIANO.md:** tutto alla 7m, nelle «cose piccole rimandate»: la riga della cifra persa sui fogli molto nitidi, da riprendere con foto vere (75); le contabili che scrivono solo il totale con la commissione, o una parte che Connetto non conosce ancora (76); Safari e un iPhone vero (77); 3,2 MB alla prima foto, su una rete lenta (78); lo strumento dei PDF, che viaggia poco compresso (79); i file già compressi quando si costruisce l'app, così si scaricano senza lavoro del server (80).
 
 *Non provato:* **Safari e un iPhone vero** (la regola del browser più larga, gli strumenti di lettura, la memoria con cinque foto); una contabile vera, in PDF o in foto; una rete mobile lenta vera; uno screen reader; persone. I fogli delle prove sono disegnati.
 

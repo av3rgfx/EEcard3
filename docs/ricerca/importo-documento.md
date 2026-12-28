@@ -104,6 +104,7 @@ Autorizzata dall'utente il 1/11/2026. Script e numeri in [.scratch/architettura-
   - Conviene distinguere due avvisi: «non troviamo l'importo» quando il testo si legge, e «la foto non si legge bene, rifalla» quando il testo non si legge. Il motore restituisce anche un indice di fiducia, da provare per questo.
   - Lo scanner prima del riconoscimento (foglio raddrizzato e schiarito) dovrebbe ridurre i casi illeggibili: da provare insieme, su foto vere. *Dal 27/12/2026, da confermare:* ciò che parte può essere la foto com'è; se serve si raddrizza o si schiarisce una copia usata solo per leggere.
 - **Limiti:** documenti sintetici, puliti e con caratteri chiari; un solo modello di contabile; un computer, non un telefono. Le contabili vere delle banche italiane hanno impaginazioni diverse, da provare con documenti veri **solo** con il consenso di chi li fornisce, oppure con contabili inventate più varie.
+- **Dopo, con l'app costruita (sessione 7l, 28/12/2026):** 96 fogli disegnati, 24 PDF su 24, 45 foto giuste su 57, nessuno dei 15 documenti sbagliati preso per buono. **Vale per un carattere solo, e fra i più facili:** è una stima ottimista. Con uno molto simile ad Arial se ne leggono 6 su 10 (ARCHITECTURE.md, «Esiti della sessione 7l»).
 
 ## 7. Parere dell'agente
 
