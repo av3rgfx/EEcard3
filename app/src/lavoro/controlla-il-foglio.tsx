@@ -10,8 +10,9 @@ import { giraLaFoto, NOMI_DEGLI_ANGOLI, percheNonVa, preparaLaFoto, raddrizzaLaF
 // docs/schermate/7-revisione/): le foto del foglio come arriveranno a chi le apre, prima di inviarle. Questo pezzo della pagina si scarica solo
 // quando arriva una foto. Non sa di chi è il documento: la contabile di ƎE lo riusa (sessione 7l).
 
-export const nuoviFogli = (dove: string) =>
+export const nuoviFogli = (dove: string, senzaRimedio: string) =>
   new Fogli({
+    senzaRimedio,
     percheNonVa,
     prepara: preparaLaFoto,
     raddrizza: raddrizzaLaFoto,

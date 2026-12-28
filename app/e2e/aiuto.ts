@@ -314,3 +314,6 @@ export const conLImportoSempre = (pagina: Page) =>
         export const conIlPdf = (_, __, lavoro) => lavoro([{ testo: () => Promise.resolve(letto) }]);`,
     }),
   );
+
+// Dove si sceglie la contabile in «Registra la consegna».
+export const campoDellaContabile = (pagina: Page) => pagina.getByRole("region", { name: "Contabile del bonifico" }).locator("input[type=file]").first();

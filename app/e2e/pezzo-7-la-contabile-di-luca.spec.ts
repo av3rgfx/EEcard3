@@ -186,15 +186,17 @@ test.describe("la contabile di Luca", () => {
     }
     await guarda(luca, "p7-7h-rifiutata");
     expect(partiti).toEqual([]);
-    // Questi li apre il server.
-    for (const [file, perche] of [
-      [unPdf({ pagine: 21 }), /troppo lungo: al massimo 20 pagine/],
-      [unPdf({ protetto: true }), /non si apre/],
-      [unPdf().subarray(0, 400), /non si apre/],
+    // Questi li apre il server. Se il telefono non riesce a controllarli lo dice, ma non li ferma lui.
+    const comunque = luca.getByRole("button", { name: "Carica comunque" });
+    for (const [file, perche, premi] of [
+      [unPdf({ pagine: 21 }), /troppo lungo: al massimo 20 pagine/, invia(luca)],
+      [unPdf({ protetto: true }), /non si apre/, comunque],
+      [unPdf().subarray(0, 400), /non si apre/, comunque],
     ] as const) {
       await scegliIlFile(luca, file);
+      await expect(premi).toBeVisible();
       await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
-      await invia(luca).click();
+      await premi.click();
       await expect(rifiuto).toHaveText(perche);
     }
     expect(await contabili()).toEqual([]);
@@ -299,7 +301,7 @@ test.describe("la contabile di Luca", () => {
   test("due contabili: di quale sono i soldi lo dice Marta, e l'altra resta da confermare", async ({ browser }) => {
     for (const chi of [LUCA, ANNA]) {
       const pagina = await entra(browser, chi);
-      await manda(pagina, chi);
+      await manda(pagina, `Bonifico di 1.275,00 EUR da ${chi}`);
       await pagina.context().close();
     }
     const marta = await entra(browser, MARTA);

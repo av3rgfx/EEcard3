@@ -252,7 +252,7 @@ describe("con un bonifico", () => {
   });
   test("senza la contabile non si registra, e si dice che cosa serve; dopo la fattura, nell'ordine della pagina", () => {
     expect(perche(BONIFICO)).toBeNull();
-    expect(dice(perche({ mezzo: "bonifico" }))).toBe("Carica la contabile del bonifico: serve il PDF della banca.");
+    expect(dice(perche({ mezzo: "bonifico" }))).toBe("Carica la contabile del bonifico: il PDF della banca, una schermata o una foto del foglio.");
     expect(perche({ mezzo: "bonifico", fattura: "" })).toEqual({ perche: "fattura", manca: true });
     expect(campoDi({ perche: "contabile" })).toBe("contabile");
     expect(inParole({ perche: "contabile", sparita: true }, "Marta Ferri")).toBe("La contabile non c'è più: caricala di nuovo.");

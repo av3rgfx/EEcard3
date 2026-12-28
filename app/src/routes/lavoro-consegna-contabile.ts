@@ -15,11 +15,12 @@ const NIENTE_CACHE = { "Cache-Control": "no-store" };
 export async function action({ request, params }: Route.ActionArgs) {
   if (!stessaOrigine(request)) throw new Response(null, { status: 403 });
   const { chi, accesso } = await lavoro(request, { daSola: true });
+  const foto = lePagine(new URL(request.url).searchParams.get("foto"));
   try {
-    const esito = await riceviLaContabile(accesso.db, chi, params.casa, request.body, pesoDichiarato(request), lePagine(new URL(request.url).searchParams.get("foto")));
+    const esito = await riceviLaContabile(accesso.db, chi, params.casa, request.body, pesoDichiarato(request), foto);
     switch (esito.esito) {
       case "caricata":
-        return Response.json({ id: esito.id, avviso: esito.giaIn && giaInParole(esito.giaIn) }, { headers: NIENTE_CACHE });
+        return Response.json({ id: esito.id, avviso: esito.giaIn && giaInParole(esito.giaIn, foto !== null) }, { headers: NIENTE_CACHE });
       case "rifiutata":
         return Response.json({ rifiuto: rifiutoInParole(esito.perche) }, { status: 422, headers: NIENTE_CACHE });
       default:

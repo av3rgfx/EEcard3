@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, type Request, test } from "@playwright/test";
 import sharp from "sharp";
-import { DELLA_CONTABILE, fotoDelFoglio, unaFoto, unaSchermata } from "../prova/foto-finte.ts";
+import { DELLA_BOLLETTA, fotoDelFoglio, SUL_FOGLIO, unaFoto, unaSchermata } from "../prova/foto-finte.ts";
 import { unPdf, unPdfDiImmagini } from "../prova/pdf-finti.ts";
 import { caricaViaDeiTigli, ID_LOCAZIONE_IN_CORSO, ID_TIGLI } from "../prova/via-dei-tigli.ts";
 import { applicaMigrazioni } from "../src/db.server.ts";
@@ -20,8 +20,6 @@ const IL_TEMPO_DI_LEGGERE = 900;
 const LETTA = { timeout: 30_000 };
 // La bolletta scelta per sbaglio.
 const BOLLETTA = unPdf({ testo: "Luce Viva S.p.A., bolletta 1275 del 2 marzo 2027: da pagare 84,20 EUR" });
-const DELLA_BOLLETTA = ["Fornitore|LUCE VIVA S.p.A.", "Cliente|LUCA BENASSI", "Numero cliente|1275", "Periodo|Gennaio e febbraio 2027", "Consumo|312 kWh", "Totale da pagare|84,20 EUR", "Da pagare entro|20 marzo 2027"];
-const SUL_FOGLIO = DELLA_CONTABILE.map((riga) => (riga.startsWith("Importo") ? "Importo|€ 1.275,00" : riga));
 const DUE_MESI = unPdf({ testo: "Bonifico di prova di 2.550,00 EUR a Marta Ferri, marzo e aprile" });
 const C_E = "Nel documento c'è l'importo: 1.275,00\u00a0€.";
 const LEGGE = "Controlliamo che ci sia l'importo…";
@@ -89,7 +87,7 @@ test.describe("è il file giusto?", () => {
     await scegli(pagina, unPdf());
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await expect(riquadro(pagina)).toHaveCount(0);
-    expect(strumenti().filter((p) => p.includes("tesseract"))).toEqual([]);
+    expect(strumenti().map((p) => p.replace(/^.*\//, "").replace(/-[\w-]{8}\.js$/, ".js"))).toEqual(["leggi-il-documento.js", "pdf.js", "pdf.worker.min.mjs"]);
     await guarda(pagina, "p7-7l-importo-trovato");
     await premi(pagina, INVIA);
     await inviata(pagina);
@@ -132,9 +130,13 @@ test.describe("è il file giusto?", () => {
     const { pagina } = await entra(browser);
     await scegli(pagina, BOLLETTA);
     await avvisa(pagina, NON_C_E);
-    await pagina.getByLabel(ALTRO, { exact: true }).setInputFiles(pdf(unPdf()));
+    // Con la tastiera: «Scegli un altro file» sparisce con l'avviso, e si resta su ciò che ne prende il posto.
+    const altro = pagina.getByLabel(ALTRO, { exact: true });
+    await altro.focus();
+    await altro.setInputFiles(pdf(unPdf()));
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await expect(riquadro(pagina)).toHaveCount(0);
+    await expect(pulsante(pagina, INVIA)).toBeFocused();
     // La bolletta si legge piano, e intanto si sceglie quello giusto.
     await pagina.route("**/pdf.worker.min.mjs", async (strada) => {
       await new Promise((r) => setTimeout(r, 1500));
@@ -146,6 +148,17 @@ test.describe("è il file giusto?", () => {
     await expect(pagina.getByText(C_E)).toBeVisible(LETTA);
     await pagina.waitForTimeout(2500);
     await expect(riquadro(pagina)).toHaveCount(0);
+    // E al contrario: chi è su «Invia» quando arriva l'avviso trova l'avviso.
+    await scegli(pagina, BOLLETTA);
+    await pulsante(pagina, INVIA).focus();
+    await avvisa(pagina, NON_C_E);
+    await expect(riquadro(pagina)).toBeFocused();
+    // Chi intanto è andato altrove resta dov'è.
+    await scegli(pagina, BOLLETTA);
+    await pulsante(pagina, INVIA).focus();
+    await pagina.getByRole("radio").first().focus();
+    await avvisa(pagina, NON_C_E);
+    await expect(pagina.getByRole("radio").first()).toBeFocused();
     await pagina.context().close();
   });
 

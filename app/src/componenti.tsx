@@ -190,6 +190,7 @@ export function PulsanteConPerche({
   id,
   occupato = false,
   secondario = false,
+  premi,
 }: {
   testo: string;
   perche: string | null;
@@ -197,17 +198,22 @@ export function PulsanteConPerche({
   occupato?: boolean;
   // Grigio, quando non è la cosa da fare adesso.
   secondario?: boolean;
+  // Non manda il modulo in cui sta: fa questo.
+  premi?: (evento: React.MouseEvent) => void;
 }) {
   const [annuncio, setAnnuncio] = useState(0);
   return (
     <div className="flex flex-col gap-2 laterale:flex-1">
       <button
-        type="submit"
+        type={premi ? "button" : "submit"}
         disabled={occupato}
         aria-disabled={perche ? true : undefined}
         aria-describedby={perche ? id : undefined}
         onClick={(evento) => {
-          if (!perche) return;
+          if (!perche) {
+            premi?.(evento);
+            return;
+          }
           evento.preventDefault();
           setAnnuncio((n) => n + 1);
         }}

@@ -42,20 +42,24 @@ export function useLaCifra(cosa: DaLeggere | null, attese: readonly number[], pa
 // «importo»: quale manca, in parole; «chi»: chi vedrà il documento; «foto»: quante, zero se è un PDF.
 export type InParole = { importo: string; chi: readonly string[]; foto: number };
 export function avvisoInParole(avviso: Avviso, { importo, chi, foto }: InParole): { titolo: string; testo: string } {
-  const loVede = `${chi.length > 1 ? "vedranno" : "vedrà"} ${chi.join(" e ")}`;
-  if (avviso === "manca") return { titolo: "Hai scelto il file giusto?", testo: `Non troviamo ${importo}. Questo documento lo ${loVede}.` };
-  if (avviso === "non-parte") return { titolo: "Questa volta non riusciamo a controllare l'importo.", testo: `Guarda tu che sia la contabile giusta: la ${loVede}.` };
-  if (foto === 0) return { titolo: "Questo PDF non si legge bene.", testo: `Non possiamo controllare l'importo. Guarda tu che sia la contabile giusta: la ${loVede}.` };
+  const loVede = `${chi.length > 1 ? "vedranno" : "vedrà"} ${chi.join(" e ")}.`.replace(/\.\.$/, ".");
+  if (avviso === "manca") return { titolo: "Hai scelto il file giusto?", testo: `Non troviamo ${importo}. Questo documento lo ${loVede}` };
+  if (avviso === "non-parte") return { titolo: "Questa volta non riusciamo a controllare l'importo.", testo: `Guarda tu che sia la contabile giusta: la ${loVede}` };
+  if (foto === 0) return { titolo: "Questo PDF non si legge bene.", testo: `Non possiamo controllare l'importo. Guarda tu che sia la contabile giusta: la ${loVede}` };
   return foto > 1
-    ? { titolo: "Queste foto non si leggono bene.", testo: `Non possiamo controllare l'importo. Prova a rifarle con più luce, oppure caricale così: le ${loVede}.` }
-    : { titolo: "Questa foto non si legge bene.", testo: `Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la ${loVede}.` };
+    ? { titolo: "Queste foto non si leggono bene.", testo: `Non possiamo controllare l'importo. Prova a rifarle con più luce, oppure caricale così: le ${loVede}` }
+    : { titolo: "Questa foto non si legge bene.", testo: `Non possiamo controllare l'importo. Prova a rifarla con più luce, oppure caricala così: la ${loVede}` };
 }
 export const rifaiOScegli = (avviso: Avviso | null, foto: number) => (avviso === "non-si-legge" && foto === 1 ? "Rifai la foto" : "Scegli un altro file");
 
 const AVVISO = "cifra-avviso";
+// «La contabile è caricata.»
+export const CARICATA = "contabile-caricata";
+// Dove si sceglie il file: sotto l'avviso c'è lo stesso, e quando l'avviso se ne va resta questo.
+export const IL_FILE = "file";
 // «Invia», con ciò che si sa della cifra. Chi preme mentre si legge non preme due volte: si aspetta, e poi parte o si vede l'avviso. Aspettare vale per
 // ciò che si leggeva allora: se intanto cambia il file o il mese, si preme di nuovo. «fin qui»: tutto ciò che si vede fino ai pulsanti.
-export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: string, manda: () => unknown) {
+export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: string, manda: () => unknown, caricata: boolean) {
   const [premuto, setPremuto] = useState<string | null>(null);
   const aspetta = premuto !== null && premuto === quale && stato === "leggo";
   const troppoPresto = useIlTempoDiVederla(`${finQui} ${avviso ?? ""}`);
@@ -75,10 +79,16 @@ export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: st
   // Con l'avviso i pulsanti cambiano: chi era su uno di quelli spariti, con la tastiera, non riparte dalla cima della pagina.
   const eraQui = useRef(false);
   useEffect(() => {
+    const eQui = () => {
+      eraQui.current = zona.current?.contains(document.activeElement) ?? false;
+    };
     const segui = ({ type, target }: FocusEvent) => {
-      if (type === "focusin") eraQui.current = zona.current?.contains(target as Node) ?? false;
-      // Se è sparito non se n'è andato lui.
-      else if ((target as Node).isConnected) eraQui.current = false;
+      if (type === "focusin") eQui();
+      // Se il pulsante è sparito, o si è spento mentre parte, non se n'è andato chi premeva. Il browser lo dice un attimo prima di toglierlo: si guarda dopo.
+      else
+        queueMicrotask(() => {
+          if ((target as Node).isConnected && !(target as HTMLElement).matches(":disabled")) eQui();
+        });
     };
     document.addEventListener("focusin", segui);
     document.addEventListener("focusout", segui);
@@ -89,9 +99,10 @@ export function useInviaConLaCifra({ quale, stato, avviso }: LaCifra, finQui: st
   }, []);
   useLayoutEffect(() => {
     if (!eraQui.current || document.activeElement !== document.body) return;
-    if (avviso) guardaLAvviso();
-    else zona.current?.querySelector<HTMLElement>("button[type=submit]")?.focus();
-  }, [avviso]);
+    if (caricata) document.getElementById(CARICATA)?.focus();
+    else if (avviso) guardaLAvviso();
+    else (zona.current?.querySelector("button") ?? document.getElementById(IL_FILE))?.focus();
+  }, [avviso, caricata]);
   // «comunque»: vale per questa volta, e non si tiene da nessuna parte.
   const premi = (evento: { preventDefault: () => void; timeStamp: number }, comunque = false) => {
     evento.preventDefault();

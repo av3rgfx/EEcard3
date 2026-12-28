@@ -127,6 +127,7 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
   const dove = mesi && new URLSearchParams({ modulo: pagina.modulo, per: pagina.per, a: mesi.aId, mesi: mesi.mesi.join(","), ...(sostituisce !== null && { sostituisce }) });
   const contabile = useLaContabile({
     doveLeFoto: `/casa/${pagina.casaId}/contabile/foto`,
+    senzaRimedio: "Questa foto non è arrivata. Ricarica la pagina e riprova; puoi anche farne a meno.",
     strada: dove ? `/casa/${pagina.casaId}/contabile/file?${dove.toString()}` : null,
     attese: mesi?.bastano ?? [],
     inParole,
@@ -147,11 +148,6 @@ function DaMandare({ pagina, seNonParte }: { pagina: Pagina; seNonParte: (perche
     ridisegnata: String(scelte.length),
   });
   const { mostrato, corpo, errore, daFoto, siPuoInviare } = contabile;
-  // Il server dice che qui non c'è più niente da mandare: la pagina riletta dice com'è adesso.
-  const { rileggi } = contabile.fotografate;
-  useEffect(() => {
-    if (rileggi > 0) void revalidate();
-  }, [rileggi, revalidate]);
   // La pagina si è riletta da sola, e non c'è più niente da mandare: chi non guarda lo schermo deve sentirlo.
   const niente = useRef<HTMLParagraphElement>(null);
   const cEraDaMandare = useRef(scelte.length > 0);

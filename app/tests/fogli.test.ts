@@ -20,6 +20,7 @@ function banco(sempre?: (testo: string, volta: number) => Risposta, lento: { rad
   let massimo = 0;
   const guardate: string[] = [];
   const strumenti: Strumenti = {
+    senzaRimedio: "Che cosa fare, lo dice chi manda.",
     async percheNonVa(file) {
       const testo = await file.text();
       guardate.push(testo);

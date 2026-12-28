@@ -138,3 +138,6 @@ export function unaSchermata({ cifra = "1.275,00 €", scura = false, titolo = "
     ${scritta(60, 90, 38, "#fff", "21:14")}${scritta(60, 250, 52, "#fff", titolo)}${scritta(60, 400, 96, "#fff", cifra)}<rect x="40" y="620" width="1000" height="${String(righe.length * 150 + 60)}" rx="28" fill="${carta}"/>
     ${righe.map((r, n) => scritta(90, 710 + n * 150, 34, grigio, r.split("|")[0] ?? "") + scritta(90, 765 + n * 150, 42, scuro, r.split("|")[1] ?? "")).join("")}<rect x="60" y="2120" width="960" height="120" rx="60" fill="#0b57d0"/>${scritta(430, 2195, 42, "#fff", "Condividi")}</svg>`)).png().toBuffer();
 }
+// La stessa, come lo strumento la legge sempre; e una bolletta, scelta per sbaglio.
+export const SUL_FOGLIO = DELLA_CONTABILE.map((riga) => (riga.startsWith("Importo") ? "Importo|€ 1.275,00" : riga));
+export const DELLA_BOLLETTA = ["Fornitore|LUCE VIVA S.p.A.", "Cliente|LUCA BENASSI", "Numero cliente|1275", "Periodo|Gennaio e febbraio 2027", "Consumo|312 kWh", "Totale da pagare|84,20 EUR", "Da pagare entro|20 marzo 2027"];

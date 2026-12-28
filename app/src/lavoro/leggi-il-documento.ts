@@ -85,8 +85,8 @@ export async function conIlPdf<T>(file: Blob, segnale: AbortSignal, lavoro: (pag
   segnale.throwIfAborted();
   const port = new Worker(`${__STRUMENTI__.pdf}/pdf.worker.min.mjs`, { type: "module" });
   const worker = PDFWorker.create({ port, verbosity: VerbosityLevel.ERRORS });
-  // Le scritte si disegnano tracciandole: le pagine non caricano i caratteri di un PDF.
-  const compito = getDocument({ data, worker, verbosity: VerbosityLevel.ERRORS, wasmUrl: `${__STRUMENTI__.pdf}/`, useWorkerFetch: true, disableFontFace: true, disableWorkerRendering: true, isImageDecoderSupported: false });
+  // Le scritte si disegnano tracciandole: le pagine non caricano i caratteri di un PDF. «useSystemFonts»: senza, chiede al sito caratteri che non ci sono.
+  const compito = getDocument({ data, worker, verbosity: VerbosityLevel.ERRORS, wasmUrl: `${__STRUMENTI__.pdf}/`, useWorkerFetch: true, disableFontFace: true, useSystemFonts: true, disableWorkerRendering: true, isImageDecoderSupported: false });
   try {
     return await conUnWorker(port, segnale, async () => {
       const documento = await compito.promise;

@@ -1,0 +1,198 @@
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { DELLA_BOLLETTA, fotoDelFoglio, SUL_FOGLIO } from "../prova/foto-finte.ts";
+import { unPdf } from "../prova/pdf-finti.ts";
+import { caricaViaDeiTigli } from "../prova/via-dei-tigli.ts";
+import { applicaMigrazioni } from "../src/db.server.ts";
+import { canoniDelMese } from "../src/notte/canoni.server.ts";
+import { databaseVuoto } from "../tests/aiuto.ts";
+import { casaN, creaCasa, incassaIn } from "../tests/incassi.ts";
+import { accendiAllOra, campoDellaContabile, COMPUTER, guarda, nonEsceDiLato, saraEntra, senzaErroriDiAccessibilita, TELEFONO } from "./aiuto.ts";
+
+// La contabile di ƎE in «Registra la consegna», con lo stesso pezzo di chi abita (pezzo 7, sessione 7l): il PDF o le foto, le linee, e il netto cercato
+// prima di caricarla. Giovedì 4 marzo 2027 dalle 10, in un database suo che alla fine sparisce. Case, banche e persone sono inventate.
+const APP = "http://localhost:3137";
+const [FEBBRAIO, MARZO] = ["2027-02-01", "2027-03-01"];
+const LETTA = { timeout: 30_000 };
+const IL_TEMPO_DI_LEGGERE = 900;
+const BOLLETTA = unPdf({ testo: "Luce Viva S.p.A., bolletta 1275 del 2 marzo 2027: da pagare 84,20 EUR" });
+const C_E = "Nel documento c'è l'importo: 1.275,00\u00a0€.";
+const NON_C_E = (netto: string) => `Hai scelto il file giusto? Non troviamo il netto della consegna (${netto}\u00a0€). Questo documento lo vedrà Marta Ferri.`;
+const [ALTRO, COMUNQUE, CARICA, REGISTRA] = ["Scegli un altro file", "Carica comunque", "Carica la contabile", "Registra la consegna"];
+
+test.use({ baseURL: APP, viewport: COMPUTER });
+test.describe.configure({ timeout: 90_000 });
+test.describe("la contabile di Sara", () => {
+  let prova: Awaited<ReturnType<typeof databaseVuoto>>;
+  let spegni = () => Promise.resolve();
+  const diSolito = process.env.DATABASE_URL;
+  test.beforeAll(async () => {
+    prova = await databaseVuoto();
+    process.env.DATABASE_URL = prova.url;
+    const { pool, db } = prova;
+    await applicaMigrazioni(db);
+    await caricaViaDeiTigli(db);
+    await pool.query("update account set benvenuto_visto_il = now()");
+    // Una casa per prova. Il compenso non si trattiene: il netto è il canone. La casa 1 ha due mesi da consegnare.
+    for (const n of [1, 2, 3, 4, 5]) await creaCasa(pool, n, { dal: FEBBRAIO, attivaDal: FEBBRAIO, canone: 127_500, oneri: 0, nonTrattenuto: true });
+    for (const mese of [FEBBRAIO, MARZO]) await db.transaction((tx) => canoniDelMese.fai(tx, mese));
+    for (const n of [1, 2, 3, 4, 5]) await incassaIn(pool, n, { parti: [[FEBBRAIO, 127_500]], giorno: "2027-03-02" });
+    await incassaIn(pool, 1, { parti: [[MARZO, 127_500]], giorno: "2027-03-03" });
+    await pool.query("update casa set consegna_preferita = 'bonifico'");
+    spegni = await accendiAllOra("2027-03-04T10:00:00+01:00", 3137);
+  });
+  test.afterAll(async () => {
+    await spegni();
+    process.env.DATABASE_URL = diSolito;
+    await prova.chiudi();
+  });
+
+  const apri = async (page: Page, context: BrowserContext, casa: number) => {
+    await saraEntra(page, context);
+    const richieste: string[] = [];
+    page.on("request", (r) => void richieste.push(`${r.method()} ${new URL(r.url()).pathname}`));
+    await page.goto(`/lavoro/case/${casaN(casa)}/consegna`);
+    return { strumenti: () => richieste.filter((r) => /strumenti|leggi-il-documento|controlla-il-foglio/.test(r)), mandate: () => richieste.filter((r) => /^POST .*\/contabile/.test(r)).map((r) => r.replace(/^.*\/consegna/, "")) };
+  };
+  const file = (buffer: Buffer, name: string) => ({ name, buffer, mimeType: name.endsWith(".pdf") ? "application/pdf" : "image/jpeg" });
+  const pulsante = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
+  const premi = async (page: Page, nome: string) => {
+    await page.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pulsante(page, nome).click();
+  };
+  const riquadro = (page: Page) => page.locator("#cifra-avviso");
+  const caricata = (page: Page) => page.getByText("La contabile è caricata.");
+  const siRegistra = (page: Page) => expect(pulsante(page, REGISTRA)).not.toHaveAttribute("aria-disabled", "true");
+  const nonSiRegistra = (page: Page) => expect(pulsante(page, REGISTRA)).toHaveAttribute("aria-disabled", "true");
+  const registrata = async (page: Page, casa: number) => {
+    await premi(page, REGISTRA);
+    await expect(page.getByRole("heading", { level: 1, name: /^Consegna registrata/ })).toBeVisible(LETTA);
+    const { rows } = await prova.pool.query<{ peso: number }>("select length(c.contenuto) as peso from contabile_della_consegna c join consegna g on g.id = c.consegna_id where g.casa_id = $1", [casaN(casa)]);
+    expect(rows).toHaveLength(1);
+  };
+  const perTutti = async (page: Page, nome: string) => {
+    await guarda(page, nome);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await nonEsceDiLato(page);
+    await page.setViewportSize(COMPUTER);
+  };
+
+  test("il PDF con il netto parte da solo; se poi il netto cambia lo dice, e si registra lo stesso", async ({ page, context }) => {
+    const { strumenti, mandate } = await apri(page, context, 1);
+    await expect(page.getByRole("status").filter({ hasText: "Da consegnare a" })).toContainText("2.550,00\u00a0€");
+    await nonSiRegistra(page);
+    await expect(pulsante(page, REGISTRA)).toHaveAccessibleDescription("Carica la contabile del bonifico: il PDF della banca, una schermata o una foto del foglio.");
+    expect(strumenti()).toEqual([]);
+    await perTutti(page, "p7-7l-sara-prima");
+    await page.getByRole("checkbox", { name: /^Marzo/ }).uncheck();
+    await campoDellaContabile(page).setInputFiles(file(unPdf(), "bonifico.pdf"));
+    await expect(caricata(page)).toBeVisible(LETTA);
+    await expect(page.getByText(C_E)).toBeVisible();
+    expect(mandate()).toEqual(["/contabile"]);
+    expect(strumenti().filter((r) => /tesseract|foglio/.test(r))).toEqual([]);
+    await siRegistra(page);
+    await perTutti(page, "p7-7l-sara-netto-trovato");
+    // Rimette marzo: il bonifico è di 1.275,00 €, e adesso ne servono 2.550,00.
+    await page.getByRole("checkbox", { name: /^Marzo/ }).check();
+    await expect(riquadro(page)).toHaveText(NON_C_E("2.550,00"), LETTA);
+    await expect(caricata(page)).toBeVisible();
+    // Un pulsante arancione solo: per cambiarla c'è «Cambia file».
+    await expect(pulsante(page, COMUNQUE)).toHaveCount(0);
+    await expect(page.getByLabel(ALTRO, { exact: true })).toHaveCount(0);
+    await siRegistra(page);
+    await perTutti(page, "p7-7l-sara-netto-cambiato");
+    await page.getByRole("checkbox", { name: /^Marzo/ }).uncheck();
+    await expect(riquadro(page)).toHaveCount(0, LETTA);
+    expect(mandate()).toEqual(["/contabile"]);
+    await registrata(page, 1);
+  });
+
+  test("la bolletta scelta per sbaglio: non parte finché Sara non decide, e si può caricare lo stesso, anche con la tastiera", async ({ page, context }) => {
+    const { mandate } = await apri(page, context, 2);
+    await page.setViewportSize(TELEFONO);
+    await campoDellaContabile(page).setInputFiles(file(BOLLETTA, "bolletta.pdf"));
+    await expect(riquadro(page)).toHaveText(NON_C_E("1.275,00"), LETTA);
+    expect(mandate()).toEqual([]);
+    await nonSiRegistra(page);
+    await perTutti(page, "p7-7l-sara-netto-non-trovato");
+    await senzaErroriDiAccessibilita(page);
+    // Chi preme subito non l'ha ancora visto.
+    await page.waitForTimeout(IL_TEMPO_DI_LEGGERE);
+    await pulsante(page, COMUNQUE).focus();
+    await expect(riquadro(page)).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    await expect(caricata(page)).toBeFocused(LETTA);
+    expect(mandate()).toEqual(["/contabile"]);
+    await registrata(page, 2);
+  });
+
+  test("la foto del foglio: le linee, il netto, e si carica con un tocco; la stessa foto un'altra volta è «Questo foglio»", async ({ page, context }) => {
+    const { mandate } = await apri(page, context, 3);
+    const foto = file(await fotoDelFoglio({ righe: SUL_FOGLIO }), "foto.jpg");
+    await campoDellaContabile(page).setInputFiles(foto);
+    await expect(pulsante(page, "Raddrizza il foglio")).toBeVisible(LETTA);
+    await expect(pulsante(page, CARICA)).toHaveAccessibleDescription("Prima raddrizza il foglio, o usa la foto così com'è.");
+    await perTutti(page, "p7-7l-sara-linee");
+    await premi(page, "Usa così com'è");
+    await expect(page.getByText(C_E)).toBeVisible(LETTA);
+    await expect(caricata(page)).toHaveCount(0);
+    await nonSiRegistra(page);
+    await perTutti(page, "p7-7l-sara-foto");
+    await premi(page, CARICA);
+    await expect(caricata(page)).toBeFocused(LETTA);
+    await expect(page.getByText("Contabile fotografata1 pagina")).toBeVisible();
+    await perTutti(page, "p7-7l-sara-foto-caricata");
+    expect(mandate().filter((m) => m === "/contabile")).toHaveLength(1);
+    await registrata(page, 3);
+
+    await page.goto(`/lavoro/case/${casaN(4)}/consegna`);
+    await campoDellaContabile(page).setInputFiles(foto);
+    await expect(pulsante(page, "Raddrizza il foglio")).toBeVisible(LETTA);
+    await premi(page, "Usa così com'è");
+    await expect(page.getByText(C_E)).toBeVisible(LETTA);
+    await premi(page, CARICA);
+    await expect(page.getByRole("alert")).toHaveText(/^Questo foglio è già la contabile di un'altra consegna: n\.\s\d+\/2027/, LETTA);
+    await expect(caricata(page)).toBeVisible();
+    await siRegistra(page);
+  });
+
+  test("la foto della bolletta avvisa; se lo strumento non arriva si carica lo stesso; e vale l'ultimo file scelto", async ({ page, context }) => {
+    const { mandate } = await apri(page, context, 5);
+    await page.setViewportSize(TELEFONO);
+    await campoDellaContabile(page).setInputFiles(file(await fotoDelFoglio({ righe: DELLA_BOLLETTA }), "bolletta.jpg"));
+    // Le linee, se il foglio si trova.
+    const comE = pulsante(page, "Usa così com'è");
+    await expect(comE.or(page.getByText("Pronta da inviare."))).toBeVisible(LETTA);
+    if (await comE.isVisible()) await premi(page, "Usa così com'è");
+    await expect(riquadro(page)).toHaveText(NON_C_E("1.275,00"), LETTA);
+    expect(mandate().filter((m) => m === "/contabile")).toEqual([]);
+    await perTutti(page, "p7-7l-sara-foto-della-bolletta");
+    await page.setViewportSize(TELEFONO);
+    // Lo strumento dei PDF non arriva: non si sa, e lo si dice.
+    await page.route("**/strumenti/**", (strada) => strada.abort());
+    await page.getByLabel(ALTRO, { exact: true }).setInputFiles(file(BOLLETTA, "bolletta.pdf"));
+    await expect(riquadro(page)).toHaveText("Questa volta non riusciamo a controllare l'importo. Guarda tu che sia la contabile giusta: la vedrà Marta Ferri.", LETTA);
+    await perTutti(page, "p7-7l-sara-controllo-che-non-parte");
+    await page.unroute("**/strumenti/**");
+    // Mentre la prima è in viaggio se ne sceglie un'altra: conta quella.
+    const inViaggio: (() => void)[] = [];
+    await page.route("**/consegna/contabile", async (strada) => {
+      await new Promise<void>((arriva) => inViaggio.push(arriva));
+      await strada.continue().catch(() => undefined);
+    });
+    await premi(page, COMUNQUE);
+    await expect(pulsante(page, REGISTRA)).toHaveAccessibleDescription("La contabile si sta caricando.");
+    await expect.poll(() => inViaggio.length).toBe(1);
+    await campoDellaContabile(page).setInputFiles(file(unPdf({ testo: "Bonifico di 1.275,00 EUR a Marta Ferri, quello giusto" }), "giusto.pdf"));
+    await expect(page.getByText(C_E)).toBeVisible(LETTA);
+    await expect.poll(() => inViaggio.length).toBe(2);
+    inViaggio[0]?.();
+    await page.waitForTimeout(500);
+    await expect(caricata(page)).toHaveCount(0);
+    await nonSiRegistra(page);
+    inViaggio[1]?.();
+    await expect(caricata(page)).toBeVisible(LETTA);
+    await registrata(page, 5);
+    const { rows } = await prova.pool.query<{ contenuto: Buffer }>("select c.contenuto from contabile_della_consegna c join consegna g on g.id = c.consegna_id where g.casa_id = $1", [casaN(5)]);
+    expect(rows[0]?.contenuto.toString("latin1")).toContain("quello giusto");
+  });
+});
