@@ -171,7 +171,8 @@ test.describe.serial("Dove si paga: il conto di Marta", () => {
       await r.continue().catch(() => undefined);
     });
     riletture.length = 0;
-    await luca.getByRole("button", { name: "Copia: Causale" }).click();
+    // I cento euro in più mancavano anche ai mesi di prima: una causale per ognuno.
+    await luca.getByRole("button", { name: "Copia: Causale per marzo", exact: true }).click();
     await luca.getByRole("link", { name: "Ricevute" }).first().click();
     await expect(luca).toHaveURL(/\/ricevute$/);
     lascia();

@@ -332,6 +332,30 @@ test.describe("la contabile di Sara", () => {
     await expect(riquadro(page)).toHaveCount(0);
   });
 
+  test("un PDF con la password: il rifiuto arriva da solo, e chi intanto scrive il numero della fattura resta dov'è", async ({ page, context }) => {
+    const { mandate } = await apri(page, context, 6);
+    // Il server ci mette un momento, come quando la rete è lenta.
+    await page.route(/\/consegna\/contabile/, async (r) => {
+      await new Promise((fatto) => setTimeout(fatto, 1_500));
+      await r.continue();
+    });
+    const fattura = page.getByLabel("Fattura del compenso");
+    const rifiuto = page.getByText("Questo PDF non si apre: è rovinato, o protetto da una password.");
+    await campoDellaContabile(page).setInputFiles(file(unPdf({ protetto: true }), "banca.pdf"));
+    await fattura.click();
+    await fattura.pressSequentially("1234567", { delay: 20 });
+    await expect(rifiuto).toBeVisible(LETTA);
+    await fattura.pressSequentially("890/2", { delay: 20 });
+    await expect(fattura).toBeFocused();
+    await expect(fattura).toHaveValue("1234567890/2");
+    // Chi non sta facendo altro ci arriva da solo, come prima.
+    await campoDellaContabile(page).setInputFiles(file(unPdf({ protetto: true, testo: "un altro" }), "altra.pdf"));
+    await fattura.blur();
+    await expect(rifiuto).toHaveCount(0);
+    await expect(rifiuto).toBeFocused(LETTA);
+    expect(mandate()).toEqual(["/contabile", "/contabile"]);
+  });
+
   test("con una foto già scelta si cambia il compenso, o il mezzo: la foto resta, e chi scrive resta dov'è", async ({ page, context }) => {
     await apri(page, context, 7);
     await campoDellaContabile(page).setInputFiles(file(await unaFoto(), "foto.jpg"));

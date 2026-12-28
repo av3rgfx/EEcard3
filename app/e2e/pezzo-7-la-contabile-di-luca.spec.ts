@@ -9,7 +9,7 @@ import { applicaMigrazioni } from "../src/db.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { arrivaIn, creaCasa } from "../tests/incassi.ts";
-import { accendiAllOra, chiediIlCodice, clienteEntra, guarda, saraEntra, schermata, TELEFONO, ultimoCodice, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, chiediIlCodice, clienteEntra, dopoAverGuardato, guarda, saraEntra, schermata, TELEFONO, ultimoCodice, ultimoMessaggio } from "./aiuto.ts";
 
 // «La contabile di Luca» (pezzo 7, sessione 7h; docs/storie-di-prova.md, «Pezzo 7», storia 2): Luca manda il PDF della banca, se vuole, e
 // Marta lo guarda accanto a «Ricevuto». Mercoledì 3 marzo 2027 dalle 10, in un database suo che alla fine sparisce; ogni prova riparte da
@@ -235,8 +235,10 @@ test.describe("la contabile di Luca", () => {
     await expect(luca.getByText("Scegli per quale canone è il bonifico.")).toBeVisible();
     expect(await contabili()).toEqual([]);
     await luca.getByRole("radio", { name: /^aprile · 1\.275,00/ }).check();
+    // Nel documento c'è la cifra dei due mesi: per aprile da solo si chiede, e decide lui.
+    await expect(luca.getByRole("status").filter({ hasText: "Non troviamo l'importo dell'affitto di aprile" })).toBeVisible();
     await luca.waitForTimeout(IL_TEMPO_DI_LEGGERE);
-    await invia(luca).click();
+    await luca.getByRole("button", { name: "Carica comunque" }).click();
     await expect(luca.getByRole("heading", { level: 1 })).toHaveText("Contabile di aprile");
     await expect(luca.getByText("Contabile inviata a Marta Ferri.")).toBeVisible();
     expect(await contabili()).toEqual([null]);
@@ -367,13 +369,19 @@ test.describe("la contabile di Luca", () => {
     await guarda(marta, "p7-7h-due-contabili");
     await marta.getByRole("link", { name: "È arrivato di meno" }).click();
     await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).fill("637,50");
+    await dopoAverGuardato(marta);
     await marta.getByRole("radio", { name: "Luca Benassi, contabile inviata il 3 marzo" }).check();
     await guarda(marta, "p7-7h-di-chi-sono");
-    // Dalla tastiera. Invio due volte: il secondo è già su «Annulla», e non si registra niente; la cifra e la scelta restano.
+    // Dalla tastiera. Un secondo Invio, appena c'è «Annulla», non lo preme; dopo averlo guardato sì, e non si registra niente: la cifra e la scelta restano.
     await marta.getByRole("textbox", { name: "Quanto è arrivato sul conto?" }).focus();
     await marta.keyboard.press("Enter");
-    await expect(marta.getByRole("main").getByRole("button", { name: "Annulla" })).toBeFocused();
+    const annulla = marta.getByRole("main").getByRole("button", { name: "Annulla" });
+    await expect(annulla).toBeFocused();
     await marta.keyboard.press("Enter");
+    await expect(annulla).toBeFocused();
+    await dopoAverGuardato(marta);
+    await marta.keyboard.press("Enter");
+    await expect(annulla).toHaveCount(0);
     await marta.waitForTimeout(8_500);
     expect(await arrivi()).toEqual([]);
     await expect(marta.getByRole("radio", { name: "Luca Benassi, contabile inviata il 3 marzo" })).toBeChecked();
@@ -398,6 +406,7 @@ test.describe("la contabile di Luca", () => {
     // Prima di dirlo non si conferma.
     await expect(marta.getByText("Scegli di chi sono i soldi arrivati.")).toBeVisible();
     await expect(marta.getByRole("radio")).toHaveCount(2);
+    await dopoAverGuardato(marta);
     await marta.getByRole("radio", { name: "Di un altro, o non lo so" }).check();
     await guarda(marta, "p7-7h-una-sola-di-chi-sono");
     await marta.getByRole("button", { name: "Conferma 637,50\u00a0€" }).click();

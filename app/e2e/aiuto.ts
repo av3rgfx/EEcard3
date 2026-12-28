@@ -92,6 +92,29 @@ export async function scriviLaRegola(modulo: Locator) {
   await modulo.getByRole("group", { name: "IVA" }).getByLabel("Compresa", { exact: true }).check();
 }
 
+// Ciò che è appena comparso non risponde finché non si è avuto il tempo di vederlo (useTuttoDaVedere, 700 ms).
+export const dopoAverGuardato = (pagina: Page) => pagina.waitForTimeout(900);
+
+// Più tocchi nello stesso punto dello schermo, con quei millisecondi in mezzo, e che cosa c'era sotto il dito ogni volta. Partono dalla pagina,
+// con il suo orologio: contati da qui, con la macchina lenta, l'intervallo non sarebbe quello.
+export const toccaLiStesso = (pagina: Page, punto: { x: number; y: number }, attese: readonly number[] = [150]) =>
+  pagina.evaluate(
+    async ({ x, y, attese }) => {
+      const tocca = () => {
+        const li = document.elementFromPoint(x, y);
+        li?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        return li?.closest("button, a, summary")?.textContent ?? "";
+      };
+      const toccati = [tocca()];
+      for (const attesa of attese) {
+        await new Promise((fatto) => setTimeout(fatto, attesa));
+        toccati.push(tocca());
+      }
+      return toccati;
+    },
+    { ...punto, attese: [...attese] },
+  );
+
 export const TELEFONO = { width: 390, height: 844 };
 export const COMPUTER = { width: 1440, height: 900 };
 

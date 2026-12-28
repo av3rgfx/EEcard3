@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, principaleNelFoglio, secondarioNelFoglio } from "../componenti.tsx";
+import { cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, principaleNelFoglio, secondarioNelFoglio, useDaUnaPagina, useTuttoDaVedere } from "../componenti.tsx";
 import { ilGiorno } from "../guardiano/parole.ts";
 import { Icona } from "../icone.tsx";
 import { indirizzoBreve } from "./chi-e-dove.ts";
@@ -23,13 +23,15 @@ export function IncassoRegistrato({ incasso, torna, oggi }: { incasso: Registrat
   useEffect(() => {
     titolo.current?.focus();
   }, []);
+  // «Torna alla casa» compare con la pagina: il secondo di due tocchi su «Registra» porterebbe via chi non l'ha ancora letta (sessione 7m).
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   const file = `/lavoro/ricevute/${incasso.ricevutaId}`;
   const numero = numeroDellaRicevuta(incasso);
   const diCarta = Boolean(incasso.carta);
   const conBonifico = incasso.mezzo === "bonifico";
   const entro = incasso.daConsegnareEntro;
   return (
-    <div className={conIlFoglio}>
+    <div onClickCapture={daVedere} className={conIlFoglio}>
       <section aria-labelledby="registrato" className={carta}>
         <div className="flex flex-col gap-3">
           <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">

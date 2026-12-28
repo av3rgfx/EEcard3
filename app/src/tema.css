@@ -207,6 +207,17 @@
   }
 }
 /* La scheda «Tessera» lampeggia quando la tessera ci arriva. */
+/* Senza JavaScript la domanda è una pagina nuova, e il suo «Sì» può cadere dove c'era «Ricevuto»: per 0,7 secondi non c'è, e il secondo di due
+   tocchi veloci non registra niente (sessione 7m). Con JavaScript lo fa «useTuttoDaVedere». Vale anche con il movimento ridotto: non si muove. */
+@keyframes non-ancora {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+.fra-un-attimo {
+  animation: non-ancora 700ms;
+}
 @keyframes accorcia {
   to {
     transform: scaleX(0);

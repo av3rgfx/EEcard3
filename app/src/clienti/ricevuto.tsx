@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
-import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, pulsanteSulFondo, scelta, secondarioNelFoglio } from "../componenti.tsx";
+import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, pulsanteSulFondo, scelta, secondarioNelFoglio, useDaUnaPagina, useTuttoDaVedere } from "../componenti.tsx";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { conIlPunto } from "./giorni.ts";
 import { ConIlNumero } from "./chiama.tsx";
@@ -75,6 +75,9 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
   const occupato = invio.state !== "idle";
   const momento = attesa ? "attesa" : controllo === "controllo" ? "controllo" : "pulsante";
 
+  // Come per i soldi di chi abita (arrivo.tsx): il secondo di due tocchi non preme ciò che compare sotto il dito (sessione 7m).
+  const daVedere = useTuttoDaVedere(momento, useDaUnaPagina());
+
   useFraPoco(attesa, () => {
     setAttesa(false);
     // Se intanto la rete è caduta non è partito niente: il pulsante torna, spento, con il perché.
@@ -104,7 +107,7 @@ export function Ricevuto({ consegna, contabile, telefono, premuto }: { consegna:
     </a>
   );
   return (
-    <div ref={zona} className="flex flex-col gap-3 pt-3">
+    <div ref={zona} onClickCapture={daVedere} className="flex flex-col gap-3 pt-3">
       {momento === "attesa" ? (
         <PartePoi
           id={`parte-${consegna}`}
@@ -160,7 +163,9 @@ function LaDomanda({ modulo: Modulo, consegna, occupato, premuto }: { modulo: Re
       <input type="hidden" name="intento" value="ricevuto" />
       <input type="hidden" name="consegna" value={consegna} />
       <div className={filaDelFoglio}>
-        <PulsanteConPerche id={`domanda-${consegna}`} testo="Sì, ricevuto" perche={null} occupato={occupato} />
+        <div className="fra-un-attimo flex flex-col laterale:flex-1">
+          <PulsanteConPerche id={`domanda-${consegna}`} testo="Sì, ricevuto" perche={null} occupato={occupato} />
+        </div>
         <Link to={{ pathname, search: senzaLaDomanda.toString() }} replace className={`${secondarioNelFoglio} ${comeCollegamento}`}>
           Annulla
         </Link>

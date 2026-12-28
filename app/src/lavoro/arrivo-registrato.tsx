@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, secondarioNelFoglio } from "../componenti.tsx";
+import { cartaDelModulo as carta, comeCollegamento, filaDelFoglio, Importo, secondarioNelFoglio, useDaUnaPagina, useTuttoDaVedere } from "../componenti.tsx";
 import { Icona } from "../icone.tsx";
 import { verificatoInParole } from "./arrivo.ts";
 import type { ArrivoScrittoDaEE } from "./arrivo.server.ts";
@@ -19,9 +19,11 @@ export function ArrivoRegistrato({ arrivo: a, torna, oggi }: { arrivo: ArrivoScr
   useEffect(() => {
     titolo.current?.focus();
   }, []);
+  // «Torna alla casa» compare con la pagina: il secondo di due tocchi su «Registra» porterebbe via chi non l'ha ancora letta (sessione 7m).
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   const verificato = verificatoInParole(a, { aChi: a.aChi, da: a.da, oggi });
   return (
-    <section aria-labelledby="registrato" className={carta}>
+    <section onClickCapture={daVedere} aria-labelledby="registrato" className={carta}>
       <div className="flex flex-col gap-3">
         <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">
           <Icona nome="spunta" spessa className="size-6" />

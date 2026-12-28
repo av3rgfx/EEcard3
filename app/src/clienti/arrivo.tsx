@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavigationType, useActionData, useFetcher, useLocation, useNavigationType, useSearchParams } from "react-router";
-import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, scelta, secondarioNelFoglio, useIlTempoDiVederla } from "../componenti.tsx";
+import { Link, useActionData, useFetcher, useLocation, useSearchParams } from "react-router";
+import { comeCollegamento, Conferma, filaDelFoglio, fuocoLibero, pallino, PulsanteConPerche, scelta, secondarioNelFoglio, useDaUnaPagina, useTuttoDaVedere } from "../componenti.tsx";
 import { euro, importoScritto, leggiImporto, unita } from "../lavoro/importi.ts";
 import { Controllo, useConJavaScript, useControllo } from "../lavoro/una-volta-sola.tsx";
 import { QUANTO, troppo, type RicevutoInPagina } from "./arrivo.ts";
@@ -131,11 +131,10 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   // Prima ancora di «Ricevuto»: la contabile può essere dei soldi che ha già confermato (scelta C).
   const prima = r.primaChiede && parametri.get("altri") !== chiave(r) ? r.scritti.filter((s) => s.sempre && s.confermati && !altri.includes(s.id)) : [];
   const momento = attesa ? "attesa" : miei && arrivo.controllo === "controllo" ? "controllo" : daRispondere ? "domanda" : prima.length > 0 ? "gia" : meno ? "meno" : "pulsante";
-  // Dopo «Sono arrivati altri soldi» «Ricevuto» compare dove c'erano le risposte: il secondo tocco di chi preme due volte non lo prende.
-  // Senza JavaScript la risposta apre di nuovo la pagina, e vale lo stesso. Così anche da «Le mie case»: «Ricevuto» compare dove c'era la casa
-  // toccata. Aperta dall'indirizzo o da un messaggio, il primo tocco conta subito.
-  const daUnaPagina = useNavigationType() === NavigationType.Push;
-  const troppoPresto = useIlTempoDiVederla(altri, daUnaPagina || parametri.has("altri"));
+  // A ogni passo ciò che compare prende il posto di ciò che si è toccato: il secondo tocco di chi preme due volte non lo prende. Se no dopo
+  // «Ricevuto» premerebbe «Annulla», dopo «Annulla» di nuovo «Ricevuto», e alla domanda risponderebbe da solo (sessione 7m). Senza JavaScript la
+  // risposta apre di nuovo la pagina, e vale lo stesso; così anche da «Le mie case», dove «Ricevuto» compare al posto della casa toccata.
+  const daVedere = useTuttoDaVedere(`${r.mese} ${momento}`, useDaUnaPagina() || parametri.has("altri"));
 
   const tocca = (importo: string | null) => {
     if (occupato || !inRete) return;
@@ -182,7 +181,7 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
   const diLoro = momento === "gia" || chiude !== null;
   const confermaDi = (importo: string | null) => `Confermi ${unita(euro(importo === null ? r.manca : (centesimiDi(importo) ?? 0)))} per ${r.nome}.`;
   return (
-    <section ref={zona} aria-labelledby={id} className={`flex flex-col gap-3 ${r.daFare ? "rounded-interno border border-linea bg-tenue p-4" : "border-t border-linea pt-4"}`}>
+    <section ref={zona} onClickCapture={daVedere} aria-labelledby={id} className={`flex flex-col gap-3 ${r.daFare ? "rounded-interno border border-linea bg-tenue p-4" : "border-t border-linea pt-4"}`}>
       <div className="flex flex-col gap-1">
         <h2 id={id} className={`wrap-anywhere ${r.daFare ? "text-sezione" : "text-base font-forte"}`}>
           {unita(diLoro ? mandate(r.contabili) : r.titolo)}
@@ -270,7 +269,7 @@ export function RicevutoSulConto({ r, arrivo, principale, telefono }: { r: Ricev
             className={filaDelFoglio}
             onSubmit={(evento) => {
               evento.preventDefault();
-              if (!troppoPresto(evento)) tocca(null);
+              tocca(null);
             }}
           >
             <input type="hidden" name="ricevuto" value={chiave(r)} />
@@ -377,21 +376,11 @@ const LeContabili = ({ quali }: { quali: RicevutoInPagina["contabili"] }) =>
     </a>
   ));
 
-// La risposta compare dove c'era altro: per un momento non ascolta. «No, sono gli stessi» e «Annulla» rispondono sempre: non registrano niente.
-function Risposta({ testo, rispondi }: { testo: string; rispondi: () => void }) {
-  const troppoPresto = useIlTempoDiVederla();
-  return (
-    <button
-      type="button"
-      className={secondarioNelFoglio}
-      onClick={(evento) => {
-        if (!troppoPresto(evento)) rispondi();
-      }}
-    >
-      {testo}
-    </button>
-  );
-}
+const Risposta = ({ testo, rispondi }: { testo: string; rispondi: () => void }) => (
+  <button type="button" className={secondarioNelFoglio} onClick={rispondi}>
+    {testo}
+  </button>
+);
 
 // «È quello che ho già confermato»: con più contabili si dice quale. Chiude quella, e non aggiunge soldi.
 const quelloGiaConfermato = (contabili: RicevutoInPagina["contabili"], c: RicevutoInPagina["contabili"][number]) => (contabili.length > 1 ? `Sì, la contabile di ${c.di}` : "È quello che ho già confermato");
@@ -421,9 +410,7 @@ function SonoAltriSoldi({ scritti, contabili, sonoAltri, chiudi, annulla }: { sc
             }}
           />
         ))}
-      <button type="button" className={secondarioNelFoglio} onClick={annulla}>
-        {conLaContabile ? "Annulla" : "No, sono gli stessi"}
-      </button>
+      <Risposta testo={conLaContabile ? "Annulla" : "No, sono gli stessi"} rispondi={annulla} />
     </Domanda>
   );
 }
@@ -447,7 +434,6 @@ function Domanda({ testi, domanda, children }: { testi: string[]; domanda: strin
 // leggono prima di premere. Prima che la pagina abbia JavaScript le stesse risposte sono un modulo e un collegamento.
 function SonoQuesti({ r, arrivo, scritti, chiudi, sonoAltri }: { r: RicevutoInPagina; arrivo: Arrivo; scritti: Scritti; chiudi: (contabile: RicevutoInPagina["contabili"][number]) => void; sonoAltri: () => void }) {
   const altri = useIndirizzo({ altri: chiave(r) });
-  const troppoPresto = useIlTempoDiVederla();
   return (
     <>
       <Domanda testi={scritti.map((s) => s.testo)} domanda="Sono gli stessi soldi?">
@@ -458,7 +444,7 @@ function SonoQuesti({ r, arrivo, scritti, chiudi, sonoAltri }: { r: RicevutoInPa
             className="contents"
             onSubmit={(evento) => {
               evento.preventDefault();
-              if (!troppoPresto(evento)) chiudi(c);
+              chiudi(c);
             }}
           >
             {Object.entries({ intento: "gia-confermato", affitto: r.affitto, per: r.per, contabile: c.id, visti: scritti.map((s) => s.id).join(",") }).map(([nome, valore]) => (
@@ -474,7 +460,7 @@ function SonoQuesti({ r, arrivo, scritti, chiudi, sonoAltri }: { r: RicevutoInPa
           className={`${secondarioNelFoglio} ${comeCollegamento}`}
           onClick={(evento) => {
             evento.preventDefault();
-            if (!troppoPresto(evento)) sonoAltri();
+            sonoAltri();
           }}
         >
           Sono arrivati altri soldi
@@ -625,7 +611,9 @@ function SenzaJavaScript({ r, arrivo, modulo, importo, scritti, testo, children 
         </div>
       )}
       <div className={filaDelFoglio}>
-        <PulsanteConPerche id={`domanda-${r.affitto}`} testo={scritti.length > 0 ? "Sì, sono altri soldi" : testo} perche={null} occupato={arrivo.occupato} />
+        <div className="fra-un-attimo flex flex-col laterale:flex-1">
+          <PulsanteConPerche id={`domanda-${r.affitto}`} testo={scritti.length > 0 ? "Sì, sono altri soldi" : testo} perche={null} occupato={arrivo.occupato} />
+        </div>
         <Link to={indietro} replace className={`${secondarioNelFoglio} ${comeCollegamento}`}>
           Annulla
         </Link>

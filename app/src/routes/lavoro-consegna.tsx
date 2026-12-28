@@ -11,8 +11,10 @@ import {
   PulsanteConPerche,
   Riquadro,
   secondarioNelFoglio,
+  useDaUnaPagina,
   useFuocoSullErrore,
   useIlTempoDiVederla,
+  useTuttoDaVedere,
   pallino,
   scelta,
 } from "../componenti.tsx";
@@ -804,12 +806,14 @@ function Registrata({ consegna: c, appena, casa, oggi }: { consegna: ConsegnaReg
   useEffect(() => {
     titolo.current?.focus();
   }, []);
+  // «Torna alla coda» compare con la pagina: il secondo di due tocchi su «Registra» porterebbe via chi non l'ha ancora letta (sessione 7m).
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   const { ricevuta } = c;
   const conBonifico = c.mezzo === "bonifico";
   const numero = ricevuta && numeroDellaRicevuta(ricevuta);
   const file = ricevuta && `/lavoro/ricevute/${ricevuta.id}`;
   return (
-    <div className={conIlFoglio}>
+    <div onClickCapture={daVedere} className={conIlFoglio}>
       <section aria-labelledby="registrata" className={cartaDelModulo}>
         <div className="flex flex-col gap-3">
           <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-verde-fondo text-verde">

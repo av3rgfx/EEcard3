@@ -969,11 +969,12 @@ test.describe("Controlla il foglio", () => {
     await pagina.route(/contabile\/file/, async (r) => {
       await r.fetch();
       await r.abort("internetdisconnected");
-    });
+    }, { times: 1 });
     await invia(pagina);
     await inviata(pagina);
     await expect(pagina.getByRole("alert")).toHaveCount(0);
-    expect([unioni().length, (await contabili()).length]).toEqual([3, 1]);
+    // Le stesse foto ripartono da sole, con lo stesso numero, per sapere se quella che c'è è questa: ne resta una (sessione 7m).
+    expect([unioni().length, (await contabili()).length]).toEqual([4, 1]);
     await pagina.context().close();
   });
 
@@ -997,7 +998,7 @@ test.describe("Controlla il foglio", () => {
     await pronte(pagina, 1);
     expect(foto()).toHaveLength(2);
     // Il server ha unito le foto, e la risposta non è arrivata.
-    await pagina.route(/contabile\/file/, async (r) => { await r.fetch(); });
+    await pagina.route(/contabile\/file/, async (r) => { await r.fetch(); }, { times: 1 });
     await invia(pagina);
     await expect.poll(async () => (await contabili()).length, PREPARATA).toBe(1);
     await ricaricaEFerma();

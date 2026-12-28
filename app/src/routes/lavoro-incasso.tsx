@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData, useSearchParams } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useDaUnaPagina, useFuocoSullErrore, useTuttoDaVedere } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { indirizzoBreve } from "../lavoro/chi-e-dove.ts";
 import { conIlFoglio, IlFoglio, PRIMA_DI_RIDISEGNARE } from "../lavoro/foglio.tsx";
@@ -310,6 +310,8 @@ function Modulo({
 
   const [controllo] = invio;
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
+  // Compare dov'era il pulsante della scheda: il secondo di due tocchi veloci cambierebbe il mese già spuntato (sessione 7m).
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   // Rinato mentre si controllava un invio: quanto manca è cambiato, e la cifra qui sopra non è più quella scritta da Sara.
   const [rinato, setRinato] = useState(controllo !== null);
   const cambiato = rinato && controllo === "non-registrato";
@@ -319,6 +321,7 @@ function Modulo({
       method="post"
       aria-label="Incasso"
       className="flex flex-col gap-6"
+      onClickCapture={daVedere}
       onSubmit={(evento) => {
         setRinato(false);
         onSubmit(evento);

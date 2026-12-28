@@ -273,7 +273,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const nonPartita = siEFermata ? `${tante ? `La pagina ${String(ferma + 1)}` : "La foto"} non è arrivata, e la contabile non è partita. ${tante ? "Le foto sono ancora qui" : "È ancora qui"}: premi di nuovo.` : null;
   const errore = inCorso ? null : esito && "testo" in esito && (controllo === "non-registrato" || esito.esito === "no") ? esito.testo : nonPartita;
   // Se intanto i canoni sono cambiati la pagina si ridisegna, e il riquadro può essere un altro: il fuoco ci torna.
-  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${ridisegnata} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null));
+  const corpo = useFuocoSullErrore<HTMLDivElement>(errore ? `${ridisegnata} ${nonPartita ? "" : errore}` : (mostrato.stato === "rifiutato" ? (mostrato === scelto ? scelto : avviso) : null), true);
   // Il pulsante, spento durante l'invio, aveva perso il fuoco.
   useEffect(() => {
     const invia = esito?.esito === "vedi" ? zona.current?.querySelector("button") : null;

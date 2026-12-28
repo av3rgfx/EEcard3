@@ -10,7 +10,7 @@ import { registraLIncasso } from "../src/lavoro/incasso.server.ts";
 import { canoniDelMese } from "../src/notte/canoni.server.ts";
 import { databaseVuoto } from "../tests/aiuto.ts";
 import { casaN, creaCasa, incassaIn, personaN } from "../tests/incassi.ts";
-import { accendiAllOra, campoDellaContabile as contabile, clienteEntra, COMPUTER, conLImportoSempre, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
+import { accendiAllOra, campoDellaContabile as contabile, clienteEntra, COMPUTER, conLImportoSempre, dopoAverGuardato, guarda, nonEsceDiLato, saraEntra, schermata, TELEFONO, ultimoMessaggio } from "./aiuto.ts";
 import { alleOre, ilMese, piuGiorni, PRIMO } from "./giorni.ts";
 
 // Il bonifico e il «Ricevuto» (pezzo 6, sessione 6e): la storia 3 del pezzo 6 in docs/storie-di-prova.md, e i dati più
@@ -247,14 +247,17 @@ test.describe("Pezzo 6, storia 3. Marta passa al bonifico e preme «Ricevuto»",
     const [bottone, barra] = [await annulla.boundingBox(), await marta.getByRole("navigation").last().boundingBox()];
     expect((bottone?.y ?? 0) + (bottone?.height ?? 999)).toBeLessThanOrEqual(barra?.y ?? 0);
     await schermata(marta, "p6-s3-4-annulla");
+    await dopoAverGuardato(marta);
     await annulla.click();
     await expect(ricevuto(marta)).toBeFocused();
     // Su Safari un tocco non dà il fuoco al pulsante ma alla pagina intorno: su «Annulla» ci arriva lo stesso.
+    await dopoAverGuardato(marta);
     await ricevuto(marta).evaluate((pulsante) => {
       document.querySelector("main")?.focus();
       (pulsante as HTMLElement).click();
     });
     await expect(annulla).toBeFocused();
+    await dopoAverGuardato(marta);
     await annulla.click();
     // Passati gli 8 secondi non è partito niente.
     await marta.waitForTimeout(8_500);
@@ -522,6 +525,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
 
     // Un nome che la ricevuta non può stampare: riprovare non serve, e il fuoco resta sul pulsante.
     await prova.pool.query("update persona set nome = 'Marta 李' where id = $1", [idDi("proprietario")]);
+    await dopoAverGuardato(marta);
     await ricevuto(marta).click();
     await expect(main.getByRole("alert")).toContainText("il tuo nome ha una lettera che sulla ricevuta non si può stampare", { timeout: 12_000 });
     const riprova = main.getByRole("button", { name: "Riprova" });
@@ -557,6 +561,7 @@ test.describe("Pezzo 6, il bonifico con i dati difficili", () => {
     await expect(riprova).toBeFocused();
     expect(await conferme(prova)).toBe(0);
     arriva = true;
+    await dopoAverGuardato(marta);
     await riprova.click();
     await expect(main.getByText("Consegna confermata. Lo vede anche ƎE.")).toBeVisible({ timeout: 12_000 });
     await expect(main).toContainText(`confermata da te il 4 ${MESE}`);

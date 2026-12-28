@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { NavigationType, useNavigationType } from "react-router";
 
 // Pezzi comuni delle pagine d'accesso (DESIGN.md, «Componenti e token»): pulsanti, campo di testo e il riquadro
 // ambra dell'errore al suo posto.
@@ -30,11 +31,12 @@ export function Riquadro({ id, testo, annuncio = "alert" }: { id: string; testo:
 // Dopo un invio con un errore il fuoco va al primo riquadro dell'errore o al primo campo segnato del modulo, nell'ordine
 // della pagina: il riepilogo in cima a un modulo con più dati, il campo in un modulo con un campo solo (fine del pezzo 3:
 // il pulsante spento durante l'invio perdeva il fuoco, e con la tastiera si ripartiva dalla cima della pagina).
-export function useFuocoSullErrore<Elemento extends HTMLElement = HTMLFormElement>(risposta: unknown) {
+// «seLibero»: l'errore arriva da solo dopo un po', e chi intanto scrive altrove nella pagina resta dov'è (sessione 7m).
+export function useFuocoSullErrore<Elemento extends HTMLElement = HTMLFormElement>(risposta: unknown, seLibero = false) {
   const modulo = useRef<Elemento>(null);
   useEffect(() => {
-    if (risposta) modulo.current?.querySelector<HTMLElement>("[data-fuoco-errore], input[aria-invalid='true']")?.focus();
-  }, [risposta]);
+    if (risposta && (!seLibero || fuocoLibero(modulo.current))) modulo.current?.querySelector<HTMLElement>("[data-fuoco-errore], input[aria-invalid='true']")?.focus();
+  }, [risposta, seLibero]);
   return modulo;
 }
 
@@ -58,6 +60,23 @@ export function useIlTempoDiVederla(cambiato?: unknown, giaNuova = true) {
     return true;
   }, []);
 }
+
+// Lo stesso per un riquadro intero, o per la pagina che si legge dopo un invio: per un momento niente di ciò che c'è dentro risponde, né con il
+// dito né con Invio (sessione 7m). Va sull'elemento che contiene tutto. Il fuoco e Tab vanno come sempre.
+export function useTuttoDaVedere(cambiato?: unknown, giaNuovo = true) {
+  const troppoPresto = useIlTempoDiVederla(cambiato, giaNuovo);
+  return useCallback(
+    (evento: React.MouseEvent) => {
+      if (!troppoPresto(evento)) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+    },
+    [troppoPresto],
+  );
+}
+// Una pagina aperta da un'altra pagina di Connetto può comparire sotto il dito. Aperta dall'indirizzo, da un messaggio o ricaricata, no: lì il
+// primo tocco conta subito.
+export const useDaUnaPagina = () => useNavigationType() !== NavigationType.Pop;
 
 // In cima a un modulo con più campi, dopo un invio con errori: quanti campi correggere. Il fuoco ci va a ogni invio
 // («risposta» cambia), così chi usa un lettore di schermo sente l'errore e poi trova i campi segnati.

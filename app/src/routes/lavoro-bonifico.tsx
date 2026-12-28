@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useLoaderData } from "react-router";
 import { stessaOrigine } from "../accesso/sessione.server.ts";
-import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useFuocoSullErrore } from "../componenti.tsx";
+import { campoDiTesto, cartaDelModulo as carta, comeCollegamento, filaDelFoglio, PulsanteConPerche, Riquadro, secondarioNelFoglio, useDaUnaPagina, useFuocoSullErrore, useTuttoDaVedere } from "../componenti.tsx";
 import { lavoro, nonTrovata, oggiARoma } from "../guardiano/guardiano.server.ts";
 import { dalGiorno, ilGiorno } from "../guardiano/parole.ts";
 import {
@@ -244,10 +244,12 @@ function Modulo({
   const dellImporto = impedimento?.perche === "importo" || impedimento?.perche === "troppo";
   const [controllo] = invio;
   const { occupato, esito, onSubmit } = useUnInvioSolo(invio);
+  // Compare dov'era il pulsante della scheda: il secondo di due tocchi veloci cambierebbe il mese già spuntato (sessione 7m).
+  const daVedere = useTuttoDaVedere(undefined, useDaUnaPagina());
   const fermo = controllo === "controllo";
 
   return (
-    <Form method="post" aria-label="Bonifico" className="flex flex-col gap-6" onSubmit={onSubmit}>
+    <Form method="post" aria-label="Bonifico" className="flex flex-col gap-6" onClickCapture={daVedere} onSubmit={onSubmit}>
       <fieldset disabled={fermo} className="flex min-w-0 flex-col">
         <legend className="pb-1 text-sezione">Che cosa paga</legend>
         <MesiDaSpuntare mesi={mesi} oggi={oggi} spuntati={spuntati} cambia={setSpuntati} />
