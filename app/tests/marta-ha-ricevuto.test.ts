@@ -282,22 +282,32 @@ describe("un inquilino con due case della stessa persona", () => {
     expect(poi.registrati).toHaveLength(1);
   });
 
-  // Due affitti uguali: fra due case contano i 20 giorni, e non il mese del calendario, come in «Registra il bonifico» (rilettura della fine del pezzo 7).
+  // Due affitti uguali. Su «Ricevuto» il giorno della banca non si chiede: chi conferma la seconda casa tardi, guardando lo stesso bonifico, lo scopre
+  // solo da questa domanda. Per questo con la stessa cifra vale tutto il mese del calendario, anche fra due case (rilettura della fine del pezzo 7).
   test.each([
-    { giorni: 19, oggi: "2027-03-21", chiede: true },
-    { giorni: 27, oggi: "2027-03-29", chiede: false },
-  ])("la stessa cifra e lo stesso mese, $giorni giorni dopo: la domanda esce? $chiede", async ({ oggi, chiede }) => {
-    await insieme({ canone: 85_000 });
+    { giorni: 19, oggi: "2027-03-21", altroCanone: 85_000, chiede: true },
+    { giorni: 19, oggi: "2027-03-21", altroCanone: 70_000, chiede: true },
+    { giorni: 22, oggi: "2027-03-24", altroCanone: 85_000, chiede: true },
+    { giorni: 27, oggi: "2027-03-29", altroCanone: 85_000, chiede: true },
+    { giorni: 27, oggi: "2027-03-29", altroCanone: 70_000, chiede: false },
+  ])("la prima casa confermata il 2 marzo, la seconda $giorni giorni dopo con canone $altroCanone: la domanda esce? $chiede", async ({ oggi, altroCanone, chiede }) => {
+    await insieme({ canone: altroCanone });
     il("2027-03-02");
     const diUna = await daPremere(MARTA, casaN(1));
-    const dellAltra = await daPremere(MARTA, casaN(2));
-    expect(dellAltra.manca).toBe(diUna.manca);
+    expect((await daPremere(MARTA, casaN(2))).manca === diUna.manca).toBe(altroCanone === 85_000);
     expect(await preme(MARTA, diUna, { casaId: casaN(1) })).toMatchObject(REGISTRATO);
     il(oggi);
     const r = await daPremere(MARTA, casaN(2));
-    expect(r.scritti).toHaveLength(chiede ? 1 : 0);
-    expect(await preme(MARTA, r, { casaId: casaN(2) })).toMatchObject(chiede ? { stato: 409, esito: "altri-soldi" } : REGISTRATO);
-    expect(await quanti()).toEqual({ arrivi: chiede ? 1 : 2, totale: diUna.manca * (chiede ? 1 : 2) });
+    // Ciò che è scritto per l'altra casa si legge sempre; la pagina chiede per quelli «sempre» e per quelli della stessa cifra.
+    expect(r.scritti).toMatchObject([{ testo: expect.stringContaining("Pratello 1") as string, importo: diUna.manca, confermati: false }]);
+    expect(r.scritti.some((s) => s.sempre || s.importo === r.manca)).toBe(chiede);
+    const uno = { arrivi: 1, totale: diUna.manca };
+    const due = { arrivi: 2, totale: diUna.manca + r.manca };
+    expect(await preme(MARTA, r, { casaId: casaN(2) })).toMatchObject(chiede ? { stato: 409, esito: "altri-soldi", chiesti: r.scritti.map((s) => s.id) } : REGISTRATO);
+    expect(await quanti()).toEqual(chiede ? uno : due);
+    // Se sono davvero altri soldi si registrano, con una risposta in più.
+    if (chiede) expect(await preme(MARTA, r, { casaId: casaN(2), visti: r.scritti.map((s) => s.id) })).toMatchObject(REGISTRATO);
+    expect(await quanti()).toEqual(due);
   });
 
   test("gli altri non leggono niente dell'altra casa: né chi ci abita, né l'altro proprietario; nemmeno ciò che è di un'altra persona", async () => {

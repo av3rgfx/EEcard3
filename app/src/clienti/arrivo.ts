@@ -110,7 +110,7 @@ function ilRicevuto(casa: CasaDelCliente, a: AffittoAperto, tocca: NonNullable<A
   const giaDi = (id: string) => casa.contabili.find((c) => c.siApre?.arrivoId === id)?.di ?? null;
   // Quelli di un'altra casa si dicono, ma non chiudono una contabile di questa.
   const vicini = scritti
-    .filter((s) => sempre.has(s.id) || (s.aLui && !s.altraCasa && stessoMese(s.scritto, oggi)))
+    .filter((s) => sempre.has(s.id) || (s.aLui && stessoMese(s.scritto, oggi)))
     .map((s) => ({ id: s.id, testo: soldiGiaInParole(s, oggi, societa), importo: s.importo, sempre: sempre.has(s.id), confermati: s.aLui && s.come === "confermati" && !s.altraCasa, giaDi: giaDi(s.id) }));
   const primo = casa.affitto?.mese?.mese === mese && !inParte && mesi.length === 1;
   return {

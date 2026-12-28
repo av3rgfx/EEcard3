@@ -41,7 +41,9 @@ export const giorniFra = (a: string, b: string) => Math.abs(Date.parse(a) - Date
 // due arrivi passano meno di 20 giorni. Si contano fra gli arrivi, non da oggi: a fine mese si può rileggere un bonifico del 4. Se a
 // uno manca il giorno d'arrivo si confrontano, per tutti e due, i giorni in cui sono stati scritti. Con la stessa cifra si guardano
 // sempre anche quelli (sessione 7e): meno di 20 giorni, o lo stesso mese del calendario per la stessa casa, dove di affitti uguali ce
-// n'è uno. Chi scrive il giorno di oggi al posto di quello della banca sposta l'arrivo, non il giorno in cui scrive.
+// n'è uno: fra due case basta il giorno della banca, che qui è obbligatorio. Su «Ricevuto» quel giorno non c'è, e il mese del
+// calendario vale anche fra due case (arrivo.ts, `forseGiaConfermati`). Chi scrive il giorno di oggi al posto di quello della banca
+// sposta l'arrivo, non il giorno in cui scrive.
 export const pochiGiorni = (a: string, b: string) => giorniFra(a, b) < GIORNI_DEGLI_STESSI_SOLDI;
 export const stessoMese = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7);
 export function forseGiaContati(scritti: readonly SoldiScritti[], { mesi, importo, arrivato, oggi }: { mesi: readonly string[]; importo: number | null; arrivato: string | null; oggi: string }): SoldiScritti[] {

@@ -66,9 +66,11 @@ export type SoldiGiaScritti = {
 };
 
 // Quelli che potrebbero essere gli stessi soldi, e per cui serve «Sono altri soldi»: quel mese ne ha già, di chiunque e di qualunque
-// giorno; oppure li ha avuti chi conferma, scritti da meno di 20 giorni o, con la stessa cifra e per la stessa casa, nello stesso mese del
-// calendario. A chi li riceve il giorno della banca non si chiede: si confrontano quelli in cui sono stati scritti (scelta C). Quando c'è, si
-// confrontano anche i giorni della banca (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, si usa il giorno in cui
+// giorno; oppure li ha avuti chi conferma, scritti da meno di 20 giorni o, con la stessa cifra, nello stesso mese del calendario. A chi
+// li riceve il giorno della banca non si chiede: si confrontano quelli in cui sono stati scritti (scelta C). Per questo il mese del
+// calendario vale anche fra due case, e in «Registra il bonifico» no: lì il giorno della banca c'è sempre, e lo stesso bonifico si
+// riconosce da quello; qui, senza la domanda, non se ne accorgerebbe nessuno (sessione 7m). Quando il giorno della banca c'è, si
+// confronta anche quello (sessione 7f): fra i due accrediti meno di 20 giorni. Se dell'altro non si sa, si usa il giorno in cui
 // è stato scritto; e poiché «Ricevuto» si può premere tardi, con la stessa cifra si chiede se è stato scritto nel mese dopo l'accredito: il
 // canone è di ogni mese, e più in là ce n'è un altro più vicino.
 const GIORNI_PER_DIRLO = 31;
@@ -82,7 +84,7 @@ export const forseGiaConfermati = (
   scritti.filter(
     (s) =>
       (s.locazioneId === locazioneId && s.mesi.some((m) => mesi.includes(m))) ||
-      (s.aLui && (pochiGiorni(s.scritto, oggi) || (s.importo === importo && !s.altraCasa && stessoMese(s.scritto, oggi)) || (accreditato !== null && forseLoStessoAccredito(s, importo, accreditato)))),
+      (s.aLui && (pochiGiorni(s.scritto, oggi) || (s.importo === importo && stessoMese(s.scritto, oggi)) || (accreditato !== null && forseLoStessoAccredito(s, importo, accreditato)))),
   );
 
 const senzaAnno = (detto: string, giorno: string, oggi: string) => detto.replace(giorno.slice(0, 4) === oggi.slice(0, 4) ? / \d{4}$/ : /$^/, "");
