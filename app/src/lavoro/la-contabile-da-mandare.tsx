@@ -167,7 +167,7 @@ export function useLaContabile({ doveLeFoto, senzaRimedio, strada, attese, inPar
   const pronte = fogli && !fogli.perche() ? fotografate.pagine.flatMap((p) => p.vista?.jpeg ?? []) : [];
   const cifra = useLaCifra(scelto.stato === "buono" ? { tipo: "pdf", file: scelto.file } : scelto.stato === "unite" ? { tipo: "foto", pagine: scelto.pagine } : pronte.length > 0 ? { tipo: "foto", pagine: pronte } : null, attese, leggo !== "no" || inCorso);
   const manda = async () => {
-    if (strada === null || caricata || inCorso || leggo !== "no" || invio.current) return;
+    if (strada === null || inCorso || leggo !== "no" || invio.current) return;
     if (mostrato.stato !== "buono" && (mostrato.stato !== "foto" || mostrato.fogli.perche())) return;
     parte();
     setEsito(null);
