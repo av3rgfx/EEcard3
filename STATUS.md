@@ -74,8 +74,8 @@
 - chi tocca «Annulla» più volte in fretta non annulla finché non si ferma un momento (pezzo 8).
 
 ### 4. Decisioni ancora necessarie
-#### Prima le sei domande aperte (una alla volta, in chat, quando servono)
-1. **Costruita la A il 26/12/2026 (7f), da confermare. Per confermare al posto di Marta, basta che lo dica lei o Sara deve vedere l'estratto conto?** Esempio: Luca manda 1.275,00 € a Marta; Marta telefona «li vedo sul conto», e Sara non ha visto niente. **A** (*consigliata*): valgono tutte e due, e resta scritto quale. **B:** solo l'estratto conto; più sicuro, ma Marta deve mostrarlo ogni mese. *Il 26 dicembre hai chiesto la verifica dell'accredito: se vale solo l'estratto conto, scegli B.* Senza la tua risposta è costruita la A, **da confermare**; passare a B toglie una scelta dalla pagina, e ciò che è già scritto resta.
+#### Prima le domande aperte (erano sei, ne restano cinque; una alla volta, in chat, quando servono)
+1. **Risposta il 29/12/2026.** Per confermare al posto di Marta valgono tutte e due: la sua parola e l'estratto conto; resta scritto quale (PRODUCT.md §12). È già costruito così.
 2. **Prima del 7-bis. Chi è l'amministratore in ƎE, e che cosa può fare in più?** Esempio: Sara registra i pagamenti ogni giorno, il titolare decide le regole e il conto dove arrivano gli affitti. **A** (*consigliata, con due persone*): una o due persone, nominate da chi mantiene Connetto su richiesta di ƎE; cambiano solo impostazioni, dati e conto dell'agenzia e danno le approvazioni. Decide anche chi, fra gli operatori, può cambiare il conto di un proprietario. **B:** come A, ma un amministratore ne nomina un altro da solo; più comodo, ma chi gli ruba l'accesso può darsi il controllo.
 3. **Prima del pezzo 8. Quando è ƎE a mandare l'affitto a Marta, ƎE può segnare che è arrivato?** Esempio: Sara manda 1.211,25 €; Marta non usa l'app, ma al telefono dice «sono arrivati». Oggi la consegna resta «Inviata» per sempre. **A** (*consigliata*): sì, con chi, quando e su quale base, e si legge «confermata da ƎE»; la contabile di ƎE da sola non basta. **B:** no, solo Marta. **C:** solo se Marta non ha un accesso o ha venduto.
 4. **Prima del pezzo 9. Che cosa vuol dire «approvare» un pagamento parziale, e chi lo fa?** Esempio: Davide deve 800,00 € e ne arrivano 790,00. I 790,00 € si registrano comunque: l'hai già deciso. **A** (*consigliata, spenta all'inizio*): l'amministratore decide solo che cosa fare dei 10,00 € che mancano. **B:** sul resto decide il proprietario; se non risponde resta aperto.
@@ -168,7 +168,7 @@ Fino alla tua risposta valgono così, e **nessuna è irreversibile.** Tre toccan
 | Contabili: le apre chi le ha caricate, chi riceve, gli operatori | **Fatta.** Restano «solo gli operatori autorizzati» (7-bis), mostrarla a un altro inquilino e gli altri documenti (12) |
 | Contabile facoltativa | **Fatta** |
 | Stessi soldi due volte: 20 giorni e una conferma esplicita | **Fatta,** anche fra due case e fra due persone insieme |
-| ƎE conferma al posto di chi possiede, dopo una verifica | **Fatta.** Resta la domanda 1: basta che lo dica Marta? |
+| ƎE conferma al posto di chi possiede, dopo una verifica | **Fatta.** Vale la parola di chi ha ricevuto i soldi o l'estratto conto, e resta scritto quale (confermato il 29/12/2026) |
 | Soldi sul conto sbagliato: un percorso per agenzia, senza far pagare due volte | **Rinviata** al 17-bis. Oggi Connetto non li registra e non manda nessun sollecito, ma il mese resta «da pagare» anche per chi abita, finché non c'è il 17-bis |
 | Dieci sessioni, e niente di rinviato che si perda | **Fatta:** le dieci sessioni sono chiuse. I soldi in più, il conto sbagliato e gli elenchi di ƎE stanno nei pezzi 8, 17-bis e 9 |
 | Documenti aggiornati, controlli mantenuti, scelte tue e dell'agente distinte, stop alla fine del pezzo | **Fatta** |

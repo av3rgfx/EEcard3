@@ -176,10 +176,10 @@ Messaggio:
 
 Il pezzo 7 è finito e ho letto il resoconto. Prima di costruire, **le domande che aspettano me, una alla volta, in chat e in parole semplici** (AGENTS.md).
 
-Leggi AGENTS.md, STATUS.md (il primo punto di ripresa, tutto), PRODUCT.md §10.1 e §12 (26/12/2026) e, in docs/PIANO.md, «Regole di ogni pezzo», la riga del pezzo **7-bis** e «Voci lasciate dal pezzo 7».
+Leggi AGENTS.md, STATUS.md (il primo punto di ripresa, tutto), PRODUCT.md §10.1 e §12 (dal 26/12/2026) e, in docs/PIANO.md, «Regole di ogni pezzo», la riga del pezzo **7-bis** e «Voci lasciate dal pezzo 7».
 
 - Controlla l'ambiente e che la proposta della 7m sia nel ramo principale (numero in STATUS.md). Guarda se Dependabot ha proposte aperte.
-- **Chiedimi, una alla volta:** se il prossimo pezzo è il 7-bis; se per confermare al posto di Marta basta che lo dica lei (domanda 1); chi è l'amministratore in ƎE e che cosa può fare (domanda 2). Per ognuna: un esempio con dati inventati, che cosa comporta ogni risposta, la tua raccomandazione. Se ho tempo, poi le scelte «da confermare», dalla prima dell'elenco.
+- **Chiedimi, una alla volta:** se il prossimo pezzo è il 7-bis; chi è l'amministratore in ƎE e che cosa può fare (domanda 2). Per ognuna: un esempio con dati inventati, che cosa comporta ogni risposta, la tua raccomandazione. Se ho tempo, poi le scelte «da confermare», dalla prima dell'elenco.
 - Scrivi le risposte in PRODUCT.md §12, e togli «da confermare» solo da ciò che ho confermato.
 - **Poi la revisione del pezzo 7-bis, senza codice:** passi, schermate, storie di prova e divisione in sessioni, come per il pezzo 7 ([ticket](.scratch/bonifico-con-contabile/01-revisione-bonifico-contabile.md)). Alla fine me la fai leggere: si costruisce solo dopo il mio sì.
 - Solo dati inventati. Nessun account, servizio reale, messaggio vero o pagamento.
